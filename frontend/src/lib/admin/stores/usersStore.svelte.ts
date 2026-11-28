@@ -90,6 +90,7 @@ export function createUsersStore({
     queryUserLogs,
     queryUserReferrals,
     queryUsers,
+    loadMatchingUsers,
   } = createUsersStoreQueries({ api, at, queryClient });
 
   function applyState(updater: (snapshot: AdminStoreState) => AdminStoreState): void {
@@ -229,7 +230,7 @@ export function createUsersStore({
   async function loadUsers({ refresh = false }: { refresh?: boolean } = {}) {
     const requestId = ++_loadUsersRequestId;
     const perf = createAdminPerfSpan("users");
-    applyState((s) => ({ ...s, usersLoading: true }));
+    applyState((s) => ({ ...s, usersLoading: true, usersAppliedQuery: s.usersQuery }));
     const s = readStateSnapshot();
 
     try {
@@ -252,6 +253,8 @@ export function createUsersStore({
         void perf.renderSettled();
       }
     } catch (error) {
+      if (requestId !== _loadUsersRequestId) return;
+      applyState((st) => ({ ...st, users: [], usersTotal: 0 }));
       const message = loadUserErrorMessage(error);
       if (message) onToast(message);
     } finally {
@@ -953,6 +956,7 @@ export function createUsersStore({
     invalidateUsersQueries,
     setActive,
     loadUsers,
+    selectMatchingUsers: () => loadMatchingUsers(readStateSnapshot(), onToast),
     openUser,
     closeUser,
     copyToClipboard,

@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -80,6 +81,19 @@ async def load_platform_groups(
             if reference := panel_user_reference(ref):
                 owners[reference].add(int(uid))
     groups: dict[str, PlatformGroup] = {}
+    await visit_device_inventory(
+        panel, owners, lambda device, ids: _add_device(groups, device, ids)
+    )
+    return groups
+
+
+async def visit_device_inventory(
+    panel: Any,
+    owners: dict[str, set[int]],
+    visit: Callable[[dict[str, Any], set[int]], None],
+    *,
+    force_refresh: bool = True,
+) -> None:
     # Bulk rows carry a numeric userId on panels that still use UUID account links.
     # Resolve those links using the generation-aware, user-scoped endpoint.
     point_refs = list(owners)
@@ -93,7 +107,7 @@ async def load_platform_groups(
             for device in rows:
                 ref = str(device.get("userId") or device.get("userUuid") or "")
                 if ref in owners:
-                    _add_device(groups, device, owners[ref])
+                    visit(device, owners[ref])
             start += len(rows)
             if start >= total:
                 break
@@ -103,7 +117,7 @@ async def load_platform_groups(
     for offset in range(0, len(point_refs), 10):
         refs = point_refs[offset : offset + 10]
         results = await asyncio.gather(
-            *(panel.get_user_devices(ref, force_refresh=True) for ref in refs)
+            *(panel.get_user_devices(ref, force_refresh=force_refresh) for ref in refs)
         )
         for ref, devices in zip(refs, results, strict=True):
             if devices is None:
@@ -112,5 +126,4 @@ async def load_platform_groups(
                     continue
                 raise DeviceInventoryUnavailable()
             for device in devices:
-                _add_device(groups, device, owners[ref])
-    return groups
+                visit(device, owners[ref])

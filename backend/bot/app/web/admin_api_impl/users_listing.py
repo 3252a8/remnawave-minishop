@@ -16,6 +16,7 @@ from bot.app.web.context import (
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.infra.redis import cache_delete_pattern, redis_key
 from bot.plugins.extensions import ExtensionError
+from bot.services.device_platform_audiences import DeviceInventoryUnavailable
 from bot.services.partner_common import currency_scale
 from bot.utils.ttl_cache import AsyncTTLCache
 from config.settings import Settings
@@ -30,6 +31,7 @@ from .common import (
     _serialize_user,
 )
 from .subscription_plans import admin_subscription_plan, admin_tariff_options
+from .users_advanced_filters import build_advanced_user_predicates
 from .users_common import (
     _ADMIN_USERS_LIST_CACHES,
     _bulk_user_avatar_keys,
@@ -50,8 +52,12 @@ async def admin_users_list_route(request: web.Request) -> web.Response:
     settings: Settings = get_settings(request)
     async_session_factory: sessionmaker = get_session_factory(request)
 
-    page = max(0, int(request.query.get("page", 0) or 0))
-    page_size = min(100, max(1, int(request.query.get("page_size", 25) or 25)))
+    try:
+        page = max(0, int(request.query.get("page", 0) or 0))
+        page_size = min(100, max(1, int(request.query.get("page_size", 25) or 25)))
+    except ValueError:
+        return _error(400, "invalid_users_filters")
+    matching_only = request.query.get("matching") == "1"
     query = (request.query.get("q") or "").strip()
     filter_value = (request.query.get("filter") or "all").lower()
     panel_status = (request.query.get("panel_status") or "all").lower()
@@ -70,6 +76,7 @@ async def admin_users_list_route(request: web.Request) -> web.Response:
             if extensions.filters
             else ()
         )
+        predicates += await build_advanced_user_predicates(request, async_session_factory)
         payload = await _load_admin_users_list_payload(
             settings,
             async_session_factory,
@@ -83,9 +90,14 @@ async def admin_users_list_route(request: web.Request) -> web.Response:
             tariff_filter=tariff_filter,
             extensions=extensions,
             extension_predicates=predicates,
+            matching_only=matching_only,
         )
     except ExtensionError as exc:
         return _error(exc.status, exc.code)
+    except (ValueError, OverflowError):
+        return _error(400, "invalid_users_filters")
+    except DeviceInventoryUnavailable:
+        return _error(503, "users_panel_filters_unavailable")
     return _ok(payload)
 
 
@@ -103,8 +115,9 @@ async def _load_admin_users_list_payload(
     tariff_filter: str = "all",
     extensions: UsersTableExtensions = _NO_TABLE_EXTENSIONS,
     extension_predicates: tuple[ColumnElement[bool], ...] = (),
+    matching_only: bool = False,
 ) -> dict[str, Any]:
-    cache = None if extension_predicates else _admin_users_list_cache(settings)
+    cache = None if extension_predicates or matching_only else _admin_users_list_cache(settings)
     valid_tariff_keys = _admin_tariff_keys(settings)
     balance_config = settings.balance_settings
     balance_enabled = bool(balance_config.enabled)
@@ -146,6 +159,7 @@ async def _load_admin_users_list_payload(
             balance_currency_scale=balance_currency_scale,
             extensions=extensions if cache is None else _NO_TABLE_EXTENSIONS,
             extension_predicates=extension_predicates,
+            matching_only=matching_only,
         )
 
     payload = (
@@ -189,6 +203,7 @@ async def _load_admin_users_list_payload_uncached(
     settings: Settings,
     extensions: UsersTableExtensions = _NO_TABLE_EXTENSIONS,
     extension_predicates: tuple[ColumnElement[bool], ...] = (),
+    matching_only: bool = False,
 ) -> dict[str, Any]:
     async with async_session_factory() as session:
         now = datetime.now(UTC)
@@ -200,12 +215,36 @@ async def _load_admin_users_list_payload_uncached(
             premium_traffic=premium_traffic,
             sort_value=sort_value,
             page=page,
-            page_size=page_size,
+            page_size=None if matching_only else page_size,
             valid_tariff_keys=valid_tariff_keys,
             tariff_filter=tariff_filter,
             now=now,
             extension_predicates=extension_predicates,
         )
+
+        if matching_only:
+            return {
+                "matching_users": [
+                    {
+                        "user_id": user.user_id,
+                        "minishop_id": user.minishop_id,
+                        "first_name": user.first_name,
+                        "last_name": user.last_name,
+                        "username": user.username,
+                        "email": user.email,
+                    }
+                    for user in users
+                ],
+                "users": [],
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "tariff_options": [],
+                "user_balance_enabled": balance_enabled,
+                "partner_balance_enabled": partner_balance_enabled,
+                "balance_currency": balance_currency,
+                "balance_currency_scale": balance_currency_scale,
+            }
 
         user_ids = [int(user.user_id) for user in users]
         subscription_plans = await user_subscription_plans.get_user_subscription_plans(

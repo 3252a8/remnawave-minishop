@@ -97,6 +97,8 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   invalid_theme_selection: "error_theme_preview",
   admin_telegram_unavailable: "error_admin_telegram_unavailable",
   access_denied: "error_access_denied",
+  invalid_users_filters: "invalid_users_filters",
+  users_panel_filters_unavailable: "users_panel_filters_unavailable",
   forbidden: "error_action_forbidden",
   backup_create_busy: "error_backup_busy",
   backup_restore_busy: "error_backup_busy",

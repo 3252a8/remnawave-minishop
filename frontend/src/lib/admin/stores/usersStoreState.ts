@@ -1,9 +1,10 @@
 import type { components, operations } from "../../api/openapi.generated";
 import type { ApiClient, ApiResponse } from "../../webapp/publicApi";
 import type { TariffOption } from "../subscriptionPlans";
-import type { UsersExtensionSelections } from "../usersRouteFilters";
+import type { UsersAdvancedFilters, UsersExtensionSelections } from "../usersRouteFilters";
 
 export const USERS_PAGE_SIZE = 25;
+export const USERS_PAGE_SIZES = [25, 50, 100] as const;
 export const USER_LOGS_PAGE_SIZE = 20;
 
 export type AdminErrorResponse = { ok?: false; error?: string; message?: string; detail?: string };
@@ -32,6 +33,7 @@ export type AdminUserReferralsResponse = NonNullable<
 export type AdminLogsResponse = NonNullable<
   operations["get_admin_logs_route"]["responses"][200]["content"]["application/json"]
 >;
+export type BulkSelectionUser = NonNullable<AdminUsersListResponse["matching_users"]>[number];
 type AdminListUser = NonNullable<AdminUsersListResponse["users"]>[number];
 export type AdminSubscription = components["schemas"]["AdminSubscriptionOut"];
 export type AdminPanelSquadOverrides = components["schemas"]["AdminPanelSquadOverridesOut"];
@@ -47,7 +49,9 @@ export type AdminStoreState = {
   users: AdminUser[];
   usersTotal: number;
   usersPage: number;
+  usersPageSize: number;
   usersQuery: string;
+  usersAppliedQuery: string;
   usersFilter: string;
   usersPanelStatus: string;
   usersPremiumTraffic: string;
@@ -56,6 +60,7 @@ export type AdminStoreState = {
   usersExtensionColumns: AdminUserExtensionColumn[];
   usersExtensionFilterOptions: AdminUserExtensionFilter[];
   usersExtensionFilters: UsersExtensionSelections;
+  usersAdvancedFilters: UsersAdvancedFilters;
   usersSort: string;
   usersLoading: boolean;
   userBalanceEnabled: boolean;
@@ -153,7 +158,9 @@ export function createInitialUsersState(): AdminStoreState {
     users: [],
     usersTotal: 0,
     usersPage: 0,
+    usersPageSize: USERS_PAGE_SIZE,
     usersQuery: "",
+    usersAppliedQuery: "",
     usersFilter: "all",
     usersPanelStatus: "all",
     usersPremiumTraffic: "all",
@@ -162,6 +169,7 @@ export function createInitialUsersState(): AdminStoreState {
     usersExtensionColumns: [],
     usersExtensionFilterOptions: [],
     usersExtensionFilters: {},
+    usersAdvancedFilters: {},
     usersSort: "",
     usersLoading: false,
     userBalanceEnabled: false,

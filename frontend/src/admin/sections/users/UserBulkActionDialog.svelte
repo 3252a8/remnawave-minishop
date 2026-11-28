@@ -3,7 +3,8 @@
   import { getUsersStore } from "$lib/admin/context";
   import { adminErrorMessage } from "$lib/admin/errors";
   import { tariffOptionName } from "$lib/admin/subscriptionPlans";
-  import type { AdminUser } from "$lib/admin/stores/usersStore";
+  import { userDisplayName } from "$lib/admin/users";
+  import type { BulkSelectionUser } from "$lib/admin/stores/usersStoreState";
   import {
     bulkUserActionLabels,
     type BulkUserAction,
@@ -19,14 +20,12 @@
     currentLang,
     type,
     users,
-    userDisplayName,
     onclose,
   }: {
     at: TranslateFn;
     currentLang: string;
     type: BulkUserAction["type"];
-    users: readonly AdminUser[];
-    userDisplayName: (user: AdminUser) => string;
+    users: readonly BulkSelectionUser[];
     onclose: (results: readonly BulkUserActionResult[]) => void;
   } = $props();
 

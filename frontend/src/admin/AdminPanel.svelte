@@ -421,6 +421,7 @@
       usersPremiumTraffic: usersStore.usersPremiumTraffic,
       usersTariffFilter: usersStore.usersTariffFilter,
       usersExtensionFilters: usersStore.usersExtensionFilters,
+      usersAdvancedFilters: usersStore.usersAdvancedFilters,
     });
   }
 

@@ -46,12 +46,16 @@
   let {
     at,
     count,
+    matchingCount,
+    onmatching,
     busy,
     onclear,
     onaction,
   }: {
     at: TranslateFn;
     count: number;
+    matchingCount: number;
+    onmatching: () => void;
     busy: boolean;
     onclear: () => void;
     onaction: (type: Action, trigger: HTMLElement | null) => void;
@@ -115,7 +119,18 @@
 <div class="bulk-actions" data-users-bulk-actions>
   <div class="bulk-summary">
     <strong role="status">{at("users_bulk_selected", { count: count })}</strong>
-    <AdminButton size="sm" variant="ghost" onclick={onclear}>
+    {#if matchingCount}
+      <AdminButton
+        size="sm"
+        variant="ghost"
+        data-users-select-matching
+        disabled={busy}
+        onclick={onmatching}
+      >
+        {at("users_bulk_select_matching", { count: matchingCount })}
+      </AdminButton>
+    {/if}
+    <AdminButton size="sm" variant="ghost" disabled={busy} onclick={onclear}>
       <X size={14} />
       {at("users_bulk_clear")}
     </AdminButton>

@@ -19377,6 +19377,17 @@ export interface operations {
       query?: {
         /** @description Filter the displayed subscription plan: all, trial, no_subscription, no_tariff, or tariff:<exact key>. Live subscriptions take precedence; otherwise the latest historical subscription is used. Combine with filter=active_subscription to match dashboard active tariff counts. */
         tariff_filter?: string;
+        registered_from?: string;
+        registered_to?: string;
+        expires_from?: string;
+        expires_to?: string;
+        payments?: string;
+        squad?: string;
+        platform?: string;
+        device?: string;
+        client?: string;
+        /** @description Set to 1 to return all matching users for bulk selection. */
+        matching?: "1";
       };
       header?: never;
       path?: never;
@@ -19393,6 +19404,14 @@ export interface operations {
           "application/json": {
             balance_currency: string;
             balance_currency_scale: number;
+            matching_users?: {
+              email?: string | null;
+              first_name?: string | null;
+              last_name?: string | null;
+              minishop_id?: string | null;
+              user_id: number;
+              username?: string | null;
+            }[];
             /** @constant */
             ok: true;
             page: number;

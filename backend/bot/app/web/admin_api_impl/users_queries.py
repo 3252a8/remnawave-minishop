@@ -115,7 +115,7 @@ async def _filter_and_sort_users(
     premium_traffic: str = "all",
     sort_value: str,
     page: int,
-    page_size: int,
+    page_size: int | None,
     offset: int | None = None,
     valid_tariff_keys: set[str] | None = None,
     tariff_filter: str = "all",
@@ -401,12 +401,12 @@ async def _filter_and_sort_users(
         order = sort_map.get(sort_key, sort_map["registered_desc"])
         stmt = stmt.order_by(*order) if isinstance(order, tuple) else stmt.order_by(order)
 
-    stmt = stmt.offset(
-        max(page, 0) * max(page_size, 1) if offset is None else max(offset, 0)
-    ).limit(max(page_size, 1))
+    if page_size is not None:
+        size = max(page_size, 1)
+        stmt = stmt.offset(max(page, 0) * size if offset is None else max(offset, 0)).limit(size)
 
     users = (await session.execute(stmt)).scalars().all()
-    total = (await session.execute(count_stmt)).scalar_one()
+    total = len(users) if page_size is None else (await session.execute(count_stmt)).scalar_one()
     return list(users), int(total)
 
 

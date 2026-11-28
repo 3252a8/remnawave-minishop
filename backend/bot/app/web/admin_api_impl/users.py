@@ -60,6 +60,7 @@ from .users_actions import (
     admin_user_traffic_grant_route,
     admin_user_traffic_strategy_route,
 )
+from .users_advanced_filters import USER_FILTER_PARAMETERS
 from .users_balance import (
     admin_user_balance_adjustment_route,
     admin_user_balance_conversion_route,
@@ -110,6 +111,22 @@ register_contract(
                     "filter=active_subscription to match dashboard active tariff counts."
                 ),
                 "schema": {"type": "string", "default": "all"},
+            },
+            *(
+                {
+                    "name": name,
+                    "in": "query",
+                    "required": False,
+                    "schema": {"type": "string"},
+                }
+                for name in USER_FILTER_PARAMETERS
+            ),
+            {
+                "name": "matching",
+                "in": "query",
+                "required": False,
+                "description": "Set to 1 to return all matching users for bulk selection.",
+                "schema": {"type": "string", "enum": ["1"]},
             },
         ),
         response_schema=ok_envelope_with(
@@ -166,7 +183,33 @@ register_contract(
                 "partner_balance_enabled": BOOLEAN_SCHEMA,
                 "balance_currency": STRING_SCHEMA,
                 "balance_currency_scale": INTEGER_SCHEMA,
-            }
+                "matching_users": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "user_id": INTEGER_SCHEMA,
+                            "minishop_id": NULLABLE_STRING_SCHEMA,
+                            "first_name": NULLABLE_STRING_SCHEMA,
+                            "last_name": NULLABLE_STRING_SCHEMA,
+                            "username": NULLABLE_STRING_SCHEMA,
+                            "email": NULLABLE_STRING_SCHEMA,
+                        },
+                        "required": ["user_id"],
+                    },
+                },
+            },
+            required=[
+                "users",
+                "page",
+                "page_size",
+                "total",
+                "tariff_options",
+                "user_balance_enabled",
+                "partner_balance_enabled",
+                "balance_currency",
+                "balance_currency_scale",
+            ],
         ),
     ),
 )

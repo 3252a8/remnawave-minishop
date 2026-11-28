@@ -5,12 +5,13 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 
+from aiohttp.test_utils import make_mocked_request
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from bot.app.web.admin_api_impl import users_listing
+from bot.app.web.admin_api_impl import users_advanced_filters, users_listing
 from bot.app.web.admin_api_impl.subscription_plans import (
     admin_active_tariffs,
     admin_subscription_plan,
@@ -25,7 +26,7 @@ from db.dal.user_subscription_plans import (
     get_subscription_plan_tariff_keys,
     get_user_subscription_plans,
 )
-from db.models import Subscription, User
+from db.models import Payment, Subscription, User
 
 
 class AdminSubscriptionPlansTests(IsolatedAsyncioTestCase):
@@ -35,7 +36,7 @@ class AdminSubscriptionPlansTests(IsolatedAsyncioTestCase):
         async with self.engine.begin() as connection:
             await connection.run_sync(
                 lambda conn: User.metadata.create_all(
-                    conn, tables=[User.__table__, Subscription.__table__]
+                    conn, tables=[User.__table__, Subscription.__table__, Payment.__table__]
                 )
             )
         self.factory = async_sessionmaker(self.engine, expire_on_commit=False)
@@ -257,6 +258,85 @@ class AdminSubscriptionPlansTests(IsolatedAsyncioTestCase):
         self.assertFalse(by_key["retired"]["is_enabled"])
         self.assertFalse(by_key["historical:plan|"]["is_configured"])
         self.assertEqual(len(options), len(by_key))
+
+    async def test_advanced_filters_and_matching_selection_share_the_same_rows(self) -> None:
+        async with self.factory() as session:
+            for user_id, panel_id in enumerate(range(12, 16), start=1):
+                await session.execute(
+                    update(User)
+                    .where(User.user_id == user_id)
+                    .values(registration_date=self.now, panel_user_uuid=str(panel_id))
+                )
+            session.add_all(
+                [
+                    Subscription(
+                        user_id=1,
+                        panel_user_uuid="12",
+                        start_date=self.now,
+                        end_date=self.now + timedelta(days=90),
+                        is_active=False,
+                    ),
+                    Payment(user_id=1, amount=100, currency="RUB", status="succeeded"),
+                    Payment(user_id=2, amount=100, currency="RUB", status="succeeded"),
+                    Payment(user_id=3, amount=100, currency="RUB", status="pending"),
+                    Payment(user_id=4, amount=100, currency="RUB", status="succeeded"),
+                ]
+            )
+            await session.commit()
+
+        eligible_device = {
+            "hwid": "mock-1",
+            "platform": "Android",
+            "deviceModel": "Pixel 8",
+            "userAgent": "Happ/4.0",
+        }
+        panel = SimpleNamespace(
+            get_all_panel_users=AsyncMock(
+                return_value=[
+                    {"id": 12, "activeInternalSquads": ["internal-a"]},
+                    {"id": 13, "activeInternalSquads": ["internal-a"]},
+                    {"id": 14, "activeInternalSquads": ["internal-a"]},
+                    {"id": 15, "activeInternalSquads": ["internal-b"]},
+                ]
+            ),
+            get_user_devices=AsyncMock(return_value=[eligible_device]),
+        )
+        request = make_mocked_request(
+            "GET",
+            "/api/admin/users?registered_from=2026-10-15&registered_to=2026-10-15"
+            "&expires_to=2026-11-30&payments=paid&squad=internal-a&platform=android&device=Pixel&client=happ",
+        )
+        with patch.object(users_advanced_filters, "get_panel_service", return_value=panel):
+            predicates = await users_advanced_filters.build_advanced_user_predicates(
+                request, self.factory
+            )
+
+        async with self.factory() as session:
+            page, total = await _filter_and_sort_users(
+                session,
+                page=0,
+                page_size=1,
+                filter_value="all",
+                sort_value="registered_desc",
+                extension_predicates=predicates,
+            )
+            matching, matching_total = await _filter_and_sort_users(
+                session,
+                page=0,
+                page_size=None,
+                filter_value="all",
+                sort_value="registered_desc",
+                extension_predicates=predicates,
+            )
+        self.assertEqual(total, 2)
+        self.assertEqual(matching_total, 2)
+        self.assertEqual([user.user_id for user in page], [2])
+        self.assertEqual([user.user_id for user in matching], [2, 1])
+        panel.get_user_devices.assert_has_awaits(
+            [call(value, force_refresh=False) for value in ("12", "13", "14")],
+            any_order=True,
+        )
+        self.assertEqual(panel.get_user_devices.await_count, 3)
 
     async def test_route_preserves_exact_filter_and_rejects_invalid_syntax(self) -> None:
         load = AsyncMock(return_value={"users": [], "total": 0})

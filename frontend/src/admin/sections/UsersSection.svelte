@@ -1,13 +1,14 @@
 ﻿<script lang="ts">
-  import { getUsersStore } from "$lib/admin/context";
+  import { getTariffsStore, getUsersStore } from "$lib/admin/context";
   import { onMount } from "svelte";
   import { trafficOfLabel } from "../../lib/admin/format.js";
   import { TableHandler } from "@vincjo/datatables";
   import UsersView from "./users/UsersView.svelte";
   import type { AdminUser } from "../../lib/admin/stores/usersStore";
-  import { USERS_PAGE_SIZE } from "../../lib/admin/stores/usersStoreState";
   import {
     normalizeUsersRouteFilters,
+    USERS_ADVANCED_FILTER_KEYS,
+    type UsersAdvancedFilters,
     type UsersBuiltInFilterKey,
     type UsersExtensionSelections,
     type UsersRouteFilters,
@@ -33,6 +34,7 @@
   type ComponentCallback = () => void;
   type FilterPatch = Partial<Record<UsersBuiltInFilterKey, string>> & {
     usersExtensionFilters?: UsersExtensionSelections;
+    usersAdvancedFilters?: UsersAdvancedFilters;
   };
   type FilterChip = { key: string; label: string; value: string };
   type UsersSectionProps = {
@@ -76,6 +78,7 @@
   }: UsersSectionProps = $props();
 
   const usersStore = getUsersStore();
+  const tariffsStore = getTariffsStore();
   let graphRoute = $state(userRelationshipsRoute());
   function closeGraph(): void {
     const url = new URL(window.location.href);
@@ -90,6 +93,8 @@
   const users = $derived(usersState.users);
   const usersTotal = $derived(usersState.usersTotal);
   const usersPage = $derived(usersState.usersPage);
+  const usersPageSize = $derived(usersState.usersPageSize);
+  const usersAdvancedFilters = $derived(usersState.usersAdvancedFilters);
   const usersQuery = $derived(usersState.usersQuery);
   const usersFilter = $derived(usersState.usersFilter);
   const usersPanelStatus = $derived(usersState.usersPanelStatus);
@@ -113,9 +118,7 @@
   });
 
   let usersFilterSheetOpen = $state(false);
-  const usersPageCount = $derived(
-    Math.max(1, Math.ceil(Number(usersTotal || 0) / USERS_PAGE_SIZE))
-  );
+  const usersPageCount = $derived(Math.max(1, Math.ceil(Number(usersTotal || 0) / usersPageSize)));
 
   const USERS_FILTER_OPTIONS = $derived([
     { value: "all", label: at("filter_all", {}, "All") },
@@ -206,6 +209,7 @@
       usersPremiumTraffic: patch.usersPremiumTraffic ?? usersPremiumTraffic,
       usersTariffFilter: patch.usersTariffFilter ?? usersTariffFilter,
       usersExtensionFilters: patch.usersExtensionFilters ?? usersExtensionFilters,
+      usersAdvancedFilters: patch.usersAdvancedFilters ?? usersAdvancedFilters,
     });
     usersStore.updateState({ ...filters, usersPage: 0 });
     onUsersFiltersChange(filters);
@@ -244,10 +248,18 @@
       usersPremiumTraffic: "all",
       usersTariffFilter: "all",
       usersExtensionFilters: {},
+      usersAdvancedFilters: {},
     });
   }
 
   function clearUsersFilter(key: string): void {
+    const advancedKey = USERS_ADVANCED_FILTER_KEYS.find((candidate) => candidate === key);
+    if (advancedKey) {
+      updateUsersFilterState({
+        usersAdvancedFilters: { ...usersAdvancedFilters, [advancedKey]: "" },
+      });
+      return;
+    }
     switch (key) {
       case "usersFilter":
       case "usersPanelStatus":
@@ -316,7 +328,7 @@
       label: at("users_col_invited", {}, "Invited"),
       sort: SORT_COLUMNS.invited,
     },
-    { key: "status", label: at("status", {}, "Status"), width: "104px", sort: SORT_COLUMNS.status },
+    { key: "status", label: at("status", {}, "Status"), width: "132px", sort: SORT_COLUMNS.status },
     {
       key: "subscriptionExpires",
       width: "112px",
@@ -411,6 +423,17 @@
           label: at("users_col_tariff", {}, "Tariff / trial"),
           value: optionLabel(USERS_TARIFF_OPTIONS, usersTariffFilter),
         },
+        ...USERS_ADVANCED_FILTER_KEYS.map((key) => {
+          const value = usersAdvancedFilters[key];
+          if (!value) return false;
+          const display =
+            key === "payments"
+              ? at(value === "paid" ? "users_advanced_paid" : "users_advanced_unpaid")
+              : key === "squad"
+                ? (tariffsStore.panelSquads.find(({ uuid }) => uuid === value)?.name ?? value)
+                : value;
+          return { key, label: at(`users_advanced_${key}`), value: display };
+        }),
         ...usersExtensionFilterOptions.map((filter) => {
           const option = filter.options.find(
             ({ value }) => value === usersExtensionFilters[filter.id]
@@ -461,11 +484,18 @@
     {usersExtensionFilters}
     {updateUsersExtensionFilter}
     {usersQuery}
+    usersAppliedQuery={usersState.usersAppliedQuery}
     {usersTotal}
     {usersPage}
     {usersPageCount}
     {usersLoading}
-    {USERS_PAGE_SIZE}
+    {usersPageSize}
+    {usersAdvancedFilters}
+    squadItems={tariffsStore.panelSquads.map(({ uuid, name }) => ({ value: uuid, label: name }))}
+    squadLoading={tariffsStore.panelSquadsLoading}
+    loadSquads={tariffsStore.loadPanelSquads}
+    updateAdvancedFilters={(usersAdvancedFilters) =>
+      updateUsersFilterState({ usersAdvancedFilters })}
     {USERS_FILTER_OPTIONS}
     {USERS_PANEL_STATUS_OPTIONS}
     {USERS_PREMIUM_TRAFFIC_OPTIONS}

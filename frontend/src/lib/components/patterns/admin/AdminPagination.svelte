@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { ArrowRight, ChevronLeft, ChevronRight } from "$components/ui/icons.js";
   import AdminButton from "./AdminButton.svelte";
   import Button from "$components/ui/button.svelte";
@@ -15,6 +16,7 @@
 
   let {
     meta = "",
+    pageSize,
     appearance = "admin",
     prevLabel = "Back",
     nextLabel = "Next",
@@ -36,6 +38,7 @@
     onPageChange = null,
   }: {
     meta?: string;
+    pageSize?: Snippet;
     appearance?: "admin" | "webapp";
     prevLabel?: string;
     nextLabel?: string;
@@ -162,8 +165,65 @@
   }
 </script>
 
+{#snippet navigation()}
+  <div class="admin-pagination-buttons">
+    <ActionButton
+      variant={appearance === "webapp" ? "ghost" : "default"}
+      class="admin-pagination-nav"
+      size="sm"
+      controlSize="md"
+      aria-label={prevLabel}
+      disabled={computedPrevDisabled}
+      onclick={handlePrev}
+    >
+      <ChevronLeft size={14} />
+      <span class="pagination-nav-label">{prevLabel}</span>
+    </ActionButton>
+    {#if hasPageNavigation}
+      <div class="admin-pagination-pages" aria-label={pageLabel}>
+        {#each pages as item (item.key)}
+          {#if item.type === "ellipsis"}
+            <span class="admin-pagination-ellipsis" aria-hidden="true">...</span>
+          {:else}
+            <ActionButton
+              variant={appearance === "webapp" ? "ghost" : "default"}
+              class={item.index === currentPage
+                ? "admin-pagination-page is-active"
+                : "admin-pagination-page"}
+              size="sm"
+              controlSize="md"
+              disabled={paginationDisabled}
+              aria-current={item.index === currentPage ? "page" : undefined}
+              aria-label={`${pageLabel} ${item.label}`}
+              onclick={() => goToPage(item.index)}
+            >
+              {item.label}
+            </ActionButton>
+          {/if}
+        {/each}
+      </div>
+    {/if}
+    <ActionButton
+      variant={appearance === "webapp" ? "ghost" : "default"}
+      class="admin-pagination-nav"
+      size="sm"
+      controlSize="md"
+      aria-label={nextLabel}
+      disabled={computedNextDisabled}
+      onclick={handleNext}
+    >
+      <span class="pagination-nav-label">{nextLabel}</span>
+      <ChevronRight size={14} />
+    </ActionButton>
+  </div>
+{/snippet}
+
 {#if showPagination}
-  <div class="admin-pagination" class:webapp-pagination={appearance === "webapp"}>
+  <div
+    class="admin-pagination"
+    class:webapp-pagination={appearance === "webapp"}
+    class:pagination-with-size={Boolean(pageSize)}
+  >
     <div class="admin-pagination-summary">
       {#if meta}
         <span class="admin-pagination-meta">{meta}</span>
@@ -180,55 +240,13 @@
         <span class="admin-pagination-count">{totalLabel} {totalValue}</span>
       {/if}
     </div>
-    {#if !singlePage}
-      <div class="admin-pagination-buttons">
-        <ActionButton
-          variant={appearance === "webapp" ? "ghost" : "default"}
-          class="admin-pagination-nav"
-          size="sm"
-          controlSize="md"
-          disabled={computedPrevDisabled}
-          onclick={handlePrev}
-        >
-          <ChevronLeft size={14} />
-          {prevLabel}
-        </ActionButton>
-        {#if hasPageNavigation}
-          <div class="admin-pagination-pages" aria-label={pageLabel}>
-            {#each pages as item (item.key)}
-              {#if item.type === "ellipsis"}
-                <span class="admin-pagination-ellipsis" aria-hidden="true">...</span>
-              {:else}
-                <ActionButton
-                  variant={appearance === "webapp" ? "ghost" : "default"}
-                  class={item.index === currentPage
-                    ? "admin-pagination-page is-active"
-                    : "admin-pagination-page"}
-                  size="sm"
-                  controlSize="md"
-                  disabled={paginationDisabled}
-                  aria-current={item.index === currentPage ? "page" : undefined}
-                  aria-label={`${pageLabel} ${item.label}`}
-                  onclick={() => goToPage(item.index)}
-                >
-                  {item.label}
-                </ActionButton>
-              {/if}
-            {/each}
-          </div>
-        {/if}
-        <ActionButton
-          variant={appearance === "webapp" ? "ghost" : "default"}
-          class="admin-pagination-nav"
-          size="sm"
-          controlSize="md"
-          disabled={computedNextDisabled}
-          onclick={handleNext}
-        >
-          {nextLabel}
-          <ChevronRight size={14} />
-        </ActionButton>
+    {#if pageSize}
+      <div class="pagination-with-size-controls">
+        {#if !singlePage}{@render navigation()}{/if}
+        {@render pageSize()}
       </div>
+    {:else if !singlePage}
+      {@render navigation()}
     {/if}
     {#if showJump}
       <form
@@ -274,6 +292,52 @@
 {/if}
 
 <style>
+  .pagination-with-size {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .pagination-with-size-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+
+  .pagination-with-size-controls .admin-pagination-buttons {
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  @container (width <= 700px) {
+    .pagination-with-size-controls {
+      flex-basis: 100%;
+      gap: 8px;
+    }
+  }
+
+  @container (width <= 560px) {
+    .pagination-with-size-controls .pagination-nav-label {
+      display: none;
+    }
+
+    .pagination-with-size-controls :global(.admin-pagination-nav) {
+      width: 36px;
+      min-width: 36px;
+      padding-inline: 0;
+    }
+  }
+
+  @container (width <= 460px) {
+    .pagination-with-size-controls .admin-pagination-ellipsis,
+    .pagination-with-size-controls :global(.admin-pagination-page:not([aria-current])) {
+      display: none;
+    }
+  }
+
   .webapp-pagination {
     display: flex;
     align-items: center;
