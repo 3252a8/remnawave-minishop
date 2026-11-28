@@ -292,10 +292,6 @@ body:has(.theme-light) .install-platform-item[data-selected] {
   color: rgba(15, 23, 42, 0.24);
 }
 
-.theme-light .install-feature-star.attention-dot {
-  background: #f59e0b;
-}
-
 .theme-light .install-loading .ui-spinner {
   color: color-mix(in srgb, var(--accent) 55%, #000000);
 }

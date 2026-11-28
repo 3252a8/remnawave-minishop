@@ -13,8 +13,9 @@
     RefreshCw,
     Share2,
     Smartphone,
+    Star,
   } from "$components/ui/icons.js";
-  import { AttentionDot, Spinner } from "$components/ui/index.js";
+  import { Spinner } from "$components/ui/index.js";
   import { Select } from "$components/ui/primitives.js";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
@@ -167,6 +168,9 @@
     selectedPlatform ? localized(selectedPlatform.displayName, selectedPlatform.key) : ""
   );
   const apps = $derived(selectedPlatform?.apps || []);
+  const appEntries = $derived(apps.map((app, index) => ({ app, index })));
+  const recommendedApps = $derived(appEntries.filter(({ app }) => app.featured));
+  const otherApps = $derived(appEntries.filter(({ app }) => !app.featured));
   $effect(() => {
     if (selectedAppIndex >= apps.length) selectedAppIndex = 0;
   });
@@ -303,6 +307,35 @@
   }
 </script>
 
+{#snippet appGrid(entries: typeof appEntries)}
+  <div
+    class="install-apps"
+    class:apps-mobile-remainder-one={entries.length % 2 === 1}
+    class:apps-remainder-one={entries.length % 3 === 1}
+    class:apps-remainder-two={entries.length % 3 === 2}
+  >
+    {#each entries as { app, index } (`${installAppId(app)}:${index}`)}
+      <button
+        class="install-app-button motion-enter-card"
+        class:active={selectedAppIndex === index}
+        class:install-app-recommended={app.featured}
+        style={installMotionStyle(index + 1)}
+        type="button"
+        aria-pressed={selectedAppIndex === index}
+        onclick={() => selectApp(index)}
+      >
+        {#if app.featured}
+          <Star class="install-app-star" size={15} fill="currentColor" aria-hidden="true" />
+        {/if}
+        {#if iconSvg(app.svgIconKey)}
+          <span class="install-svg" aria-hidden="true">{@html iconSvg(app.svgIconKey)}</span>
+        {/if}
+        <span>{app.name}</span>
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
 <main class="install-layout">
   <div class="install-topbar" class:public={publicMode}>
     {#if !publicMode}
@@ -412,42 +445,23 @@
     >
       {#key selectedPlatformKey}
         {#if hasAppCard}
-          <section
-            class="install-selector-block motion-enter-card"
-            style={installMotionStyle(0)}
-            aria-label={t("wa_install_app", {}, "App")}
-          >
-            <div class="install-section-title">
-              <span>{t("wa_install_app", {}, "App")}</span>
-            </div>
-            <div
-              class="install-apps"
-              class:apps-mobile-remainder-one={apps.length % 2 === 1}
-              class:apps-remainder-one={apps.length % 3 === 1}
-              class:apps-remainder-two={apps.length % 3 === 2}
-            >
-              {#each apps as app, index (`${selectedPlatformKey}:${app.name}:${index}`)}
-                <button
-                  class="install-app-button attention-wrap motion-enter-card"
-                  class:active={selectedAppIndex === index}
-                  class:featured={app.featured}
-                  style={installMotionStyle(index + 1)}
-                  type="button"
-                  onclick={() => selectApp(index)}
-                >
-                  {#if app.featured}
-                    <AttentionDot class="install-feature-star" />
-                  {/if}
-                  {#if iconSvg(app.svgIconKey)}
-                    <span class="install-svg" aria-hidden="true"
-                      >{@html iconSvg(app.svgIconKey)}</span
-                    >
-                  {/if}
-                  <span>{app.name}</span>
-                </button>
-              {/each}
-            </div>
-          </section>
+          {#if recommendedApps.length}
+            <section class="install-selector-block install-recommended" data-install-recommended>
+              <h2 class="install-section-title">{t("wa_install_recommended", {}, "Recommended")}</h2
+              >
+              {@render appGrid(recommendedApps)}
+            </section>
+          {/if}
+          {#if otherApps.length}
+            <section class="install-selector-block" data-install-other>
+              <h2 class="install-section-title">
+                {recommendedApps.length
+                  ? t("wa_install_other_apps", {}, "Other apps")
+                  : t("wa_install_app", {}, "App")}
+              </h2>
+              {@render appGrid(otherApps)}
+            </section>
+          {/if}
         {/if}
       {/key}
 

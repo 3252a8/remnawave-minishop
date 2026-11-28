@@ -3769,6 +3769,8 @@
   "wa_install_subtitle": "Выберите платформу и приложение.",
   "wa_install_platform": "Платформа",
   "wa_install_app": "Приложение",
+  "wa_install_recommended": "Рекомендуем",
+  "wa_install_other_apps": "Другие приложения",
   "wa_install_loading": "Загружаем инструкции...",
   "wa_install_unavailable": "Инструкции недоступны.",
   "wa_install_retry": "Загрузить снова",

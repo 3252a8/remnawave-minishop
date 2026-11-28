@@ -79,6 +79,7 @@
 }
 
 .install-section-title {
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,6 +87,17 @@
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+.install-recommended {
+  padding: clamp(12px, 2vw, 18px);
+  border: 1px solid color-mix(in srgb, var(--accent) 27%, var(--border));
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.install-recommended .install-section-title {
+  color: color-mix(in srgb, var(--accent) 40%, var(--text));
 }
 
 .install-apps {
@@ -233,34 +245,27 @@
   overflow: visible;
 }
 
+.install-apps .install-app-recommended {
+  padding-inline-end: 30px;
+}
+
+.install-app-star {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-end: 9px;
+  color: #facc15;
+}
+
+.theme-light .install-app-star {
+  color: #fbbf24;
+  stroke: #a45c00;
+  stroke-width: 1.6;
+}
+
 .install-apps button > span {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.install-feature-star.attention-dot {
-  top: 8px;
-  right: 8px;
-  width: 16px;
-  min-width: 16px;
-  height: 16px;
-  border-radius: 0;
-  background: #facc15;
-  clip-path: polygon(
-    50% 0%,
-    61% 35%,
-    98% 35%,
-    68% 56%,
-    79% 91%,
-    50% 70%,
-    21% 91%,
-    32% 56%,
-    2% 35%,
-    39% 35%
-  );
-  transform: none;
-  animation: install-star-pulse 1.6s ease-out infinite;
 }
 
 .install-svg,
@@ -566,10 +571,6 @@
     transform: none;
   }
 
-  .install-feature-star.attention-dot {
-    animation: none;
-  }
-
   .install-apps button.active,
   .install-apps button:active,
   .install-apps button:hover,
@@ -612,22 +613,5 @@
 
   .install-qr-wrap {
     justify-self: center;
-  }
-}
-
-@keyframes install-star-pulse {
-  0% {
-    filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0.72));
-    transform: scale(1);
-  }
-
-  65% {
-    filter: drop-shadow(0 0 9px rgba(250, 204, 21, 0));
-    transform: scale(1.18);
-  }
-
-  100% {
-    filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0));
-    transform: scale(1);
   }
 }
