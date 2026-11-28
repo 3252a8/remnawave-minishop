@@ -4586,6 +4586,8 @@
   "admin_appearance_reset_token": "Сбросить {label}",
   "admin_appearance_use_theme_named": "Выбрать {title}",
   "admin_open": "Открыть",
+  "admin_promo_copy_bot_link": "Скопировать ссылку на бота",
+  "admin_promo_copy_webapp_link": "Скопировать ссылку на Web App",
   "admin_promo_link_bot": "Telegram-бот",
   "admin_promo_link_copied": "Ссылка скопирована",
   "admin_promo_link_unavailable": "Недоступно",

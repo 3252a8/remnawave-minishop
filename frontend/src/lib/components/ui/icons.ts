@@ -49,6 +49,7 @@ export {
   Laptop,
   LayoutDashboard,
   LifeBuoy,
+  Link2,
   Lock,
   LockKeyhole,
   Mail,
@@ -109,3 +110,5 @@ export {
   X,
   Zap,
 } from "@lucide/svelte";
+
+export { default as TelegramOutline } from "./telegram-outline.svelte";

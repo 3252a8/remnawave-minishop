@@ -7927,20 +7927,21 @@
 }
 
 .admin-promo-actions {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  gap: 4px;
   min-height: 32px;
-  vertical-align: middle;
 }
 
 /* One 32px row: icon actions, the on/off toggle and delete share a size. */
-.admin-promo-actions .admin-btn {
+.admin-table td.admin-cell-actions .admin-promo-actions > .admin-btn {
   flex: 0 0 auto;
   height: 32px;
   min-height: 32px;
-  margin-left: 0;
+  margin: 0;
 }
 
 .admin-promo-actions .admin-btn.admin-btn-icon {
@@ -7963,10 +7964,16 @@
   color: var(--admin-text);
 }
 
-.admin-promos-table-wrap .admin-promo-toggle-btn.admin-btn {
-  height: 32px;
-  min-height: 32px;
-  padding: 0 12px;
+.admin-table td.admin-cell-actions .admin-promo-actions > .admin-promo-toggle-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.admin-promo-toggle-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dialog-card.admin-dialog.admin-promo-dialog {

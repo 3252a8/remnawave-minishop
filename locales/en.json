@@ -4586,6 +4586,8 @@
   "admin_appearance_reset_token": "Reset {label}",
   "admin_appearance_use_theme_named": "Select {title}",
   "admin_open": "Open",
+  "admin_promo_copy_bot_link": "Copy bot link",
+  "admin_promo_copy_webapp_link": "Copy Web App link",
   "admin_promo_link_bot": "Telegram bot",
   "admin_promo_link_copied": "Link copied",
   "admin_promo_link_unavailable": "Unavailable",

@@ -546,7 +546,16 @@ export function demoApiResponse(
     );
     return {
       ok: true,
-      promos: clone(page.items),
+      promos: clone(
+        page.items.map((promo) => {
+          const payload = encodeURIComponent(`promo_${String(promo.code)}`);
+          return {
+            ...promo,
+            bot_link: `https://t.me/minishop_demo_bot?start=${payload}`,
+            webapp_link: `https://t.me/minishop_demo_bot?startapp=${payload}`,
+          };
+        })
+      ),
       total: page.total,
       owned_total: allPromos.filter((promo) => Boolean(promo.user_id)).length,
       page: page.page,

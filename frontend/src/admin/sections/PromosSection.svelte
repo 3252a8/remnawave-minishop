@@ -1,6 +1,15 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { getPromosStore, getTariffsStore } from "$lib/admin/context";
-  import { Plus, RefreshCw, Sliders, Tag, Trash2, User } from "$components/ui/icons.js";
+  import {
+    Link2,
+    Plus,
+    RefreshCw,
+    Sliders,
+    Tag,
+    TelegramOutline,
+    Trash2,
+    User,
+  } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import { tariffDisplayName } from "$lib/admin/tariffDisplay";
   import {
@@ -206,7 +215,7 @@
     Math.max(1, Math.ceil(Number(activationsTotal || 0) / promosStore.ACTIVATIONS_PAGE_SIZE))
   );
   const promoTableLayout = {
-    columnWidths: ["184px", "10%", "auto", "9%", "9%", "9%", "9%", "10%", "190px"],
+    columnWidths: ["184px", "10%", "auto", "9%", "9%", "9%", "9%", "10%", "232px"],
     minWidth: "1040px",
   };
   const promoHeaders = $derived([
@@ -741,6 +750,9 @@
       <VirtualTableRows rows={promoRows} colspan={9} rowHeight={70} getKey={(p) => p.id}>
         {#snippet children(p)}
           {@const status = promoStatus(p)}
+          {@const toggleLabel = p.is_active
+            ? at("btn_disable", {}, "Off")
+            : at("btn_enable", {}, "On")}
           <tr data-admin-code-id={p.id}>
             <td class="admin-cell-primary" data-label={at("promo_csv_code", {}, "Code")}>
               <AdminEntityLink
@@ -811,6 +823,29 @@
             <td class="admin-cell-actions" data-label={at("actions", {}, "Actions")}>
               <div class="admin-promo-actions">
                 <AdminButton
+                  data-admin-action="copy-code-bot-link"
+                  size="icon"
+                  variant="ghost"
+                  disabled={!p.bot_link}
+                  title={at("promo_copy_bot_link")}
+                  aria-label={at("promo_copy_bot_link")}
+                  onclick={() => promosStore.copyToClipboard(p.bot_link, at("promo_link_copied"))}
+                >
+                  <TelegramOutline />
+                </AdminButton>
+                <AdminButton
+                  data-admin-action="copy-code-webapp-link"
+                  size="icon"
+                  variant="ghost"
+                  disabled={!p.webapp_link}
+                  title={at("promo_copy_webapp_link")}
+                  aria-label={at("promo_copy_webapp_link")}
+                  onclick={() =>
+                    promosStore.copyToClipboard(p.webapp_link, at("promo_link_copied"))}
+                >
+                  <Link2 size={16} aria-hidden="true" />
+                </AdminButton>
+                <AdminButton
                   data-admin-action="open-code-settings"
                   size="icon"
                   variant="ghost"
@@ -824,9 +859,10 @@
                   class="admin-promo-toggle-btn"
                   data-admin-action="toggle-code"
                   size="sm"
+                  title={toggleLabel}
                   onclick={() => promosStore.togglePromo(p)}
                 >
-                  {p.is_active ? at("btn_disable", {}, "Off") : at("btn_enable", {}, "On")}
+                  <span class="admin-promo-toggle-label">{toggleLabel}</span>
                 </AdminButton>
                 <AdminButton
                   data-admin-action="delete-code"
