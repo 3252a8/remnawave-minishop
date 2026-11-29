@@ -17,6 +17,7 @@ COMMIT = "a" * 40
         ("stale", 0, False, False),
         ("dirty", 1, False, False),
         ("build-fails", 1, False, False),
+        ("postgres-start-fails", 1, True, False),
         ("migration-fails", 1, True, False),
     ],
 )
@@ -47,8 +48,15 @@ exit 0
             "mock 99999999 0 99999999 0%% /\\n'\n"
         ),
         "docker": """#!/bin/bash
+if [[ $2 == build ]]; then
+  echo "COMPOSE_BAKE=${COMPOSE_BAKE:-unset} $*" >> "$COMMAND_LOG"
+  if [[ $SCENARIO == build-fails ]]; then exit 1; fi
+  exit 0
+fi
 echo "$*" >> "$COMMAND_LOG"
-if [[ $SCENARIO == build-fails && $2 == build ]]; then exit 1; fi
+if [[ $2 == up && $* == *" postgres" ]]; then
+  if [[ $SCENARIO == postgres-start-fails ]]; then exit 1; fi
+fi
 if [[ $2 == run ]]; then
   for arg in "$@"; do
     if [[ $arg == --no-build ]]; then
@@ -86,13 +94,35 @@ exit 0
     )
     assert result.returncode == returncode, result.stdout + result.stderr
     calls = log.read_text() if log.exists() else ""
+    postgres_up = (
+        "compose up -d --no-build --no-recreate --pull missing --wait --wait-timeout 60 postgres"
+    )
+    app_up = "compose up -d --no-build --pull never --wait --wait-timeout 180"
     assert ("compose stop backend worker" in calls) == stops
-    assert ("compose up -d" in calls) == starts
+    assert (postgres_up in calls) == stops
+    assert (app_up in calls) == starts
+    if scenario == "postgres-start-fails":
+        assert "compose exec" not in calls
+        assert "compose run" not in calls
     if starts:
         assert f"Deployed {COMMIT}" in result.stdout
-        assert calls.index("compose build") < calls.index("compose stop")
+        assert "COMPOSE_BAKE=false compose build backend" in calls
+        assert "COMPOSE_BAKE=false compose build worker" in calls
+        assert "COMPOSE_BAKE=false compose build frontend" in calls
+        assert "compose build migrate" not in calls
+        assert calls.index("COMPOSE_BAKE=false compose build backend") < calls.index(
+            "COMPOSE_BAKE=false compose build worker"
+        )
+        assert calls.index("COMPOSE_BAKE=false compose build worker") < calls.index(
+            "COMPOSE_BAKE=false compose build frontend"
+        )
+        assert calls.index("COMPOSE_BAKE=false compose build frontend") < calls.index(
+            "compose stop"
+        )
+        assert calls.index("compose stop") < calls.index(postgres_up)
+        assert calls.index(postgres_up) < calls.index("compose exec")
         assert calls.index("compose exec") < calls.index("compose run")
-        assert calls.index("compose run") < calls.index("compose up")
+        assert calls.index("compose run") < calls.index(app_up)
         assert (checkout / "merged-file.py").stat().st_mode & 0o044 == 0o044
         backups = list((checkout / "backups").iterdir())
         assert len(backups) == 1
