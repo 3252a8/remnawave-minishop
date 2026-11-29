@@ -452,6 +452,9 @@ docker compose logs -f backend worker frontend
 
 Корневой `docker-compose.yml` оставлен для локальной сборки из исходников. Примеры в `deploy/examples` используют готовые Docker Hub-образы и не требуют указывать `-f`.
 
+Для сборки backend и worker на `amd64` Docker должен иметь доступ по HTTPS к
+`azure.archive.ubuntu.com`, откуда APT загружает пакеты Ubuntu, включая обновления безопасности.
+
 ## Раздельное размещение frontend и backend
 
 В split-схеме браузер не обращается к backend напрямую. `WEBAPP_API_BASE_URL` остается `/api`, а frontend nginx проксирует server-side upstream:

@@ -75,15 +75,19 @@ WORKDIR /app
 # The publisher rotates this cache key daily and forces a fresh release or retry.
 ARG REMNAWAVE_MINISHOP_APK_REFRESH=""
 
-# A 502 from an Ubuntu mirror fails the image build outright, so index refreshes
-# retry instead of taking the release down with them.
+# Ubuntu's minimal base has no CA bundle before the first APT install.
+COPY --from=version-input-ci /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
+# Use the Azure archive for amd64 builds and retry failed index downloads.
 RUN set -eux; \
     : "$REMNAWAVE_MINISHOP_APK_REFRESH"; \
+    sed -i -E 's#^URIs: http://(archive|security)\.ubuntu\.com/ubuntu/?$#URIs: https://azure.archive.ubuntu.com/ubuntu/#' \
+      /etc/apt/sources.list.d/ubuntu.sources; \
     printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
       > /etc/apt/apt.conf.d/99-minishop-retries; \
     apt_update_with_retries() { \
       for attempt in 1 2 3 4 5; do \
-        if apt-get update; then return 0; fi; \
+        if apt-get update --error-on=any; then return 0; fi; \
         echo "apt-get update failed (attempt ${attempt}/5), retrying" >&2; \
         sleep "$((attempt * 10))"; \
       done; \
