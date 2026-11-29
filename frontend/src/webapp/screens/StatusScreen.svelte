@@ -250,9 +250,9 @@
     border-radius: var(--radius-card);
     background: linear-gradient(
       100deg,
-      var(--card, #fff) 25%,
-      color-mix(in srgb, var(--text, #111) 7%, transparent) 45%,
-      var(--card, #fff) 65%
+      var(--panel) 25%,
+      color-mix(in srgb, var(--text) 7%, transparent) 45%,
+      var(--panel) 65%
     );
     background-size: 220% 100%;
     animation: status-shimmer 1.4s infinite;
@@ -262,7 +262,7 @@
     grid-template-columns: 38px minmax(0, 1fr);
     align-items: center;
     gap: 10px;
-    border-color: color-mix(in srgb, var(--accent, #00b86b) 35%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   }
   .status-overview-icon {
     width: 38px;
@@ -270,8 +270,8 @@
     border-radius: var(--radius-inner);
     display: grid;
     place-items: center;
-    color: var(--accent, #00b86b);
-    background: color-mix(in srgb, var(--accent, #00b86b) 13%, transparent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
   }
   .status-overview-line {
     display: flex;

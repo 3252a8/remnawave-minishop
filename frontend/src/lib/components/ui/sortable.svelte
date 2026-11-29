@@ -227,11 +227,7 @@
   .ui-sortable {
     --sortable-accent: var(--admin-ring, var(--accent));
     --sortable-drop-soft: color-mix(in srgb, var(--sortable-accent) 10%, transparent);
-    --sortable-drop-line: color-mix(
-      in srgb,
-      var(--sortable-accent) 78%,
-      var(--admin-text, #ffffff)
-    );
+    --sortable-drop-line: color-mix(in srgb, var(--sortable-accent) 78%, var(--admin-text));
     display: grid;
     gap: 8px;
     min-width: 0;

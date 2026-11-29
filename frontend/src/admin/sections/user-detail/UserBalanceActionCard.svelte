@@ -575,7 +575,7 @@
     padding: 12px;
     border: 1px solid var(--admin-border);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--admin-surface-2) 88%, var(--admin-surface-1));
+    background: color-mix(in srgb, var(--admin-surface-2) 88%, var(--admin-surface));
   }
   .balance-section-block {
     align-content: start;
@@ -583,18 +583,15 @@
   .balance-summary-tile {
     width: 100%;
     appearance: none;
-    background: color-mix(in srgb, var(--admin-surface-1) 82%, transparent);
+    background: color-mix(in srgb, var(--admin-surface) 82%, transparent);
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition:
-      border-color 0.16s ease,
-      background-color 0.16s ease;
+    transition: border-color 0.16s ease;
   }
   .balance-summary-tile:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--accent) 32%, var(--admin-border));
-    background: color-mix(in srgb, var(--accent) 4%, var(--admin-surface-1));
   }
   .balance-summary-tile:focus-visible {
     outline: none;
@@ -606,7 +603,6 @@
   }
   .balance-summary-tile.is-selected {
     border-color: color-mix(in srgb, var(--accent) 48%, var(--admin-border));
-    background: color-mix(in srgb, var(--accent) 7%, var(--admin-surface-1));
   }
   .balance-block-heading,
   .balance-history-title {

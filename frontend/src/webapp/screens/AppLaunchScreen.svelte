@@ -189,8 +189,8 @@
     display: grid;
     min-height: 100dvh;
     place-items: center;
-    padding: max(24px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
-      max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    padding: max(24px, var(--content-safe-area-top)) max(18px, var(--content-safe-area-right))
+      max(24px, var(--content-safe-area-bottom)) max(18px, var(--content-safe-area-left));
     box-sizing: border-box;
   }
 

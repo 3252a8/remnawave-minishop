@@ -47,6 +47,7 @@
     settingsOverriddenCountLabel,
     settingsParamsCountLabel,
   } from "./disclosureLabels";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type { SettingsSearchEntry } from "$lib/admin/settingsSearch";
   import type { SettingsDirtyEntry } from "$lib/admin/stores/settingsStore";
@@ -252,12 +253,7 @@
   }
 
   async function copyLoginProviderValue(key: string, value: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(value);
-      copiedLoginProviderKey = key;
-    } catch {
-      copiedLoginProviderKey = "";
-    }
+    copiedLoginProviderKey = (await copyTextToClipboard(value)) ? key : "";
   }
 </script>
 

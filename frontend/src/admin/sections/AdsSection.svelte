@@ -491,7 +491,7 @@
 >
   <div class="admin-dialog-content" data-dialog-content>
     {#if adPurchasesLoading}
-      <div style="padding: 24px; text-align: center; color: var(--admin-muted-fg);">
+      <div style="padding: 24px; text-align: center; color: var(--admin-muted);">
         {at("loading", {}, "Loading...")}
       </div>
     {:else if !adPurchasesList.length}

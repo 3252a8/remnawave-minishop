@@ -264,7 +264,7 @@
 
   .wata-subscription-contacts p {
     margin: 0;
-    color: var(--muted-foreground);
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.4;
   }

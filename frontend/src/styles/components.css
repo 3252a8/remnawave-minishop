@@ -2026,9 +2026,7 @@
     align-content: start;
     gap: 10px;
     overflow: visible;
-    padding-bottom: calc(
-      var(--bottom-nav-height) + max(var(--bottom-nav-offset), env(safe-area-inset-bottom)) + 12px
-    );
+    padding-bottom: calc(var(--bottom-nav-height) + var(--bottom-nav-bottom) + 12px);
   }
 
   .support-ticket-screen > .support-ticket-state-card {

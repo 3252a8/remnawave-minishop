@@ -347,7 +347,7 @@
     font-size: 11px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--admin-text-muted, #9aa3b2);
+    color: var(--admin-muted);
     pointer-events: none;
   }
 
@@ -357,7 +357,7 @@
   }
 
   .support-admin-composer-counter.is-over {
-    color: var(--admin-danger, #ff5c5c);
+    color: var(--danger);
   }
 
   .support-admin-composer-actions {

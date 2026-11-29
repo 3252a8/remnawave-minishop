@@ -19,7 +19,7 @@ a {
 /* The home artwork deliberately uses the immersive fullscreen canvas. Every
    other customer screen keeps Telegram's transparent header out of its content. */
 .phone-screen.home-screen {
-  padding-top: max(16px, env(safe-area-inset-top, 0px));
+  padding-top: max(16px, var(--system-safe-area-top));
 }
 
 /* One vertical rhythm for every cabinet screen; screens do not set their own. */
@@ -1181,7 +1181,7 @@ a {
 
 .security-email-source-logos > :not(:first-child) {
   margin-left: -7px;
-  filter: drop-shadow(0 0 2px var(--surface));
+  filter: drop-shadow(0 0 2px var(--panel));
 }
 
 .security-status {
@@ -1635,7 +1635,7 @@ a {
 }
 
 .checkout-addon-unavailable {
-  color: var(--warning-text, #fbbf24);
+  color: var(--warning-text);
   padding: 0 2px 2px;
 }
 
@@ -3533,7 +3533,7 @@ a {
   padding: 12px;
   border: 1px dashed var(--border);
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--card) 78%, var(--accent) 22%);
+  background: color-mix(in srgb, var(--panel) 78%, var(--accent) 22%);
 }
 
 .dev-login-heading {
@@ -4352,7 +4352,7 @@ a {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     min-height: 100dvh;
-    padding: max(32px, env(safe-area-inset-top, 0px)) var(--desktop-page-gutter) 42px
+    padding: max(32px, var(--system-safe-area-top)) var(--desktop-page-gutter) 42px
       calc(var(--desktop-rail-width) + var(--desktop-page-gutter));
   }
 

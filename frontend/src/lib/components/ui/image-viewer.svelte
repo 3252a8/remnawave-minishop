@@ -320,9 +320,9 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    border: 1px solid var(--border, rgba(148, 163, 184, 0.26));
+    border: 1px solid var(--border);
     border-radius: 18px;
-    background: color-mix(in srgb, var(--panel, #0b1220) 96%, #020617);
+    background: color-mix(in srgb, var(--panel) 96%, #020617);
     box-shadow: 0 32px 96px rgba(0, 0, 0, 0.55);
   }
 
@@ -334,8 +334,8 @@
     gap: 16px;
     min-width: 0;
     padding: 10px 12px 10px 16px;
-    border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.24));
-    background: color-mix(in srgb, var(--panel-2, #111827) 94%, transparent);
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--panel-2) 94%, transparent);
   }
 
   .image-viewer-toolbar strong {
@@ -343,7 +343,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text, #f8fafc);
+    color: var(--text);
     font-size: 14px;
   }
 
@@ -356,7 +356,7 @@
 
   .image-viewer-scale {
     min-width: 50px;
-    color: var(--muted, #94a3b8);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
     text-align: center;
     font-size: 12px;

@@ -68,7 +68,7 @@
     box-sizing: border-box;
     border: 1px solid var(--ui-plate-border, var(--border));
     border-radius: var(--ui-plate-radius, 12px);
-    background: var(--ui-plate-bg, var(--surface-2, var(--surface)));
+    background: var(--ui-plate-bg, var(--panel));
     opacity: 0;
     visibility: hidden;
     transition: var(--ui-plate-transition, opacity 0.14s ease, visibility 0s linear 0.14s);
@@ -96,7 +96,7 @@
     height: var(--ui-plate-arrow-size);
     border-top: 1px solid var(--ui-plate-border, var(--border));
     border-left: 1px solid var(--ui-plate-border, var(--border));
-    background: var(--ui-plate-bg, var(--surface-2, var(--surface)));
+    background: var(--ui-plate-bg, var(--panel));
   }
 
   .ui-plate--arrow-top > .ui-plate-arrow {

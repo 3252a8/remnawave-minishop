@@ -111,6 +111,9 @@
     var(--tg-safe-area-inset-left, 0px),
     var(--tg-content-safe-area-inset-left, 0px)
   );
+  /* The browser's own top inset without Telegram's content inset. Only the home
+     artwork reads it, so its immersive canvas stays under Telegram's header. */
+  --system-safe-area-top: env(safe-area-inset-top, 0px);
   --safe-inline: max(var(--content-safe-area-left), var(--content-safe-area-right));
   --nav-inline-gutter: max(var(--screen-gutter), var(--safe-inline));
   --bottom-nav-height: 64px;
@@ -382,7 +385,7 @@ html {
 }
 
 body {
-  background: var(--bg, #02070b);
+  background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   letter-spacing: 0;
@@ -425,7 +428,7 @@ input {
 .app-shell {
   --home-logo-scale-effective: var(--home-logo-scale-mobile, var(--home-logo-scale, 1));
   min-height: 100dvh;
-  background: var(--bg, #02070b) !important;
+  background: var(--bg) !important;
   color: var(--text);
   font-family: var(--font-ui);
 }

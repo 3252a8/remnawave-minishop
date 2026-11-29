@@ -26,6 +26,7 @@
     type SettingsSearchEntry,
   } from "$lib/admin/settingsSearch";
   import { filterServerStatusSettings } from "$lib/admin/serverStatusSettings";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type {
     SettingField,
@@ -683,20 +684,19 @@
 
   async function copyWebhookUrl(webhook: GroupWebhook): Promise<void> {
     if (!webhook?.url) return;
-    try {
-      await navigator.clipboard.writeText(webhook.url);
-      copiedWebhookKey = webhook.key;
-      if (copiedWebhookTimer && typeof window !== "undefined") {
-        window.clearTimeout(copiedWebhookTimer);
-      }
-      if (typeof window !== "undefined") {
-        copiedWebhookTimer = window.setTimeout(() => {
-          copiedWebhookKey = "";
-          copiedWebhookTimer = null;
-        }, 1400);
-      }
-    } catch {
+    if (!(await copyTextToClipboard(webhook.url))) {
       copiedWebhookKey = "";
+      return;
+    }
+    copiedWebhookKey = webhook.key;
+    if (copiedWebhookTimer && typeof window !== "undefined") {
+      window.clearTimeout(copiedWebhookTimer);
+    }
+    if (typeof window !== "undefined") {
+      copiedWebhookTimer = window.setTimeout(() => {
+        copiedWebhookKey = "";
+        copiedWebhookTimer = null;
+      }, 1400);
     }
   }
 

@@ -171,7 +171,7 @@
     display: grid;
     place-items: center;
     padding: 28px 16px;
-    background: var(--background, #070a0e);
+    background: var(--bg);
   }
 
   .unsubscribe-shell {
@@ -185,7 +185,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    color: var(--foreground, #f4f7fa);
+    color: var(--text);
   }
 
   .unsubscribe-brand img {
@@ -202,23 +202,23 @@
   .unsubscribe-email {
     justify-self: center;
     padding: 7px 11px;
-    border: 1px solid var(--border, #26303b);
+    border: 1px solid var(--border);
     border-radius: 999px;
-    color: var(--muted-foreground, #9aa3b2);
+    color: var(--muted);
     font-size: 12px;
   }
 
   .unsubscribe-state {
     padding: 14px 16px;
-    border: 1px solid var(--border, #26303b);
+    border: 1px solid var(--border);
     border-radius: var(--radius-card);
-    color: var(--muted-foreground, #9aa3b2);
+    color: var(--muted);
     text-align: center;
   }
 
   .unsubscribe-state--success {
-    border-color: color-mix(in srgb, var(--primary, #00fe7a) 55%, transparent);
-    color: var(--primary, #00fe7a);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    color: var(--accent);
   }
 
   .unsubscribe-state--error {

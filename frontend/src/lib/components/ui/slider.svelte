@@ -151,7 +151,7 @@
     height: 0.34rem;
     overflow: hidden;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--border, #334155) 72%, var(--panel, #0f172a));
+    background: color-mix(in srgb, var(--border) 72%, var(--panel));
   }
 
   :global(.checkout-slider-range) {
@@ -189,8 +189,8 @@
     width: 0.19rem;
     height: 0.19rem;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--muted, #94a3b8) 82%, white 18%);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel, #0f172a) 42%, transparent);
+    background: color-mix(in srgb, var(--muted) 82%, white 18%);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel) 42%, transparent);
     transition:
       background 140ms ease,
       box-shadow 140ms ease,
@@ -199,7 +199,7 @@
 
   .checkout-slider-tick.active > span {
     scale: 1.08;
-    background: color-mix(in srgb, var(--panel, #07120d) 86%, black 14%);
+    background: color-mix(in srgb, var(--panel) 86%, black 14%);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 62%, transparent);
   }
 
@@ -213,9 +213,9 @@
     border: 0.15rem solid var(--accent);
     border-radius: 999px;
     outline: none;
-    background: var(--panel, #0f172a);
+    background: var(--panel);
     box-shadow:
-      0 0 0 0.11rem color-mix(in srgb, var(--panel, #0f172a) 84%, transparent),
+      0 0 0 0.11rem color-mix(in srgb, var(--panel) 84%, transparent),
       0 0.1rem 0.55rem color-mix(in srgb, var(--accent) 38%, transparent);
     transition:
       scale 120ms ease,
@@ -227,7 +227,7 @@
   :global(.checkout-slider-thumb[data-active]) {
     scale: 1.09;
     box-shadow:
-      0 0 0 0.14rem color-mix(in srgb, var(--panel, #0f172a) 84%, transparent),
+      0 0 0 0.14rem color-mix(in srgb, var(--panel) 84%, transparent),
       0 0.12rem 0.7rem color-mix(in srgb, var(--accent) 50%, transparent);
   }
 

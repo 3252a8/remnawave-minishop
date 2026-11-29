@@ -76,6 +76,7 @@
   import PartnerActionDialog from "./partners/PartnerActionDialog.svelte";
   import PartnerOperationDetails from "./partners/PartnerOperationDetails.svelte";
   import PartnerReferralImportBanner from "./partners/PartnerReferralImportBanner.svelte";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import "./partnersSection.css";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -696,12 +697,9 @@
   });
 
   async function copyLink(url: string): Promise<void> {
-    try {
-      await navigator.clipboard?.writeText(url);
-      actionStatus = at("partners_link_copied", {}, "Partner link copied");
-    } catch {
-      actionStatus = at("partners_link_copy_failed", {}, "Could not copy the partner link");
-    }
+    actionStatus = (await copyTextToClipboard(url))
+      ? at("partners_link_copied", {}, "Partner link copied")
+      : at("partners_link_copy_failed", {}, "Could not copy the partner link");
   }
 </script>
 

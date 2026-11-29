@@ -142,8 +142,8 @@
     white-space: nowrap;
   }
   .gift-status.activated {
-    color: var(--success, #22c55e);
-    background: color-mix(in srgb, var(--success, #22c55e) 10%, transparent);
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 10%, transparent);
   }
   .gift-details {
     display: flex;

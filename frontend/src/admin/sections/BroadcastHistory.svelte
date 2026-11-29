@@ -742,7 +742,7 @@
     justify-content: space-between;
   }
   .broadcast-history-id {
-    color: var(--admin-text-dim);
+    color: var(--admin-dim);
     font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 11px;
   }
@@ -756,7 +756,7 @@
     min-width: 0;
   }
   .broadcast-detail-meta dt {
-    color: var(--admin-text-dim);
+    color: var(--admin-dim);
     font-size: 10px;
     text-transform: uppercase;
   }
@@ -778,7 +778,7 @@
   .broadcast-progress-stats {
     display: grid;
     gap: 5px;
-    color: var(--admin-text-muted);
+    color: var(--admin-muted);
     font-size: 12px;
   }
   .broadcast-history-texts {
@@ -815,7 +815,7 @@
     overflow-wrap: anywhere;
   }
   .broadcast-history-button small {
-    color: var(--admin-text-muted);
+    color: var(--admin-muted);
   }
   .broadcast-progress {
     display: grid;

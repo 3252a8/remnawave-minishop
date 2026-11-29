@@ -6,6 +6,7 @@
   import Input from "$components/ui/input.svelte";
   import Checkbox from "$components/ui/checkbox.svelte";
   import Dialog from "$components/ui/dialog.svelte";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import { giftState, forgetGift, type GiftView } from "$lib/webapp/gifts.svelte.js";
   import { buildTariffCatalog, firstAvailableMethod } from "$lib/webapp/tariffs.js";
@@ -201,12 +202,7 @@
   }
 
   async function copy(link: string) {
-    try {
-      await navigator.clipboard.writeText(link);
-      copied = true;
-    } catch {
-      copied = false;
-    }
+    copied = await copyTextToClipboard(link);
   }
 
   $effect(() => {
@@ -510,7 +506,7 @@
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   .gift-hero.success {
-    color: var(--success, #22c55e);
+    color: var(--success);
   }
   .gift-lead {
     text-align: center;

@@ -824,11 +824,11 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--danger, #ec4d62);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #ec4d62) 18%, transparent);
+    background: var(--danger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
   }
   .plugin-update-message {
-    color: var(--danger, #ec4d62) !important;
+    color: var(--danger) !important;
     font-weight: 650;
   }
   .plugin-card-body > p {
@@ -860,7 +860,7 @@
     background: var(--accent);
   }
   .plugin-state.pending .state-dot {
-    background: var(--warning, #d7a33b);
+    background: var(--warning);
   }
   .plugin-card-actions {
     padding-top: 12px;

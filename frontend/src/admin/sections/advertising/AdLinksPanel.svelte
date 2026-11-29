@@ -13,6 +13,7 @@
     AdminTable,
   } from "$components/patterns/admin/index.js";
   import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import { adDate, type AdDetail, type Translate, type Mutate } from "./types";
   let {
     data,
@@ -60,12 +61,8 @@
   }
   async function copy(value: string) {
     copyError = false;
-    try {
-      await navigator.clipboard.writeText(value);
-      copied = value;
-    } catch {
-      copyError = true;
-    }
+    if (await copyTextToClipboard(value)) copied = value;
+    else copyError = true;
   }
   function namedUrl(url: string): string {
     if (!/^[A-Za-z0-9_]+$/.test(appName)) return "";

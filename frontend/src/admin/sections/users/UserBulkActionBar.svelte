@@ -221,7 +221,7 @@
     border: 1px solid var(--admin-border);
     border-radius: 12px;
     background: var(--panel-2);
-    box-shadow: var(--admin-card-shadow, 0 12px 36px rgb(0 0 0 / 18%));
+    box-shadow: var(--shadow-popover);
   }
 
   .bulk-group {

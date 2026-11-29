@@ -856,7 +856,7 @@
 
 <style>
   .admin-payment-meta-link {
-    color: var(--admin-primary);
+    color: var(--accent-readable, var(--accent));
     font-weight: 700;
   }
 
@@ -884,10 +884,10 @@
     display: grid;
     gap: 6px;
     padding: 10px 12px 10px 28px;
-    border: 1px solid color-mix(in srgb, var(--admin-warning) 45%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
     border-radius: 10px;
     color: var(--admin-text);
-    background: color-mix(in srgb, var(--admin-warning) 10%, transparent);
+    background: color-mix(in srgb, var(--warning) 10%, transparent);
   }
 
   .admin-payment-action-check,

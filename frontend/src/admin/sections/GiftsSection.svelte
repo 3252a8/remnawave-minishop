@@ -21,6 +21,7 @@
   import GiftCreateDialog from "./GiftCreateDialog.svelte";
   import GiftRevokeDialog from "./GiftRevokeDialog.svelte";
   import { canRevokePaidGift } from "$lib/admin/giftRevoke.js";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   type AdminGift = components["schemas"]["AdminGiftView"];
   let {
     api,
@@ -122,12 +123,8 @@
   async function copyLink(link: string) {
     copiedLink = null;
     copyFailed = false;
-    try {
-      await navigator.clipboard.writeText(link);
-      copiedLink = link;
-    } catch {
-      copyFailed = true;
-    }
+    if (await copyTextToClipboard(link)) copiedLink = link;
+    else copyFailed = true;
   }
   function created(gift: AdminGift) {
     createOpen = false;
