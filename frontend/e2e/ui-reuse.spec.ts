@@ -1525,6 +1525,9 @@ for (const [device, viewport] of [
         .toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
       const headingBounds = await dialog.locator(".dialog-head").boundingBox();
       expect(headingBounds!.y).toBeGreaterThanOrEqual(96);
+      const shortViewport = { width: viewport.width, height: 460 };
+      await page.setViewportSize(shortViewport);
+      await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, ...shortViewport });
       await dialog.locator('.admin-select-trigger[aria-label="Фильтр"]').click();
       const menu = page.locator(".admin-select-content[data-state='open']");
       const menuViewport = menu.locator(".admin-select-viewport");
@@ -1532,20 +1535,16 @@ for (const [device, viewport] of [
       const menuBounds = await menu.boundingBox();
       expect(menuBounds).not.toBeNull();
       expect(menuBounds!.y).toBeGreaterThanOrEqual(96);
-      expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(viewport.height - 12);
-      const overflow = await menuViewport.evaluate((node) => node.scrollHeight - node.clientHeight);
-      expect(overflow).toBeGreaterThan(0);
+      expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(shortViewport.height - 12);
+      await expect
+        .poll(() => menuViewport.evaluate((node) => node.scrollHeight - node.clientHeight))
+        .toBeGreaterThan(0);
       await menuViewport.evaluate((node) => {
         node.scrollTop = node.scrollHeight;
       });
       await expect(menu.getByRole("option").last()).toBeInViewport();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
-      const shortViewport = { width: viewport.width, height: 460 };
-      await page.setViewportSize(shortViewport);
-      await expect
-        .poll(() => dialog.boundingBox())
-        .toEqual({ x: 0, y: 0, ...shortViewport });
       const done = dialog.getByRole("button", { name: "Готово", exact: true });
       await done.scrollIntoViewIfNeeded();
       await expect(done).toBeInViewport();
