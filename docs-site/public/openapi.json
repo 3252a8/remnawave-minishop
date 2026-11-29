@@ -19951,6 +19951,19 @@
             "default": null,
             "title": "Renew Hwid Devices"
           },
+          "return_target": {
+            "anyOf": [
+              {
+                "const": "android_app",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Return Target"
+          },
           "sale_mode": {
             "anyOf": [
               {
@@ -20203,6 +20216,19 @@
             ],
             "default": null,
             "title": "Renew Hwid Devices"
+          },
+          "return_target": {
+            "anyOf": [
+              {
+                "const": "android_app",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Return Target"
           },
           "sale_mode": {
             "anyOf": [
@@ -20512,6 +20538,19 @@
             ],
             "default": null,
             "title": "Renew Hwid Devices"
+          },
+          "return_target": {
+            "anyOf": [
+              {
+                "const": "android_app",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Return Target"
           },
           "sale_mode": {
             "anyOf": [

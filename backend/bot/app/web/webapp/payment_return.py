@@ -126,20 +126,18 @@ def _request_language(request: web.Request, settings: Settings) -> str:
         return "ru"
     if accept.startswith("en"):
         return "en"
-    return _normalize_language(getattr(settings, "DEFAULT_LANGUAGE", "ru"))
+    return _normalize_language(settings.DEFAULT_LANGUAGE)
 
 
 async def android_assetlinks_route(request: web.Request) -> web.Response:
     """Serve Android Digital Asset Links for App Link verification."""
     settings: Settings = get_settings(request)
     fingerprints = parse_sha256_cert_fingerprints(
-        getattr(settings, "ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS", "")
+        settings.ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS
     )
     if not fingerprints:
         raise web.HTTPNotFound(text="assetlinks_not_configured")
-    package_name = normalize_android_package_name(
-        getattr(settings, "ANDROID_APP_LINK_PACKAGE_NAME", ANDROID_DEFAULT_PACKAGE_NAME)
-    )
+    package_name = normalize_android_package_name(settings.ANDROID_APP_LINK_PACKAGE_NAME)
     payload = [
         {
             "relation": ["delegate_permission/common.handle_all_urls"],
@@ -175,9 +173,7 @@ async def payment_return_route(request: web.Request) -> web.Response:
     nonce = html.escape(str(request.get("csp_nonce", "")), quote=True)
     lang = _request_language(request, settings)
     messages = _payment_return_i18n_payload(request, lang)
-    package_name = normalize_android_package_name(
-        getattr(settings, "ANDROID_APP_LINK_PACKAGE_NAME", ANDROID_DEFAULT_PACKAGE_NAME)
-    )
+    package_name = normalize_android_package_name(settings.ANDROID_APP_LINK_PACKAGE_NAME)
     intent_url = (
         f"intent://{ANDROID_PAYMENT_RETURN_HOST}"
         f"#Intent;scheme={ANDROID_PAYMENT_RETURN_SCHEME};package={package_name};end"
