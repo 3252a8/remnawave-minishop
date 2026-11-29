@@ -1515,10 +1515,16 @@ for (const [device, viewport] of [
       await expect(page.locator(".admin-list-toolbar-filters")).toBeHidden();
       await page.evaluate(() => {
         document.documentElement.style.setProperty("--telegram-fullscreen-fallback-top", "96px");
+        document.documentElement.style.setProperty("--tg-content-safe-area-inset-bottom", "30px");
       });
       await page.locator(".admin-users-filter-toggle").click();
       const dialog = page.locator(".admin-users-filter-dialog");
       await expect(dialog).toBeVisible();
+      await expect
+        .poll(() => dialog.boundingBox())
+        .toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+      const headingBounds = await dialog.locator(".dialog-head").boundingBox();
+      expect(headingBounds!.y).toBeGreaterThanOrEqual(96);
       await dialog.locator('.admin-select-trigger[aria-label="Фильтр"]').click();
       const menu = page.locator(".admin-select-content[data-state='open']");
       const menuViewport = menu.locator(".admin-select-viewport");
@@ -1535,7 +1541,20 @@ for (const [device, viewport] of [
       await expect(menu.getByRole("option").last()).toBeInViewport();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
+      const shortViewport = { width: viewport.width, height: 460 };
+      await page.setViewportSize(shortViewport);
+      await expect
+        .poll(() => dialog.boundingBox())
+        .toEqual({ x: 0, y: 0, ...shortViewport });
+      const done = dialog.getByRole("button", { name: "Готово", exact: true });
+      await done.scrollIntoViewIfNeeded();
+      await expect(done).toBeInViewport();
+      const doneBounds = await done.boundingBox();
+      expect(Math.round(doneBounds!.y + doneBounds!.height)).toBeLessThanOrEqual(
+        shortViewport.height - 30
+      );
       await dialog.locator(".dialog-head button").click();
+      await page.setViewportSize(viewport);
     }
 
     // Users have enough pages for the jump field; short lists show page buttons only.

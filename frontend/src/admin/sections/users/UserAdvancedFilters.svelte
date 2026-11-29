@@ -48,6 +48,7 @@
 
 <Dialog
   open
+  mobileFullscreen
   class="admin-dialog admin-users-filter-dialog"
   title={at("users_filters_title", {}, "User filters")}
   description={at(
@@ -168,24 +169,6 @@
 
   .admin-users-filter-fields-sheet {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 720px) {
-    :global(.dialog:has(.admin-users-filter-dialog)) {
-      align-items: end;
-      padding: max(12px, var(--content-safe-area-top)) var(--content-safe-area-right)
-        var(--content-safe-area-bottom) var(--content-safe-area-left);
-    }
-
-    :global(.admin-users-filter-dialog) {
-      width: 100%;
-      max-height: min(82dvh, 620px, var(--dialog-available-height));
-      padding: 16px;
-      border-right: 0;
-      border-bottom: 0;
-      border-left: 0;
-      border-radius: 18px 18px 0 0;
-    }
   }
 
   .advanced-filter-group {

@@ -33,6 +33,7 @@
     focusKey?: string;
     /** Escape transformed/scrolling ancestors when a dialog is nested in a card or dialog. */
     portal?: boolean;
+    mobileFullscreen?: boolean;
     titleIcon?: Snippet;
     headerContent?: Snippet;
     /** Fixed actions after the scrollable body. */
@@ -52,6 +53,7 @@
     focusOnOpen = true,
     focusKey = "",
     portal = false,
+    mobileFullscreen = false,
     titleIcon,
     headerContent,
     footer,
@@ -117,6 +119,7 @@
     <div
       bind:this={overlay}
       class="dialog"
+      class:dialog-mobile-fullscreen={mobileFullscreen}
       role="dialog"
       aria-modal="true"
       aria-label={title}
