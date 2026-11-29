@@ -22,6 +22,7 @@ from ..shared import (
     build_payment_record_payload,
     format_decimal_amount,
 )
+from ..shared.return_url import resolve_return_url
 from .auto_renew import (
     TRANSPORT_RETRY_DEADLINE,
     YOOKASSA_IDEMPOTENCE_WINDOW,
@@ -137,10 +138,10 @@ class YooKassaService(YooKassaSdkQueryMixin):
     def return_url(self) -> str:
         url = self._configured_return_url_override or self.config.RETURN_URL
         if url:
-            return url
+            return resolve_return_url(url)
         if self._bot_username_for_default_return:
-            return f"https://t.me/{self._bot_username_for_default_return}"
-        return "https://example.com/payment_error_no_return_url_configured"
+            return resolve_return_url(f"https://t.me/{self._bot_username_for_default_return}")
+        return resolve_return_url("https://example.com/payment_error_no_return_url_configured")
 
     @property
     def recurring_active(self) -> bool:

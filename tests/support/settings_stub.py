@@ -191,6 +191,8 @@ DEFAULT_SETTINGS_VALUES: dict[str, Any] = {
     "WEBAPP_API_BASE_URL": "/api",
     "MINISHOP_EDGE_TOKEN": "",
     "MINISHOP_EDGE_TOKEN_HEADER": "X-Minishop-Edge-Token",
+    "ANDROID_APP_LINK_PACKAGE_NAME": "com.freemanvpn.android",
+    "ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS": "",
     "MENU_BUTTONS_JSON": "[]",
     "WEBAPP_PRIMARY_COLOR": "#00fe7a",
     "WEBAPP_COMPACT_HOME_ENABLED": False,

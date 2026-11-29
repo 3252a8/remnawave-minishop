@@ -47,6 +47,7 @@ from ..shared import (
     safe_callback_answer,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import current_return_url_override, resolve_return_url
 from .manifest import _CONFIG_MANIFEST, _PRESENTATION_MANIFEST
 from .payloads import (
     bill_id_value as _bill_id_value,
@@ -295,7 +296,9 @@ class PallyService(HttpClientMixin):
 
     @property
     def return_url(self) -> str:
-        return self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
 
     @property
     def ttl_seconds(self) -> int | None:
@@ -442,12 +445,18 @@ class PallyService(HttpClientMixin):
             body["name"] = self.config.NAME[:255]
         if self.ttl_seconds:
             body["ttl"] = str(self.ttl_seconds)
-        if self.return_url:
-            body["return_url"] = self.return_url[:500]
-        if self.config.SUCCESS_URL:
-            body["success_url"] = self.config.SUCCESS_URL[:500]
-        if self.config.FAIL_URL:
-            body["fail_url"] = self.config.FAIL_URL[:500]
+        override = current_return_url_override()
+        if override:
+            body["return_url"] = override[:500]
+            body["success_url"] = override[:500]
+            body["fail_url"] = override[:500]
+        else:
+            if self.return_url:
+                body["return_url"] = self.return_url[:500]
+            if self.config.SUCCESS_URL:
+                body["success_url"] = self.config.SUCCESS_URL[:500]
+            if self.config.FAIL_URL:
+                body["fail_url"] = self.config.FAIL_URL[:500]
         commission = _bool_form_value(self.config.PAYER_PAYS_COMMISSION)
         if commission is not None:
             body["payer_pays_commission"] = commission

@@ -30,6 +30,7 @@ from bot.payment_providers.shared.entitlement_context import (
     build_entitlement_context_snapshot_from_values,
     snapshot_current_entitlement_context,
 )
+from bot.payment_providers.shared.return_url import payment_return_url_override
 from bot.services.balance_recurring import BALANCE_RECURRING_ADDON_BASES
 from bot.services.checkout_addons import checkout_addon_grants
 from bot.services.device_topup_availability import resolve_device_topup_availability
@@ -101,6 +102,7 @@ from .billing_tariff_access import request_tariff_access_code, require_user_avai
 from .common import (
     _resolve_numeric_option_key,
 )
+from .payment_return import resolve_payment_return_url
 
 logger = logging.getLogger(__name__)
 
@@ -591,6 +593,7 @@ async def create_payment_route(request: web.Request) -> web.Response:
             checkout_bundle_hash=checkout_bundle.digest,
             payer_email=(str(payment_payload.payer_email) if payment_payload.payer_email else None),
             payer_phone=payment_payload.payer_phone,
+            return_target=payment_payload.return_target,
         )
 
 
@@ -621,6 +624,7 @@ async def _create_subscription_payment(
     checkout_bundle_hash: str | None = None,
     payer_email: str | None = None,
     payer_phone: str | None = None,
+    return_target: str | None = None,
 ) -> web.Response:
     settings: Settings = get_settings(request)
     checkout_grants = checkout_addon_grants(checkout_bundle_snapshot)
@@ -975,6 +979,12 @@ async def _create_subscription_payment(
             )
             if reusable_response is not None:
                 return reusable_response
-        return await provider_spec.create_webapp_payment(payment_context)
+        payment_return_url = resolve_payment_return_url(
+            request,
+            settings,
+            return_target,
+        )
+        with payment_return_url_override(payment_return_url):
+            return await provider_spec.create_webapp_payment(payment_context)
 
     return _json_error(400, "payment_unavailable", "Payment method unavailable")

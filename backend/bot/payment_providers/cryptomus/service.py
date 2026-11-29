@@ -45,6 +45,7 @@ from ..shared.managed_mandates import (
     settle_managed_charge,
     update_mandate_state,
 )
+from ..shared.return_url import resolve_return_url
 from .config import CryptomusConfig, CryptomusPresentation
 
 
@@ -133,7 +134,9 @@ class CryptomusService(HttpClientMixin, ManagedMandateMixin):
             "currency": currency.upper(),
             "order_id": str(payment_db_id),
             "url_callback": f"{self.settings.WEBHOOK_BASE_URL.rstrip('/')}/webhook/cryptomus",
-            "url_return": self.config.RETURN_URL or f"https://t.me/{self._default_return_url}",
+            "url_return": resolve_return_url(
+                self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+            ),
             "lifetime": self.config.LIFETIME_SECONDS,
             "accuracy_payment_percent": 0,
             "is_payment_multiple": True,

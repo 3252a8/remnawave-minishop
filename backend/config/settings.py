@@ -708,6 +708,20 @@ class Settings(
     SUPPORT_ADMIN_EMAIL_COOLDOWN_SECONDS: int = Field(default=30 * 60)
     SUBSCRIPTION_MINI_APP_URL: str | None = Field(default=None)
     PUBLIC_APP_URL: str | None = Field(default=None)
+    ANDROID_APP_LINK_PACKAGE_NAME: str = Field(
+        default="com.freemanvpn.android",
+        description=(
+            "Android applicationId used for /.well-known/assetlinks.json and "
+            "the /payment-return fallback deep link."
+        ),
+    )
+    ANDROID_APP_LINK_SHA256_CERT_FINGERPRINTS: str = Field(
+        default="",
+        description=(
+            "Comma- or newline-separated SHA-256 signing certificate fingerprints "
+            "published in /.well-known/assetlinks.json for Android App Links."
+        ),
+    )
     SUBSCRIPTION_GATEWAY_ENABLED: bool = Field(default=True)
     SUBSCRIPTION_LINK_MODE: Literal["panel", "minishop"] = Field(default="panel")
     SUBSCRIPTION_GATEWAY_REWRITE_PROFILE_PAGE_URL: bool = Field(default=False)

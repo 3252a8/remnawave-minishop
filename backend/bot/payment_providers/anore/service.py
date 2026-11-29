@@ -34,6 +34,7 @@ from ..shared import (
 )
 from ..shared.app_context import app_required
 from ..shared.hosted_settlement import settle_hosted_payment
+from ..shared.return_url import resolve_return_url
 from .config import AnoreConfig, AnorePresentation
 
 
@@ -78,7 +79,9 @@ class AnoreService(HttpClientMixin):
             "currency": currency,
             "orderId": str(payment_db_id),
             "description": description,
-            "getbackurl": self.config.RETURN_URL or f"https://t.me/{self._default_return_url}",
+            "getbackurl": resolve_return_url(
+                self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+            ),
             "callbackUrl": f"{self.settings.WEBHOOK_BASE_URL.rstrip('/')}/webhook/anore",
         }
         if self.config.SHOP_ID:

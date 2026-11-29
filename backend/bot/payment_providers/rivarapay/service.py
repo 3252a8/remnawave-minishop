@@ -18,6 +18,7 @@ from ..base import ServiceFactoryContext, normalize_payment_currency_code
 from ..shared import CreatePaymentRequest, HttpClientMixin, post_json_request
 from ..shared.common import payment_amount_and_currency_match
 from ..shared.hosted_settlement import settle_hosted_payment
+from ..shared.return_url import resolve_return_url
 from .config import INTENTS_URL, RivaraPayConfig
 
 logger = logging.getLogger(__name__)
@@ -130,7 +131,7 @@ class RivaraPayService(HttpClientMixin):
             "description": request.description[:500],
             "allowedMethods": [method],
         }
-        if return_url := self.config.RETURN_URL or self._default_return_url:
+        if return_url := resolve_return_url(self.config.RETURN_URL or self._default_return_url):
             body["returnUrl"] = return_url
         return await post_json_request(
             await self._get_session(),

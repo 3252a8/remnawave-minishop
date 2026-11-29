@@ -51,6 +51,7 @@ from ..shared import (
     run_webapp_payment,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import resolve_return_url
 from .constants import (
     HELEKET_DEFAULT_API_URL,
     HELEKET_DEFAULT_SUPPORTED_CURRENCIES,
@@ -310,11 +311,13 @@ class HeleketService(HttpClientMixin):
 
     @property
     def return_url(self) -> str:
-        return self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
 
     @property
     def success_url(self) -> str:
-        return self.config.SUCCESS_URL or self.return_url
+        return resolve_return_url(self.config.SUCCESS_URL or self.return_url)
 
     @property
     def lifetime_seconds(self) -> int:

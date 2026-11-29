@@ -53,6 +53,7 @@ from ..shared import (
     safe_callback_answer,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import resolve_return_url
 from .manifest import _CONFIG_MANIFEST, _PRESENTATION_MANIFEST
 
 logger = logging.getLogger(__name__)
@@ -207,11 +208,13 @@ class CloudPaymentsService(HttpClientMixin):
 
     @property
     def return_url(self) -> str:
-        return self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
 
     @property
     def failed_url(self) -> str:
-        return self.config.FAILED_URL or self.return_url
+        return resolve_return_url(self.config.FAILED_URL or self.return_url)
 
     @property
     def verify_webhook_signature(self) -> bool:

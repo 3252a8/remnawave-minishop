@@ -94,6 +94,11 @@ from .recurring import (
     service_manages_recurrence,
     service_supports_recurring,
 )
+from .return_url import (
+    current_return_url_override,
+    payment_return_url_override,
+    resolve_return_url,
+)
 from .success import (
     PAYMENT_STATUS_PENDING_FINALIZATION,
     PaymentSuccessOutcome,
@@ -158,6 +163,7 @@ __all__ = [
     "constant_time_compare",
     "create_base_payment_record",
     "create_webapp_payment_record",
+    "current_return_url_override",
     "decimal_amounts_equal",
     "describe_payment",
     "edit_or_answer",
@@ -188,6 +194,7 @@ __all__ = [
     "payment_link_message_text",
     "payment_link_response",
     "payment_record_amounts",
+    "payment_return_url_override",
     "payment_unavailable",
     "payment_units_for_activation",
     "payment_uses_entitlement_context",
@@ -199,6 +206,7 @@ __all__ = [
     "render_payment_link",
     "resolve_inviter_name",
     "resolve_referral_bonus_display",
+    "resolve_return_url",
     "resolve_user_language",
     "reusable_webapp_payment_response",
     "run_callback_payment",

@@ -35,6 +35,7 @@ from ..shared import (
     payment_units_for_activation,
     prepare_durable_recurring_charge,
 )
+from ..shared.return_url import resolve_return_url
 from .config import (
     _FAILED_EVENT_TYPES,
     _FAILED_PAYMENT_INTENT_STATUSES,
@@ -107,14 +108,14 @@ class StripeService(HttpClientMixin):
     @property
     def return_url(self) -> str:
         if self.config.RETURN_URL:
-            return self.config.RETURN_URL
+            return resolve_return_url(self.config.RETURN_URL)
         if self._default_return_url:
-            return f"https://t.me/{self._default_return_url}"
-        return "https://example.com/payment-return"
+            return resolve_return_url(f"https://t.me/{self._default_return_url}")
+        return resolve_return_url("https://example.com/payment-return")
 
     @property
     def cancel_url(self) -> str:
-        return self.config.CANCEL_URL or self.return_url
+        return resolve_return_url(self.config.CANCEL_URL or self.return_url)
 
     def _headers(self, *, idempotency_key: str | None = None) -> dict[str, str]:
         headers = {

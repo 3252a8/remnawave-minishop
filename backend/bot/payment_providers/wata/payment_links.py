@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..base import normalize_payment_currency_code
 from ..shared import first_value, format_decimal_amount
+from ..shared.return_url import resolve_return_url
 from .config import (
     WATA_CRYPTO_PROVIDER,
     WATA_PROVIDER,
@@ -94,10 +95,10 @@ class WataPaymentLinkMixin:
         self._cached_public_key_pem[WATA_PROVIDER] = value
 
     def _return_url_for_profile(self, profile: WataTerminalProfile) -> str:
-        return profile.return_url or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(profile.return_url or f"https://t.me/{self._default_return_url}")
 
     def _failed_url_for_profile(self, profile: WataTerminalProfile) -> str:
-        return profile.failed_url or self._return_url_for_profile(profile)
+        return resolve_return_url(profile.failed_url or self._return_url_for_profile(profile))
 
     def _auth_headers(
         self,

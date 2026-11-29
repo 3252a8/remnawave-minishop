@@ -44,6 +44,7 @@ from ..shared.managed_mandates import (
     settle_managed_charge,
     update_mandate_state,
 )
+from ..shared.return_url import resolve_return_url
 from .config import CisPayConfig, CisPayPresentation
 
 
@@ -133,7 +134,9 @@ class CisPayService(HttpClientMixin, ManagedMandateMixin):
     ) -> CreateResult:
         if not self.configured or currency.upper() not in {"RUB", "USD"}:
             return False, {"message": "service_not_configured_or_unsupported_currency"}
-        return_url = self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return_url = resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
         body = {
             "amount": int(format_decimal_amount(amount) * 100),
             "currency": currency.upper(),
@@ -546,7 +549,9 @@ async def _create_subscription(
         return False, {"message": "payment_amount_below_minimum"}
 
     async def create_remote() -> CreateResult:
-        return_url = service.config.RETURN_URL or f"https://t.me/{service._default_return_url}"
+        return_url = resolve_return_url(
+            service.config.RETURN_URL or f"https://t.me/{service._default_return_url}"
+        )
         body = {
             "amount": int(format_decimal_amount(req.amount) * 100),
             "currency": "RUB",

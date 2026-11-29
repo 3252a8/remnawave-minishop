@@ -13925,6 +13925,11 @@ export interface components {
        */
       renew_hwid_devices: boolean | null;
       /**
+       * Return Target
+       * @default null
+       */
+      return_target: "android_app" | null;
+      /**
        * Sale Mode
        * @default null
        */
@@ -14044,6 +14049,11 @@ export interface components {
        * @default null
        */
       renew_hwid_devices: boolean | null;
+      /**
+       * Return Target
+       * @default null
+       */
+      return_target: "android_app" | null;
       /**
        * Sale Mode
        * @default null
@@ -14175,6 +14185,11 @@ export interface components {
        * @default null
        */
       renew_hwid_devices: boolean | null;
+      /**
+       * Return Target
+       * @default null
+       */
+      return_target: "android_app" | null;
       /**
        * Sale Mode
        * @default null

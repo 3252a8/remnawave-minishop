@@ -43,6 +43,7 @@ from ..shared import (
     run_webapp_payment,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import resolve_return_url
 
 if TYPE_CHECKING:
     from bot.services.referral_service import ReferralService
@@ -211,7 +212,9 @@ class LavaService(HttpClientMixin):
 
     @property
     def return_url(self) -> str:
-        return self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
 
     @property
     def lifetime_minutes(self) -> int | None:

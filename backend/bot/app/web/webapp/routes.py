@@ -174,6 +174,12 @@ from .payloads import (
     WebAppPaymentCreatePayload as WebAppPaymentCreatePayload,
 )
 from .payment_history import payment_history_route
+from .payment_return import (
+    ANDROID_ASSETLINKS_PATH,
+    PAYMENT_RETURN_PATH,
+    android_assetlinks_route,
+    payment_return_route,
+)
 from .pwa import pwa_manifest_route, pwa_service_worker_route
 from .qr_login import (
     account_qr_login_approve_route,
@@ -254,6 +260,8 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/install", index_route)
     app.router.add_get("/trial", index_route)
     app.router.add_get("/open-app", app_deeplink_route)
+    app.router.add_get(PAYMENT_RETURN_PATH, payment_return_route)
+    app.router.add_get(ANDROID_ASSETLINKS_PATH, android_assetlinks_route)
     app.router.add_get(
         r"/s/{share_token:[a-f0-9]{32}}", subscription_gateway_route, allow_head=False
     )

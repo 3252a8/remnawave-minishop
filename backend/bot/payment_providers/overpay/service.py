@@ -48,6 +48,7 @@ from ..shared import (
     safe_callback_answer,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import current_return_url_override, resolve_return_url
 from .config import (
     OVERPAY_SUPPORTED_CURRENCIES,
     OverpayConfig,
@@ -151,7 +152,9 @@ class OverpayService(HttpClientMixin):
 
     @property
     def return_url(self) -> str:
-        return self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
 
     @property
     def recurring_active(self) -> bool:
@@ -177,14 +180,21 @@ class OverpayService(HttpClientMixin):
         notification_url = self._notification_url()
         if notification_url:
             settings_block["notification_url"] = notification_url
-        if self.config.SUCCESS_URL or self.return_url:
-            settings_block["success_url"] = self.config.SUCCESS_URL or self.return_url
-        if self.config.DECLINE_URL:
-            settings_block["decline_url"] = self.config.DECLINE_URL
-        if self.config.FAIL_URL:
-            settings_block["fail_url"] = self.config.FAIL_URL
-        if self.config.RETURN_URL or self.return_url:
-            settings_block["return_url"] = self.config.RETURN_URL or self.return_url
+        override = current_return_url_override()
+        if override:
+            settings_block["success_url"] = override
+            settings_block["decline_url"] = override
+            settings_block["fail_url"] = override
+            settings_block["return_url"] = override
+        else:
+            if self.config.SUCCESS_URL or self.return_url:
+                settings_block["success_url"] = self.config.SUCCESS_URL or self.return_url
+            if self.config.DECLINE_URL:
+                settings_block["decline_url"] = self.config.DECLINE_URL
+            if self.config.FAIL_URL:
+                settings_block["fail_url"] = self.config.FAIL_URL
+            if self.config.RETURN_URL or self.return_url:
+                settings_block["return_url"] = self.config.RETURN_URL or self.return_url
         resolved_language = self.config.LANGUAGE or (
             str(language).strip().lower().split("-", 1)[0].split("_", 1)[0] if language else None
         )

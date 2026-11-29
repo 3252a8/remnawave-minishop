@@ -44,6 +44,7 @@ from ..shared import (
     run_webapp_payment,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import resolve_return_url
 from .config import OxaPayConfig, OxaPayPresentation
 from .manifest import _CONFIG_MANIFEST, _PRESENTATION_MANIFEST
 
@@ -137,7 +138,9 @@ class OxaPayService(HttpClientMixin):
 
     @property
     def return_url(self) -> str:
-        return self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        return resolve_return_url(
+            self.config.RETURN_URL or f"https://t.me/{self._default_return_url}"
+        )
 
     @property
     def webhook_url(self) -> str | None:

@@ -38,6 +38,7 @@ from ..shared import (
     run_webapp_payment,
 )
 from ..shared.app_context import app_required
+from ..shared.return_url import resolve_return_url
 from .config import RollyPayConfig
 from .manifest import CONFIG_MANIFEST
 from .subscriptions import (
@@ -230,8 +231,8 @@ class RollyPayService(HttpClientMixin, RollyPaySubscriptionMixin):
             payload["payment_method"] = method
         if self.config.TERMINAL_ID:
             payload["terminal_id"] = self.config.TERMINAL_ID
-        success_url = self.config.SUCCESS_URL or self.default_return_url
-        fail_url = self.config.FAIL_URL or self.default_return_url
+        success_url = resolve_return_url(self.config.SUCCESS_URL or self.default_return_url)
+        fail_url = resolve_return_url(self.config.FAIL_URL or self.default_return_url)
         if success_url:
             payload["success_redirect_url"] = success_url
             payload["redirect_url"] = success_url
