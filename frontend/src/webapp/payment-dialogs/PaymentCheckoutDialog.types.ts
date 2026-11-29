@@ -60,6 +60,7 @@ export type PaymentCheckoutDialogProps = {
   checkoutPromoDiscountPercent?: number;
   checkoutPromoAppliesTo?: string;
   checkoutPromoMinSubscriptionDays?: number | null;
+  checkoutPromoExactSubscriptionDays?: number | null;
   checkoutPromoMinTrafficGb?: number | null;
   checkoutAddonPreset?: CheckoutAddonPreset | null;
   applyCheckoutPromo?: CheckoutPromoAction;

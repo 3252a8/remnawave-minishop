@@ -31,6 +31,7 @@ export function formatPromoEffectSummary(
   const trafficMultiplier = nonDefaultMultiplier(payload.traffic_multiplier);
   const minSubscriptionDays = positiveNumber(payload.min_subscription_days);
   const minSubscriptionMonths = positiveNumber(payload.min_subscription_months);
+  const exactSubscriptionDays = positiveNumber(payload.exact_subscription_days);
   const minTrafficGb = positiveNumber(payload.min_traffic_gb);
 
   if (discountPercent !== null) {
@@ -93,7 +94,18 @@ export function formatPromoEffectSummary(
   }
 
   const minTermValue = minSubscriptionDays ?? minSubscriptionMonths;
-  if (minTermValue !== null) {
+  if (exactSubscriptionDays !== null) {
+    parts.push(
+      t(
+        "wa_promo_condition_exact_term",
+        {
+          value: formatCompactNumber(exactSubscriptionDays),
+          unit: termUnitLabel(exactSubscriptionDays, "day"),
+        },
+        "Only for {value} {unit}"
+      )
+    );
+  } else if (minTermValue !== null) {
     const unit = minSubscriptionDays !== null ? "day" : "month";
     parts.push(
       t(

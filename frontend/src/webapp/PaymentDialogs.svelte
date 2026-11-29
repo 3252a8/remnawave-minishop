@@ -98,6 +98,7 @@
     checkoutPromoDiscountPercent = 0,
     checkoutPromoAppliesTo = "all",
     checkoutPromoMinSubscriptionDays = null,
+    checkoutPromoExactSubscriptionDays = null,
     checkoutPromoMinTrafficGb = null,
     checkoutAddonPreset = null,
     applyCheckoutPromo = () => {},
@@ -175,6 +176,7 @@
     checkoutPromoDiscountPercent?: number;
     checkoutPromoAppliesTo?: string;
     checkoutPromoMinSubscriptionDays?: number | null;
+    checkoutPromoExactSubscriptionDays?: number | null;
     checkoutPromoMinTrafficGb?: number | null;
     checkoutAddonPreset?: CheckoutAddonPreset | null;
     applyCheckoutPromo?: CheckoutPromoAction;
@@ -235,6 +237,7 @@
   {checkoutPromoDiscountPercent}
   {checkoutPromoAppliesTo}
   {checkoutPromoMinSubscriptionDays}
+  {checkoutPromoExactSubscriptionDays}
   {checkoutPromoMinTrafficGb}
   {checkoutAddonPreset}
   {applyCheckoutPromo}

@@ -1,51 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "../publicApi.js";
-import { createBillingStore } from "./billingStore.js";
+import { makeBillingStore } from "./billingStoreTestSupport.js";
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-type TestOverrides = Record<string, unknown>;
-
 const translateFallback = (key: string, params: Record<string, unknown> = {}, fallback = "") =>
   String(fallback || key).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`));
-
-function makeBillingStore(overrides: TestOverrides = {}) {
-  const { billing: rawBillingOverrides, ...depOverrides } = overrides;
-  const billingOverrides = (rawBillingOverrides || {}) as Record<string, unknown>;
-  const billing = {
-    fetchTopupOptions: vi.fn(),
-    fetchDeviceTopupOptions: vi.fn(),
-    fetchTariffChangeOptions: vi.fn(),
-    notifyPlansViewed: vi.fn().mockResolvedValue({ ok: true }),
-    postPayment: vi.fn(),
-    cancelPayment: vi.fn(),
-    quotePromo: vi.fn(),
-    postTariffChange: vi.fn(),
-    postTariffChangePayment: vi.fn(),
-    planPaymentBody: vi.fn((plan, method, options) => ({ plan, method, options })),
-    topupPaymentBody: vi.fn((plan, method, tariffKey) => ({ plan, method, tariffKey })),
-    deviceTopupPaymentBody: vi.fn((plan, method, tariffKey) => ({ plan, method, tariffKey })),
-    changePaymentBody: vi.fn((action, target, method) => ({ action, target, method })),
-    fetchPaymentStatus: vi.fn(),
-    ...billingOverrides,
-  };
-  const deps = {
-    billing,
-    loadData: vi.fn(),
-    t: (key: string) => key,
-    termUnitLabel: (value: number, unit: string) => (value === 1 ? unit : `${unit}s`),
-    showToast: vi.fn(),
-    openExternalLink: vi.fn(),
-    ...depOverrides,
-  };
-  return {
-    store: createBillingStore(deps as unknown as Parameters<typeof createBillingStore>[0]),
-    deps,
-    billing,
-  };
-}
 
 describe("billingStore", () => {
   it.each([false, true])(
@@ -810,6 +772,52 @@ describe("billingStore", () => {
 
     expect(store.checkoutPromoPriceText).toBe("299 ₽");
     expect(store.checkoutPromoStatus).toBe("+7 days");
+  });
+
+  it("sends a retained code only for purchases that meet its duration requirement", async () => {
+    const { store, billing } = makeBillingStore({
+      billing: {
+        quotePromo: vi.fn().mockResolvedValue({
+          ok: true,
+          valid: false,
+          payable: false,
+          period_mismatch: true,
+          code: "SAVE90",
+          discount_percent: 25,
+          min_subscription_days: 90,
+        }),
+        postPayment: vi.fn().mockResolvedValue({ ok: false, error: "payment_unavailable" }),
+      },
+    });
+    store.update((state) => ({
+      ...state,
+      paymentModalOpen: true,
+      selectedMethod: "card",
+      selectedPlan: { id: "short", duration_days: 30, price: 399 },
+    }));
+    store.setCheckoutPromoInput("save90");
+    await store.applyCheckoutPromo();
+    expect(store).toMatchObject({
+      checkoutPromoInput: "SAVE90",
+      checkoutPromoAppliedCode: "SAVE90",
+      checkoutPromoIsError: false,
+      checkoutPromoDiscountPercent: 25,
+      checkoutPromoMinSubscriptionDays: 90,
+    });
+    await store.createPayment();
+    expect(billing.planPaymentBody).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "short" }),
+      "card",
+      expect.objectContaining({ promoCode: null })
+    );
+
+    store.selectedPlan = { id: "long", duration_days: 90, price: 949 };
+    await store.createPayment();
+    expect(billing.planPaymentBody).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "long" }),
+      "card",
+      expect.objectContaining({ promoCode: "SAVE90" })
+    );
   });
 
   it("does not call Telegram openInvoice outside a Mini App", async () => {

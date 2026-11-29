@@ -408,6 +408,7 @@
   checkoutPromoDiscountPercent={billing.checkoutPromoDiscountPercent}
   checkoutPromoAppliesTo={billing.checkoutPromoAppliesTo}
   checkoutPromoMinSubscriptionDays={billing.checkoutPromoMinSubscriptionDays}
+  checkoutPromoExactSubscriptionDays={billing.checkoutPromoExactSubscriptionDays}
   checkoutPromoMinTrafficGb={billing.checkoutPromoMinTrafficGb}
   setCheckoutPromoInput={billing.setCheckoutPromoInput}
   applyCheckoutPromo={billing.applyCheckoutPromo}

@@ -1,6 +1,7 @@
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
 import { DEV_MOCK } from "../previewMock.js";
-import { DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
+import { DEMO_CHECKOUT_MIN_TERM_CODE, DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
+import { billingDurationDays } from "../subscriptionPeriods";
 import { jsonBody } from "../demoMockRuntime.js";
 import {
   DEFAULT_DEMO_AUTH_EMAIL,
@@ -554,6 +555,25 @@ export function webappFallbackResponse(
     const promoCode = String(body.promo_code || "")
       .trim()
       .toUpperCase();
+    const minSubscriptionDays = promoCode === DEMO_CHECKOUT_MIN_TERM_CODE ? 90 : null;
+    if (minSubscriptionDays !== null && (billingDurationDays(body) ?? 0) < minSubscriptionDays) {
+      const reason = "Code applies from 90 days";
+      const reasonKey = "promo_code_min_days_required";
+      return path.endsWith("quote-promo")
+        ? {
+            ok: true,
+            valid: false,
+            payable: false,
+            period_mismatch: true,
+            code: promoCode,
+            applies_to: "subscription",
+            discount_percent: 20,
+            min_subscription_days: minSubscriptionDays,
+            reason,
+            reason_key: reasonKey,
+          }
+        : { ok: false, error: reasonKey, message: reason };
+    }
     const discountPercent = promoCode ? 20 : 0;
     const effective = Math.round(quote.subtotal * (1 - discountPercent / 100) * 100) / 100;
     if (path.endsWith("quote-promo")) {
@@ -576,6 +596,7 @@ export function webappFallbackResponse(
         effect_summary: "−20% на всю корзину",
         applies_to: "all",
         min_subscription_months: null,
+        min_subscription_days: minSubscriptionDays,
         min_traffic_gb: null,
       };
     }

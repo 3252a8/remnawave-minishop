@@ -193,6 +193,7 @@
   checkoutPromoDiscountPercent={billingStore.checkoutPromoDiscountPercent}
   checkoutPromoAppliesTo={billingStore.checkoutPromoAppliesTo}
   checkoutPromoMinSubscriptionDays={billingStore.checkoutPromoMinSubscriptionDays}
+  checkoutPromoExactSubscriptionDays={billingStore.checkoutPromoExactSubscriptionDays}
   checkoutPromoMinTrafficGb={billingStore.checkoutPromoMinTrafficGb}
   checkoutAddonPreset={billingStore.checkoutAddonPreset}
   applyCheckoutPromo={billingStore.applyCheckoutPromo}

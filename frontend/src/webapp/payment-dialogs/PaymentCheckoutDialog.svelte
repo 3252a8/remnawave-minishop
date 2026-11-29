@@ -28,6 +28,7 @@
     checkoutPromoAffectsQuotedPlan,
     checkoutPromoBlockVisible,
     checkoutPromoMatchesPlan,
+    checkoutPromoMatchesSubscriptionPeriod,
     checkoutPromoPaymentMethods,
     checkoutPromoSelectionMethods,
     discountedCheckoutPlan as discountedCheckoutPlanFn,
@@ -98,6 +99,7 @@
     checkoutPromoDiscountPercent = 0,
     checkoutPromoAppliesTo = "all",
     checkoutPromoMinSubscriptionDays = null,
+    checkoutPromoExactSubscriptionDays = null,
     checkoutPromoMinTrafficGb = null,
     checkoutAddonPreset = null,
     applyCheckoutPromo = () => {},
@@ -373,19 +375,25 @@
   function planWithCheckoutSelection(plan: PlanView | null): PlanView | null {
     return planWithSelectedHwidRenewal(planWithSelectedCheckoutAddons(plan));
   }
-  function paymentPriceLabel(plan: PlanView | null) {
-    return priceLabelFn(planWithCheckoutSelection(plan), calculationMethod);
-  }
   function checkoutPaymentPriceLabel(plan: PlanView | null) {
     if (providerManagesPrice()) return t("wa_price_managed_by_provider");
-    const promoPrice = checkoutPromoPriceParts(plan);
-    if (promoPrice) return promoPrice.discounted;
-    if (checkoutPromoAppliedCode && checkoutPromoPriceText) return checkoutPromoPriceText;
-    return paymentPriceLabel(plan);
+    const discountedPlan = checkoutPromoPlanParts(plan)?.discounted;
+    if (discountedPlan) return priceLabelFn(discountedPlan, calculationMethod);
+    if (selectedCheckoutPromoCode && checkoutPromoPriceText) return checkoutPromoPriceText;
+    return priceLabelFn(planWithCheckoutSelection(plan), calculationMethod);
   }
   function checkoutPromoDiscount() {
     return normalizedCheckoutPromoDiscount(checkoutPromoAppliedCode, checkoutPromoDiscountPercent);
   }
+  const selectedCheckoutPromoCode = $derived(
+    checkoutPromoMatchesSubscriptionPeriod(
+      selectedPlan,
+      checkoutPromoMinSubscriptionDays,
+      checkoutPromoExactSubscriptionDays
+    )
+      ? checkoutPromoAppliedCode
+      : ""
+  );
   function checkoutPromoAffectsPlan(plan: PlanView | null) {
     if (isTrialPaymentPlan(plan)) return false;
     return checkoutPromoAffectsQuotedPlan(
@@ -394,7 +402,8 @@
         plan,
         checkoutPromoAppliesTo,
         checkoutPromoMinSubscriptionDays,
-        checkoutPromoMinTrafficGb
+        checkoutPromoMinTrafficGb,
+        checkoutPromoExactSubscriptionDays
       ),
       true
     );
@@ -410,14 +419,6 @@
     return {
       base: checkoutPlan,
       discounted,
-    };
-  }
-  function checkoutPromoPriceParts(plan: PlanView | null) {
-    const promoPlans = checkoutPromoPlanParts(plan);
-    if (!promoPlans) return null;
-    return {
-      base: priceLabelFn(promoPlans.base, calculationMethod),
-      discounted: priceLabelFn(promoPlans.discounted, calculationMethod),
     };
   }
   const selectedPlanForPayment = $derived(planWithCheckoutSelection(selectedPlan));
@@ -533,9 +534,10 @@
         Boolean(selectedPlan?.hwid_renewal?.available) &&
         checkoutDeviceCount <= 0,
       checkout_addons: checkoutAddonSelection,
-      promo_code: checkoutPromoAppliedCode || undefined,
+      promo_code: selectedCheckoutPromoCode || undefined,
     } as PostPayload<"/api/subscription/quote">;
     const requestId = ++checkoutQuoteRequestId;
+    checkoutQuote = null;
     checkoutQuoteBusy = true;
     checkoutQuoteError = "";
     const timer = window.setTimeout(() => void requestCheckoutQuote(requestId, body), 90);
@@ -630,33 +632,26 @@
   function planSubtitle(plan: PlanView | null) {
     return planSubtitleFn(plan, { t, termUnitLabel });
   }
-  function planUnitHint(plan: PlanView | null) {
-    return planUnitHintFn(plan, { trafficMode, selectedMethod: calculationMethod, t });
-  }
-  function checkoutUnitPricePlan(plan: PlanView | null): PlanView | null {
-    if (!planUnitHint(plan)) return null;
-    const checkoutPlan =
-      checkoutPromoPlanParts(plan)?.discounted || planWithCheckoutSelection(plan);
-    if (!checkoutPlan) return null;
-    const trafficUnit = trafficMode || !isSubscriptionPlan(plan);
-    return checkoutUnitPrice(checkoutPlan, plan, trafficUnit, methodUsesStars());
-  }
-  function checkoutUnitPriceSuffix(plan: PlanView | null): string {
-    const trafficUnit = trafficMode || !isSubscriptionPlan(plan);
-    return t(trafficUnit ? "wa_per_gb_short" : "wa_per_month_label");
-  }
   function checkoutPeriodOption(plan: PlanView): CheckoutPeriodOption {
     const title = planDisplayTitle(plan);
     const subtitle = planSubtitle(plan);
+    const checkoutPlan = planWithCheckoutSelection(plan);
+    const promoPlans = checkoutPromoPlanParts(plan);
+    const unitPlan = promoPlans?.discounted ?? checkoutPlan;
+    const unitHint = planUnitHintFn(plan, { trafficMode, selectedMethod: calculationMethod, t });
+    const trafficUnit = trafficMode || !isSubscriptionPlan(plan);
     return {
       key: planKey(plan),
       plan,
       title: tariffMode ? subtitle || title : title,
       subtitle: tariffMode ? "" : subtitle,
-      checkoutPlan: planWithCheckoutSelection(plan),
-      promoPlans: checkoutPromoPlanParts(plan),
-      unitPricePlan: checkoutUnitPricePlan(plan),
-      unitPriceSuffix: checkoutUnitPriceSuffix(plan),
+      checkoutPlan,
+      promoPlans,
+      unitPricePlan:
+        unitHint && unitPlan
+          ? checkoutUnitPrice(unitPlan, plan, trafficUnit, methodUsesStars())
+          : null,
+      unitPriceSuffix: t(trafficUnit ? "wa_per_gb_short" : "wa_per_month_label"),
     };
   }
   function checkoutRenewalOption(): CheckoutRenewalOption | null {
@@ -741,7 +736,12 @@
     const quotedAmount = Number(checkoutQuote?.effective_amount);
     if (checkoutQuote && Number.isFinite(quotedAmount) && quotedAmount >= 0) return quotedAmount;
     const quotedPromoAmount = Number(checkoutPromoEffectiveAmount || 0);
-    if (checkoutPromoAppliedCode && quotedPromoAmount > 0) return quotedPromoAmount;
+    if (checkoutPromoMinSubscriptionDays !== null || checkoutPromoExactSubscriptionDays !== null) {
+      return Number(
+        checkoutPromoPlanParts(plan)?.discounted.price ?? checkoutQuotePlan(plan)?.price ?? 0
+      );
+    }
+    if (selectedCheckoutPromoCode && quotedPromoAmount > 0) return quotedPromoAmount;
     return Number(checkoutQuotePlan(plan)?.price || 0);
   }
 
@@ -860,7 +860,7 @@
     subscription.balance_renewal_eligible_tariff_key &&
     selectedPlan?.tariff_key === subscription.balance_renewal_eligible_tariff_key &&
     Number(selectedPlan.duration_days) > 0 &&
-    !checkoutPromoAppliedCode &&
+    !selectedCheckoutPromoCode &&
     !checkoutAddonsSelected() &&
     !(renewHwidDevices && selectedPlan.hwid_renewal?.available)
       ? () => createPayment({ balanceSource, balanceOnly: true, scheduleBalanceRenewal: true })

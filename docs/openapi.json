@@ -41548,6 +41548,12 @@
                         "null"
                       ]
                     },
+                    "exact_subscription_days": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "min_subscription_days": {
                       "type": [
                         "integer",
@@ -41571,6 +41577,9 @@
                       "type": "boolean"
                     },
                     "payable": {
+                      "type": "boolean"
+                    },
+                    "period_mismatch": {
                       "type": "boolean"
                     },
                     "premium_traffic_gb": {

@@ -45,6 +45,7 @@ class CheckoutPromoError:
     code: str
     message: str
     retry_after: int | None = None
+    period_mismatch: tuple[str, PromoEffects] | None = None
 
 
 def _sale_mode_base(sale_mode: str) -> str:
@@ -114,6 +115,7 @@ async def resolve_checkout_promo(
     code_input: Any = None,
     promo_code_id: int | None = None,
     lock_for_checkout: bool = False,
+    preview_subscription_period: bool = False,
 ) -> tuple[CheckoutPromoResult | None, CheckoutPromoError | None]:
     try:
         code = validate_code_input(code_input) if code_input not in (None, "") else ""
@@ -210,10 +212,17 @@ async def resolve_checkout_promo(
         )
 
     duration_days = checkout_duration_days(settings, payment_units, sale_mode)
-    if not effects.matches_subscription(sale_base, tariff_key, duration_days):
+    matches_subscription = effects.matches_subscription(sale_base, tariff_key, duration_days)
+    can_preview_period = (
+        preview_subscription_period
+        and sale_base == "subscription"
+        and effects.matches_subscription(sale_base, tariff_key, effects.exact_subscription_days)
+    )
+    if not matches_subscription and not can_preview_period:
         return None, CheckoutPromoError(
             400, "promo_code_not_applicable", "Code does not apply to this purchase"
         )
+    promo_code = str(promo.code or code)
     decision = await evaluate_promo_redemption(
         PromoRedemptionContext(
             session=session,
@@ -246,7 +255,27 @@ async def resolve_checkout_promo(
             message = "A pending payment already uses this code"
         elif reason_key == "promo_code_already_used_by_user":
             message = "This code has already been used"
-        return None, CheckoutPromoError(400, reason_key, message)
+        period_mismatch = (
+            (promo_code, effects)
+            if can_preview_period
+            and reason_key in {"promo_code_min_days_required", "promo_code_min_period_required"}
+            and not effects.meets_threshold(
+                sale_mode_base=sale_base,
+                months=months,
+                duration_days=duration_days,
+                traffic_gb=traffic_units,
+            )
+            else None
+        )
+        return None, CheckoutPromoError(400, reason_key, message, period_mismatch=period_mismatch)
+
+    if not matches_subscription:
+        return None, CheckoutPromoError(
+            400,
+            "promo_code_not_applicable",
+            "Code does not apply to this purchase",
+            period_mismatch=(promo_code, effects),
+        )
 
     effective = resolve_effective_price(
         PriceContext(
@@ -271,7 +300,7 @@ async def resolve_checkout_promo(
     return (
         CheckoutPromoResult(
             promo_code_id=int(promo.promo_code_id),
-            code=str(promo.code or code),
+            code=promo_code,
             effects=effects,
             base_amount=base_amount,
             effective_amount=effective.amount,

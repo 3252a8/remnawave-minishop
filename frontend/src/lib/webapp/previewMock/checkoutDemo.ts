@@ -1,6 +1,7 @@
 import { previewPeriodPlan } from "./devMock";
 
 export const DEMO_CHECKOUT_PROMO_CODE = "DEMO20";
+export const DEMO_CHECKOUT_MIN_TERM_CODE = "DEMO90";
 
 export function demoCheckoutPlans() {
   return [

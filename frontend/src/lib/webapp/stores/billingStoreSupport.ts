@@ -64,6 +64,7 @@ export type BillingState = {
   checkoutPromoDiscountPercent: number;
   checkoutPromoAppliesTo: string;
   checkoutPromoMinSubscriptionDays: number | null;
+  checkoutPromoExactSubscriptionDays: number | null;
   checkoutPromoMinTrafficGb: number | null;
   checkoutAddonPreset: CheckoutAddonPreset | null;
 };

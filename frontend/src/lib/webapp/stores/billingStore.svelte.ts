@@ -30,7 +30,10 @@ import {
 } from "../billingPaymentResume.js";
 import { emptyCheckoutPromoQuote, suggestedCheckoutPromoPatch } from "../billingPromoSuggestion.js";
 import { firstAvailableMethod, methodSelectable, type PaymentMethod } from "../tariffs";
-import { checkoutPromoSelectionMethods } from "../checkoutPromoPolicy.js";
+import {
+  checkoutPromoMatchesSubscriptionPeriod,
+  checkoutPromoSelectionMethods,
+} from "../checkoutPromoPolicy.js";
 import {
   checkoutPromoPlan,
   checkoutPromoPriceText,
@@ -160,11 +163,7 @@ export function createBillingStore({
     checkoutPromoStatus: "",
     checkoutPromoIsError: false,
     checkoutPromoPriceText: "",
-    checkoutPromoEffectiveAmount: 0,
-    checkoutPromoDiscountPercent: 0,
-    checkoutPromoAppliesTo: "all",
-    checkoutPromoMinSubscriptionDays: null,
-    checkoutPromoMinTrafficGb: null,
+    ...emptyCheckoutPromoQuote(),
     checkoutAddonPreset: null,
     update: updateState,
     openPaymentModal,
@@ -230,6 +229,16 @@ export function createBillingStore({
   }
 
   function checkoutPromoCode(): string | null {
+    if (
+      state.paymentModalOpen &&
+      !checkoutPromoMatchesSubscriptionPeriod(
+        state.selectedPlan,
+        state.checkoutPromoMinSubscriptionDays,
+        state.checkoutPromoExactSubscriptionDays
+      )
+    ) {
+      return null;
+    }
     const code = String(state.checkoutPromoAppliedCode || "").trim();
     return code || null;
   }
@@ -305,7 +314,8 @@ export function createBillingStore({
       const response = await billing.quotePromo(body);
       if (requestId !== checkoutPromoRequestId) return;
       const payload = unwrapBilling(response);
-      if (!payload.valid) {
+      const periodMismatch = payload.period_mismatch === true && state.paymentModalOpen;
+      if (!payload.valid && !periodMismatch) {
         updateState((s) => ({
           ...s,
           checkoutPromoInput: attemptedCode,
@@ -330,13 +340,18 @@ export function createBillingStore({
         checkoutPromoAppliedCode: appliedCode,
         checkoutPromoIsError: false,
         checkoutPromoStatus: formatPromoEffectSummary(payload, { t, termUnitLabel }),
-        checkoutPromoPriceText: checkoutPromoPriceText(payload, stringField(body.method)),
-        checkoutPromoEffectiveAmount: Math.max(0, Number(payload.effective_amount || 0)),
+        checkoutPromoPriceText: periodMismatch
+          ? ""
+          : checkoutPromoPriceText(payload, stringField(body.method)),
+        checkoutPromoEffectiveAmount: periodMismatch
+          ? 0
+          : Math.max(0, Number(payload.effective_amount || 0)),
         checkoutPromoDiscountPercent: Math.max(0, Number(payload.discount_percent || 0)),
         checkoutPromoAppliesTo: stringField(payload.applies_to) || "all",
         checkoutPromoMinSubscriptionDays:
           optionalNumber(payload.min_subscription_days) ??
           legacyMonthsToDays(payload.min_subscription_months),
+        checkoutPromoExactSubscriptionDays: optionalNumber(payload.exact_subscription_days),
         checkoutPromoMinTrafficGb: optionalNumber(payload.min_traffic_gb),
       }));
     } catch (error: unknown) {

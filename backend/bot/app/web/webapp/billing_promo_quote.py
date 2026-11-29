@@ -22,6 +22,7 @@ from bot.app.web.webapp.common import (
     _parse_model_payload,
 )
 from bot.app.web.webapp.payloads import WebAppPromoQuotePayload
+from bot.services.promo_effects import PromoEffects, summarize_effects
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
 from db.dal import user_dal
@@ -34,6 +35,26 @@ from .billing_payments import _payment_promo_error, _resolve_base_payment_quote
 from .response_helpers import json_response
 
 logger = logging.getLogger(__name__)
+
+
+def _promo_quote_details(code: str, effects: PromoEffects) -> dict[str, object]:
+    return {
+        "code": code,
+        "applies_to": effects.applies_to,
+        "bonus_days": effects.bonus_days,
+        "regular_traffic_gb": effects.regular_traffic_gb,
+        "premium_traffic_gb": effects.premium_traffic_gb,
+        "duration_multiplier": (
+            effects.duration_multiplier if effects.duration_multiplier != 1.0 else None
+        ),
+        "traffic_multiplier": (
+            effects.traffic_multiplier if effects.traffic_multiplier != 1.0 else None
+        ),
+        "min_subscription_months": effects.min_subscription_months,
+        "min_subscription_days": effects.min_subscription_days,
+        "exact_subscription_days": effects.exact_subscription_days,
+        "min_traffic_gb": effects.min_traffic_gb,
+    }
 
 
 def _payment_amount_error(
@@ -103,6 +124,7 @@ async def quote_promo_route(request: web.Request) -> web.Response:
             method=method,
             base_amount=base_quote.price,
             base_stars=base_quote.stars_price,
+            preview_subscription_period=not payment_payload.gift,
         )
         await session.commit()
         if promo_error is not None and promo_error.status == 429:
@@ -114,6 +136,21 @@ async def quote_promo_route(request: web.Request) -> web.Response:
             reason_key = (
                 promo_error.code if promo_error is not None else "promo_code_not_applicable"
             )
+            if promo_error is not None and promo_error.period_mismatch is not None:
+                code, effects = promo_error.period_mismatch
+                return json_response(
+                    {
+                        "ok": True,
+                        "valid": False,
+                        "payable": False,
+                        "period_mismatch": True,
+                        "reason": reason,
+                        "reason_key": reason_key,
+                        "discount_percent": float(effects.discount_percent or 0),
+                        "effect_summary": summarize_effects(effects),
+                        **_promo_quote_details(code, effects),
+                    }
+                )
             return json_response(
                 {
                     "ok": True,
@@ -165,7 +202,7 @@ async def quote_promo_route(request: web.Request) -> web.Response:
                 "ok": True,
                 "valid": True,
                 "payable": True,
-                "code": promo_result.code,
+                **_promo_quote_details(promo_result.code, promo_result.effects),
                 "promo_code_id": promo_result.promo_code_id,
                 "currency": base_quote.default_currency_code,
                 "discount_percent": promo_result.discount_percent,
@@ -175,22 +212,5 @@ async def quote_promo_route(request: web.Request) -> web.Response:
                 "effective_stars": promo_result.effective_stars,
                 "discount_amount": promo_result.discount_amount,
                 "effect_summary": promo_result.effect_summary,
-                "applies_to": promo_result.effects.applies_to,
-                "bonus_days": promo_result.effects.bonus_days,
-                "regular_traffic_gb": promo_result.effects.regular_traffic_gb,
-                "premium_traffic_gb": promo_result.effects.premium_traffic_gb,
-                "duration_multiplier": (
-                    promo_result.effects.duration_multiplier
-                    if promo_result.effects.duration_multiplier != 1.0
-                    else None
-                ),
-                "traffic_multiplier": (
-                    promo_result.effects.traffic_multiplier
-                    if promo_result.effects.traffic_multiplier != 1.0
-                    else None
-                ),
-                "min_subscription_months": promo_result.effects.min_subscription_months,
-                "min_subscription_days": promo_result.effects.min_subscription_days,
-                "min_traffic_gb": promo_result.effects.min_traffic_gb,
             }
         )

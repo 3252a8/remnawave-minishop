@@ -23171,12 +23171,14 @@ export interface operations {
             effect_summary?: string;
             effective_amount?: number;
             effective_stars?: number | null;
+            exact_subscription_days?: number | null;
             min_subscription_days?: number | null;
             min_subscription_months?: number | null;
             min_traffic_gb?: number | null;
             /** @constant */
             ok: true;
             payable?: boolean;
+            period_mismatch?: boolean;
             premium_traffic_gb?: number;
             promo_code_id?: number;
             reason?: string | null;

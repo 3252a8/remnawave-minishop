@@ -1392,6 +1392,7 @@
   "wa_promo_effect_duration_multiplier": "Duration ×{value}",
   "wa_promo_effect_traffic_multiplier": "Traffic ×{value}",
   "wa_promo_condition_min_term": "From {value} {unit}",
+  "wa_promo_condition_exact_term": "Only for {value} {unit}",
   "wa_promo_condition_min_traffic": "From {value} GB",
   "wa_promo_deeplink_title_activated": "Promo code activated",
   "wa_promo_deeplink_title_already_used": "Promo code already activated",

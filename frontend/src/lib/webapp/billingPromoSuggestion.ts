@@ -6,6 +6,7 @@ export function emptyCheckoutPromoQuote() {
     checkoutPromoDiscountPercent: 0,
     checkoutPromoAppliesTo: "all",
     checkoutPromoMinSubscriptionDays: null,
+    checkoutPromoExactSubscriptionDays: null,
     checkoutPromoMinTrafficGb: null,
   };
 }

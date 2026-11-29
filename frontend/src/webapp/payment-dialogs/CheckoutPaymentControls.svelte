@@ -1,7 +1,6 @@
 <script lang="ts">
   import Button from "$components/ui/button.svelte";
   import Input from "$components/ui/input.svelte";
-  import { LockKeyhole } from "$components/ui/icons.js";
   import {
     AnimatedPrice,
     EmptyCard,
@@ -255,7 +254,6 @@
   {:else}
     {selectedPlan ? fallbackPrice : ""}
   {/if}
-  <LockKeyhole size={17} />
 </Button>
 
 <style>
