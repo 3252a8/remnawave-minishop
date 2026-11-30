@@ -24,7 +24,7 @@ for (const width of [1280, 390]) {
       has: page.locator("code", { hasText: "TRIAL_PREMIUM_TITLE" }),
     });
     const input = titleRow.getByRole("textbox", {
-      name: "Название premium-раздела триала",
+      name: "Название премиум-раздела пробного периода",
       exact: true,
     });
     const duration = general

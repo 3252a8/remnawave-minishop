@@ -1182,3 +1182,5 @@ openssl rand -base64 32 | tr '+/' '-_'
 | `INLINE_USER_STATS_THUMBNAIL_URL` | Превью inline-результата пользовательской статистики. |
 | `INLINE_FINANCIAL_STATS_THUMBNAIL_URL` | Превью inline-результата финансовой статистики. |
 | `INLINE_SYSTEM_STATS_THUMBNAIL_URL` | Превью inline-результата системной статистики. |
+
+Для оплаченного тарифа индивидуальная настройка внешнего сквада пользователя имеет приоритет над сквадом тарифа. При отсутствии обоих значений используется `USER_EXTERNAL_SQUAD_UUID`.

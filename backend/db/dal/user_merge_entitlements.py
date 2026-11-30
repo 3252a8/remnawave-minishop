@@ -133,6 +133,7 @@ def _copy_tariff_owned_state(source: Subscription, target: Subscription) -> None
         "hwid_device_limit",
         "hwid_device_limit_is_override",
         "tariff_managed_squad_uuids",
+        "tariff_managed_external_uuid",
     ):
         setattr(target, field, getattr(source, field, None))
 

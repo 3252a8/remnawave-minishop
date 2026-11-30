@@ -392,3 +392,31 @@ def test_effective_squads_recheck_expired_deletion_before_dropping_a_squad():
     assert squads == ["base-squad", "manual-restored"]
     assert panel.squad_lists.await_args_list == [call(fresh=False), call(fresh=True)]
     deactivate.assert_not_awaited()
+
+
+def test_tariff_external_squad_replaces_inherited_value_and_falls_back_after_deletion():
+    from bot.services.tariff_worker_premium import _external_matches
+
+    service = object.__new__(SubscriptionService)
+    service.settings = settings_stub(parsed_user_external_squad_uuid="global")
+    service.panel_service = SimpleNamespace(
+        get_external_squads=AsyncMock(return_value=[{"uuid": "new"}])
+    )
+
+    async def resolve():
+        return await service.build_effective_panel_squad_fields(
+            object(),
+            user_id=1,
+            panel_user_uuid="user",
+            managed_internal_squads=[],
+            external_default_uuid="new",
+            previous_external_uuid="old",
+            panel_user_snapshot={"externalSquadUuid": "old"},
+            fetch_panel_snapshot=False,
+        )
+
+    fields = asyncio.run(resolve())
+    assert fields["externalSquadUuid"] == "new"
+    assert not _external_matches(fields, {"externalSquadUuid": "old"})
+    service.panel_service.get_external_squads.return_value = []
+    assert asyncio.run(resolve())["externalSquadUuid"] == "global"

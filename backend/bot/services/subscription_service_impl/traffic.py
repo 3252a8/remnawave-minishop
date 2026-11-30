@@ -317,6 +317,10 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                 session,
                 user_id=user_id,
                 panel_user_uuid=panel_user_uuid,
+                external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                previous_external_uuid=getattr(
+                    new_or_updated_sub, "tariff_managed_external_uuid", None
+                ),
                 managed_internal_squads=managed_squads,
                 include_internal_squads=bool(tariff or managed_squads),
                 source="traffic_package",
@@ -541,6 +545,8 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                     session,
                     user_id=user_id,
                     panel_user_uuid=db_user.panel_user_uuid,
+                    external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                    previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                     managed_internal_squads=managed_squads,
                     include_internal_squads=True,
                     source="sync_main_traffic_limit",

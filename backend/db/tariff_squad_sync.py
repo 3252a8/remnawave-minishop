@@ -56,6 +56,7 @@ def remember_subscription_tariff_managed_squad_uuids(
 
 
 def remember_subscription_tariff_managed_squads(subscription: Any, tariff: Any) -> None:
+    subscription.tariff_managed_external_uuid = getattr(tariff, "external_squad_uuid", None)
     remember_subscription_tariff_managed_squad_uuids(
         subscription,
         tariff_managed_squad_uuids(tariff),
@@ -67,6 +68,16 @@ async def snapshot_previous_tariff_squads(
     previous_config: TariffsConfig,
     next_config: TariffsConfig,
 ) -> int:
+    previous_external = {
+        key: tariff.external_squad_uuid
+        for tariff in previous_config.tariffs
+        for key in (tariff.key, *tariff.legacy_keys)
+    }
+    next_external = {
+        key: tariff.external_squad_uuid
+        for tariff in next_config.tariffs
+        for key in (tariff.key, *tariff.legacy_keys)
+    }
     previous_by_key: dict[str, list[str]] = {}
     next_by_key: dict[str, list[str]] = {}
     for tariff in previous_config.tariffs:
@@ -81,7 +92,7 @@ async def snapshot_previous_tariff_squads(
     changed_keys = sorted(
         key
         for key in previous_by_key.keys() & next_by_key.keys()
-        if previous_by_key[key] != next_by_key[key]
+        if previous_by_key[key] != next_by_key[key] or previous_external[key] != next_external[key]
     )
     if not changed_keys:
         return 0
@@ -92,6 +103,8 @@ async def snapshot_previous_tariff_squads(
     subscriptions = list(result.scalars().all())
     for subscription in subscriptions:
         tariff_key = str(subscription.tariff_key)
+        if not getattr(subscription, "tariff_managed_external_uuid", None):
+            subscription.tariff_managed_external_uuid = previous_external[tariff_key]
         remembered = subscription_tariff_managed_squad_uuids(subscription)
         remember_subscription_tariff_managed_squad_uuids(
             subscription,

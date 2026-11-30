@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { tributeEnabled, tributeSectionVisible } from "./tariffEditorTabUtils";
+import { addableSquadOptions, tributeEnabled, tributeSectionVisible } from "./tariffEditorTabUtils";
 import type { TariffsStore } from "$lib/admin/stores/tariffsStore";
 
 function store(enabled: boolean): TariffsStore {
@@ -56,5 +56,32 @@ describe("tributeSectionVisible", () => {
   it("survives a draft without row arrays", () => {
     expect(tributeSectionVisible(store(false), {})).toBe(false);
     expect(tributeSectionVisible(store(false), null)).toBe(false);
+  });
+});
+
+describe("addableSquadOptions", () => {
+  const squads = [
+    { uuid: "base-ru", name: "Base RU" },
+    { uuid: "base-eu", name: "Base EU" },
+    { uuid: "premium-eu", name: "Premium EU" },
+  ];
+
+  it("leaves out squads that are already added", () => {
+    expect(addableSquadOptions(squads, ["base-ru"])).toEqual([
+      { value: "base-eu", label: "Base EU" },
+      { value: "premium-eu", label: "Premium EU" },
+    ]);
+  });
+
+  it("reads the comma-separated draft value and padded uuids", () => {
+    expect(addableSquadOptions(squads, " base-eu ,premium-eu")).toEqual([
+      { value: "base-ru", label: "Base RU" },
+    ]);
+  });
+
+  it("offers every squad while none is added and nothing once all are", () => {
+    expect(addableSquadOptions(squads, [])).toHaveLength(3);
+    expect(addableSquadOptions(squads, undefined)).toHaveLength(3);
+    expect(addableSquadOptions(squads, ["base-ru", "base-eu", "premium-eu"])).toEqual([]);
   });
 });

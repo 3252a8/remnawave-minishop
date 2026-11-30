@@ -183,6 +183,28 @@ class PanelApiResourcesMixin:
         )
         return None
 
+    async def get_external_squads(self) -> list[dict[str, Any]] | None:
+        if self._external_squads_cache.ttl_seconds <= 0:
+            return await self._external_squad_list_uncached()
+        value = await self._external_squads_cache.get_or_load(
+            "catalog", self._external_squad_list_uncached
+        )
+        return _json_dict_list(value)
+
+    async def _external_squad_list_uncached(self) -> list[dict[str, Any]] | None:
+        data = await self._request(
+            "GET",
+            "/external-squads",
+            operation=PanelApiOperation.EXTERNAL_SQUADS_LIST,
+            log_full_response=False,
+        )
+        if not data or data.get("error"):
+            return None
+        response = data.get("response")
+        return _json_dict_list(
+            response.get("externalSquads") if isinstance(response, dict) else response
+        )
+
     async def get_external_squad(self, squad_uuid: str) -> dict[str, Any] | None:
         squad_uuid = str(squad_uuid or "").strip()
         if not squad_uuid:

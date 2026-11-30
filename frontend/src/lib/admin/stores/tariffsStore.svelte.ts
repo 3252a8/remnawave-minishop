@@ -52,6 +52,7 @@ export type TariffsState = {
   tariffDeleteTarget: Tariff | null;
   tariffDraft: TariffDraft;
   panelSquads: PanelSquad[];
+  externalSquads: PanelSquad[];
   providerCurrencySupport: ProviderCurrencySupport[];
   userHwidDeviceLimit: number | null;
   panelSquadsLoading: boolean;
@@ -165,6 +166,7 @@ export function createTariffsStore({
     tariffDeleteTarget: null,
     tariffDraft: emptyTariffDraft(),
     panelSquads: [],
+    externalSquads: [],
     providerCurrencySupport: [],
     userHwidDeviceLimit: null,
     panelSquadsLoading: false,
@@ -248,8 +250,18 @@ export function createTariffsStore({
 
     updateStore((s) => ({ ...s, panelSquadsLoading: true }));
     try {
-      const data = await api(buildAdminPanelInternalSquadsPath());
-      if (isOkResponse(data)) {
+      const [internal, external] = await Promise.allSettled([
+        api(buildAdminPanelInternalSquadsPath()),
+        api("/admin/panel/external-squads"),
+      ]);
+      if (external.status === "fulfilled" && isOkResponse(external.value)) {
+        updateStore((s) => ({
+          ...s,
+          externalSquads: normalizePanelSquads(unwrap(external.value).squads),
+        }));
+      }
+      const data = internal.status === "fulfilled" ? internal.value : null;
+      if (data && isOkResponse(data)) {
         const result = unwrap(data);
         updateStore((s) => ({ ...s, panelSquads: normalizePanelSquads(result.squads) }));
       }

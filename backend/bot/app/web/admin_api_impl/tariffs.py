@@ -140,6 +140,24 @@ async def admin_tariffs_save_route(request: web.Request) -> web.Response:
     except (ValidationError, ValueError) as exc:
         return _error(400, "invalid_tariffs_config", str(exc))
 
+    previous_external = (
+        {t.key: t.external_squad_uuid for t in previous_config.tariffs} if previous_config else {}
+    )
+    changed_external = {
+        t.external_squad_uuid
+        for t in config.tariffs
+        if t.external_squad_uuid and t.external_squad_uuid != previous_external.get(t.key)
+    }
+    if changed_external:
+        from bot.app.web.context import get_panel_service
+
+        panel = get_panel_service(request)
+        squads = await panel.get_external_squads() if panel else None
+        if squads is None:
+            return _error(503, "panel_unavailable")
+        if changed_external - {str(s.get("uuid")) for s in squads}:
+            return _error(400, "external_squad_missing")
+
     if previous_config is not None:
         try:
             await _snapshot_previous_tariff_squads(request, previous_config, config)

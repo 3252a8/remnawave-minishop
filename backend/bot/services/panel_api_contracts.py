@@ -73,6 +73,7 @@ class PanelApiOperation(StrEnum):
     SUBSCRIPTION_CONFIG_RESOLVED = "subscription.config.resolved"
     SUBSCRIPTION_PAGE_CONFIG_LIST = "subscription-page-config.list"
     SUBSCRIPTION_PAGE_CONFIG_GET = "subscription-page-config.get"
+    EXTERNAL_SQUADS_LIST = "external-squads.list"
     EXTERNAL_SQUAD_GET = "external-squads.get"
     HWID_DEVICES_LIST = "hwid.devices.list"
     HWID_DEVICES_GET = "hwid.devices.get"
@@ -369,6 +370,9 @@ PANEL_API_OPERATION_CONTRACTS: tuple[PanelApiOperationContract, ...] = (
         "GET",
         "/subscription-page-configs/{uuid}",
         "/subscription-page-configs",
+    ),
+    _contract(
+        PanelApiOperation.EXTERNAL_SQUADS_LIST, "GET", "/external-squads", "/external-squads"
     ),
     _contract(
         PanelApiOperation.EXTERNAL_SQUAD_GET,

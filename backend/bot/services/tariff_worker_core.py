@@ -455,6 +455,11 @@ class TariffWorkerCoreMixin:
             audit_content=f"{audit_content} subject_key={subject_key} warning_key={warning_key}",
         )
 
+    async def expired_external_squads_tick(self, session: AsyncSession) -> None:
+        from bot.services.tariff_external_expiry import restore_expired_external_squads
+
+        await restore_expired_external_squads(session, self.subscription_service)
+
     async def run(self) -> None:
         full_tick_seconds = max(1, int(self.settings.TARIFF_WORKER_TICK_SECONDS or 0))
         fast_tick_seconds = self.premium_fast_tick_seconds()
@@ -476,6 +481,9 @@ class TariffWorkerCoreMixin:
                             await self._run_db_tick_with_retry(
                                 "traffic_period",
                                 self.traffic_period_tick,
+                            )
+                            await self._run_db_tick_with_retry(
+                                "expired_external_squads", self.expired_external_squads_tick
                             )
                             await self._run_db_tick_with_retry(
                                 "panel_tariff_tag_cleanup",

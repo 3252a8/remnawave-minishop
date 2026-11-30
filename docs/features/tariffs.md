@@ -374,10 +374,10 @@ Checkout period-тарифа может предложить изменить и
 нельзя назначить нескольким тарифам.
 
 Разрешение и проверка алиасов реализованы в
-[`TariffsConfig`](../../backend/config/tariffs_config.py), а
-[`activate_subscription`](../../backend/bot/services/subscription_service_impl/lifecycle_activation.py)
+[`TariffsConfig`](https://gitlab.com/3252a8/remnawave-minishop/-/blob/main/backend/config/tariffs_config.py), а
+[`activate_subscription`](https://gitlab.com/3252a8/remnawave-minishop/-/blob/main/backend/bot/services/subscription_service_impl/lifecycle_activation.py)
 канонизирует сохранённый ключ перед обработкой платежа. Регрессионные сценарии находятся
-в [`test_tariffs_config.py`](../../tests/unit/test_tariffs_config.py).
+в [`test_tariffs_config.py`](https://gitlab.com/3252a8/remnawave-minishop/-/blob/main/tests/unit/test_tariffs_config.py).
 
 Для `period`-тарифа также используются:
 
@@ -758,3 +758,7 @@ Remnawave ограничивает доступ при достижении `tra
 
 Новые платные активации при включённом каталоге обязаны содержать канонический `tariff_key`.
 Это не позволяет снова создавать подписки, для которых недоступны тарифные функции и HWID-докупка.
+
+В поле **Внутренние сквады** можно выбрать несколько сквадов доступа из списка панели.
+
+**Внешний сквад.** В редакторе тарифа выберите внешний сквад Remnawave или «По настройкам магазина». Профиль, шаблон подписки и правила HWID задаются в самом скваде. Личное назначение имеет приоритет. Изменения применяются к действующим тарифам при фоновой сверке. Подарок использует настройки тарифа на момент покупки.

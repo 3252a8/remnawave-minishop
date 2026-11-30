@@ -899,6 +899,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 session,
                 user_id=user_id,
                 panel_user_uuid=panel_user_uuid,
+                external_default_uuid=getattr(tariff, "external_squad_uuid", None),
                 managed_internal_squads=managed_squads,
                 override_detection_managed_internal_squads=(override_detection_managed_squads),
                 include_internal_squads=bool(tariff or managed_squads),
@@ -975,6 +976,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             provider=provider,
         )
 
+        new_or_updated_sub.tariff_managed_external_uuid = getattr(
+            tariff, "external_squad_uuid", None
+        )
         return {
             "subscription_id": new_or_updated_sub.subscription_id,
             "end_date": final_end_date,

@@ -72,3 +72,33 @@ async def admin_panel_internal_squads_route(request: web.Request) -> web.Respons
         )
         items.append(item.model_dump(mode="json"))
     return _ok({"squads": items})
+
+
+register_contract(
+    "admin_panel_external_squads_route",
+    RouteContract(
+        response_schema=ok_envelope_for(AdminPanelInternalSquadOut, key="squads", many=True),
+        models=(AdminPanelInternalSquadOut,),
+    ),
+)
+
+
+async def admin_panel_external_squads_route(request: web.Request) -> web.Response:
+    _require_admin_user_id(request)
+    service = get_panel_service(request)
+    if service is None:
+        return _error(503, "panel_unavailable")
+    squads = await service.get_external_squads()
+    if squads is None:
+        return _error(502, "panel_request_failed")
+    return _ok(
+        {
+            "squads": [
+                AdminPanelInternalSquadOut(
+                    uuid=str(row["uuid"]), name=str(row.get("name") or row["uuid"])
+                ).model_dump(mode="json")
+                for row in squads
+                if row.get("uuid")
+            ]
+        }
+    )

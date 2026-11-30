@@ -28,6 +28,7 @@ export interface TariffDraft extends UnknownRecord {
   premiumNameRu: string;
   premiumNameEn: string;
   squadUuids: unknown;
+  externalSquadUuid: string;
   premiumSquadUuids: unknown;
   billing_model: string;
   enabled: boolean;
@@ -134,6 +135,7 @@ export function emptyTariffDraft(): TariffDraft {
     premiumNameRu: "",
     premiumNameEn: "",
     squadUuids: [],
+    externalSquadUuid: "",
     premiumSquadUuids: [],
     billing_model: "period",
     enabled: true,
@@ -397,6 +399,7 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     premiumNameRu: premiumNames.ru || "",
     premiumNameEn: premiumNames.en || "",
     squadUuids: tariff.squad_uuids || [],
+    externalSquadUuid: String(tariff.external_squad_uuid || ""),
     premiumSquadUuids: tariff.premium_squad_uuids || [],
     billing_model: String(tariff.billing_model || "period"),
     enabled: tariff.enabled !== false,
@@ -597,6 +600,7 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
     descriptions,
     premium_names: premiumNames,
     squad_uuids: normalizeUuidList(draft.squadUuids),
+    external_squad_uuid: draft.externalSquadUuid || null,
     premium_squad_uuids: premiumSquadUuids,
     billing_model: draft.billing_model,
     enabled: Boolean(draft.enabled),

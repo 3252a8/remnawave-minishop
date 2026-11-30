@@ -37,7 +37,6 @@
     providerSettingsPath,
     summarizeProviderSupport,
     type ProviderSupportSummary,
-    type SelectOption,
     type SettingsDirtyState,
   } from "$lib/admin/tariffSettings";
   import type {
@@ -100,12 +99,6 @@
   );
   const legacyDirtyCount = $derived(
     LEGACY_TARIFF_SETTING_KEYS.filter((key) => Boolean(settingsDirty[key])).length
-  );
-  const panelSquadOptions: SelectOption[] = $derived(
-    (panelSquads || []).map((squad) => ({
-      value: squad.uuid,
-      label: `${squad.name || squad.uuid} · ${String(squad.uuid || "").slice(0, 8)}...`,
-    }))
   );
 
   let legacyTariffSettingsOpen = $state(
@@ -606,7 +599,7 @@
       {settingsDirty}
       {settingsFieldMap}
       {settingsSaving}
-      {panelSquadOptions}
+      {panelSquads}
       {panelSquadsLoading}
       {onSettingsSaved}
     />

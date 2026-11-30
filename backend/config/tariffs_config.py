@@ -418,6 +418,7 @@ class Tariff(BaseModel):
     descriptions: dict[str, str] = Field(default_factory=dict)
     premium_names: dict[str, str] = Field(default_factory=dict)
     squad_uuids: list[str] = Field(default_factory=list)
+    external_squad_uuid: str | None = None
     billing_model: BillingModel
     enabled: bool = True
     access_code: str | None = None
@@ -468,6 +469,13 @@ class Tariff(BaseModel):
     # Same toggle as topup_always_available, scoped to premium-squad traffic.
     premium_topup_always_available: bool = False
     checkout_addons: CheckoutAddonsConfig = Field(default_factory=CheckoutAddonsConfig)
+
+    @field_validator("external_squad_uuid")
+    @classmethod
+    def normalize_external_squad_uuid(cls, value: str | None) -> str | None:
+        from uuid import UUID
+
+        return str(UUID(value.strip())) if value and value.strip() else None
 
     @field_validator("enabled_periods", mode="before")
     @classmethod

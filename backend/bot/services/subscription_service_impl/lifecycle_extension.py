@@ -439,6 +439,10 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                         session,
                         user_id=user_id,
                         panel_user_uuid=panel_uuid,
+                        external_default_uuid=getattr(panel_tariff, "external_squad_uuid", None),
+                        previous_external_uuid=getattr(
+                            updated_sub_model, "tariff_managed_external_uuid", None
+                        ),
                         managed_internal_squads=managed_squads,
                         override_detection_managed_internal_squads=(
                             list(

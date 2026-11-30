@@ -65,6 +65,7 @@ from .logs import (
 )
 from .message_targets import admin_message_targets_route
 from .panel import (
+    admin_panel_external_squads_route,
     admin_panel_internal_squads_route,
 )
 from .partners import (
@@ -533,4 +534,5 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_post("/api/admin/backups/upload", admin_backups_upload_route)
     router.add_post("/api/admin/backups/restore", admin_backups_restore_route)
     router.add_get("/api/backup-restore-status/{job_id}", backup_restore_status_route)
+    router.add_get("/api/admin/panel/external-squads", admin_panel_external_squads_route)
     router.add_get("/api/admin/panel/internal-squads", admin_panel_internal_squads_route)

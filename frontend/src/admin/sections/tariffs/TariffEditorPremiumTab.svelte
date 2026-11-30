@@ -13,6 +13,7 @@
   import { trafficStrategyOptions as buildTrafficStrategyOptions } from "$lib/admin/tariffSettings";
   import type { PanelSquad, TariffDraft, TariffsCatalog } from "$lib/admin/stores/tariffsStore";
   import {
+    addableSquadOptions,
     addDraftSquad,
     currencyPriceAriaLabel as formatCurrencyPriceAriaLabel,
     currencyPriceColumnLabel as formatCurrencyPriceColumnLabel,
@@ -22,7 +23,6 @@
     draftRowKey,
     moveDraftRowHandler,
     tributeSectionVisible as isTributeSectionVisible,
-    panelSquadOptions as toPanelSquadOptions,
     type DraftRow,
     type ReorderHandler,
     type SelectOption,
@@ -41,7 +41,9 @@
   const tariffDraft: TariffDraft = $derived(tariffsState.tariffDraft);
   const panelSquads: PanelSquad[] = $derived(tariffsState.panelSquads || []);
   const tariffsCatalog: TariffsCatalog = $derived(tariffsState.tariffsCatalog);
-  const panelSquadOptions: SelectOption[] = $derived(toPanelSquadOptions(panelSquads));
+  const premiumSquadOptions: SelectOption[] = $derived(
+    addableSquadOptions(panelSquads, tariffDraft.premiumSquadUuids)
+  );
   const premiumTrafficStrategyOptions: SelectOption[] = $derived([
     {
       value: "",
@@ -126,7 +128,8 @@
       <div class="tariff-setting-control-stack">
         <AdminSelect
           bind:value={tariffsStore.selectedPremiumSquad}
-          items={panelSquadOptions}
+          items={premiumSquadOptions}
+          disabled={!premiumSquadOptions.length}
           placeholder={at("btn_add_premium_squad", {}, "Add premium squad")}
           ariaLabel={at("btn_add_premium_squad", {}, "Add premium squad")}
           onValueChange={addPremiumSquad}

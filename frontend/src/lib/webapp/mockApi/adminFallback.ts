@@ -238,6 +238,14 @@ export function adminFallbackResponse(
       products: [],
     };
   }
+  if (path === "/admin/panel/external-squads")
+    return {
+      ok: true,
+      squads: [
+        { uuid: "18238ad3-c579-452b-a192-a0de0888d44c", name: "Standard" },
+        { uuid: "99e2880b-befa-45ca-9afd-ba383a6bff49", name: "Premium" },
+      ],
+    };
   if (path === "/admin/panel/internal-squads") {
     return {
       ok: true,
@@ -699,7 +707,7 @@ export function adminFallbackResponse(
               type: "float",
               section: "pricing",
               subsection: "trial",
-              label: "Лимит трафика триала (ГБ)",
+              label: "Лимит трафика пробного периода, ГБ",
               value: DEV_MOCK.config.trialTrafficLimitGb ?? 5,
             },
             {
