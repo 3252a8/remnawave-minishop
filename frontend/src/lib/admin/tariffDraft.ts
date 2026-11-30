@@ -365,6 +365,10 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     .map((period) => ({
       duration_days: period,
       ...readReferralTraffic(tariff, period),
+      referee_balance_minor:
+        Number(asRecord(tariff.referral_referee_balance_minor)[String(period)]) || "",
+      inviter_balance_minor:
+        Number(asRecord(tariff.referral_inviter_balance_minor)[String(period)]) || "",
       rub:
         (currency === "rub" ? rubPrices[String(period)] : undefined) ??
         defaultPrices?.[String(period)] ??
@@ -710,6 +714,13 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
       rows.map((row) => [String(row.duration_days), row.stars || 0])
     );
     for (const role of rewardRoles) {
+      const field = `${role}_balance_minor`;
+      const amounts = Object.fromEntries(
+        draft.periodRows
+          .filter((row) => Number(row[field]) > 0)
+          .map((row) => [String(row.duration_days), Number(row[field])])
+      );
+      if (Object.keys(amounts).length) tariff[`referral_${role}_balance_minor`] = amounts;
       const terms = writeReferralTraffic(draft.periodRows, role);
       if (Object.keys(terms).length) tariff[`referral_traffic_${role}`] = terms;
     }

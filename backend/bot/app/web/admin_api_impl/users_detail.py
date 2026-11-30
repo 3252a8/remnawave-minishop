@@ -24,6 +24,7 @@ from bot.services.panel_activity import (
     record_subscription_panel_activity,
 )
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import user_can_choose_reward
 from bot.services.user_balance_service import UserBalanceService
 from bot.utils.install_links import ensure_user_install_guide_share_url
 from bot.utils.invite_links import invitation_link_prefix
@@ -252,6 +253,11 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         )
         inviter = await user_dal.get_referrer_for_user(session, user)
         invitees_total = await user_dal.count_users_referred_by(session, target_id)
+        reward_choice = (
+            ("balance" if user.referral_reward_balance else "days")
+            if await user_can_choose_reward(session, settings, user)
+            else None
+        )
         has_relationships = await has_user_relationships(session, target_id)
         partner_client = await partner_dal.get_client_with_profile_for_user(session, target_id)
         partner_attribution: dict[str, Any] | None = None
@@ -483,6 +489,7 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
                 "webapp_link": referral_webapp_link,
                 "inviter": serialized_inviter,
                 "invitees_total": int(invitees_total or 0),
+                "reward_choice": reward_choice,
             },
         }
     )

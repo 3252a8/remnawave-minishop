@@ -1,6 +1,6 @@
 <script lang="ts">
   import { adminDurationLabel } from "$lib/admin/tariffPeriods";
-  import { getTariffsStore } from "$lib/admin/context";
+  import { getSettingsStore, getTariffsStore } from "$lib/admin/context";
   import { Input, Sortable } from "$components/ui/index.js";
   import { Tabs } from "$components/ui/primitives.js";
   import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
@@ -12,6 +12,7 @@
     type TributeDraftRow,
     type TributeIssue,
   } from "$lib/admin/tributeCatalog";
+  import TariffPeriodRewardAction from "./TariffPeriodRewardAction.svelte";
   import TributeCatalogButton from "./TributeCatalogButton.svelte";
   import TributeCatalogIssues from "./TributeCatalogIssues.svelte";
   import TributeProductField from "./TributeProductField.svelte";
@@ -32,10 +33,22 @@
   let { at }: { at: TranslateFn } = $props();
 
   const tariffsStore = getTariffsStore();
+  const settingsStore = getSettingsStore();
   const tariffsState = $derived(tariffsStore);
   const tariffDraft: TariffDraft = $derived(tariffsState.tariffDraft);
   const tariffsCatalog: TariffsCatalog = $derived(tariffsState.tariffsCatalog);
   const defaultCurrencyCode = $derived(getDefaultCurrencyCode(tariffsCatalog));
+  const settings = $derived(settingsStore.settingsSections.flatMap((section) => section.fields));
+  const balanceCurrency = $derived(
+    String(
+      settings.find((field) => field.key === "USER_BALANCE_CURRENCY")?.value || defaultCurrencyCode
+    )
+      .trim()
+      .toUpperCase()
+  );
+  const balanceEnabled = $derived(
+    Boolean(settings.find((field) => field.key === "USER_BALANCE_ENABLED")?.value)
+  );
   const currencyPriceColumnLabel = $derived(
     formatCurrencyPriceColumnLabel(at, defaultCurrencyCode)
   );
@@ -205,45 +218,17 @@
                 oninput={draftRowInputHandler(tariffsStore, "periodRows", index, "stars")}
                 aria-label={at("tariff_label_price_stars", {}, "⭐ Stars")}
               />
-              <span class="admin-row-editor-mobile-label" aria-hidden="true"
-                >{at("tariff_col_ref_inviter", {}, "Inviter bonus")}</span
-              >
-              <Input
-                class="input"
-                type="number"
-                min="0"
-                step="1"
-                placeholder="3"
-                value={row.referral_inviter}
-                oninput={draftRowInputHandler(
-                  tariffsStore,
-                  "periodRows",
-                  index,
-                  "referral_inviter"
-                )}
-                aria-label={at("tariff_label_ref_inviter", {}, "Inviter bonus, days")}
-              />
-              <span class="admin-row-editor-mobile-label" aria-hidden="true"
-                >{at("tariff_col_ref_referee", {}, "Friend bonus")}</span
-              >
-              <Input
-                class="input"
-                type="number"
-                min="0"
-                step="1"
-                placeholder="1"
-                value={row.referral_referee}
-                oninput={draftRowInputHandler(
-                  tariffsStore,
-                  "periodRows",
-                  index,
-                  "referral_referee"
-                )}
-                aria-label={at("tariff_label_ref_referee", {}, "Friend bonus, days")}
+              <TariffPeriodRewardAction
+                {row}
+                {at}
+                {balanceCurrency}
+                {balanceEnabled}
+                onapply={(fields) => tariffsStore.updateDraftRow("periodRows", index, fields)}
               />
               <AdminButton
                 size="sm"
                 variant="danger"
+                class="period-delete"
                 onclick={() => tariffsStore.removeDraftRow("periodRows", index)}
                 aria-label={at("btn_delete", {}, "Delete")}
               >

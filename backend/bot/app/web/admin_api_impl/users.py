@@ -17,6 +17,7 @@ from bot.app.web.webapp.notification_preference_schemas import (
     NotificationPreferencesOut,
     NotificationPreferencesPatchBody,
 )
+from bot.app.web.webapp.referral_preference import ReferralPreferenceBody
 from db.dal import message_log_dal, payment_dal, subscription_dal, user_dal
 
 from .schemas import (
@@ -90,6 +91,9 @@ from .users_listing import (
 )
 from .users_notification_preferences import admin_user_notification_preferences_route
 from .users_queries import _filter_and_sort_users
+from .users_referral_preference import (
+    admin_user_referral_preference_route as admin_user_referral_preference_route,
+)
 from .users_squad_overrides import (
     admin_user_squad_overrides_refresh_route,
     admin_user_squad_overrides_route,
@@ -290,6 +294,10 @@ register_contract(
                             "anyOf": [schema_ref(AdminUserWithAvatarOut), {"type": "null"}]
                         },
                         "invitees_total": INTEGER_SCHEMA,
+                        "reward_choice": {
+                            "type": ["string", "null"],
+                            "enum": ["days", "balance", None],
+                        },
                     },
                 },
             }
@@ -304,6 +312,15 @@ register_contract(
             {"panel_squad_overrides": schema_ref(AdminPanelSquadOverridesOut)}
         ),
         models=(AdminPanelSquadOverridesOut,),
+    ),
+)
+register_contract(
+    "admin_user_referral_preference_route",
+    RouteContract(
+        request_model=ReferralPreferenceBody,
+        response_schema=ok_envelope_with(
+            {"choice": {"type": "string", "enum": ["days", "balance"]}}
+        ),
     ),
 )
 register_contract(
@@ -494,6 +511,7 @@ __all__ = [
     "admin_user_message_route",
     "admin_user_notification_preferences_route",
     "admin_user_premium_override_route",
+    "admin_user_referral_preference_route",
     "admin_user_referrals_route",
     "admin_user_regular_traffic_override_route",
     "admin_user_reset_trial_route",

@@ -45,6 +45,7 @@ describe("tariffSettings", () => {
     expect(keysIn("trial").filter((key) => !TRIAL_SETTING_KEYS.includes(key))).toEqual([]);
     expect(REFERRAL_WELCOME_KEYS).toEqual([
       "REFERRAL_WELCOME_BONUS_DAYS",
+      "REFERRAL_WELCOME_PREMIUM_GB",
       "REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL",
     ]);
   });

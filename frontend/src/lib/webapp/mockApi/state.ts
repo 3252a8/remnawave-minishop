@@ -128,6 +128,8 @@ export function demoTariffs(): DemoRecord {
     // current checkout-device contract in the interactive demo.
     const checkoutDemoTariff = tariffs.find((tariff) => tariff.key === "standard");
     if (checkoutDemoTariff) {
+      const firstMonth = checkoutDemoTariff.period_unit === "day" ? 30 : 1;
+      checkoutDemoTariff.referral_referee_balance_minor = { [firstMonth]: 2500 };
       const checkoutAddons = (checkoutDemoTariff.checkout_addons || {}) as DemoRecord;
       checkoutDemoTariff.checkout_addons = {
         ...checkoutAddons,

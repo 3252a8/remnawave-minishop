@@ -95,6 +95,11 @@
   ]);
   const referralRules = $derived([
     {
+      key: "REFERRAL_INVITER_BALANCE_ENABLED",
+      label: at("settings_field_referral_inviter_balance_enabled_label"),
+      description: at("reward_money_hint"),
+    },
+    {
       key: "REFERRAL_ONE_BONUS_PER_REFEREE",
       label: at(
         "tariffs_referral_one_bonus_per_referee",

@@ -135,7 +135,11 @@ export function applyDemoDataset(): void {
     devices: DATASET.devices || DEV_MOCK.data.devices,
     plans: DATASET.plans || DEV_MOCK.data.plans,
     payment_methods: DATASET.paymentMethods || DEV_MOCK.data.payment_methods,
-    referral: DATASET.referral || DEV_MOCK.data.referral,
+    referral: {
+      ...DEV_MOCK.data.referral,
+      ...DATASET.referral,
+      bonus_details: DEV_MOCK.data.referral.bonus_details,
+    },
     tariff_change_options: DATASET.tariff_change_options || DEV_MOCK.data.tariff_change_options,
     topup_options: DATASET.topup_options || DEV_MOCK.data.topup_options,
     device_topup_options: DATASET.device_topup_options || DEV_MOCK.data.device_topup_options,

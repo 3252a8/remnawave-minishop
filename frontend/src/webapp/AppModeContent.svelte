@@ -687,6 +687,7 @@
       {referral}
       {referralBonusDetails}
       {referralOneBonusPerReferee}
+      saveRewardChoice={actionsStore.saveRewardChoice}
       {referralProgramEnabled}
       {referralWelcomeBonusDays}
       {regularTrafficTopupBarClickable}

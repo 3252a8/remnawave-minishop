@@ -431,6 +431,7 @@ class Settings(
             "or qualifying gift activation."
         ),
     )
+    REFERRAL_INVITER_BALANCE_ENABLED: bool = False
     REFERRAL_WELCOME_PREMIUM_GB: float = Field(
         default=0, ge=0, le=1_000_000, allow_inf_nan=False, multiple_of=0.001
     )

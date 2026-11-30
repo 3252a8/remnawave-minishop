@@ -457,6 +457,44 @@ def test_admin_can_save_and_read_separate_panel_urls(monkeypatch, _memory_overri
         assert fields[key]["value_source"] == "database_override"
 
 
+@pytest.mark.parametrize(("configured", "expected"), [("usd", "USD"), ("", "RUB")])
+def test_link_balance_rewards_are_money_in_the_wallet_currency(
+    monkeypatch, configured: str, expected: str
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        BOT_TOKEN="token",
+        POSTGRES_USER="app_user",
+        POSTGRES_PASSWORD="app_password",
+        USER_BALANCE_CURRENCY=configured,
+        LINK_REWARD_TELEGRAM_BALANCE_MINOR=2500,
+    )
+    monkeypatch.setattr(settings_api, "_require_admin_user_id", lambda request: 42)
+    monkeypatch.setattr(settings_api, "get_settings", lambda request: settings)
+    monkeypatch.setattr(settings_api, "get_session_factory", lambda request: lambda: _FakeSession())
+    monkeypatch.setattr(
+        settings_api.app_settings_dal, "get_overrides_with_meta", AsyncMock(return_value=[])
+    )
+
+    response = asyncio.run(
+        settings_api.admin_settings_get_route(make_mocked_request("GET", "/admin/settings"))
+    )
+
+    assert response.text is not None
+    fields = {
+        field["key"]: field
+        for section in json.loads(response.text)["sections"]
+        for field in section["fields"]
+    }
+    money = fields["LINK_REWARD_TELEGRAM_BALANCE_MINOR"]
+    # The panel edits major units, while the stored and returned value stays in minor units.
+    assert (money["money_minor"], money["currency"], money["value"]) == (True, expected, 2500)
+    assert "currency" not in fields["LINK_REWARD_TELEGRAM_DAYS"]
+    field = svc.get_field_by_key("LINK_REWARD_TELEGRAM_BALANCE_MINOR")
+    assert field is not None
+    assert svc.coerce_value(field, "7550") == 7550
+
+
 def test_legacy_kuma_slug_override_is_applied_but_not_admin_editable() -> None:
     settings = Settings(
         _env_file=None,

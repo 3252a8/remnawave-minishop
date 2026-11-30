@@ -72,6 +72,9 @@ export type SettingField = {
   i18n_description_key?: string;
   i18n_placeholder_key?: string;
   mutually_exclusive_key?: string;
+  /** Integer amount in minor units of `currency`; the panel edits it in major units. */
+  money_minor?: boolean;
+  currency?: string | null;
   group?: string;
   display_group?: string;
   provider_id?: string;

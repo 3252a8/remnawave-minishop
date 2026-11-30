@@ -491,28 +491,9 @@ export type AdminUserAction =
   | "traffic-reset"
   | "balance-adjustment"
   | "balance-conversion"
+  | "referral-preference"
   | "notification-preferences";
-type AdminUserActionTemplate =
-  | "/api/admin/users/{user_id}/ban"
-  | "/api/admin/users/{user_id}/message"
-  | "/api/admin/users/{user_id}/message/preview"
-  | "/api/admin/users/{user_id}/telegram-profile-link"
-  | "/api/admin/users/{user_id}/extend"
-  | "/api/admin/users/{user_id}/tariff"
-  | "/api/admin/users/{user_id}/reset-trial"
-  | "/api/admin/users/{user_id}/subscription-reissue"
-  | "/api/admin/users/{user_id}/squad-overrides"
-  | "/api/admin/users/{user_id}/squad-overrides/refresh"
-  | "/api/admin/users/{user_id}/premium-override"
-  | "/api/admin/users/{user_id}/regular-traffic-override"
-  | "/api/admin/users/{user_id}/traffic-strategy"
-  | "/api/admin/users/{user_id}/hwid-device-limit"
-  | "/api/admin/users/{user_id}/hwid-devices/reset"
-  | "/api/admin/users/{user_id}/traffic-grant"
-  | "/api/admin/users/{user_id}/traffic-reset"
-  | "/api/admin/users/{user_id}/balance-adjustment"
-  | "/api/admin/users/{user_id}/balance-conversion"
-  | "/api/admin/users/{user_id}/notification-preferences";
+type AdminUserActionTemplate = `/api/admin/users/{user_id}/${AdminUserAction}`;
 export type AdminUserActionPath = BuiltApiPath<AdminUserActionTemplate>;
 export function buildAdminUserActionPath(
   userId: string | number,

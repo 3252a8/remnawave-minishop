@@ -417,6 +417,12 @@ class Tariff(BaseModel):
     prices_stars: dict[str, float] = Field(default_factory=dict)
     referral_bonus_days_inviter: dict[str, int] = Field(default_factory=dict)
     referral_bonus_days_referee: dict[str, int] = Field(default_factory=dict)
+    referral_inviter_balance_minor: dict[str, Annotated[int, Field(ge=0, le=10**15)]] = Field(
+        default_factory=dict
+    )
+    referral_referee_balance_minor: dict[str, Annotated[int, Field(ge=0, le=10**15)]] = Field(
+        default_factory=dict
+    )
     referral_traffic_inviter: dict[str, ReferralTrafficTerms] = Field(default_factory=dict)
     referral_traffic_referee: dict[str, ReferralTrafficTerms] = Field(default_factory=dict)
     enabled_periods: list[int] = Field(default_factory=list)

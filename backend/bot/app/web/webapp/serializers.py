@@ -30,6 +30,11 @@ from bot.services.device_topup_availability import resolve_device_topup_availabi
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import (
+    balance_choice_available,
+    referee_reward_currency,
+    welcome_premium_gb,
+)
 from bot.services.referral_welcome_trial import referral_welcome_trial_bonus_days
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_notifications import (

@@ -65,6 +65,7 @@ class User(
     lifetime_used_traffic_bytes = Column(BigInteger, nullable=True)
     lifetime_used_traffic_synced_at = Column(DateTime(timezone=True), nullable=True)
     trial_eligibility_reset_at = Column(DateTime(timezone=True), nullable=True)
+    referral_reward_balance = Column(Boolean, nullable=False, default=False, server_default="false")
     referral_welcome_bonus_claimed_at = Column(DateTime(timezone=True), nullable=True)
     period_accrual_reserved_until = Column(DateTime(timezone=True), nullable=True)
 

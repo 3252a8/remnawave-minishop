@@ -525,6 +525,8 @@ def manifest_payload() -> list[dict]:
             item["min"] = field.min
         if field.max is not None:
             item["max"] = field.max
+        if field.money_minor:
+            item["money_minor"] = True
         if field.key in exclusive_map:
             item["mutually_exclusive_key"] = exclusive_map[field.key]
         if default_value is not None:

@@ -195,6 +195,7 @@ from .users import (
     admin_user_message_route,
     admin_user_notification_preferences_route,
     admin_user_premium_override_route,
+    admin_user_referral_preference_route,
     admin_user_referrals_route,
     admin_user_regular_traffic_override_route,
     admin_user_reset_trial_route,
@@ -333,6 +334,10 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/users/relationships", admin_user_relationships_route)
     router.add_get("/api/admin/users/{user_id:-?\\d+|ms_[a-fA-F0-9]+}", admin_user_detail_route)
     router.add_get("/api/admin/users/{user_id:-?\\d+}/referrals", admin_user_referrals_route)
+    router.add_patch(
+        "/api/admin/users/{user_id:-?\\d+}/referral-preference",
+        admin_user_referral_preference_route,
+    )
     router.add_get("/api/admin/users/{user_id:-?\\d+}/avatar", admin_user_avatar_route)
     router.add_post("/api/admin/users/{user_id:-?\\d+}/ban", admin_user_ban_route)
     router.add_post(

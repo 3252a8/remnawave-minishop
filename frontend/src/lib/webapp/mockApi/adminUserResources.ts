@@ -1,3 +1,4 @@
+import { DEV_MOCK } from "../previewMock.js";
 import { jsonBody } from "../demoMockRuntime";
 import { demoUserPlatforms } from "./adminBroadcasts";
 import type { CloneFn, DemoAdminUser, DemoUserDetail } from "./dataset";
@@ -13,6 +14,15 @@ export function adminUserResourceDemoResponse(
   clone: CloneFn
 ) {
   const method = (options.method || "GET").toUpperCase();
+  if (resource === "referral-preference" && method === "PATCH") {
+    const choice = jsonBody(options).choice;
+    if (user?.is_banned || (choice !== "days" && choice !== "balance"))
+      return { ok: false, error: "referral_choice_disabled" };
+    detail.referral = { ...(detail.referral || {}), reward_choice: choice };
+    if (Number(DEV_MOCK.data.user?.user_id) === Number(user?.user_id))
+      DEV_MOCK.data.referral.reward_choice = choice;
+    return { ok: true, choice };
+  }
   if (resource === "subscription-suspension" && method === "POST") {
     const body = jsonBody(options);
     const sub = detail.suspended_subscription ?? detail.active_subscription;

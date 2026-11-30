@@ -144,6 +144,7 @@
     referralBonusDetails?: ReferralBonusDetail[];
     referralBonusListMode?: ReferralBonusListMode;
     homeElementVisibility?: HomeElementVisibility;
+    saveRewardChoice?: (choice: "days" | "balance") => Promise<boolean>;
     referralOneBonusPerReferee?: boolean;
     referralProgramEnabled?: boolean;
     referralWelcomeBonusDays?: number;
@@ -277,6 +278,7 @@
     referralBonusDetails = [],
     referralBonusListMode = "plain",
     homeElementVisibility = DEFAULT_HOME_ELEMENT_VISIBILITY,
+    saveRewardChoice,
     referralOneBonusPerReferee = false,
     referralProgramEnabled = true,
     referralWelcomeBonusDays = 0,
@@ -557,6 +559,7 @@
           {referralBonusDetails}
           {referralBonusListMode}
           {referralOneBonusPerReferee}
+          {saveRewardChoice}
           {referralWelcomeBonusDays}
           {promoCode}
           {promoFieldError}

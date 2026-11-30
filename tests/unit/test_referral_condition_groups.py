@@ -112,3 +112,54 @@ def test_traffic_conditions_distinguish_roles_and_lifespan() -> None:
     groups = summaries(catalog_item, tariff("standard"))
     assert len(groups) == 2
     assert groups[0]["details"][0]["traffic"]["referee"]["premium_gb"] == 2
+
+
+def test_balance_substitutes_days_and_retains_traffic_for_the_purchased_term() -> None:
+    from bot.services.referral_traffic import inviter_balance_reward, purchase_reward
+
+    selected = tariff(
+        "premium",
+        referral_inviter_balance_minor={"1": 1500},
+        referral_traffic_inviter={"1": {"regular_gb": 2, "permanent": True}},
+    )
+    traffic = purchase_reward(selected, 30, 1, "inviter", 3)
+    combined = inviter_balance_reward(selected, 30, 1, traffic)
+    assert combined and traffic and combined.amount_minor == 1500 and combined.days == 0
+    assert combined.regular_bytes == traffic.regular_bytes and combined.permanent
+    assert inviter_balance_reward(selected, 90, 3, None) is None
+
+
+def test_friend_balance_conditions_work_without_inviter_choice_in_webapp_and_bot() -> None:
+    from bot.handlers.user.referral import _build_referral_bonus_details_text
+    from bot.services.referral_traffic import balance_choice_available, referee_reward_currency
+    from tests.support.settings_stub import settings_stub
+
+    settings = settings_stub(
+        USER_BALANCE_ENABLED=True,
+        USER_BALANCE_CURRENCY="USD",
+        REFERRAL_INVITER_BALANCE_ENABLED=False,
+    )
+    items = [
+        tariff("basic", referral_referee_balance_minor={"1": 125}),
+        tariff("plus", referral_referee_balance_minor={"1": 375}),
+    ]
+    settings.tariffs_config = TariffsConfig.model_validate(
+        {"default_tariff": "basic", "tariffs": [item.model_dump() for item in items]}
+    )
+    assert not balance_choice_available(settings)
+    assert referee_reward_currency(settings) == "USD"
+    groups = _serialize_tariff_referral_bonus_details(settings, "en")
+    assert [group["details"][0]["referee_balance_minor"] for group in groups] == [125, 375]
+
+    from bot.middlewares.i18n import JsonI18n
+
+    i18n = JsonI18n("locales", "en")
+    text = _build_referral_bonus_details_text(
+        settings, lambda key, **params: i18n.gettext("en", key, **params), "en"
+    )
+    assert "Friend: " in text and "1.25 USD" in text and "3.75 USD" in text
+    settings.USER_BALANCE_ENABLED = False
+    assert referee_reward_currency(settings) is None
+    groups = _serialize_tariff_referral_bonus_details(settings, "en")
+    assert len(groups) == 1
+    assert "referee_balance_minor" not in groups[0]["details"][0]

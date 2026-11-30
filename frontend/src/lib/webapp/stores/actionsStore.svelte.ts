@@ -51,6 +51,7 @@ export type ActionsStore = ActionsState & {
   openPromoCheckout(): void;
   handlePromoDeeplink(code: string, context?: PromoDeeplinkContext): Promise<void>;
   closePromoDeeplink(): void;
+  saveRewardChoice(choice: "days" | "balance"): Promise<boolean>;
   claimReferralWelcomeBonus(): Promise<void>;
   activateTrial(): Promise<void>;
 };
@@ -97,6 +98,7 @@ export function createActionsStore({
     openPromoCheckout,
     handlePromoDeeplink,
     closePromoDeeplink,
+    saveRewardChoice,
     claimReferralWelcomeBonus,
     activateTrial,
   });
@@ -312,6 +314,20 @@ export function createActionsStore({
         code,
         stringField(asRecord(error).message) || t("wa_promo_activation_failed")
       );
+    }
+  }
+
+  async function saveRewardChoice(choice: "days" | "balance") {
+    try {
+      const response = await api("/referral/preference", {
+        method: "POST",
+        body: JSON.stringify({ choice } satisfies PostPayload<"/api/referral/preference">),
+      });
+      if (!response?.ok) return false;
+      await loadData({ fresh: true });
+      return true;
+    } catch {
+      return false;
     }
   }
 

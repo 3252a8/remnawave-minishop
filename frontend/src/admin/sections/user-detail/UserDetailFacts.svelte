@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReferralRewardDialog from "$components/patterns/ReferralRewardDialog.svelte";
   import { AdminButton, AdminCopyableValue } from "$components/patterns/admin/index.js";
   import { ExternalLink, UsersRound } from "$components/ui/icons.js";
   import { openUserRelationshipsGraph } from "$lib/admin/userRelationships";
@@ -37,6 +38,8 @@
     onOpenPartnerCard: (partnerId: string) => void;
     routePrefix: string;
   } = $props();
+  let editingRewardFor = $state<number | string | null>(null);
+  const rewardChoice = $derived(openedUserDetail.referral?.reward_choice);
   const referralCode = $derived(
     openedUserDetail.referral?.code || openedUserDetail.user?.referral_code || ""
   );
@@ -119,6 +122,19 @@
       {/if}
     </strong>
   </li>
+  {#if rewardChoice}
+    <li class="admin-user-ref-row">
+      <span>{at("user_referral_reward_title")}</span>
+      <strong
+        >{rewardChoice === "balance"
+          ? at("user_referral_reward_balance")
+          : at("user_referral_reward_days")}</strong
+      >
+      <AdminButton size="sm" variant="ghost" onclick={() => (editingRewardFor = openedUser.user_id)}
+        >{at("btn_edit")}</AdminButton
+      >
+    </li>
+  {/if}
   <li class="admin-user-ref-row">
     <span>{at("user_label_invited_by", {}, "Invited by")}</span>
     <strong class="admin-user-ref-value">
@@ -193,3 +209,19 @@
     </li>
   {/if}
 </ul>
+{#if rewardChoice && editingRewardFor === openedUser.user_id}
+  <ReferralRewardDialog
+    current={rewardChoice === "balance" ? "balance" : "days"}
+    labels={{
+      title: at("user_referral_reward_title"),
+      description: at("user_referral_reward_hint"),
+      days: at("user_referral_reward_days"),
+      balance: at("user_referral_reward_balance"),
+      confirm: at("user_referral_reward_confirm"),
+      cancel: at("cancel"),
+      error: at("user_referral_reward_failed"),
+    }}
+    onconfirm={usersStore.updateReferralRewardChoice}
+    onclose={() => (editingRewardFor = null)}
+  />
+{/if}

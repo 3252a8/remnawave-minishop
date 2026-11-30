@@ -56,5 +56,31 @@ export function createUsersStoreNotificationPreferenceActions({
     }
   }
 
-  return { updateUserNotificationPreferences };
+  async function updateReferralRewardChoice(choice: "days" | "balance"): Promise<boolean> {
+    const snapshot = readStateSnapshot();
+    if (!snapshot.openedUser || snapshot.userActionBusy) return false;
+    const id = snapshot.openedUser.user_id;
+    applyState((state) => ({ ...state, userActionBusy: true }));
+    try {
+      const response = await api(buildAdminUserActionPath(id, "referral-preference"), {
+        method: "PATCH",
+        body: JSON.stringify({ choice }),
+      });
+      if (!response?.ok) return false;
+      invalidateUsersQueries(id);
+      applyState((state) => {
+        const detail = state.openedUserDetail;
+        if (state.openedUser?.user_id !== id || !detail?.referral) return state;
+        return {
+          ...state,
+          openedUserDetail: { ...detail, referral: { ...detail.referral, reward_choice: choice } },
+        };
+      });
+      return true;
+    } finally {
+      applyState((state) => ({ ...state, userActionBusy: false }));
+    }
+  }
+
+  return { updateUserNotificationPreferences, updateReferralRewardChoice };
 }

@@ -10,7 +10,13 @@ from bot.infra.event_payloads import ReferralBonusGrantedPayload
 from bot.middlewares.i18n import JsonI18n
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_accruals import enqueue_period_accrual
+from bot.services.referral_traffic import (
+    balance_rules_enabled,
+    inviter_balance_reward,
+    purchase_reward,
+)
 from bot.services.registration_invite_gate import referral_program_enabled
+from bot.services.reward_service import Reward, grant_reward
 from bot.services.subscription_order_terms import read_subscription_terms
 from bot.utils.invite_links import invitation_link_prefix
 from bot.utils.referral_links import build_bot_referral_link
@@ -60,7 +66,6 @@ class ReferralService:
         recover: bool = False,
         gift_id: int | None = None,
     ) -> dict[str, Any]:
-
         referee_final_end_date: datetime | None = None
         referee_bonus_applied_days: int | None = None
         inviter_bonus_successfully_applied = False
@@ -215,7 +220,38 @@ class ReferralService:
                     reward = purchase_reward(
                         tariff, duration_days, purchased_subscription_months, role, days
                     )
+                    currency = None
+                    if (
+                        role == "referee"
+                        and inviter_user_model is not None
+                        and inviter_user_id != referee_user_id
+                        and gift_id is None
+                        and payment_terms
+                        and payment_terms.referee_balance_minor
+                    ):
+                        currency = payment_terms.referee_balance_currency
+                        amount = payment_terms.referee_balance_minor
+                        reward = (
+                            reward.model_copy(update={"amount_minor": amount})
+                            if reward
+                            else Reward(days=days or 0, amount_minor=amount)
+                        )
+                    if role == "inviter" and gift_id is None:
+                        alternative = inviter_balance_reward(
+                            tariff, duration_days, purchased_subscription_months, reward
+                        )
+                        if alternative and alternative.amount_minor:
+                            if (
+                                balance_rules_enabled(self.settings)
+                                and inviter_user_model is not None
+                                and inviter_user_model.referral_reward_balance
+                            ):
+                                reward = alternative
+                            elif reward is None and days:
+                                # Both choices share an event key on replay.
+                                reward = Reward(days=days)
                     if reward is not None:
+                        event_key = f"payment:{current_payment_db_id}"
                         await grant_reward(
                             session,
                             self.settings,
@@ -224,6 +260,8 @@ class ReferralService:
                             event_key=event_key,
                             reward=reward,
                             tariff_key=tariff_key,
+                            expected_currency=currency,
+                            wait_for_balance=bool(currency),
                         )
                         continue
                     if (

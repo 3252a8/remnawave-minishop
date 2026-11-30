@@ -330,6 +330,8 @@ class AdminSettingsFieldOut(HttpResponseModel):
     choices: list[AdminSettingChoiceOut] | None = None
     payment_method_options: list[AdminPaymentMethodOrderOptionOut] | None = None
     mutually_exclusive_key: str | None = None
+    money_minor: bool | None = None
+    currency: str | None = None
     default: Any = None
     webhook_path: str | None = None
     webhook_requires_base_url: bool | None = None

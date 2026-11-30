@@ -57,6 +57,14 @@ logger = logging.getLogger(__name__)
 _chat_menu_sync_lock = asyncio.Lock()
 
 
+def _money_currency(settings: Settings) -> str:
+    """Currency of minor-unit money fields; a broken balance setting must not hide the page."""
+    try:
+        return str(settings.balance_settings.currency).upper()
+    except ValueError:
+        return str(settings.USER_BALANCE_CURRENCY or "RUB").strip().upper()
+
+
 register_contract(
     "admin_settings_get_route",
     RouteContract(
@@ -179,6 +187,8 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
             response_field["has_value"] = bool(value)
         if key == "PAYMENT_METHODS_ORDER":
             response_field["payment_method_options"] = payment_method_order_options(settings)
+        if field.get("money_minor"):
+            response_field["currency"] = _money_currency(settings)
         webhook_path = str(response_field.get("webhook_path") or "").strip()
         if webhook_path:
             if not webhook_path.startswith("/"):

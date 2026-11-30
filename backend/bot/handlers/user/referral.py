@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.middlewares.i18n import JsonI18n
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import balance_choice_available, referee_reward_currency
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import callback_data, callback_message, message_from_user
 from bot.utils.invite_links import invitation_link_prefix
@@ -311,6 +312,88 @@ def _build_referral_bonus_details_text(
     period_tariffs = [
         tariff for tariff in tariffs_config.enabled_tariffs if tariff.billing_model == "period"
     ]
+    friend_currency = referee_reward_currency(settings)
+    inviter_cash = (
+        balance_choice_available(settings)
+        if any(tariff.referral_inviter_balance_minor for tariff in period_tariffs)
+        else False
+    )
+    if (
+        friend_currency
+        or inviter_cash
+        or any(
+            tariff.referral_traffic_inviter or tariff.referral_traffic_referee
+            for tariff in period_tariffs
+        )
+    ):
+        summaries = []
+        for tariff in period_tariffs:
+            for period in tariff.enabled_periods:
+                lines = []
+                for role in ("inviter", "referee"):
+                    days = (
+                        tariff.referral_inviter_bonus_days(period)
+                        if role == "inviter"
+                        else tariff.referral_referee_bonus_days(period)
+                    )
+                    rules = (
+                        tariff.referral_traffic_inviter
+                        if role == "inviter"
+                        else tariff.referral_traffic_referee
+                    )
+                    terms = rules.get(str(period))
+                    parts = (
+                        [translator("wa_referral_stats_received_days", days=days)] if days else []
+                    )
+                    # Same order as the web app: days, traffic, money.
+                    if terms and (terms.regular_gb or terms.premium_gb):
+                        if terms.regular_gb:
+                            parts.append(
+                                translator("reward_regular_traffic", gb=f"{terms.regular_gb:g}")
+                            )
+                        if terms.premium_gb:
+                            parts.append(
+                                translator("reward_premium_traffic", gb=f"{terms.premium_gb:g}")
+                            )
+                        parts.append(
+                            translator(
+                                "wa_reward_mode_permanent"
+                                if terms.permanent
+                                else "wa_reward_mode_carry"
+                            )
+                        )
+                    if role == "referee" and friend_currency:
+                        amount = tariff.referral_referee_balance_minor.get(str(period), 0)
+                        if amount:
+                            parts.append(
+                                translator(
+                                    "wa_referral_friend_cash",
+                                    amount=format_minor_money(amount, friend_currency),
+                                )
+                            )
+                    if role == "inviter" and inviter_cash:
+                        amount = tariff.referral_inviter_balance_minor.get(str(period), 0)
+                        if amount:
+                            currency = settings.balance_settings.currency
+                            parts.append(
+                                translator(
+                                    "wa_referral_cash_alternative",
+                                    amount=format_minor_money(amount, currency),
+                                )
+                            )
+                    if parts:
+                        lines.append(
+                            translator(f"wa_referral_traffic_{role}", parts=", ".join(parts))
+                        )
+                if lines:
+                    period_label = translator(
+                        "wa_referral_stats_received_days", days=tariff.period_duration_days(period)
+                    )
+                    summaries.append(
+                        f"<b>{escape(tariff.name(current_lang))} · {period_label}</b>\n"
+                        + "\n".join(lines)
+                    )
+        return "\n\n".join(summaries) or translator("referral_no_bonuses_configured")
     if len(period_tariffs) <= 1:
         entries = _tariff_period_bonus_entries(period_tariffs[0]) if period_tariffs else []
         bonus_info_parts = [

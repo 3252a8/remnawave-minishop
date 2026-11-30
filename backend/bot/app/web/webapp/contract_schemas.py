@@ -698,23 +698,36 @@ WEBAPP_SUBSCRIPTION_SCHEMA: dict[str, Any] = {
         "provider": NULLABLE_STRING_SCHEMA,
     },
 }
-REFERRAL_BONUS_DETAIL_SCHEMA: dict[str, Any] = {
+REFERRAL_BONUS_PERIOD_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
         "id": STRING_SCHEMA,
-        "type": STRING_SCHEMA,
         "tariff_key": STRING_SCHEMA,
         "tariff_name": STRING_SCHEMA,
         "months": INTEGER_SCHEMA,
+        "duration_days": INTEGER_SCHEMA,
         "title": STRING_SCHEMA,
+        "inviter_balance_minor": INTEGER_SCHEMA,
+        "referee_balance_minor": INTEGER_SCHEMA,
         "inviter_days": INTEGER_SCHEMA,
         "friend_days": INTEGER_SCHEMA,
+        "traffic": OBJECT_MAP_SCHEMA,
+    },
+}
+REFERRAL_BONUS_DETAIL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        **REFERRAL_BONUS_PERIOD_SCHEMA["properties"],
+        "type": STRING_SCHEMA,
+        "tariff_keys": {"type": "array", "items": STRING_SCHEMA},
+        "tariff_names": {"type": "array", "items": STRING_SCHEMA},
         "inviter_min_days": INTEGER_SCHEMA,
         "inviter_max_days": INTEGER_SCHEMA,
         "friend_min_days": INTEGER_SCHEMA,
         "friend_max_days": INTEGER_SCHEMA,
-        "details": {"type": "array", "items": OBJECT_MAP_SCHEMA},
+        "details": {"type": "array", "items": REFERRAL_BONUS_PERIOD_SCHEMA},
     },
 }
 WEBAPP_REFERRAL_SCHEMA: dict[str, Any] = {
@@ -728,6 +741,9 @@ WEBAPP_REFERRAL_SCHEMA: dict[str, Any] = {
         "purchased_count": INTEGER_SCHEMA,
         "received_bonus_days": NULLABLE_INTEGER_SCHEMA,
         "received_bonus_since": NULLABLE_STRING_SCHEMA,
+        "reward_choice": NULLABLE_STRING_SCHEMA,
+        "reward_currency": NULLABLE_STRING_SCHEMA,
+        "referee_reward_currency": NULLABLE_STRING_SCHEMA,
         "welcome_premium_gb": NUMBER_SCHEMA,
         "received_reward_totals": {
             "type": ["object", "null"],

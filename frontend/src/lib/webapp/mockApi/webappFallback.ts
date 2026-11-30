@@ -1,3 +1,4 @@
+import { demoReferralBalances } from "./referralBalances";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
 import { DEV_MOCK } from "../previewMock.js";
 import { DEMO_CHECKOUT_MIN_TERM_CODE, DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
@@ -327,6 +328,11 @@ export function webappFallbackResponse(
     const body = jsonBody(options);
     applyDemoTelegramAuthUser((body.auth_data || {}) as DemoRecord);
     return { ok: true, csrf_token: "local-preview-csrf" };
+  }
+  if (path === "/referral/preference" && options.method === "POST") {
+    DEV_MOCK.data.referral.reward_choice =
+      jsonBody(options).choice === "balance" ? "balance" : "days";
+    return { ok: true, choice: DEV_MOCK.data.referral.reward_choice };
   }
   if (path === "/promo/apply" || path === "/promo/status") {
     const code = String(jsonBody(options).code || "DEMO");

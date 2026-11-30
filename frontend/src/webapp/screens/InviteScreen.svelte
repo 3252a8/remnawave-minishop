@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ReferralRewardDialog from "$components/patterns/ReferralRewardDialog.svelte";
+  import { Settings } from "$components/ui/icons.js";
+  import { formatMinorMoney } from "$lib/webapp/formatters.js";
   import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import GiftEntry from "../gifts/GiftEntry.svelte";
@@ -37,6 +40,7 @@
     referralProgramEnabled?: boolean;
     referralBonusDetails?: ReferralBonusDetail[];
     referralBonusListMode?: ReferralBonusListMode;
+    saveRewardChoice?: (choice: "days" | "balance") => Promise<boolean>;
     referralOneBonusPerReferee?: boolean;
     referralWelcomeBonusDays?: number;
     routePrefix?: string;
@@ -49,6 +53,7 @@
     referralProgramEnabled = true,
     referralBonusDetails = [],
     referralBonusListMode = "plain",
+    saveRewardChoice = async () => false,
     referralOneBonusPerReferee = false,
     referralWelcomeBonusDays = 0,
     routePrefix = "",
@@ -82,6 +87,77 @@
   const PERIOD_BONUS_LIST_TRANSITION = { duration: 220 };
   let periodBonusListOpen = $state(false);
   let qrLink = $state<ReferralLinkEntry | null>(null);
+  let editingChoice = $state(false);
+  function moneyText(minor: number, currency: string) {
+    return formatMinorMoney(minor, currency);
+  }
+  type RewardRole = "inviter" | "referee";
+  type PeriodRewardTerms = {
+    inviter_days?: number;
+    friend_days?: number;
+    inviter_balance_minor?: number | null;
+    referee_balance_minor?: number | null;
+    traffic?: unknown;
+  };
+  type RewardLine = { id: string; text: string };
+  const REWARD_ROLES: readonly RewardRole[] = ["inviter", "referee"];
+
+  // "You: …" / "Friend: …". The bot wraps all of a person's terms in the same keys.
+  function roleLine(role: RewardRole, text: string): string {
+    return t(`wa_referral_traffic_${role}`, { parts: text });
+  }
+  function trafficText(value: unknown, role: RewardRole): string {
+    if (!value || typeof value !== "object") return "";
+    const terms = Object.entries(value).find(([key]) => key === role)?.[1];
+    if (!terms || typeof terms !== "object") return "";
+    const regular = "regular_gb" in terms ? Number(terms.regular_gb) : 0;
+    const premium = "premium_gb" in terms ? Number(terms.premium_gb) : 0;
+    const regularText = regular ? t("wa_reward_regular_traffic", { gb: regular }) : "";
+    const premiumText = premium ? t("wa_reward_premium_traffic", { gb: premium }) : "";
+    if (!regularText && !premiumText) return "";
+    const amount =
+      regularText && premiumText
+        ? t("wa_referral_traffic_both", { regular: regularText, premium: premiumText })
+        : regularText || premiumText;
+    const mode =
+      "permanent" in terms && terms.permanent
+        ? t("wa_reward_mode_permanent")
+        : t("wa_reward_mode_carry");
+    return `${amount}, ${mode}`;
+  }
+  function cashText(bonus: PeriodRewardTerms, role: RewardRole): string {
+    if (role === "inviter") {
+      const minor = Number(bonus.inviter_balance_minor);
+      return referral.reward_currency && minor
+        ? t("wa_referral_cash_alternative", {
+            amount: moneyText(minor, referral.reward_currency),
+          })
+        : "";
+    }
+    const currency = referral.referee_reward_currency;
+    const minor = Number(bonus.referee_balance_minor);
+    return typeof currency === "string" && currency && minor > 0
+      ? t("wa_referral_friend_cash", { amount: moneyText(minor, currency) })
+      : "";
+  }
+  // One person at a time, each in the order days, traffic, money.
+  function rewardLines(bonus: PeriodRewardTerms): RewardLine[] {
+    return REWARD_ROLES.flatMap((role) => {
+      const days = Number((role === "inviter" ? bonus.inviter_days : bonus.friend_days) || 0);
+      const lines: RewardLine[] = [
+        {
+          id: `${role}:days`,
+          text: t(
+            role === "inviter" ? "wa_referral_bonus_you_days" : "wa_referral_bonus_friend_days",
+            { days }
+          ),
+        },
+      ];
+      const traffic = trafficText(bonus.traffic, role);
+      if (traffic) lines.push({ id: `${role}:traffic`, text: roleLine(role, traffic) });
+      const cash = cashText(bonus, role);
+      if (cash) lines.push({ id: `${role}:cash`, text: roleLine(role, cash) });
+      return lines;
     });
   }
   function scrollToLinkedSubsection(content: HTMLElement) {
@@ -126,22 +202,16 @@
       {t}
     />
   </UserExtensionPoint>
+  {#snippet rewardTerms(bonus: PeriodRewardTerms)}
+    {#each rewardLines(bonus) as line (line.id)}
+      <small>{line.text}</small>
     {/each}
   {/snippet}
   {#snippet periodBonusRows(nested = false)}
     {#each periodBonusDetails as bonus, index (bonus.id || `${bonus.tariff_key || "legacy"}:${bonus.months || index}`)}
       <div class={nested ? "referral-bonus-row referral-bonus-row-nested" : "referral-bonus-row"}>
         <strong>{bonus.title || `${bonus.months || "?"}`}</strong>
-        <small
-          >{t("wa_referral_bonus_you_days", {
-            days: Number(bonus.inviter_days || 0),
-          })}</small
-        >
-        <small
-          >{t("wa_referral_bonus_friend_days", {
-            days: Number(bonus.friend_days || 0),
-          })}</small
-        >
+        {@render rewardTerms(bonus)}
       </div>
     {/each}
   {/snippet}
@@ -176,16 +246,7 @@
             {#each tariffBonus.details || [] as bonus, detailIndex (bonus.id || `${tariffBonus.tariff_key || index}:${bonus.months || detailIndex}`)}
               <div class="referral-bonus-row referral-bonus-row-nested">
                 <strong>{bonus.title || `${bonus.months || "?"}`}</strong>
-                <small
-                  >{t("wa_referral_bonus_you_days", {
-                    days: Number(bonus.inviter_days || 0),
-                  })}</small
-                >
-                <small
-                  >{t("wa_referral_bonus_friend_days", {
-                    days: Number(bonus.friend_days || 0),
-                  })}</small
-                >
+                {@render rewardTerms(bonus)}
               </div>
             {/each}
           </div>
@@ -203,7 +264,46 @@
               subtitle={referralOneBonusPerReferee ? t("wa_referral_bonus_once_note") : ""}
             >
               {#snippet icon()}<Gift />{/snippet}
+              {#snippet actions()}
+                {#if referral.reward_choice}
+                  <Button
+                    variant="icon"
+                    size="icon"
+                    aria-label={t("wa_referral_choice_settings")}
+                    title={t("wa_referral_choice_settings")}
+                    onclick={() => (editingChoice = true)}
+                  >
+                    <Settings size={18} />
+                  </Button>
+                {/if}
+              {/snippet}
             </ScreenHeading>
+            {#if referral.reward_choice}
+              <p class="referral-choice-summary"
+                >{t("wa_referral_current_choice", {
+                  mode:
+                    referral.reward_choice === "balance"
+                      ? t("wa_referral_choice_balance")
+                      : t("wa_referral_choice_days"),
+                })}</p
+              >
+              {#if editingChoice}
+                <ReferralRewardDialog
+                  current={referral.reward_choice === "balance" ? "balance" : "days"}
+                  labels={{
+                    title: t("wa_referral_choice_title"),
+                    description: t("wa_referral_choice_hint"),
+                    days: t("wa_referral_choice_days"),
+                    balance: t("wa_referral_choice_balance"),
+                    confirm: t("wa_referral_choice_confirm"),
+                    cancel: t("wa_cancel"),
+                    error: t("wa_referral_choice_failed"),
+                  }}
+                  onconfirm={saveRewardChoice}
+                  onclose={() => (editingChoice = false)}
+                />
+              {/if}
+            {/if}
             <dl class="referral-stats">
               <div class="referral-stat">
                 <dt>{t("wa_referral_stats_invited")}</dt>
@@ -216,6 +316,7 @@
                 <div class="referral-stat">
                 </div>
               {/if}
+              {/each}
               {#if stats.received}
                 <div class="referral-stat">
                   <dt>
@@ -337,3 +438,12 @@
   onclose={() => (qrLink = null)}
   {t}
 />
+
+<style>
+  .referral-choice-summary {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  }
+</style>

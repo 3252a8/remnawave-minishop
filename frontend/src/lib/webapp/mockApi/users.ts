@@ -127,6 +127,7 @@ export function withDemoReferralSummary(detail: DemoUserDetail): DemoUserDetail 
     user: withDemoAdminUserMetrics(user),
     hwid_devices: demoDeviceSummary(decorated),
     referral: {
+      reward_choice: user.is_banned ? null : "days",
       ...(decorated.referral || {}),
       inviter: inviter
         ? (withDemoAvatar(withDemoAdminUserMetrics(inviter)) as DemoAdminUser)

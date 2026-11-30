@@ -4700,8 +4700,13 @@
    reordered. The 24px column lines up with the handle the Sortable renders. */
 .admin-row-editor-line.admin-row-editor-period {
   grid-template-columns:
-    24px minmax(72px, 0.8fr) minmax(90px, 1fr) minmax(90px, 1fr)
-    minmax(120px, 1fr) minmax(120px, 1fr) var(--admin-row-editor-action-size);
+    24px minmax(min(64px, 100%), 0.7fr) minmax(min(76px, 100%), 1fr)
+    minmax(min(76px, 100%), 0.8fr) var(--admin-row-editor-action-size);
+}
+
+.admin-row-editor-period > .period-delete {
+  grid-column: -2 / -1;
+  grid-row: 1;
 }
 
 /* A package row without the Tribute mapping columns, used while the provider
@@ -5091,6 +5096,18 @@
     align-items: stretch;
   }
 
+  .admin-row-editor-line.admin-row-editor-period:not(.admin-row-editor-header) {
+    grid-template-columns: minmax(0, 1fr) var(--admin-row-editor-action-size);
+  }
+  .admin-row-editor-period > :is(.ui-sortable-handle, .admin-row-editor-mobile-label, .input) {
+    grid-column: 1 / -1;
+  }
+  .admin-row-editor-period > .period-delete {
+    grid-column: 2;
+    grid-row: auto;
+    align-self: start;
+  }
+
   .admin-row-editor-line:not(.admin-row-editor-header) {
     min-width: 0;
     padding: 10px;
@@ -5155,7 +5172,9 @@
     background: var(--admin-surface-2);
   }
 
-  .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody tr:not(.admin-virtual-spacer):last-child {
+  .admin-table:not(.admin-table-skeleton--fixed-mobile-rows)
+    tbody
+    tr:not(.admin-virtual-spacer):last-child {
     margin-bottom: 0;
   }
 
@@ -5188,7 +5207,10 @@
   /* Every value element stays in the value column: a cell with two children
      (amount + currency, method + phone) would otherwise place the second one
      under the label. */
-  .admin-table:not(.admin-table-skeleton--fixed-mobile-rows) tbody td[data-label]:not([data-label=""]) > * {
+  .admin-table:not(.admin-table-skeleton--fixed-mobile-rows)
+    tbody
+    td[data-label]:not([data-label=""])
+    > * {
     grid-column: 2;
   }
 

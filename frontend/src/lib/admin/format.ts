@@ -73,10 +73,26 @@ export function fmtPercent(ratio: unknown, digits = 1): string {
   return `${(value * 100).toFixed(digits).replace(/\.0+$/, "")}%`;
 }
 
-export function fmtMoney(amount: unknown, currency?: string | null): string {
+/** The sign an admin sees next to an amount: "₽" for RUB, the code itself otherwise. */
+export function moneySymbol(currency?: string | null): string {
   const code = String(currency || "").trim();
-  const sym = code.toUpperCase() === "RUB" ? "₽" : code;
-  return `${fmtAmount(amount)}\u00a0${sym}`.trim();
+  return code.toUpperCase() === "RUB" ? "₽" : code;
+}
+
+export function fmtMoney(amount: unknown, currency?: string | null): string {
+  return `${fmtAmount(amount)}\u00a0${moneySymbol(currency)}`.trim();
+}
+
+/** Days or gigabytes as "3.5" or "1 024": a dot decimal like the inputs, no trailing zeros,
+    thousands grouped with a no-break space. */
+export function fmtQuantity(value: unknown, digits = 3): string {
+  const num = Number(value || 0);
+  if (!Number.isFinite(num)) return "—";
+  const fixed = num.toFixed(digits);
+  const [integer, fraction = ""] = (digits > 0 ? fixed.replace(/\.?0+$/, "") : fixed).split(".");
+  const sign = integer.startsWith("-") ? "-" : "";
+  const grouped = (sign ? integer.slice(1) : integer).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  return `${sign}${grouped}${fraction ? "." + fraction : ""}`;
 }
 
 export function fmtTrafficBytes(value: unknown): string {

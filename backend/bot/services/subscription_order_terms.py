@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from bot.services.registration_invite_gate import referral_program_enabled
 from config.subscription_periods import days_to_legacy_months, sale_mode_duration_days
 from config.tariffs_config import Tariff
 
@@ -16,6 +17,14 @@ class SubscriptionOrderTerms:
     inviter_days: int
     referee_days: int
     legacy_limits: dict[str, int | None] | None = None
+    referee_balance_currency: str | None = None
+
+    @property
+    def referee_balance_minor(self) -> int:
+        if not self.referee_balance_currency or not self.tariff:
+            return 0
+        period = self.tariff.period_for_days(self.duration_days)
+        return self.tariff.referral_referee_balance_minor.get(str(period), 0)
 
 
 def subscription_limits(
@@ -65,6 +74,7 @@ def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
     except AttributeError:
         config = None
     tariff = config.get(key) if config is not None and key else None
+    referee_currency = None
     if tariff is not None:
         if "gift" in sale_mode.split("|")[1:]:
             tariff = tariff.model_copy(
@@ -79,6 +89,13 @@ def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
         period = tariff.period_for_days(days)
         inviter = tariff.referral_inviter_bonus_days(period) if period is not None else 0
         referee = tariff.referral_referee_bonus_days(period) if period is not None else 0
+        if (
+            tariff.referral_referee_balance_minor.get(str(period), 0)
+            and "gift" not in sale_mode.split("|")[1:]
+            and referral_program_enabled(settings)
+            and settings.balance_settings.enabled
+        ):
+            referee_currency = settings.balance_settings.currency
     else:
         alias = days_to_legacy_months(days)
         try:
@@ -93,6 +110,7 @@ def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
             "tariff": tariff.model_dump(mode="json") if tariff is not None else None,
             "inviter_days": int(inviter or 0),
             "referee_days": int(referee or 0),
+            **({"referee_balance_currency": referee_currency} if referee_currency else {}),
             **(
                 {
                     "legacy_limits": {
@@ -126,4 +144,5 @@ def read_subscription_terms(payment: Any) -> SubscriptionOrderTerms | None:
         int(data["inviter_days"]),
         int(data["referee_days"]),
         data.get("legacy_limits"),
+        data.get("referee_balance_currency"),
     )

@@ -31,6 +31,7 @@ from .payloads import (
     WebAppQrLoginRequestPayload,
     WebAppTelegramAuthPayload,
 )
+from .referral_preference import ReferralPreferenceBody
 from .trial_captcha import TrialCaptchaBody, TrialCaptchaResponse
 
 AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
@@ -162,6 +163,10 @@ AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
             },
             required=["authenticated"],
         )
+    ),
+    "referral_preference_route": user_contract(
+        request_model=ReferralPreferenceBody,
+        response_schema=ok_envelope_with({"choice": STRING_SCHEMA}),
     ),
     "referral_welcome_bonus_claim_route": user_contract(
         response_schema=ok_envelope_with(
