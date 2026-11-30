@@ -23,3 +23,9 @@ export function buildAdminUserDisconnectDevicePath(userId: number | string) {
     `/admin/users/${encodeURIComponent(String(userId))}/hwid-devices/disconnect`
   );
 }
+
+export function buildAdminUserEditDevicePath(userId: number | string) {
+  return builtApiPath<"/api/admin/users/{user_id}/hwid-devices/edit">(
+    `/admin/users/${encodeURIComponent(String(userId))}/hwid-devices/edit`
+  );
+}

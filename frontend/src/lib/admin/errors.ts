@@ -60,6 +60,7 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   protected_theme: "error_theme_protected",
   active_theme: "error_theme_active",
   admin_theme_active: "error_theme_active",
+  device_edit_conflict: "user_device_edit_conflict",
   theme_exists: "error_theme_conflict",
   theme_requires_adoption: "error_theme_conflict",
   theme_not_managed: "error_theme_conflict",

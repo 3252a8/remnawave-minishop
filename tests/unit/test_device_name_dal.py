@@ -56,7 +56,12 @@ class DeviceNameDalTests(IsolatedAsyncioTestCase):
 
         await device_name_dal.merge_owner(session, 7, 9)
 
-        delete_sql, update_sql = (_sql(call.args[0]) for call in session.execute.await_args_list)
+        delete_sql, update_sql, delete_note, move_note = (
+            _sql(call.args[0]) for call in session.execute.await_args_list
+        )
+        self.assertIn("DELETE FROM admin_device_notes", delete_note)
+        self.assertIn("admin_device_notes.user_id = 9", delete_note)
+        self.assertIn("UPDATE admin_device_notes SET user_id=9", move_note)
         self.assertTrue(delete_sql.startswith("DELETE FROM user_device_names"), delete_sql)
         self.assertIn("user_device_names.user_id = 7", delete_sql)
         self.assertIn("user_device_names.user_id = 9", delete_sql)

@@ -206,7 +206,11 @@ from .users import (
     admin_user_traffic_strategy_route,
     admin_users_list_route,
 )
-from .users_devices import admin_user_device_disconnect_route, admin_user_devices_route
+from .users_devices import (
+    admin_user_device_disconnect_route,
+    admin_user_device_edit_route,
+    admin_user_devices_route,
+)
 from .users_merge import admin_user_merge_route
 from .users_merge_context import admin_user_merge_context_route
 from .users_suspension import admin_user_subscription_suspension_route
@@ -374,6 +378,9 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/users/{user_id:-?\\d+}/hwid-devices", admin_user_devices_route)
     router.add_get("/api/admin/users/{user_id:-?\\d+}/note", admin_user_note_get_route)
     router.add_put("/api/admin/users/{user_id:-?\\d+}/note", admin_user_note_put_route)
+    router.add_put(
+        "/api/admin/users/{user_id:-?\\d+}/hwid-devices/edit", admin_user_device_edit_route
+    )
     router.add_post(
         "/api/admin/users/{user_id:-?\\d+}/hwid-devices/disconnect",
         admin_user_device_disconnect_route,

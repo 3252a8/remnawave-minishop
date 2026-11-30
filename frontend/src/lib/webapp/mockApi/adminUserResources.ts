@@ -58,6 +58,21 @@ export function adminUserResourceDemoResponse(
   if (resource === "hwid-devices") {
     const devices = demoRegisteredDevices(detail);
     if (!action && method === "GET") return { ok: true, devices: clone(devices) };
+    if (action === "edit" && method === "PUT") {
+      const body = jsonBody(options);
+      const device = devices.find((row) => row.token === body.device_token);
+      if (!device) return { ok: false, error: "device_not_found" };
+      if (
+        (device.custom_name ?? "") !== body.previous_name ||
+        (device.admin_note ?? "") !== body.previous_note
+      )
+        return { ok: false, error: "device_edit_conflict" };
+      device.default_name ||= device.display_name;
+      device.custom_name = String(body.name ?? "").trim() || null;
+      device.display_name = device.custom_name || device.default_name;
+      device.admin_note = String(body.note ?? "").trim();
+      return { ok: true, ...clone(device) };
+    }
     if (method !== "POST") return { ok: false, error: "method_not_allowed" };
     if (action === "disconnect") {
       const token = jsonBody(options).device_token;

@@ -27,6 +27,7 @@ async function seedSortCases(page: Page) {
                 ].map(([display_name, platform_label, user_agent, last_connected_at], index) => ({
                   ...devices[0],
                   index,
+                  token: index.toString(16).padStart(32, "0"),
                   display_name,
                   platform_label,
                   user_agent,
@@ -122,6 +123,14 @@ for (const width of [1440, 390]) {
     const total = await rows.count();
     const first = await rows.first().locator("strong").innerText();
     const second = await rows.nth(1).locator("strong").innerText();
+    const edit = rows.first().getByRole("button", { name: `Изменить ${first}` });
+    await edit.click();
+    const editor = page.getByRole("dialog", { name: "Редактирование устройства" });
+    await expect(editor.getByText("Исходное название устройства")).toBeVisible();
+    await expect(editor.locator("dd")).toHaveText(first);
+    await editor.locator("input").fill("Временное название");
+    await expect(editor.locator("dd")).toHaveText(first);
+    await editor.getByRole("button", { name: "Отмена", exact: true }).click();
     const remove = rows.first().getByRole("button", { name: `Удалить ${first}` });
     await remove.click();
     const dialog = page.getByRole("dialog", { name: "Удалить устройство?" });
