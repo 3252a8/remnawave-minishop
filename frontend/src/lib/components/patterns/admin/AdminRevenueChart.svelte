@@ -10,6 +10,7 @@
     revealBarChartData,
     type ChartAlignedData,
   } from "$lib/admin/chartMotion.js";
+  import { dataAlignedTimeSplits } from "$lib/admin/chartAxisSplits.js";
   import { revenueChartGradientFallbacks } from "$lib/admin/revenueChartColors.js";
   import type { RevenueGranularity, RevenuePoint } from "$lib/admin/revenueSeriesAgg.js";
 
@@ -174,6 +175,30 @@
       previous = label;
       return label;
     });
+  }
+
+  const X_AXIS_FONT = "11px system-ui,Segoe UI,sans-serif";
+  const PLOT_RIGHT_PADDING = 12;
+  let labelMeasure: CanvasRenderingContext2D | null | undefined;
+
+  function labelWidth(text: string): number {
+    if (labelMeasure === undefined)
+      labelMeasure = document.createElement("canvas").getContext("2d");
+    if (!labelMeasure) return text.length * 6.1;
+    labelMeasure.font = X_AXIS_FONT;
+    return labelMeasure.measureText(text).width;
+  }
+
+  /**
+   * The last point sits on the plot's right edge and its x label is centred
+   * under it, so keep room for half of that label or the canvas cuts it off.
+   */
+  function plotRightPadding(u: uPlot): number {
+    const xs = u.data?.[0];
+    const last = xs?.length ? Number(xs[xs.length - 1]) : Number.NaN;
+    if (!Number.isFinite(last)) return PLOT_RIGHT_PADDING;
+    const label = xAxisTickLabels([last])[0] || "";
+    return Math.max(PLOT_RIGHT_PADDING, Math.ceil(labelWidth(label) / 2) + 2);
   }
 
   function formatDelta(value: number): string {
@@ -599,7 +624,7 @@
       height: plotHeight,
       class: "admin-uplot",
       pxAlign: true,
-      padding: [10, 12, 12, 10],
+      padding: [10, plotRightPadding, 12, 10],
       // The floating card below the plot replaces uPlot's live legend, and the
       // overlay draws its own drop line, so uPlot's crosshair stays off.
       legend: { show: false },
@@ -658,7 +683,12 @@
           gap: 8,
           grid: { show: true, stroke: border, width: 1 },
           ticks: { stroke: border },
-          font: "11px system-ui,Segoe UI,sans-serif",
+          font: X_AXIS_FONT,
+          // Points sit at 12:00 UTC of their bucket while uPlot's own ticks land on
+          // local midnight, which put every label ~0.4 period off its point. Take
+          // the ticks from the data instead, at uPlot's chosen density.
+          splits: (u: uPlot, _axisIdx: number, _min: number, _max: number, foundIncr: number) =>
+            dataAlignedTimeSplits(u.data[0], foundIncr),
           values: (_u: uPlot, ticks: number[]) => xAxisTickLabels(ticks),
         },
         {
@@ -700,8 +730,14 @@
       const initialData = shouldReveal && variant === "bar" ? revealBarChartData(d, 0) : d;
       plot = new uPlot(buildOpts(w), d, hostEl);
       if (shouldReveal && variant === "bar") {
-        plot.setData(initialData, false);
-        plot.redraw(false, false);
+        const u = plot;
+        // uPlot finishes its initial autoscale in a microtask. Keep the full series
+        // until then so the zero-height reveal frame cannot define the y axis.
+        queueMicrotask(() => {
+          if (u !== plot || motion !== "reveal") return;
+          u.setData(initialData, false);
+          u.redraw(false, false);
+        });
       }
       builtLegendSig = legendSig;
       currentData = initialData;

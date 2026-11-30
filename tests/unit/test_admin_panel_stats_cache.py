@@ -236,6 +236,7 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 stats_module, "get_active_subscription_mrr", AsyncMock(return_value=100)
             ) as subscription_mrr,
+            patch.object(stats_module, "audience_history", AsyncMock(return_value=[])),
             patch.object(stats_module.panel_sync_dal, "get_panel_sync_status", sync_status),
             patch.object(
                 stats_module.payment_dal,

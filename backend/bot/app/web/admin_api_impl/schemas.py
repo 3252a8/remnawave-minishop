@@ -856,7 +856,16 @@ class PromoActivationOut(HttpResponseModel):
         )
 
 
+class AdminAudienceSnapshotOut(HttpResponseModel):
+    date: str
+    total: int
+    paid: int
+    trial: int
+    free: int
+
+
 class AdminStatsOut(HttpResponseModel):
+    audience_history: list[AdminAudienceSnapshotOut] = Field(default_factory=list)
     users: dict[str, Any]
     financial: dict[str, Any]
     manual_maintenance_enabled: bool = False

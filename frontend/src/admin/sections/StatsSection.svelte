@@ -18,6 +18,7 @@
   import MaintenanceStatus from "./MaintenanceStatus.svelte";
   import PaymentTable from "./PaymentTable.svelte";
   import StatsPanelDashboard from "./stats/StatsPanelDashboard.svelte";
+  import StatsAudienceChart from "./stats/StatsAudienceChart.svelte";
   import StatsTariffDistribution from "./stats/StatsTariffDistribution.svelte";
   import StatsSkeleton from "./stats/StatsSkeleton.svelte";
   import StatsSyncStrip from "./stats/StatsSyncStrip.svelte";
@@ -483,14 +484,18 @@
       </Card.Root>
     </AdminDashboardGrid>
 
-    {#if stats.active_tariffs}
-      <StatsTariffDistribution
-        {at}
-        {currentLang}
-        rows={stats.active_tariffs}
-        onOpenTariff={(filter) => onOpenUsersFilter("active_subscription", filter)}
-      />
-    {/if}
+    <Card.Root class="admin-audience-overview">
+      <StatsAudienceChart rows={stats.audience_history ?? []} {at} {currentLang} />
+
+      {#if stats.active_tariffs}
+        <StatsTariffDistribution
+          {at}
+          {currentLang}
+          rows={stats.active_tariffs}
+          onOpenTariff={(filter) => onOpenUsersFilter("active_subscription", filter)}
+        />
+      {/if}
+    </Card.Root>
 
     <Card.Root>
       <Card.Content>

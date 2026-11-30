@@ -49,7 +49,7 @@
   }
 </script>
 
-<Card.Root class="admin-stats-tariffs">
+<section class="admin-stats-tariffs" aria-label={at("stats_tariffs_title")}>
   <Card.Header class="admin-cn-card-header--lead">
     <Card.Title class="admin-cn-card-title--section"
       >{at("stats_tariffs_title", {}, "Active subscriptions by tariff")}</Card.Title
@@ -122,9 +122,14 @@
       </AdminButton>
     {/if}
   </Card.Content>
-</Card.Root>
+</section>
 
 <style>
+  .admin-stats-tariffs {
+    border-top: 1px solid var(--admin-border);
+    padding-top: 12px;
+  }
+
   :global(.admin-tariff-distribution-content) {
     display: grid;
     gap: 8px;

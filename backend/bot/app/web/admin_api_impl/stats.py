@@ -24,6 +24,7 @@ from config.settings import Settings
 from config.tariffs_config import default_payment_currency_code_for_settings
 from datetime import datetime, timedelta, timezone, UTC
 from db.dal import panel_sync_dal, payment_dal, user_dal
+from db.dal.audience_snapshot_dal import audience_history
 from db.dal.payment_reporting_dal import get_active_subscription_mrr, load_reporting_fee_rates
 from db.dal import user_subscription_plans
 from .payment_schemas import PaymentOut
@@ -163,6 +164,7 @@ async def _load_admin_db_stats_uncached(
 ) -> dict[str, Any]:
     async with async_session_factory() as session:
         now = datetime.now(UTC)
+        history = await audience_history(session)
         user_stats = await user_dal.get_enhanced_user_statistics(session, now=now)
         active_tariff_counts = await user_subscription_plans.get_active_subscription_plan_counts(
             session, now=now
@@ -176,6 +178,7 @@ async def _load_admin_db_stats_uncached(
 
     return {
         "users": user_stats,
+        "audience_history": history,
         "active_tariff_counts": active_tariff_counts,
         "financial": financial_stats,
         "subscription_mrr": subscription_mrr,

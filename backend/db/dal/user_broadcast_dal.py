@@ -182,6 +182,29 @@ async def get_all_users_with_panel_uuid(session: AsyncSession) -> list[User]:
     return list(result.scalars().all())
 
 
+async def active_subscription_counts(
+    session: AsyncSession, now: datetime
+) -> tuple[int, int, int, int]:
+    active_subscription_flags_sq = active_subscription_segment_flags_sq(now)
+    paid_segment = subscription_segment_condition("paid", active_subscription_flags_sq)
+    trial_segment = subscription_segment_condition("trial", active_subscription_flags_sq)
+    free_segment = subscription_segment_condition("free", active_subscription_flags_sq)
+
+    subscription_counts_stmt = select(
+        func.count(active_subscription_flags_sq.c.user_id),
+        func.coalesce(func.sum(case((paid_segment, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((trial_segment, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((free_segment, 1), else_=0)), 0),
+    )
+    subscription_counts = (await session.execute(subscription_counts_stmt)).one()
+    return (
+        int(subscription_counts[0]),
+        int(subscription_counts[1]),
+        int(subscription_counts[2]),
+        int(subscription_counts[3]),
+    )
+
+
 async def get_enhanced_user_statistics(
     session: AsyncSession, *, now: datetime | None = None
 ) -> dict[str, Any]:
@@ -205,23 +228,12 @@ async def get_enhanced_user_statistics(
     active_today = int(user_counts[2] or 0)
     referral_users = int(user_counts[3] or 0)
 
-    active_subscription_flags_sq = active_subscription_segment_flags_sq(now)
-    paid_segment = subscription_segment_condition("paid", active_subscription_flags_sq)
-    trial_segment = subscription_segment_condition("trial", active_subscription_flags_sq)
-    free_segment = subscription_segment_condition("free", active_subscription_flags_sq)
-
-    subscription_counts_stmt = select(
-        func.count(active_subscription_flags_sq.c.user_id),
-        func.coalesce(func.sum(case((paid_segment, 1), else_=0)), 0),
-        func.coalesce(func.sum(case((trial_segment, 1), else_=0)), 0),
-        func.coalesce(func.sum(case((free_segment, 1), else_=0)), 0),
-    )
-    subscription_counts = (await session.execute(subscription_counts_stmt)).one()
-    active_subscription_users = int(subscription_counts[0] or 0)
-    paid_subs_users = int(subscription_counts[1] or 0)
-    trial_users = int(subscription_counts[2] or 0)
-    free_subscription_users = int(subscription_counts[3] or 0)
-
+    (
+        active_subscription_users,
+        paid_subs_users,
+        trial_users,
+        free_subscription_users,
+    ) = await active_subscription_counts(session, now)
     inactive_users = total_users - active_subscription_users
     expired_subscription_users = await count_users_with_expired_subscription(session, now=now)
 

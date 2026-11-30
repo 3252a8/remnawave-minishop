@@ -50,6 +50,7 @@ from bot.services.account_cleanup_worker import AccountCleanupWorker
 from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
 from bot.services.admin_broadcast_worker import AdminBroadcastWorker
 from bot.services.admin_payment_failure_log import run_admin_payment_failure_log
+from bot.services.audience_snapshot_worker import run_audience_snapshots
 from bot.services.auto_renew_retry_worker import AutoRenewRetryWorker
 from bot.services.backup_worker import BackupWorker
 from bot.services.core_update_notices import run_core_update_notices
@@ -574,6 +575,7 @@ def _account_cleanup_task(ctx: PluginContext) -> Coroutine[Any, Any, None]:
 
 def _core_worker_tasks() -> list[WorkerTaskSpec]:
     return [
+        WorkerTaskSpec(name="AudienceSnapshots", factory=run_audience_snapshots),
         WorkerTaskSpec(name="AdminPaymentFailureLog", factory=run_admin_payment_failure_log),
         WorkerTaskSpec(name="DeviceCleanupWorker", factory=_device_cleanup_task),
         WorkerTaskSpec(name="AccountCleanupWorker", factory=_account_cleanup_task),

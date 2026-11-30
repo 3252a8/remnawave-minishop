@@ -2008,7 +2008,8 @@ test("admin charts reveal on entry, morph between ranges, and respect reduced mo
   page,
 }) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
-  const revenueChart = page.locator(".admin-revenue-chart-body");
+  const revenueSection = page.locator(".admin-revenue-chart");
+  const revenueChart = revenueSection.locator(".admin-revenue-chart-body");
   await Promise.all([
     page.goto("/demo/runtime/admin/stats?theme_preview=dark"),
     // A cold admin bundle can take longer than Playwright's default assertion timeout.
@@ -2018,7 +2019,7 @@ test("admin charts reveal on entry, morph between ranges, and respect reduced mo
   await expect(revenueChart).toHaveAttribute("data-chart-motion", "idle", { timeout: 2_000 });
   await expect(revenueChart.locator(".admin-chart-tooltip.is-visible")).toBeVisible();
 
-  await page.getByRole("tab", { name: "30 дн.", exact: true }).click();
+  await revenueSection.getByRole("tab", { name: "30 дн.", exact: true }).click();
   await expect(revenueChart).toHaveAttribute("data-chart-motion", "morph");
   const chartGeometryFrames = [];
   for (let frame = 0; frame < 12; frame += 1) {
@@ -2046,15 +2047,9 @@ test("admin charts reveal on entry, morph between ranges, and respect reduced mo
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await expect(page.locator(".admin-revenue-chart-body")).toHaveAttribute(
-    "data-chart-motion",
-    "idle"
-  );
-  await page.getByRole("tab", { name: "90 дн.", exact: true }).click();
-  await expect(page.locator(".admin-revenue-chart-body")).toHaveAttribute(
-    "data-chart-motion",
-    "idle"
-  );
+  await expect(revenueChart).toHaveAttribute("data-chart-motion", "idle");
+  await revenueSection.getByRole("tab", { name: "90 дн.", exact: true }).click();
+  await expect(revenueChart).toHaveAttribute("data-chart-motion", "idle");
 });
 
 test("partner dashboard tables stay compact, sortable, and show six rows", async ({ page }) => {
@@ -2635,7 +2630,9 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   await expect(activeAdminSection(page, "stats")).toBeVisible();
 
   setPhase("admin-dashboard:revenue-chart-hover");
-  const revenueChart = activeAdminSection(page, "stats").locator(".admin-revenue-chart-body");
+  const revenueChart = activeAdminSection(page, "stats").locator(
+    ".admin-revenue-chart .admin-revenue-chart-body"
+  );
   const revenueChartOver = revenueChart.locator(".u-over");
   await revenueChart.scrollIntoViewIfNeeded();
   await expect(revenueChartOver).toBeVisible();

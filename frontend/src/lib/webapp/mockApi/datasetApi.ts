@@ -1,3 +1,4 @@
+import { mockAudienceHistory } from "./audienceHistory";
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
@@ -89,6 +90,7 @@ export function demoApiResponse(
     return {
       ...stats,
       users,
+      audience_history: mockAudienceHistory(users.active_subscriptions),
       subscription_mrr: 42_750,
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,

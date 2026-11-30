@@ -22,6 +22,7 @@ from sqlalchemy.sql import func
 
 from db import cleaned_trial_models as cleaned_trial_models
 from db import provider_mandate_models, subscription_notification_models
+from db.audience_snapshot import AudienceSnapshot as AudienceSnapshot
 from db.base import Base
 from db.subscription_model import Subscription as Subscription
 from db.user_account_identity_columns import UserAccountIdentityColumns

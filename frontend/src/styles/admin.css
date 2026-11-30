@@ -891,6 +891,11 @@
     width: 100%;
   }
 
+  /* Three steps (days, weeks, months) share one row instead of leaving one alone below. */
+  .admin-revenue-granularity:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .admin-revenue-period-btn {
     min-height: 32px;
   }

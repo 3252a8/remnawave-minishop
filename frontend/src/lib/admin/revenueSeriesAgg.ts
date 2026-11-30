@@ -112,6 +112,20 @@ export function aggregateRevenueSeries(
   return [...buckets.entries()].sort(([a], [b]) => a - b).map(([, point]) => point);
 }
 
+/** Keep the last observed count in a calendar bucket. Missing days stay absent. */
+export function lastAudienceCounts(
+  daily: RevenuePoint[],
+  granularity: RevenueGranularity
+): RevenuePoint[] {
+  if (granularity === "day") return daily;
+  const buckets = new Map<number, RevenuePoint>();
+  for (const point of daily) {
+    const start = bucketStart[granularity](point.date);
+    buckets.set(start, { date: isoUtcDateFromMs(start), amount: point.amount });
+  }
+  return Array.from(buckets.values());
+}
+
 /** For chart hint: calendar span of inclusive range. */
 export function inclusiveDaySpan(fromIso: string, toIso: string): number {
   const a = noonUtcMs(fromIso);
