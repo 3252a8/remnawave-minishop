@@ -15,7 +15,11 @@ const EMBEDDED_COMMON = new Set([
 ]);
 const PROVIDER_FIELDS: Record<ServerStatusProvider, Set<string>> = {
   url: new Set(["SERVER_STATUS_URL"]),
-  "uptime-kuma": new Set(["SERVER_STATUS_KUMA_URL", ...EMBEDDED_COMMON]),
+  "uptime-kuma": new Set([
+    "SERVER_STATUS_KUMA_URL",
+    "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
+    ...EMBEDDED_COMMON,
+  ]),
   "xray-checker": new Set(["SERVER_STATUS_XRAY_CHECKER_URL", ...EMBEDDED_COMMON]),
 };
 

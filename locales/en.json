@@ -3456,6 +3456,8 @@
   "admin_settings_field_server_status_url_label": "External status URL",
   "admin_settings_field_server_status_url_description": "Status page opened directly when the URL provider is selected.",
   "admin_settings_field_server_status_kuma_url_label": "Uptime Kuma URL",
+  "admin_settings_field_server_status_maintenance_appearance_json_label": "Maintenance announcement",
+  "admin_settings_field_server_status_maintenance_appearance_json_description": "Appearance of active Uptime Kuma maintenance on the home screen.",
   "admin_settings_field_server_status_kuma_url_description": "Full published status page URL, including /status/<slug>.",
   "admin_settings_server_status_kuma_url_invalid": "Enter the full Uptime Kuma status page URL, including /status/<slug>.",
   "admin_settings_field_server_status_xray_checker_url_label": "xray-checker URL",

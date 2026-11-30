@@ -228,6 +228,7 @@ class Settings(
     SERVER_STATUS_URL: str | None = Field(default=None)
     SERVER_STATUS_ENABLED: bool = Field(default=False)
     SERVER_STATUS_SHOW_ON_HOME: bool = Field(default=False)
+    SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON: str = Field(default="{}")
     SERVER_STATUS_PROVIDER: Literal["url", "uptime-kuma", "xray-checker"] = Field(default="url")
     SERVER_STATUS_KUMA_URL: str | None = Field(default=None)
     # DEPRECATED: compatibility fallback for existing base-URL-plus-slug deployments.

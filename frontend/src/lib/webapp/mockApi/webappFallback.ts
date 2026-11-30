@@ -262,6 +262,19 @@ export function webappFallbackResponse(
       updatedAt: new Date().toISOString(),
       stale: false,
       externalUrl: "https://status.example.com",
+      maintenance_appearance: JSON.parse(
+        String(demoSettingsChanges.get("SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON")?.value || "{}")
+      ),
+      maintenance: [
+        {
+          id: "kuma:1",
+          title: "Infrastructure maintenance",
+          content: "Updating network services.",
+          startsAt: new Date(Date.now() - 900000).toISOString(),
+          endsAt: new Date(Date.now() + 900000).toISOString(),
+          timezone: "Europe/Moscow",
+        },
+      ],
       sources: [{ provider: "uptime-kuma", status: "operational", error: null }],
       incidents: [],
       groups: [

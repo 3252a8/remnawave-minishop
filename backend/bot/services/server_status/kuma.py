@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .models import (
     ItemStatus,
+    MaintenanceWindow,
     OverallStatus,
     ProviderStatus,
     StatusGroup,
@@ -72,6 +75,63 @@ def _uptime(uptime_list: Mapping[str, object], monitor_id: str) -> float | None:
     if value is None:
         return None
     return round(value * 100 if 0 <= value <= 1 else value, 4)
+
+
+def _maintenance_date(value: object, zone: ZoneInfo | None) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if result.tzinfo is None:
+        if zone is None:
+            return None
+        result = result.replace(tzinfo=zone)
+    return result.astimezone(UTC)
+
+
+def _maintenance_windows(raw: object, now: datetime) -> list[MaintenanceWindow]:
+    windows: dict[str, MaintenanceWindow] = {}
+    for item in object_list(raw):
+        ident = item.get("id")
+        title = plain_text(item.get("title"))
+        if (
+            ident is None
+            or not title
+            or item.get("active") is False
+            or item.get("status") not in (None, "under-maintenance")
+        ):
+            continue
+        try:
+            zone = ZoneInfo(str(item.get("timezone") or "UTC"))
+        except (ValueError, ZoneInfoNotFoundError):
+            zone = None
+        start, end = None, None
+        slots = object_list(item.get("timeslotList"))
+        for slot in slots:
+            left = _maintenance_date(slot.get("startDate"), zone)
+            right = _maintenance_date(slot.get("endDate"), zone)
+            if (
+                (left is not None or right is not None)
+                and (left is None or left <= now)
+                and (right is None or now < right)
+            ):
+                start, end = left, right
+                break
+        else:
+            if slots:
+                continue
+        key = f"kuma:{ident}"
+        windows[key] = MaintenanceWindow(
+            id=key,
+            title=title,
+            content=plain_text(item.get("description")),
+            starts_at=start,
+            ends_at=end,
+            timezone=zone.key if zone else None,
+        )
+    return list(windows.values())
 
 
 def parse_kuma_status_page(
@@ -143,4 +203,5 @@ def parse_kuma_status_page(
         status=_overall_status(groups, incidents),
         groups=groups,
         incidents=incidents,
+        maintenance=_maintenance_windows(page.get("maintenanceList"), datetime.now(UTC)),
     )

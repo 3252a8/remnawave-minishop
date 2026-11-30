@@ -14,6 +14,7 @@ from typing import Any
 
 from bot.app.web.admin_settings_maintenance_manifest_fields import MAINTENANCE_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_fields import SETTINGS_MANIFEST, SettingField
+from bot.services.banner_appearance import MaintenanceAppearance
 from config.menu_buttons import normalize_menu_buttons_json
 from config.server_status import KumaStatusPageUrlError, parse_kuma_status_page_url
 from config.settings_telegram import TELEGRAM_CHAT_MENU_KEYS

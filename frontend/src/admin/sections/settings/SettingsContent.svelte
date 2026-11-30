@@ -553,6 +553,7 @@
       class="admin-setting"
       class:admin-setting--full-width={field.type === "menu_buttons" ||
         field.type === "telegram_menu" ||
+        field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
         field.key === "PAYMENT_METHODS_ORDER"}
       class:is-overridden={isOverridden(field)}
       class:is-search-highlighted={highlightedSettingKey === field.key}

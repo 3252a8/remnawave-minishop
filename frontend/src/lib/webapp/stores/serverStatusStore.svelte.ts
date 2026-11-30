@@ -1,7 +1,9 @@
 import type { components } from "../../api/openapi.generated";
 import { buildServerStatusPath, unwrap, type ApiClient } from "../publicApi";
 
-export type ServerStatusData = components["schemas"]["ServerStatus"];
+export type ServerStatusData = components["schemas"]["ServerStatus"] & {
+  maintenance_appearance?: components["schemas"]["MaintenanceAppearance"];
+};
 export type ServerStatusProvider = components["schemas"]["StatusProvider"];
 export type ServerStatusHistoryEntry = Pick<
   components["schemas"]["StatusItem"],

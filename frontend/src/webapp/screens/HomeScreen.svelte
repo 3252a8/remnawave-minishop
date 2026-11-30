@@ -16,6 +16,7 @@
     Send,
   } from "$components/ui/icons.js";
 
+  import MaintenanceAnnouncements from "../MaintenanceAnnouncements.svelte";
   import HomeAnnouncements from "../HomeAnnouncements.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { AttentionDot } from "$components/ui/index.js";

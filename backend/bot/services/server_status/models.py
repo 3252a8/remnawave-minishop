@@ -54,11 +54,22 @@ class StatusIncident(StatusModel):
     provider: NativeStatusProvider
 
 
+class MaintenanceWindow(StatusModel):
+    id: str
+    title: str
+    content: str
+    starts_at: datetime | None = Field(default=None, alias="startsAt")
+    ends_at: datetime | None = Field(default=None, alias="endsAt")
+    timezone: str | None = None
+
+
 class ProviderStatus(StatusModel):
     provider: NativeStatusProvider
     status: OverallStatus
     groups: list[StatusGroup] = Field(default_factory=list)
     incidents: list[StatusIncident] = Field(default_factory=list)
+
+    maintenance: list[MaintenanceWindow] = Field(default_factory=list)
 
 
 class ServerStatus(StatusModel):
@@ -66,6 +77,7 @@ class ServerStatus(StatusModel):
     status: OverallStatus
     updated_at: datetime | None = Field(default=None, alias="updatedAt")
     stale: bool = False
+    maintenance: list[MaintenanceWindow] = Field(default_factory=list)
     external_url: str | None = Field(default=None, alias="externalUrl")
     sources: list[StatusSource] = Field(default_factory=list)
     groups: list[StatusGroup] = Field(default_factory=list)

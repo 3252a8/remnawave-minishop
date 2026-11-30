@@ -741,6 +741,14 @@ SETTINGS_MANIFEST: list[SettingField] = [
         subsection="server_status",
     ),
     SettingField(
+        "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
+        "string",
+        "system",
+        "Maintenance announcement",
+        "Color and icon for active Uptime Kuma maintenance.",
+        subsection="server_status",
+    ),
+    SettingField(
         "SERVER_STATUS_KUMA_URL",
         "url",
         "system",
