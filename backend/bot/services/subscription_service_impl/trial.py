@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra import events
 from bot.infra.event_payloads import ReferralBonusGrantedPayload, TrialActivatedPayload
-from db.dal import subscription_dal, user_dal
+from db.dal import reward_dal, subscription_dal, user_dal
 
 from ._typing import SubscriptionServiceMixinContract
 from .panel_identity import PanelUserCreateOptions
@@ -67,6 +67,10 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
         trial_days = self.settings.TRIAL_DURATION_DAYS + welcome_bonus_days
         start_date = datetime.now(UTC)
         end_date = start_date + timedelta(days=trial_days)
+        carried_regular, carried_premium = await reward_dal.permanent_traffic(session, user_id)
+        trial_limit = self.settings.trial_traffic_limit_bytes
+        if trial_limit:
+            trial_limit += carried_regular
         previous_panel_user_uuid = db_user.panel_user_uuid
         trial_squads = self._trial_all_panel_squad_uuids()
         panel_link = await self._get_or_create_panel_user_link(
@@ -75,7 +79,7 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             db_user,
             create_options=PanelUserCreateOptions(
                 default_expire_days=trial_days,
-                default_traffic_limit_bytes=self.settings.trial_traffic_limit_bytes,
+                default_traffic_limit_bytes=trial_limit,
                 default_traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
                 hwid_device_limit=self.settings.TRIAL_HWID_DEVICE_LIMIT,
                 specific_squad_uuids=tuple(trial_squads),
@@ -118,7 +122,10 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             "period_semantics": None,
             "is_active": True,
             "status_from_panel": "TRIAL",
-            "traffic_limit_bytes": self.settings.trial_traffic_limit_bytes,
+            "traffic_limit_bytes": trial_limit,
+            "tier_baseline_bytes": self.settings.trial_traffic_limit_bytes,
+            "regular_bonus_bytes": carried_regular,
+            "premium_bonus_bytes": carried_premium,
             "hwid_device_limit": self.settings.TRIAL_HWID_DEVICE_LIMIT,
             "premium_baseline_bytes": trial_premium_baseline_bytes,
             "premium_topup_balance_bytes": 0,
@@ -158,7 +165,7 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
                 panel_user_uuid=panel_user_uuid,
                 expire_at=end_date,
                 status="ACTIVE",
-                traffic_limit_bytes=self.settings.trial_traffic_limit_bytes,
+                traffic_limit_bytes=trial_limit,
                 traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
                 hwid_device_limit=self.settings.TRIAL_HWID_DEVICE_LIMIT,
                 include_default_squads=False,

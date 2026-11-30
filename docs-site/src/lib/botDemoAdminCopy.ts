@@ -107,4 +107,11 @@ export const adminMessageKeys = [
   'admin_panel_active_label', 'admin_panel_disabled_label', 'admin_panel_expired_label', 'admin_panel_limited_label',
   'admin_panel_memory_usage_label', 'admin_panel_total_users_label', 'admin_user_stats_free_subscription_label',
   'admin_user_stats_referral_label',
+  // Reward journal lines, worded as in the bot and the web journal.
+  'system_or_unknown_user', 'admin_period_plural_locale', 'admin_reward_log_source_referral_inviter',
+  'admin_reward_log_source_referral_referee', 'admin_reward_log_source_referral_welcome',
+  'admin_reward_log_source_login_method', 'admin_reward_log_source_survey',
+  'admin_reward_log_days_one', 'admin_reward_log_days_few', 'admin_reward_log_days_many',
+  'admin_reward_log_regular_carry', 'admin_reward_log_regular_permanent',
+  'admin_reward_log_premium_carry', 'admin_reward_log_premium_permanent', 'admin_reward_log_premium',
 ] as const;

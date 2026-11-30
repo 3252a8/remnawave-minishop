@@ -1,0 +1,661 @@
+"""Stored rewards survive a replay, a missing subscription and an account merge."""
+
+import asyncio
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, patch
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from bot.services.referral_service import ReferralService
+from bot.services.reward_service import GIB, Reward, grant_reward, journal_grant_id
+from bot.services.reward_worker import RewardWorker
+from bot.services.subscription_order_terms import freeze_subscription_terms
+from config.tariffs_config import TariffsConfig
+from db.activity_models import MessageLog
+from db.base import Base
+from db.dal.reward_dal import merge_grants, received_totals
+from db.models import Payment, User, UserBalanceLedgerEntry
+from db.reward_models import RewardGrant
+from tests.support.settings_stub import settings_stub
+
+
+class RewardGrantTests(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.directory = TemporaryDirectory()
+        path = Path(self.directory.name, "rewards.db").as_posix()
+        self.engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+        async with self.engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
+        self.settings = settings_stub(USER_BALANCE_ENABLED=True)
+        async with self.sessions.begin() as session:
+            session.add_all([User(user_id=1), User(user_id=2)])
+
+    async def asyncTearDown(self):
+        await self.engine.dispose()
+        self.directory.cleanup()
+
+    async def credit(self, user_id, reward):
+        async with self.sessions.begin() as session:
+            grant = await grant_reward(
+                session,
+                self.settings,
+                user_id=user_id,
+                source="referral_inviter",
+                event_key="payment:5",
+                reward=reward,
+            )
+            return grant.id
+
+    async def test_admin_changes_referral_choice_once_without_affecting_past_grants(self):
+        from aiohttp import web
+        from aiohttp.test_utils import make_mocked_request
+
+        from bot.app.web.admin_api_impl import users_referral_preference as route
+        from bot.app.web.webapp.referral_preference import ReferralPreferenceBody
+
+        request = make_mocked_request(
+            "PATCH", "/api/admin/users/2/referral-preference", match_info={"user_id": "2"}
+        )
+        with patch("bot.app.web.session.extract_authenticated_user_id", return_value=1):
+            with self.assertRaises(web.HTTPForbidden):
+                await route.admin_user_referral_preference_route(request)
+            with (
+                patch.object(route, "_require_admin_user_id", return_value=1),
+                patch.object(route, "get_settings", return_value=self.settings),
+                patch.object(route, "get_session_factory", return_value=self.sessions),
+                patch.object(
+                    route,
+                    "parse_body_or_400",
+                    AsyncMock(return_value=ReferralPreferenceBody(choice="balance")),
+                ),
+                patch.object(route, "_invalidate_after_admin_user_mutation", AsyncMock()),
+                patch.object(
+                    route, "user_can_choose_reward", AsyncMock(side_effect=[True, True, False])
+                ),
+            ):
+                self.assertEqual(
+                    (await route.admin_user_referral_preference_route(request)).status, 200
+                )
+                self.assertEqual(
+                    (await route.admin_user_referral_preference_route(request)).status, 200
+                )
+                self.assertEqual(
+                    (await route.admin_user_referral_preference_route(request)).status, 409
+                )
+        async with self.sessions() as session:
+            self.assertTrue((await session.get(User, 2)).referral_reward_balance)
+            log = (await session.scalars(select(MessageLog))).one()
+            self.assertEqual((log.user_id, log.target_user_id, log.content), (1, 2, "balance"))
+            self.assertIsNone(await session.scalar(select(UserBalanceLedgerEntry)))
+
+    async def test_concurrent_balance_delivery_and_replay(self):
+        reward = Reward(amount_minor=120)
+        first, second = await asyncio.gather(self.credit(1, reward), self.credit(1, reward))
+        self.assertEqual(first, second)
+        async with self.sessions() as session:
+            self.assertEqual(
+                await session.scalar(select(func.sum(UserBalanceLedgerEntry.amount_minor))), 120
+            )
+            log = (await session.scalars(select(MessageLog))).one()
+            self.assertEqual(log.target_user_id, 1)
+            self.assertEqual(log.event_type, "reward.granted")
+            self.assertIn("1.20 RUB", log.content)
+            self.assertEqual(
+                (await received_totals(session, 1, "referral_inviter"))["balance"], {"RUB": 120}
+            )
+
+    async def test_admin_journal_carries_reward_terms_and_keeps_old_text(self):
+        from aiohttp.test_utils import make_mocked_request
+
+        from bot.app.web.admin_api_impl import logs as route
+
+        grant_id = await self.credit(2, Reward(amount_minor=15000))
+        legacy = "#999 · survey · 2 days"
+        other = f"#{grant_id} · not a reward line"
+        async with self.sessions.begin() as session:
+            session.add_all(
+                [
+                    MessageLog(target_user_id=2, event_type="reward.granted", content=legacy),
+                    MessageLog(user_id=2, event_type="command:/start", content=other),
+                ]
+            )
+        for query in ("page_size=10", "user_id=2"):
+            with (
+                patch.object(route, "_require_admin_user_id", return_value=1),
+                patch.object(route, "get_session_factory", return_value=self.sessions),
+            ):
+                response = await route.admin_logs_route(
+                    make_mocked_request("GET", f"/api/admin/logs?{query}")
+                )
+            rows = json.loads(response.text)["logs"]
+            granted = next(row for row in rows if row["reward"])
+            # The stored English text stays for exports and old clients; the terms ride along.
+            self.assertTrue(granted["content"].startswith(f"#{grant_id} · referral_inviter"))
+            self.assertEqual(
+                granted["reward"],
+                {
+                    "grant_id": grant_id,
+                    "source": "referral_inviter",
+                    "days": 0,
+                    "regular_bytes": 0,
+                    "premium_bytes": 0,
+                    "permanent": False,
+                    "amount_minor": 15000,
+                    "currency": "RUB",
+                },
+            )
+            by_content = {row["content"]: row for row in rows}
+            self.assertIsNone(by_content[legacy]["reward"])
+            self.assertIsNone(by_content[other]["reward"])
+
+    async def test_merge_preserves_history_and_blocks_replay(self):
+        first = await self.credit(1, Reward(amount_minor=220))
+        async with self.sessions.begin() as session:
+            await merge_grants(session, 1, 2)
+        self.assertEqual(await self.credit(2, Reward(amount_minor=220)), first)
+
+    async def test_traffic_waits_without_spending_failure_budget(self):
+        grant_id = await self.credit(1, Reward(regular_bytes=GIB))
+        panel = AsyncMock()
+        await RewardWorker(self.sessions, panel).tick()
+        async with self.sessions() as session:
+            grant = await session.get(RewardGrant, grant_id)
+            self.assertEqual(grant.status, "pending")
+            self.assertEqual(grant.last_error, "awaiting_subscription")
+            self.assertEqual(grant.attempts, 0)
+        panel.grant_promo_entitlements.assert_not_awaited()
+
+    async def prepare_referral_payment(
+        self, *, friend_days=0, friend_gb=0, legacy=False, enabled=True
+    ):
+        self.settings = settings_stub(
+            USER_BALANCE_ENABLED=enabled,
+            USER_BALANCE_CURRENCY="USD",
+            REFERRAL_PROGRAM_ENABLED=True,
+            REFERRAL_INVITER_BALANCE_ENABLED=True,
+            REFERRAL_ONE_BONUS_PER_REFEREE=True,
+        )
+        self.settings.tariffs_config = TariffsConfig.model_validate(
+            {
+                "schema_version": 2,
+                "default_tariff": "standard",
+                "tariffs": [
+                    {
+                        "key": "standard",
+                        "billing_model": "period",
+                        "period_unit": "day",
+                        "monthly_gb": 10,
+                        "enabled_periods": [7],
+                        "prices_rub": {"7": 100},
+                        "referral_inviter_balance_minor": {"7": 120},
+                        "referral_referee_balance_minor": {"7": 250},
+                        "referral_bonus_days_inviter": {"7": 3},
+                        "referral_bonus_days_referee": {"7": friend_days},
+                        "referral_traffic_referee": {"7": {"regular_gb": friend_gb}},
+                    }
+                ],
+            }
+        )
+        mode = "subscription@standard|d7"
+        snapshot = json.loads(freeze_subscription_terms(self.settings, mode))
+        if legacy:
+            snapshot.pop("referee_balance_currency", None)
+            snapshot["tariff"].pop("referral_referee_balance_minor")
+        async with self.sessions.begin() as session:
+            inviter = await session.get(User, 1)
+            inviter.referral_reward_balance = True
+            friend = await session.get(User, 2)
+            friend.referred_by_id = inviter.user_id
+            friend.referral_reward_balance = False
+            session.add(
+                Payment(
+                    payment_id=42,
+                    user_id=2,
+                    status="succeeded",
+                    sale_mode=mode,
+                    tariff_key="standard",
+                    amount=99,
+                    currency="XTR",
+                    subscription_duration_days=7,
+                    subscription_terms_snapshot=json.dumps(snapshot),
+                )
+            )
+
+    async def settle_referral(self, session):
+        return await ReferralService(
+            self.settings, AsyncMock(), None, None
+        ).apply_referral_bonuses_for_payment(
+            session,
+            2,
+            0,
+            current_payment_db_id=42,
+            duration_days=7,
+            tariff_key="standard",
+            skip_if_active_before_payment=False,
+            defer=True,
+        )
+
+    async def test_both_roles_credit_frozen_amounts_once_and_referee_keeps_other_rewards(self):
+        await self.prepare_referral_payment(friend_days=2, friend_gb=3)
+        self.settings.tariffs_config.tariffs.clear()
+        async with self.sessions() as session:
+            await self.settle_referral(session)
+            await session.rollback()
+        async with self.sessions.begin() as session:
+            self.assertEqual(await session.scalar(select(func.count(RewardGrant.id))), 0)
+            await self.settle_referral(session)
+        async with self.sessions.begin() as session:
+            await self.settle_referral(session)
+            grants = (
+                await session.scalars(select(RewardGrant).order_by(RewardGrant.user_id))
+            ).all()
+            self.assertEqual(
+                [(g.source, g.days, g.regular_bytes, g.amount_minor) for g in grants],
+                [("referral_inviter", 0, 0, 120), ("referral_referee", 2, 3 * GIB, 250)],
+            )
+            entries = (
+                await session.scalars(
+                    select(UserBalanceLedgerEntry).order_by(UserBalanceLedgerEntry.user_id)
+                )
+            ).all()
+            self.assertEqual(
+                [(e.user_id, e.amount_minor, e.currency) for e in entries],
+                [(1, 120, "USD"), (2, 250, "USD")],
+            )
+
+    async def test_friend_credit_waits_for_promised_currency_and_ignores_inviter_toggle(self):
+        await self.prepare_referral_payment()
+        self.settings.REFERRAL_INVITER_BALANCE_ENABLED = False
+        self.settings.USER_BALANCE_CURRENCY = "RUB"
+        async with self.sessions.begin() as session:
+            await self.settle_referral(session)
+            grant = (
+                await session.scalars(select(RewardGrant).where(RewardGrant.user_id == 2))
+            ).one()
+            self.assertTrue(grant.balance_pending)
+            self.assertEqual((await received_totals(session, 2, "referral_referee"))["balance"], {})
+        worker = RewardWorker(self.sessions, AsyncMock(settings=self.settings))
+        await worker.tick()
+        async with self.sessions.begin() as session:
+            grant = (
+                await session.scalars(select(RewardGrant).where(RewardGrant.user_id == 2))
+            ).one()
+            self.assertEqual(
+                (grant.last_error, grant.attempts, grant.currency),
+                ("awaiting_balance_currency", 0, "USD"),
+            )
+            self.assertEqual(
+                await session.scalar(select(func.count(UserBalanceLedgerEntry.entry_id))), 0
+            )
+            grant.next_attempt_at = None
+        self.settings.USER_BALANCE_CURRENCY = "USD"
+        await worker.tick()
+        await worker.tick()
+        async with self.sessions.begin() as session:
+            await self.settle_referral(session)
+            self.assertEqual(
+                (await received_totals(session, 2, "referral_referee"))["balance"], {"USD": 250}
+            )
+            log = (
+                await session.scalars(select(MessageLog).where(MessageLog.target_user_id == 2))
+            ).one()
+            self.assertIn("2.50 USD", log.content)
+            entry = (await session.scalars(select(UserBalanceLedgerEntry))).one()
+            self.assertEqual((entry.user_id, entry.currency, entry.amount_minor), (2, "USD", 250))
+
+    async def test_archived_terms_preserve_only_historical_inviter_credit(self):
+        await self.prepare_referral_payment(legacy=True)
+        async with self.sessions.begin() as session:
+            await self.settle_referral(session)
+            await self.settle_referral(session)
+            row = (await session.scalars(select(RewardGrant))).one()
+            self.assertEqual((row.user_id, row.amount_minor), (1, 120))
+
+    async def test_disabled_ledger_when_ordered_does_not_promise_friend_cash(self):
+        await self.prepare_referral_payment(enabled=False)
+        self.settings.USER_BALANCE_ENABLED = True
+        async with self.sessions.begin() as session:
+            await self.settle_referral(session)
+            self.assertIsNone(
+                await session.scalar(select(RewardGrant).where(RewardGrant.user_id == 2))
+            )
+
+    async def test_first_link_pays_balance_once_and_preserves_other_resources(self):
+        from bot.services.login_method_rewards import record_method
+
+        async def link(user_id, subject, enabled):
+            settings = settings_stub(
+                USER_BALANCE_ENABLED=enabled,
+                USER_BALANCE_CURRENCY="USD",
+                LINK_REWARD_GOOGLE_ENABLED=True,
+                LINK_REWARD_GOOGLE_DAYS=1,
+                LINK_REWARD_GOOGLE_REGULAR_GB=2,
+                LINK_REWARD_GOOGLE_PREMIUM_GB=3,
+                LINK_REWARD_GOOGLE_BALANCE_MINOR=1250,
+            )
+            async with self.sessions.begin() as session:
+                await record_method(
+                    session, settings, user_id, "google", subject, explicit_link=True
+                )
+
+        await link(1, "first", True)
+        await link(1, "first", True)
+        await link(2, "second", False)
+        await link(2, "second", True)
+        async with self.sessions() as session:
+            rows = (await session.scalars(select(RewardGrant).order_by(RewardGrant.user_id))).all()
+            self.assertEqual(
+                [(row.amount_minor, row.currency) for row in rows], [(1250, "USD"), (0, "")]
+            )
+            for row in rows:
+                self.assertEqual(
+                    (row.days, row.regular_bytes, row.premium_bytes), (1, 2 * GIB, 3 * GIB)
+                )
+            entry = (await session.scalars(select(UserBalanceLedgerEntry))).one()
+            self.assertEqual((entry.user_id, entry.currency, entry.amount_minor), (1, "USD", 1250))
+
+    async def test_first_link_only_excludes_signup_reuse_and_merge(self):
+        from bot.services.login_method_rewards import record_method
+        from db.dal.login_reward_dal import merge_link_history
+
+        settings = settings_stub(
+            LINK_REWARD_EMAIL_ENABLED=True,
+            DISPOSABLE_EMAIL_DOMAINS="example.test",
+            LINK_REWARD_GOOGLE_ENABLED=True,
+            LINK_REWARD_GOOGLE_DAYS=2,
+            LINK_REWARD_GOOGLE_REGULAR_GB=1,
+            LINK_REWARD_GOOGLE_PREMIUM_GB=0,
+        )
+        async with self.sessions.begin() as session:
+            await record_method(
+                session, settings, 1, "email", "me@sub.example.test", explicit_link=True
+            )
+            await record_method(session, settings, 1, "google", "registered", explicit_link=False)
+            await record_method(session, settings, 1, "google", "later", explicit_link=True)
+            await record_method(session, settings, 2, "google", "registered", explicit_link=True)
+            self.assertIsNone(await session.scalar(select(RewardGrant)))
+            session.add(User(user_id=3))
+            await session.flush()
+            await record_method(session, settings, 3, "google", "unique", explicit_link=True)
+            await record_method(session, settings, 3, "google", "also-unique", explicit_link=True)
+            await merge_link_history(session, 3, 2)
+            await record_method(session, settings, 2, "google", "once-more", explicit_link=True)
+            rows = (await session.scalars(select(RewardGrant))).all()
+            self.assertEqual([(r.days, r.regular_bytes) for r in rows], [(2, GIB)])
+
+    async def test_survey_cross_channel_replay_eligibility_and_locked_results(self):
+        from bot.services.surveys import vote
+        from db.dal.survey_dal import counts, merge_votes
+        from db.survey_models import Survey, SurveyRecipient
+
+        async with self.sessions.begin() as session:
+            survey = Survey(
+                request_key="synthetic",
+                question="Feedback?",
+                options=["Yes", "No"],
+                targets=["all"],
+                mode="instant",
+                benefit={"days": 3, "regular_gb": 0, "premium_gb": 0},
+            )
+            session.add(survey)
+            await session.flush()
+            session.add(SurveyRecipient(survey_id=survey.id, user_id=1))
+            await session.flush()
+            with self.assertRaisesRegex(ValueError, "survey_unavailable"):
+                await vote(session, self.settings, 2, survey.id, 0)
+            row = await vote(session, self.settings, 1, survey.id, 1)
+            replay = await vote(session, self.settings, 1, survey.id, 0)
+            self.assertEqual((row.choice, replay.choice), (1, 1))
+            self.assertTrue(row.first_vote)
+            self.assertFalse(replay.first_vote)
+            await merge_votes(session, 1, 2)
+            await merge_grants(session, 1, 2)
+            self.assertEqual((await vote(session, self.settings, 2, survey.id, 0)).choice, 1)
+            self.assertEqual(await counts(session, survey.id), {1: 1})
+            self.assertEqual(await session.scalar(select(func.count()).select_from(RewardGrant)), 1)
+
+    async def test_questionnaire_starts_at_dispatch_and_rewards_only_completion(self):
+        from uuid import uuid4
+
+        from bot.services.surveys import (
+            SurveyBody,
+            enroll_recipients,
+            publish,
+            survey_buttons,
+            vote,
+        )
+        from db.dal.survey_dal import question_totals
+        from db.models import AdminBroadcast
+
+        questions = [
+            {"question": "First?", "options": ["A", "B"]},
+            {"question": "Second?", "options": ["X", "Y"]},
+        ]
+        body = SurveyBody.model_validate(
+            {
+                "request_key": uuid4(),
+                "question": "Experience",
+                "options": ["A", "B"],
+                "questions": questions,
+                "mode": "instant",
+                "days": 3,
+            }
+        )
+        async with self.sessions() as session:
+            survey = await publish(session, self.settings, 1, body, [])
+            self.assertEqual(
+                await session.scalar(select(func.count()).select_from(AdminBroadcast)), 0
+            )
+            self.assertEqual(
+                survey_buttons(survey, {"en": "Start"})[0]["section"], f"{survey.id}:start"
+            )
+            with self.assertRaises(ValueError):
+                await vote(session, self.settings, 1, survey.id, 0)
+            await enroll_recipients(session, survey.id, [1])
+            await enroll_recipients(session, survey.id, [1])
+            with self.assertRaises(ValueError):
+                await vote(session, self.settings, 1, survey.id, 0, 1)
+            partial = await vote(session, self.settings, 1, survey.id, 1)
+            self.assertFalse(partial.completed)
+            self.assertEqual(await session.scalar(select(func.count()).select_from(RewardGrant)), 0)
+            await session.commit()
+            survey_id = survey.id
+        async with self.sessions.begin() as session:
+            replay = await vote(session, self.settings, 1, survey_id, 0)
+            self.assertEqual(replay.answers, [1])
+            final = await vote(session, self.settings, 1, survey_id, 0, 1)
+            self.assertTrue(final.completed)
+            self.assertEqual(final.answers, [1, 0])
+            self.assertFalse((await vote(session, self.settings, 1, survey_id, 1, 1)).first_vote)
+            self.assertEqual(await session.scalar(select(func.count()).select_from(RewardGrant)), 1)
+            self.assertEqual(await question_totals(session, survey), [[0, 1], [1, 0]])
+
+    async def test_survey_draft_edit_and_single_balance_credit(self):
+        from uuid import uuid4
+
+        from bot.services.surveys import (
+            SurveyBody,
+            SurveyEditBody,
+            edit_survey,
+            enroll_recipients,
+            publish,
+            survey_revision,
+            vote,
+        )
+        from db.survey_models import Survey
+
+        body = SurveyBody(request_key=uuid4(), question="Original", options=["A", "B"])
+        async with self.sessions() as session:
+            survey = await publish(session, self.settings, 1, body, [])
+            survey_id = survey.id
+            edit = SurveyEditBody.model_validate(
+                {
+                    **body.model_dump(),
+                    "mode": "instant",
+                    "amount_minor": 5025,
+                    "currency": self.settings.balance_settings.currency,
+                    "question": "Edited",
+                    "survey_id": survey_id,
+                    "revision": survey_revision(survey),
+                }
+            )
+            with self.assertRaisesRegex(ValueError, "survey_balance_unavailable"):
+                await edit_survey(session, settings_stub(USER_BALANCE_ENABLED=False), edit)
+            updated = await edit_survey(session, self.settings, edit)
+            self.assertEqual(updated.question, "Edited")
+            version = survey_revision(updated)
+            await session.refresh(updated)
+            self.assertEqual(survey_revision(updated), version)
+            self.assertEqual((await edit_survey(session, self.settings, edit)).id, survey_id)
+            with self.assertRaisesRegex(ValueError, "survey_changed"):
+                await edit_survey(
+                    session, self.settings, edit.model_copy(update={"question": "Stale"})
+                )
+            await enroll_recipients(session, survey_id, [1])
+            await session.commit()
+        async with self.sessions.begin() as session:
+            with self.assertRaisesRegex(ValueError, "survey_in_use"):
+                await edit_survey(session, self.settings, edit)
+            survey = await session.get(Survey, survey_id)
+            self.assertEqual(survey.benefit["amount_minor"], 5025)
+        async with self.sessions() as session:
+            with self.assertRaisesRegex(ValueError, "survey_balance_unavailable"):
+                await vote(session, settings_stub(USER_BALANCE_ENABLED=False), 1, survey_id, 0)
+            await session.rollback()
+        async with self.sessions.begin() as session:
+            self.assertTrue((await vote(session, self.settings, 1, survey_id, 1)).first_vote)
+        async with self.sessions.begin() as session:
+            self.assertFalse((await vote(session, self.settings, 1, survey_id, 0)).first_vote)
+            self.assertEqual(
+                (await session.scalars(select(UserBalanceLedgerEntry.amount_minor))).all(), [5025]
+            )
+            self.assertEqual(await session.scalar(select(func.count()).select_from(RewardGrant)), 1)
+
+    async def test_final_survey_vote_keeps_the_promised_currency_across_an_await(self):
+        from uuid import uuid4
+
+        from bot.services.surveys import SurveyBody, enroll_recipients, publish, vote
+        from db.dal import reward_dal
+        from db.survey_models import SurveyRecipient
+
+        body = SurveyBody.model_validate(
+            {
+                "request_key": uuid4(),
+                "question": "Feedback",
+                "options": ["A", "B"],
+                "questions": [
+                    {"question": "Step one", "options": ["A", "B"]},
+                    {"question": "Step two", "options": ["C", "D"]},
+                ],
+                "mode": "instant",
+                "amount_minor": 5025,
+                "currency": "RUB",
+            }
+        )
+        async with self.sessions() as session:
+            survey = await publish(session, self.settings, 1, body, [])
+            sid = survey.id
+            await enroll_recipients(session, sid, [1])
+            await session.commit()
+        async with self.sessions.begin() as session:
+            partial = await vote(session, self.settings, 1, sid, 0)
+            self.assertEqual(
+                (partial.completed, partial.amount_minor, partial.currency), (False, 0, "")
+            )
+
+        original_lookup = reward_dal.grant_for_event
+
+        async def change_currency_during_lookup(*args):
+            result = await original_lookup(*args)
+            self.settings.USER_BALANCE_CURRENCY = "JPY"
+            return result
+
+        async with self.sessions.begin() as session:
+            with (
+                patch.object(
+                    reward_dal, "grant_for_event", side_effect=change_currency_during_lookup
+                ),
+                self.assertRaisesRegex(ValueError, "survey_balance_unavailable"),
+            ):
+                await vote(session, self.settings, 1, sid, 1, step=1)
+            recipient = await session.get(SurveyRecipient, (sid, 1))
+            self.assertEqual((recipient.answers, recipient.choice), ([0], None))
+            self.assertIsNone(await session.scalar(select(RewardGrant)))
+            self.assertIsNone(await session.scalar(select(UserBalanceLedgerEntry)))
+        self.settings.USER_BALANCE_CURRENCY = "RUB"
+        async with self.sessions.begin() as session:
+            receipt = await vote(session, self.settings, 1, sid, 1, step=1)
+            self.assertEqual(
+                (receipt.amount_minor, receipt.currency, receipt.completed), (5025, "RUB", True)
+            )
+        self.settings.USER_BALANCE_CURRENCY = "JPY"
+        async with self.sessions.begin() as session:
+            replay = await vote(session, self.settings, 1, sid, 0, step=1)
+            self.assertEqual(
+                (replay.amount_minor, replay.currency, replay.first_vote), (5025, "RUB", False)
+            )
+            ledger = (await session.scalars(select(UserBalanceLedgerEntry))).one()
+            grant = (await session.scalars(select(RewardGrant))).one()
+            self.assertEqual((ledger.amount_minor, ledger.currency), (5025, "RUB"))
+            self.assertEqual((grant.amount_minor, grant.currency), (5025, "RUB"))
+
+    async def test_survey_publication_is_atomic_and_retry_returns_same_broadcast(self):
+        from uuid import uuid4
+
+        from bot.services.surveys import SurveyBody, publish, vote
+        from db.models import AdminBroadcast
+        from db.survey_models import Survey
+
+        body = SurveyBody(
+            request_key=uuid4(),
+            question="Choose",
+            options=["One", "Two"],
+            targets=["all"],
+            mode="promo",
+            days=2,
+        )
+        async with self.sessions() as session:
+            one = await publish(session, self.settings, 1, body, [1, 2])
+            two = await publish(session, self.settings, 1, body, [1, 2])
+            self.assertEqual(one.id, two.id)
+            from bot.services.audience_segmentation import AudienceSegmentationService
+            from bot.services.message_composition import (
+                MessageButtonInput,
+                resolve_message_buttons,
+                telegram_markup_for_buttons,
+            )
+
+            recipients = await AudienceSegmentationService(self.sessions).resolve_user_ids(
+                f"survey:{one.id}"
+            )
+            self.assertEqual(set(recipients), {1, 2})
+            buttons = resolve_message_buttons(
+                [MessageButtonInput(kind="survey_vote", label="Two", section=f"{one.id}:1")],
+                mini_app_url=None,
+                bot_username=None,
+            )
+            markup = telegram_markup_for_buttons(buttons)
+            self.assertEqual(markup.inline_keyboard[0][0].callback_data, f"survey:{one.id}:1")
+            self.assertEqual(
+                await session.scalar(select(func.count()).select_from(AdminBroadcast)), 1
+            )
+            promo = (await vote(session, self.settings, 1, one.id, 0)).promo_code
+            self.assertTrue(promo)
+            self.assertEqual((await vote(session, self.settings, 1, one.id, 1)).promo_code, promo)
+            survey = await session.get(Survey, one.id)
+            survey.closed = True
+            await session.flush()
+            with self.assertRaisesRegex(ValueError, "survey_unavailable"):
+                await vote(session, self.settings, 2, one.id, 1)
+
+
+def test_journal_grant_id_reads_only_the_line_prefix():
+    assert journal_grant_id("reward.granted", "#12 · survey · 3 days") == 12
+    assert journal_grant_id("reward.granted", "survey #12 · 3 days") is None
+    assert journal_grant_id("reward.granted", None) is None
+    assert journal_grant_id("command:/start", "#12 · survey · 3 days") is None

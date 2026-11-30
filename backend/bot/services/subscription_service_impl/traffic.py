@@ -582,3 +582,42 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                 confirmed_panel_user,
             )
         return True
+
+
+async def activation_traffic_baselines(
+    session: AsyncSession,
+    user_id: int,
+    current_active_sub: Subscription | None,
+    tariff: Tariff | None,
+    activation_at: datetime,
+    current_active_is_trial: bool,
+    base_tier_bytes: int | None,
+    base_premium_bytes: int | None,
+) -> tuple[int, int, int, int]:
+    """Resolve included quotas and persistent rewards when purchasing a new period."""
+    if current_active_is_trial:
+        current_tier_bytes = int(base_tier_bytes or 0)
+    elif current_active_sub is not None and tariff is not None:
+        current_tier_bytes = await resolve_main_traffic_baseline(
+            session,
+            current_active_sub,
+            tariff,
+            at=activation_at,
+        )
+    else:
+        current_tier_bytes = int(
+            getattr(current_active_sub, "tier_baseline_bytes", 0) or base_tier_bytes or 0
+        )
+    current_premium_bytes = (
+        int(base_premium_bytes or 0)
+        if current_active_is_trial
+        else int(
+            getattr(current_active_sub, "premium_baseline_bytes", 0) or base_premium_bytes or 0
+        )
+    )
+    carried_regular = carried_premium = 0
+    if current_active_sub is None:
+        from db.dal.reward_dal import permanent_traffic
+
+        carried_regular, carried_premium = await permanent_traffic(session, user_id)
+    return current_tier_bytes, current_premium_bytes, carried_regular, carried_premium

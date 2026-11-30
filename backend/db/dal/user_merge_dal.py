@@ -600,6 +600,9 @@ async def merge_users(
     from .extension_accounts_dal import merge as merge_extension_accounts
 
     await merge_extension_accounts(session, source_user_id, target_user_id)
+    from .reward_dal import merge_grants
+
+    await merge_grants(session, source_user_id, target_user_id)
     await merge_promo_activation_history(session, source, target)
     await reassign_invitation_relations(session, source_user_id, target_user_id)
     await session.execute(

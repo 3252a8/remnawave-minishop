@@ -5,6 +5,7 @@ from aiogram import Bot, F, types
 from aiogram.fsm.context import FSMContext
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.markdown import hcode
+from aiogram.utils.text_decorations import html_decoration as hd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.keyboards.inline.admin_keyboards import get_admin_back_keyboard
@@ -13,6 +14,7 @@ from bot.services.account_roles import can_ban_account
 from bot.services.account_roles import is_admin as account_is_admin
 from bot.services.panel_api_service import PanelApiService
 from bot.services.referral_service import ReferralService
+from bot.services.reward_journal import journal_reward, journal_rewards, reward_journal_text
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.states.admin_states import AdminStates
 from bot.utils.callback_answer import (
@@ -65,13 +67,19 @@ async def handle_view_user_logs(
 
         public_id = getattr(user, "minishop_id", None) or "—"
         logs_text_parts = [f"{_('admin_user_recent_actions_title', user_id=public_id)}\n"]
+        rewards = await journal_rewards(session, logs)
 
         for log in logs:
             timestamp = log.timestamp.strftime("%Y-%m-%d %H:%M") if log.timestamp else "N/A"
             event_type = log.event_type or "N/A"
-            content_preview = (log.content or "")[:50] + (
-                "..." if len(log.content or "") > 50 else ""
-            )
+            reward = journal_reward(log, rewards)
+            if reward is not None:
+                # Worded like the web journal; short and bounded, so never cut.
+                content_preview = hd.quote(reward_journal_text(reward, _))
+            else:
+                content_preview = (log.content or "")[:50] + (
+                    "..." if len(log.content or "") > 50 else ""
+                )
 
             logs_text_parts.append(
                 f"🕐 {hcode(timestamp)} - {hcode(event_type)}\n   {content_preview}"

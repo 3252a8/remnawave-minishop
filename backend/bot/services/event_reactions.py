@@ -737,6 +737,57 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 payload.get("payment_db_id"),
             )
 
+    async def on_reward_granted(self, event_name: str, payload: dict[str, Any]) -> None:
+        from bot.services.partner_common import currency_scale, minor_to_decimal_string
+        from bot.services.reward_service import GIB
+
+        user_id = int(payload["user_id"])
+        user = await self._load_user(user_id)
+        if user is None:
+            return
+        tr = make_translator(
+            self.ctx.i18n, user.language_code or self.ctx.settings.DEFAULT_LANGUAGE
+        )
+        parts = []
+        if payload["days"]:
+            parts.append(tr("wa_referral_stats_received_days", days=payload["days"]))
+        for field, key in (
+            ("regular_bytes", "reward_regular_traffic"),
+            ("premium_bytes", "reward_premium_traffic"),
+        ):
+            if payload[field]:
+                parts.append(tr(key, gb=f"{int(payload[field]) / GIB:g}"))
+        if payload["amount_minor"]:
+            currency = str(payload["currency"])
+            amount = minor_to_decimal_string(
+                int(payload["amount_minor"]), scale=currency_scale(currency)
+            )
+            parts.append(tr("reward_balance_credit", amount=amount, currency=currency))
+        text = tr("reward_received_summary", parts=", ".join(parts))
+        chat_id = telegram_recipient(user, user_id)
+        plan = user_notification_delivery_plan(
+            self.ctx.settings,
+            UserNotificationCategory.REFERRALS,
+            user,
+            telegram_available=self.ctx.bot is not None and chat_id is not None,
+        )
+        if plan.telegram and self.ctx.bot is not None and chat_id is not None:
+            try:
+                await self.ctx.bot.send_message(chat_id, text)
+            except Exception as error:
+                await _log_telegram_notification_failure(
+                    self.ctx, user_id, "reward_granted", error, datetime.now(UTC), chat_id
+                )
+        if plan.email:
+            await send_user_notification_email(
+                settings=self.ctx.settings,
+                i18n=self.ctx.i18n,
+                user=user,
+                subject_key="reward_received_subject",
+                message_text=text,
+                dashboard_url=self.ctx.settings.SUBSCRIPTION_MINI_APP_URL or None,
+            )
+
     async def on_referral_bonus_granted(self, event_name: str, payload: dict[str, Any]) -> None:
         delivery_observed_at = datetime.now(UTC)
         del event_name
@@ -899,6 +950,7 @@ def register_core_reactions(ctx: PluginContext) -> None:
         (events.ACCOUNT_EXTERNAL_IDENTITY_LINKED, reactions.on_account_external_identity_linked),
         (events.PAYMENT_SUCCEEDED, reactions.on_payment_succeeded),
         (events.PAYMENT_CANCELED, reactions.on_payment_canceled),
+        (events.REWARD_GRANTED, reactions.on_reward_granted),
         (events.REFERRAL_BONUS_GRANTED, reactions.on_referral_bonus_granted),
         (events.ACCOUNT_MERGED, reactions.on_account_merged),
         (events.PARTNER_APPLICATION_SUBMITTED, reactions.on_partner_application_submitted),

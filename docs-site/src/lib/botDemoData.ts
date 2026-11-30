@@ -229,6 +229,8 @@ export function botDemoData(
     logs: rows(sourceData.adminLogs).map((log) => ({
       date: text(log.timestamp), userId: numeric(log.user_id),
       event: text(log.event_type), text: text(log.content),
+      // Terms of a reward line, as the admin logs API attaches them; the bot words them.
+      reward: log.reward,
       actor: text(log.telegram_username) || text(log.telegram_first_name) || text(log.email) || String(log.user_id ?? ''),
     })),
     promos: rows(sourceData.promos).map((promo) => ({

@@ -1041,6 +1041,10 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
 
             with (
                 patch(
+                    "db.dal.reward_dal.permanent_traffic",
+                    AsyncMock(return_value=(5 * GIB, 2 * GIB)),
+                ),
+                patch(
                     "bot.services.subscription_service_impl.trial.user_dal.lock_user_by_id",
                     AsyncMock(return_value=db_user),
                 ),
@@ -1058,7 +1062,9 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
             self.assertTrue(result["activated"])
             sub_payload = upsert_subscription.await_args.args[1]
             self.assertIsNone(sub_payload.get("tariff_key"))
-            self.assertEqual(sub_payload["traffic_limit_bytes"], 7 * GIB)
+            self.assertEqual(sub_payload["traffic_limit_bytes"], 12 * GIB)
+            self.assertEqual(sub_payload["regular_bonus_bytes"], 5 * GIB)
+            self.assertEqual(sub_payload["premium_bonus_bytes"], 2 * GIB)
             self.assertEqual(sub_payload["premium_baseline_bytes"], 3 * GIB)
             self.assertEqual(sub_payload["premium_topup_balance_bytes"], 0)
             self.assertEqual(sub_payload["premium_used_bytes"], 0)
@@ -1440,6 +1446,7 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
         for expired, trial_days_strategy in cases:
             with (
                 self.subTest(expired=expired, trial_days_strategy=trial_days_strategy),
+                patch("db.dal.reward_dal.permanent_traffic", AsyncMock(return_value=(0, 0))),
                 tempfile.TemporaryDirectory() as tmpdir,
             ):
                 payload = _tariffs_config_payload()
@@ -2574,12 +2581,16 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             updated_sub = SimpleNamespace(
                 subscription_id=10,
                 end_date=datetime.now(UTC) + timedelta(days=7),
-                traffic_limit_bytes=100 * GIB,
+                traffic_limit_bytes=105 * GIB,
                 tariff_key="standard",
                 hwid_device_limit=3,
             )
 
             with (
+                patch(
+                    "db.dal.reward_dal.permanent_traffic",
+                    AsyncMock(return_value=(5 * GIB, 2 * GIB)),
+                ),
                 patch(
                     "bot.services.subscription_service_impl.lifecycle.user_dal.get_user_by_id",
                     AsyncMock(return_value=SimpleNamespace(user_id=42)),
@@ -2607,8 +2618,10 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
 
             sub_payload = upsert_subscription.await_args.args[1]
             self.assertEqual(sub_payload["tariff_key"], "standard")
-            self.assertEqual(sub_payload["traffic_limit_bytes"], 100 * GIB)
+            self.assertEqual(sub_payload["traffic_limit_bytes"], 105 * GIB)
             self.assertEqual(sub_payload["tier_baseline_bytes"], 100 * GIB)
+            self.assertEqual(sub_payload["regular_bonus_bytes"], 5 * GIB)
+            self.assertEqual(sub_payload["premium_bonus_bytes"], 2 * GIB)
             self.assertEqual(sub_payload["premium_baseline_bytes"], 25 * GIB)
             self.assertEqual(sub_payload["hwid_device_limit"], 3)
             self.assertEqual(sub_payload["provider"], "promo")
@@ -2616,7 +2629,7 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             create_options = service._get_or_create_panel_user_link_details.await_args.kwargs[
                 "create_options"
             ]
-            self.assertEqual(create_options.default_traffic_limit_bytes, 100 * GIB)
+            self.assertEqual(create_options.default_traffic_limit_bytes, 105 * GIB)
             self.assertEqual(create_options.default_traffic_limit_strategy, "WEEK")
             self.assertEqual(
                 create_options.specific_squad_uuids,
@@ -2625,7 +2638,7 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(create_options.hwid_device_limit, 3)
 
             panel_payload = service.panel_service.update_user_details_on_panel.await_args.args[1]
-            self.assertEqual(panel_payload["trafficLimitBytes"], 100 * GIB)
+            self.assertEqual(panel_payload["trafficLimitBytes"], 105 * GIB)
             self.assertEqual(panel_payload["trafficLimitStrategy"], "WEEK")
             self.assertEqual(panel_payload["hwidDeviceLimit"], 3)
             self.assertEqual(

@@ -190,6 +190,7 @@ def test_log_response_model_avoids_lazy_relationship_loads():
         "target_user_id": 43,
         "target_user_label": "—",
         "timestamp": "2026-01-03T05:06:00+00:00",
+        "reward": None,
     }
 
 

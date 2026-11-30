@@ -16,6 +16,7 @@
   import { TableHandler } from "@vincjo/datatables";
   import type { components } from "../../lib/api/openapi.generated";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
+  import { journalContentText } from "$lib/admin/rewardLog";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type LogEntry = components["schemas"]["LogOut"];
@@ -265,8 +266,8 @@
             </td>
             <td
               class="admin-cell-wrap"
-              class:admin-cell-optional={!entry.content}
-              data-label={at("content", {}, "Content")}>{entry.content || ""}</td
+              class:admin-cell-optional={!entry.content && !entry.reward}
+              data-label={at("content", {}, "Content")}>{journalContentText(entry, at)}</td
             >
           </tr>
         {/snippet}

@@ -64,6 +64,7 @@ from bot.services.panel_webhook_service import ACTIONABLE_EVENTS
 from bot.services.partner_program_worker import PartnerProgramWorker
 from bot.services.payment_reconciliation_worker import PaymentReconciliationWorker
 from bot.services.referral_accrual_worker import ReferralAccrualWorker
+from bot.services.reward_worker import RewardWorker
 from bot.services.rollypay_reconciliation_worker import RollyPayReconciliationWorker
 from bot.services.settings_override_service import (
     outbound_runtime_setting_keys,
@@ -450,6 +451,10 @@ async def _referral_accrual_task(ctx: PluginContext) -> None:
     ).run()
 
 
+async def _reward_task(ctx: PluginContext) -> None:
+    await RewardWorker(ctx.require_session_factory(), ctx.require_subscription_service()).run()
+
+
 async def _wata_reconciliation_task(ctx: PluginContext) -> None:
     wata_service = ctx.get_service("wata_service", WataService)
     if wata_service is None:
@@ -575,6 +580,7 @@ def _core_worker_tasks() -> list[WorkerTaskSpec]:
         WorkerTaskSpec(name="OutboundSettingsRefresh", factory=_outbound_settings_refresh_task),
         WorkerTaskSpec(name="GiftActivationWorker", factory=_gift_activation_task),
         WorkerTaskSpec(name="BirthdayActivationWorker", factory=_birthday_activation_task),
+        WorkerTaskSpec(name="RewardWorker", factory=_reward_task),
         WorkerTaskSpec(name="ReferralAccrualWorker", factory=_referral_accrual_task),
         WorkerTaskSpec(
             name="GiftDeliveryWorker",

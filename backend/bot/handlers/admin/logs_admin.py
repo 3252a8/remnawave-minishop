@@ -20,6 +20,13 @@ from bot.keyboards.inline.admin_keyboards import (
     get_logs_pagination_keyboard,
 )
 from bot.middlewares.i18n import JsonI18n
+from bot.services.reward_journal import (
+    NBSP,
+    journal_content_text,
+    journal_reward,
+    journal_rewards,
+    reward_journal_text,
+)
 from bot.states.admin_states import AdminStates
 from bot.utils.callback_answer import callback_data, callback_message
 from bot.utils.csv_export import SpreadsheetWriter
@@ -112,11 +119,13 @@ async def _display_formatted_logs(
     current_lang: str,
     title_kwargs: dict[str, Any] | None = None,
     *,
+    session: AsyncSession,
     pagination_suffix: str = "",
     back_to_user_logs: str | None = None,
 ) -> None:
     _ = lambda key, **kwargs: i18n.gettext(current_lang, key, **kwargs)
     page_size = settings.LOGS_PAGE_SIZE
+    rewards = await journal_rewards(session, logs)
     actual_title_kwargs = title_kwargs or {}
 
     if not logs and total_logs == 0:
@@ -157,10 +166,17 @@ async def _display_formatted_logs(
                 if log_entry_model.user_id is not None
                 else "N/A"
             )
+            reward = journal_reward(log_entry_model, rewards)
             content_raw = log_entry_model.content or ""
-            content_preview = (
-                (content_raw[:100] + "...") if len(content_raw) > 100 else (content_raw or "N/A")
-            )
+            if reward is not None:
+                # Worded like the web journal; short and bounded, so never cut.
+                content_preview = hd.quote(reward_journal_text(reward, _))
+            else:
+                content_preview = (
+                    (content_raw[:100] + "...")
+                    if len(content_raw) > 100
+                    else (content_raw or "N/A")
+                )
 
             timestamp_str_display = (
                 log_entry_model.timestamp.strftime("%Y-%m-%d %H:%M:%S")
@@ -256,6 +272,7 @@ async def view_all_logs_handler(
         base_pagination_callback_data="admin_logs:view_all",
         i18n=i18n,
         current_lang=current_lang,
+        session=session,
     )
     await callback.answer()
 
@@ -347,6 +364,7 @@ async def process_user_id_for_logs_handler(
         i18n=i18n,
         current_lang=current_lang,
         title_kwargs={"user_display": user_display_name},
+        session=session,
         pagination_suffix=":s",
         back_to_user_logs="admin_logs:prompt_user",
     )
@@ -405,6 +423,7 @@ async def view_user_logs_paginated_handler(
         i18n=i18n,
         current_lang=current_lang,
         title_kwargs={"user_display": user_display_name},
+        session=session,
         pagination_suffix=f":{origin}" if origin else "",
         back_to_user_logs=(
             f"ur:{target_user_id}:{origin}"
@@ -450,6 +469,7 @@ async def export_logs_csv_handler(
         if not logs_models:
             await callback_message(callback).answer(_("admin_logs_csv_no_data"))
             return
+        rewards = await journal_rewards(session, logs_models)
 
         # Create CSV content
         csv_buffer = io.StringIO()
@@ -478,8 +498,16 @@ async def export_logs_csv_handler(
             # Format timestamp
             timestamp_str = log.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC") if log.timestamp else ""
 
-            # Clean content and raw_update_preview (remove newlines and quotes for CSV)
-            content_clean = (log.content or "").replace("\n", " ").replace("\r", " ").strip()
+            # Clean content and raw_update_preview (remove newlines and quotes for CSV).
+            # Reward lines are worded in the exporting admin's language, as in the bot view,
+            # with plain spaces so a search for "5 GB" typed with an ordinary space finds them.
+            content_clean = (
+                journal_content_text(log, rewards, _)
+                .replace(NBSP, " ")
+                .replace("\n", " ")
+                .replace("\r", " ")
+                .strip()
+            )
             raw_update_clean = (
                 (log.raw_update_preview or "").replace("\n", " ").replace("\r", " ").strip()
             )

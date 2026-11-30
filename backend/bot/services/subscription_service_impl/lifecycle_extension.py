@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.services.referral_accruals import utc_date
 from bot.services.subscription_order_terms import gift_tariff
 from config.tariffs_config import default_currency_key_for_settings
-from db.dal import subscription_dal, tariff_dal, user_dal
+from db.dal import reward_dal, subscription_dal, tariff_dal, user_dal
 
 from . import entitlement_helpers
 from ._typing import SubscriptionServiceMixinContract
@@ -80,7 +80,9 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
             bonus_tariff = requested_tariff
         now_utc = datetime.now(UTC)
         created_new_subscription = not active_sub or not active_sub.end_date
+        carried_regular = carried_premium = 0
         if created_new_subscription:
+            carried_regular, carried_premium = await reward_dal.permanent_traffic(session, user_id)
             start_date = now_utc
             new_end_date_obj = start_date + timedelta(days=bonus_days)
             initial_traffic_limit = (
@@ -90,6 +92,8 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 if apply_main_traffic_limit
                 else self.settings.trial_traffic_limit_bytes
             )
+            if initial_traffic_limit:
+                initial_traffic_limit += carried_regular
             initial_hwid_limit = (
                 self._base_hwid_limit_for_tariff(bonus_tariff) if bonus_tariff else None
             )
@@ -131,7 +135,7 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
             initial_premium_baseline,
             int(getattr(active_sub, "premium_topup_balance_bytes", 0) or 0),
             int(getattr(active_sub, "premium_topup_used_bytes", 0) or 0),
-            int(getattr(active_sub, "premium_bonus_bytes", 0) or 0),
+            int(getattr(active_sub, "premium_bonus_bytes", 0) or carried_premium),
         )
         initial_premium_is_limited = self._premium_access_should_be_limited(
             initial_tariff,
@@ -209,9 +213,10 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 "tariff_key": bonus_tariff.key if bonus_tariff else None,
                 "tier_baseline_bytes": bonus_tariff.monthly_bytes if bonus_tariff else None,
                 "topup_balance_bytes": 0,
-                "regular_bonus_bytes": 0,
+                "regular_bonus_bytes": carried_regular,
                 "regular_unlimited_override": False,
                 "premium_baseline_bytes": premium_baseline_bytes,
+                "premium_bonus_bytes": carried_premium,
                 "premium_topup_balance_bytes": 0,
                 "premium_topup_used_bytes": 0,
                 "premium_used_bytes": 0,
@@ -381,17 +386,20 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                         "eff_price_after": target_monthly_price,
                     }
 
+            main_limit = self.settings.user_traffic_limit_bytes
+            if main_limit:
+                main_limit += int(getattr(active_sub, "regular_bonus_bytes", 0) or 0)
             if (
                 apply_main_traffic_limit
                 and not preserve_tariff_limits
                 and not assigned_tariff
                 and updated_sub_model
-                and updated_sub_model.traffic_limit_bytes != self.settings.user_traffic_limit_bytes
+                and updated_sub_model.traffic_limit_bytes != main_limit
             ):
                 updated_sub_model = await subscription_dal.update_subscription(
                     session,
                     updated_sub_model.subscription_id,
-                    {"traffic_limit_bytes": self.settings.user_traffic_limit_bytes},
+                    {"traffic_limit_bytes": main_limit},
                 )
 
         if updated_sub_model:
@@ -409,8 +417,8 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 traffic_limit_bytes=(
                     updated_sub_model.traffic_limit_bytes
                     if panel_tariff
-                    else self.settings.user_traffic_limit_bytes
-                    if apply_main_traffic_limit and not preserve_tariff_limits
+                    or created_new_subscription
+                    or (apply_main_traffic_limit and not preserve_tariff_limits)
                     else None
                 ),
                 traffic_limit_strategy=(

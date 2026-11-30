@@ -67,6 +67,9 @@ from .activity_schemas import (
 from .activity_schemas import (
     LogOut as LogOut,
 )
+from .activity_schemas import (
+    LogRewardOut as LogRewardOut,
+)
 from .payment_schemas import (
     AdminPaymentFinalizeBody as AdminPaymentFinalizeBody,
 )

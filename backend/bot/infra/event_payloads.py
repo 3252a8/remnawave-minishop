@@ -295,6 +295,20 @@ class PromoCodeAppliedPayload(EventPayload):
     new_end_date: datetime | None = None
 
 
+class RewardGrantedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "reward.granted"
+
+    grant_id: int
+    user_id: int
+    source: str
+    days: int
+    regular_bytes: int
+    premium_bytes: int
+    permanent: bool
+    amount_minor: int
+    currency: str
+
+
 class ReferralBonusGrantedPayload(EventPayload):
     EVENT_NAME: ClassVar[str] = "referral.bonus_granted"
 

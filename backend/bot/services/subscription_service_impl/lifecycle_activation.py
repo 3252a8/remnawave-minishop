@@ -37,7 +37,7 @@ from ._typing import SubscriptionServiceMixinContract
 from .activation_topups import record_activation_topups
 from .entitlement_helpers import active_subscription_tariff_key as active_tariff_key
 from .sale_mode import parse_sale_mode_context
-from .traffic import resolve_main_traffic_baseline
+from .traffic import activation_traffic_baselines
 from .trial_traffic_reset import reset_trial_traffic_for_paid_activation
 
 logger = logging.getLogger(__name__)
@@ -290,55 +290,17 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 session, user_id
             )
         current_active_is_trial = entitlement_helpers.subscription_is_trial(current_active_sub)
-        if checkout_grants.active_context_present:
-            from bot.payment_providers.shared.entitlement_context import (
-                preflight_payment_entitlement,
-            )
-
-            current_subscription_id = (
-                int(current_active_sub.subscription_id) if current_active_sub is not None else None
-            )
-            current_end_at = self._as_aware_utc(
-                getattr(current_active_sub, "end_date", None) if current_active_sub else None
-            )
-            if current_subscription_id != checkout_grants.active_subscription_id or (
-                current_end_at != checkout_grants.active_end_at
-                and not (
-                    allow_subscription_end_change
-                    and preflight_payment_entitlement(
-                        payment, current_active_sub, allow_subscription_end_change=True
-                    ).allowed
-                )
-            ):
-                logger.error(
-                    "Checkout quote became stale for payment %s: subscription=%s/%s end=%s/%s",
-                    payment_db_id,
-                    checkout_grants.active_subscription_id,
-                    current_subscription_id,
-                    checkout_grants.active_end_at,
-                    current_end_at,
-                )
-                return None
-        if (
-            checkout_grants.has_addons
-            and current_active_sub
-            and tariff
-            and not current_active_is_trial
+        if not entitlement_helpers.checkout_context_matches(
+            self,
+            checkout_grants,
+            current_active_sub,
+            current_active_is_trial,
+            tariff,
+            payment,
+            payment_db_id,
+            allow_subscription_end_change,
         ):
-            active_key = str(getattr(current_active_sub, "tariff_key", "") or "").strip()
-            active_tariff = (
-                tariff
-                if active_key == tariff.key
-                else (self._resolve_tariff(active_key) if active_key else None)
-            )
-            if active_tariff is None or active_tariff.key != tariff.key:
-                logger.error(
-                    "Subscription checkout cannot switch tariff for payment %s: %s -> %s",
-                    payment_db_id,
-                    active_key,
-                    tariff.key,
-                )
-                return None
+            return None
         previous_squad_subscription = current_active_sub
         current_billing_model = self._subscription_billing_model(current_active_sub)
         current_panel_used = getattr(current_active_sub, "traffic_used_bytes", None)
@@ -539,25 +501,20 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             frozen_terms, tariff, self.settings
         )
         base_premium_bytes = tariff.premium_monthly_bytes if tariff else 0
-        if current_active_is_trial:
-            current_tier_bytes = int(base_tier_bytes or 0)
-        elif current_active_sub is not None and tariff is not None:
-            current_tier_bytes = await resolve_main_traffic_baseline(
-                session,
-                current_active_sub,
-                tariff,
-                at=activation_at,
-            )
-        else:
-            current_tier_bytes = int(
-                getattr(current_active_sub, "tier_baseline_bytes", 0) or base_tier_bytes or 0
-            )
-        current_premium_bytes = (
-            int(base_premium_bytes or 0)
-            if current_active_is_trial
-            else int(
-                getattr(current_active_sub, "premium_baseline_bytes", 0) or base_premium_bytes or 0
-            )
+        (
+            current_tier_bytes,
+            current_premium_bytes,
+            carried_regular,
+            carried_premium,
+        ) = await activation_traffic_baselines(
+            session,
+            user_id,
+            current_active_sub,
+            tariff,
+            activation_at,
+            current_active_is_trial,
+            base_tier_bytes,
+            base_premium_bytes,
         )
         selected_tier_bytes = (
             self.gb_to_bytes(checkout_grants.regular_limit_gb)
@@ -579,7 +536,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             current_active_sub is None or selected_premium_bytes > current_premium_bytes
         ):
             premium_baseline_bytes = selected_premium_bytes
-        premium_bonus_carry = int(getattr(current_active_sub, "premium_bonus_bytes", 0) or 0)
+        premium_bonus_carry = int(
+            getattr(current_active_sub, "premium_bonus_bytes", 0) or carried_premium
+        )
         if promo_premium_traffic_bytes > 0 or legacy_checkout_premium_bytes > 0:
             consumption = consume_topup_overflow(
                 balance_bytes=premium_topup_balance_bytes,
@@ -613,7 +572,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             if fixed_duration_days is not None
             else subscription_amount_for_pricing / max(1, months_int)
         )
-        regular_bonus_carry = int(getattr(current_active_sub, "regular_bonus_bytes", 0) or 0)
+        regular_bonus_carry = int(
+            getattr(current_active_sub, "regular_bonus_bytes", 0) or carried_regular
+        )
         regular_unl_carry = bool(getattr(current_active_sub, "regular_unlimited_override", False))
         premium_unl_carry = bool(getattr(current_active_sub, "premium_unlimited_override", False))
         traffic_limit_bytes = self._compute_main_traffic_limit_bytes(
