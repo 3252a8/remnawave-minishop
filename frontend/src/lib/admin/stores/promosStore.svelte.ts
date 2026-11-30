@@ -1,3 +1,4 @@
+import { DEFAULT_PARTNER_LIST_QUERY, loadPartnerPage } from "../partnerProgramApi.js";
 import { legacyMonthsToDays } from "../../webapp/subscriptionPeriods";
 import { adminErrorMessage } from "../errors.js";
 import { copyTextToClipboard } from "../../webapp/clipboard.js";
@@ -85,6 +86,7 @@ export type PromosStore = PromosState & {
   setActive: (section: string) => void;
   loadPromos: (options?: { refresh?: boolean }) => Promise<void>;
   createPromo: () => Promise<void>;
+  searchPromoPartners: (search: string) => Promise<{ value: string; label: string }[]>;
   savePromo: () => Promise<void>;
   togglePromo: (promo: Promo) => Promise<void>;
   deletePromo: (promo: Promo) => Promise<void>;
@@ -144,6 +146,8 @@ const defaultPromoDraft = (): PromoDraft => ({
   applies_to: "all",
   min_subscription_months: null,
   min_subscription_days: null,
+  partner_id: null,
+  partner_enabled: false,
   target_tariff_key: null,
   subscription_tariff_key: null,
   exact_subscription_days: null,
@@ -165,6 +169,8 @@ const defaultPromoPatchDraft = (): PromoPatch => ({
   applies_to: null,
   min_subscription_months: null,
   min_subscription_days: null,
+  partner_id: null,
+  partner_enabled: false,
   target_tariff_key: null,
   subscription_tariff_key: null,
   exact_subscription_days: null,
@@ -189,6 +195,8 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
     min_subscription_months: null,
     min_subscription_days:
       promo.min_subscription_days ?? legacyMonthsToDays(promo.min_subscription_months),
+    partner_id: promo.partner_id ?? null,
+    partner_enabled: Boolean(promo.partner_enabled),
     target_tariff_key: promo.target_tariff_key ?? null,
     subscription_tariff_key: promo.subscription_tariff_key ?? null,
     exact_subscription_days: promo.exact_subscription_days ?? null,
@@ -656,6 +664,14 @@ export function createPromosStore({
     setActive,
     loadPromos,
     createPromo,
+    async searchPromoPartners(search: string) {
+      const page = await loadPartnerPage(api, "RUB", {
+        ...DEFAULT_PARTNER_LIST_QUERY,
+        search,
+        status: "active",
+      });
+      return page.partners.map((row) => ({ value: String(row.id), label: row.name }));
+    },
     savePromo,
     togglePromo,
     deletePromo,

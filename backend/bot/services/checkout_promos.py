@@ -142,6 +142,14 @@ async def resolve_checkout_promo(
         return None, CheckoutPromoError(400, "promo_code_not_found", "Code is not available")
 
     effects = PromoEffects.from_model(promo)
+    if getattr(promo, "partner_id", None):
+        if not settings.PARTNER_PROGRAM_ENABLED:
+            return None, CheckoutPromoError(400, "promo_code_not_found", "Code is not available")
+        if lock_for_checkout:
+            from db.dal import user_dal
+
+            # Serialize first-purchase eligibility across concurrent checkouts and code rotations.
+            await user_dal.lock_user_by_id(session, user_id)
     access = await evaluate_promo_access(
         PromoRedemptionContext(
             session=session,
@@ -328,6 +336,7 @@ async def resolve_best_checkout_promo(
     base_amount: float,
     base_stars: int | None = None,
     method: str = "telegram",
+    traffic_gb: float | None = None,
 ) -> CheckoutPromoResult | None:
     """Return the payable candidate with the largest monetary reduction."""
 
@@ -340,7 +349,7 @@ async def resolve_best_checkout_promo(
             code_input=code,
             sale_mode=sale_mode,
             payment_units=payment_units,
-            traffic_gb=None,
+            traffic_gb=traffic_gb,
             method=method,
             base_amount=base_amount,
             base_stars=base_stars,

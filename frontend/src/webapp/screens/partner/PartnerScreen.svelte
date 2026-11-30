@@ -624,6 +624,27 @@
         </div>
       {/if}
 
+      {#if preview.assignedPromo}
+        {@const offer = preview.assignedPromo}
+        <div class="partner-link-item partner-promo-offer">
+          <h3 class="card-heading">{t("wa_partner_promo_heading", { percent: offer.percent })}</h3>
+          <small
+            >{t(offer.available ? "wa_partner_promo_hint" : "wa_partner_promo_unavailable")}</small
+          >
+          <div class="copy-row referral-copy-row partner-copy-row">
+            <code>{offer.code}</code>
+            <Button
+              class="referral-copy-button partner-copy-button"
+              variant="secondary"
+              size="sm"
+              disabled={!offer.available}
+              onclick={() => copyText(offer.code, t("wa_partner_promo_copied"))}
+            >
+              {t("wa_copy")}<Copy size={15} />
+            </Button>
+          </div>
+        </div>
+      {/if}
       <div id="partner-links" class="partner-links-section" data-tour="links">
         <h3 class="card-heading">{t("wa_partner_links_title")}</h3>
         <div class="partner-link-list">
@@ -840,7 +861,7 @@
                 sideOffset={6}
               >
                 <Select.Viewport class="partner-network-select-viewport">
-                  {#each selectedMethod.networks || [] as network}
+                  {#each selectedMethod.networks || [] as network (network.id)}
                     <Select.Item
                       value={network.id}
                       label={network.label}

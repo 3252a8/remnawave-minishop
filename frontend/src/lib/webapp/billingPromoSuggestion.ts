@@ -21,6 +21,7 @@ export function suggestedCheckoutPromoPatch(
   return {
     checkoutPromoInput: code,
     checkoutPromoAutoApply: true,
+    checkoutPromoSuggested: true,
     checkoutPromoAppliedCode: "",
     checkoutPromoStatus: "",
     checkoutPromoIsError: false,

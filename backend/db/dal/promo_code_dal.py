@@ -199,9 +199,12 @@ def _promo_management_filters(
     search: str | None,
     status: str | None,
     scope: str | None,
+    partner_only: bool = False,
 ) -> list[Any]:
     now = datetime.now(UTC)
     filters: list[Any] = [PromoCode.archived_at == None, *_promo_owner_filter(personal)]
+    if partner_only:
+        filters.append(PromoCode.partner_id.is_not(None))
     normalized_search = str(search or "").strip().lower()
     if normalized_search:
         escaped_search = _escaped_like_fragment(normalized_search)
@@ -240,6 +243,21 @@ def _promo_management_filters(
     return filters
 
 
+async def assigned_partner_promo(session: AsyncSession, partner_id: int) -> PromoCode | None:
+    return await session.scalar(
+        select(PromoCode)
+        .where(
+            PromoCode.partner_id == partner_id,
+            PromoCode.partner_enabled.is_(True),
+            PromoCode.is_active.is_(True),
+            PromoCode.archived_at.is_(None),
+            PromoCode.user_id.is_(None),
+        )
+        .order_by(PromoCode.promo_code_id.desc())
+        .limit(1)
+    )
+
+
 async def get_all_promo_codes_with_details(
     session: AsyncSession,
     limit: int = 50,
@@ -250,6 +268,7 @@ async def get_all_promo_codes_with_details(
     search: str | None = None,
     status: str | None = None,
     scope: str | None = None,
+    partner_only: bool = False,
 ) -> list[PromoCode]:
     """Get all promo codes (active and inactive) with pagination for management"""
     has_bonus = func.coalesce(PromoCode.bonus_days, 0) > 0
@@ -320,6 +339,7 @@ async def get_all_promo_codes_with_details(
                 search=search,
                 status=status,
                 scope=scope,
+                partner_only=partner_only,
             )
         )
         .order_by(*order)
@@ -337,6 +357,7 @@ async def get_promo_codes_count(
     search: str | None = None,
     status: str | None = None,
     scope: str | None = None,
+    partner_only: bool = False,
 ) -> int:
     """Get total count of all promo codes"""
     stmt = select(func.count(PromoCode.promo_code_id)).where(
@@ -345,6 +366,7 @@ async def get_promo_codes_count(
             search=search,
             status=status,
             scope=scope,
+            partner_only=partner_only,
         )
     )
     result = await session.execute(stmt)

@@ -78,6 +78,7 @@ export type PartnerProgramPreview = {
   welcomeMessage: string;
   commissionBps: number;
   balances: PartnerBalancePreview[];
+  assignedPromo?: { code: string; percent: number; available: boolean };
   links: PartnerLinkPreview[];
   methods: PartnerWithdrawalMethodPreview[];
   clients: PartnerClientPreview[];
@@ -190,6 +191,9 @@ export function partnerProgramPreview(t: Translate = (key) => key): PartnerProgr
     welcomeMessage: t("wa_partner_preview_welcome_message"),
     commissionBps: 3000,
     balances,
+    assignedPromo: active
+      ? { code: "PARTNER15", percent: 15, available: scenario !== "paused" }
+      : undefined,
     links: active
       ? [
           {

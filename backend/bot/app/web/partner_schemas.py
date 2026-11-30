@@ -29,7 +29,14 @@ class AdminPartnerApplicationOut(PartnerApplicationOut):
     avatar_url: str | None = None
 
 
+class PartnerPromoOut(PartnerModel):
+    code: str
+    discount_percent: float
+    available: bool
+
+
 class PartnerProfileOut(PartnerModel):
+    assigned_promo: PartnerPromoOut | None = None
     partner_id: int
     user_id: int | None = None
     display_label: str

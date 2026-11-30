@@ -84,7 +84,22 @@ export function nextDemoPaymentId(): number {
 }
 
 export function demoPromos(): DemoRecord[] {
-  if (!demoPromosState) demoPromosState = defaultClone(DATASET.promos || []);
+  if (!demoPromosState) {
+    demoPromosState = defaultClone(DATASET.promos || []);
+    demoPromosState.push({
+      id: 3150,
+      code: "PARTNER15",
+      bonus_days: 0,
+      discount_percent: 15,
+      partner_id: 10001,
+      partner_enabled: true,
+      max_activations: 100,
+      current_activations: 8,
+      is_active: true,
+      valid_until: null,
+      created_at: "2026-02-09T12:00:00Z",
+    });
+  }
   return demoPromosState;
 }
 

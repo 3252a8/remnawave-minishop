@@ -26,13 +26,20 @@ from bot.services.partner_commission_service import PartnerCommissionService
 from bot.services.partner_common import PartnerError, compact_json, currency_scale
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.partner_withdrawal_service import PartnerWithdrawalService
-from db.dal import partner_dal, partner_profile_reporting_dal, user_dal, user_reads_dal
+from db.dal import (
+    partner_dal,
+    partner_profile_reporting_dal,
+    promo_code_dal,
+    user_dal,
+    user_reads_dal,
+)
 from db.dal.user_relationships_dal import has_user_relationships
 
 from ..partner_serialization import (
     application_out,
     balance_out,
     commission_out,
+    partner_promo_out,
     profile_out,
     withdrawal_out,
 )
@@ -360,6 +367,9 @@ async def admin_partner_detail_route(request: web.Request) -> web.Response:
         if not profile:
             return _error(404, "partner_not_found")
         partner = await _profile_payload(session, profile, currency=currency)
+        promo = await promo_code_dal.assigned_partner_promo(session, int(profile.partner_id))
+        offer = partner_promo_out(promo, partner_active=profile.status == "active")
+        partner["assigned_promo"] = _dump(offer) if offer else None
         has_relationships = (
             await has_user_relationships(session, int(profile.user_id))
             if profile.user_id is not None

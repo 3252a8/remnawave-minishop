@@ -20,6 +20,7 @@ from bot.app.web.webapp.auth_common import (
     _trial_oauth_required_reason_for_user,
     _user_has_linked_telegram,
 )
+from bot.app.web.webapp.billing_common import _localized_webapp_message
 from bot.infra.auto_renew import auto_renew_chargeable
 from bot.infra.performance import performance_phase
 from bot.infra.promo_policies import (
@@ -29,6 +30,7 @@ from bot.infra.promo_policies import (
 from bot.services.checkout_email import checkout_email_enabled
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
+from bot.services.partner_checkout_promos import partner_promo_exhausted
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
 from bot.services.referral_traffic import (
@@ -127,11 +129,14 @@ async def _suggested_checkout_promo(
     *,
     user_id: int,
     pending_payment: dict[str, Any] | None,
+    partner_program_enabled: bool = True,
 ) -> str | None:
     if pending_payment is not None:
         return None
     return await resolve_promo_checkout_suggestion(
-        PromoCheckoutSuggestionContext(session=session, user_id=user_id)
+        PromoCheckoutSuggestionContext(
+            session=session, user_id=user_id, partner_program_enabled=partner_program_enabled
+        )
     )
 
 
@@ -287,6 +292,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             session,
             user_id=user_id,
             pending_payment=pending_promo_payment,
+            partner_program_enabled=bool(settings.PARTNER_PROGRAM_ENABLED),
         )
         # The switch is offered only when turning it on could charge someone.
         auto_renew_can_charge = bool(
@@ -325,6 +331,12 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             else 0
         )
         lang = _normalize_language(db_user.language_code or settings.DEFAULT_LANGUAGE)
+        purchase_description = subscription_purchase_description_text(settings, lang)
+        if not suggested_promo_code and await partner_promo_exhausted(
+            session, user_id, enabled=settings.PARTNER_PROGRAM_ENABLED
+        ):
+            notice = _localized_webapp_message(request, lang, "checkout_partner_promo_exhausted")
+            purchase_description = "\n\n".join(filter(None, [purchase_description, notice]))
         plans_payload = _serialize_plans(
             settings,
             lang,
@@ -591,9 +603,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             + trial_welcome_bonus_days,
             "trial_traffic_limit_gb": float(settings.TRIAL_TRAFFIC_LIMIT_GB or 0),
             "trial_traffic_strategy": settings.TRIAL_TRAFFIC_STRATEGY,
-            "subscription_purchase_description": subscription_purchase_description_text(
-                settings, lang
-            ),
+            "subscription_purchase_description": purchase_description,
             "subscription_guides_enabled": subscription_guides_available(settings),
             "email_auth_enabled": settings.email_auth_configured,
             "notification_preferences_enabled": bool(

@@ -32,6 +32,7 @@ export function checkoutPromoQuoteBody(
         checkoutAddons,
       }),
       promo_code: code,
+      auto_suggest: Boolean(state.checkoutPromoSuggested),
     };
   }
   if (state.topupModalOpen && state.selectedTopupPlan) {
@@ -42,6 +43,7 @@ export function checkoutPromoQuoteBody(
         stringField(state.topupOptions?.tariff_key)
       ),
       promo_code: code,
+      auto_suggest: Boolean(state.checkoutPromoSuggested),
     };
   }
   if (state.deviceTopupModalOpen && state.selectedDeviceTopupPlan) {
@@ -52,6 +54,7 @@ export function checkoutPromoQuoteBody(
         stringField(state.deviceTopupOptions?.tariff_key)
       ),
       promo_code: code,
+      auto_suggest: Boolean(state.checkoutPromoSuggested),
     };
   }
   return null;

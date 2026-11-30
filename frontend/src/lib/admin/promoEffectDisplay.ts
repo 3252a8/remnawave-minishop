@@ -13,6 +13,8 @@ export type PromoEffectSource = {
   traffic_multiplier?: number | string | null;
   bonus_requires_payment?: boolean | null;
   min_subscription_days?: number | string | null;
+  partner_id?: number | null;
+  partner_enabled?: boolean | null;
   target_tariff_key?: string | null;
   subscription_tariff_key?: string | null;
   exact_subscription_days?: number | null;

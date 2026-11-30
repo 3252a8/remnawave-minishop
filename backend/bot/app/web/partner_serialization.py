@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 from bot.app.web.partner_schemas import (
@@ -9,6 +10,7 @@ from bot.app.web.partner_schemas import (
     PartnerClientOut,
     PartnerCommissionOut,
     PartnerProfileOut,
+    PartnerPromoOut,
     PartnerWithdrawalOut,
 )
 from db.partner_models import (
@@ -37,6 +39,21 @@ def application_out(
         approved_commission_bps=application.approved_commission_bps,
         welcome_message=application.welcome_message,
         reapply_allowed_at=application.reapply_allowed_at,
+    )
+
+
+def partner_promo_out(promo: Any, *, partner_active: bool) -> PartnerPromoOut | None:
+    if not promo or not promo.discount_percent:
+        return None
+    expires = promo.valid_until
+    if expires is not None and expires.tzinfo is None:
+        expires = expires.replace(tzinfo=UTC)
+    return PartnerPromoOut(
+        code=str(promo.code),
+        discount_percent=float(promo.discount_percent),
+        available=partner_active
+        and (expires is None or expires > datetime.now(UTC))
+        and int(promo.current_activations or 0) < int(promo.max_activations),
     )
 
 

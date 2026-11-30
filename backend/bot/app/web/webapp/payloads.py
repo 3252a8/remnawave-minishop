@@ -193,6 +193,7 @@ class WebAppPlansViewedPayload(BaseModel):
 
 
 class WebAppPromoQuotePayload(WebAppPaymentCreatePayload):
+    auto_suggest: bool = False
     model_config = ConfigDict(extra="ignore")
 
     promo_code: ActivationCodeString

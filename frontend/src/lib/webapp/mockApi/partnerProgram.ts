@@ -1,6 +1,8 @@
 import { paged, queryParams, stringDate } from "../demoMockRuntime.js";
 import { DATASET, type DemoAdminUser, type DemoRecord } from "./dataset.js";
 
+import { demoPromos } from "./state.js";
+
 const PARTNER_COUNT = 6;
 const CLIENT_COUNT = 48;
 const CURRENCY = "RUB";
@@ -330,7 +332,20 @@ function balanceFor(partnerId: number): PartnerBalance {
 }
 
 function baseProfilePayload(partner: PartnerFixture): DemoRecord {
+  const offer = demoPromos().find(
+    (promo) => promo.partner_id === partner.partnerId && promo.partner_enabled && promo.is_active
+  );
   return {
+    assigned_promo: offer
+      ? {
+          code: offer.code,
+          discount_percent: Number(offer.discount_percent),
+          available:
+            partner.status === "active" &&
+            Number(offer.current_activations) < Number(offer.max_activations) &&
+            (!offer.valid_until || Date.parse(String(offer.valid_until)) > Date.now()),
+        }
+      : null,
     partner_id: partner.partnerId,
     user_id: idOf(partner.user),
     display_label: nameOf(partner.user),

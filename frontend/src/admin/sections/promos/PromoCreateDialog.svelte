@@ -3,6 +3,7 @@
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
+  import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
@@ -32,6 +33,7 @@
   type ScopeItem = { value: string; label: string };
 
   type Props = {
+    searchPartners: (q: string) => Promise<{ value: string; label: string }[]>;
     at: TranslateFn;
     draft: PromoDraft;
     onBonusRequiresPaymentChange: (checked: boolean) => void;
@@ -63,6 +65,7 @@
     scopeItems,
     tariffItems,
     upgradeTargets,
+    searchPartners,
     onRestrictionsChange,
     usesCheckout,
   }: Props = $props();
@@ -226,7 +229,15 @@
             </small>
           </div>
         </header>
+        <PromoPartnerAssignment
+          {at}
           disabled={Boolean(draft.target_tariff_key)}
+          discount={draft.discount_percent}
+          partnerId={draft.partner_id}
+          enabled={draft.partner_enabled}
+          search={searchPartners}
+          onchange={onRestrictionsChange}
+        />
         <PromoTariffTarget
           {at}
           items={upgradeTargets}

@@ -10,6 +10,7 @@
   } from "$components/patterns/admin/index.js";
   import PromoActivationsPanel from "./PromoActivationsPanel.svelte";
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
+  import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
@@ -46,6 +47,7 @@
     | "min_traffic_gb";
   type PromoStatus = { label: string; variant: "success" | "warning" | "muted" };
   type PromosStoreBridge = {
+    searchPromoPartners: (q: string) => Promise<{ value: string; label: string }[]>;
     updateEditDraft: (patch: Partial<PromoPatch>) => void;
     copyToClipboard: (value: string | null | undefined, message?: string) => void;
     savePromo: () => void | Promise<void>;
@@ -351,7 +353,15 @@
                   </AdminBadge>
                 {/if}
               </header>
+              <PromoPartnerAssignment
+                {at}
                 disabled={Boolean(promoEditDraft.target_tariff_key)}
+                discount={promoEditDraft.discount_percent}
+                partnerId={promoEditDraft.partner_id}
+                enabled={promoEditDraft.partner_enabled}
+                search={promosStore.searchPromoPartners}
+                onchange={(patch) => promosStore.updateEditDraft(patch)}
+              />
               <PromoTariffTarget
                 {at}
                 items={upgradeTargets}

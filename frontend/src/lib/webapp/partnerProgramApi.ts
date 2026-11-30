@@ -119,6 +119,13 @@ export async function loadPartnerProgram(api: Api): Promise<PartnerProgramPrevie
     ? await Promise.all(currencies.map((currency) => loadCurrencyActivity(api, currency)))
     : [];
   return {
+    assignedPromo: profile?.assigned_promo
+      ? {
+          code: profile.assigned_promo.code,
+          percent: profile.assigned_promo.discount_percent,
+          available: profile.assigned_promo.available,
+        }
+      : undefined,
     applicationMaxLength: overview.application_message_max_length,
     applicationState:
       application?.status === "pending"

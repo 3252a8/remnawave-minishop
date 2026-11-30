@@ -22,6 +22,11 @@ from bot.app.web.webapp.common import (
     _parse_model_payload,
 )
 from bot.app.web.webapp.payloads import WebAppPromoQuotePayload
+from bot.infra.promo_policies import (
+    PromoCheckoutSuggestionContext,
+    resolve_promo_checkout_suggestions,
+)
+from bot.services.checkout_promos import resolve_best_checkout_promo
 from bot.services.promo_effects import PromoEffects, summarize_effects
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
@@ -113,19 +118,42 @@ async def quote_promo_route(request: web.Request) -> web.Response:
         if base_quote is None:
             return _json_error(400, "invalid_plan", "Plan is not available")
 
-        promo_result, promo_error = await _resolve_checkout_promo(
-            session=session,
-            settings=settings,
-            user_id=user_id,
-            code_input=payment_payload.promo_code,
-            sale_mode=base_quote.sale_mode,
-            payment_units=base_quote.payment_units,
-            traffic_gb=base_quote.traffic_gb_for_payment,
-            method=method,
-            base_amount=base_quote.price,
-            base_stars=base_quote.stars_price,
-            preview_subscription_period=not payment_payload.gift,
-        )
+        if payment_payload.auto_suggest:
+            candidates = await resolve_promo_checkout_suggestions(
+                PromoCheckoutSuggestionContext(
+                    partner_program_enabled=bool(settings.PARTNER_PROGRAM_ENABLED),
+                    session=session,
+                    user_id=user_id,
+                    sale_mode_base=base_quote.sale_mode,
+                )
+            )
+            promo_result = await resolve_best_checkout_promo(
+                candidates,
+                session=session,
+                settings=settings,
+                user_id=user_id,
+                sale_mode=base_quote.sale_mode,
+                payment_units=base_quote.payment_units,
+                traffic_gb=base_quote.traffic_gb_for_payment,
+                method=method,
+                base_amount=base_quote.price,
+                base_stars=base_quote.stars_price,
+            )
+            promo_error = None
+        else:
+            promo_result, promo_error = await _resolve_checkout_promo(
+                session=session,
+                settings=settings,
+                user_id=user_id,
+                code_input=payment_payload.promo_code,
+                sale_mode=base_quote.sale_mode,
+                payment_units=base_quote.payment_units,
+                traffic_gb=base_quote.traffic_gb_for_payment,
+                method=method,
+                base_amount=base_quote.price,
+                base_stars=base_quote.stars_price,
+                preview_subscription_period=not payment_payload.gift,
+            )
         await session.commit()
         if promo_error is not None and promo_error.status == 429:
             from .rate_limits import rate_error

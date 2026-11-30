@@ -159,6 +159,7 @@ export function createBillingStore({
     payBusy: false,
     checkoutPromoInput: "",
     checkoutPromoAutoApply: false,
+    checkoutPromoSuggested: false,
     checkoutPromoAppliedCode: "",
     checkoutPromoStatus: "",
     checkoutPromoIsError: false,
@@ -212,6 +213,7 @@ export function createBillingStore({
     checkoutPromoRequestId += 1;
     state.checkoutPromoInput = value;
     state.checkoutPromoAutoApply = false;
+    state.checkoutPromoSuggested = false;
     state.checkoutPromoStatus = "";
     state.checkoutPromoIsError = false;
     if (String(value || "").trim() !== String(state.checkoutPromoAppliedCode || "").trim()) {
@@ -376,6 +378,7 @@ export function createBillingStore({
     updateState((s) => ({
       ...s,
       checkoutPromoInput: "",
+      checkoutPromoSuggested: false,
       checkoutPromoAutoApply: false,
       checkoutPromoAppliedCode: "",
       checkoutPromoStatus: "",
@@ -392,6 +395,7 @@ export function createBillingStore({
     updateState((s) => ({
       ...s,
       checkoutPromoInput: code,
+      checkoutPromoSuggested: false,
       checkoutPromoAutoApply: true,
       checkoutPromoAppliedCode: "",
       checkoutPromoStatus: "",

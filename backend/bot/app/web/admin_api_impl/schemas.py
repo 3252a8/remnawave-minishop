@@ -116,6 +116,8 @@ from .user_schemas import (
 
 
 class PromoCreateBody(HttpBodyModel):
+    partner_id: int | None = Field(default=None, gt=0)
+    partner_enabled: bool = False
     code: IssuedCodeString | None = None
     bonus_days: int = Field(default=0, ge=0)
     regular_traffic_gb: float = Field(default=0, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
@@ -175,6 +177,8 @@ class PromoCreateBody(HttpBodyModel):
 
 
 class PromoUpdateBody(HttpBodyModel):
+    partner_id: int | None = Field(default=None, gt=0)
+    partner_enabled: bool | None = None
     is_active: Any = None
     bonus_days: int | None = Field(default=None, ge=0)
     regular_traffic_gb: float | None = Field(default=None, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
@@ -621,6 +625,8 @@ class PromoOptionOut(HttpResponseModel):
 
 
 class PromoOut(HttpResponseModel):
+    partner_id: int | None = None
+    partner_enabled: bool = False
     id: int
     code: str
     bot_link: str | None = None
@@ -682,6 +688,8 @@ class PromoOut(HttpResponseModel):
             applies_to=effects.applies_to,
             min_subscription_months=effects.min_subscription_months,
             min_subscription_days=effects.min_subscription_days,
+            partner_id=getattr(promo, "partner_id", None),
+            partner_enabled=bool(getattr(promo, "partner_enabled", False)),
             target_tariff_key=effects.target_tariff_key,
             subscription_tariff_key=effects.subscription_tariff_key,
             exact_subscription_days=effects.exact_subscription_days,

@@ -485,7 +485,14 @@
   }
 
   function effectText(promo: PromoEffectSource): string {
-    return formatAdminPromoEffect(promo, at, { includeGrantMode: true });
+    const effect = formatAdminPromoEffect(promo, at, { includeGrantMode: true });
+    return promo.partner_id
+      ? effect +
+          " · " +
+          at(promo.partner_enabled ? "promo_partner_badge" : "promo_partner_paused", {
+            id: promo.partner_id,
+          })
+      : effect;
   }
 
   function promoStatus(promo: Promo): { label: string; variant: "success" | "warning" | "muted" } {
@@ -909,6 +916,7 @@
   draft={promoDraft}
   usesCheckout={promoCreateUsesCheckout}
   {scopeItems}
+  searchPartners={promosStore.searchPromoPartners}
   tariffItems={subscriptionTariffs}
   {upgradeTargets}
   onClose={() => promosStore.setCreateOpen(false)}

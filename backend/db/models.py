@@ -347,6 +347,9 @@ class Payment(Base):
     hwid_traffic_bonus_bytes = Column(BigInteger, nullable=True)
     promo_code_id = Column(Integer, ForeignKey("promo_codes.promo_code_id"), nullable=True)
     promo_effect_summary = Column(String, nullable=True)
+    partner_first_purchase_promo = Column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     promo_bonus_days = Column(Integer, nullable=True)
     promo_regular_traffic_gb = Column(Numeric(12, 3), nullable=True)
     promo_premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
@@ -824,6 +827,19 @@ class RollyPaySubscription(Base):
 
 class PromoCode(Base):
     __tablename__ = "promo_codes"
+    __table_args__ = (
+        Index(
+            "uq_promo_active_partner",
+            "partner_id",
+            unique=True,
+            postgresql_where=text("partner_enabled AND is_active AND archived_at IS NULL"),
+            sqlite_where=text("partner_enabled AND is_active AND archived_at IS NULL"),
+        ),
+    )
+    partner_id = Column(
+        BigInteger, ForeignKey("partner_profiles.partner_id", ondelete="RESTRICT"), nullable=True
+    )
+    partner_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
     promo_code_id = Column(Integer, primary_key=True, autoincrement=True)
     code = Column(String, unique=True, nullable=False, index=True)
     bonus_days = Column(Integer, nullable=False)

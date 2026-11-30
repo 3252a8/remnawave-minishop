@@ -23,13 +23,14 @@ from bot.services.partner_common import PartnerError, currency_scale
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.partner_withdrawal_service import PartnerWithdrawalService
 from config.settings import Settings
-from db.dal import partner_dal, user_dal
+from db.dal import partner_dal, promo_code_dal, user_dal
 
 from ..partner_serialization import (
     application_out,
     balance_out,
     client_out,
     commission_out,
+    partner_promo_out,
     profile_out,
     withdrawal_out,
 )
@@ -66,6 +67,11 @@ async def partner_overview_route(request: web.Request) -> web.Response:
         if profile is None:
             profile = await partner_dal.get_profile_by_user_id(session, user_id)
         application = await partner_dal.latest_application_for_user(session, user_id)
+        assigned = (
+            await promo_code_dal.assigned_partner_promo(session, int(profile.partner_id))
+            if profile
+            else None
+        )
         raw_balances = (
             await partner_dal.balance_summaries(session, int(profile.partner_id)) if profile else []
         )
@@ -89,7 +95,17 @@ async def partner_overview_route(request: web.Request) -> web.Response:
         encryption_available=withdrawals.encryption_available(),
         application_message_max_length=settings.partner_settings.application_message_max_length,
         application=application_out(application) if application else None,
-        profile=profile_out(profile) if profile else None,
+        profile=(
+            profile_out(profile).model_copy(
+                update={
+                    "assigned_promo": partner_promo_out(
+                        assigned, partner_active=profile.status == "active"
+                    )
+                }
+            )
+            if profile
+            else None
+        ),
         balances=[balance_out(item) for item in balances_by_currency.values()],
         links=(
             PartnerLinksOut.model_validate(

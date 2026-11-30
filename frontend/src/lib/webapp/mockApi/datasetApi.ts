@@ -470,6 +470,7 @@ export function demoApiResponse(
       )
         return false;
       if (scope && String(promo.applies_to || "all").toLowerCase() !== scope) return false;
+      if (kind === "partner" && !promo.partner_id) return false;
       if (kind === "personal" && !promo.user_id) return false;
       if (kind === "shared" && promo.user_id) return false;
       const expired = Boolean(promo.valid_until) && Date.parse(String(promo.valid_until)) <= now;

@@ -56,6 +56,7 @@ export type BillingState = {
   payBusy: boolean;
   checkoutPromoInput: string;
   checkoutPromoAutoApply: boolean;
+  checkoutPromoSuggested?: boolean;
   checkoutPromoAppliedCode: string;
   checkoutPromoStatus: string;
   checkoutPromoIsError: boolean;

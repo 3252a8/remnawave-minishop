@@ -41,6 +41,7 @@ export type WithdrawalStatus =
 export type WithdrawalMethod = "bank_card" | "sbp" | "crypto";
 
 export type PartnerRow = {
+  assignedPromo?: { code: string; percent: number; available: boolean };
   id: string;
   userId: number;
   name: string;
@@ -89,6 +90,7 @@ export type WithdrawalRow = {
 export const partners: PartnerRow[] = [
   {
     id: "PT-104",
+    assignedPromo: { code: "PARTNER15", percent: 15, available: true },
     userId: 910211,
     name: nameOf(910211),
     handle: handleOf(910211),

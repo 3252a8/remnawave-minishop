@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiohttp import web
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import (
@@ -20,6 +21,7 @@ from bot.services.promo_code_service import PromoCodeService
 from bot.services.promo_effects import PromoEffects, validate_effects
 from config.tariffs_config import TariffsConfig
 from db.dal import promo_code_dal, user_reads_dal
+from db.partner_models import PartnerProfile
 
 from .auth import (
     _require_admin_user_id,
@@ -158,6 +160,7 @@ async def admin_promos_list_route(request: web.Request) -> web.Response:
     page = max(0, int(request.query.get("page", 0) or 0))
     page_size = min(100, max(1, int(request.query.get("page_size", 25) or 25)))
     personal = _requested_owner_filter(request)
+    partner_filter = {"partner_only": True} if request.query.get("kind") == "partner" else {}
     sort = str(request.query.get("sort") or "created_desc").lower()
     search = str(request.query.get("search") or "").strip()[:100]
     status = str(request.query.get("status") or "").strip().lower()
@@ -172,6 +175,7 @@ async def admin_promos_list_route(request: web.Request) -> web.Response:
             search=search,
             status=status,
             scope=scope,
+            **partner_filter,
         )
         total = await promo_code_dal.get_promo_codes_count(
             session,
@@ -179,6 +183,7 @@ async def admin_promos_list_route(request: web.Request) -> web.Response:
             search=search,
             status=status,
             scope=scope,
+            **partner_filter,
         )
         # An install where nothing issues codes for a named customer reports
         # zero here, so the UI can leave the whole distinction out of sight.
@@ -249,7 +254,23 @@ async def admin_promo_options_route(request: web.Request) -> web.Response:
 
 def _valid_subscription_tariff(config: TariffsConfig, key: str, *, enabled: bool = False) -> bool:
     tariff = config.get(key)
-    return tariff is not None and tariff.key == key and tariff.billing_model == "period"
+    return (
+        tariff is not None
+        and tariff.key == key
+        and tariff.billing_model == "period"
+        and (not enabled or tariff.enabled)
+    )
+
+
+async def _partner_binding_error(session, partner_id, enabled, discount, target):
+    if not partner_id:
+        return "promo_partner_required" if enabled else None
+    if not discount or target:
+        return "promo_partner_discount_required"
+    partner = await session.get(PartnerProfile, partner_id, with_for_update=True)
+    if partner and (partner.status == "active" or not enabled):
+        return None
+    return "promo_partner_inactive"
 
 
 async def admin_promo_create_route(request: web.Request) -> web.Response:
@@ -276,6 +297,15 @@ async def admin_promo_create_route(request: web.Request) -> web.Response:
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
         try:
+            problem = await _partner_binding_error(
+                session,
+                body.partner_id,
+                body.partner_enabled,
+                body.discount_percent,
+                body.target_tariff_key,
+            )
+            if problem:
+                return _error(400, problem)
             promo = await PromoCodeService.issue_code(
                 session,
                 effects=body.to_effects(),
@@ -287,6 +317,13 @@ async def admin_promo_create_route(request: web.Request) -> web.Response:
                 max_duration_multiplier=float(settings.PROMO_DURATION_MULTIPLIER_MAX),
                 max_traffic_multiplier=float(settings.PROMO_TRAFFIC_MULTIPLIER_MAX),
             )
+            if body.partner_id:
+                promo.partner_id = body.partner_id
+                promo.partner_enabled = body.partner_enabled
+                await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            return _error(409, "promo_partner_conflict")
         except ValueError as exc:
             if str(exc) == "duplicate_code":
                 return _error(409, "duplicate_code")
@@ -337,6 +374,10 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
         update_data["min_subscription_months"] = None
     elif "min_subscription_months" in update_data:
         update_data["min_subscription_days"] = None
+    if "partner_id" in fields_set:
+        update_data["partner_id"] = body.partner_id
+    if "partner_enabled" in fields_set and body.partner_enabled is not None:
+        update_data["partner_enabled"] = body.partner_enabled
     if not update_data:
         return _error(400, "no_changes")
 
@@ -403,8 +444,22 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
                 )
             except ValueError as exc:
                 return _error(400, str(exc) or "invalid_effects")
-        promo = await promo_code_dal.update_promo_code(session, promo_id, update_data)
-        await session.commit()
+        partner_id = update_data.get("partner_id", getattr(current, "partner_id", None))
+        problem = await _partner_binding_error(
+            session,
+            partner_id,
+            update_data.get("partner_enabled", getattr(current, "partner_enabled", False)),
+            update_data.get("discount_percent", getattr(current, "discount_percent", None)),
+            update_data.get("target_tariff_key", getattr(current, "target_tariff_key", None)),
+        )
+        if problem:
+            return _error(400, problem)
+        try:
+            promo = await promo_code_dal.update_promo_code(session, promo_id, update_data)
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            return _error(409, "promo_partner_conflict")
         await session.refresh(promo)
         owners = await _owner_labels_for(session, promo)
     return _ok({"promo": _serialize_promo_for_request(request, promo, owners)})

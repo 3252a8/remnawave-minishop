@@ -1792,13 +1792,19 @@ test("partner account stays compact, table-driven, and keeps the tour ring local
 
   const overview = page.locator(".partner-overview-card");
   await expect(overview.locator(".partner-overview-head")).toContainText("Партнёрский кабинет");
-  await expect(overview.locator(".partner-link-item")).toHaveCount(2);
+  const items = overview.locator(".partner-link-item");
+  const promo = items.filter({ hasText: "Скидка 15% для ваших клиентов" });
+  await expect(promo.locator("code")).toHaveText("PARTNER15");
+  await expect(promo).toContainText("при первой покупке");
+  await expect(promo.getByRole("button", { name: "Копировать" })).toBeEnabled();
+  const telegramLink = items.filter({ hasText: "Ссылка Telegram" });
+  const webLink = items.filter({ hasText: "Ссылка для сайта" });
+  await expect(telegramLink.locator("code")).toHaveText(
+    "https://t.me/minishop_bot?start=p_Q7m2pK8v4"
+  );
+  await expect(webLink.locator("code")).toHaveText("https://example.com/?start=p_Q7m2pK8v4");
   await expect(overview.getByRole("button", { name: "Поделиться" })).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "Открыть QR-код" })).toHaveCount(0);
-  await expect(overview.locator(".partner-link-item code")).toHaveText([
-    "https://t.me/minishop_bot?start=p_Q7m2pK8v4",
-    "https://example.com/?start=p_Q7m2pK8v4",
-  ]);
   await expect(page.locator(".partner-balance-card .partner-section-head")).toContainText(
     "Баланс и вывод"
   );
@@ -1848,9 +1854,8 @@ test("partner account stays compact, table-driven, and keeps the tour ring local
   await page.keyboard.press("Escape");
   await expect(withdrawalDialog).toBeHidden();
 
-  const firstLink = overview.locator(".partner-link-item").first();
-  const linkField = firstLink.locator("code");
-  const copyButton = firstLink.locator(".partner-copy-button");
+  const linkField = telegramLink.locator("code");
+  const copyButton = telegramLink.getByRole("button", { name: "Копировать" });
   const [fieldBox, copyBox] = await Promise.all([
     linkField.boundingBox(),
     copyButton.boundingBox(),

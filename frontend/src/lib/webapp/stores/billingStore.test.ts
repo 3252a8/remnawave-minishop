@@ -249,7 +249,7 @@ describe("billingStore", () => {
       await store.applyCheckoutPromo();
       expect(billing.quotePromo).toHaveBeenCalledOnce();
       expect(billing.quotePromo).toHaveBeenCalledWith(
-        expect.objectContaining({ method: "card", promo_code: "SAVE20" })
+        expect.objectContaining({ method: "card", promo_code: "SAVE20", auto_suggest: false })
       );
       expect(store.checkoutPromoAppliedCode).toBe("SAVE20");
     }
@@ -285,7 +285,7 @@ describe("billingStore", () => {
       expect(store.selectedMethod).toBe("card");
       expect(billing.quotePromo).toHaveBeenCalledOnce();
       expect(billing.quotePromo).toHaveBeenCalledWith(
-        expect.objectContaining({ method: "card", promo_code: "SAVE20" })
+        expect.objectContaining({ method: "card", promo_code: "SAVE20", auto_suggest: suggested })
       );
     }
   );
@@ -666,6 +666,7 @@ describe("billingStore", () => {
     await store.createPayment({ usePartnerBalance: true });
 
     expect(billing.quotePromo).toHaveBeenCalledWith({
+      auto_suggest: false,
       plan: { id: "plan-1", tariff_key: "pro" },
       method: "card",
       options: { renewHwidDevices: false },

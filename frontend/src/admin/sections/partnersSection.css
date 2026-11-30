@@ -245,6 +245,7 @@
 }
 .partners-preview-card > header,
 .partners-links-card > header,
+.partners-promo-card > header,
 .partners-record-card > header {
   display: flex;
   align-items: center;
@@ -424,6 +425,28 @@
 }
 .partners-kpi-detail {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.partners-promo-body {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.partners-promo-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.partners-promo-code code {
+  font-family: var(--font-mono);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.partners-promo-body p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .partners-links-card > div {
   display: grid;

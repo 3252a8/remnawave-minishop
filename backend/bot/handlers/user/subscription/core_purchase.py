@@ -38,6 +38,7 @@ from bot.services.checkout_promos import (
     resolve_best_checkout_promo,
     resolve_checkout_promo,
 )
+from bot.services.partner_checkout_promos import partner_promo_exhausted
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import (
@@ -97,25 +98,35 @@ def _tariff_toggle_callback(
     return f"tariff:select:{tariff_key}{suffix}{origin_suffix}"
 
 
-def _with_checkout_promo_notice(
+async def _with_checkout_promo_notice(
     text: str,
     get_text: Callable[..., str],
     *,
     promo_available: bool,
     promo_enabled: bool,
+    session: AsyncSession,
+    settings: Settings,
+    user_id: int,
 ) -> str:
     if not promo_available:
+        if await partner_promo_exhausted(
+            session, user_id, enabled=settings.PARTNER_PROGRAM_ENABLED
+        ):
+            return f"{text}\n\n{get_text('checkout_partner_promo_exhausted')}"
         return text
     key = "checkout_promo_applied_notice" if promo_enabled else "checkout_promo_available_notice"
     return f"{text}\n\n{get_text(key)}"
 
 
-async def _promo_candidates(session: AsyncSession, *, user_id: int) -> tuple[str, ...]:
+async def _promo_candidates(
+    session: AsyncSession, *, user_id: int, settings: Settings
+) -> tuple[str, ...]:
     return await resolve_promo_checkout_suggestions(
         PromoCheckoutSuggestionContext(
             session=session,
             user_id=user_id,
             sale_mode_base="subscription",
+            partner_program_enabled=bool(settings.PARTNER_PROGRAM_ENABLED),
         )
     )
 
@@ -174,7 +185,7 @@ async def _resolve_period_promo(
     ):
         fiat_quote = None
     if fiat_quote is None:
-        candidates = await _promo_candidates(session, user_id=user_id)
+        candidates = await _promo_candidates(session, user_id=user_id, settings=settings)
         fiat_quote = await resolve_best_checkout_promo(
             candidates,
             session=session,
@@ -265,7 +276,7 @@ async def display_subscription_options(
     if tariffs_config:
         assigned_tariff_key = await _assigned_tariff_key(session, user_id)
         available_tariffs = tariffs_config.available_tariffs_for_user(assigned_tariff_key)
-        candidates = await _promo_candidates(session, user_id=user_id)
+        candidates = await _promo_candidates(session, user_id=user_id, settings=settings)
         default_currency = default_currency_key_for_settings(settings)
         promo_plans = [
             (
@@ -345,11 +356,14 @@ async def display_subscription_options(
             )
             plans_count = len(available_tariffs)
             viewed_tariff_key = None
-        text_content = _with_checkout_promo_notice(
+        text_content = await _with_checkout_promo_notice(
             text_content,
             get_text,
             promo_available=promo_available,
             promo_enabled=promo_enabled,
+            session=session,
+            settings=settings,
+            user_id=user_id,
         )
         await _emit_subscription_options_viewed(
             event,
@@ -397,7 +411,7 @@ async def display_subscription_options(
         )
         legacy_promo_quotes: dict[object, CheckoutPromoResult] = {}
         if not traffic_mode:
-            candidates = await _promo_candidates(session, user_id=user_id)
+            candidates = await _promo_candidates(session, user_id=user_id, settings=settings)
             legacy_promo_quotes = await _period_promo_quotes(
                 session,
                 settings,
@@ -424,11 +438,14 @@ async def display_subscription_options(
             promo_toggle_callback=promo_toggle,
             origin_suffix=origin_suffix,
         )
-        text_content = _with_checkout_promo_notice(
+        text_content = await _with_checkout_promo_notice(
             text_content,
             get_text,
             promo_available=promo_available,
             promo_enabled=promo_enabled,
+            session=session,
+            settings=settings,
+            user_id=user_id,
         )
     else:
         text_content = get_text("no_subscription_options_available")
@@ -484,7 +501,7 @@ async def select_tariff_callback(
         await callback.answer(get_text("error_try_again"), show_alert=True)
         return
     default_currency = default_currency_key_for_settings(settings)
-    candidates = await _promo_candidates(session, user_id=account_user_id)
+    candidates = await _promo_candidates(session, user_id=account_user_id, settings=settings)
     promo_quotes = await _period_promo_quotes(
         session,
         settings,
@@ -545,11 +562,14 @@ async def select_tariff_callback(
         current_lang,
         include=tariff.billing_model == "period",
     )
-    text = _with_checkout_promo_notice(
+    text = await _with_checkout_promo_notice(
         text,
         get_text,
         promo_available=promo_available,
         promo_enabled=promo_enabled,
+        session=session,
+        settings=settings,
+        user_id=account_user_id,
     )
     await callback_message(callback).edit_text(text, reply_markup=markup)
     await callback.answer()
@@ -665,11 +685,14 @@ async def select_tariff_period_callback(
         checkout_promo=promo_quote,
         checkout_stars_promo=stars_promo_quote,
     )
-    payment_text = _with_checkout_promo_notice(
+    payment_text = await _with_checkout_promo_notice(
         get_text("choose_payment_method"),
         get_text,
         promo_available=promo_quote is not None,
         promo_enabled=promo_quote is not None,
+        session=session,
+        settings=settings,
+        user_id=account_user_id,
     )
     await callback_message(callback).edit_text(payment_text, reply_markup=markup)
     await callback.answer()

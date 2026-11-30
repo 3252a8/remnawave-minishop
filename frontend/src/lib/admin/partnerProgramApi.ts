@@ -111,6 +111,13 @@ export function mapPartner(profile: JsonRecord, currency: string): PartnerRow {
   const scale = number(balance.currency_scale || 2);
   const userId = number(profile.user_id);
   return {
+    assignedPromo: profile.assigned_promo
+      ? {
+          code: String(record(profile.assigned_promo).code),
+          percent: number(record(profile.assigned_promo).discount_percent),
+          available: record(profile.assigned_promo).available === true,
+        }
+      : undefined,
     id: String(profile.partner_id || ""),
     userId,
     name: String(profile.display_label || `#${userId}`),
