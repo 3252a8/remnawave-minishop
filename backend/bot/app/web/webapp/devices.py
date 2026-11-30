@@ -22,6 +22,7 @@ from bot.app.web.webapp.cache_helpers import (
 from bot.services.device_detection import DeviceType, RouterPlatform, detect_device
 from bot.services.device_names import DEVICE_NAME_MAX_LENGTH, normalize_device_name
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.utils.traffic_reset import parse_panel_datetime
 from config.settings import Settings
 from db.dal import device_name_dal, user_dal
 
@@ -397,7 +398,7 @@ class WebAppDeviceOut(HttpResponseModel):
         )
         default_name = model or platform or f"Device {index}"
         platform_label = " ".join(part for part in (platform, os_version) if part).strip()
-        last_connected_at = device.get("updatedAt") or device.get("createdAt")
+        last_connected_at = parse_panel_datetime(device.get("updatedAt"))
         return cls(
             index=index,
             display_name=custom_name or default_name,

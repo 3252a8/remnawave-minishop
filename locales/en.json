@@ -2651,7 +2651,7 @@
   "admin_user_device_client": "Connection app",
   "admin_user_device_client_unknown": "Not reported",
   "admin_user_open_devices_usage": "Open devices, {usage}",
-  "admin_user_device_last_seen": "Last connection",
+  "admin_user_device_last_seen": "Last subscription refresh",
   "admin_user_devices_empty": "No registered devices",
   "admin_user_devices_load_failed": "Could not load the registered devices. Refresh the list.",
   "admin_user_device_remove_failed": "Could not remove this device. Refresh the list and try again.",

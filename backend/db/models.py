@@ -48,6 +48,7 @@ class User(
     language_code = Column(String, default="ru")
     registration_date = Column(DateTime(timezone=True), server_default=func.now())
     is_banned = Column(Boolean, default=False)
+    inactive_device_cleanup = Column(Boolean, nullable=False, default=False, server_default="false")
     suspended_subscription_id = column_property(
         select(Subscription.subscription_id)
         .where(Subscription.user_id == user_id, Subscription.suspended_at.is_not(None))

@@ -24,6 +24,7 @@
   import ProviderLogo from "../auth/ProviderLogo.svelte";
   import ExternalOAuthBrowserHint from "../auth/ExternalOAuthBrowserHint.svelte";
   import { externalOAuthNeedsBrowser } from "$lib/webapp/externalOAuthBrowser.js";
+  import DeviceCleanupPreference from "../security/DeviceCleanupPreference.svelte";
   import ChangeEmailDialog from "../security/ChangeEmailDialog.svelte";
 
   type ExternalIdentity = {
@@ -280,6 +281,8 @@
       {#snippet icon()}<Shield />{/snippet}
     </ScreenHeading>
   </Card>
+
+  <DeviceCleanupPreference {api} {t} />
 
   {#if subscriptionReissueVisible}
     <Card class="security-card">

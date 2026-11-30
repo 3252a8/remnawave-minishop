@@ -2,8 +2,9 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { slide } from "svelte/transition";
   import Checkbox from "$components/ui/checkbox.svelte";
-  import { Check, CircleQuestionMark, WalletCards } from "$components/ui/icons.js";
-  import { Popover, Select, Switch } from "$components/ui/primitives.js";
+  import HelpPopover from "$components/patterns/webapp/HelpPopover.svelte";
+  import { Check, WalletCards } from "$components/ui/icons.js";
+  import { Select, Switch } from "$components/ui/primitives.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
   import type { Translate } from "$lib/webapp/types.js";
@@ -224,25 +225,13 @@
       >
         <div class="balance-recurring-copy">
           <label for="balance-checkout-recurring">{t("wa_balance_recurring_label")}</label>
-          <Popover.Root>
-            <Popover.Trigger
-              class="balance-recurring-help"
-              aria-label={t("wa_balance_recurring_help_label")}
-            >
-              <CircleQuestionMark size={16} />
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content
-                class="balance-recurring-popover"
-                side="top"
-                sideOffset={8}
-                collisionPadding={12}
-              >
-                <strong>{t("wa_balance_recurring_label")}</strong>
-                <p>{t("wa_balance_recurring_help")}</p>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+          <HelpPopover
+            class="balance-recurring-help"
+            contentClass="balance-recurring-popover"
+            label={t("wa_balance_recurring_help_label")}
+            title={t("wa_balance_recurring_label")}
+            text={t("wa_balance_recurring_help")}
+          />
           {#if !selectedSource?.recurringAvailable}
             <small>{t("wa_balance_recurring_source_unavailable")}</small>
           {:else if !fullyFunded}
@@ -327,20 +316,6 @@
     font-size: 12px;
     font-weight: 400;
   }
-  :global(.balance-recurring-help) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-    border: 0;
-    border-radius: var(--radius-inner);
-    color: var(--muted);
-    background: transparent;
-    cursor: pointer;
-  }
-  :global(.balance-recurring-help:hover) {
-    color: var(--accent);
-  }
   :global(.balance-recurring-switch) {
     display: inline-flex;
     align-items: center;
@@ -377,22 +352,6 @@
   :global(.balance-recurring-thumb[data-state="checked"]) {
     background: var(--accent-contrast, var(--panel));
     transform: translateX(16px);
-  }
-  :global(.balance-recurring-popover) {
-    z-index: 1200;
-    width: min(340px, calc(100vw - 24px));
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    color: var(--text);
-    background: var(--panel);
-    box-shadow: 0 16px 42px rgb(0 0 0 / 18%);
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  :global(.balance-recurring-popover p) {
-    margin: 7px 0 0;
-    color: var(--muted);
   }
   :global(.balance-source-trigger) {
     appearance: none;

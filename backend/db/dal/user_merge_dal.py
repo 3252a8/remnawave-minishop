@@ -461,6 +461,10 @@ async def merge_users(
 
     # An opt-out on either identity wins. Account linking must never silently
     # re-enable a channel that the person already disabled.
+    target.inactive_device_cleanup = bool(
+        getattr(target, "inactive_device_cleanup", False)
+        and getattr(source, "inactive_device_cleanup", False)
+    )
     for preference_attr in (
         "marketing_notifications_email_enabled",
         "marketing_notifications_telegram_enabled",

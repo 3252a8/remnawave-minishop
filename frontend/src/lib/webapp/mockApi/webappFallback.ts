@@ -427,6 +427,11 @@ export function webappFallbackResponse(
     devicesHost.current_devices = devicesHost.devices.length;
     return { ok: true };
   }
+  if (path === "/devices/cleanup") {
+    const user = DEV_MOCK.data.user as DemoRecord;
+    if (options.method === "PUT") user.inactive_device_cleanup = jsonBody(options).enabled === true;
+    return { ok: true, available: true, enabled: user.inactive_device_cleanup === true };
+  }
   if (path === "/devices/rename" && String(options.method || "").toUpperCase() === "POST") {
     let payload: DemoRecord = {};
     try {

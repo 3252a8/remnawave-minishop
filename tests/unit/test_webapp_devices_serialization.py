@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 import bot.app.web.subscription_webapp  # noqa: F401
 from bot.app.web.webapp.devices import (
     _device_hwid_token,
@@ -87,7 +89,8 @@ def test_serialize_device_without_hwid_cannot_disconnect():
     assert result["last_connected_at_text"] == ""
 
 
-def test_device_serializer_accepts_datetime_created_at():
+@pytest.mark.parametrize("updated_at", [None, "", "not-a-date", "2026-02-31T10:00:00Z", {}])
+def test_creation_date_is_preserved_when_refresh_date_is_missing_or_invalid(updated_at):
     created_at = datetime(2099, 1, 2, 3, 4, tzinfo=UTC)
 
     payload = _serialize_device(
@@ -95,14 +98,15 @@ def test_device_serializer_accepts_datetime_created_at():
             "hwid": "abcdef123456",
             "deviceModel": "Laptop",
             "createdAt": created_at,
+            "updatedAt": updated_at,
         },
         1,
     )
 
     assert payload["created_at"] == created_at.isoformat()
     assert payload["created_at_text"] == "02.01.2099 03:04"
-    assert payload["last_connected_at"] == created_at.isoformat()
-    assert payload["last_connected_at_text"] == "02.01.2099 03:04"
+    assert payload["last_connected_at"] is None
+    assert payload["last_connected_at_text"] == ""
     json.dumps(payload)
 
 

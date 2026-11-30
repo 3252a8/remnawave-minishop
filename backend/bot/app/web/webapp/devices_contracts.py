@@ -11,10 +11,18 @@ from bot.app.web.route_contracts import (
 )
 
 from .contract_schemas import user_contract
+from .device_cleanup import DeviceCleanupBody
 from .devices import WebAppDeviceOut
 from .payloads import WebAppDeviceDisconnectPayload, WebAppDeviceRenamePayload
 
 DEVICES_ROUTE_CONTRACTS: dict[str, RouteContract] = {
+    "device_cleanup_route": user_contract(
+        response_schema=ok_envelope_with({"enabled": BOOLEAN_SCHEMA, "available": BOOLEAN_SCHEMA})
+    ),
+    "set_device_cleanup_route": user_contract(
+        request_model=DeviceCleanupBody,
+        response_schema=ok_envelope_with({"enabled": BOOLEAN_SCHEMA, "available": BOOLEAN_SCHEMA}),
+    ),
     "devices_route": user_contract(
         models=(WebAppDeviceOut,),
         response_schema=ok_envelope_with(

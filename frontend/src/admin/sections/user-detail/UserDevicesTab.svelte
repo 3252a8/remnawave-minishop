@@ -60,7 +60,7 @@
       value: (device) => deviceClientLabel(device.user_agent),
     },
     {
-      label: at("user_device_last_seen", {}, "Last connection"),
+      label: at("user_device_last_seen", {}, "Last subscription refresh"),
       asc: "date_asc",
       desc: "date_desc",
       defaultDirection: "desc",
@@ -286,7 +286,7 @@
             {deviceClientLabel(device.user_agent) ||
               at("user_device_client_unknown", {}, "Not reported")}
           </td>
-          <td data-label={at("user_device_last_seen", {}, "Last connection")}>
+          <td data-label={at("user_device_last_seen", {}, "Last subscription refresh")}>
             {lastConnection(device) !== null ? fmtDate(device.last_connected_at) : "—"}
           </td>
           <td data-label={at("actions", {}, "Actions")}>

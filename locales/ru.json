@@ -2651,7 +2651,7 @@
   "admin_user_device_client": "Приложение подключения",
   "admin_user_device_client_unknown": "Не указано",
   "admin_user_open_devices_usage": "Открыть устройства, {usage}",
-  "admin_user_device_last_seen": "Последнее подключение",
+  "admin_user_device_last_seen": "Последнее обновление подписки",
   "admin_user_devices_empty": "Нет зарегистрированных устройств",
   "admin_user_devices_load_failed": "Не удалось загрузить устройства. Обновите список.",
   "admin_user_device_remove_failed": "Не удалось удалить устройство. Обновите список и попробуйте ещё раз.",

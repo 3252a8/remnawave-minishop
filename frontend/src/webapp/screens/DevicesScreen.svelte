@@ -244,10 +244,10 @@
             </UserExtensionPoint>
             <UserExtensionPoint target="user.devices.card.details" context={deviceContext}>
               <div class="device-meta">
-                {#if device.last_connected_at_text || device.created_at_text}
+                {#if device.last_connected_at_text}
                   <div>
                     <span>{t("wa_devices_last_connected_at")}</span>
-                    <strong>{device.last_connected_at_text || device.created_at_text}</strong>
+                    <strong>{device.last_connected_at_text}</strong>
                   </div>
                 {/if}
                 {#if device.hwid_short}

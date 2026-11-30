@@ -54,7 +54,9 @@ for (const width of [1440, 390]) {
     const knownFirst = ["Phone 2", "Phone 10", "Tablet", "Router"];
     const knownReversed = ["Phone 10", "Phone 2", "Tablet", "Router"];
     await expect(names).toHaveText(original);
-    await expect(panel.locator('td[data-label="Последнее подключение"]').nth(1)).toHaveText("—");
+    await expect(panel.locator('td[data-label="Последнее обновление подписки"]').nth(1)).toHaveText(
+      "—"
+    );
 
     const mobileSort = panel.getByRole("combobox", { name: "Сортировка" });
     const selectOption = async (label: string) => {
@@ -69,9 +71,9 @@ for (const width of [1440, 390]) {
       ],
       ["Платформа", knownFirst, knownReversed],
       ["Приложение подключения", knownFirst, knownReversed],
-      ["Последнее подключение", knownReversed, knownFirst],
+      ["Последнее обновление подписки", knownReversed, knownFirst],
     ] as const) {
-      const date = label === "Последнее подключение";
+      const date = label === "Последнее обновление подписки";
       const firstOrder = date ? descending : ascending;
       const nextOrder = date ? ascending : descending;
       if (width === 390) {
@@ -93,7 +95,7 @@ for (const width of [1440, 390]) {
     if (width === 390) await selectOption("Без сортировки");
     else
       await panel
-        .getByRole("button", { name: "Последнее подключение", exact: true })
+        .getByRole("button", { name: "Последнее обновление подписки", exact: true })
         .press("Enter");
     await expect(names).toHaveText(original);
   });
