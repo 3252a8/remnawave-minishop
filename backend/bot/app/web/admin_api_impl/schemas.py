@@ -278,6 +278,7 @@ class ProviderCurrencySupportOut(HttpResponseModel):
     label: str
     telegram_label: str
     icon: str | None = None
+    icon_url: str | None = None
     enabled: bool
     configured: bool
     admin_only: bool
@@ -309,6 +310,7 @@ class ProviderCurrencySupportOut(HttpResponseModel):
             label=presentation.webapp_label or spec.label,
             telegram_label=presentation.telegram_label,
             icon=presentation.webapp_icon,
+            icon_url=presentation.webapp_icon_url,
             enabled=spec.is_effectively_enabled(settings),
             configured=spec.is_service_configured(app),
             admin_only=spec.is_admin_only_enabled(settings),

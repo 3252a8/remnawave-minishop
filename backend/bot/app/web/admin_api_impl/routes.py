@@ -222,6 +222,7 @@ from .users_traffic_reset import admin_user_traffic_reset_route
 def setup_admin_routes(app: web.Application) -> None:
     from bot.app.web.home_banners import setup_banner_routes
 
+    from .payment_icons import setup_payment_icon_routes
     from .plugin_packages import setup_plugin_packages
     from .theme_library import setup_theme_jobs, setup_theme_library
 
@@ -229,6 +230,7 @@ def setup_admin_routes(app: web.Application) -> None:
     setup_theme_jobs(app)
     setup_theme_library(app.router)
     setup_plugin_packages(app.router)
+    setup_payment_icon_routes(app.router)
     router = app.router
     router.add_get("/api/admin/core-updates", admin_core_updates_route)
     router.add_post("/api/admin/core-updates/check", admin_core_check_route)

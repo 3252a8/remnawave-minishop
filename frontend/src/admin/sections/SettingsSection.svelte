@@ -643,6 +643,12 @@
 
   function iconLabel(field: AdminSettingField | null): string {
     const iconName = iconValue(field);
+    if (iconName === "provider-logo") return at("payment_icon_provider");
+    if (
+      iconName.startsWith("/webapp-uploaded-logo/payments/") ||
+      iconName.startsWith("data:image/png;")
+    )
+      return at("payment_icon_custom");
     if (!iconName) return at("settings_icon_empty", {}, "Default icon");
     if (field && iconIsDefault(field)) {
       return at("settings_icon_default_value", { icon: iconName }, `Default: ${iconName}`);

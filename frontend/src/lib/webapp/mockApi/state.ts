@@ -27,6 +27,10 @@ const DEMO_PERSISTED_SETTING_KEYS = new Set([
   "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
 ]);
 
+function persistedKey(key: string) {
+  return DEMO_PERSISTED_SETTING_KEYS.has(key) || /^PAYMENT_.+_WEBAPP_ICON$/.test(key);
+}
+
 function loadDemoSettingsChanges(): [string, DemoSettingsChange][] {
   try {
     if (typeof window === "undefined") return [];
@@ -35,7 +39,7 @@ function loadDemoSettingsChanges(): [string, DemoSettingsChange][] {
     return Array.isArray(entries)
       ? entries.filter(
           (entry): entry is [string, DemoSettingsChange] =>
-            Array.isArray(entry) && DEMO_PERSISTED_SETTING_KEYS.has(String(entry[0]))
+            Array.isArray(entry) && persistedKey(String(entry[0]))
         )
       : [];
   } catch (_error) {
@@ -50,9 +54,7 @@ export function storeDemoSettingsChanges(): void {
     if (typeof window === "undefined") return;
     window.sessionStorage.setItem(
       DEMO_SETTINGS_STORAGE_KEY,
-      JSON.stringify(
-        [...demoSettingsChanges.entries()].filter(([key]) => DEMO_PERSISTED_SETTING_KEYS.has(key))
-      )
+      JSON.stringify([...demoSettingsChanges.entries()].filter(([key]) => persistedKey(key)))
     );
   } catch (_error) {
     // The demo remains usable when storage is unavailable (for example, in a strict iframe).

@@ -587,3 +587,4 @@ class PaymentProviderPresentation:
     telegram_label: str
     telegram_emoji: str
     telegram_customized: bool
+    webapp_icon_url: str | None = None

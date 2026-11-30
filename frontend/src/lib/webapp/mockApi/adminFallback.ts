@@ -22,6 +22,7 @@ export function adminFallbackResponse(
   context: MockApiContext,
   fixtures: AdminDemoFixtures
 ): unknown {
+  if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;
   const themeResponse = themePackageResponse(path, options);

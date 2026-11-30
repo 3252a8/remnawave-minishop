@@ -207,6 +207,7 @@ PAYMENT_METHOD_SCHEMA: dict[str, Any] = {
         "id": STRING_SCHEMA,
         "name": STRING_SCHEMA,
         "icon": STRING_SCHEMA,
+        "icon_url": STRING_SCHEMA,
         "min_amount": NUMBER_SCHEMA,
         "minimum_amount": NUMBER_SCHEMA,
         "minimum_amount_text": STRING_SCHEMA,

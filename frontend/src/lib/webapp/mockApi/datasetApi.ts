@@ -1,5 +1,6 @@
 import { mockAudienceHistory } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
+import { demoPaymentIconUpload } from "./paymentIconUpload";
 import { homeBannersResponse } from "./homeBanners";
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
@@ -67,6 +68,7 @@ export function demoApiResponse(
     normalizeLangCode = (value: unknown) => String(value || "ru"),
   } = context;
   const method = String(options.method || "GET").toUpperCase();
+  if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;
   const params = queryParams(path);

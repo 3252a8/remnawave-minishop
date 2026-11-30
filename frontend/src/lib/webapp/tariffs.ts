@@ -118,6 +118,7 @@ export type TariffCatalogEntry = Pick<
 export type PaymentMethodGroup = "fiat" | "crypto" | "stars" | "mixed";
 
 export type PaymentMethod = WebappRecord & {
+  icon_url?: string;
   balance_supported?: boolean;
   disabled?: boolean;
   disabled_reason?: string;

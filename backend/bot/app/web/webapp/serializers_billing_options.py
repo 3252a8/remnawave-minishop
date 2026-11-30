@@ -351,6 +351,8 @@ def _serialize_payment_methods(
                 and spec.price_source != "stars"
                 and not spec.price_managed_externally,
             }
+            if presentation.webapp_icon_url:
+                payload["icon_url"] = presentation.webapp_icon_url
             if spec.price_managed_externally:
                 payload["price_managed_externally"] = True
             minimum = spec.payment_minimum(settings, payment_currency)

@@ -260,6 +260,7 @@ def test_provider_currency_support_model_matches_legacy_provider_payload():
         "label": "Platega card",
         "telegram_label": "Platega TG",
         "icon": "CreditCard",
+        "icon_url": None,
         "enabled": True,
         "configured": True,
         "admin_only": False,

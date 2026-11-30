@@ -1,3 +1,4 @@
+import { paymentSettingImage } from "../paymentIconImage";
 import SETTINGS_MANIFEST_SECTIONS from "../settingsManifest.generated.json";
 import { DEV_MOCK } from "../previewMock.js";
 import { DATASET, type CloneFn, type DemoRecord, type DemoSettingsField } from "./dataset";
@@ -116,6 +117,20 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
 }
 
 function applyDemoSettingToMock(key: string, value: unknown): void {
+  const provider = /^PAYMENT_(.+)_WEBAPP_ICON$/.exec(key)?.[1]?.toLowerCase();
+  if (provider) {
+    const item = DEV_MOCK.data.payment_methods.find((method) => method.id === provider);
+    if (item) {
+      const mark = provider.startsWith("yookassa")
+        ? "/provider-logos/yookassa.png"
+        : provider === "stripe"
+          ? "/provider-logos/stripe.png"
+          : "";
+      item.icon_url = paymentSettingImage(value, mark);
+      if (!item.icon_url && typeof value === "string" && value && value !== "provider-logo")
+        item.icon = value;
+    }
+  }
   if (key === "TRIAL_CAPTCHA_ENABLED")
     DEV_MOCK.data.settings.trial_captcha_enabled = Boolean(value);
   if (key === "USER_BALANCE_ENABLED") {

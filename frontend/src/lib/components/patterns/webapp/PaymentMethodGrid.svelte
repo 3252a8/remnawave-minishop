@@ -1,14 +1,10 @@
 <script lang="ts">
-  import type { Component } from "svelte";
-  import * as Icons from "$components/ui/icons.js";
+  import PaymentMethodIcon from "./PaymentMethodIcon.svelte";
+  import { LockKeyhole as LockIcon } from "$components/ui/icons.js";
   import { Tooltip } from "$components/ui/primitives.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import { paymentMethodMinimum, TELEGRAM_STARS_MINI_APP_REQUIRED } from "$lib/webapp/tariffs.js";
   import type { PaymentMethod, StringAction, Translate } from "$lib/webapp/types.js";
-
-  type IconComponent = Component<{ size?: number | string }>;
-  const iconRegistry: Record<string, unknown> = Icons;
-  const LockIcon = Icons.LockKeyhole as unknown as IconComponent;
 
   let {
     methods = [],
@@ -32,12 +28,6 @@
     return typeof method?.name === "string" && method.name
       ? method.name
       : t("wa_method_other_title");
-  }
-
-  function methodIcon(method: PaymentMethod): IconComponent | null {
-    const iconName = String(method?.icon || "").trim();
-    const icon = iconName ? iconRegistry[iconName] : null;
-    return typeof icon === "function" ? (icon as IconComponent) : null;
   }
 
   function disabledTitle(method: PaymentMethod) {
@@ -68,7 +58,6 @@
   class="method-grid"
 >
   {#each methods as method (methodId(method))}
-    {@const Icon = methodIcon(method)}
     {@const id = methodId(method)}
     {@const disabledMessage = disabledTitle(method)}
     {#if !disabled && method.disabled && disabledMessage}
@@ -81,9 +70,7 @@
           onclick={(event) => event.preventDefault()}
         >
           <span class="method-card-main">
-            {#if Icon}
-              <Icon size={19} />
-            {/if}
+            <PaymentMethodIcon {method} size={19} />
             <strong>{methodTitle(method)}</strong>
             {#if requiresTelegramMiniApp(method)}
               <LockIcon size={16} />
@@ -106,9 +93,7 @@
         onclick={() => !disabled && !method.disabled && onSelect(id)}
       >
         <span class="method-card-main">
-          {#if Icon}
-            <Icon size={19} />
-          {/if}
+          <PaymentMethodIcon {method} size={19} />
           <strong>{methodTitle(method)}</strong>
         </span>
       </button>

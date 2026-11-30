@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { paymentSettingImage } from "$lib/webapp/paymentIconImage";
   import { onMount } from "svelte";
   import { ColorInput, FileInput, Input, Textarea } from "$components/ui/index.js";
   import {
@@ -621,13 +622,14 @@
           />
         {:else if field.type === "icon"}
           {@const selectedIconName = iconValue(field)}
+          {@const image = paymentSettingImage(selectedIconName, field.provider_logo_url)}
           {@const SelectedIcon = iconComponent(selectedIconName)}
           <AdminButton
             class="admin-icon-picker-trigger"
             variant="ghost"
             onclick={() => openIconPicker(field)}
           >
-            {#if SelectedIcon}
+            {#if image}<img src={image} alt="" width="16" height="16" />{:else if SelectedIcon}
               <SelectedIcon size={16} />
             {/if}
             <span>{iconLabel(field)}</span>

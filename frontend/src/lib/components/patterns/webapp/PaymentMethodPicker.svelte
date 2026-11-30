@@ -1,15 +1,12 @@
 <script lang="ts">
-  import type { Component } from "svelte";
+  import PaymentMethodIcon from "./PaymentMethodIcon.svelte";
   import { Check, ChevronsUpDown, LockKeyhole } from "$components/ui/icons.js";
-  import * as Icons from "$components/ui/icons.js";
+
   import { Select, Tooltip } from "$components/ui/primitives.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import { paymentMethodMinimum, TELEGRAM_STARS_MINI_APP_REQUIRED } from "$lib/webapp/tariffs.js";
   import type { PaymentMethod, StringAction, Translate } from "$lib/webapp/types.js";
   import PaymentMethodGrid from "./PaymentMethodGrid.svelte";
-
-  type IconComponent = Component<{ size?: number | string; class?: string }>;
-  const iconRegistry: Record<string, unknown> = Icons;
 
   let {
     methods = [],
@@ -32,18 +29,11 @@
   const selected = $derived(
     methods.find((method) => String(method.id || "") === String(selectedMethod || ""))
   );
-  const SelectedIcon = $derived(methodIcon(selected));
 
   function methodTitle(method: PaymentMethod | undefined): string {
     return typeof method?.name === "string" && method.name
       ? method.name
       : t("wa_method_other_title");
-  }
-
-  function methodIcon(method: PaymentMethod | undefined): IconComponent | null {
-    const iconName = String(method?.icon || "").trim();
-    const icon = iconName ? iconRegistry[iconName] : null;
-    return typeof icon === "function" ? (icon as IconComponent) : null;
   }
 
   function disabledTitle(method: PaymentMethod): string {
@@ -111,9 +101,11 @@
         class="payment-method-select-trigger"
         aria-label={t("wa_payment_method", {}, "Payment method")}
       >
-        {#if SelectedIcon}
-          <SelectedIcon size={16} class="payment-method-select-provider-icon" />
-        {/if}
+        <PaymentMethodIcon
+          method={selected}
+          size={16}
+          class="payment-method-select-provider-icon"
+        />
         <span>{methodTitle(selected)}</span>
         <ChevronsUpDown size={16} />
       </Select.Trigger>
@@ -128,7 +120,6 @@
           <Select.Viewport class="payment-method-select-viewport">
             {#each methods as method (String(method.id || ""))}
               {@const disabledMessage = disabledTitle(method)}
-              {@const MethodIcon = methodIcon(method)}
               {#if disabledMessage}
                 <Tooltip.Root
                   open={openDisabledTooltipMethod === methodId(method)}
@@ -155,9 +146,11 @@
                           aria-hidden="true"
                           class="payment-method-select-item"
                         >
-                          {#if MethodIcon}
-                            <MethodIcon size={16} class="payment-method-select-provider-icon" />
-                          {/if}
+                          <PaymentMethodIcon
+                            {method}
+                            size={16}
+                            class="payment-method-select-provider-icon"
+                          />
                           <span>{methodTitle(method)}</span>
                           <LockKeyhole size={14} />
                         </Select.Item>
@@ -177,9 +170,11 @@
                   disabled={Boolean(method.disabled)}
                   class="payment-method-select-item"
                 >
-                  {#if MethodIcon}
-                    <MethodIcon size={16} class="payment-method-select-provider-icon" />
-                  {/if}
+                  <PaymentMethodIcon
+                    {method}
+                    size={16}
+                    class="payment-method-select-provider-icon"
+                  />
                   <span>{methodTitle(method)}</span>
                   {#if method.disabled}
                     <LockKeyhole size={14} />

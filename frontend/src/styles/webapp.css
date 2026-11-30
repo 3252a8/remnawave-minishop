@@ -1768,6 +1768,11 @@ a {
   color: var(--accent);
 }
 
+/* bits-ui marks only the chosen option with `data-selected`; the tick belongs to it alone. */
+.payment-method-select-item:not([data-selected]) .payment-method-select-check {
+  visibility: hidden;
+}
+
 .option-list {
   display: grid;
   gap: 8px;
