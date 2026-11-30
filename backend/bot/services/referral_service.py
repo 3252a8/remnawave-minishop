@@ -200,7 +200,32 @@ class ReferralService:
                     ("inviter", inviter_user_id, inviter_bonus_days),
                     ("referee", referee_user_id, referee_bonus_days),
                 )
+                tariff = (
+                    payment_terms.tariff
+                    if payment_terms
+                    else (
+                        self.settings.tariffs_config.get(tariff_key)
+                        if tariff_key and self.settings.tariffs_config
+                        else None
+                    )
+                )
                 for role, beneficiary, days in participants:
+                    if beneficiary is None or (role == "inviter" and inviter_user_model is None):
+                        continue
+                    reward = purchase_reward(
+                        tariff, duration_days, purchased_subscription_months, role, days
+                    )
+                    if reward is not None:
+                        await grant_reward(
+                            session,
+                            self.settings,
+                            user_id=int(beneficiary),
+                            source=f"referral_{role}",
+                            event_key=event_key,
+                            reward=reward,
+                            tariff_key=tariff_key,
+                        )
+                        continue
                     if (
                         beneficiary is not None
                         and days
@@ -437,11 +462,15 @@ class ReferralService:
             )
             purchased_count = purchased_count_result.scalar() or 0
 
+            from db.dal.reward_dal import received_totals
+
             received = await self._received_bonus(session, user_id)
+            totals = await received_totals(session, user_id, "referral_inviter")
             return {
                 "invited_count": invited_count,
                 "purchased_count": purchased_count,
-                "received_bonus_days": received.days if received else None,
+                "received_bonus_days": received.days + totals["days"] if received else None,
+                "received_reward_totals": totals,
                 "received_bonus_since": received.since if received else None,
             }
         except Exception as e:

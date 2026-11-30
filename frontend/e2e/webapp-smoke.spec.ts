@@ -768,7 +768,7 @@ async function exerciseDialogTabs(
   setPhase: (value: string) => void,
   phasePrefix: string
 ): Promise<void> {
-  const tabs = card.locator(".admin-tabs-trigger");
+  const tabs = card.getByRole("tablist").first().getByRole("tab");
   await expect(tabs).toHaveCount(expectedCount);
   for (let index = 0; index < expectedCount; index += 1) {
     setPhase(`${phasePrefix}:tab:${index + 1}`);

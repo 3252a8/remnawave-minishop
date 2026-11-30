@@ -91,3 +91,24 @@ def test_no_rewards_return_no_summaries() -> None:
         )
         == []
     )
+
+
+def test_traffic_conditions_distinguish_roles_and_lifespan() -> None:
+    from bot.services.referral_traffic import purchase_reward
+    from bot.services.reward_service import GIB
+
+    catalog_item = tariff(
+        "premium",
+        referral_traffic_inviter={"1": {"regular_gb": 1.5, "permanent": True}},
+        referral_traffic_referee={"1": {"premium_gb": 2}},
+    )
+    inviter = purchase_reward(catalog_item, 30, 1, "inviter", 3)
+    friend = purchase_reward(catalog_item, 30, 1, "referee", 1)
+    assert (
+        inviter and inviter.days == 3 and inviter.regular_bytes == 1.5 * GIB and inviter.permanent
+    )
+    assert friend and friend.days == 1 and friend.premium_bytes == 2 * GIB and not friend.permanent
+    assert purchase_reward(catalog_item, 90, 3, "inviter", 7) is None
+    groups = summaries(catalog_item, tariff("standard"))
+    assert len(groups) == 2
+    assert groups[0]["details"][0]["traffic"]["referee"]["premium_gb"] == 2

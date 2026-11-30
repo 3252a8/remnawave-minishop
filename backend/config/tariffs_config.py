@@ -4,7 +4,7 @@ import logging
 import math
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Any, Literal, NamedTuple
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from config.referral_traffic_terms import ReferralTrafficTerms
 from config.subscription_periods import (
     PeriodUnit,
     days_to_legacy_months,
@@ -45,6 +46,9 @@ from config.tariff_config_utils import (
 )
 from config.tariff_period_migration import normalize_tariff_catalog
 from config.tariff_tribute import (
+    PositiveStrictInt,
+    TributePeriodSubscription,
+    TributeProductConfig,
     _normalize_tribute_map_keys,
     canonical_tribute_product_unit,
     validate_tribute_link,
@@ -59,7 +63,6 @@ BillingModel = Literal["period", "traffic"]
 TrafficLimitStrategy = Literal["NO_RESET", "DAY", "WEEK", "MONTH", "MONTH_ROLLING"]
 TributeProductKind = Literal["traffic", "premium_traffic"]
 TRIBUTE_PRODUCT_KINDS: tuple[TributeProductKind, ...] = ("traffic", "premium_traffic")
-PositiveStrictInt = Annotated[int, Field(strict=True, gt=0)]
 
 
 class TrafficPackage(BaseModel):
@@ -215,25 +218,6 @@ class HwidDevicePackageSet(RootModel[dict[str, list[HwidDevicePackage]]]):
 
     def has_any(self) -> bool:
         return any(bool(packages) for packages in self.root.values())
-
-
-class TributeProductConfig(BaseModel):
-    product_id: PositiveStrictInt
-    link: str
-
-    @field_validator("link")
-    @classmethod
-    def validate_link(cls, value: str) -> str:
-        return validate_tribute_link(value)
-
-
-class TributePeriodSubscription(NamedTuple):
-    """One local period resolved to the Tribute subscription that sells it."""
-
-    months: int
-    link: str
-    subscription_id: int
-    period_id: int
 
 
 class TributeTariffConfig(BaseModel):
@@ -433,6 +417,8 @@ class Tariff(BaseModel):
     prices_stars: dict[str, float] = Field(default_factory=dict)
     referral_bonus_days_inviter: dict[str, int] = Field(default_factory=dict)
     referral_bonus_days_referee: dict[str, int] = Field(default_factory=dict)
+    referral_traffic_inviter: dict[str, ReferralTrafficTerms] = Field(default_factory=dict)
+    referral_traffic_referee: dict[str, ReferralTrafficTerms] = Field(default_factory=dict)
     enabled_periods: list[int] = Field(default_factory=list)
     period_unit: PeriodUnit = "month"
     addon_period_factors: dict[str, float] = Field(default_factory=dict)

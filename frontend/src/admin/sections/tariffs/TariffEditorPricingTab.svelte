@@ -156,8 +156,6 @@
             <span>{at("tariff_period_days", {}, "Period, days")}</span>
             <span>{currencyPriceColumnLabel}</span>
             <span>{at("tariff_col_price_stars_full", {}, "⭐ Stars")}</span>
-            <span>{at("tariff_col_ref_inviter", {}, "Inviter bonus")}</span>
-            <span>{at("tariff_col_ref_referee", {}, "Friend bonus")}</span>
             <span></span>
           </div>
           <Sortable

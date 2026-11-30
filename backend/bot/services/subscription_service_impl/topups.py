@@ -49,8 +49,24 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         tariff = (
             (gift_tariff(sub) or self._resolve_tariff(sub.tariff_key)) if sub.tariff_key else None
         )
-        if premium_gb > 0 and (tariff is None or not tariff.premium_squad_uuids):
-            return None
+        trial = subscription_is_trial(sub)
+        if premium_gb > 0:
+            available = (
+                self._trial_premium_squad_uuids()
+                if trial
+                else (tariff.premium_squad_uuids if tariff else ())
+            )
+            if not available:
+                return None
+
+        def grant_squads(limited: bool):
+            if trial:
+                return (
+                    self._trial_panel_squad_uuids()
+                    if limited
+                    else self._trial_all_panel_squad_uuids()
+                )
+            return self._panel_squads_for_tariff(tariff, include_premium=not limited)
 
         now = datetime.now(UTC)
         previous_end_date = sub.end_date
@@ -92,8 +108,11 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         hwid_effective_limit = self._effective_hwid_limit(hwid_base_limit, hwid_extra)
         if regular_bytes > 0:
             baseline = int(sub.tier_baseline_bytes or (tariff.monthly_bytes if tariff else 0) or 0)
-            regular_bonus = int(getattr(sub, "regular_bonus_bytes", 0) or 0)
-            regular_unlimited = bool(getattr(sub, "regular_unlimited_override", False))
+            if trial and sub.tier_baseline_bytes is None:
+                baseline = int(self.settings.trial_traffic_limit_bytes or 0)
+            regular_unlimited = bool(getattr(sub, "regular_unlimited_override", False)) or (
+                trial and baseline == 0
+            )
             traffic_used = int(getattr(sub, "traffic_used_bytes", 0) or 0)
             hwid_limits = await self._resolve_hwid_device_limits(session, sub, tariff)
             hwid_base_limit = hwid_limits.base
@@ -141,12 +160,21 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 premium_topup_used,
                 premium_bonus,
             )
-            premium_is_limited = self._premium_access_should_be_limited(
-                tariff,
-                premium_limit_bytes=premium_limit,
-                premium_used_bytes=premium_used,
-                premium_unlimited_override=bool(getattr(sub, "premium_unlimited_override", False)),
-            )
+            if trial:
+                premium_is_limited = bool(
+                    premium_baseline
+                    and premium_used >= premium_limit
+                    and not getattr(sub, "premium_unlimited_override", False)
+                )
+            else:
+                premium_is_limited = self._premium_access_should_be_limited(
+                    tariff,
+                    premium_limit_bytes=premium_limit,
+                    premium_used_bytes=premium_used,
+                    premium_unlimited_override=bool(
+                        getattr(sub, "premium_unlimited_override", False)
+                    ),
+                )
         update_data: dict[str, Any] = {
             "end_date": new_end_date,
             "last_notification_sent": None if days > 0 else sub.last_notification_sent,
@@ -177,10 +205,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         updated_sub = await subscription_dal.update_subscription(
             session, sub.subscription_id, update_data
         )
-        managed_squads = self._panel_squads_for_tariff(
-            tariff,
-            include_premium=not premium_is_limited,
-        )
+        managed_squads = grant_squads(premium_is_limited)
         panel_payload = self._build_panel_update_payload(
             panel_user_uuid=db_user.panel_user_uuid,
             expire_at=new_end_date,
@@ -236,10 +261,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
             await subscription_dal.update_subscription(
                 session, sub.subscription_id, previous_values
             )
-            rollback_squads = self._panel_squads_for_tariff(
-                tariff,
-                include_premium=not previous_values["premium_is_limited"],
-            )
+            rollback_squads = grant_squads(previous_values["premium_is_limited"])
             rollback_panel_payload = self._build_panel_update_payload(
                 panel_user_uuid=db_user.panel_user_uuid,
                 expire_at=previous_end_date,

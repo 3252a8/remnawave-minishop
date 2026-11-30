@@ -16,6 +16,7 @@ from bot.services.behavior_events import BotStartedSource, emit_bot_started
 from bot.services.gift_links import GIFT_TOKEN_PATTERN
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
 from bot.services.referral_welcome_trial import referral_welcome_bonus_joins_trial
 from bot.services.registration_invite_gate import (
     evaluate_registration_invite,
@@ -376,7 +377,9 @@ async def start_command_handler(
 
                 # Auto-grant referral welcome bonus to newly registered referred users.
                 referral_welcome_days = max(0, int(settings.referral_settings.welcome_bonus_days))
-                if (referred_by_user_id or partner_code) and referral_welcome_days > 0:
+                if (referred_by_user_id or partner_code) and (
+                    referral_welcome_days > 0 or welcome_premium_gb(settings)
+                ):
                     try:
                         locked_user = await user_dal.lock_user_by_id(session, user_id)
                         eligible_source = bool(
@@ -408,6 +411,17 @@ async def start_command_handler(
                             referral_bonus_end_date = None
                             bonus_waits_for_trial = True
                             await session.rollback()
+                        elif locked_user and welcome_premium_gb(settings):
+                            await grant_welcome_traffic(session, settings, locked_user)
+                            await session.commit()
+                            referral_bonus_end_date = None
+                            bonus_waits_for_trial = True
+                            await message.answer(
+                                _(
+                                    "referral_welcome_traffic_reserved",
+                                    gb=f"{welcome_premium_gb(settings):g}",
+                                )
+                            )
                         else:
                             db_user = locked_user
                             welcome_tariff_key = referral_welcome_bonus_tariff_key_for_settings(
@@ -453,6 +467,14 @@ async def start_command_handler(
                                 ),
                                 parse_mode="HTML",
                             )
+                        elif bonus_waits_for_trial and welcome_premium_gb(settings):
+                            if referral_welcome_bonus_joins_trial(settings):
+                                await message.answer(
+                                    _(
+                                        "referral_welcome_traffic_trial",
+                                        gb=f"{welcome_premium_gb(settings):g}",
+                                    )
+                                )
                         elif bonus_waits_for_trial:
                             await message.answer(
                                 _(

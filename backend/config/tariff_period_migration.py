@@ -45,6 +45,8 @@ def normalize_tariff_periods(value: dict[str, Any], *, legacy: bool) -> dict[str
         "prices_stars",
         "referral_bonus_days_inviter",
         "referral_bonus_days_referee",
+        "referral_traffic_inviter",
+        "referral_traffic_referee",
     ):
         if field in tariff:
             tariff[field] = _period_map(tariff[field], legacy=legacy)

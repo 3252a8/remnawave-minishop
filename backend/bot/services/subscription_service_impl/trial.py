@@ -233,7 +233,14 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             confirmed_panel_user,
         )
 
-        if welcome_bonus_days:
+        from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
+        from bot.services.referral_welcome_trial import eligible_trial_welcome
+
+        if welcome_premium_gb(self.settings) and await eligible_trial_welcome(
+            session, self.settings, db_user
+        ):
+            await grant_welcome_traffic(session, self.settings, db_user)
+        elif welcome_bonus_days:
             db_user.referral_welcome_bonus_claimed_at = start_date
 
         from db.dal.ad_dal import mark_trial_activated

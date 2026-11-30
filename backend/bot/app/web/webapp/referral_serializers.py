@@ -30,6 +30,7 @@ def _serialize_tariff_period_referral_bonus_details(tariff: Any, lang: str) -> l
                 "title": _format_days_title(tariff.period_duration_days(int(months)), lang),
                 "inviter_days": int(inviter_days or 0),
                 "friend_days": int(friend_days or 0),
+                **({"traffic": traffic} if traffic else {}),
             }
         )
     return details
@@ -67,6 +68,8 @@ def _serialize_tariff_referral_bonus_details(settings: Settings, lang: str) -> l
                         tariff.period_duration_days(int(period)),
                         tariff.referral_inviter_bonus_days(int(period)),
                         tariff.referral_referee_bonus_days(int(period)),
+                        repr(tariff.referral_traffic_inviter.get(str(period))),
+                        repr(tariff.referral_traffic_referee.get(str(period))),
                     )
                     for period in tariff.enabled_periods
                 )

@@ -50,6 +50,12 @@ def _settings(tmpdir: str) -> Settings:
 
 class PromoTrafficGrantTests(unittest.IsolatedAsyncioTestCase):
     async def test_composite_grant_uses_persistent_topup_balances(self):
+        await self.check_composite(trial=False)
+
+    async def test_trial_premium_grant_uses_the_trials_own_squads(self):
+        await self.check_composite(trial=True)
+
+    async def check_composite(self, *, trial):
         with tempfile.TemporaryDirectory() as tmpdir:
             panel_service = AsyncMock(spec=PanelApiService)
             panel_service.get_user_by_uuid = AsyncMock(return_value={"tag": None})
@@ -59,7 +65,10 @@ class PromoTrafficGrantTests(unittest.IsolatedAsyncioTestCase):
                     "uuid": panel_uuid,
                 }
             )
-            service = SubscriptionService(_settings(tmpdir), panel_service)
+            settings = _settings(tmpdir)
+            settings.TRIAL_SQUAD_UUIDS = "trial-regular"
+            settings.TRIAL_PREMIUM_SQUAD_UUIDS = "trial-premium"
+            service = SubscriptionService(settings, panel_service)
             service._resolve_hwid_device_limits = AsyncMock(
                 return_value=SimpleNamespace(base=3, extra=0, effective=3)
             )
@@ -88,7 +97,8 @@ class PromoTrafficGrantTests(unittest.IsolatedAsyncioTestCase):
                 user_id=42,
                 panel_user_uuid="panel-uuid",
                 end_date=old_end,
-                tariff_key="standard",
+                tariff_key=None if trial else "standard",
+                provider="trial" if trial else "test",
                 tier_baseline_bytes=100 * GIB,
                 topup_balance_bytes=5 * GIB,
                 traffic_limit_bytes=105 * GIB,
@@ -147,10 +157,18 @@ class PromoTrafficGrantTests(unittest.IsolatedAsyncioTestCase):
                 )
 
             self.assertIsNotNone(result)
-            self.assertEqual(
-                panel_service.update_user_details_on_panel.await_args.args[1]["tag"], "STANDARD"
-            )
-            self.assertEqual(user.managed_panel_tariff_tag, "STANDARD")
+            if trial:
+                self.assertEqual(
+                    service.build_effective_panel_squad_fields.await_args.kwargs[
+                        "managed_internal_squads"
+                    ],
+                    ["trial-regular", "trial-premium"],
+                )
+            else:
+                self.assertEqual(
+                    panel_service.update_user_details_on_panel.await_args.args[1]["tag"], "STANDARD"
+                )
+                self.assertEqual(user.managed_panel_tariff_tag, "STANDARD")
             self.assertEqual(sub.topup_balance_bytes, 55 * GIB)
             self.assertEqual(sub.premium_topup_used_bytes, 5 * GIB)
             self.assertEqual(sub.premium_topup_balance_bytes, 15 * GIB)

@@ -14,6 +14,7 @@ from bot.app.web.context import (
 from bot.infra import events
 from bot.infra.event_payloads import ReferralBonusGrantedPayload
 from bot.services.partner_program_service import PartnerProgramService
+from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
 from bot.services.referral_welcome_trial import referral_welcome_bonus_joins_trial
 from bot.services.registration_invite_gate import (
     RegistrationInviteRequiredError,
@@ -171,10 +172,14 @@ async def _grant_referral_welcome_bonus_if_eligible(
         return None
 
     referral_welcome_days = max(0, int(settings.referral_settings.welcome_bonus_days))
-    if referral_welcome_days <= 0:
+    if not welcome_premium_gb(settings) and referral_welcome_days <= 0:
         return None
     if referral_welcome_bonus_joins_trial(settings):
         # The bonus is added to the trial when the user activates it.
+        return None
+
+    if welcome_premium_gb(settings):
+        await grant_welcome_traffic(session, settings, user)
         return None
 
     subscription_service: SubscriptionService = get_subscription_service(request)
@@ -224,12 +229,13 @@ async def _grant_deferred_referral_welcome_bonus_after_telegram_link(
                 await session.rollback()
                 return None
 
+            previously_claimed = user.referral_welcome_bonus_claimed_at
             end_date = await _grant_referral_welcome_bonus_if_eligible(
                 request,
                 session,
                 user,
             )
-            if not end_date:
+            if not end_date and user.referral_welcome_bonus_claimed_at == previously_claimed:
                 await session.rollback()
                 return None
 
@@ -275,12 +281,13 @@ async def referral_welcome_bonus_claim_route(request: web.Request) -> web.Respon
                 await session.rollback()
                 return _json_error(400, "referral_welcome_telegram_required", reason)
 
+            previously_claimed = db_user.referral_welcome_bonus_claimed_at
             end_date = await _grant_referral_welcome_bonus_if_eligible(
                 request,
                 session,
                 db_user,
             )
-            if not end_date:
+            if not end_date and db_user.referral_welcome_bonus_claimed_at == previously_claimed:
                 await session.rollback()
                 return _json_error(
                     400,

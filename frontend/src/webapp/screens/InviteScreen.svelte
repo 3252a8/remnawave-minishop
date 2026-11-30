@@ -73,6 +73,8 @@
   const usesTariffBonusSummaries = $derived(tariffBonusSummaries.length > 0);
   const referralLinks = $derived(visibleReferralLinks(referral));
   const stats = $derived(referralStats(referral));
+  const totals = $derived(referral?.received_reward_totals);
+  const welcomePremium = $derived(Number(referral?.welcome_premium_gb || 0));
   const periodBonusListCollapsible = $derived(referralBonusListMode !== "plain");
   // Mirrors the traffic reset disclosure in HomeScreen.svelte: the theme picks
   // the default state, the reader can still expand and collapse it by hand.
@@ -80,6 +82,8 @@
   const PERIOD_BONUS_LIST_TRANSITION = { duration: 220 };
   let periodBonusListOpen = $state(false);
   let qrLink = $state<ReferralLinkEntry | null>(null);
+    });
+  }
   function scrollToLinkedSubsection(content: HTMLElement) {
     const getSubsection = () => inviteSubsectionFromPath(window.location.pathname, routePrefix);
     return trackLinkedSubsection(
@@ -122,6 +126,8 @@
       {t}
     />
   </UserExtensionPoint>
+    {/each}
+  {/snippet}
   {#snippet periodBonusRows(nested = false)}
     {#each periodBonusDetails as bonus, index (bonus.id || `${bonus.tariff_key || "legacy"}:${bonus.months || index}`)}
       <div class={nested ? "referral-bonus-row referral-bonus-row-nested" : "referral-bonus-row"}>
@@ -207,6 +213,9 @@
                 <dt>{t("wa_referral_stats_paid")}</dt>
                 <dd>{stats.paid}</dd>
               </div>
+                <div class="referral-stat">
+                </div>
+              {/if}
               {#if stats.received}
                 <div class="referral-stat">
                   <dt>
@@ -246,9 +255,14 @@
                 />
               {/if}
             </div>
-            {#if referralBonusDetails.length || referralWelcomeBonusDays > 0}
+            {#if referralBonusDetails.length || referralWelcomeBonusDays > 0 || welcomePremium > 0}
               <div class="referral-bonus-list">
-                {#if referralWelcomeBonusDays > 0}
+                {#if welcomePremium > 0}
+                  <div class="referral-bonus-row">
+                    <strong>{t("wa_referral_bonus_registration_title")}</strong>
+                    <small>{t("wa_reward_premium_traffic", { gb: welcomePremium })}</small>
+                  </div>
+                {:else if referralWelcomeBonusDays > 0}
                   <div class="referral-bonus-row">
                     <strong>{t("wa_referral_bonus_registration_title")}</strong>
                     <small

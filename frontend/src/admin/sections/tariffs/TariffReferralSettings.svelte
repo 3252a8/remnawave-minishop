@@ -80,6 +80,19 @@
   const referralEnabled = $derived(
     boolValue("REFERRAL_PROGRAM_ENABLED", settingsDirty, settingsFieldMap)
   );
+  const welcomeAmounts = $derived([
+    {
+      key: "REFERRAL_WELCOME_PREMIUM_GB",
+      label: at("settings_field_referral_welcome_premium_gb_label"),
+      step: 0.001,
+      max: 1_000_000,
+    },
+    {
+      key: "REFERRAL_WELCOME_BONUS_DAYS",
+      label: at("settings_field_referral_welcome_bonus_days_label"),
+      step: 1,
+    },
+  ]);
   const referralRules = $derived([
     {
       key: "REFERRAL_ONE_BONUS_PER_REFEREE",
@@ -449,45 +462,45 @@
           {/if}
         </header>
         <div class="admin-settings-field-group-body">
-          <div
-            class="admin-setting admin-trial-setting-row"
-            class:is-dirty={isSettingDirty("REFERRAL_WELCOME_BONUS_DAYS", settingsDirty)}
-            class:is-search-highlighted={highlightedSettingKey === "REFERRAL_WELCOME_BONUS_DAYS"}
-            data-settings-anchor={settingsFieldAnchorKey("REFERRAL_WELCOME_BONUS_DAYS")}
-            tabindex="-1"
-          >
-            <div class="admin-setting-meta">
-              <strong>
-                {at("tariffs_referral_welcome_bonus_days", {}, "Welcome bonus, days")}
-                {#if isSettingDirty("REFERRAL_WELCOME_BONUS_DAYS", settingsDirty)}
-                  <AdminBadge variant="warning"
-                    >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
-                  >
+          {#each welcomeAmounts as field (field.key)}
+            <div
+              class="admin-setting admin-trial-setting-row"
+              class:is-dirty={isSettingDirty(field.key, settingsDirty)}
+              class:is-search-highlighted={highlightedSettingKey === field.key}
+              data-settings-anchor={settingsFieldAnchorKey(field.key)}
+              tabindex="-1"
+            >
+              <div class="admin-setting-meta">
+                <strong>
+                  {field.label}
+                  {#if isSettingDirty(field.key, settingsDirty)}
+                    <AdminBadge variant="warning"
+                      >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
+                    >
+                  {/if}
+                </strong>
+                <code>{field.key}</code>
+              </div>
+              <div class="admin-setting-control">
+                <Input
+                  class="input"
+                  type="number"
+                  aria-label={field.label}
+                  min="0"
+                  max={field.max}
+                  step={field.step}
+                  value={inputValueForKey(field.key)}
+                  oninput={settingInputHandler(field.key)}
+                />
+                {#if isSettingDirty(field.key, settingsDirty)}
+                  <AdminButton size="sm" variant="ghost" onclick={() => resetSetting(field.key)}>
+                    <X size={12} />
+                    {at("reset", {}, "Reset")}
+                  </AdminButton>
                 {/if}
-              </strong>
-              <code>REFERRAL_WELCOME_BONUS_DAYS</code>
+              </div>
             </div>
-            <div class="admin-setting-control">
-              <Input
-                class="input"
-                type="number"
-                min="0"
-                step="1"
-                value={inputValueForKey("REFERRAL_WELCOME_BONUS_DAYS")}
-                oninput={settingInputHandler("REFERRAL_WELCOME_BONUS_DAYS")}
-              />
-              {#if isSettingDirty("REFERRAL_WELCOME_BONUS_DAYS", settingsDirty)}
-                <AdminButton
-                  size="sm"
-                  variant="ghost"
-                  onclick={() => resetSetting("REFERRAL_WELCOME_BONUS_DAYS")}
-                >
-                  <X size={12} />
-                  {at("reset", {}, "Reset")}
-                </AdminButton>
-              {/if}
-            </div>
-          </div>
+          {/each}
 
           <div
             class="admin-setting admin-trial-setting-row"

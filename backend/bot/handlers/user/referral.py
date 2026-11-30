@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from html import escape
 from typing import Any
 
 from aiogram import Bot, F, Router, types

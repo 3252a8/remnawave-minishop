@@ -502,6 +502,21 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             if isinstance(received_bonus_since, datetime)
             else None,
             "welcome_bonus_days": referral_welcome_days,
+            "welcome_premium_gb": welcome_premium_gb(settings)
+            if referral_program_enabled or partner_client_welcome_eligible
+            else 0,
+            "reward_choice": (
+                "balance" if getattr(db_user, "referral_reward_balance", False) else "days"
+            )
+            if referral_program_enabled and balance_choice_available(settings)
+            else None,
+            "reward_currency": settings.balance_settings.currency
+            if balance_choice_available(settings)
+            else None,
+            "referee_reward_currency": referee_reward_currency(settings)
+            if referral_program_enabled
+            else None,
+            "received_reward_totals": referral_stats.get("received_reward_totals"),
             "welcome_bonus_without_telegram_enabled": bool(
                 referral_settings.welcome_bonus_without_telegram_enabled
             ),

@@ -47,6 +47,7 @@ function demoRuntimeSettingValue(key: string): unknown {
       DEV_MOCK.config.referralProgramEnabled ??
       DEV_MOCK.data.settings?.referral_program_enabled ??
       true,
+    REFERRAL_WELCOME_PREMIUM_GB: DEV_MOCK.data.referral?.welcome_premium_gb ?? 0,
     REFERRAL_WELCOME_BONUS_DAYS:
       DEV_MOCK.config.referralWelcomeBonusDays ?? DEV_MOCK.data.referral?.welcome_bonus_days ?? 3,
     REFERRAL_WELCOME_BONUS_WITHOUT_TELEGRAM_ENABLED:
@@ -199,6 +200,9 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
     const enabled = Boolean(value);
     DEV_MOCK.config.referralProgramEnabled = enabled;
     DEV_MOCK.data.settings.referral_program_enabled = enabled;
+  }
+  if (key === "REFERRAL_WELCOME_PREMIUM_GB") {
+    DEV_MOCK.data.referral.welcome_premium_gb = Number(value || 0);
   }
   if (key === "REFERRAL_WELCOME_BONUS_DAYS") {
     DEV_MOCK.config.referralWelcomeBonusDays = Number(value || 0);

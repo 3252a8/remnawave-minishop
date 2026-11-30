@@ -728,6 +728,17 @@ WEBAPP_REFERRAL_SCHEMA: dict[str, Any] = {
         "purchased_count": INTEGER_SCHEMA,
         "received_bonus_days": NULLABLE_INTEGER_SCHEMA,
         "received_bonus_since": NULLABLE_STRING_SCHEMA,
+        "welcome_premium_gb": NUMBER_SCHEMA,
+        "received_reward_totals": {
+            "type": ["object", "null"],
+            "additionalProperties": False,
+            "properties": {
+                "days": INTEGER_SCHEMA,
+                "regular_bytes": INTEGER_SCHEMA,
+                "premium_bytes": INTEGER_SCHEMA,
+                "balance": {"type": "object", "additionalProperties": INTEGER_SCHEMA},
+            },
+        },
         "welcome_bonus_days": INTEGER_SCHEMA,
         "welcome_bonus_without_telegram_enabled": BOOLEAN_SCHEMA,
         "welcome_bonus_requires_telegram": BOOLEAN_SCHEMA,

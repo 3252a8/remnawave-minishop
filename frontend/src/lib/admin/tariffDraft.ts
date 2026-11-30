@@ -1,3 +1,4 @@
+import { readReferralTraffic, rewardRoles, writeReferralTraffic } from "./referralTrafficDraft";
 import {
   normalizeDayTariff,
   parseDurationDays,
@@ -363,6 +364,7 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     .filter((period) => Number.isFinite(period) && period > 0)
     .map((period) => ({
       duration_days: period,
+      ...readReferralTraffic(tariff, period),
       rub:
         (currency === "rub" ? rubPrices[String(period)] : undefined) ??
         defaultPrices?.[String(period)] ??
@@ -707,6 +709,10 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
     tariff.prices_stars = Object.fromEntries(
       rows.map((row) => [String(row.duration_days), row.stars || 0])
     );
+    for (const role of rewardRoles) {
+      const terms = writeReferralTraffic(draft.periodRows, role);
+      if (Object.keys(terms).length) tariff[`referral_traffic_${role}`] = terms;
+    }
     tariff.referral_bonus_days_inviter = Object.fromEntries(
       rows
         .filter((row) => row.referral_inviter !== null)

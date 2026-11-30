@@ -363,6 +363,8 @@ class SettingsStub(SimpleNamespace):
     @property
     def referral_settings(self) -> ReferralSettings:
         return ReferralSettings(
+            welcome_premium_gb=getattr(self, "REFERRAL_WELCOME_PREMIUM_GB", 0),
+            inviter_balance_enabled=getattr(self, "REFERRAL_INVITER_BALANCE_ENABLED", False),
             enabled=bool(getattr(self, "REFERRAL_PROGRAM_ENABLED", True)),
             bonus_days_inviter_1_month=getattr(self, "REFERRAL_BONUS_DAYS_1_MONTH", 7),
             bonus_days_inviter_3_months=getattr(self, "REFERRAL_BONUS_DAYS_3_MONTHS", 7),
