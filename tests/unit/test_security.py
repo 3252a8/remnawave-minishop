@@ -306,7 +306,9 @@ class RequestSecurityTests(unittest.IsolatedAsyncioTestCase):
         request.json.assert_not_awaited()
 
     async def test_account_email_routes_reject_when_email_auth_disabled(self):
-        settings = SimpleNamespace(email_auth_configured=False)
+        settings = SimpleNamespace(
+            email_auth_configured=False, CHECKOUT_VERIFIED_EMAIL_REQUIRED=False
+        )
         handlers = [
             account_routes.account_email_request_route,
             account_routes.account_email_verify_route,

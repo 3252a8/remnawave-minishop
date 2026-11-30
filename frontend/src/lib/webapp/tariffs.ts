@@ -5,6 +5,10 @@ import type { WebappRecord } from "./domainTypes.js";
 type TranslateFn = (key: string, params?: Record<string, string>, fallback?: string) => string;
 type TermUnitLabel = (value: number, unit: "day" | "month" | "year") => string;
 
+export function isSubscriptionPlan(plan: BillingPlan | null): boolean {
+  return String(plan?.sale_mode || "subscription").toLowerCase() === "subscription";
+}
+
 export type CheckoutAddonKind = "devices" | "traffic" | "premium_traffic";
 export type CheckoutAddonOption = {
   extra_units: number;

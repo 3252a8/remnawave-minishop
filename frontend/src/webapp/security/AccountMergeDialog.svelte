@@ -25,10 +25,19 @@
     open?: boolean;
     onclose: VoidAction;
     onmerged: (response: unknown) => Promise<void>;
+    beforeExternalReauth?: VoidAction;
     t: Translate;
   };
 
-  let { api, currentLang = "ru", open = false, onclose, onmerged, t }: Props = $props();
+  let {
+    api,
+    currentLang = "ru",
+    open = false,
+    onclose,
+    onmerged,
+    beforeExternalReauth,
+    t,
+  }: Props = $props();
   let code = $state("");
   let busy = $state(false);
   let loading = $state(false);
@@ -166,6 +175,7 @@
     if (busy || externalOAuthNeedsBrowser(provider)) return;
     if (provider !== "passkey") {
       busy = true;
+      beforeExternalReauth?.();
       window.location.assign(buildExternalOAuthStartUrl(provider, "merge", currentLang));
       return;
     }

@@ -50,6 +50,7 @@
     priceLabel as priceLabelFn,
     firstAvailableMethod,
     isTrialPaymentPlan,
+    isSubscriptionPlan,
     methodSelectable,
     methodManagesPrice,
     methodMinimumAmount,
@@ -66,6 +67,7 @@
     inline = false,
     gift = false,
     giftDelivery,
+    verifyCheckoutEmail,
     createPayment = () => {},
     hasMultipleTariffs = false,
     methods = [],
@@ -340,10 +342,6 @@
   });
   function hwidRenewalFor(plan: PlanView | null) {
     return plan?.hwid_renewal?.available ? plan.hwid_renewal : null;
-  }
-  function isSubscriptionPlan(plan: PlanView | null) {
-    const saleMode = String(plan?.sale_mode || "subscription").toLowerCase();
-    return saleMode === "subscription";
   }
   function hwidRenewalAvailableForMethod(plan: PlanView | null) {
     const renewal = hwidRenewalFor(plan);
@@ -811,6 +809,7 @@
 
 {#snippet checkoutPaymentControls()}
   <CheckoutPaymentControls
+    {verifyCheckoutEmail}
     {api}
     {paymentModalOpen}
     partnerAmount={checkoutAmount(selectedPlan)}

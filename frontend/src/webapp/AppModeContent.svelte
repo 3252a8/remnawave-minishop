@@ -26,6 +26,9 @@
   import ScreenLoading from "./screens/ScreenLoading.svelte";
   import MaintenanceScreen from "./screens/MaintenanceScreen.svelte";
   import AuthScreen from "./auth/AuthScreen.svelte";
+  import LinkEmailDialog from "./payment-dialogs/LinkEmailDialog.svelte";
+  import { rememberCheckoutMergeDestination } from "$lib/webapp/checkoutMergeDestination";
+  import AccountMergeDialog from "./security/AccountMergeDialog.svelte";
   import CheckoutEntryScreen from "./checkout/CheckoutEntryScreen.svelte";
   import PaymentCheckoutDialog from "./payment-dialogs/PaymentCheckoutDialog.svelte";
   import GiftFeature from "./gifts/GiftFeature.svelte";
@@ -522,6 +525,7 @@
       {brand}
       {brandTitle}
       deeplink={checkoutDeeplink}
+      emailRequired={Boolean(user.checkout_email_required)}
       flowStep="payment"
       paymentPlan={billingStore.selectedPlan}
       paymentStep={billingStore.paymentStep}
@@ -533,6 +537,13 @@
       <PaymentCheckoutDialog
         api={stores.api}
         inline
+        verifyCheckoutEmail={user.checkout_email_required
+          ? () =>
+              accountStore.openLinkEmailDialog(
+                String(user.email || ""),
+                t("wa_checkout_email_prompt")
+              )
+          : undefined}
         createPayment={billingStore.createPayment}
         resumePendingPayment={billingStore.resumePendingPayment}
         cancelPendingPayment={billingStore.cancelPendingPayment}
@@ -581,6 +592,31 @@
         {termUnitLabel}
       />
     </CheckoutEntryScreen>
+    <LinkEmailDialog
+      linkEmailOpen={accountStore.linkEmailOpen}
+      linkEmailBusy={accountStore.linkEmailBusy}
+      linkEmailPending={accountStore.linkEmailPending}
+      linkEmailReason={accountStore.linkEmailReason}
+      linkEmailStatus={accountStore.linkEmailStatus}
+      linkEmailIsError={accountStore.linkEmailIsError}
+      linkEmailResendCooldown={accountStore.linkEmailResendCooldown}
+      bind:linkEmailCode={accountStore.linkEmailCode}
+      bind:linkEmailValue={accountStore.linkEmailValue}
+      bind:linkEmailFieldError={accountStore.linkEmailFieldError}
+      closeLinkEmailDialog={accountStore.closeLinkEmailDialog}
+      requestLinkEmailCode={accountStore.requestLinkEmailCode}
+      verifyLinkEmailCode={accountStore.verifyLinkEmailCode}
+      {t}
+    />
+    <AccountMergeDialog
+      beforeExternalReauth={() => rememberCheckoutMergeDestination(checkoutDeeplink)}
+      api={stores.api}
+      {currentLang}
+      open={accountStore.telegramMergeOpen}
+      onclose={accountStore.closeTelegramMergeDialog}
+      onmerged={accountStore.completeTelegramMerge}
+      {t}
+    />
   {:else if screen === "admin" && isAdmin}
     {#if adminBundleApi}
       <div class="admin-mount" bind:this={adminMountTarget}></div>

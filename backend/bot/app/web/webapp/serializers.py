@@ -26,6 +26,7 @@ from bot.infra.promo_policies import (
     PromoCheckoutSuggestionContext,
     resolve_promo_checkout_suggestion,
 )
+from bot.services.checkout_email import checkout_email_enabled
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
 from bot.services.partner_program_service import PartnerProgramService
@@ -425,6 +426,11 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "username": db_user.username,
             "email": db_user.email,
             "email_verified": bool(db_user.email_verified_at),
+            "checkout_email_required": checkout_email_enabled(settings)
+            and not (
+                (db_user.email and db_user.email_verified_at)
+                or any(address.verified_at for address in email_addresses)
+            ),
             "notification_email": notification_email or None,
             "notification_preferences": UserNotificationPreferences.from_user(db_user).as_dict(),
             "email_addresses": serialized_email_addresses,

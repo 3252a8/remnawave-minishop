@@ -8,12 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.app.web.context import (
     get_optional_subscription_service,
 )
-from bot.infra.auto_renew import (
-    managed_recurring_service_for,
-    stop_provider_managed_recurrence,
-)
 from bot.infra.event_payloads import AccountTelegramLinkedPayload
-from bot.payment_providers.shared import service_manages_recurrence
+from bot.services.account_checkout_merge import merge_confirmed_accounts
+from bot.services.login_method_rewards import record_method
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.utils.text_sanitizer import sanitize_display_name, sanitize_username
 from config.settings import Settings
@@ -121,53 +118,13 @@ async def _merge_users_for_web(
     reason: str,
     send_user_email: bool,
 ) -> User:
-    """Merge two users while keeping at most one recurring billing agreement."""
-
-    subscription_service: SubscriptionService | None = get_optional_subscription_service(request)
-
-    async def cancel_source_recurring(
-        merge_session: AsyncSession,
-        user_id: int,
-        subscription: Any,
-        managed_providers: tuple[str, ...],
-    ) -> bool:
-        try:
-            for provider in managed_providers:
-                managed_service = managed_recurring_service_for(
-                    subscription_service,
-                    provider,
-                )
-                if not service_manages_recurrence(managed_service):
-                    return False
-                if not await stop_provider_managed_recurrence(
-                    subscription_service,
-                    merge_session,
-                    user_id=user_id,
-                    provider=provider,
-                ):
-                    return False
-            if subscription is not None:
-                await subscription_dal.set_auto_renew(
-                    merge_session,
-                    int(subscription.subscription_id),
-                    False,
-                    stop_reason="account_merged",
-                )
-            return True
-        except Exception:
-            logger.exception(
-                "Failed to cancel recurring billing before merging user %s",
-                user_id,
-            )
-            return False
-
-    return await user_dal.merge_users(
+    return await merge_confirmed_accounts(
+        get_optional_subscription_service(request),
         session,
         source_user_id=source_user_id,
         target_user_id=target_user_id,
         reason=reason,
         send_user_email=send_user_email,
-        cancel_source_recurring=cancel_source_recurring,
     )
 
 

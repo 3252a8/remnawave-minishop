@@ -10,14 +10,22 @@ const telegramStatus = initialParams.get("telegram_auth") || "";
 const scenario = initialParams.get("merge_demo") || "";
 let pending =
   externalStatus.includes("account_merge_") || telegramStatus.startsWith("account_merge_");
-const sourceProvider = externalStatus.split(":")[0] || "telegram";
+let sourceProvider = externalStatus.split(":")[0] || "telegram";
 let confirmed =
   externalStatus.endsWith(":account_merge_ready") || telegramStatus === "account_merge_ready";
+
+let onMerge: (() => void) | undefined;
+export function beginDemoEmailMerge(complete: () => void) {
+  pending = true;
+  confirmed = false;
+  sourceProvider = "email";
+  onMerge = complete;
+}
 
 export function accountMergeDemoResponse(path: string, options: RequestInit): unknown {
   if (!path.startsWith("/account/merge/")) return undefined;
   const method = String(options.method || "GET").toUpperCase();
-  const emailAvailable = scenario !== "provider-only";
+  const emailAvailable = scenario !== "provider-only" && !onMerge;
   if (path === "/account/merge/cancel" && method === "POST") {
     pending = false;
     confirmed = false;
@@ -44,8 +52,9 @@ export function accountMergeDemoResponse(path: string, options: RequestInit): un
     return {
       ok: true,
       provider: sourceProvider,
-      providers:
-        scenario === "future"
+      providers: onMerge
+        ? ["telegram", "passkey"]
+        : scenario === "future"
           ? ["future-provider"]
           : ["google", "discord", "yandex", "telegram", "passkey"],
       target_confirmed: confirmed,
@@ -63,6 +72,8 @@ export function accountMergeDemoResponse(path: string, options: RequestInit): un
       return { ok: false, error: "invalid_code" };
     pending = false;
     confirmed = false;
+    onMerge?.();
+    onMerge = undefined;
     return { ok: true, csrf_token: "local-preview-csrf" };
   }
   return { ok: false, error: "not_found" };

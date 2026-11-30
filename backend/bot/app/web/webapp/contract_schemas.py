@@ -552,6 +552,7 @@ WEBAPP_USER_SCHEMA: dict[str, Any] = {
         "username": NULLABLE_STRING_SCHEMA,
         "email": NULLABLE_STRING_SCHEMA,
         "email_verified": BOOLEAN_SCHEMA,
+        "checkout_email_required": BOOLEAN_SCHEMA,
         "notification_email": NULLABLE_STRING_SCHEMA,
         "notification_preferences": {
             "type": "object",

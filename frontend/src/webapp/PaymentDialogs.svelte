@@ -39,6 +39,7 @@
 
   let {
     api,
+    verifyCheckoutEmail,
     createPayment = () => {},
     deviceConfirmOpen = false,
     deviceDisconnectBusy = false,
@@ -51,6 +52,7 @@
     linkEmailOpen = false,
     linkEmailPending = "",
     linkEmailResendCooldown = 0,
+    linkEmailReason = "",
     linkEmailStatus = "",
     linkEmailValue = $bindable(""),
     hasMultipleTariffs = false,
@@ -117,6 +119,7 @@
     confirmSetPassword = () => {},
   }: {
     api: ApiClient["api"];
+    verifyCheckoutEmail?: () => void;
     createPayment?: BalancePaymentAction;
     deviceConfirmOpen?: boolean;
     deviceDisconnectBusy?: boolean;
@@ -129,6 +132,7 @@
     linkEmailOpen?: boolean;
     linkEmailPending?: string;
     linkEmailResendCooldown?: number;
+    linkEmailReason?: string;
     linkEmailStatus?: string;
     linkEmailValue?: string;
     hasMultipleTariffs?: boolean;
@@ -204,6 +208,7 @@
 
 <PaymentCheckoutDialog
   {api}
+  {verifyCheckoutEmail}
   {createPayment}
   {hasMultipleTariffs}
   {methods}
@@ -286,6 +291,7 @@
   {linkEmailOpen}
   {linkEmailPending}
   {linkEmailResendCooldown}
+  {linkEmailReason}
   {linkEmailStatus}
   bind:linkEmailValue
   {closeLinkEmailDialog}

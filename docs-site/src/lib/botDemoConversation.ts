@@ -1,3 +1,4 @@
+import { CheckoutEmailDemo, checkoutEmailKeys } from './botDemoCheckoutEmail';
 import { BotDemoSurvey } from './botDemoSurvey';
 import { AdminDemo, adminMessages, type AdminMessages } from './botDemoAdmin';
 import type { BotDemoData, DemoPlan, DemoTariff } from './botDemoData';
@@ -5,6 +6,7 @@ import { DEMO_TRIAL_CAPTCHA_ANSWER } from '../../../frontend/src/lib/webapp/prev
 import type { PaymentHistoryItem } from '../../../frontend/src/lib/webapp/paymentHistory';
 
 const messageKeys = [
+  ...checkoutEmailKeys,
   'autorenew_enable_button', 'autorenew_disable_button', 'autorenew_confirm_enable', 'autorenew_confirm_disable',
   'subscription_autorenew_updated', 'yes_button', 'no_button', 'telegram_confirmation_expired',
   'payment_methods_manage_button', 'payment_methods_title', 'payment_method_bind_button',
@@ -106,6 +108,8 @@ export function chatMessages(locale: Record<string, string>): Messages {
 
 export const scenarios = {
   new: { app: true, active: false, description: 'Новый пользователь. Пробный период открывается в Mini App.' },
+  'checkout-email': { app: false, active: true, description: 'При оплате бот запросит почту. Введите учебный код 123456.' },
+  'checkout-email-merge': { app: false, active: true, description: 'Почта принадлежит другому демонстрационному аккаунту. Учебный код 123456.' },
   active: { app: true, active: true, description: 'Действующая подписка и устройства из веб-демо.' },
   'without-app': { app: false, active: true, description: 'Действующая подписка. Личный кабинет открывает подписку в чате.' },
   'auto-renew': { app: false, active: true, description: 'Действующая подписка с автопродлением из веб-демо.' },
@@ -185,6 +189,13 @@ export class BotDemoConversation {
   private devices: (BotDemoData['current']['devices'][number] & { name?: string })[] = [];
   private inputAction?: (value: string) => void;
   private activeOrder?: Order;
+  private readonly checkoutEmail = new CheckoutEmailDemo({
+    phrases: () => this.locales[this.language],
+    append: (text, rows) => this.append(text, rows),
+    acceptText: (accept) => { this.inputAction = accept; },
+    notice: (message) => { this.notice = message; },
+    mainMenu: (message) => this.showMenu(message, 'main'),
+  });
   private readonly admin: AdminDemo;
   private survey?: BotDemoSurvey;
 
@@ -258,6 +269,7 @@ export class BotDemoConversation {
   }
 
   reset(scenario = this.scenario) {
+    this.checkoutEmail.reset();
     this.scenario = scenario;
     this.trialProofUntil = 0;
     this.autoRenewEnabled = this.autoRenewDemo.enabled;
@@ -624,9 +636,9 @@ export class BotDemoConversation {
       if (method.id === 'stars' || method.id === 'telegram_stars') {
         if (!order.stars || (renewDevices && !renewal?.stars)) continue;
         const stars = order.stars + (renewDevices ? renewal?.stars ?? 0 : 0);
-        rows.push({ label: method.label, activate: () => this.sendInvoice(message, order, stars, renewDevices) });
+        rows.push({ label: method.label, activate: () => this.checkoutEmail.pay(this.scenario, () => this.canPay(order), () => this.sendInvoice(message, order, stars, renewDevices)) });
       } else if (method.minCurrency !== order.currency || amount >= method.min) {
-        rows.push({ label: method.label, activate: () => this.sendPaymentLink(message, order, method, amount, renewDevices) });
+        rows.push({ label: method.label, activate: () => this.checkoutEmail.pay(this.scenario, () => this.canPay(order), () => this.sendPaymentLink(message, order, method, amount, renewDevices)) });
       }
     }
     rows.push(this.button('cancel_button', order.back));

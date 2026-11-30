@@ -5,6 +5,7 @@ from bot.handlers import inline_mode
 from bot.handlers.admin import admin_router_aggregate
 from bot.handlers.telegram_membership import build_telegram_membership_router
 from bot.handlers.user import user_router_aggregate
+from bot.handlers.user.checkout_email import build_checkout_email_router
 from bot.handlers.user.support_hint import build_support_hint_router
 from bot.middlewares.checkout_navigation import CheckoutNavigationMiddleware
 from bot.middlewares.confirmation import ConfirmationMiddleware
@@ -27,6 +28,7 @@ def build_root_router(
     root.include_router(build_telegram_membership_router())
 
     # Public routers
+    root.include_router(build_checkout_email_router())
     root.include_router(user_router_aggregate)
     root.include_router(inline_mode.router)
 

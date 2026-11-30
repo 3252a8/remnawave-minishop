@@ -36,6 +36,8 @@ const directPromo = data.promos.find((promo) => promo.enabled && promo.bonus > 0
           <span>Сценарий</span>
           <select data-scenario aria-describedby="bot-scenario-description">
             <option value="new">Новый пользователь</option>
+            <option value="checkout-email">Подтверждение почты перед оплатой</option>
+            <option value="checkout-email-merge">Оплата с объединением аккаунтов</option>
             <option value="active">Активная подписка</option>
             <option value="without-app">Без Mini App</option>
             <option value="auto-renew">Автопродление в чате</option>

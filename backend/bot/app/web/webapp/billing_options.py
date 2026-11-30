@@ -18,6 +18,7 @@ from bot.app.web.webapp.payloads import (
 )
 from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.behavior_events import emit_plans_viewed
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.subscription_days_quotes import attach_days_quotes
 from bot.services.subscription_service_impl.core import SubscriptionService
@@ -275,6 +276,10 @@ async def tariff_change_payment_route(request: web.Request) -> web.Response:
         db_user = await user_dal.get_user_by_id(session, user_id)
         if not db_user or db_user.is_banned:
             return _json_error(403, "access_denied", "Access denied")
+        if await checkout_email_missing(session, settings, db_user):
+            return _json_error(
+                403, "checkout_email_required", "Verify your account email to continue"
+            )
         sub = await subscription_dal.get_active_subscription_by_user_id(
             session, user_id, db_user.panel_user_uuid
         )

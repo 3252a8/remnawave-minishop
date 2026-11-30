@@ -289,6 +289,11 @@ export function createAppFactories({
     getCsrfToken: () => shellState.csrfToken,
     getEmojiCacheScope: () => (getIsAdmin() ? String(getUser()?.id || "") : ""),
     getTariffAccessCode: () => tariffAccessCode,
+    onCheckoutEmailRequired: () =>
+      accountStore.openLinkEmailDialog(
+        String(getUser()?.email || ""),
+        t("wa_checkout_email_prompt")
+      ),
     onUnauthorized: () => {
       clearToken();
       showLogin();

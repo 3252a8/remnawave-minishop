@@ -11,6 +11,7 @@
   import PaymentDialogs from "./PaymentDialogs.svelte";
   import SubscriptionReissueDialog from "./payment-dialogs/SubscriptionReissueDialog.svelte";
   import DeviceRenameDialog from "./payment-dialogs/DeviceRenameDialog.svelte";
+  import { rememberCheckoutMergeDestination } from "$lib/webapp/checkoutMergeDestination";
   import { formatPromoTariffPreview } from "$lib/webapp/promoTariffPreview";
   import AccountMergeDialog from "./security/AccountMergeDialog.svelte";
   import TributeCreatorCancelDialog from "./payment-dialogs/TributeCreatorCancelDialog.svelte";
@@ -150,6 +151,17 @@
 
 <QaPaymentDialog {api} {loadData} {t} />
 <AccountMergeDialog
+  beforeExternalReauth={() => {
+    if (!accountStore.checkoutEmailMerge) return;
+    const plan = billingStore.selectedPlan;
+    rememberCheckoutMergeDestination(
+      billingStore.paymentModalOpen &&
+        plan?.tariff_key &&
+        (!plan.sale_mode || plan.sale_mode === "subscription")
+        ? { plan: plan.tariff_key, months: Number(plan.months) || null }
+        : null
+    );
+  }}
   {api}
   currentLang={user.language_code || "ru"}
   open={accountStore.telegramMergeOpen}
@@ -173,6 +185,10 @@
   bind:setPasswordConfirm={accountStore.setPasswordConfirm}
   bind:setPasswordValue={accountStore.setPasswordValue}
   setPasswordEmail={user?.email || ""}
+  verifyCheckoutEmail={user.checkout_email_required
+    ? () =>
+        accountStore.openLinkEmailDialog(String(user.email || ""), t("wa_checkout_email_prompt"))
+    : undefined}
   createPayment={billingStore.createPayment}
   resumePendingPayment={billingStore.resumePendingPayment}
   cancelPendingPayment={billingStore.cancelPendingPayment}
@@ -182,9 +198,10 @@
   {disconnectDevice}
   linkEmailBusy={accountStore.linkEmailBusy}
   linkEmailIsError={accountStore.linkEmailIsError}
-  linkEmailOpen={emailAuthEnabled && accountStore.linkEmailOpen}
+  linkEmailOpen={accountStore.linkEmailOpen}
   linkEmailPending={accountStore.linkEmailPending}
   linkEmailResendCooldown={accountStore.linkEmailResendCooldown}
+  linkEmailReason={accountStore.linkEmailReason}
   linkEmailStatus={accountStore.linkEmailStatus}
   setPasswordBusy={accountStore.setPasswordBusy}
   setPasswordIsError={accountStore.setPasswordIsError}

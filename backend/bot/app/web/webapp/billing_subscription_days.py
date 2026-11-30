@@ -14,6 +14,7 @@ from bot.app.web.context import (
     get_settings,
     get_subscription_service,
 )
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.subscription_days_purchase import purchase_with_days
 from bot.services.subscription_days_quotes import AddonSelection, SubscriptionDaysError
 from db.dal import user_dal
@@ -74,6 +75,10 @@ async def create_subscription_days_payment(
         user = await user_dal.get_user_by_id(session, user_id)
         if user is None or user.is_banned:
             return _json_error(403, "access_denied", "Access denied")
+        if await checkout_email_missing(session, get_settings(request), user):
+            return _json_error(
+                403, "checkout_email_required", "Verify your account email to continue"
+            )
         description = _localized_payment_description(
             i18n=get_i18n(request),
             lang=user.language_code or get_settings(request).DEFAULT_LANGUAGE,

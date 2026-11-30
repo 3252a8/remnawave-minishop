@@ -1,3 +1,7 @@
+import {
+  rememberCheckoutMergeDestination,
+  restoreCheckoutMergeDestination,
+} from "./checkoutMergeDestination";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildExternalOAuthStartUrl, buildTelegramOAuthStartUrl } from "./authHelpers";
 import {
@@ -27,6 +31,49 @@ function installBrowser(path = "/install?platform=ios&app=client-v2") {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe("checkout email merge through an external identity provider", () => {
+  it("reopens the same private checkout and add-ons once on a verified merge callback", () => {
+    const { browser } = installBrowser("/home");
+    const accessCode = "a".repeat(32);
+    rememberCheckoutMergeDestination({
+      accessCode,
+      plan: "standard",
+      months: 3,
+      addons: { deviceTotal: 4, regularLimitGb: 80, premiumLimitGb: 0 },
+    });
+    expect(restoreCheckoutMergeDestination("")).toBe(false);
+    browser.location = new URL(
+      "https://shop.test/settings/security?external_auth=google:account_merge_ready"
+    );
+    expect(restoreCheckoutMergeDestination("")).toBe(true);
+    expect(browser.location.pathname).toBe("/checkout/" + accessCode);
+    expect(Object.fromEntries(browser.location.searchParams)).toEqual({
+      plan: "standard",
+      months: "3",
+      devices: "4",
+      traffic: "80",
+      premium: "0",
+      external_auth: "google:account_merge_ready",
+    });
+    expect(restoreCheckoutMergeDestination("")).toBe(false);
+  });
+  it("returns an extension customer to the saved order and rejects an expired return", () => {
+    vi.useFakeTimers();
+    const { browser } = installBrowser("/extensions/vpn/quota?order=45");
+    rememberCheckoutMergeDestination();
+    browser.location = new URL(
+      "https://shop.test/settings/security?telegram_auth=account_merge_ready"
+    );
+    expect(restoreCheckoutMergeDestination("")).toBe(true);
+    expect(browser.location.pathname + browser.location.search).toBe(
+      "/extensions/vpn/quota?order=45&telegram_auth=account_merge_ready"
+    );
+    rememberCheckoutMergeDestination();
+    vi.advanceTimersByTime(6 * 60_000);
+    expect(restoreCheckoutMergeDestination("")).toBe(false);
+  });
 });
 
 describe("install destination through authentication", () => {

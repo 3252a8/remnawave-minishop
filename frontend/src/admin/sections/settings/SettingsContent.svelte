@@ -563,6 +563,15 @@
           <div class="admin-setting-switch">
             <Switch.Root
               aria-label={fieldLabelText(field)}
+              disabled={field.key === "CHECKOUT_VERIFIED_EMAIL_REQUIRED" &&
+                !valueFor(field) &&
+                ![
+                  "SMTP_HOST",
+                  "SMTP_PORT",
+                  "SMTP_USERNAME",
+                  "SMTP_PASSWORD",
+                  "SMTP_FROM_EMAIL",
+                ].every(configuredValue)}
               checked={Boolean(valueFor(field))}
               onCheckedChange={(checked) => setBoolField(field, checked)}
               class="admin-switch-root"

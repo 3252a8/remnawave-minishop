@@ -58,9 +58,13 @@ export type AccountState = {
   linkEmailBusy: boolean;
   linkTelegramBusy: boolean;
   telegramMergeOpen: boolean;
+  checkoutEmailMerge: boolean;
   linkEmailValue: string;
   linkEmailPending: string;
   linkEmailCode: string;
+  linkEmailForCheckout: boolean;
+  /** Why the dialog opened (checkout); shown as its description, not as a status. */
+  linkEmailReason: string;
   linkEmailStatus: string;
   linkEmailIsError: boolean;
   linkEmailFieldError: string;
@@ -77,7 +81,7 @@ export type AccountState = {
   languageBusy: boolean;
 };
 export type AccountStore = AccountState & {
-  openLinkEmailDialog(email: string): void;
+  openLinkEmailDialog(email: string, reason?: string): void;
   closeLinkEmailDialog(): void;
   openSetPasswordDialog(): void;
   closeSetPasswordDialog(): void;
@@ -87,7 +91,7 @@ export type AccountStore = AccountState & {
   confirmSetPassword(): Promise<void>;
   linkTelegramAccount(getTelegramMiniAppInitData?: () => string): Promise<void>;
   linkTelegramFromSettings(): Promise<void>;
-  openTelegramMergeDialog(): void;
+  openTelegramMergeDialog(forCheckout?: boolean): void;
   closeTelegramMergeDialog(): void;
   completeTelegramMerge(response: unknown): Promise<void>;
   continueTelegramLinkPendingAction(): Promise<boolean>;
@@ -150,9 +154,12 @@ export function createAccountStore({
     linkEmailBusy: false,
     linkTelegramBusy: false,
     telegramMergeOpen: false,
+    checkoutEmailMerge: false,
     linkEmailValue: "",
     linkEmailPending: "",
     linkEmailCode: "",
+    linkEmailForCheckout: false,
+    linkEmailReason: "",
     linkEmailStatus: "",
     linkEmailIsError: false,
     linkEmailFieldError: "",
@@ -253,13 +260,15 @@ export function createAccountStore({
     }, 1000);
   }
 
-  function openLinkEmailDialog(email: string) {
+  function openLinkEmailDialog(email: string, reason = "") {
     updateState((s) => ({
       ...s,
       linkEmailOpen: true,
       linkEmailBusy: false,
       linkEmailCode: "",
       linkEmailPending: "",
+      linkEmailForCheckout: Boolean(reason),
+      linkEmailReason: reason,
       linkEmailStatus: "",
       linkEmailIsError: false,
       linkEmailFieldError: "",
@@ -273,6 +282,8 @@ export function createAccountStore({
     updateState((s) => ({
       ...s,
       linkEmailOpen: false,
+      linkEmailForCheckout: false,
+      linkEmailReason: "",
       linkEmailBusy: false,
       linkEmailCode: "",
       linkEmailPending: "",
@@ -494,13 +505,14 @@ export function createAccountStore({
       });
       if (!response?.ok) throw response;
       setSessionFromAuthResponse(unwrap(response), setToken);
-      await loadData();
+      await loadData({ fresh: true, preserveView: true });
       closeLinkEmailDialog();
       showToast(t("wa_settings_linked"));
     } catch (error: unknown) {
       if (stringField(asRecord(error).error) === "account_merge_required") {
+        const forCheckout = state.linkEmailForCheckout;
         closeLinkEmailDialog();
-        openTelegramMergeDialog();
+        openTelegramMergeDialog(forCheckout);
       } else {
         setLinkEmailStatus(accountLinkError(error, t("wa_auth_invalid_code")), true);
       }
@@ -574,12 +586,12 @@ export function createAccountStore({
     }
   }
 
-  function openTelegramMergeDialog() {
-    updateState((s) => ({ ...s, telegramMergeOpen: true }));
+  function openTelegramMergeDialog(forCheckout = false) {
+    updateState((s) => ({ ...s, telegramMergeOpen: true, checkoutEmailMerge: forCheckout }));
   }
 
   function closeTelegramMergeDialog() {
-    updateState((s) => ({ ...s, telegramMergeOpen: false }));
+    updateState((s) => ({ ...s, telegramMergeOpen: false, checkoutEmailMerge: false }));
     clearTelegramLinkPendingAction();
   }
 

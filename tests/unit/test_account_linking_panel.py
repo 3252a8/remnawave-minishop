@@ -402,6 +402,7 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
     async def test_telegram_link_rejects_identity_owned_by_another_account(self):
         current_user = SimpleNamespace(
             user_id=-100,
+            is_banned=False,
             email="linked@example.com",
             email_verified_at=None,
             panel_user_uuid="panel-source",

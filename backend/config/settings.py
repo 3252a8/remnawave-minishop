@@ -293,6 +293,7 @@ class Settings(
         default=None,
         description="Comma-separated list of payment methods to show (e.g., severpay,wata,freekassa,yookassa,platega,stars,cryptopay,heleket,paykilla,lava,pally,cloudpayments,stripe,tribute)",  # noqa: E501
     )
+    CHECKOUT_VERIFIED_EMAIL_REQUIRED: bool = False
     PAYMENT_METHODS_DISPLAY_MODE: Literal["dropdown", "buttons"] = Field(
         default="dropdown",
         description="Display payment methods as a compact dropdown or separate buttons.",

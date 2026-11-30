@@ -16,6 +16,7 @@ from bot.app.web.webapp.cache_helpers import webapp_cached_user_payload
 from bot.app.web.webapp_auth import create_webapp_session_token
 from bot.infra import events
 from bot.infra.event_payloads import AccountEmailLinkedPayload
+from bot.services.checkout_email import checkout_email_enabled
 from bot.services.email_auth_service import EmailAuthService
 from bot.services.login_method_rewards import record_method
 from config.settings import Settings
@@ -91,7 +92,7 @@ def _merge_conflict_message(
 async def account_email_request_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     settings: Settings = get_settings(request)
-    if not _email_auth_enabled(settings):
+    if not (_email_auth_enabled(settings) or checkout_email_enabled(settings)):
         return _email_auth_not_configured_response()
 
     email_payload = await _parse_model_payload(request, WebAppEmailPayload)
@@ -124,7 +125,7 @@ async def account_email_request_route(request: web.Request) -> web.Response:
 async def account_email_verify_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     settings: Settings = get_settings(request)
-    if not _email_auth_enabled(settings):
+    if not (_email_auth_enabled(settings) or checkout_email_enabled(settings)):
         return _email_auth_not_configured_response()
 
     rate_limit_response = await _enforce_webapp_rate_limit(

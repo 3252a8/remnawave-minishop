@@ -41,6 +41,7 @@
     stripTopupQueryFromUrl,
   } from "./lib/webapp/deeplinks";
   import { createDocsDemoRouter } from "./lib/webapp/docsDemoRoutes.js";
+  import { restoreCheckoutMergeDestination } from "./lib/webapp/checkoutMergeDestination";
   import { readThemePreviewDraft, syncThemeGoogleFonts } from "./lib/webapp/themeStyle";
   import { computeAppShellView, type AppShellView } from "./lib/webapp/appShellView.js";
   import type { AppActionRuntime } from "./lib/webapp/appActionRuntime.js";
@@ -130,6 +131,7 @@
   const previewBoardComponent = stableMockRuntime?.PreviewBoard || null;
   const isDocsDemo = stableMockRuntime?.docsDemo === true;
   const routePrefix = isDocsDemo ? "/demo/runtime" : "";
+  restoreCheckoutMergeDestination(routePrefix);
   const query = new URLSearchParams(window.location.search);
   const miniAppStartPath = miniAppLaunchPath(
     window.location.search,
@@ -539,7 +541,7 @@
         changeConfirmOpen ||
         topupModalOpen ||
         deviceTopupModalOpen ||
-        (emailAuthEnabled && linkEmailOpen) ||
+        linkEmailOpen ||
         (emailAuthEnabled && setPasswordOpen)
     );
   });
@@ -549,7 +551,7 @@
       closeLinkEmailDialog: () => accountStore.closeLinkEmailDialog(),
       closeSetPasswordDialog: () => accountStore.closeSetPasswordDialog(),
       emailAuthEnabled,
-      linkEmailOpen,
+      linkEmailOpen: linkEmailOpen && !accountStore.linkEmailForCheckout,
       setPasswordOpen,
     });
   });

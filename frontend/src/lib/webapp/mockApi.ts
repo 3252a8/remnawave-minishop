@@ -5,6 +5,7 @@ import { demoApiResponse } from "./mockApi/datasetApi";
 import { partnerProgramDemoResponse } from "./mockApi/partnerProgramResponse";
 import { webappFallbackResponse } from "./mockApi/webappFallback";
 import { giftsDemoResponse } from "./mockApi/giftsDemo";
+import { checkoutEmailDemo } from "./mockApi/checkoutEmail";
 import { advertisingDemoResponse } from "./mockApi/advertisingDemo";
 import { telegramMenuDemoResponse } from "./mockApi/telegramMenuDemo";
 import { accountMergeDemoResponse } from "./mockApi/accountMerge";
@@ -27,6 +28,8 @@ export async function mockApi(
   } = context;
   await new Promise((resolve) => window.setTimeout(resolve, 120));
   const cleanPath = String(path || "").split("?")[0];
+  const emailGate = checkoutEmailDemo(cleanPath, options);
+  if (emailGate !== undefined) return emailGate;
   const supportImage =
     /^\/api\/(?:support\/images|admin\/message-images)\/demo-ticket-(mobile|desktop)$/.exec(
       cleanPath

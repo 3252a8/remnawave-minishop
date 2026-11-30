@@ -32,6 +32,7 @@ from bot.payment_providers.shared.entitlement_context import (
 )
 from bot.services.balance_recurring import BALANCE_RECURRING_ADDON_BASES
 from bot.services.checkout_addons import checkout_addon_grants
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.partner_common import PartnerError
 from bot.services.subscription_gifts import gift_payment_method_available, is_gift_sale
@@ -390,6 +391,10 @@ async def create_payment_route(request: web.Request) -> web.Response:
         db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
         if not db_user or db_user.is_banned:
             return _json_error(403, "access_denied", "Access denied")
+        if await checkout_email_missing(session, settings, db_user):
+            return _json_error(
+                403, "checkout_email_required", "Verify your account email to continue"
+            )
         if not payment_payload.gift and getattr(db_user, "suspended_subscription_id", None):
             return _json_error(409, "subscription_suspended", "Subscription suspended")
         lang = db_user.language_code or settings.DEFAULT_LANGUAGE

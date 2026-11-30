@@ -209,7 +209,11 @@ class EmailAuthService:
         advertising_visit_id: str | None = None,
     ) -> EmailCodeRequestResult:
         normalized_email = normalize_email(email)
-        if not self.settings.email_auth_configured:
+        from bot.services.checkout_email import checkout_email_enabled
+
+        if not self.settings.email_auth_configured and not (
+            purpose == "link_email" and checkout_email_enabled(self.settings)
+        ):
             return EmailCodeRequestResult(ok=False, error="email_auth_not_configured")
         if not is_valid_email(normalized_email):
             return EmailCodeRequestResult(ok=False, error="invalid_email")

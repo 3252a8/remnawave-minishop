@@ -27,6 +27,7 @@ export type PaymentCheckoutDialogProps = {
   inline?: boolean;
   gift?: boolean;
   giftDelivery?: Snippet;
+  verifyCheckoutEmail?: () => void;
   createPayment?: BalancePaymentAction;
   hasMultipleTariffs?: boolean;
   methods?: PaymentMethodView[];

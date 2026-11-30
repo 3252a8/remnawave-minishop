@@ -31,6 +31,11 @@ class CheckoutNavigationMiddleware(BaseMiddleware):
         event: TelegramObject,
         data: dict[str, Any],
     ) -> Any:
+        if isinstance(event, CallbackQuery):
+            from bot.handlers.user.checkout_email import prompt_if_required
+
+            if await prompt_if_required(event, data):
+                return None
         state = data.get("state")
         if (
             isinstance(event, CallbackQuery)

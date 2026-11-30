@@ -77,6 +77,7 @@ type ApiClientOptions = {
   getEmojiCacheScope?: () => string;
   getTariffAccessCode?: () => string;
   onUnauthorized?: () => void;
+  onCheckoutEmailRequired?: () => void;
   onMaintenance?: () => void;
   mockApi?: MockApi | null;
   getMockContext?: () => MockContext;
@@ -84,14 +85,8 @@ type ApiClientOptions = {
 };
 
 const DEFAULT_API_REQUEST_TIMEOUT_MS = 15000;
-const WEBAPP_API_BASE = "/api";
-
-export function buildApiUrl(path: string): string {
-  const value = String(path || "").trim();
-  if (!value) return WEBAPP_API_BASE;
-  if (value.startsWith("/api")) return value;
-  return `${WEBAPP_API_BASE}/${value.replace(/^\/+/, "")}`;
-}
+import { buildApiUrl } from "./apiUrl";
+export { buildApiUrl } from "./apiUrl";
 
 export type ApiClient = {
   api<Path extends ApiPathInput, Options extends RequestInit | undefined = undefined>(
@@ -856,6 +851,7 @@ export function createApiClient({
   getEmojiCacheScope = () => "",
   getTariffAccessCode = () => "",
   onUnauthorized = () => {},
+  onCheckoutEmailRequired = () => {},
   onMaintenance = () => {},
   mockApi = null,
   getMockContext = () => ({}),
@@ -885,7 +881,7 @@ export function createApiClient({
     return headers;
   }
 
-  async function requestJson(
+  async function sendJson(
     path: string,
     options: RequestInit = {}
   ): Promise<Record<string, unknown>> {
@@ -904,6 +900,12 @@ export function createApiClient({
       onUnauthorized,
       onMaintenance
     );
+  }
+
+  async function requestJson(path: string, options: RequestInit = {}) {
+    const payload = await sendJson(path, options);
+    if (payload.error === "checkout_email_required") onCheckoutEmailRequired();
+    return payload;
   }
 
   async function api<

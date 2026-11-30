@@ -23,6 +23,7 @@ from bot.plugins.extensions.commerce import (
     product_provider,
 )
 from bot.plugins.extensions.jobs import JSON_OBJECT, utc
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from db.dal import payment_dal, user_dal
 from db.extension_models import ExtensionOrder
@@ -204,6 +205,10 @@ async def extension_checkout_route(request: web.Request) -> web.Response:
                     raise ExtensionError("extension_quote_expired")
                 settings = get_settings(request)
                 quote = snapshot.quote
+                if quote.amount_minor and await checkout_email_missing(
+                    context.session, settings, user
+                ):
+                    raise ExtensionError("checkout_email_required", 403)
                 mode = f"extension|{order.id}"
                 price = float(
                     minor_to_decimal_string(

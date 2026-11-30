@@ -551,6 +551,23 @@ async def update_overrides(
             continue
         valid_deletes.append(key)
 
+    email_settings = {
+        "CHECKOUT_VERIFIED_EMAIL_REQUIRED",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USERNAME",
+        "SMTP_PASSWORD",
+        "SMTP_FROM_EMAIL",
+    }
+    if email_settings.intersection((*coerced_updates, *valid_deletes)):
+        candidate = settings.model_copy(
+            update={
+                **{key: getattr(Settings(), key) for key in valid_deletes if key in email_settings},
+                **{key: value for key, value in coerced_updates.items() if key in email_settings},
+            }
+        )
+        if candidate.CHECKOUT_VERIFIED_EMAIL_REQUIRED and not candidate.smtp_delivery_configured:
+            errors["CHECKOUT_VERIFIED_EMAIL_REQUIRED"] = "smtp_required"
     errors.update(_provider_api_origin_errors(coerced_updates))
     if errors:
         return {"ok": False, "errors": errors}

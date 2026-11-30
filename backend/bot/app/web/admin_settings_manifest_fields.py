@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bot.app.web.admin_settings_channel_fields import CHANNEL_SETTINGS_FIELDS
+from bot.app.web.admin_settings_checkout_fields import CHECKOUT_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_email_fields import EMAIL_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_login_fields import LOGIN_METHOD_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_types import TRAFFIC_STRATEGY_CHOICES, SettingField
@@ -593,18 +594,7 @@ SETTINGS_MANIFEST: list[SettingField] = [
         min=0,
         subsection="Telegram Stars",
     ),
-    SettingField(
-        "PAYMENT_METHODS_DISPLAY_MODE",
-        "string",
-        "payments",
-        "Payment methods display",
-        "Choose a compact dropdown or separate payment method buttons in checkout dialogs.",
-        optional=False,
-        choices=(("dropdown", "Dropdown"), ("buttons", "Separate buttons")),
-        subsection="checkout",
-        i18n_label_key="admin_settings_field_payment_methods_display_mode_label",
-        i18n_description_key="admin_settings_field_payment_methods_display_mode_description",
-    ),
+    *CHECKOUT_SETTINGS_FIELDS,
     *TRIAL_SETTINGS_FIELDS,
     *REFERRAL_SETTINGS_FIELDS,
     *PARTNER_SETTINGS_FIELDS,

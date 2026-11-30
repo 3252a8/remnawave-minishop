@@ -193,6 +193,7 @@ export function parseCheckoutDeeplink({
   const path = String(pathname || "")
     .replace(/\/+$/, "")
     .toLowerCase();
+  if (path.endsWith("/admin/settings/payments/checkout")) return null;
   const accessMatch = path.match(/\/checkout\/([a-f0-9]{32})$/);
   const checkoutRoute =
     Boolean(accessMatch) ||
