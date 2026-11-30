@@ -26,6 +26,7 @@
     type SettingsSearchEntry,
   } from "$lib/admin/settingsSearch";
   import { filterServerStatusSettings } from "$lib/admin/serverStatusSettings";
+  import { moneySymbol } from "$lib/admin/format";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type {
@@ -720,6 +721,7 @@
   function fieldI18nParams(field: AdminSettingField): Record<string, unknown> {
     return {
       provider: field.provider_label || field.subsection || field.provider_id || "",
+      currency: moneySymbol(field.currency || "RUB"),
     };
   }
 

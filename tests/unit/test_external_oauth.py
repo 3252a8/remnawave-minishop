@@ -30,6 +30,7 @@ class _ScalarResult:
 class _SessionFactory:
     def __init__(self) -> None:
         self.session = SimpleNamespace(
+            scalar=AsyncMock(return_value=None),
             execute=AsyncMock(return_value=_ScalarResult()),
             add=Mock(),
             delete=AsyncMock(),

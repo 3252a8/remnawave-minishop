@@ -166,6 +166,7 @@ def test_create_user_emits_user_registered(monkeypatch):
     insert_result = MagicMock()
     insert_result.first.return_value = (123,)  # row returned => created
     session = MagicMock()
+    session.scalar = AsyncMock(return_value=None)
     session.execute = AsyncMock(return_value=insert_result)
 
     _user, created = asyncio.run(
@@ -219,6 +220,7 @@ def test_create_user_suppresses_event_for_technical_rows(monkeypatch):
     insert_result = MagicMock()
     insert_result.first.return_value = (123,)
     session = MagicMock()
+    session.scalar = AsyncMock(return_value=None)
     session.execute = AsyncMock(return_value=insert_result)
 
     _, created = asyncio.run(
@@ -254,6 +256,7 @@ def test_create_user_uses_explicit_registration_source(monkeypatch):
     insert_result = MagicMock()
     insert_result.first.return_value = (321,)
     session = MagicMock()
+    session.scalar = AsyncMock(return_value=None)
     session.execute = AsyncMock(return_value=insert_result)
 
     asyncio.run(

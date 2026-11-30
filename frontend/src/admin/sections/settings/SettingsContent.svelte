@@ -18,6 +18,7 @@
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
   import AdministratorsSubsection from "./AdministratorsSubsection.svelte";
   import PaymentMethodsOrderField from "./PaymentMethodsOrderField.svelte";
+  import MinorMoneyField from "./MinorMoneyField.svelte";
   import BalanceSettingsLink from "./BalanceSettingsLink.svelte";
   import NotificationDeliveryMatrix from "./NotificationDeliveryMatrix.svelte";
   import MenuButtonsField from "./MenuButtonsField.svelte";
@@ -668,6 +669,16 @@
             ariaLabel={fieldLabelText(field)}
             placeholder={fieldPlaceholderText(field) || at("select", {}, "Select")}
             onValueChange={fieldSelectHandler(field)}
+          />
+        {:else if field.money_minor}
+          <MinorMoneyField
+            value={fieldInputValue(field)}
+            currency={field.currency}
+            min={field.min}
+            max={field.max}
+            ariaLabel={fieldLabelText(field)}
+            placeholder={fieldPlaceholderText(field)}
+            onValueChange={(minor) => markFieldDirty(field.key, minor)}
           />
         {:else if field.type === "int" || field.type === "float"}
           <Input

@@ -283,6 +283,8 @@ async def _link_telegram_to_user(
     current_user = await user_dal.lock_user_by_id(session, current_user_id)
     if not current_user:
         raise ValueError("Current user not found.")
+    if current_user.is_banned:
+        return current_user
 
     if current_user.telegram_id and int(current_user.telegram_id) != telegram_id:
         raise UserMergeConflictError(
@@ -299,7 +301,11 @@ async def _link_telegram_to_user(
             code="account_merge_required",
         )
 
-    first_link = bool(current_user.email) and not _telegram_id_for_user(current_user)
+    new_method = not _telegram_id_for_user(current_user)
+    first_link = bool(current_user.email) and new_method
+    await record_method(
+        session, settings, current_user_id, "telegram", str(telegram_id), explicit_link=new_method
+    )
     _apply_telegram_profile_to_user(current_user, telegram_user, settings)
     await session.flush()
     await _sync_panel_identity_for_user(request, current_user)

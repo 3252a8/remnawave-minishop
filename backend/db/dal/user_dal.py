@@ -222,6 +222,12 @@ async def create_user(
             user.user_id,
             user.referred_by_id or "N/A",
         )
+        from .login_reward_dal import reserve_method
+
+        if user_data.get("telegram_id"):
+            await reserve_method(session, user_id, "telegram", str(user_data["telegram_id"]))
+        if user_data.get("email") and user_data.get("email_verified_at"):
+            await reserve_method(session, user_id, "email", user_data["email"])
         if registered_via == "auto":
             if user_data.get("telegram_id"):
                 registered_via = "telegram"

@@ -17,6 +17,7 @@ from bot.app.web.webapp_auth import create_webapp_session_token
 from bot.infra import events
 from bot.infra.event_payloads import AccountEmailLinkedPayload
 from bot.services.email_auth_service import EmailAuthService
+from bot.services.login_method_rewards import record_method
 from config.settings import Settings
 from db.dal import user_dal, user_email_dal
 from db.dal.user_dal import UserMergeConflictError
@@ -199,6 +200,7 @@ async def account_email_verify_route(request: web.Request) -> web.Response:
                     subject=email,
                 )
                 return response
+            new_email_method = not (current_user.email and current_user.email_verified_at)
             current_user.email = email
             current_user.email_verified_at = datetime.now(UTC)
             current_user.notification_email = email
@@ -210,6 +212,9 @@ async def account_email_verify_route(request: web.Request) -> web.Response:
                 verified_at=current_user.email_verified_at,
                 is_primary=True,
                 is_notification=True,
+            )
+            await record_method(
+                session, settings, user_id, "email", email, explicit_link=new_email_method
             )
             if not merge_notice:
                 await _sync_panel_identity_for_user(request, current_user)

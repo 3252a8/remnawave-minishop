@@ -17,6 +17,7 @@ from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.webapp_auth import create_webapp_session_token
+from bot.services.login_method_rewards import record_method
 from config.settings import Settings
 from db.dal import user_dal
 from db.models import (
@@ -405,12 +406,12 @@ async def account_passkey_register_route(request: web.Request) -> web.Response:
                     name=str(payload.name or "Passkey").strip()[:80] or "Passkey",
                 )
             )
+            await record_method(
+                session, settings, user_id, "passkey", credential_id, explicit_link=True
+            )
             await session.commit()
         except Exception:
-            try:
-                await session.commit()
-            except Exception:
-                await session.rollback()
+            await session.rollback()
             logger.exception("Passkey registration failed")
             return _json_error(400, "invalid_passkey", "Passkey registration failed")
     await _invalidate_webapp_user_caches(settings, user_id)

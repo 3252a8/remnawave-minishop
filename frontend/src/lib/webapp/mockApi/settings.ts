@@ -96,6 +96,7 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
         const runtimeValue = demoRuntimeSettingValue(field.key);
         if (typeof runtimeValue !== "undefined") field.value = runtimeValue;
       }
+      if (field.money_minor) field.currency = currentDemoBalance().currency;
       if (field.key === "PAYMENT_METHODS_DISPLAY_MODE") {
         field.value = demoRuntimeSettingValue(field.key) || "dropdown";
       }

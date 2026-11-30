@@ -247,3 +247,36 @@ LOGIN_METHOD_SETTINGS_FIELDS: tuple[SettingField, ...] = (
         subsection="qr",
     ),
 )
+
+
+LOGIN_METHOD_SETTINGS_FIELDS += tuple(
+    SettingField(
+        f"LINK_REWARD_{method.upper()}_{suffix}",
+        kind,
+        "login_methods",
+        label,
+        subsection=method,
+        **limits,
+    )
+    for method in ("telegram", "email", "google", "yandex", "discord", "passkey")
+    for suffix, kind, label, limits in (
+        ("ENABLED", "bool", "Reward first link", {}),
+        ("DAYS", "int", "Subscription days for linking", {"min": 0, "max": 36500}),
+        (
+            "BALANCE_MINOR",
+            "int",
+            "Personal balance reward",
+            {
+                "min": 0,
+                "max": 10**15,
+                "money_minor": True,
+                "description": (
+                    "Requires an enabled personal balance. The value is stored in minor units "
+                    "of the wallet currency; the admin panel edits it in major units."
+                ),
+            },
+        ),
+        ("REGULAR_GB", "float", "Regular traffic for linking, GB", {"min": 0, "max": 1_000_000}),
+        ("PREMIUM_GB", "float", "Premium traffic for linking, GB", {"min": 0, "max": 1_000_000}),
+    )
+)

@@ -9,6 +9,61 @@ from config.settings_defaults import DEFAULT_DISPOSABLE_EMAIL_DOMAINS
 
 
 class AuthenticationSettings(BaseSettings):
+    LINK_REWARD_TELEGRAM_ENABLED: bool = False
+    LINK_REWARD_TELEGRAM_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
+    LINK_REWARD_TELEGRAM_DAYS: int = Field(default=0, ge=0, le=36500)
+    LINK_REWARD_TELEGRAM_REGULAR_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_TELEGRAM_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_EMAIL_ENABLED: bool = False
+    LINK_REWARD_EMAIL_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
+    LINK_REWARD_EMAIL_DAYS: int = Field(default=0, ge=0, le=36500)
+    LINK_REWARD_EMAIL_REGULAR_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_EMAIL_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_GOOGLE_ENABLED: bool = False
+    LINK_REWARD_GOOGLE_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
+    LINK_REWARD_GOOGLE_DAYS: int = Field(default=0, ge=0, le=36500)
+    LINK_REWARD_GOOGLE_REGULAR_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_GOOGLE_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_YANDEX_ENABLED: bool = False
+    LINK_REWARD_YANDEX_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
+    LINK_REWARD_YANDEX_DAYS: int = Field(default=0, ge=0, le=36500)
+    LINK_REWARD_YANDEX_REGULAR_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_YANDEX_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_DISCORD_ENABLED: bool = False
+    LINK_REWARD_DISCORD_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
+    LINK_REWARD_DISCORD_DAYS: int = Field(default=0, ge=0, le=36500)
+    LINK_REWARD_DISCORD_REGULAR_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_DISCORD_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_PASSKEY_ENABLED: bool = False
+    LINK_REWARD_PASSKEY_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
+    LINK_REWARD_PASSKEY_DAYS: int = Field(default=0, ge=0, le=36500)
+    LINK_REWARD_PASSKEY_REGULAR_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+    LINK_REWARD_PASSKEY_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, multiple_of=0.001, allow_inf_nan=False
+    )
+
     BOOTSTRAP_OWNER_TELEGRAM_ID: int | None = Field(default=None, gt=0, le=9223372036854775807)
     BOOTSTRAP_OWNER_EMAIL: str | None = Field(
         default=None,

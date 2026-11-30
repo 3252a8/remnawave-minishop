@@ -27,6 +27,7 @@ from bot.infra.event_payloads import (
     AccountExternalIdentityLinkedPayload,
     UserRegisteredPayload,
 )
+from bot.services.login_method_rewards import record_method
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.registration_invite_gate import evaluate_registration_invite
 from config.settings import Settings
@@ -556,6 +557,14 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
             if not user or user.is_banned:
                 return finish("access_denied")
             if not identity:
+                await record_method(
+                    session,
+                    settings,
+                    int(user_id),
+                    key,
+                    str(profile["subject"]),
+                    explicit_link=identity_link_source == "settings",
+                )
                 identity = UserExternalIdentity(
                     user_id=user_id,
                     provider=key,
@@ -573,6 +582,14 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                 and identity.email
                 and (not email_owner or int(email_owner.user_id) == int(user.user_id))
             ):
+                await record_method(
+                    session,
+                    settings,
+                    int(user.user_id),
+                    "email",
+                    identity.email,
+                    explicit_link=False,
+                )
                 user.email = identity.email
                 user.email_verified_at = datetime.now(UTC)
                 user.notification_email = identity.email
@@ -803,6 +820,14 @@ async def external_oauth_pending_verify_route(request: web.Request) -> web.Respo
 
             identity_was_linked = identity is None
             if identity_was_linked:
+                await record_method(
+                    session,
+                    settings,
+                    int(user.user_id),
+                    provider.key,
+                    str(pending["subject"]),
+                    explicit_link=False,
+                )
                 identity = UserExternalIdentity(
                     user_id=int(user.user_id),
                     provider=str(pending["provider"]),

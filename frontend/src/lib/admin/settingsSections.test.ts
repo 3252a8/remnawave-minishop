@@ -23,6 +23,24 @@ const field = (key: string, extra: Partial<AdminSettingField> = {}): AdminSettin
   }) as AdminSettingField;
 
 describe("settingsSections", () => {
+  it("groups all five first-link settings within each matching provider", () => {
+    const section = settingsManifest.find(
+      (item) => item.id === "login_methods"
+    ) as AdminSettingsSection;
+    const groups = groupSectionFields(section);
+    for (const provider of ["telegram", "email", "google", "yandex", "discord", "passkey"]) {
+      const group = groups.find((item) => item.id === provider)!;
+      const parts = semanticFieldGroups(section, group);
+      const reward = parts.find((part) => part.id === "link_reward");
+      expect(reward?.fields.map((field) => field.key)).toEqual(
+        ["ENABLED", "DAYS", "BALANCE_MINOR", "REGULAR_GB", "PREMIUM_GB"].map(
+          (suffix) => `LINK_REWARD_${provider.toUpperCase()}_${suffix}`
+        )
+      );
+      expect(parts[0].fields.every((field) => !field.key.startsWith("LINK_REWARD_"))).toBe(true);
+    }
+  });
+
   it("keeps balance as a payment provider card with the shared money emoji", () => {
     const groups = groupSectionFields({
       id: "payments",

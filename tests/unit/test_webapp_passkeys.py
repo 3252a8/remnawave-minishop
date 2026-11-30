@@ -50,6 +50,7 @@ class WebAppPasskeyTests(IsolatedAsyncioTestCase):
         settings = SimpleNamespace(PASSKEY_LOGIN_ENABLED=True)
         session = SimpleNamespace(
             add=Mock(),
+            scalar=AsyncMock(return_value=None),
             execute=AsyncMock(
                 return_value=SimpleNamespace(scalar_one_or_none=Mock(return_value=None))
             ),

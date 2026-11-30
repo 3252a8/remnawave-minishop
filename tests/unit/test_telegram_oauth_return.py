@@ -5,14 +5,17 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from aiohttp import web
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from bot.app.web.webapp import auth_oauth
 from bot.app.web.webapp.auth_common import _telegram_oauth_redirect_url
 from bot.app.web.webapp_auth import create_webapp_session_token, verify_webapp_session_token
 from bot.infra import events
 from bot.infra.event_payloads import AccountTelegramLinkedPayload
+from db.base import Base
 from db.models import User
+from db.reward_models import LoginRewardMethod, RewardGrant
 
 
 def _settings() -> SimpleNamespace:
@@ -74,16 +77,35 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
         is_banned=banned,
     )
 
-    async def lock_user(session: AsyncSession, user_id: int) -> User:
-        assert user_id == -100
-        await session.begin()
-        return user
+    settings.LINK_REWARD_TELEGRAM_ENABLED = True
+    settings.LINK_REWARD_TELEGRAM_DAYS = 1
+    settings.LINK_REWARD_TELEGRAM_REGULAR_GB = settings.LINK_REWARD_TELEGRAM_PREMIUM_GB = 0
+
+    async def callback_with_history():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+            async with sessions.begin() as session:
+                session.add(user)
+            with (
+                patch.object(auth_oauth, "get_session_factory", return_value=sessions),
+                pytest.raises(web.HTTPFound) as redirect,
+            ):
+                await auth_oauth.telegram_oauth_callback_route(request)
+            async with sessions() as session:
+                assert await session.scalar(
+                    select(func.count()).select_from(LoginRewardMethod)
+                ) == int(not banned)
+                assert await session.scalar(select(func.count()).select_from(RewardGrant)) == int(
+                    not banned and previous_telegram_id is None
+                )
+            return redirect.value
+        finally:
+            await engine.dispose()
 
     with (
-        patch.object(auth_oauth, "get_session_factory", return_value=AsyncSession),
-        patch.object(auth_oauth.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
-        patch.object(auth_oauth.user_dal, "lock_user_by_id", side_effect=lock_user),
-        patch.object(auth_oauth.user_dal, "get_user_by_telegram_id", AsyncMock(return_value=None)),
         patch.object(
             auth_oauth, "_exchange_telegram_oauth_code", AsyncMock(return_value={"id_token": "jwt"})
         ),
@@ -96,15 +118,14 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
         ),
         patch.object(auth_oauth, "_invalidate_webapp_user_caches", AsyncMock()),
         patch.object(auth_oauth, "_probe_telegram_notifications_for_user_id", AsyncMock()),
-        pytest.raises(web.HTTPFound) as finished,
     ):
-        asyncio.run(auth_oauth.telegram_oauth_callback_route(request))
+        finished = asyncio.run(callback_with_history())
     if banned:
-        assert finished.value.location == "/settings/security?telegram_auth=banned"
+        assert finished.location == "/settings/security?telegram_auth=banned"
         emit.assert_not_awaited()
         return
 
-    assert finished.value.location == "/settings/security?telegram_auth=success"
+    assert finished.location == "/settings/security?telegram_auth=success"
     emit.assert_awaited_once_with(
         AccountTelegramLinkedPayload(
             user_id=-100,
@@ -115,9 +136,9 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
     )
     assert validate.await_args is not None
     assert validate.await_args.kwargs["expected_nonce"] == query["nonce"][0]
-    token = finished.value.cookies["rw_webapp_session"].value
+    token = finished.cookies["rw_webapp_session"].value
     assert verify_webapp_session_token(settings, token) == -100
-    assert finished.value.cookies["rw_tg_oauth_state"]["max-age"] == "0"
+    assert finished.cookies["rw_tg_oauth_state"]["max-age"] == "0"
 
 
 @pytest.mark.parametrize("state_failure", ["missing", "tampered", "mismatch"])
