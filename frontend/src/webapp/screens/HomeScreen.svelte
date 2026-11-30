@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { ApiClient } from "$lib/webapp/publicApi";
+  import SurveyCards from "../SurveyCards.svelte";
   import ThemeEffectSurface from "../ThemeEffectSurface.svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import { onMount } from "svelte";
@@ -79,6 +81,8 @@
   let {
     api,
     language = "ru",
+    surveyApi,
+    routePrefix = "",
     appSettings = {},
     balance = {} as BalanceView,
     brand = {},
@@ -127,6 +131,8 @@
     appSettings?: AppSettings;
     balance?: BalanceView;
     brand?: BrandConfig;
+    surveyApi?: ApiClient["api"];
+    routePrefix?: string;
     brandTitle?: string;
     canChangeTariff?: boolean;
     premiumTrafficTopupBarClickable?: boolean;

@@ -128,6 +128,10 @@ async def admin_broadcast_preview_route(request: web.Request) -> web.Response:
         image = await prepare_message_image(upload)
     except MessageImageError as exc:
         return _error(400, exc.code, exc.detail)
+    from .broadcast_survey import append_survey
+
+    if await append_survey(request, body) is None:
+        return _error(409, "survey_unavailable")
     settings: Settings = get_settings(request)
     text = str(body.text or "").strip()
     email_subject = str(body.email_subject or "")

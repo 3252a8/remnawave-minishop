@@ -38,6 +38,7 @@ async def create_broadcast(
     is_visible: bool = True,
     image_id: str | None = None,
     targets: list[str] | None = None,
+    survey_id: int | None = None,
 ) -> AdminBroadcast:
     recipient_ids: set[int] = set()
     total_deliveries = 0
@@ -62,6 +63,7 @@ async def create_broadcast(
 
     status = "scheduled" if scheduled_at > utc_now() else "queued"
     item = AdminBroadcast(
+        survey_id=survey_id,
         created_by_admin_id=actor_id,
         status=status,
         is_visible=is_visible,

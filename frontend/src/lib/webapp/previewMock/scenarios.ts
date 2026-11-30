@@ -31,6 +31,7 @@ const USER_BALANCE_PREVIEW_AMOUNT_MINOR = 128_450;
 
 function setUserBalanceScenario(enabled: boolean): void {
   const balance = DEV_MOCK.data.balance;
+  currentDemoBalance().enabled = enabled;
   const currencyScale = Number(balance.currency_scale || 2);
   const amountMinor = enabled ? USER_BALANCE_PREVIEW_AMOUNT_MINOR : 0;
   const amount = (amountMinor / 10 ** currencyScale).toFixed(currencyScale);

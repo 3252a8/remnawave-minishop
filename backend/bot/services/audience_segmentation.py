@@ -410,6 +410,24 @@ class AudienceSegmentationService:
                 )
             except DeviceInventoryUnavailable as exc:
                 raise AudienceUnavailableError(normalized) from exc
+        if re.fullmatch(r"survey:[1-9][0-9]{0,9}", normalized):
+            from db.survey_models import Survey, SurveyRecipient
+
+            survey_id = int(normalized.split(":")[1])
+            stmt = (
+                select(SurveyRecipient.user_id)
+                .join(User, User.user_id == SurveyRecipient.user_id)
+                .join(Survey)
+                .where(
+                    SurveyRecipient.survey_id == survey_id,
+                    User.is_banned.is_(False),
+                    Survey.closed.is_(False),
+                )
+            )
+            if user_id is not None:
+                stmt = stmt.where(SurveyRecipient.user_id == user_id)
+            async with self.session_factory() as session:
+                return list((await session.scalars(stmt)).all())
         single_user_id = audience_target_user_id(normalized)
         if single_user_id is not None:
             async with self.session_factory() as session:

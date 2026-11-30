@@ -331,6 +331,7 @@
   const devicesScreen = lazyScreen(() => import("./screens/DevicesScreen.svelte"));
   const supportScreen = lazyScreen(() => import("./screens/SupportScreen.svelte"));
   const supportTicketScreen = lazyScreen(() => import("./screens/SupportTicketScreen.svelte"));
+  const surveyScreen = lazyScreen(() => import("./screens/SurveyScreen.svelte"));
   const statusScreen = lazyScreen(() => import("./screens/StatusScreen.svelte"));
 
   $effect(() => {
@@ -343,6 +344,7 @@
       supportScreen.load();
       if (supportStore.openedTicketId) supportTicketScreen.load();
     } else if (screen === "status") statusScreen.load();
+    else if (screen === "surveys") surveyScreen.load();
   });
 
   const programEntryPlacement = $derived(
@@ -468,6 +470,8 @@
       <HomeScreen
         api={apiClient?.api}
         language={currentLang}
+        surveyApi={api}
+        {routePrefix}
         {appSettings}
         {balance}
         {brand}
@@ -729,6 +733,11 @@
         {telegramMiniAppContext}
         {user}
       />
+    {:else if screen === "surveys"}
+      {#if surveyScreen.component}
+        {@const Screen = surveyScreen.component}
+        <Screen {api} {t} {goHome} />
+      {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
     {:else if screen === "status"}
       {#if statusScreen.component}
         {@const Screen = statusScreen.component}

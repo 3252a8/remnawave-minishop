@@ -13,6 +13,7 @@ export type WebappSection =
   | "payment-history"
   | "notifications"
   | "security"
+  | "surveys"
   | "status"
   | "admin";
 
@@ -34,6 +35,7 @@ export function normalizeSection(value: unknown): WebappSection {
     section === "payment-history" ||
     section === "notifications" ||
     section === "security" ||
+    section === "surveys" ||
     section === "status" ||
     section === "admin"
   ) {
@@ -119,6 +121,7 @@ export function sectionFromPath(pathname: unknown, routePrefix: unknown = ""): W
   if (routePath === "/support" || routePath.startsWith("/support/")) return "support";
   if (inviteSubsectionFromPath(routePath)) return "invite";
   if (partnerSubsectionFromPath(routePath)) return "partner";
+  if (routePath === "/home/surveys") return "surveys";
   if (routePath === "/settings/notifications") return "notifications";
   if (routePath === "/settings/payments") return "payment-history";
   if (routePath === "/settings/security") return "security";

@@ -443,6 +443,7 @@ class AdminBroadcastButtonBody(HttpBodyModel):
 
 
 class AdminBroadcastBody(HttpBodyModel):
+    survey_id: int | None = Field(default=None, ge=1)
     text: Any = ""
     # One message per language code. ``text`` stays the caption written for
     # every language and is what a client that knows nothing about languages
@@ -486,6 +487,7 @@ class AdminBroadcastScheduleBody(HttpBodyModel):
 
 
 class AdminBroadcastPreviewBody(HttpBodyModel):
+    survey_id: int | None = Field(default=None, ge=1)
     text: Any = ""
     texts: dict[str, str] = Field(default_factory=dict)
     email_subject: Any = ""

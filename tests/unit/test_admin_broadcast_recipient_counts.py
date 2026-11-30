@@ -31,6 +31,8 @@ from tests.support.settings_stub import settings_stub
 
 class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
+        from db.client_audience import ClientAudience, SavedAudience
+
         self.engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         self.addAsyncCleanup(self.engine.dispose)
         async with self.engine.begin() as connection:
@@ -44,6 +46,7 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
                     AdminBroadcastDelivery.__table__,
                     BroadcastAudienceExclusion.__table__,
                     ClientAudience.__table__,
+                    SavedAudience.__table__,
                 ],
             )
         self.factory = async_sessionmaker(self.engine, expire_on_commit=False)

@@ -178,6 +178,7 @@ export function mountBotDemo(demo: HTMLElement) {
     address.hidden = !('address' in target);
     address.textContent = 'address' in target ? target.address : '';
     body.textContent = target.kind === 'stars' ? target.title
+      : target.kind === 'alert' ? target.text
       : target.kind === 'support' ? label.support
         : target.kind === 'profile' ? target.username ? `@${target.username}` : ''
         : target.kind === 'browser' ? target.body ?? '' : '';
@@ -187,8 +188,8 @@ export function mountBotDemo(demo: HTMLElement) {
     total.hidden = !charge;
     note.textContent = label.demoPayment;
     note.hidden = !charge;
-    confirmButton.hidden = !('confirm' in target && target.confirm);
-    confirmButton.textContent = target.kind === 'stars'
+    confirmButton.hidden = target.kind !== 'alert' && !('confirm' in target && target.confirm);
+    confirmButton.textContent = target.kind === 'alert' ? 'OK' : target.kind === 'stars'
       ? `${label.confirmPayment} ${charge}` : label.confirmProvider;
     element('dialog-close').setAttribute('aria-label', label.close);
     frame.hidden = !('route' in target && target.route);
@@ -231,6 +232,7 @@ export function mountBotDemo(demo: HTMLElement) {
           const control = document.createElement('button');
           control.type = 'button';
           control.textContent = button.label;
+          if (button.callbackData) control.dataset.callbackData = button.callbackData;
           if (button.external) {
             control.classList.add('bot-chat-external');
             control.setAttribute('aria-label', button.label);
@@ -343,7 +345,9 @@ export function mountBotDemo(demo: HTMLElement) {
     previousFocus = null;
   });
   confirmButton.addEventListener('click', () => {
-    if (popup && 'confirm' in popup && popup.confirm) {
+    if (popup?.kind === 'alert') {
+      dialog.close();
+    } else if (popup && 'confirm' in popup && popup.confirm) {
       popup.confirm();
       dialog.close();
       render(bot.messages.at(-1));

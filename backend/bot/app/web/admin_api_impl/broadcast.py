@@ -588,6 +588,11 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
         image = await prepare_message_image(upload)
     except MessageImageError as exc:
         return _error(400, exc.code, exc.detail)
+    from .broadcast_survey import append_survey, survey_matches_preview
+
+    revision = await append_survey(request, body)
+    if revision is None:
+        return _error(409, "survey_unavailable")
     settings: Settings = get_settings(request)
     targets = (
         list(dict.fromkeys(value.strip().lower() for value in body.targets))
@@ -670,6 +675,10 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
 
     async_session_factory = get_session_factory(request)
     async with async_session_factory() as session:
+        if body.survey_id is not None and not await survey_matches_preview(
+            session, body.survey_id, revision
+        ):
+            return _error(409, "survey_changed")
         promo_error = await _validate_broadcast_promo_codes(
             session, broadcast_promo_codes(resolved_buttons)
         )
@@ -695,6 +704,7 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
             actor_id=actor_id,
             target=target,
             targets=targets,
+            survey_id=body.survey_id,
             user_ids=user_ids,
             channels=channels,
             exclude_blocked_telegram=exclude_blocked_telegram,

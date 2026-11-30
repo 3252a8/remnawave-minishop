@@ -2,6 +2,7 @@
   import ReferralRewardDialog from "$components/patterns/ReferralRewardDialog.svelte";
   import { Settings } from "$components/ui/icons.js";
   import { formatMinorMoney } from "$lib/webapp/formatters.js";
+  import Button from "$components/ui/button.svelte";
   import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import GiftEntry from "../gifts/GiftEntry.svelte";
@@ -467,5 +468,10 @@
     font-size: 13px;
     color: var(--muted);
   }
+  .referral-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  }
+  .referral-stat dd {
+    overflow-wrap: normal;
   }
 </style>

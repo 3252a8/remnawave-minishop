@@ -1,3 +1,4 @@
+import { BotDemoSurvey } from './botDemoSurvey';
 import { AdminDemo, adminMessages, type AdminMessages } from './botDemoAdmin';
 import type { BotDemoData, DemoPlan, DemoTariff } from './botDemoData';
 import { DEMO_TRIAL_CAPTCHA_ANSWER } from '../../../frontend/src/lib/webapp/previewMock/devMock';
@@ -65,6 +66,7 @@ const messageKeys = [
   'wa_tariff_change_confirm_convert', 'my_traffic_details', 'traffic_no_expiry',
   'subscription_premium_details', 'premium_usage_of', 'premium_status_limited', 'premium_status_active',
   'premium_servers_generic',
+  'wa_survey_start', 'wa_survey_step', 'wa_survey_thanks', 'survey_callback_previous',
 ] as const;
 
 type MessageKey = (typeof messageKeys)[number];
@@ -76,6 +78,7 @@ export type Format = Record<string, string | number>;
 export type Activate = () => Popup | void;
 
 export type Popup =
+  | { kind: 'alert'; text: string; title: string }
   | { kind: 'app'; title: string; route: string; start?: string }
   | { kind: 'browser'; title: string; address: string; body?: string; route?: string; confirm?: Activate; total?: string }
   | { kind: 'support'; title: string; address: string }
@@ -83,7 +86,7 @@ export type Popup =
   | { kind: 'download'; filename: string; content: string }
   | { kind: 'stars'; title: string; total: number; confirm?: Activate };
 
-export type Button = { label: string; activate: Activate; external?: boolean; pay?: boolean };
+export type Button = { label: string; activate: Activate; callbackData?: string; external?: boolean; pay?: boolean };
 export type ButtonRow = Button | Button[];
 export type ChatMessage = {
   text: string;
@@ -110,6 +113,8 @@ export const scenarios = {
   'trial-captcha': { app: false, active: false, description: 'Проверка перед активацией пробного периода в чате.' },
   stars: { app: true, active: true, description: 'Тариф и способы оплаты из веб-сценария с Telegram Stars.' },
   'account-tools': { app: true, active: true, description: 'Разделы Mini App с партнёрским кабинетом и встроенным статусом.' },
+  'survey-quick': { app: false, active: true, description: 'Один вопрос с кнопками в чате. За первый ответ начисляются два дня подписки.' },
+  'survey-multi': { app: false, active: true, description: 'Три вопроса в чате. Опрос можно продолжить, три дня подписки начисляются после последнего ответа.' },
 } as const;
 
 export type Scenario = keyof typeof scenarios;
@@ -181,6 +186,7 @@ export class BotDemoConversation {
   private inputAction?: (value: string) => void;
   private activeOrder?: Order;
   private readonly admin: AdminDemo;
+  private survey?: BotDemoSurvey;
 
   constructor(readonly locales: Record<Language, Messages>, readonly data: BotDemoData, language: Language, scenario: Scenario, role: BotRole, firstMenu: Menu, public emptyAdmin: boolean, private readonly captchaImage: string) {
     this.language = language;
@@ -274,11 +280,25 @@ export class BotDemoConversation {
     this.premiumUsed = this.subscribed ? current.premiumUsed : 0;
     this.premiumBalance = this.subscribed ? current.premiumBalance : 0;
     this.devices = this.subscribed ? current.devices.map((device) => ({ ...device })) : [];
+    this.survey = scenario === 'survey-quick' || scenario === 'survey-multi'
+      ? new BotDemoSurvey(scenario, {
+        language: () => this.language,
+        t: this.t,
+        append: (text, rows) => this.append(text, rows),
+        creditDays: (days) => {
+          const end = new Date(this.expiry);
+          this.days += days;
+          end.setUTCDate(end.getUTCDate() + days);
+          this.expiryLabel = Number.isFinite(end.getTime()) ? end.toISOString().slice(0, 10) : '';
+        },
+      })
+      : undefined;
     this.resetAdmin();
   }
 
   clearConversation() {
     this.messages = [];
+    this.survey?.clearDelivery();
     this.menu = 'main';
     this.admin.clearInput();
     this.notice = '';
@@ -301,11 +321,13 @@ export class BotDemoConversation {
         this.inputAction = undefined;
         this.append(this.t('welcome', { user_name: escape(this.name) }));
         this.showMenu(this.append(''), 'main');
+        this.survey?.deliver();
         break;
       case '/tg':
         this.admin.clearInput();
         this.inputAction = undefined;
         this.showMenu(this.append(''), 'bot');
+        this.survey?.deliver();
         break;
       case '/start trial': {
         this.showMenu(this.append(''), 'main');

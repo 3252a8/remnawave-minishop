@@ -267,6 +267,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/settings/security", index_route)
     app.router.add_get("/settings/payments", index_route)
     app.router.add_get("/status", index_route)
+    app.router.add_get("/home/surveys", index_route)
     app.router.add_get("/support", index_route)
     app.router.add_get("/support/new", index_route)
     app.router.add_get("/support/{ticket_id:\\d+}", index_route)
@@ -274,7 +275,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/admin/", index_route)
     app.router.add_get(
         (
-            "/admin/{section:stats|users|payments|gifts|promos|ads|broadcast|logs|tariffs|"
+            "/admin/{section:stats|users|payments|gifts|promos|ads|broadcast|audiences|surveys|logs|tariffs|"
             "appearance|settings|translations|support|backups|partners|documents|plugins}"
         ),
         index_route,
@@ -427,7 +428,10 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
         account_telegram_notifications_probe_route,
     )
     from .referral_preference import referral_preference_route
+    from .surveys import user_survey_vote_route, user_surveys_route
 
+    app.router.add_get("/api/surveys", user_surveys_route)
+    app.router.add_post("/api/surveys/vote", user_survey_vote_route)
     app.router.add_post("/api/referral/preference", referral_preference_route)
     app.router.add_post("/api/referral/welcome-bonus/claim", referral_welcome_bonus_claim_route)
     app.router.add_post("/api/promo/apply", apply_promo_route)

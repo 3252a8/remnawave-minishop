@@ -21,6 +21,7 @@ from db.base import Base
 
 class AdminBroadcast(Base):
     __tablename__ = "admin_broadcasts"
+    survey_id = Column(Integer, ForeignKey("surveys.id", ondelete="SET NULL"), nullable=True)
     __table_args__ = (
         Index("ix_admin_broadcasts_status_scheduled", "status", "scheduled_at"),
         Index("ix_admin_broadcasts_visible_created", "deleted_at", "created_at"),

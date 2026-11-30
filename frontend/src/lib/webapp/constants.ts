@@ -150,6 +150,7 @@ export const APP_SECTION_PATHS = {
   notifications: "/settings/notifications",
   security: "/settings/security",
   status: "/status",
+  surveys: "/home/surveys",
   admin: "/admin",
 };
 export const ADMIN_SECTIONS = new Set([

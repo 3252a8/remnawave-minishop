@@ -917,6 +917,7 @@ from db import partner_models as partner_models  # noqa: E402
 from db import referral_accrual_models as referral_accrual_models  # noqa: E402
 from db import reward_models as reward_models  # noqa: E402
 from db import subscription_access_rotation_models as access_rotation_models  # noqa: E402
+from db import survey_models as survey_models  # noqa: E402
 from db import wata_models as wata_models  # noqa: E402
 
 AdAttribution = activity_models.AdAttribution

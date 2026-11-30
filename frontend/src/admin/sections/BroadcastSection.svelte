@@ -1,19 +1,34 @@
 <script lang="ts">
-  import { getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
+  import { getAdminApi, getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
   import { Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
-  import { Send } from "$components/ui/icons.js";
+  import { Send, Plus, Trash2 } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import { Label } from "$components/ui/primitives.js";
   import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
   import MessageButtonsEditor from "$lib/admin/components/MessageButtonsEditor.svelte";
   import MessageComposer from "$lib/admin/components/MessageComposer.svelte";
   import MessageLocaleTabs from "$lib/admin/components/MessageLocaleTabs.svelte";
+  import { escapeHtml } from "$lib/richtext/escape";
   import { previewHtmlFromWire } from "$lib/richtext/telegramHtml";
+  import { unwrap, type GetResponse } from "$lib/webapp/publicApi";
   import BroadcastHistory from "./BroadcastHistory.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
   let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
+  const api = getAdminApi();
+  type Survey = Extract<GetResponse<"/api/admin/surveys/options">, { ok: true }>["surveys"][number];
+  let choosingSurvey = $state(false);
+  let surveys = $state<Survey[]>([]);
+  let catalogError = $state(false);
+  async function loadSurveys() {
+    try {
+      surveys = unwrap(await api("/admin/surveys/options")).surveys;
+      catalogError = false;
+    } catch {
+      catalogError = true;
+    }
+  }
   const broadcastStore = getBroadcastStore();
   const translationsStore = getTranslationsStore();
 
@@ -75,8 +90,18 @@
 
   const previewBusy = $derived(Boolean(broadcastStore.broadcastPreviewBusy));
   const previewResult = $derived(broadcastStore.broadcastPreviewResult);
+  const selectedSurvey = $derived(surveys.find((s) => s.id === broadcastStore.broadcastSurveyId));
+  const previewWire = $derived(
+    [activeText.trim(), selectedSurvey && escapeHtml(selectedSurvey.question)]
+      .filter(Boolean)
+      .join("\n\n")
+  );
   const clientPreviewHtml = $derived(
-    activeText.trim() ? previewHtmlFromWire(activeText, PREVIEW_SAMPLES) : ""
+    previewResult?.renderedText
+      ? previewHtmlFromWire(previewResult.renderedText)
+      : previewWire
+        ? previewHtmlFromWire(previewWire, PREVIEW_SAMPLES)
+        : ""
   );
 
   const broadcastTargets = $derived(broadcastStore.broadcastTarget.split(",").filter(Boolean));
@@ -185,6 +210,7 @@
   );
 
   onMount(() => {
+    void loadSurveys();
     const scheduleTimer = window.setInterval(() => {
       scheduleNow = Date.now();
     }, 15_000);
@@ -230,6 +256,7 @@
             onOpen={() => void broadcastStore.loadCounts()}
             onMultipleValuesChange={handleTargetChange}
           />
+
           {#if broadcastTargetError}
             <small class="admin-field-error">
               {at("broadcast_target_unavailable", {}, "The requested audience is unavailable")}
@@ -382,7 +409,7 @@
             <AdminButton
               size="sm"
               variant="ghost"
-              disabled={previewBusy || (!activeText.trim() && !broadcastStore.broadcastImage)}
+              disabled={previewBusy || (!previewWire && !broadcastStore.broadcastImage)}
               onclick={() => broadcastStore.sendPreview("render")}
             >
               {at("broadcast_preview_render", {}, "Refresh with data")}
@@ -390,7 +417,7 @@
             <AdminButton
               size="sm"
               variant="ghost"
-              disabled={previewBusy || (!activeText.trim() && !broadcastStore.broadcastImage)}
+              disabled={previewBusy || (!previewWire && !broadcastStore.broadcastImage)}
               onclick={() => broadcastStore.sendPreview("send_telegram")}
             >
               {at("broadcast_preview_send", {}, "Send to my Telegram")}
@@ -399,7 +426,14 @@
         </div>
         {#if clientPreviewHtml}
           <!-- previewHtmlFromWire escapes all text and emits only whitelisted tags -->
-          <div class="broadcast-preview">{@html clientPreviewHtml}</div>
+          <div class="broadcast-preview"
+            >{@html clientPreviewHtml}
+            {#if selectedSurvey}<div class="survey-buttons">
+                {#each selectedSurvey.multiple_questions ? [at("survey_start_button")] : selectedSurvey.options as label (label)}<span
+                    >{label}</span
+                  >{/each}
+              </div>{/if}
+          </div>
         {:else}
           <div class="broadcast-preview broadcast-preview-empty">
             {at("broadcast_preview_placeholder", {}, "The message preview will appear here")}
@@ -417,30 +451,70 @@
           >
         {/if}
       </div>
-      <div class="admin-field-label">
-        <span>{at("broadcast_buttons_label", {}, "Buttons")}</span>
-        <small class="admin-muted"
-          >{at(
-            "broadcast_buttons_hint",
-            {},
-            "Up to 4 buttons: inline buttons in Telegram, link buttons in email. Promo codes activate in one tap."
-          )}</small
-        >
-        <MessageButtonsEditor
-          language={activeLanguage}
-          buttons={broadcastButtons}
-          {at}
-          max={broadcastStore.MAX_BROADCAST_BUTTONS}
-          {promoOptions}
-          {promoOptionsLoading}
-          {promoOptionsLoaded}
-          onAdd={broadcastStore.addButton}
-          onRemove={broadcastStore.removeButton}
-          onUpdate={broadcastStore.updateButton}
-          onReorder={broadcastStore.moveButton}
-          onRequestPromoOptions={broadcastStore.loadPromoOptions}
-        />
-      </div>
+      <section class="broadcast-extras" aria-label={at("survey_broadcast_extras")}>
+        <h4>{at("survey_broadcast_extras")}</h4>
+        <div class="admin-field-label">
+          <span>{at("broadcast_buttons_label", {}, "Buttons")}</span>
+          <small class="admin-muted"
+            >{at(
+              "broadcast_buttons_hint",
+              {},
+              "Up to 4 buttons: inline buttons in Telegram, link buttons in email. Promo codes activate in one tap."
+            )}</small
+          >
+
+          <MessageButtonsEditor
+            language={activeLanguage}
+            buttons={broadcastButtons}
+            {at}
+            max={broadcastStore.MAX_BROADCAST_BUTTONS}
+            {promoOptions}
+            {promoOptionsLoading}
+            {promoOptionsLoaded}
+            onAdd={broadcastStore.addButton}
+            onRemove={broadcastStore.removeButton}
+            onUpdate={broadcastStore.updateButton}
+            onReorder={broadcastStore.moveButton}
+            onRequestPromoOptions={broadcastStore.loadPromoOptions}
+          />
+        </div>
+        <div class="admin-field-label">
+          {#if choosingSurvey || broadcastStore.broadcastSurveyId}
+            <div class="survey-attachment"
+              ><span>{at("survey_attach")}</span><AdminButton
+                size="icon"
+                variant="ghost"
+                aria-label={at("survey_detach")}
+                onclick={() => {
+                  broadcastStore.updateField({ broadcastSurveyId: null });
+                  choosingSurvey = false;
+                }}><Trash2 size={16} /></AdminButton
+              ></div
+            >
+            <AdminSelect
+              value={String(broadcastStore.broadcastSurveyId ?? "")}
+              items={[
+                { value: "", label: at("survey_no_attachment") },
+                ...surveys.map((s) => ({ value: String(s.id), label: s.question })),
+              ]}
+              ariaLabel={at("survey_attach")}
+              onOpen={() => void loadSurveys()}
+              onValueChange={(v) =>
+                broadcastStore.updateField({ broadcastSurveyId: Number(v) || null })}
+            />
+          {:else}<div
+              ><AdminButton
+                variant="ghost"
+                controlSize="md"
+                onclick={() => {
+                  choosingSurvey = true;
+                  void loadSurveys();
+                }}><Plus size={16} />{at("survey_attach")}</AdminButton
+              ></div
+            >{/if}
+          {#if catalogError}<small role="alert">{at("survey_error")}</small>{/if}
+        </div>
+      </section>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <AdminButton
           variant="primary"
@@ -462,6 +536,34 @@
 <BroadcastHistory {at} {currentLang} />
 
 <style>
+  .broadcast-extras {
+    display: grid;
+    gap: 0.85rem;
+    border-block: 1px solid var(--admin-border);
+    padding-block: 1rem;
+  }
+  .broadcast-extras h4 {
+    margin: 0;
+  }
+  .survey-attachment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .survey-buttons {
+    display: grid;
+    gap: 0.3rem;
+    margin-top: 0.7rem;
+  }
+  .survey-buttons span {
+    text-align: center;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+  }
   .broadcast-setup-grid {
     display: grid;
     grid-template-columns: minmax(230px, 1.3fr) minmax(180px, 0.75fr) minmax(210px, 0.95fr) minmax(

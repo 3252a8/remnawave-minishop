@@ -87,6 +87,7 @@ export type BroadcastPreviewResult = {
 export type BroadcastState = {
   broadcastTarget: string;
   broadcastTargetError: string | null;
+  broadcastSurveyId: number | null;
   broadcastText: string;
   broadcastTexts: Record<string, string>;
   broadcastImage: File | null;
@@ -278,6 +279,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
   const state = $state<BroadcastStore>({
     broadcastTarget: "all",
     broadcastTargetError: null,
+    broadcastSurveyId: null,
     broadcastText: "",
     broadcastTexts: {},
     broadcastImage: null,
@@ -498,7 +500,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     if (
       !state.broadcastText.trim() &&
       !Object.keys(localizedForPayload(state.broadcastTexts)).length &&
-      !state.broadcastImage
+      !state.broadcastImage &&
+      !state.broadcastSurveyId
     )
       return false;
     if (!channelsForPayload(state).length) return false;
@@ -569,6 +572,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
 
     try {
       const body = {
+        survey_id: state.broadcastSurveyId,
         target: targets[0],
         ...(targets.length > 1 ? { targets } : {}),
         text,
@@ -590,6 +594,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         const payload = unwrap(res);
         updateState((s) => ({
           ...s,
+          broadcastPreviewResult: null,
+          broadcastSurveyId: null,
           broadcastText: "",
           broadcastTexts: {},
           broadcastImage: null,
@@ -803,7 +809,12 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       written[state.broadcastLanguage] ||
       Object.values(written)[0] ||
       "";
-    if (!text && !Object.keys(written).length && !state.broadcastImage) {
+    if (
+      !text &&
+      !Object.keys(written).length &&
+      !state.broadcastImage &&
+      !state.broadcastSurveyId
+    ) {
       onToast(at("broadcast_preview_empty", {}, "Enter text to preview"));
       return;
     }
@@ -815,6 +826,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         texts: localizedForPayload(state.broadcastTexts),
         email_subject: state.broadcastEmailSubject.trim(),
         email_subjects: localizedForPayload(state.broadcastEmailSubjects),
+        survey_id: state.broadcastSurveyId,
         user_id: userId,
         mode,
         buttons: buttonsForPayload(buttons),

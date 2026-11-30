@@ -1,3 +1,4 @@
+import { attachDemoSurvey, demoSurveyTitle } from "./surveys";
 import { DEV_MOCK } from "../previewMock";
 import { demoTariffOptions } from "./subscriptionPlans";
 import { jsonBody } from "../demoMockRuntime.js";
@@ -125,6 +126,7 @@ function clientLabel(target: string): string {
     (broadcastClients.find((c) => c.key === key)?.name || key) +
     " < " +
     version +
+    (os ? " · " + os : "")
   );
 }
 
@@ -429,6 +431,17 @@ export function adminBroadcastDemoResponse({
     const emailQueued = channels.includes("email") ? emailCount : 0;
     const scheduledAt = body.scheduled_at ? new Date(String(body.scheduled_at)) : new Date();
     const scheduled = scheduledAt.getTime() > Date.now();
+    if (body.survey_id) {
+      const currentId = String(DATASET.currentUser?.user_id);
+      const included =
+        targets.includes("all") ||
+        targets.some((t) => targetMembers(t).some((u) => String(u.user_id) === currentId));
+      attachDemoSurvey(
+        Number(body.survey_id),
+        !scheduled && included,
+        scheduled ? 0 : recipientCount
+      );
+    }
     const existing = demoBroadcasts();
     const broadcastId =
       Math.max(100, ...existing.map((item) => Number(item.broadcast_id) || 0)) + 1;
@@ -535,7 +548,8 @@ export function adminBroadcastDemoResponse({
   }
   if (cleanPath === "/admin/broadcast/preview" && method === "POST") {
     const body = jsonBody(options);
-    const rendered = renderDemoShortcodes(String(body.text || ""));
+    const title = body.survey_id ? demoSurveyTitle(Number(body.survey_id)) : "";
+    const rendered = renderDemoShortcodes([body.text, title].filter(Boolean).join("\n\n"));
     const subjectRaw = String(body.email_subject || "");
     return {
       ok: true,

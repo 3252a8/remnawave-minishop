@@ -50,6 +50,8 @@ production эти части запускаются через Docker Compose и
 - [Главный экран](/demo/home)
 - [Инструкции подключения](/demo/install?mock=guides)
 - [Админка в Telegram-боте](/demo/bot/?role=admin&menu=admin)
+- [Опрос с одним вопросом в боте](/demo/bot/?scenario=survey-quick). Первый ответ приносит два дня подписки.
+- [Опрос из трёх вопросов в боте](/demo/bot/?scenario=survey-multi). Кнопка в приглашении открывает текущий шаг. Три дня начисляются за завершённый опрос.
 - [Пользователи в админ-панели](/demo/admin/users)
 - [Бэкапы в админ-панели](/demo/admin/backups)
 - [Вход и регистрация](/demo/login?mock=auth)

@@ -152,6 +152,14 @@ export function currentDemoBalance(): BalanceSnapshot {
   return seededBalances.get(userId)!;
 }
 
+export function creditDemoSurveyBalance(amountMinor: number, description: string) {
+  const snapshot = currentDemoBalance();
+  const balance = source(snapshot, "user");
+  balance.amount_minor = Number(balance.amount_minor || 0) + amountMinor;
+  syncMain(snapshot);
+  addHistory(snapshot, amountMinor, "reward", description, "user");
+}
+
 export function spendDemoBalance(sourceId: "user" | "partner", amount: number): boolean {
   const snapshot = currentDemoBalance();
   const target = source(snapshot, sourceId);

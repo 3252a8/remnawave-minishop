@@ -488,6 +488,19 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_post("/api/admin/audiences", admin_audience_save_route)
     router.add_post("/api/admin/audiences/members", admin_audience_members_route)
     router.add_post("/api/admin/broadcast/client-audiences", admin_client_audience_route)
+    from .surveys import (
+        admin_survey_close_route,
+        admin_survey_edit_route,
+        admin_survey_options_route,
+        admin_survey_publish_route,
+        admin_surveys_route,
+    )
+
+    router.add_get("/api/admin/surveys/options", admin_survey_options_route)
+    router.add_get("/api/admin/surveys", admin_surveys_route)
+    router.add_post("/api/admin/surveys", admin_survey_publish_route)
+    router.add_post("/api/admin/surveys/edit", admin_survey_edit_route)
+    router.add_post("/api/admin/surveys/close", admin_survey_close_route)
     router.add_get("/api/admin/broadcast/shortcodes", admin_broadcast_shortcodes_route)
     router.add_get("/api/admin/message/targets", admin_message_targets_route)
     router.add_post("/api/admin/broadcast/preview", admin_broadcast_preview_route)

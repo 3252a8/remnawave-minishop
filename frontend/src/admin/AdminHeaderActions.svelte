@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Download, Plus, RefreshCw, Save } from "$components/ui/icons.js";
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
-  import { requestSectionAction } from "$lib/admin/sectionActions.svelte";
+  import { getSectionCreate, requestSectionAction } from "$lib/admin/sectionActions.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type ActionCallback = () => unknown | Promise<unknown>;
@@ -40,6 +40,8 @@
     translationsDirtyCount,
     translationsSaving,
   }: Props = $props();
+
+  const sectionCreate = $derived(getSectionCreate(active));
 </script>
 
 <div class="admin-header-actions">
@@ -88,6 +90,16 @@
     </AdminButton>
   {/if}
   <!-- Every section creates from the page header with a verb + object label. -->
+  {#if sectionCreate}
+    <AdminButton
+      data-admin-action={`create-${sectionCreate.section}`}
+      variant="primary"
+      onclick={sectionCreate.run}
+    >
+      <Plus size={14} aria-hidden="true" />
+      <span class="admin-header-action-label">{sectionCreate.label}</span>
+    </AdminButton>
+  {/if}
   {#if active === "gifts"}
     <AdminButton
       data-admin-action="create-gift"

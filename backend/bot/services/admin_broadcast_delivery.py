@@ -115,6 +115,14 @@ class AdminBroadcastDeliveryService:
     ) -> list[AdminBroadcastDelivery]:
         payloads: list[dict[str, Any]] = []
         async with self.session_factory() as session:
+            if survey_id := getattr(broadcast, "survey_id", None):
+                from bot.services.surveys import enroll_recipients
+                from db.survey_models import Survey
+
+                survey = await session.get(Survey, survey_id, with_for_update={"read": True})
+                if survey is None or survey.closed:
+                    raise ValueError("survey_unavailable")
+                await enroll_recipients(session, survey.id, user_ids)
             languages = await user_dal.get_language_codes_for_broadcast(session, user_ids)
             if "telegram" in channels:
                 for user_id, chat_id in await user_dal.get_telegram_recipients_for_broadcast(

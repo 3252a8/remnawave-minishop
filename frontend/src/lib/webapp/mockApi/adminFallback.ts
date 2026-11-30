@@ -1,5 +1,6 @@
 import { mockAudienceHistory } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
+import { surveyMock } from "./surveys";
 import { DEV_MOCK } from "../previewMock.js";
 import { demoPaymentIconUpload, demoUploadedImage } from "./paymentIconUpload";
 import { homeBannersResponse } from "./homeBanners";
@@ -26,6 +27,8 @@ export function adminFallbackResponse(
   if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;
+  const survey = surveyMock(path, options);
+  if (survey !== undefined) return survey;
   const themeResponse = themePackageResponse(path, options);
   const updateResponse = coreUpdateResponse(cleanPath, options);
   if (updateResponse !== undefined) return updateResponse;

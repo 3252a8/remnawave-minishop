@@ -1,5 +1,6 @@
 import { demoReferralBalances } from "./referralBalances";
 import { homeBannersResponse } from "./homeBanners";
+import { restoreDemoSurveyBalance, surveyMock } from "./surveys";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
 import { DEV_MOCK } from "../previewMock.js";
 import { DEMO_CHECKOUT_MIN_TERM_CODE, DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
@@ -83,6 +84,8 @@ export function webappFallbackResponse(
     currentLang = "ru",
     normalizeLangCode = (value: unknown) => String(value || "ru"),
   } = context;
+  const survey = surveyMock(path, options);
+  if (survey !== undefined) return survey;
   const method = String(options.method || "GET").toUpperCase();
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;
@@ -224,6 +227,7 @@ export function webappFallbackResponse(
     const botRole = params.get("bot_demo_role");
     // /me exposes id; user_id belongs to admin rows and must not mask consumers of the wrong field.
     const { user_id: legacyUserId, ...user } = DEV_MOCK.data.user;
+    const surveyWallet = restoreDemoSurveyBalance();
     return clone({
       ...DEV_MOCK.data,
       referral: issueReviewReferral(DEV_MOCK.data.referral, currentLang),
@@ -242,7 +246,8 @@ export function webappFallbackResponse(
       },
     });
   }
-  if (cleanPath === "/balance" && method === "GET") return clone(currentDemoBalance());
+  if (cleanPath === "/balance" && method === "GET")
+    return clone(restoreDemoSurveyBalance() ?? currentDemoBalance());
   if (cleanPath === "/balance/topup" && method === "POST") {
     const body = jsonBody(options);
     return {
