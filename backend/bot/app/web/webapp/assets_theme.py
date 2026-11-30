@@ -348,6 +348,8 @@ _INITIAL_THEME_TOKEN_CSS_MAP = {
     "font_sans": "--font-sans",
     "font_logo": "--font-logo",
     "font_mono": "--font-mono",
+    "home_logo_width_mobile": "--home-logo-width-mobile",
+    "home_logo_width_desktop": "--home-logo-width-desktop",
     "home_logo_scale": "--home-logo-scale",
     "home_logo_scale_desktop": "--home-logo-scale-desktop",
     "home_logo_scale_mobile": "--home-logo-scale-mobile",
@@ -365,6 +367,8 @@ _INITIAL_THEME_TOKEN_CSS_MAP = {
 }
 
 _INITIAL_THEME_LOGO_SCALE_TOKENS = {
+    "home_logo_width_mobile",
+    "home_logo_width_desktop",
     "home_logo_scale",
     "home_logo_scale_desktop",
     "home_logo_scale_mobile",

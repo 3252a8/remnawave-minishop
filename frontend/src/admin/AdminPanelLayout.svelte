@@ -388,7 +388,11 @@
   {/if}
   <aside class="admin-sidebar" aria-label={at("sidebar_navigation", {}, "Admin navigation")}>
     <div class="admin-sidebar-brand">
-      <BrandMark class="admin-brand-mark" {brand} />
+      <BrandMark
+        class="admin-brand-mark"
+        {brand}
+        logoUrl={appFaviconUseCustom ? appFaviconUrl : ""}
+      />
       <div>
         <strong class="admin-brand-title">{brandTitle}</strong>
         <small>{at("panel_title", {}, "Admin Panel")}</small>

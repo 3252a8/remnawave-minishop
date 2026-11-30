@@ -60,6 +60,8 @@ export {
   MessageSquare,
   MessageSquarePlus,
   Monitor,
+  MoveHorizontal,
+  MoveVertical,
   Minus,
   Moon,
   MousePointerClick,

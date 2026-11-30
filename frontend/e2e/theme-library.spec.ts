@@ -1,10 +1,25 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { strToU8, zipSync, unzipSync } from "fflate";
 
 const url = "/demo/runtime/app/?screen=admin&admin_section=appearance";
 const sample = path.resolve("../docs-site/public/demo/theme-examples.zip");
+
+async function openLogoPanel(settings: Locator): Promise<Locator> {
+  const opened = settings.page().context().waitForEvent("page");
+  await settings.getByRole("button", { name: "Изменить границы на главной" }).click();
+  const cabinet = await opened;
+  const panel = cabinet.locator(".logo-editor-panel");
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+async function applyLogo(panel: Locator) {
+  await panel.getByRole("button", { name: "Применить к теме" }).click();
+  await expect(panel.getByRole("status")).toContainText("переданы");
+  await panel.page().close();
+}
 
 for (const viewport of [
   { width: 1280, height: 900 },
@@ -19,12 +34,23 @@ for (const viewport of [
     const editor = page.locator(".appearance-settings-dialog");
     await editor.locator(".appearance-variant-tab").last().click();
     const inputs = editor.locator(".appearance-default-scale-row input[type=number]");
-    await expect(inputs).toHaveCount(4);
-    const values = ["20", "35", "150", "175"];
+    await expect(inputs).toHaveCount(2);
+    const values = ["20", "35"];
     for (const [index, value] of values.entries()) {
       await inputs.nth(index).fill(value);
       await expect(inputs.nth(index)).toHaveValue(value);
     }
+    const logoSizes = [
+      { device: "Компьютер", width: "140", height: "150" },
+      { device: "Телефон", width: "165", height: "175" },
+    ];
+    const logo = await openLogoPanel(editor);
+    for (const { device, width, height } of logoSizes) {
+      await logo.getByRole("button", { name: device }).click();
+      await logo.getByRole("spinbutton", { name: "Ширина логотипа" }).fill(width);
+      await logo.getByRole("spinbutton", { name: "Высота логотипа" }).fill(height);
+    }
+    await applyLogo(logo);
     await editor.locator(".dialog-head button").click();
     const save = library.getByRole("button", { name: "Сохранить", exact: true });
     await save.click();
@@ -34,6 +60,17 @@ for (const viewport of [
     for (const [index, value] of values.entries()) {
       await expect(inputs.nth(index)).toHaveValue(value);
     }
+    const savedLogo = await openLogoPanel(editor);
+    for (const { device, width, height } of logoSizes) {
+      await savedLogo.getByRole("button", { name: device }).click();
+      await expect(savedLogo.getByRole("spinbutton", { name: "Ширина логотипа" })).toHaveValue(
+        width
+      );
+      await expect(savedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue(
+        height
+      );
+    }
+    await savedLogo.page().close();
   });
 
   test("theme library lifecycle " + viewport.width, async ({ page }) => {
@@ -104,11 +141,15 @@ for (const viewport of [
     await expect(dialog).toBeVisible();
     await dialog.locator('input[type="file"]').setInputFiles(sample);
     await expect(dialog.locator(".import-candidate")).toHaveCount(2);
-    await dialog.getByRole("button", { name: "Посмотреть ocean", exact: true }).click();
+    const previewButton = dialog.getByRole("button", { name: "Посмотреть ocean", exact: true });
+    await previewButton.press("Enter");
     let importPreview = page.locator(".appearance-preview-dialog");
     await expect(importPreview).toContainText("В теме нет изображения для предпросмотра");
     await expect(importPreview.locator("iframe")).toHaveCount(0);
-    await importPreview.locator(".dialog-head button").click();
+    await expect(importPreview.locator(".dialog-close-button")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(importPreview).toBeHidden();
+    await expect(previewButton).toBeFocused();
     await dialog.getByRole("button", { name: /Установить/ }).click();
     await expect(dialog).toBeHidden();
     await expect(library.locator(".library-theme-card")).toHaveCount(5);
@@ -372,20 +413,42 @@ for (const viewport of [
       for (let index = 0; index < steps; index++) await input.press("ArrowRight");
       await expect(input).toHaveValue(expected);
     };
-    await setRangeValue("Логотип на десктопе", 10, "100");
-    await setRangeValue("Логотип на мобильных", 15, "125");
+    const logo = await openLogoPanel(settings);
+    for (const [device, initial, expected] of [
+      ["Компьютер", "95", "100"],
+      ["Телефон", "120", "125"],
+    ]) {
+      await logo.getByRole("button", { name: device }).click();
+      const height = logo.getByRole("spinbutton", { name: "Высота логотипа" });
+      await height.fill(initial);
+      await logo
+        .page()
+        .getByRole("button", { name: "Высота логотипа", exact: true })
+        .press("ArrowDown");
+      await expect(height).toHaveValue(expected);
+    }
+    await applyLogo(logo);
     await setRangeValue("Скругление", 9, "13");
     await setRangeValue("Прозрачность", 37, "37");
     await settings.getByRole("tab", { name: "Светлая", exact: true }).click();
     await settings.getByRole("tab", { name: "Темная", exact: true }).click();
-    await expect(settings.locator('input[aria-label="Логотип на мобильных"]')).toHaveValue("125");
+    const variantLogo = await openLogoPanel(settings);
+    await variantLogo.getByRole("button", { name: "Телефон" }).click();
+    await expect(variantLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue(
+      "125"
+    );
+    await variantLogo.page().close();
     await settings.locator(".dialog-head button").click();
     await library.getByRole("button", { name: "Сохранить", exact: true }).click();
 
     await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
     await settings.getByRole("tab", { name: "Темная", exact: true }).click();
-    await expect(settings.locator('input[aria-label="Логотип на десктопе"]')).toHaveValue("100");
-    await expect(settings.locator('input[aria-label="Логотип на мобильных"]')).toHaveValue("125");
+    const savedLogo = await openLogoPanel(settings);
+    await savedLogo.getByRole("button", { name: "Компьютер" }).click();
+    await expect(savedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue("100");
+    await savedLogo.getByRole("button", { name: "Телефон" }).click();
+    await expect(savedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue("125");
+    await savedLogo.page().close();
     await expect(settings.locator('input[aria-label="Скругление"]')).toHaveValue("13");
     await expect(settings.locator('input[aria-label="Прозрачность"]')).toHaveValue("37");
   });
@@ -428,8 +491,13 @@ test("imported admin theme applies without toggling its checkbox", async ({ page
   const settings = page.locator(".appearance-settings-dialog");
   await settings.locator(".appearance-custom-extras summary").click();
   await expect(settings.getByRole("checkbox", { name: "Использовать в админке" })).toBeChecked();
-  await expect(settings.locator('input[aria-label="Логотип на мобильных"]')).toHaveValue("125");
   await expect(settings.locator('input[aria-label="Скругление"]')).toHaveValue("0");
+  const importedLogo = await openLogoPanel(settings);
+  await importedLogo.getByRole("button", { name: "Телефон" }).click();
+  await expect(importedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue(
+    "125"
+  );
+  await importedLogo.page().close();
 });
 
 test("theme editor keeps known font names when a package uses a different fallback stack", async ({

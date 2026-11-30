@@ -1,6 +1,7 @@
 import { mockAudienceHistory } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { DEV_MOCK } from "../previewMock.js";
+import { demoPaymentIconUpload, demoUploadedImage } from "./paymentIconUpload";
 import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
@@ -263,6 +264,12 @@ export function adminFallbackResponse(
         { uuid: "2f2f6e0a-1f2d-4e80-a33b-0ebf3a409012", name: "Trial warmup" },
       ],
     };
+  }
+  if (path === "/admin/appearance/logo" && options.body instanceof FormData) {
+    return demoUploadedImage(options, 16_000_000, 1024).then((url) => {
+      persistDemoSettings({ WEBAPP_LOGO_URL: url });
+      return { ok: true, logo_url: url, persisted: true };
+    });
   }
   if (path === "/admin/appearance/logo") {
     const logoUrl = "/webapp-uploaded-logo/logo-0000000000000000.png";

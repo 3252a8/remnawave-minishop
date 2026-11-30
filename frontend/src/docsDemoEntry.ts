@@ -81,11 +81,11 @@ async function loadInstallGuidesConfig(): Promise<void> {
 }
 
 function prepareMockConfig(mockMode: string): void {
-  restoreDemoSettings();
   const logoUrl = runtimePath("default-brand/default-logo.webp");
   const faviconUrl = runtimePath(`default-brand/favicons/${DEFAULT_FAVICON_DIGEST}/icon-180.png`);
   DEV_MOCK.config.logoUrl = logoUrl;
   DEV_MOCK.config.faviconUrl = faviconUrl;
+  restoreDemoSettings();
   DEV_MOCK.config.languages = (DEV_MOCK.config.languages || []).filter(
     (item: { code?: string } | null) => item?.code !== "uk"
   );

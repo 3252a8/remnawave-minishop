@@ -8,6 +8,21 @@ export function focusFirstDialogControl(getDialog: () => HTMLElement | null): vo
   });
 }
 
+export function restoreFocusOnDialogClose(dialog: HTMLElement): () => void {
+  const trigger = document.activeElement;
+  const parentCard = trigger?.closest<HTMLElement>(".dialog-card");
+  return () => {
+    const active = document.activeElement;
+    if (active !== document.body && active?.closest('[role="dialog"]') !== dialog) return;
+
+    if (trigger instanceof HTMLElement && trigger.isConnected && !trigger.matches(":disabled")) {
+      trigger.focus({ preventScroll: true });
+    } else if (parentCard?.isConnected) {
+      parentCard.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus({ preventScroll: true });
+    }
+  };
+}
+
 export function handleDialogFocusTrap(
   event: KeyboardEvent,
   dialog: HTMLElement | null,

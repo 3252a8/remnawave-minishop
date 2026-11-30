@@ -41,6 +41,8 @@ def _settings(**overrides):
         "email_auth_configured": True,
         "smtp_delivery_configured": True,
         "DEFAULT_LANGUAGE": "en",
+        "WEBAPP_FAVICON_USE_CUSTOM": False,
+        "WEBAPP_FAVICON_URL": "",
         "WEBAPP_PRIMARY_COLOR": "#00fe7a",
         "WEBAPP_TITLE": "Mini Shop",
         "WEBAPP_LOGO_URL": "",

@@ -5,6 +5,7 @@
   import {
     focusFirstDialogControl,
     handleDialogFocusTrap,
+    restoreFocusOnDialogClose,
   } from "$lib/components/dialogFocusTrap.js";
   import { lockPageScroll } from "$lib/webapp/scrollLock.js";
   import type { Snippet } from "svelte";
@@ -118,6 +119,7 @@
   <Portal disabled={!portal}>
     <div
       bind:this={overlay}
+      {@attach restoreFocusOnDialogClose}
       class="dialog"
       class:dialog-mobile-fullscreen={mobileFullscreen}
       role="dialog"

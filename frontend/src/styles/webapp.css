@@ -3438,7 +3438,8 @@ a {
 .home-layout {
   display: grid;
   height: calc(100dvh - 34px);
-  grid-template-rows: minmax(0, 1fr) auto;
+  --home-brand-min-height: min(8rem, 22dvh);
+  grid-template-rows: minmax(var(--home-brand-min-height), 1fr) auto;
   gap: 18px;
   padding-bottom: var(--bottom-nav-clearance);
   animation: section-enter 0.24s ease-out both;
@@ -3469,7 +3470,11 @@ a {
 }
 
 .app-shell .home-brand .brand-mark.brand-mark-xl {
-  width: min(calc(6rem * var(--home-logo-scale-effective, 1)), 100cqh, 100cqw);
+  width: min(
+    calc(6rem * var(--home-logo-width-effective, 1)),
+    calc(100cqh * var(--home-logo-width-effective, 1) / var(--home-logo-scale-effective, 1)),
+    100cqw
+  );
   height: min(calc(6rem * var(--home-logo-scale-effective, 1)), 100cqh, 100cqw);
   font-size: min(calc(4.375rem * var(--home-logo-scale-effective, 1)), 70cqh, 70cqw);
 }
@@ -4390,7 +4395,6 @@ a {
     width: min(100%, 680px);
     height: calc(100dvh - 74px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
     justify-self: center;
     gap: clamp(24px, 4vh, 52px);
     max-width: none;
@@ -4423,8 +4427,8 @@ a {
   .app-shell .home-brand .brand-mark.brand-mark-lg,
   .app-shell .home-brand .brand-mark.brand-mark-xl {
     width: min(
-      calc(clamp(180px, 18vw, 260px) * var(--home-logo-scale-effective, 1)),
-      100cqh,
+      calc(clamp(180px, 18vw, 260px) * var(--home-logo-width-effective, 1)),
+      calc(100cqh * var(--home-logo-width-effective, 1) / var(--home-logo-scale-effective, 1)),
       100cqw
     );
     height: min(

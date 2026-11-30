@@ -225,6 +225,8 @@ def test_email_templates_use_override_only_language_without_base_locale_file(tmp
     settings = SimpleNamespace(
         DEFAULT_LANGUAGE="ru",
         EMAIL_CODE_TTL_SECONDS=600,
+        WEBAPP_FAVICON_USE_CUSTOM=False,
+        WEBAPP_FAVICON_URL="",
         WEBAPP_LOGO_URL="",
         WEBAPP_PRIMARY_COLOR="#00fe7a",
         WEBAPP_TITLE="Remnawave",

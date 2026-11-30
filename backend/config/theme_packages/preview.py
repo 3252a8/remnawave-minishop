@@ -132,7 +132,7 @@ def render_preview(folder: Path, theme: WebappTheme, variant: str, *, legacy: bo
     declarations: list[str] = []
     for name, value in tokens.items():
         css_name = name.replace("_", "-")
-        if name.startswith("home_logo_scale"):
+        if name.startswith(("home_logo_scale", "home_logo_width")):
             scale = float(value)
             declarations.append(f"--{css_name}:{scale / 100:g}")
         elif isinstance(value, str):

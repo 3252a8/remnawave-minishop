@@ -426,6 +426,7 @@ input {
 }
 
 .app-shell {
+  --home-logo-width-effective: var(--home-logo-width-mobile, var(--home-logo-scale-effective));
   --home-logo-scale-effective: var(--home-logo-scale-mobile, var(--home-logo-scale, 1));
   min-height: 100dvh;
   background: var(--bg) !important;
@@ -440,6 +441,7 @@ input {
 
 @media (min-width: 1024px) {
   .app-shell {
+    --home-logo-width-effective: var(--home-logo-width-desktop, var(--home-logo-scale-effective));
     --home-logo-scale-effective: var(--home-logo-scale-desktop, var(--home-logo-scale, 1));
   }
 }

@@ -77,6 +77,8 @@ def _settings(**overrides):
         SUBSCRIPTION_MINI_APP_URL="https://app.example.test/",
         WEBAPP_PRIMARY_COLOR="#00fe7a",
         WEBAPP_TITLE="Minishop",
+        WEBAPP_FAVICON_USE_CUSTOM=False,
+        WEBAPP_FAVICON_URL="",
         WEBAPP_LOGO_URL="",
         email_auth_configured=True,
         smtp_delivery_configured=True,

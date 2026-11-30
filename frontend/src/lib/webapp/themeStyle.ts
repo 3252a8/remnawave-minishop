@@ -83,6 +83,8 @@ const TOKEN_TO_CSS_VAR: Record<string, string> = {
   font_logo: "--font-logo",
   font_mono: "--font-mono",
   transparency: "--theme-transparency",
+  home_logo_width_mobile: "--home-logo-width-mobile",
+  home_logo_width_desktop: "--home-logo-width-desktop",
   home_logo_scale: "--home-logo-scale",
   home_logo_scale_desktop: "--home-logo-scale-desktop",
   home_logo_scale_mobile: "--home-logo-scale-mobile",
@@ -112,6 +114,8 @@ const ADMIN_TOKEN_FALLBACKS: Record<string, string> = {
 };
 
 const LOGO_SCALE_TOKEN_KEYS = new Set([
+  "home_logo_width_mobile",
+  "home_logo_width_desktop",
   "home_logo_scale",
   "home_logo_scale_desktop",
   "home_logo_scale_mobile",

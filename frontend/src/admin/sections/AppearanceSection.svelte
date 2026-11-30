@@ -33,6 +33,7 @@
   } from "$lib/admin/appearanceOptions";
   import "./AppearanceSection.css";
   import AppearanceLibrary from "./appearance/AppearanceLibrary.svelte";
+  import HomeLogoPreview from "./appearance/HomeLogoPreview.svelte";
   import HomeBannersPanel from "./appearance/HomeBannersPanel.svelte";
   import AppearanceBrandCard from "./appearance/AppearanceBrandCard.svelte";
   import AppearanceDefaultThemeEditor from "./appearance/AppearanceDefaultThemeEditor.svelte";
@@ -345,20 +346,6 @@
     return isThemePropertyDirty(defaultTheme, "active_variant");
   }
 
-  function isThemeHomeLogoScaleDirty(
-    theme: ThemeEntry | null | undefined,
-    mode: LogoMode,
-    variant: string | null = null
-  ): boolean {
-    if (!theme) return false;
-    const savedTheme = savedThemeByKey(theme.key);
-    if (!savedTheme) return false;
-    return (
-      Number(themesStore.resolveThemeHomeLogoScale(theme, mode, variant)) !==
-      Number(themesStore.resolveThemeHomeLogoScale(savedTheme, mode, variant))
-    );
-  }
-
   function fontItemsWithCurrent(items: FontOption[], value: unknown): FontOption[] {
     return fontItemsWithCurrentOptions(
       items,
@@ -597,21 +584,6 @@
     setDefaultTransparency(inputValue(event), variant);
   }
 
-  function defaultLogoScaleInputHandler(
-    mode: LogoMode,
-    variant: ThemeVariant = defaultEditorVariant
-  ): (event: Event) => void {
-    return (event) => setDefaultHomeLogoScale(mode, inputValue(event), variant);
-  }
-
-  function themeLogoScaleInputHandler(
-    theme: ThemeEntry,
-    mode: LogoMode,
-    variant = themeVariant(theme)
-  ): (event: Event) => void {
-    return (event) => setThemeHomeLogoScale(theme, mode, inputValue(event), variant);
-  }
-
   function defaultTokenInputHandler(
     tokenKey: string,
     variant: ThemeVariant = defaultEditorVariant
@@ -751,6 +723,14 @@
     return url.toString();
   }
 
+  function prepareLogoPreview(key: string, variant: ThemeVariant): string {
+    const catalog = clonePreviewCatalog();
+    const selected = catalog.themes.find((theme) => theme.key === key);
+    if (selected) selected.active_variant = variant;
+    writeThemePreviewDraft(catalog, key);
+    return themePreviewUrl(key);
+  }
+
   function previewTheme(event: MouseEvent, theme: ThemeEntry): void {
     event.stopPropagation();
     writeThemePreviewDraft(clonePreviewCatalog(), theme.key);
@@ -798,6 +778,7 @@
 
 {#snippet defaultEditor()}
   <AppearanceDefaultThemeEditor
+    {prepareLogoPreview}
     {at}
     {defaultTheme}
     {defaultVariant}
@@ -824,10 +805,8 @@
     {defaultRadiusInputHandler}
     {defaultTransparencyRangeHandler}
     {defaultTransparencyInputHandler}
-    {isThemeHomeLogoScaleDirty}
     {defaultHomeLogoScale}
     {defaultLogoScaleSelectHandler}
-    {defaultLogoScaleInputHandler}
     {defaultTokenValue}
     {pickerHex}
     {defaultColorInputHandler}
@@ -841,6 +820,7 @@
 
 {#snippet customEditor(themeKey: string)}
   <AppearanceCustomThemes
+    {prepareLogoPreview}
     {at}
     customThemes={customThemes.filter((theme) => !themeKey || theme.key === themeKey)}
     {activeKey}
@@ -872,10 +852,8 @@
     {themeCssVariableInputHandler}
     {isThemePropertyDirty}
     {toggleAdminTheme}
-    {isThemeHomeLogoScaleDirty}
     {homeLogoScale}
     {themeLogoScaleSelectHandler}
-    {themeLogoScaleInputHandler}
     {previewThemeClickHandler}
   />
 {/snippet}
@@ -906,6 +884,22 @@
     onpreview={previewTheme}
     oncapture={captureTheme}
   />
+  {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
+    {@const variant = themeVariant(theme)}
+    <HomeLogoPreview
+      {at}
+      prepare={() => prepareLogoPreview(theme.key, variant)}
+      height={(mode) => homeLogoScale(theme, mode, variant)}
+      width={(mode) =>
+        Number(
+          customThemeTokens(theme, variant)["home_logo_width_" + mode] ??
+            homeLogoScale(theme, mode, variant)
+        )}
+      setHeight={(mode, value) => setThemeHomeLogoScale(theme, mode, value, variant)}
+      setWidth={(mode, value) =>
+        setCustomThemeToken(theme, "home_logo_width_" + mode, String(value), variant)}
+    />
+  {/each}
   <HomeBannersPanel
     {at}
     {currentLang}

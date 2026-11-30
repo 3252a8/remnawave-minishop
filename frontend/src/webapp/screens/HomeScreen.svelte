@@ -17,6 +17,8 @@
   } from "$components/ui/icons.js";
 
   import MaintenanceAnnouncements from "../MaintenanceAnnouncements.svelte";
+  import HomeLogoEditor from "../HomeLogoEditor.svelte";
+  import { currentLogoSession } from "$lib/webapp/logoEditor";
   import HomeAnnouncements from "../HomeAnnouncements.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { AttentionDot } from "$components/ui/index.js";
@@ -65,6 +67,8 @@
   } from "$lib/webapp/types.js";
   import type { ServerStatusStore } from "$lib/webapp/stores/serverStatusStore.svelte";
 
+  const logoEditor = currentLogoSession();
+  let logoSlot = $state<HTMLElement>();
   const SUBSCRIPTION_EXPIRY_WARNING_MS = 72 * 60 * 60 * 1000;
   const SUBSCRIPTION_EXPIRING_SOON_MS = 24 * 60 * 60 * 1000;
   const RESET_DETAIL_TRANSITION = { duration: 220 };
@@ -462,10 +466,11 @@
   });
 </script>
 
+{#if logoEditor}<HomeLogoEditor session={logoEditor} mark={logoSlot} {t} />{/if}
 <main class="home-layout">
   <div class="login-brand home-brand" style="position:relative;isolation:isolate">
     <ThemeEffectSurface name="home.header.surface" />
-    <div class="home-logo-slot">
+    <div class="home-logo-slot" bind:this={logoSlot}>
       <BrandMark {brand} size="xl" />
     </div>
     <h1>{brandTitle}</h1>
