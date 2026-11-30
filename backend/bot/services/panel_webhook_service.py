@@ -264,6 +264,12 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                 sub, "suspended_at", None
             ):
                 return
+            if (
+                getattr(sub, "grace_until", None)
+                and not getattr(sub, "grace_finished_at", None)
+                and self._panel_grace_event(sub, user_payload)
+            ):
+                return
             telegram_id = self._payload_telegram_id(user_payload)
             internal_user_id = (
                 int(db_user.user_id) if db_user else int(getattr(sub, "user_id", 0) or 0)
@@ -481,6 +487,14 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                 reply_markup=markup,
                 **kwargs,
             )
+
+    @staticmethod
+    def _panel_grace_event(sub: Any, payload: dict[str, Any]) -> bool:
+        from bot.utils.traffic_reset import parse_panel_datetime
+
+        stamp = parse_panel_datetime(payload.get("expireAt"))
+        grace = parse_panel_datetime(sub.grace_until)
+        return bool(stamp and grace and abs((stamp - grace).total_seconds()) < 60)
 
     @classmethod
     def _stage_for_event(

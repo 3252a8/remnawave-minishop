@@ -631,6 +631,8 @@ WEBAPP_SUBSCRIPTION_SCHEMA: dict[str, Any] = {
     "properties": {
         "active": BOOLEAN_SCHEMA,
         "status": STRING_SCHEMA,
+        "grace_until": NULLABLE_STRING_SCHEMA,
+        "grace_banner_appearance": STRING_SCHEMA,
         "end_date": NULLABLE_STRING_SCHEMA,
         "end_date_text": NULLABLE_STRING_SCHEMA,
         "days_left": INTEGER_SCHEMA,

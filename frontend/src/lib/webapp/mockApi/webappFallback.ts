@@ -20,7 +20,12 @@ import { currentDemoBalance, spendDemoBalance } from "./balance";
 import { balanceRecurringEligible } from "../balanceUiPolicy";
 import { applyDemoDeviceTopup, demoDeviceTopupPlan } from "./deviceTopup";
 import type { AdminDemoFixtures } from "./adminFixtures";
-import { demoPaymentStatuses, isDeviceTopupSaleMode, nextDemoPaymentId } from "./state";
+import {
+  demoPaymentStatuses,
+  demoSettingsChanges,
+  isDeviceTopupSaleMode,
+  nextDemoPaymentId,
+} from "./state";
 import { issueReviewReferral } from "./issueReview";
 
 function demoCheckoutQuote(body: DemoRecord) {
@@ -230,7 +235,27 @@ export function webappFallbackResponse(
     const surveyWallet = restoreDemoSurveyBalance();
     return clone({
       ...DEV_MOCK.data,
-      referral: issueReviewReferral(DEV_MOCK.data.referral, currentLang),
+      ...(surveyWallet ? { balance: surveyWallet } : {}),
+      ...(["1", "expired"].includes(params.get("grace_demo") || "")
+        ? {
+            subscription: {
+              ...DEV_MOCK.data.subscription,
+              active: false,
+              status: "EXPIRED",
+              end_date: "2026-05-27T09:00:00Z",
+              end_date_text: "27.05.2026",
+              grace_until: params.get("grace_demo") === "1" ? "2026-05-30T09:00:00Z" : null,
+              grace_banner_appearance: String(
+                demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
+              ),
+              days_left: 0,
+            },
+          }
+        : {}),
+      referral: demoReferralBalances(
+        issueReviewReferral(DEV_MOCK.data.referral, currentLang),
+        DEV_MOCK.data.settings.user_balance_enabled ? currentDemoBalance().currency : null
+      ),
       user: {
         ...user,
         id: user.id ?? legacyUserId,

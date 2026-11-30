@@ -3212,7 +3212,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
 
         async def _record_tick(tick_name, _tick):
             ticks.append(tick_name)
-            if len(ticks) >= 4:
+            if tick_name == "premium_fast":
                 worker.stop()
 
         @asynccontextmanager
@@ -3227,6 +3227,8 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
             ticks,
             [
                 "traffic_period",
+                "subscription_grace",
+                "expired_external_squads",
                 "panel_tariff_tag_cleanup",
                 "legacy_throttle_recovery",
                 "premium_fast",

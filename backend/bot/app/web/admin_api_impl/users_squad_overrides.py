@@ -114,16 +114,36 @@ async def admin_user_squad_overrides_route(request: web.Request) -> web.Response
             managed_squads, _managed_source = (
                 subscription_service._managed_panel_squad_uuids_for_subscription(active_sub)
             )
+            grace = None
+            if active_sub is None:
+                latest = await subscription_dal.get_latest_subscription_by_user_id(
+                    session, target_id, panel_user_uuid
+                )
+                if (
+                    latest
+                    and getattr(latest, "grace_until", None)
+                    and not getattr(latest, "grace_finished_at", None)
+                ):
+                    grace = latest
+            external_default = (
+                grace.grace_external_squad_uuid
+                if grace
+                else subscription_service._tariff_external_for_subscription(active_sub)
+            )
             effective_fields = await subscription_service.build_effective_panel_squad_fields(
                 session,
                 user_id=target_id,
                 panel_user_uuid=panel_user_uuid,
                 managed_internal_squads=managed_squads,
+                external_default_uuid=external_default,
                 discover_panel_overrides=False,
                 include_internal_squads=True,
                 keep_manual_internal_squads=body.add_internal_squad_uuids,
                 source="admin_squad_overrides",
             )
+            if grace:
+                effective_fields["activeInternalSquads"] = [grace.grace_internal_squad_uuid]
+
             panel_response = await subscription_service.panel_service.update_user_details_on_panel(
                 panel_user_uuid,
                 {"uuid": panel_user_uuid, **effective_fields},

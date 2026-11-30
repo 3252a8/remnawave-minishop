@@ -660,6 +660,14 @@ async def _perform_sync_impl(
                                 numeric_generation=numeric_generation,
                             )
 
+                            # Grace extends only the panel expiry. Paid dates stay authoritative.
+                            if (
+                                existing_sub_by_uuid is not None
+                                and getattr(existing_sub_by_uuid, "grace_until", None)
+                                and not getattr(existing_sub_by_uuid, "grace_finished_at", None)
+                            ):
+                                continue
+
                             # If the panel reports the subscription as ACTIVE, deactivate all other active subscriptions first  # noqa: E501
                             if panel_status_means_active(panel_status):
                                 await deactivate_replaced_panel_rows(

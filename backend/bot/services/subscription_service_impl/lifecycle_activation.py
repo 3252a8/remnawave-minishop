@@ -656,6 +656,10 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             previous_managed_squads, _ = self._managed_panel_squad_uuids_for_subscription(
                 previous_squad_subscription
             )
+        grace_internal = getattr(previous_squad_subscription, "grace_internal_squad_uuid", None)
+        grace_external = getattr(previous_squad_subscription, "grace_external_squad_uuid", None)
+        if grace_internal:
+            previous_managed_squads = [*previous_managed_squads, grace_internal]
         override_detection_managed_squads = list(
             dict.fromkeys([*previous_managed_squads, *(managed_squads or [])])
         )
@@ -684,6 +688,11 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             "panel_subscription_uuid": panel_sub_link_id,
             "start_date": subscription_start_date,
             "end_date": final_end_date,
+            "grace_until": None,
+            "grace_applied_at": None,
+            "grace_finished_at": None,
+            "grace_internal_squad_uuid": None,
+            "grace_external_squad_uuid": None,
             "duration_months": days_to_legacy_months(fixed_duration_days)
             if fixed_duration_days is not None
             else months_int,
@@ -861,9 +870,11 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 user_id=user_id,
                 panel_user_uuid=panel_user_uuid,
                 external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                previous_external_uuid=grace_external
+                or getattr(new_or_updated_sub, "tariff_managed_external_uuid", None),
                 managed_internal_squads=managed_squads,
                 override_detection_managed_internal_squads=(override_detection_managed_squads),
-                include_internal_squads=bool(tariff or managed_squads),
+                include_internal_squads=bool(grace_internal or tariff or managed_squads),
                 source="paid_activation",
             )
         )

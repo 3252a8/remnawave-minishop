@@ -26,6 +26,7 @@ from bot.services.device_topup_availability import (
     resolve_device_topup_availability,
 )
 from bot.services.panel_api_service import PanelApiService
+from bot.services.subscription_grace import visible_grace_until
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.traffic_topup_availability import resolve_traffic_topup_availability
 from bot.utils.callback_answer import (
@@ -121,14 +122,19 @@ async def my_subscription_command_handler(
         await target.answer(get_text("error_service_unavailable"))
         return
 
-    active = await subscription_service.get_active_subscription_details(
-        session, await _event_user_id(session, event)
-    )
+    account_id = await _event_user_id(session, event)
+    active = await subscription_service.get_active_subscription_details(session, account_id)
     context = callback_context_from_back_callback(back_callback)
     suffix = callback_suffix_for_context(context)
 
     if not active:
-        text = get_text("subscription_not_active")
+        latest = await subscription_dal.get_latest_subscription_by_user_id(session, account_id)
+        grace = visible_grace_until(latest)
+        text = (
+            get_text("subscription_grace_message", date=grace.strftime("%Y-%m-%d %H:%M UTC"))
+            if grace
+            else get_text("subscription_not_active")
+        )
 
         buy_button = InlineKeyboardButton(
             text=get_text("menu_subscribe_inline"),

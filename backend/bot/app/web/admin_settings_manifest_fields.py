@@ -10,7 +10,11 @@ from bot.app.web.admin_settings_notification_manifest_fields import (
     NOTIFICATION_SETTINGS_FIELDS,
 )
 from bot.app.web.admin_settings_partner_manifest_fields import PARTNER_SETTINGS_FIELDS
-from bot.app.web.admin_settings_subscription_days_fields import SUBSCRIPTION_DAYS_SETTINGS_FIELDS
+from bot.app.web.admin_settings_referral_fields import REFERRAL_SETTINGS_FIELDS
+from bot.app.web.admin_settings_subscription_days_fields import (
+    GRACE_SETTINGS_FIELDS,
+    SUBSCRIPTION_DAYS_SETTINGS_FIELDS,
+)
 from bot.app.web.admin_settings_telegram_chat_menu_fields import TELEGRAM_CHAT_MENU_FIELDS
 from bot.app.web.admin_settings_trial_manifest_fields import TRIAL_SETTINGS_FIELDS
 
@@ -249,6 +253,7 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "Default External Squad",
         "Optional External Squad UUID for new users.",
     ),
+    *GRACE_SETTINGS_FIELDS,
     # ─── Web app appearance ────────────────────────────────────────
     SettingField(
         "SUBSCRIPTION_MINI_APP_URL",

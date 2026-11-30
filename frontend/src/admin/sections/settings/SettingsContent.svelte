@@ -14,6 +14,9 @@
   } from "$components/ui/icons.js";
   import { Switch } from "$components/ui/primitives.js";
   import { AdminBadge, AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
+  import PanelSquadField from "./PanelSquadField.svelte";
+  import MaintenanceAppearanceField from "$lib/admin/components/MaintenanceAppearanceField.svelte";
+  import LoginMethodHints from "./LoginMethodHints.svelte";
   import SettingsLoadStatus from "./SettingsLoadStatus.svelte";
   import SettingsDisclosureTrigger from "./SettingsDisclosureTrigger.svelte";
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
@@ -258,65 +261,6 @@
     copiedLoginProviderKey = (await copyTextToClipboard(value)) ? key : "";
   }
 </script>
-
-{#snippet renderLoginMethodHints()}
-  {@const emailReady =
-    configuredValue("QA_AUTH_ENABLED") ||
-    (configuredValue("SMTP_HOST") &&
-      configuredValue("SMTP_PORT") &&
-      configuredValue("SMTP_USERNAME") &&
-      configuredValue("SMTP_PASSWORD") &&
-      configuredValue("SMTP_FROM_EMAIL"))}
-  {@const telegramReady = configuredValue("TELEGRAM_OAUTH_CLIENT_ID")}
-  <div class="admin-login-method-hints">
-    {#if configuredValue("EMAIL_LOGIN_ENABLED") && !emailReady}
-      <div class="admin-settings-warning">
-        <FileText size={18} />
-        <div class="admin-settings-warning-copy">
-          <strong>{at("settings_login_email_setup_title", {}, "Email needs SMTP")}</strong>
-          <p>
-            {at(
-              "settings_login_email_setup_hint",
-              {},
-              "Configure SMTP before enabling email codes and password recovery."
-            )}
-          </p>
-        </div>
-        <AdminButton
-          class="admin-settings-warning-action"
-          size="sm"
-          variant="ghost"
-          onclick={() => onOpenSettingsPath(["email", "smtp"])}
-        >
-          {at("settings_login_open_smtp", {}, "Open SMTP")}
-        </AdminButton>
-      </div>
-    {/if}
-    {#if configuredValue("TELEGRAM_LOGIN_ENABLED") && !telegramReady}
-      <div class="admin-settings-warning">
-        <FileText size={18} />
-        <div class="admin-settings-warning-copy">
-          <strong>{at("settings_login_telegram_setup_title", {}, "Telegram bot setup")}</strong>
-          <p>
-            {at(
-              "settings_login_telegram_setup_hint",
-              {},
-              "A bot token and Telegram Login client are required outside Telegram Mini Apps."
-            )}
-          </p>
-        </div>
-        <AdminButton
-          class="admin-settings-warning-action"
-          size="sm"
-          variant="ghost"
-          onclick={() => onOpenSettingsPath(["login_methods", "telegram"])}
-        >
-          {at("settings_login_open_telegram", {}, "Open Telegram")}
-        </AdminButton>
-      </div>
-    {/if}
-  </div>
-{/snippet}
 
 {#snippet renderLoginProviderHelp(provider: string)}
   {#if provider === "discord" || provider === "google" || provider === "yandex" || provider === "passkey"}
@@ -590,7 +534,32 @@
         {/if}
       </div>
       <div class="admin-setting-control">
-        {#if field.type === "bool" || field.key === "SUBSCRIPTION_LINK_MODE"}
+        {#if field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON"}
+          <MaintenanceAppearanceField
+            {at}
+            value={valueFor(field)}
+            onchange={(next) => markFieldDirty(field.key, next)}
+          />
+        {:else if field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON"}
+          <MaintenanceAppearanceField
+            {at}
+            value={valueFor(field)}
+            onchange={(value) => markFieldDirty(field.key, value)}
+          />
+        {:else if ["USER_SQUAD_UUIDS", "USER_EXTERNAL_SQUAD_UUID", "SUBSCRIPTION_GRACE_INTERNAL_UUID", "SUBSCRIPTION_GRACE_EXTERNAL_UUID", "TRIAL_SQUAD_UUIDS", "TRIAL_PREMIUM_SQUAD_UUIDS"].includes(field.key)}
+          <PanelSquadField
+            fieldKey={field.key}
+            label={fieldLabelText(field)}
+            emptyLabel={at("panel_squad_none")}
+            value={fieldTextValue(field)}
+            onchange={(value) => markFieldDirty(field.key, value)}
+          />
+          {#if field.key === "SUBSCRIPTION_GRACE_INTERNAL_UUID" && configuredValue("SUBSCRIPTION_GRACE_ENABLED") && !configuredValue(field.key)}
+            <small class="settings-field-warning" role="status"
+              >{at("settings_grace_squad_required")}</small
+            >
+          {/if}
+        {:else if field.type === "bool" || field.key === "SUBSCRIPTION_LINK_MODE"}
           <div class="admin-setting-switch">
             <Switch.Root
               aria-label={fieldLabelText(field)}
@@ -903,7 +872,7 @@
           <div id={sectionContentId} class="admin-accordion-content" data-state="open">
             <div class="admin-settings-fields">
               {#if section.id === "login_methods"}
-                {@render renderLoginMethodHints()}
+                <LoginMethodHints {at} {configuredValue} {onOpenSettingsPath} />
               {/if}
               {#if rootGroup}
                 {#if rootGroup.providerInfo}
@@ -995,5 +964,13 @@
 
   .admin-setting--full-width .admin-setting-control {
     width: 100%;
+  }
+
+  /* Own line under the control: the setting cannot work until it is filled in. */
+  .settings-field-warning {
+    flex: 1 0 100%;
+    color: var(--warning-text);
+    font-size: 12px;
+    line-height: 1.35;
   }
 </style>

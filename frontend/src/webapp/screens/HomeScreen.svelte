@@ -9,7 +9,6 @@
     CheckCircle2,
     CalendarDays,
     CircleQuestionMark,
-    CircleX,
     CreditCard,
     Database,
     Download,
@@ -21,6 +20,8 @@
   import MaintenanceAnnouncements from "../MaintenanceAnnouncements.svelte";
   import HomeLogoEditor from "../HomeLogoEditor.svelte";
   import { currentLogoSession } from "$lib/webapp/logoEditor";
+  import HomeAnnouncement from "../HomeAnnouncement.svelte";
+  import { parseMaintenanceAppearance } from "$lib/webapp/bannerAppearance";
   import HomeAnnouncements from "../HomeAnnouncements.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { AttentionDot } from "$components/ui/index.js";
@@ -362,11 +363,7 @@
       : subscriptionEndDateText
   );
   const statusCardClass = $derived(
-    [
-      "status-card",
-      subscription.active ? "" : "status-card-inactive",
-      subscriptionExpiryWarning ? "status-card-warning" : "",
-    ]
+    ["status-card", subscriptionExpiryWarning ? "status-card-warning" : ""]
       .filter(Boolean)
       .join(" ")
   );
@@ -491,7 +488,26 @@
     />
   {/if}
 
-  <div class="home-bottom">
+  <div class="home-bottom" class:compact-home={compactHomeEnabled}>
+    <HomeAnnouncements {api} {language} />
+    {#if serverStatusShowOnHome}<MaintenanceAnnouncements
+        status={statusStore.data}
+        {language}
+      />{/if}
+    {#if subscription.grace_until}
+      {@const style = parseMaintenanceAppearance(subscription.grace_banner_appearance)}
+      <HomeAnnouncement
+        title={t("wa_grace_title")}
+        body={t("wa_subscription_grace_message", {
+          date: new Date(String(subscription.grace_until)).toLocaleString(language, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }),
+        })}
+        {...style}
+      />
+    {/if}
+    {#if surveyApi}<SurveyCards api={surveyApi} {t} {routePrefix} />{/if}
     {#if compactHomeEnabled}
       <UserExtensionPoint target="user.home.summary">
         <HomeCompactSummaryCard
@@ -534,11 +550,11 @@
 
       <!-- A trial or welcome card already explains the inactive state and carries
            the primary action, so the inactive card would only repeat it. -->
-      {#if subscription.active || !trialCardHasPrimary}
+      {#if subscription.active || (!trialCardHasPrimary && !subscription.grace_until)}
         <UserExtensionPoint target="user.home.subscription">
-          <Card class={statusCardClass} style="position:relative;isolation:isolate">
-            <ThemeEffectSurface name="home.card.surface" />
-            {#if subscription.active}
+          {#if subscription.active}
+            <Card class={statusCardClass} style="position:relative;isolation:isolate">
+              <ThemeEffectSurface name="home.card.surface" />
               <div class="sub-status">
                 <CheckCircle2 class="sub-status-icon" size={23} />
                 <div class="sub-status-main">
@@ -607,16 +623,14 @@
                   />
                 </div>
               {/if}
-            {:else}
-              <div class="sub-status sub-status-inactive">
-                <CircleX class="sub-status-icon" size={23} />
-                <h2>{t("wa_home_subscription_inactive")}</h2>
-              </div>
-              <p class="sub-status-inactive-hint">
-                {t("wa_home_subscription_inactive_hint", {}, "Choose a plan to connect.")}
-              </p>
-            {/if}
-          </Card>
+            </Card>
+          {:else}
+            <HomeAnnouncement
+              tone="danger"
+              title={t("wa_home_subscription_inactive")}
+              body={t("wa_home_subscription_inactive_hint")}
+            />
+          {/if}
         </UserExtensionPoint>
       {/if}
     {/if}
@@ -755,7 +769,7 @@
                       </div>
                       {#if premiumServerLabels(subscription).length}
                         <div>
-                          {#each premiumServerLabels(subscription).slice(0, 8) as label}
+                          {#each premiumServerLabels(subscription).slice(0, 8) as label, index (index)}
                             <span>{label}</span>
                           {/each}
                         </div>

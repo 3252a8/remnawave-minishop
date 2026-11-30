@@ -61,6 +61,8 @@ function demoRuntimeSettingValue(key: string): unknown {
     REFERRAL_GIFT_ACTIVATION_ENABLED: true,
     REFERRAL_WEBAPP_LINK_ENABLED: DEV_MOCK.config.referralWebappLinkEnabled ?? true,
     REFERRAL_TELEGRAM_LINK_ENABLED: DEV_MOCK.config.referralTelegramLinkEnabled ?? true,
+    SUBSCRIPTION_GRACE_ENABLED: false,
+    SUBSCRIPTION_GRACE_DAYS: 3,
     PARTNER_PROGRAM_ENABLED:
       DEV_MOCK.config.partnerProgramEnabled ??
       DEV_MOCK.data.settings?.partner_program_enabled ??

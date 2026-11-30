@@ -86,6 +86,14 @@ def coerce_value(field: SettingField, raw: Any) -> Any:
     if field.type == "menu_buttons":
         return normalize_menu_buttons_json(raw)
 
+    if field.key in {
+        "SUBSCRIPTION_GRACE_APPEARANCE_JSON",
+        "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
+    }:
+        return MaintenanceAppearance.model_validate_json(str(raw) if raw else "{}").model_dump_json(
+            exclude_none=True
+        )
+
     if field.type == "json":
         if raw is None:
             return ""

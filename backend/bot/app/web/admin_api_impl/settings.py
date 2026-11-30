@@ -158,6 +158,8 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
             }
         override = overrides_by_key.get(key)
         value = current_value(settings, key)
+        if key == "SUBSCRIPTION_GRACE_DAYS" and value == 0:
+            value = settings.subscription_grace_duration
         is_secret = bool(field.get("secret"))
         stored_override = bool(override)
         overridden = stored_override

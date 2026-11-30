@@ -584,6 +584,22 @@ class Settings(
         default=None,
         description="Comma-separated UUIDs of internal squads to assign to new panel users",
     )
+    SUBSCRIPTION_GRACE_APPEARANCE_JSON: str = Field(default="{}")
+    SUBSCRIPTION_GRACE_DAYS: int = Field(default=0, ge=0, le=30)
+    SUBSCRIPTION_GRACE_ENABLED: bool = Field(
+        default_factory=lambda data: data["SUBSCRIPTION_GRACE_DAYS"] > 0,
+        description=(
+            "Enable restricted access after paid expiry. "
+            "Existing duration-only environments retain their previous setting."
+        ),
+    )
+
+    @property
+    def subscription_grace_duration(self) -> int:
+        return self.SUBSCRIPTION_GRACE_DAYS or 3
+
+    SUBSCRIPTION_GRACE_INTERNAL_UUID: str | None = Field(default=None)
+    SUBSCRIPTION_GRACE_EXTERNAL_UUID: str | None = Field(default=None)
     USER_EXTERNAL_SQUAD_UUID: str | None = Field(
         default=None,
         description="UUID of the external squad to assign to new panel users (optional)",

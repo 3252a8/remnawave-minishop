@@ -631,10 +631,22 @@ def _serialize_subscription(
         local_sub = local_sub_or_lang
 
     if not active:
-        return serialize_inactive_subscription(
-            local_sub,
-            remaining_text=_format_remaining(0, lang),
+        payload = serialize_inactive_subscription(
+            local_sub, remaining_text=_format_remaining(0, lang)
         )
+        if payload["grace_until"]:
+            from pydantic import ValidationError
+
+            from bot.services.banner_appearance import MaintenanceAppearance
+
+            try:
+                style = MaintenanceAppearance.model_validate_json(
+                    settings.SUBSCRIPTION_GRACE_APPEARANCE_JSON
+                )
+            except ValidationError:
+                style = MaintenanceAppearance()
+            payload["grace_banner_appearance"] = style.model_dump_json(exclude_none=True)
+        return payload
 
     end_date = active.get("end_date")
     if end_date and end_date.tzinfo is None:

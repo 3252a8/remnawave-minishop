@@ -114,6 +114,15 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                 {"lifetime_used_traffic_bytes": panel_lifetime_used},
             )
 
+        if not local_active_sub and str(panel_user_data.get("status", "")).upper() == "ACTIVE":
+            # Never import panel-only grace access into a paid checkout or an extension.
+            latest = await subscription_dal.get_latest_subscription_by_user_id(
+                session, user_id, panel_user_uuid
+            )
+            if getattr(latest, "grace_until", None) and not getattr(
+                latest, "grace_finished_at", None
+            ):
+                return None
         if local_active_sub:
             await record_subscription_panel_activity(session, local_active_sub, panel_user_data)
             update_payload_local = {}
