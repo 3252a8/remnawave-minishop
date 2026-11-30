@@ -69,6 +69,36 @@ class DockerWebappAssetTests(unittest.TestCase):
             nginx_conf,
         )
 
+    def test_frontend_nginx_serves_current_stylesheet_for_unknown_hash(self) -> None:
+        # A backend from another build links a stylesheet hash this image lacks.
+        nginx_conf = NGINX_CONF_PATH.read_text(encoding="utf-8")
+        hashed_css = re.search(
+            r"location ~\* \^/subscription_webapp\(_admin\)\?\\\.\(min\\\.\)\?"
+            r"(?:\[0-9a-f\]){8}\\\.css\$ \{(?P<body>[^}]*)\}",
+            nginx_conf,
+        )
+        self.assertIsNotNone(hashed_css, "hashed stylesheet location is missing")
+        assert hashed_css is not None
+        self.assertIn("try_files $uri /subscription_webapp$1.css;", hashed_css["body"])
+        self.assertIn("immutable", hashed_css["body"])
+
+        # The stand-in is answered by the stable-name location: never immutable.
+        stable = nginx_conf.index(r"location ~* ^/subscription_webapp(_admin)?\.(css|js)$ {")
+        stable_block = nginx_conf[stable : nginx_conf.index("}", stable)]
+        self.assertIn('add_header Cache-Control "no-store, no-cache', stable_block)
+        self.assertNotIn("immutable", stable_block)
+        self.assertLess(hashed_css.start(), stable)
+
+        # A missing hashed script still fails loudly; only styles fall back.
+        hashed_js = re.search(
+            r"location ~\* \^/subscription_webapp\(_admin\)\?\\\.\(min\\\.\)\?"
+            r"(?:\[0-9a-f\]){8}\\\.js\$ \{(?P<body>[^}]*)\}",
+            nginx_conf,
+        )
+        self.assertIsNotNone(hashed_js, "hashed script location is missing")
+        assert hashed_js is not None
+        self.assertIn("try_files $uri =404;", hashed_js["body"])
+
     def test_frontend_nginx_proxies_extensionless_information_pages_to_backend(self) -> None:
         nginx_conf = NGINX_CONF_PATH.read_text(encoding="utf-8")
 
