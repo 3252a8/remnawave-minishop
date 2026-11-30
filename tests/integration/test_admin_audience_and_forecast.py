@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -12,7 +13,127 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from bot.services.renewal_forecast import build_forecast
 from db.base import Base
 from db.dal.audience_snapshot_dal import audience_history, record_audience
+from db.migrator.chain_0144_audience_history import backfill_audience_history
 from db.models import Payment, Subscription, User
+
+
+@pytest.mark.skipif(
+    not os.getenv("CORE_PERFORMANCE_TEST_DATABASE_URL"), reason="PostgreSQL required"
+)
+def test_backfill_uses_core_purchase_history_and_preserves_observed_days():
+    def at(day: int) -> datetime:
+        return datetime(2025, 10, day, 12, tzinfo=UTC)
+
+    def fulfillment(provider: str, end: int) -> str:
+        return json.dumps(
+            {
+                "version": 1,
+                "users": [
+                    {
+                        "user_id": 2,
+                        "subscriptions": [
+                            {
+                                "subscription_id": 2,
+                                "start_date": at(5).isoformat(),
+                                "end_date": at(end).isoformat(),
+                                "provider": provider,
+                                "is_active": True,
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+
+    async def exercise() -> None:
+        engine = create_async_engine(os.environ["CORE_PERFORMANCE_TEST_DATABASE_URL"])
+        try:
+            async with engine.connect() as conn:
+                schema = "audience_" + uuid4().hex
+                await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+                await conn.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+                await conn.run_sync(Base.metadata.create_all)
+                async with AsyncSession(conn, expire_on_commit=False) as session:
+                    session.add_all(
+                        User(user_id=user_id, is_banned=user_id == 3) for user_id in range(1, 5)
+                    )
+                    await session.flush()
+                    session.add(
+                        Subscription(
+                            subscription_id=2,
+                            user_id=2,
+                            panel_user_uuid="test",
+                            start_date=at(5),
+                            end_date=at(18),
+                            provider="test",
+                            is_active=False,
+                            duration_months=1,
+                            status_from_panel="EXPIRED",
+                        )
+                    )
+                    for user_id, payment_id, mode in [
+                        (1, 1, None),
+                        (3, 3, None),
+                        (4, 4, "topup@standard"),
+                        (4, 5, "subscription@standard|gift"),
+                    ]:
+                        session.add(
+                            Payment(
+                                payment_id=payment_id,
+                                user_id=user_id,
+                                status="succeeded",
+                                provider="test",
+                                currency="RUB",
+                                amount=10,
+                                sale_mode=mode,
+                                subscription_duration_days=5,
+                                created_at=at(1),
+                                updated_at=at(4),
+                            )
+                        )
+                    session.add(
+                        Payment(
+                            payment_id=2,
+                            user_id=2,
+                            status="succeeded",
+                            provider="test",
+                            currency="RUB",
+                            amount=10,
+                            sale_mode="subscription@standard",
+                            subscription_duration_days=12,
+                            created_at=at(7),
+                            fulfilled_at=at(7),
+                            fulfillment_before_snapshot=fulfillment("trial", 11),
+                            fulfillment_after_snapshot=fulfillment("test", 19),
+                        )
+                    )
+                    await session.flush()
+                    await session.execute(
+                        text("""
+                            INSERT INTO message_logs (user_id, event_type, content, timestamp)
+                            VALUES (1, 'payment_succeeded', 'amount=10 payment_id=1 provider=test',
+                                    :paid_at)
+                            """),
+                        {"paid_at": at(2)},
+                    )
+                    await record_audience(session, at(8))
+                    for _ in range(2):
+                        await conn.run_sync(backfill_audience_history, at(20))
+                    history = {
+                        row["date"]: (row["total"], row["paid"], row["trial"], row["free"])
+                        for row in await audience_history(session)
+                    }
+                    assert list(history) == [f"2025-10-{day:02}" for day in range(2, 20)]
+                    assert history["2025-10-02"] == (1, 1, 0, 0)
+                    assert history["2025-10-05"] == (2, 1, 1, 0)
+                    assert history["2025-10-07"] == (1, 1, 0, 0)
+                    assert history["2025-10-08"] == (0, 0, 0, 0)
+                    assert history["2025-10-09"] == (1, 1, 0, 0)
+                    assert history["2025-10-18"] == (0, 0, 0, 0)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.skipif(

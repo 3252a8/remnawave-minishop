@@ -155,6 +155,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0141_survey_questions",
     "0142_subscription_grace_toggle",
     "0143_pending_reward_balance",
+    "0144_audience_history",
 ]
 
 
