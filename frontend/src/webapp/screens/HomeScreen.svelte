@@ -16,6 +16,7 @@
     Send,
   } from "$components/ui/icons.js";
 
+  import HomeAnnouncements from "../HomeAnnouncements.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { AttentionDot } from "$components/ui/index.js";
   import Button from "$components/ui/button.svelte";
@@ -71,6 +72,8 @@
   const COUNTDOWN_IDLE_REFRESH_MS = 60_000;
 
   let {
+    api,
+    language = "ru",
     appSettings = {},
     balance = {} as BalanceView,
     brand = {},
@@ -114,6 +117,8 @@
     primaryPayActionLabel = () => "",
     t = (key) => key,
   }: {
+    api?: ApiClient["api"];
+    language?: string;
     appSettings?: AppSettings;
     balance?: BalanceView;
     brand?: BrandConfig;
@@ -953,9 +958,3 @@
     </div>
   </div>
 </main>
-
-<style>
-  :global(.home-bottom > section.status-card) {
-    padding-left: 11px;
-  }
-</style>

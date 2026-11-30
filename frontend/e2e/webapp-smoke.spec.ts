@@ -1306,29 +1306,36 @@ test("home actions stay at the viewport bottom when the logo changes size", asyn
     await page.goto(`${APP_URL}?path=/home&mock=compact`);
 
     const shell = page.locator(".app-shell");
-    const logo = page.locator(".home-brand .brand-mark");
-    const logoSlot = page.locator(".home-logo-slot");
-    const title = page.locator(".home-brand h1");
-    const actions = page.locator(".home-bottom");
-    await expect(actions).toBeVisible();
+    await expect(shell.locator(".home-compact-summary")).toBeVisible();
+    await expect(shell.locator(".home-bottom article.announcement")).toBeVisible();
 
     const bottomEdges: number[] = [];
     for (const scale of [0.75, 1.25, 3]) {
-      await shell.evaluate((element, value) => {
+      // Read every edge from the same frame, including after the home banner has loaded.
+      const bounds = await shell.evaluate((element, value) => {
         (element as HTMLElement).style.setProperty("--home-logo-scale-desktop", String(value));
         (element as HTMLElement).style.setProperty("--home-logo-scale-mobile", String(value));
+        const rect = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const logo = rect(".home-brand .brand-mark");
+        const slot = rect(".home-logo-slot");
+        const title = rect(".home-brand h1");
+        const actions = rect(".home-bottom");
+        return {
+          logoTop: logo.top,
+          logoBottom: logo.bottom,
+          slotTop: slot.top,
+          slotBottom: slot.bottom,
+          titleBottom: title.bottom,
+          actionsTop: actions.top,
+          actionsBottom: actions.bottom,
+          scrollHeight: document.documentElement.scrollHeight,
+        };
       }, scale);
-      const logoBox = (await logo.boundingBox())!;
-      const slotBox = (await logoSlot.boundingBox())!;
-      const titleBox = (await title.boundingBox())!;
-      const actionsBox = (await actions.boundingBox())!;
-      expect(logoBox.y).toBeGreaterThanOrEqual(slotBox.y - 1);
-      expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(slotBox.y + slotBox.height + 1);
-      expect(titleBox.y + titleBox.height).toBeLessThan(actionsBox.y);
-      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
-        viewport.height + 1
-      );
-      bottomEdges.push(actionsBox.y + actionsBox.height);
+      expect(bounds.logoTop).toBeGreaterThanOrEqual(bounds.slotTop - 1);
+      expect(bounds.logoBottom).toBeLessThanOrEqual(bounds.slotBottom + 1);
+      expect(bounds.titleBottom).toBeLessThan(bounds.actionsTop);
+      expect(bounds.scrollHeight).toBeLessThanOrEqual(viewport.height + 1);
+      bottomEdges.push(bounds.actionsBottom);
     }
 
     expect(Math.max(...bottomEdges) - Math.min(...bottomEdges)).toBeLessThanOrEqual(1);

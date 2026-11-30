@@ -1,0 +1,23 @@
+"""Scheduled localized announcements on the cabinet home screen."""
+
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from db.base import Base
+
+
+class HomeBanner(Base):
+    __tablename__ = "home_banners"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    tone: Mapped[str] = mapped_column(String(12))
+    color: Mapped[str | None] = mapped_column(String(7))
+    icon: Mapped[str | None] = mapped_column(String(64))
+    icon_custom_emoji_id: Mapped[str | None] = mapped_column(String(20))
+    texts: Mapped[dict[str, dict[str, str]]] = mapped_column(JSON)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

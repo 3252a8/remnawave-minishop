@@ -1,4 +1,5 @@
 import { demoReferralBalances } from "./referralBalances";
+import { homeBannersResponse } from "./homeBanners";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
 import { DEV_MOCK } from "../previewMock.js";
 import { DEMO_CHECKOUT_MIN_TERM_CODE, DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
@@ -83,6 +84,8 @@ export function webappFallbackResponse(
     normalizeLangCode = (value: unknown) => String(value || "ru"),
   } = context;
   const method = String(options.method || "GET").toUpperCase();
+  const banners = homeBannersResponse(cleanPath, options);
+  if (banners !== undefined) return banners;
   const { supportTickets, supportMessages, supportCounts, filterSupportTickets } = fixtures;
 
   if (cleanPath === "/notification-preferences/unsubscribe") {

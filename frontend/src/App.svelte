@@ -1,6 +1,7 @@
 <script lang="ts">
   import { setTrafficUnitLabel } from "$lib/webapp/trafficUnit.svelte";
   import { onMount, tick, untrack } from "svelte";
+  import { provideBannerMedia } from "./lib/webapp/bannerAppearance";
   import { captureAdvertising } from "./lib/webapp/advertising";
   import { Toaster, toast as sonnerToast } from "svelte-sonner";
   import { Tooltip } from "$components/ui/primitives.js";
@@ -372,6 +373,7 @@
     syncBodyScrollLock,
     syncLoadedRoute,
   } = appFactories;
+  provideBannerMedia(dataClient.apiClient.apiBlob);
 
   $effect(() => {
     if (mode !== "app" || !data?.user) return;

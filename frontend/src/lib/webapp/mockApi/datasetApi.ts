@@ -1,5 +1,6 @@
 import { mockAudienceHistory } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
+import { homeBannersResponse } from "./homeBanners";
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
@@ -66,6 +67,8 @@ export function demoApiResponse(
     normalizeLangCode = (value: unknown) => String(value || "ru"),
   } = context;
   const method = String(options.method || "GET").toUpperCase();
+  const banners = homeBannersResponse(cleanPath, options);
+  if (banners !== undefined) return banners;
   const params = queryParams(path);
 
   if (cleanPath === "/admin/stats/panel") {

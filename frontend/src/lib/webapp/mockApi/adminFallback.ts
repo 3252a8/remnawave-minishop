@@ -1,6 +1,7 @@
 import { mockAudienceHistory } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { DEV_MOCK } from "../previewMock.js";
+import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
 import { adminGiftDemoStats } from "./giftsDemo";
@@ -21,6 +22,8 @@ export function adminFallbackResponse(
   context: MockApiContext,
   fixtures: AdminDemoFixtures
 ): unknown {
+  const banners = homeBannersResponse(cleanPath, options);
+  if (banners !== undefined) return banners;
   const themeResponse = themePackageResponse(path, options);
   const updateResponse = coreUpdateResponse(cleanPath, options);
   if (updateResponse !== undefined) return updateResponse;

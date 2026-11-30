@@ -33,6 +33,7 @@
   } from "$lib/admin/appearanceOptions";
   import "./AppearanceSection.css";
   import AppearanceLibrary from "./appearance/AppearanceLibrary.svelte";
+  import HomeBannersPanel from "./appearance/HomeBannersPanel.svelte";
   import AppearanceBrandCard from "./appearance/AppearanceBrandCard.svelte";
   import AppearanceDefaultThemeEditor from "./appearance/AppearanceDefaultThemeEditor.svelte";
   import AppearanceCustomThemes from "./appearance/AppearanceCustomThemes.svelte";
@@ -904,5 +905,10 @@
     onsave={saveAppearance}
     onpreview={previewTheme}
     oncapture={captureTheme}
+  />
+  <HomeBannersPanel
+    {at}
+    {currentLang}
+    homeUrl={() => themePreviewUrl(themesCatalog.default_theme || DEFAULT_THEME_KEY)}
   />
 {/if}

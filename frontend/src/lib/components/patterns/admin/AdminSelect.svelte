@@ -11,6 +11,7 @@
     label: string;
     disabled?: boolean;
     locked?: boolean;
+    swatch?: string;
     group?: string;
     /** Neutral icon name; an unknown name simply renders no glyph. */
     icon?: SelectItemIcon | string;
@@ -134,6 +135,11 @@
     data-control-size={controlSize}
     aria-label={ariaLabel || placeholder}
   >
+    {#if !multipleValues && selected?.swatch}<span
+        class="select-swatch"
+        style:background={selected.swatch}
+        aria-hidden="true"
+      ></span>{/if}
     {#if selectedIcon}
       {@const SelectedIcon = dynamicComponent(selectedIcon)}
       <SelectedIcon size={14} class="admin-select-item-icon" />
@@ -161,6 +167,11 @@
             disabled={item.disabled}
             class="admin-select-item"
           >
+            {#if item.swatch}<span
+                class="select-swatch"
+                style:background={item.swatch}
+                aria-hidden="true"
+              ></span>{/if}
             {#if itemIcon}
               {@const ItemIcon = dynamicComponent(itemIcon)}
               <ItemIcon size={14} class="admin-select-item-icon" />
@@ -178,6 +189,14 @@
 {/snippet}
 
 <style>
+  .select-swatch {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    flex: none;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
   /* A group reads as a section: the caption is paired with a hairline that
      runs to the edge, and every group after the first is separated from the
      items above it. */

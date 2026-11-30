@@ -482,7 +482,7 @@
     display: grid;
     gap: 11px;
     overflow: visible;
-    padding: 12px;
+    padding: var(--home-status-inset, 12px);
   }
   :global(section.home-compact-summary-warning) {
     border-color: var(--warning-border);
@@ -498,7 +498,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 9px;
+    gap: var(--home-status-gap, 9px);
   }
   .compact-summary-head-actions {
     grid-column: 1 / -1;
@@ -777,7 +777,7 @@
   @media (max-width: 520px) {
     :global(section.home-compact-summary) {
       gap: 9px;
-      padding: 10px;
+      padding: var(--home-status-inset, 10px);
     }
     .compact-action-copy strong {
       font-size: 12px;

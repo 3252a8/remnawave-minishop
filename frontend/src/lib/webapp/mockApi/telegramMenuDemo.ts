@@ -35,7 +35,7 @@ function emoji(id: string, index: number, setName: string | null): EmojiItem {
     id,
     fallback: glyphs[index % glyphs.length],
     set_name: setName,
-    thumbnail_url: null,
+    thumbnail_url: `/api/admin/telegram-emoji/media/${id}`,
     format: index % 3 === 0 ? "animated" : "static",
   };
 }
@@ -260,6 +260,27 @@ function readAppearance(value: unknown): MenuAppearance | null {
 export function telegramMenuDemoResponse(path: string, options: RequestInit): unknown | undefined {
   const url = new URL(path, "https://demo.invalid");
   const route = url.pathname.replace(/^\/api/, "");
+  const media = /^\/(?:home\/banner-emoji|admin\/telegram-emoji\/media)\/([1-9][0-9]{0,19})$/.exec(
+    route
+  );
+  if (media) {
+    const item = allEmoji().find((candidate) => candidate.id === media[1]);
+    if (!item) throw new Error("unknown_demo_emoji");
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const drawing = canvas.getContext("2d");
+    if (!drawing) throw new Error("demo_emoji_unavailable");
+    drawing.font = "48px sans-serif";
+    drawing.textAlign = "center";
+    drawing.textBaseline = "middle";
+    drawing.fillText(item.fallback, 32, 34);
+    return new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("demo_emoji_unavailable"))),
+        "image/png"
+      )
+    );
+  }
   const method = String(options.method || "GET").toUpperCase();
   const payload = body(options);
   const fail = (error: string) => ({ ok: false, error });

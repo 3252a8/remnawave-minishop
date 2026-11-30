@@ -910,6 +910,7 @@ from db import broadcast_models as broadcast_models  # noqa: E402
 from db import device_models as device_models  # noqa: E402
 from db import extension_models as extension_models  # noqa: E402
 from db import gift_models as gift_models  # noqa: E402
+from db import home_banner_model as home_banner_model  # noqa: E402
 from db import legacy_import_models as legacy_import_models  # noqa: E402
 from db import message_image_models as message_image_models  # noqa: E402
 from db import partner_models as partner_models  # noqa: E402

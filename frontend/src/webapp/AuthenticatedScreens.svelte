@@ -466,6 +466,8 @@
   >
     {#if screen === "home"}
       <HomeScreen
+        api={apiClient?.api}
+        language={currentLang}
         {appSettings}
         {balance}
         {brand}

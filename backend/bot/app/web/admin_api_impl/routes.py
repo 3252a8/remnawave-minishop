@@ -220,9 +220,12 @@ from .users_traffic_reset import admin_user_traffic_reset_route
 
 
 def setup_admin_routes(app: web.Application) -> None:
+    from bot.app.web.home_banners import setup_banner_routes
+
     from .plugin_packages import setup_plugin_packages
     from .theme_library import setup_theme_jobs, setup_theme_library
 
+    setup_banner_routes(app.router)
     setup_theme_jobs(app)
     setup_theme_library(app.router)
     setup_plugin_packages(app.router)

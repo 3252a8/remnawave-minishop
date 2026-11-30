@@ -265,7 +265,7 @@ a {
 .sub-status {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--home-status-gap, 12px);
   color: var(--accent);
 }
 
@@ -345,14 +345,14 @@ a {
 
   .sub-status {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-columns: var(--home-status-icon-column, 34px) minmax(0, 1fr);
     align-items: center;
-    gap: 8px 10px;
+    gap: 8px var(--home-status-gap, 10px);
   }
 
   .sub-status-icon {
-    width: 30px;
-    height: 30px;
+    width: var(--home-status-icon-size, 30px);
+    height: var(--home-status-icon-size, 30px);
   }
 
   .sub-status h2 {
@@ -3479,6 +3479,29 @@ a {
   display: grid;
   gap: 10px;
   align-self: end;
+  --home-status-inset: 11px;
+  --home-status-icon-size: 23px;
+  --home-status-icon-column: var(--home-status-icon-size);
+  --home-status-gap: 12px;
+}
+.home-bottom.compact-home {
+  --home-status-inset: 12px;
+  --home-status-gap: 9px;
+}
+@media (max-width: 1023px) {
+  .home-bottom:not(.compact-home) {
+    --home-status-icon-size: 30px;
+    --home-status-icon-column: 34px;
+    --home-status-gap: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .home-bottom.compact-home {
+    --home-status-inset: 10px;
+  }
+}
+.home-bottom > section.status-card {
+  padding-inline-start: var(--home-status-inset);
 }
 
 .auth-screen {

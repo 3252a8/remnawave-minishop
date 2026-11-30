@@ -1,0 +1,69 @@
+import ru from "../../../../../locales/ru.json";
+import en from "../../../../../locales/en.json";
+import type { components } from "$lib/api/openapi.generated";
+import { jsonBody } from "../demoMockRuntime";
+
+type Item = components["schemas"]["BannerAdminItem"];
+const key = "minishop-demo-home-banners-v1";
+const presets = ["maintenance", "incident", "holiday"] as const;
+const templates = Object.fromEntries(
+  presets.map((name) => [
+    name,
+    Object.fromEntries(
+      Object.entries({ ru, en }).map(([lang, locale]) => [
+        lang,
+        {
+          title: locale[`admin_banners_${name}_title`],
+          body: locale[`admin_banners_${name}_body`],
+        },
+      ])
+    ),
+  ])
+);
+const demo: Item[] = [
+  {
+    id: 1,
+    revision: 1,
+    enabled: true,
+    tone: "info",
+    color: null,
+    icon: null,
+    icon_custom_emoji_id: null,
+    starts_at: null,
+    ends_at: null,
+    texts: templates.maintenance,
+  },
+];
+
+export function homeBannersResponse(path: string, options: RequestInit): unknown {
+  if (path !== "/home/banners" && path !== "/admin/home/banners") return undefined;
+  const stored = localStorage.getItem(key);
+  const rows: Item[] = stored ? JSON.parse(stored) : demo;
+  if (path === "/home/banners") {
+    const now = Date.now();
+    const active = rows.filter(
+      (row) =>
+        row.enabled &&
+        (!row.starts_at || Date.parse(row.starts_at) <= now) &&
+        (!row.ends_at || Date.parse(row.ends_at) > now)
+    );
+    const upcoming = rows
+      .filter((row) => row.enabled)
+      .flatMap((row) => [row.starts_at, row.ends_at])
+      .filter((v): v is string => !!v && Date.parse(v) > now)
+      .sort();
+    return { ok: true, banners: active, next_change_at: upcoming[0] || null };
+  }
+  if (options.method !== "POST") return { ok: true, banners: rows, templates };
+  const body = jsonBody(options);
+  const existing = rows.find((row) => row.id === body.id);
+  if (body.id && (!existing || existing.revision !== body.revision))
+    return { ok: false, error: "banner_changed" };
+  const saved = {
+    ...body,
+    id: existing?.id || Math.max(0, ...rows.map((row) => row.id)) + 1,
+    revision: (existing?.revision || 0) + 1,
+  };
+  localStorage.setItem(key, JSON.stringify([saved, ...rows.filter((row) => row.id !== saved.id)]));
+  return { ok: true, ...saved };
+}
