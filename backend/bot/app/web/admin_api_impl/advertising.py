@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime
-from typing import Any
 
 from aiohttp import web
 from pydantic import ValidationError
@@ -19,6 +18,7 @@ from bot.app.web.route_contracts import (
     register_contract,
     schema_ref,
 )
+from bot.services.advertising.audit import audit
 from bot.services.advertising.imports import (
     build_candidates,
     confirm_import,
@@ -74,23 +74,6 @@ from .advertising_schemas import (
     AdUnassignedOut,
 )
 from .common import _error, _ok
-
-
-def audit(
-    session: Any,
-    campaign_id: int | None,
-    actor_id: int,
-    action: str,
-    details: dict[str, Any] | None = None,
-) -> None:
-    session.add(
-        AdAudit(
-            campaign_id=campaign_id,
-            actor_id=actor_id,
-            action=action,
-            details_json=json.dumps(details or {}, default=str),
-        )
-    )
 
 
 def touch_out(touch: AdTouchpoint) -> AdTouchOut:

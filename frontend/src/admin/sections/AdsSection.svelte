@@ -20,6 +20,7 @@
     AdminTableSkeleton,
   } from "$components/patterns/admin/index.js";
   import { adConversionCount, adRegistrationCount } from "$lib/admin/adStats";
+  import { moneySymbol } from "$lib/admin/format";
   import type { components } from "../../lib/api/openapi.generated";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import { Tabs } from "$components/ui/primitives.js";
@@ -440,7 +441,7 @@
       description={at("ads_create_accounting_hint")}
     >
       <AdminFormGrid>
-        <AdminField label={at("ad_label_cost")}
+        <AdminField label={at("ad_label_cost", { currency: moneySymbol("RUB") })}
           ><Input
             type="number"
             step="0.01"

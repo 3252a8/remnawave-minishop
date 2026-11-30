@@ -39,4 +39,5 @@ class AdminStates(StatesGroup):
     waiting_for_ad_source = State()
     waiting_for_ad_start_param = State()
     waiting_for_ad_cost = State()
+    editing_ad_cost = State()
     confirming_ad_delete = State()

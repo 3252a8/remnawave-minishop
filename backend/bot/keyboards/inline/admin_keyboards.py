@@ -203,10 +203,15 @@ def get_ads_list_keyboard(
 
 
 def get_ad_card_keyboard(
-    i18n_instance: JsonI18n, lang: str, campaign_id: int, back_page: int
+    i18n_instance: JsonI18n, lang: str, campaign_id: int, back_page: int, *, edit_cost: bool = False
 ) -> InlineKeyboardMarkup:
     _ = lambda key, **kwargs: i18n_instance.gettext(lang, key, **kwargs)
     builder = InlineKeyboardBuilder()
+    if edit_cost:
+        builder.button(
+            text=_(key="admin_ads_edit_cost"),
+            callback_data=f"admin_ads:cost:{campaign_id}:{back_page}",
+        )
     # Dangerous action: Delete campaign
     builder.button(
         text=_(key="admin_ads_delete_button"),

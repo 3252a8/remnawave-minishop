@@ -8,10 +8,10 @@ from bot.app.web.context import (
 )
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
+from bot.services.advertising.audit import audit
 from db.dal import ad_dal, user_dal
 from db.models import AdCampaign
 
-from .advertising import audit
 from .advertising_schemas import AdListQuery
 from .auth import (
     _require_admin_user_id,

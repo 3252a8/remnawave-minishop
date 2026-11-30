@@ -19,6 +19,7 @@
     AdminTable,
     AdminEmptyState,
   } from "$components/patterns/admin/index.js";
+  import { moneySymbol } from "$lib/admin/format";
   import AdReportPanel from "./AdReportPanel.svelte";
   import AdLinksPanel from "./AdLinksPanel.svelte";
   import AdImportsPanel from "./AdImportsPanel.svelte";
@@ -37,6 +38,8 @@
     documentationUrl,
   }: { campaignId: number; at: Translate; onback: () => void; documentationUrl: string } = $props();
   const store = getAdsStore();
+  // The campaign's own (legacy) cost is kept in rubles, like the bot's campaign card.
+  const legacyCurrency = moneySymbol("RUB");
   let data = $state.raw<AdDetail | null>(null);
   let tab = $state("overview");
   let exportKind = $state("report");
@@ -434,9 +437,9 @@
             ><td data-label={at("ads_date")}>{adDate(spend.occurred_at)}</td><td
               data-label={at("ads_amount")}
               >{adMoney(spend.amount_minor, spend.currency, spend.scale)}</td
-            ><td data-label={at("ads_spend_source")}>{at(`ads_${spend.source}`)}</td><td
-              data-label={at("ads_note")}>{spend.note}</td
-            ></tr
+            ><td data-label={at("ads_spend_source")}
+              >{at(`ads_${spend.source}`, { currency: legacyCurrency })}</td
+            ><td data-label={at("ads_note")}>{spend.note}</td></tr
           >{/each}</tbody
       ></AdminTable
     >
@@ -458,7 +461,7 @@
     <AdminSettingsGroup title={at("ads_settings_general")} description={at("ads_settings_hint")}
       ><AdminFormGrid>
         <AdminField label={at("ads_name")}><Input bind:value={name} maxlength={160} /></AdminField>
-        <AdminField label={at("ads_legacy_cost")}
+        <AdminField label={at("ads_legacy_cost", { currency: legacyCurrency })}
           ><Input type="number" bind:value={cost} min="0" step="0.01" /></AdminField
         >
         <AdminField label={at("ads_currency")}
@@ -471,7 +474,7 @@
           ><AdminSelect
             bind:value={spendSource}
             items={[
-              { value: "legacy", label: at("ads_legacy") },
+              { value: "legacy", label: at("ads_legacy", { currency: legacyCurrency }) },
               { value: "manual", label: at("ads_manual") },
               { value: "import", label: at("ads_import") },
             ]}

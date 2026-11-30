@@ -252,6 +252,7 @@ export function botDemoData(
       const metrics = record(advertisement.stats);
       return {
         id: numeric(advertisement.id), source: text(advertisement.source), param: text(advertisement.start_param),
+        editableCost: text(advertisement.spend_source, 'legacy') === 'legacy' && !advertisement.archived_at,
         cost: numeric(advertisement.cost), starts: numeric(metrics.users), trials: numeric(metrics.trial_activations),
         payers: numeric(metrics.payments), revenue: numeric(metrics.revenue), active: advertisement.is_active === true,
       };

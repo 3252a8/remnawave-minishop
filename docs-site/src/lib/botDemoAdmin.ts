@@ -388,9 +388,24 @@ export class AdminDemo {
   private adCard(message: ChatMessage, campaign: DemoCampaign, page: number) {
     const { ui } = this;
     ui.view(message, ui.t('admin_ads_card', {
-      ...campaign, source: escape(campaign.source), start_param: campaign.param, active: ui.t(campaign.active ? 'yes_button' : 'no_button'),
+      id: campaign.id, starts: campaign.starts, trials: campaign.trials, payers: campaign.payers,
+      source: escape(campaign.source), start_param: campaign.param, active: ui.t(campaign.active ? 'yes_button' : 'no_button'),
       cost: campaign.cost.toFixed(2), revenue: campaign.revenue.toFixed(2),
     }), [
+      ...(campaign.editableCost ? [ui.button('admin_ads_edit_cost', () => {
+        ui.prompt(message, ui.t('admin_ads_edit_cost_prompt'), (value) => {
+          const normalized = value.trim().replace(',', '.');
+          const cost = Number(normalized);
+          if (!/^[0-9]{1,9}(?:\.[0-9]{1,2})?$/.test(normalized) || cost > 1e8) {
+            ui.answer('admin_ads_edit_cost_invalid');
+            return;
+          }
+          campaign.cost = cost;
+          ui.clearInput();
+          this.adCard(ui.host.append(''), campaign, page);
+          ui.host.edit(message, message.text);
+        }, [ui.button('cancel_button', () => { ui.clearInput(); this.adCard(message, campaign, page); })]);
+      })] : []),
       ui.button('admin_ads_delete_button', () => {
         ui.confirmation(message, ui.t('admin_ads_delete_confirm', { id: campaign.id }), [[
           ui.button('yes_button', () => {
@@ -419,7 +434,7 @@ export class AdminDemo {
           const cost = Number(value.replace(',', '.'));
           if (!Number.isFinite(cost) || cost < 0 || cost > 1e8) return void ui.answer('admin_ads_invalid_cost');
           if (this.campaigns.some((campaign) => campaign.param === param)) return void ui.answer('admin_ads_start_param_exists');
-          const campaign = { id: ++this.campaignId, source, param, cost, starts: 0, trials: 0, payers: 0, revenue: 0, active: true };
+          const campaign = { id: ++this.campaignId, source, param, cost, editableCost: true, starts: 0, trials: 0, payers: 0, revenue: 0, active: true };
           this.campaigns.unshift(campaign);
           ui.clearInput();
           ui.answer('admin_ads_created_success', { id: campaign.id, source: escape(source), start_param: param, cost: cost.toFixed(2) });
