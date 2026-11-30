@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
+from time import perf_counter
 from typing import cast
 
 from aiogram import Bot, Dispatcher
@@ -15,6 +17,8 @@ from db.database_setup import init_db, init_db_connection
 from .build_services import build_core_services
 from .core_services import CoreServices
 from .telegram_bot import create_telegram_bot
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -39,7 +43,11 @@ class CoreRuntime:
 
 async def build_runtime_bootstrap(settings: Settings) -> RuntimeBootstrap:
     session_factory = cast(sessionmaker, init_db_connection(settings))
+    started = perf_counter()
     await init_db(settings, session_factory)
+    logger.info(
+        "Startup: runtime database initialization finished in %.2fs", perf_counter() - started
+    )
 
     bot = create_telegram_bot(settings) if settings.TELEGRAM_ENABLED else None
     i18n = get_i18n_instance(path="locales", default=settings.DEFAULT_LANGUAGE)

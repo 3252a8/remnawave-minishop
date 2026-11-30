@@ -272,6 +272,35 @@ def test_image_package_bootstrap_is_idempotent_across_roles(
     assert read_state(tmp_path)["installations"]["sample-plugin"]["enabled"] is False
 
 
+def test_image_package_rejects_invalid_signature_before_pinning_publisher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    archive_path = tmp_path / "image-plugin.zip"
+    with (
+        zipfile.ZipFile(io.BytesIO(_archive(private))) as signed,
+        zipfile.ZipFile(archive_path, "w") as corrupted,
+    ):
+        for name in signed.namelist():
+            contents = signed.read(name)
+            if name == "signatures/ed25519.sig":
+                contents = bytes(64)
+            corrupted.writestr(name, contents)
+    public_key = tmp_path / "publisher.pub"
+    public_key.write_text(
+        base64.b64encode(private.public_key().public_bytes_raw()).decode(), "ascii"
+    )
+    root = tmp_path / "store"
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(archive_path))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(public_key))
+
+    with pytest.raises(PluginPackageError, match="invalid_package_signature"):
+        bootstrap_image_package(root, "backend")
+
+    assert not (root / "trusted-publishers.json").exists()
+    assert read_state(root)["generation"] == 0
+
+
 def test_one_shot_migrate_selects_image_package_before_plugin_discovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -316,7 +316,9 @@ def _sha256_file(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def inspect_archive(root: Path, body: bytes | Path) -> Candidate:
+def inspect_archive(
+    root: Path, body: bytes | Path, *, image_public_key: str | None = None
+) -> Candidate:
     """Check an archive without importing code or running build hooks."""
     size = body.stat().st_size if isinstance(body, Path) else len(body)
     if size > MAX_ARCHIVE_BYTES:
@@ -371,6 +373,17 @@ def inspect_archive(root: Path, body: bytes | Path) -> Candidate:
             raise PluginPackageError("invalid_publisher_key")
         pinned_key = _trust_keys(root).get(manifest["publisher"])
         key_base64 = pinned_key
+        if image_public_key is not None:
+            try:
+                raw_image_key = base64.b64decode(image_public_key, validate=True)
+                Ed25519PublicKey.from_public_bytes(raw_image_key)
+            except ValueError as exc:
+                raise PluginPackageError("invalid_publisher_key") from exc
+            if hashlib.sha256(raw_image_key).hexdigest() != manifest.get("publisher_fingerprint"):
+                raise PluginPackageError("image_publisher_key_mismatch")
+            if pinned_key is not None and pinned_key != image_public_key:
+                raise PluginPackageError("publisher_key_rotation_requires_recovery", status=409)
+            key_base64 = image_public_key
         if embedded_key is not None:
             try:
                 raw_key = base64.b64decode(embedded_key, validate=True)
@@ -423,6 +436,13 @@ def stage_archive(
     candidate = inspect_archive(root, body)
     if not candidate.trusted:
         raise PluginPackageError(candidate.reason, status=403)
+    operation_id = _stage_archive(root, body, actor, source, candidate.digest)
+    return {"operation_id": operation_id, **candidate.public()}
+
+
+def _stage_archive(
+    root: Path, body: bytes | Path, actor: int, source: dict[str, str] | None, digest: str
+) -> str:
     operation_id = uuid.uuid4().hex
     with registry_lock(root):
         for existing_stage in (root / "staging").glob("*/operation.json"):
@@ -432,11 +452,11 @@ def stage_archive(
                 continue
             if (
                 existing.get("actor") == actor
-                and existing.get("digest") == candidate.digest
+                and existing.get("digest") == digest
                 and existing.get("source") == source
                 and existing.get("status") == "staged"
             ):
-                return {"operation_id": existing_stage.parent.name, **candidate.public()}
+                return existing_stage.parent.name
         stage = root / "staging" / operation_id
         stage.mkdir(parents=True, exist_ok=False)
         try:
@@ -449,7 +469,7 @@ def stage_archive(
                 _canonical_manifest(
                     {
                         "actor": actor,
-                        "digest": candidate.digest,
+                        "digest": digest,
                         "status": "staged",
                         "source": source,
                     }
@@ -458,7 +478,7 @@ def stage_archive(
         except OSError:
             shutil.rmtree(stage, ignore_errors=True)
             raise
-    return {"operation_id": operation_id, **candidate.public()}
+    return operation_id
 
 
 def activate_staged(
@@ -700,33 +720,25 @@ def bootstrap_image_package(root: Path, role: str) -> None:
     if not archive_name or not key_name:
         raise PluginPackageError("incomplete_image_package")
     archive_path = Path(archive_name)
-    preview = inspect_archive(root, archive_path)
     public_key = Path(key_name).read_text(encoding="ascii").strip()
-    try:
-        raw_key = base64.b64decode(public_key, validate=True)
-    except ValueError as exc:
-        raise PluginPackageError("invalid_publisher_key") from exc
-    fingerprint = hashlib.sha256(raw_key).hexdigest()
-    if preview.manifest.get("publisher_fingerprint") != fingerprint:
-        raise PluginPackageError("image_publisher_key_mismatch")
-    plugin_id = preview.manifest["id"]
+    verified = inspect_archive(root, archive_path, image_public_key=public_key)
+    plugin_id = verified.manifest["id"]
+    publisher = verified.manifest["publisher"]
     if role == "worker":
         import time
 
         for _ in range(120):
             installed = read_state(root)["installations"].get(plugin_id)
-            if installed and installed["digest"] == preview.digest:
-                if not inspect_archive(root, archive_path).trusted:
+            if installed and installed["digest"] == verified.digest:
+                if _trust_keys(root).get(publisher) != public_key:
                     raise PluginPackageError("image_package_not_trusted")
                 return
             time.sleep(0.5)
         raise PluginPackageError("image_package_backend_not_ready")
     if role != "backend":
         raise PluginPackageError("invalid_image_package_role")
-    trust_publisher(root, preview.manifest["publisher"], public_key, fingerprint)
-    verified = inspect_archive(root, archive_path)
     if not verified.trusted:
-        raise PluginPackageError("image_package_not_trusted")
+        trust_publisher(root, publisher, public_key, verified.manifest["publisher_fingerprint"])
     state = read_state(root)
     installed = state["installations"].get(plugin_id)
     if installed and installed["digest"] == verified.digest:
@@ -734,11 +746,9 @@ def bootstrap_image_package(root: Path, role: str) -> None:
     if installed and (installed.get("source") or {}).get("kind") != "image":
         raise PluginPackageError("package_source_conflict", status=409)
     should_enable = installed["enabled"] if installed else True
-    operation = stage_archive(root, archive_path, actor=0, source={"kind": "image"})
+    operation_id = _stage_archive(root, archive_path, 0, {"kind": "image"}, verified.digest)
     try:
-        state = activate_staged(
-            root, operation["operation_id"], verified.digest, 0, state["generation"]
-        )
+        state = activate_staged(root, operation_id, verified.digest, 0, state["generation"])
     except PluginPackageError as exc:
         if exc.code != "generation_conflict":
             raise
