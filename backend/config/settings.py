@@ -847,6 +847,7 @@ class Settings(
     LOG_NEW_USERS: bool = Field(
         default=True, description="Send notifications for new user registrations"
     )
+    LOG_PAYMENT_FAILURES: bool = Field(default=False)
     LOG_PAYMENTS: bool = Field(
         default=True, description="Send notifications for successful payments"
     )

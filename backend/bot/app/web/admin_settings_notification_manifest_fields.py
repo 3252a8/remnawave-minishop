@@ -215,6 +215,13 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         subsection="torrent_blocker",
     ),
     SettingField("LOG_NEW_USERS", "bool", "notifications", "Log New Users"),
+    SettingField(
+        "LOG_PAYMENT_FAILURES",
+        "bool",
+        "notifications",
+        "Log failed payments",
+        "Send a ten-minute provider failure summary to the log chat payments topic.",
+    ),
     SettingField("LOG_PAYMENTS", "bool", "notifications", "Log Payments"),
     SettingField("LOG_SUPPORT", "bool", "notifications", "Log Support"),
     SettingField("LOG_PROMO_ACTIVATIONS", "bool", "notifications", "Log Promo Activations"),
