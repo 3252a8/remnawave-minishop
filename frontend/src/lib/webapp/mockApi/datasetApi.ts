@@ -1,4 +1,5 @@
 import { mockAudienceHistory } from "./audienceHistory";
+import { mockRenewalForecast } from "./renewalForecast";
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
@@ -92,6 +93,7 @@ export function demoApiResponse(
       users,
       audience_history: mockAudienceHistory(users.active_subscriptions),
       subscription_mrr: 42_750,
+      renewal_forecast: mockRenewalForecast(),
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,
       active_tariffs: demoActiveTariffs(),

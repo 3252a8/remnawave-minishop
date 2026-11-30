@@ -864,7 +864,30 @@ class AdminAudienceSnapshotOut(HttpResponseModel):
     free: int
 
 
+class AdminRenewalMonthOut(HttpResponseModel):
+    month: str
+    automatic: str
+    manual: str
+    balance: str
+    external: str
+
+
+class AdminRenewalWindowOut(HttpResponseModel):
+    days: int
+    external: str
+
+
+class AdminRenewalForecastOut(HttpResponseModel):
+    as_of: str
+    currency: str
+    months: list[AdminRenewalMonthOut]
+    rolling: list[AdminRenewalWindowOut] = Field(default_factory=list)
+    unknown: int
+    other_currency: int
+
+
 class AdminStatsOut(HttpResponseModel):
+    renewal_forecast: AdminRenewalForecastOut | None = None
     audience_history: list[AdminAudienceSnapshotOut] = Field(default_factory=list)
     users: dict[str, Any]
     financial: dict[str, Any]

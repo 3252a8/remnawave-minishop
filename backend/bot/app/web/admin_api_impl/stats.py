@@ -25,6 +25,7 @@ from config.tariffs_config import default_payment_currency_code_for_settings
 from datetime import datetime, timedelta, timezone, UTC
 from db.dal import panel_sync_dal, payment_dal, user_dal
 from db.dal.audience_snapshot_dal import audience_history
+from bot.services.renewal_forecast import read_forecast
 from db.dal.payment_reporting_dal import get_active_subscription_mrr, load_reporting_fee_rates
 from db.dal import user_subscription_plans
 from .payment_schemas import PaymentOut
@@ -153,7 +154,8 @@ async def _load_admin_db_stats(
     return cast(
         dict[str, Any],
         await cache.get_or_load(
-            f"db:audience-v5:{currency}:{json.dumps(rates, sort_keys=True)}",
+            f"db:forecast-v7:{datetime.now(UTC):%Y-%m}:{currency}:"
+            f"{json.dumps(rates, sort_keys=True)}",
             lambda: _load_admin_db_stats_uncached(async_session_factory, currency, rates),
         ),
     )
@@ -165,6 +167,7 @@ async def _load_admin_db_stats_uncached(
     async with async_session_factory() as session:
         now = datetime.now(UTC)
         history = await audience_history(session)
+        forecast = await read_forecast(session, currency, now)
         user_stats = await user_dal.get_enhanced_user_statistics(session, now=now)
         active_tariff_counts = await user_subscription_plans.get_active_subscription_plan_counts(
             session, now=now
@@ -179,6 +182,7 @@ async def _load_admin_db_stats_uncached(
     return {
         "users": user_stats,
         "audience_history": history,
+        "renewal_forecast": forecast,
         "active_tariff_counts": active_tariff_counts,
         "financial": financial_stats,
         "subscription_mrr": subscription_mrr,

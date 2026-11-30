@@ -194,10 +194,8 @@ async def get_financial_statistics(
     }
 
 
-async def get_active_subscription_mrr(
-    session: AsyncSession, *, currency: str, now: datetime
-) -> float:
-    """Monthly run rate from the latest settled period purchase per live plan."""
+def ranked_active_purchases(now: datetime, *, exclude_gifts: bool = False):
+    """Settled period purchases belonging to the user's current access chain."""
     plans = user_subscription_plans_sq(now, active_only=True)
     paid_at = func.coalesce(Payment.fulfilled_at, Payment.updated_at, Payment.created_at)
     amount = func.coalesce(Payment.checkout_total_amount, Payment.amount)
@@ -213,6 +211,7 @@ async def get_active_subscription_mrr(
         else_=amount / func.nullif(months, 0),
     )
     mode = func.coalesce(Payment.sale_mode, "subscription")
+    own_purchase = (~mode.like("%|gift"), ~mode.like("%|gift|%")) if exclude_gifts else ()
     linked = Payment.renewal_subscription_id == Subscription.subscription_id
     # Older orders have no fulfillment timestamp. A status update can predate
     # the subscription start within the same transaction, so use the matching
@@ -222,9 +221,17 @@ async def get_active_subscription_mrr(
         Payment.provider == Subscription.provider,
         func.date(paid_at) == func.date(Subscription.start_date),
     )
-    purchases = (
+    return (
         select(
+            Subscription.subscription_id.label("subscription_id"),
             Payment.currency.label("currency"),
+            func.max(
+                case(
+                    (Payment.funding_source.in_(("external", "internal_user_balance")), 1), else_=0
+                )
+            )
+            .over(partition_by=Subscription.subscription_id)
+            .label("has_personal"),
             monthly_amount.label("monthly_amount"),
             func.row_number()
             .over(
@@ -238,6 +245,7 @@ async def get_active_subscription_mrr(
         .join(Payment, Payment.user_id == Subscription.user_id)
         .where(
             plans.c.is_trial.is_(False),
+            *own_purchase,
             Payment.status == "succeeded",
             Payment.funding_source.in_(
                 ("external", "internal_user_balance", "internal_partner_balance")
@@ -255,6 +263,13 @@ async def get_active_subscription_mrr(
         )
         .subquery()
     )
+
+
+async def get_active_subscription_mrr(
+    session: AsyncSession, *, currency: str, now: datetime
+) -> float:
+    """Monthly run rate from the latest settled period purchase per live plan."""
+    purchases = ranked_active_purchases(now)
     # Rank before filtering currencies so an older payment in the reporting
     # currency cannot replace the current purchase made in another currency.
     result = await session.scalar(

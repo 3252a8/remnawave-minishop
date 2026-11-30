@@ -66,6 +66,7 @@ from bot.services.panel_webhook_service import ACTIONABLE_EVENTS
 from bot.services.partner_program_worker import PartnerProgramWorker
 from bot.services.payment_reconciliation_worker import PaymentReconciliationWorker
 from bot.services.referral_accrual_worker import ReferralAccrualWorker
+from bot.services.renewal_forecast import run_renewal_forecasts
 from bot.services.reward_worker import RewardWorker
 from bot.services.rollypay_reconciliation_worker import RollyPayReconciliationWorker
 from bot.services.settings_override_service import (
@@ -576,6 +577,7 @@ def _account_cleanup_task(ctx: PluginContext) -> Coroutine[Any, Any, None]:
 def _core_worker_tasks() -> list[WorkerTaskSpec]:
     return [
         WorkerTaskSpec(name="AudienceSnapshots", factory=run_audience_snapshots),
+        WorkerTaskSpec(name="RenewalForecast", factory=run_renewal_forecasts),
         WorkerTaskSpec(name="AdminPaymentFailureLog", factory=run_admin_payment_failure_log),
         WorkerTaskSpec(name="DeviceCleanupWorker", factory=_device_cleanup_task),
         WorkerTaskSpec(name="AccountCleanupWorker", factory=_account_cleanup_task),

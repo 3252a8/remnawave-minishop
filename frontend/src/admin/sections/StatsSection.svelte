@@ -19,6 +19,7 @@
   import PaymentTable from "./PaymentTable.svelte";
   import StatsPanelDashboard from "./stats/StatsPanelDashboard.svelte";
   import StatsAudienceChart from "./stats/StatsAudienceChart.svelte";
+  import StatsRenewalForecast from "./stats/StatsRenewalForecast.svelte";
   import StatsTariffDistribution from "./stats/StatsTariffDistribution.svelte";
   import StatsSkeleton from "./stats/StatsSkeleton.svelte";
   import StatsSyncStrip from "./stats/StatsSyncStrip.svelte";
@@ -499,33 +500,6 @@
 
     <Card.Root>
       <Card.Content>
-        <AdminDashboardGrid class="admin-revenue-summary">
-          <AdminKpiTile
-            class="admin-revenue-kpi admin-revenue-kpi--mrr"
-            label={at("stats_subscription_mrr_label")}
-            value={stats.subscription_mrr == null
-              ? "—"
-              : at("stats_subscription_mrr_value", {
-                  value: fmtMoney(stats.subscription_mrr, currency),
-                })}
-            hint={at("stats_subscription_mrr_hint")}
-          />
-          {@render revenueKpi(
-            at("stats_revenue_selected_period"),
-            revenueDailyFiltered.length ? chartRangeSum : null,
-            chartRangeFees
-          )}
-          <AdminKpiTile
-            class="admin-revenue-kpi admin-revenue-kpi--net"
-            label={at("stats_label_today_rev")}
-            >{@render revenueBreakdown(
-              netRevenue(fin.today_revenue, fin.today_fees),
-              fin.today_fees,
-              fin.today_revenue ?? 0
-            )}</AdminKpiTile
-          >
-        </AdminDashboardGrid>
-
         <div class="admin-revenue-chart">
           <div class="admin-revenue-chart-head">
             <div>
@@ -623,6 +597,34 @@
             </div>
           {/if}
         </div>
+
+        <AdminDashboardGrid class="admin-revenue-summary">
+          <AdminKpiTile
+            class="admin-revenue-kpi admin-revenue-kpi--mrr"
+            label={at("stats_subscription_mrr_label")}
+            value={stats.subscription_mrr == null
+              ? "—"
+              : at("stats_subscription_mrr_value", {
+                  value: fmtMoney(stats.subscription_mrr, currency),
+                })}
+            hint={at("stats_subscription_mrr_hint")}
+          />
+          <StatsRenewalForecast forecast={stats.renewal_forecast} {currentLang} {at} />
+          {@render revenueKpi(
+            at("stats_revenue_selected_period"),
+            revenueDailyFiltered.length ? chartRangeSum : null,
+            chartRangeFees
+          )}
+          <AdminKpiTile
+            class="admin-revenue-kpi admin-revenue-kpi--net"
+            label={at("stats_label_today_rev")}
+            >{@render revenueBreakdown(
+              netRevenue(fin.today_revenue, fin.today_fees),
+              fin.today_fees,
+              fin.today_revenue ?? 0
+            )}</AdminKpiTile
+          >
+        </AdminDashboardGrid>
 
         <div class="admin-revenue-kpis">
           <AdminKpiTile

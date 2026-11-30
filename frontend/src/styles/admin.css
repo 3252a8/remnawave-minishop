@@ -755,15 +755,9 @@
   }
 }
 
-@media (640px <= width < 1040px) {
-  .admin-revenue-summary > .admin-revenue-kpi--mrr {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (min-width: 1040px) {
   .admin-cn-dashboard-grid.admin-revenue-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

@@ -44,26 +44,6 @@
 
   <Card.Root class="admin-cn-card-skeleton admin-cn-card-skeleton--tall">
     <Card.Content>
-      <AdminDashboardGrid class="admin-revenue-summary" aria-hidden="true">
-        <div class="admin-revenue-kpi admin-revenue-kpi--mrr">
-          <span class="admin-skeleton admin-skeleton-line" style="width:55%"></span>
-          <span class="admin-skeleton admin-skeleton-line" style="width:42%"></span>
-          <span class="admin-skeleton admin-skeleton-line" style="width:75%"></span>
-        </div>
-        {#each [2, 3] as rows (rows)}
-          <div class="admin-revenue-kpi">
-            <span class="admin-skeleton admin-skeleton-line admin-skeleton-line-tiny"></span>
-            <div class="admin-revenue-breakdown">
-              {#each Array(rows) as _, i (i)}
-                <div>
-                  <span class="admin-skeleton admin-skeleton-line" style="width:32%"></span>
-                  <span class="admin-skeleton admin-skeleton-line" style="width:24%"></span>
-                </div>
-              {/each}
-            </div>
-          </div>
-        {/each}
-      </AdminDashboardGrid>
       <div class="admin-revenue-chart">
         <div class="admin-revenue-chart-head">
           <div class="admin-revenue-chart-title">
@@ -86,6 +66,27 @@
           <AdminChartSkeleton plotHeight={204} />
         </div>
       </div>
+      <AdminDashboardGrid class="admin-revenue-summary" aria-hidden="true">
+        <div class="admin-revenue-kpi admin-revenue-kpi--mrr">
+          <span class="admin-skeleton admin-skeleton-line" style="width:55%"></span>
+          <span class="admin-skeleton admin-skeleton-line" style="width:42%"></span>
+          <span class="admin-skeleton admin-skeleton-line" style="width:75%"></span>
+        </div>
+        {#each [1, 2, 3] as rows (rows)}
+          <div class="admin-revenue-kpi">
+            <span class="admin-skeleton admin-skeleton-line admin-skeleton-line-tiny"></span>
+            <div class="admin-revenue-breakdown">
+              {#each Array(rows) as _, i (i)}
+                <div>
+                  <span class="admin-skeleton admin-skeleton-line" style="width:32%"></span>
+                  <span class="admin-skeleton admin-skeleton-line" style="width:24%"></span>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/each}
+      </AdminDashboardGrid>
+
       <div class="admin-revenue-kpis" aria-hidden="true">
         {#each Array(7) as _, i (i)}
           <div class="admin-revenue-kpi">

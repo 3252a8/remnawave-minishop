@@ -1,4 +1,5 @@
 import { mockAudienceHistory } from "./audienceHistory";
+import { mockRenewalForecast } from "./renewalForecast";
 import { DEV_MOCK } from "../previewMock.js";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
@@ -44,6 +45,7 @@ export function adminFallbackResponse(
       currency_symbol: "RUB",
       audience_history: mockAudienceHistory(172),
       subscription_mrr: 42_750,
+      renewal_forecast: mockRenewalForecast(),
       users: {
         total_users: 248,
         active_today: 9,
