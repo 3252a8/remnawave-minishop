@@ -52,6 +52,24 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("Escape closes a newly opened confirmation before the next animation frame", async ({
+  page,
+}) => {
+  await page.goto(userPath);
+  await page.getByRole("tab", { name: "Действия", exact: true }).click();
+  const trigger = page.getByRole("button", { name: "Приостановить подписку", exact: true });
+  await trigger.focus();
+  await page.clock.install({ time: new Date("2030-01-03T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2030-01-03T12:00:01Z"));
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Приостановить подписку" });
+  await expect(dialog).toContainText("№520002");
+  await page.keyboard.press("Escape");
+  await page.clock.resume();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("admin can retry a suspension left pending after a panel error", async ({ page }) => {
   await page.addInitScript(() => {
     type Response = Record<string, unknown> & { active_subscription?: Record<string, unknown> };

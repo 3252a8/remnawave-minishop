@@ -4,13 +4,14 @@
   import type { BillingStore } from "../lib/webapp/stores/billingStore.js";
   import type { ApiClient } from "../lib/webapp/publicApi.js";
 
-  import { CheckCircle2, Gift, Info, TriangleAlert } from "$components/ui/icons.js";
+  import { ArrowRight, CheckCircle2, Gift, Info, TriangleAlert } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import type { DevicesStore } from "../lib/webapp/stores/devicesStore.js";
   import PaymentDialogs from "./PaymentDialogs.svelte";
   import SubscriptionReissueDialog from "./payment-dialogs/SubscriptionReissueDialog.svelte";
   import DeviceRenameDialog from "./payment-dialogs/DeviceRenameDialog.svelte";
+  import { formatPromoTariffPreview } from "$lib/webapp/promoTariffPreview";
   import AccountMergeDialog from "./security/AccountMergeDialog.svelte";
   import TributeCreatorCancelDialog from "./payment-dialogs/TributeCreatorCancelDialog.svelte";
   import QaPaymentDialog from "./payment-dialogs/QaPaymentDialog.svelte";
@@ -126,7 +127,14 @@
   const promoDeeplinkCode = $derived(actionsStore.promoDeeplinkCode);
   const promoDeeplinkMessage = $derived(actionsStore.promoDeeplinkMessage);
   const promoDeeplinkEffectSummary = $derived(actionsStore.promoDeeplinkEffectSummary);
+  const promoTariffChange = $derived.by(() => {
+    const preview = actionsStore.promoDeeplinkTariffPreview;
+    return preview
+      ? formatPromoTariffPreview(preview, t, user.language_code || "ru")
+      : promoDeeplinkMessage;
+  });
   const promoDeeplinkTitle = $derived.by(() => {
+    if (promoDeeplinkStatus === "confirm_tariff") return t("wa_promo_tariff_confirm_title");
     if (promoDeeplinkStatus === "activated") {
       return t("wa_promo_deeplink_title_activated", {}, "Promo code activated");
     }
@@ -338,7 +346,7 @@
 <Dialog
   open={promoDeeplinkOpen}
   title={promoDeeplinkTitle}
-  description={promoDeeplinkMessage}
+  description={promoDeeplinkStatus === "confirm_tariff" ? undefined : promoDeeplinkMessage}
   closeLabel={t("wa_close")}
   onclose={actionsStore.closePromoDeeplink}
   class="promo-deeplink-dialog"
@@ -346,6 +354,8 @@
   {#snippet titleIcon()}
     {#if promoDeeplinkStatus === "activated"}
       <Gift size={23} />
+    {:else if promoDeeplinkStatus === "confirm_tariff"}
+      <ArrowRight size={23} />
     {:else if promoDeeplinkStatus === "already_used"}
       <Info size={23} />
     {:else}
@@ -360,9 +370,29 @@
         {promoDeeplinkEffectSummary}
       </p>
     {/if}
-    <Button class="wide" onclick={actionsStore.closePromoDeeplink}>
-      {t("wa_ok", {}, "OK")}
-    </Button>
+    {#if promoDeeplinkStatus === "confirm_tariff"}
+      <div class="promo-change-summary">
+        <p class="promo-change-code">
+          <span>{t("wa_promo_tariff_code_label")}</span>
+          <code>{promoDeeplinkCode}</code>
+        </p>
+        <p>{promoTariffChange}</p>
+      </div>
+      <Button
+        class="wide"
+        disabled={actionsStore.promoBusy}
+        onclick={actionsStore.confirmTariffUpgrade}
+      >
+        {t("wa_promo_tariff_confirm")}
+      </Button>
+      <Button class="wide" variant="outline" onclick={actionsStore.closePromoDeeplink}>
+        {t("wa_cancel")}
+      </Button>
+    {:else}
+      <Button class="wide" onclick={actionsStore.closePromoDeeplink}>
+        {t("wa_ok", {}, "OK")}
+      </Button>
+    {/if}
   </div>
 </Dialog>
 
@@ -372,6 +402,40 @@
     gap: 12px;
   }
 
+  .promo-change-summary {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-inner);
+    background: var(--panel-2);
+  }
+  .promo-change-summary p {
+    margin: 0;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+  .promo-change-summary .promo-change-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .promo-change-code code {
+    min-width: 0;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-inner);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
   .promo-deeplink-effect {
     margin: 0;
     padding: 10px 12px;

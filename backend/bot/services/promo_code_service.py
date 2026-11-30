@@ -4,7 +4,7 @@ import secrets
 import string
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from html import escape as html_escape
 
 from aiogram import Bot
@@ -16,8 +16,9 @@ from bot.infra.promo_policies import PromoRedemptionContext, evaluate_promo_acce
 from bot.middlewares.i18n import JsonI18n
 from bot.services.activation_code_input import validate_code_input, validate_issued_code
 from bot.services.promo_effects import PromoEffects, summarize_effects, validate_effects
+from bot.services.subscription_days_quotes import payment_for_active_period
 from config.settings import Settings
-from db.dal import promo_code_dal, security_dal, subscription_dal
+from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
 from db.models import PromoCode
 
 from .subscription_service import SubscriptionService
@@ -29,6 +30,45 @@ PROMO_STATUS_ALREADY_USED = "already_used"
 PROMO_STATUS_REQUIRES_CHECKOUT = "requires_checkout"
 PROMO_STATUS_STANDALONE = "standalone"
 PROMO_STATUS_THROTTLED = "throttled"
+
+
+@dataclass(frozen=True)
+class PromoTariffAssigned:
+    """A completed upgrade: ``end_date`` is UTC, ``tariff_name`` is in the user's language.
+
+    The web app formats the raw fields itself, so the name stays unescaped and the expiry is
+    shown in the viewer's time zone; ``bot_message`` is the Telegram HTML for the bot.
+    """
+
+    tariff_key: str
+    end_date: datetime
+    tariff_name: str = ""
+
+    def bot_message(self, translate: Callable[..., str]) -> str:
+        return translate(
+            "promo_tariff_success",
+            tariff=html_escape(self.tariff_name or self.tariff_key),
+            # The bot cannot know the reader's zone, so it names UTC.
+            date=self.end_date.strftime("%d.%m.%Y %H:%M UTC"),
+        )
+
+
+@dataclass(frozen=True)
+class PromoTariffPreview:
+    """Upgrade terms shown before the code is spent.
+
+    ``message`` is Telegram HTML for the bot. The web app formats the raw fields itself,
+    so tariff names stay unescaped and the expiry is shown in the viewer's time zone.
+    """
+
+    code: str
+    target: str
+    message: str
+    source_name: str = ""
+    target_name: str = ""
+    devices_limit: int | None = None
+    traffic_limit_gb: float | None = None
+    expires_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -167,6 +207,7 @@ class PromoCodeService:
                 "min_subscription_months": effects.min_subscription_months,
                 "min_subscription_days": effects.min_subscription_days,
                 "subscription_tariff_key": effects.subscription_tariff_key,
+                "target_tariff_key": effects.target_tariff_key,
                 "exact_subscription_days": effects.exact_subscription_days,
                 "min_traffic_gb": effects.min_traffic_gb,
                 "origin": normalized_origin,
@@ -347,6 +388,9 @@ class PromoCodeService:
         return PromoCodeStatus(
             status=PROMO_STATUS_STANDALONE,
             code=applied_code,
+            message=_("promo_tariff_details", tariff=html_escape(effects.target_tariff_key))
+            if effects.target_tariff_key
+            else "",
             effect_summary=summary,
             applies_to=effects.applies_to,
             bonus_days=int(effects.bonus_days or 0),
@@ -360,7 +404,11 @@ class PromoCodeService:
         user_id: int,
         code_input: str,
         user_lang: str,
-    ) -> tuple[bool, datetime | str | PromoCheckoutRequired]:
+        *,
+        confirmed_target: str | None = None,
+    ) -> tuple[
+        bool, datetime | str | PromoCheckoutRequired | PromoTariffAssigned | PromoTariffPreview
+    ]:
         _ = lambda k, **kw: self.i18n.gettext(user_lang, k, **kw)
         preserve_case = bool(
             getattr(self.settings, "MIGRATION_REMNASHOP_PROMO_CODE_COMPAT_ENABLED", False)
@@ -433,6 +481,12 @@ class PromoCodeService:
             return False, message
 
         effects = PromoEffects.from_model(promo_data)
+        if confirmed_target and not effects.target_tariff_key:
+            return False, _("promo_tariff_unavailable")
+        if effects.target_tariff_key:
+            return await self._apply_tariff_code(
+                session, user_id, promo_data, effects, _, user_lang, confirmed_target
+            )
         if not effects.can_apply_standalone:
             return True, PromoCheckoutRequired(
                 code=applied_code,
@@ -544,3 +598,101 @@ class PromoCodeService:
         )
 
         return True, new_end_date
+
+    async def _apply_tariff_code(
+        self,
+        session: AsyncSession,
+        user_id: int,
+        promo: PromoCode,
+        effects: PromoEffects,
+        translate: Callable[..., str],
+        user_lang: str = "en",
+        confirmed_target: str | None = None,
+    ) -> tuple[bool, str | PromoTariffAssigned | PromoTariffPreview]:
+        user = await user_dal.lock_user_by_id(session, user_id)
+        if not user or user.is_banned:
+            return False, translate("promo_tariff_unavailable")
+        sub = await subscription_dal.get_active_subscription_by_user_id_for_update(session, user_id)
+        if (
+            not sub
+            or sub.suspended_at
+            or sub.gift_terms_snapshot
+            or str(sub.status_from_panel or "").upper() == "TRIAL"
+            or sub.provider
+            in {"admin", "trial", "gift", "manual", "registration", "referral", "bonus"}
+            or not await payment_for_active_period(session, sub, datetime.now(UTC))
+        ):
+            return False, translate("promo_tariff_unavailable")
+        source, end_date = sub.tariff_key, sub.end_date
+        config = self.settings.tariffs_config
+        target = config.get(effects.target_tariff_key) if config else None
+        current = config.get(source) if config and source else None
+        if (
+            not current
+            or not target
+            or not target.enabled
+            or current.billing_model != "period"
+            or target.billing_model != "period"
+        ):
+            return False, translate("promo_tariff_unavailable")
+        from config.tariffs_config import default_currency_key_for_settings
+
+        currency = default_currency_key_for_settings(self.settings)
+        catalog_price = self.subscription_service._tariff_effective_monthly_price
+        current_price = catalog_price(current, currency) or 0
+        if current_price <= 0 or (catalog_price(target, currency) or 0) <= current_price:
+            return False, translate("promo_tariff_unavailable")
+        expires_at = end_date if end_date.tzinfo else end_date.replace(tzinfo=UTC)
+        expires_at = expires_at.astimezone(UTC)
+        target_name = target.name(user_lang)
+        if confirmed_target != target.key:
+            unlimited = translate("promo_tariff_unlimited")
+            source_name = current.name(user_lang)
+            devices = self.subscription_service._base_hwid_limit_for_tariff(target) or None
+            traffic_gb = target.monthly_gb or None
+            return True, PromoTariffPreview(
+                code=promo.code,
+                target=target.key,
+                message=translate(
+                    "promo_tariff_confirm_details",
+                    source=html_escape(source_name),
+                    target=html_escape(target_name),
+                    # The bot cannot know the reader's zone, so it names UTC.
+                    expiry=expires_at.strftime("%d.%m.%Y %H:%M UTC"),
+                    devices=devices or unlimited,
+                    traffic=(
+                        translate("promo_tariff_traffic_gb", gb=f"{traffic_gb:g}")
+                        if traffic_gb
+                        else unlimited
+                    ),
+                ),
+                source_name=source_name,
+                target_name=target_name,
+                devices_limit=devices,
+                traffic_limit_gb=float(traffic_gb) if traffic_gb else None,
+                expires_at=expires_at,
+            )
+        activation = await promo_code_dal.consume_promo_activation(
+            session,
+            promo.promo_code_id,
+            user_id,
+            payment_id=None,
+            enforce_limit=True,
+            effect_summary=summarize_effects(effects),
+        )
+        if not activation:
+            return False, translate("promo_tariff_unavailable")
+        change = await self.subscription_service.switch_tariff_without_payment(
+            session,
+            user_id,
+            target.key,
+            "promo_assign",
+            apply_tariff_hwid_limit=True,
+            promo_code_id=promo.promo_code_id,
+        )
+        if not change:
+            await session.rollback()
+            return False, translate("promo_tariff_unavailable")
+        activation.from_tariff_key = source
+        activation.to_tariff_key = target.key
+        return True, PromoTariffAssigned(target.key, expires_at, target_name)

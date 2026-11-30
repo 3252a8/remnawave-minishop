@@ -3,6 +3,7 @@
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
+  import PromoTariffTarget from "./PromoTariffTarget.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
 
@@ -43,9 +44,8 @@
     open: boolean;
     scopeItems: ScopeItem[];
     tariffItems: ScopeItem[];
-    onRestrictionsChange: (
-      patch: Partial<Pick<PromoDraft, "subscription_tariff_key" | "exact_subscription_days">>
-    ) => void;
+    upgradeTargets: ScopeItem[];
+    onRestrictionsChange: (patch: Partial<PromoDraft>) => void;
     usesCheckout: boolean;
   };
 
@@ -62,6 +62,7 @@
     open,
     scopeItems,
     tariffItems,
+    upgradeTargets,
     onRestrictionsChange,
     usesCheckout,
   }: Props = $props();
@@ -225,7 +226,15 @@
             </small>
           </div>
         </header>
+          disabled={Boolean(draft.target_tariff_key)}
+        <PromoTariffTarget
+          {at}
+          items={upgradeTargets}
+          value={draft.target_tariff_key}
+          onchange={(patch) => onRestrictionsChange(patch as Partial<PromoDraft>)}
+        />
         <PromoEffectSelector
+          exclusive={Boolean(draft.target_tariff_key)}
           {at}
           values={draft}
           bonusRequiresPayment={Boolean(draft.bonus_requires_payment)}

@@ -636,6 +636,8 @@ class TariffMixin(SubscriptionServiceMixinContract):
                 coefficient = target_tariff.day_conversion_from_cheaper
             elif effective > target_monthly:
                 coefficient = target_tariff.day_conversion_from_dearer
+            if getattr(sub, "tariff_binding_source", None) == "promo":
+                coefficient = None
             days_after = (
                 math.floor(remaining_days * Decimal(str(coefficient)))
                 if coefficient is not None

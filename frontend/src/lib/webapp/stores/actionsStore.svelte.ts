@@ -8,12 +8,18 @@ import {
   unwrap,
 } from "../publicApi";
 import { formatPromoEffectSummary } from "../promoEffectSummary.js";
+import {
+  formatPromoTariffSuccess,
+  promoTariffPreviewFromPayload,
+  type PromoTariffPreview,
+} from "../promoTariffPreview.js";
 import type { TermUnitLabel } from "../types.js";
 import { createTrialCaptchaStore, type TrialCaptchaStore } from "./trialCaptchaStore.svelte.js";
 
 type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 type MaybeRecord = Record<string, unknown>;
-export type PromoDeeplinkStatus = "" | "activated" | "already_used" | "invalid" | "error";
+export type PromoDeeplinkStatus =
+  "" | "confirm_tariff" | "activated" | "already_used" | "invalid" | "error";
 export type PromoDeeplinkContext = { modalOpened?: boolean };
 export type ActionsState = {
   trialCaptcha: TrialCaptchaStore;
@@ -29,6 +35,7 @@ export type ActionsState = {
   promoDeeplinkCode: string;
   promoDeeplinkMessage: string;
   promoDeeplinkEffectSummary: string;
+  promoDeeplinkTariffPreview: PromoTariffPreview | null;
   trialBusy: boolean;
   trialActivationResult: Extract<TrialActivateResponse, { ok: true }> | null;
   trialActivationError: string;
@@ -40,6 +47,8 @@ type ActionsStoreDeps = {
   loadData: (options?: LoadDataOptions & Record<string, unknown>) => Promise<unknown>;
   maybeShowActivationSuccessDialog: (context?: Record<string, unknown>) => Promise<boolean>;
   termUnitLabel: TermUnitLabel;
+  /** The reader's language, for dates the cabinet formats itself. */
+  currentLang?: () => string;
   startCheckoutPromo?: (code: string) => void;
   prefillCheckoutPromo?: (code: string) => void;
 };
@@ -52,6 +61,7 @@ export type ActionsStore = ActionsState & {
   handlePromoDeeplink(code: string, context?: PromoDeeplinkContext): Promise<void>;
   closePromoDeeplink(): void;
   saveRewardChoice(choice: "days" | "balance"): Promise<boolean>;
+  confirmTariffUpgrade(): Promise<void>;
   claimReferralWelcomeBonus(): Promise<void>;
   activateTrial(): Promise<void>;
 };
@@ -71,6 +81,7 @@ export function createActionsStore({
   loadData,
   maybeShowActivationSuccessDialog,
   termUnitLabel,
+  currentLang = () => "ru",
   startCheckoutPromo = () => {},
   prefillCheckoutPromo = () => {},
 }: ActionsStoreDeps) {
@@ -88,6 +99,7 @@ export function createActionsStore({
     promoDeeplinkCode: "",
     promoDeeplinkMessage: "",
     promoDeeplinkEffectSummary: "",
+    promoDeeplinkTariffPreview: null,
     trialBusy: false,
     trialActivationResult: null,
     trialActivationError: "",
@@ -99,6 +111,7 @@ export function createActionsStore({
     handlePromoDeeplink,
     closePromoDeeplink,
     saveRewardChoice,
+    confirmTariffUpgrade,
     claimReferralWelcomeBonus,
     activateTrial,
   });
@@ -174,6 +187,7 @@ export function createActionsStore({
       });
       const responsePayload = unwrap(response);
       const payloadRecord = asRecord(responsePayload);
+      if (showTariffPreview(payloadRecord, code)) return;
       if (payloadRecord.requires_checkout === true) {
         const summary = formatPromoEffectSummary(payloadRecord, { t, termUnitLabel });
         state.promoCheckoutCode = stringField(payloadRecord.code) || code;
@@ -186,9 +200,11 @@ export function createActionsStore({
       }
       state.promoCode = "";
       const endDateText = stringField(payloadRecord.end_date_text);
-      state.promoStatus = endDateText
-        ? t("wa_promo_activated_until", { date: endDateText })
-        : t("wa_promo_activated");
+      state.promoStatus = payloadRecord.target_tariff_key
+        ? formatPromoTariffSuccess(payloadRecord, t, currentLang())
+        : endDateText
+          ? t("wa_promo_activated_until", { date: endDateText })
+          : t("wa_promo_activated");
       state.promoIsError = false;
       await loadData({ fresh: true });
     } catch (error: unknown) {
@@ -207,25 +223,54 @@ export function createActionsStore({
     startCheckoutPromo(code);
   }
 
+  let previewTarget = "";
+
+  function showTariffPreview(payload: Record<string, unknown>, code: string) {
+    if (!payload.requires_confirmation) return false;
+    previewTarget = stringField(payload.target_tariff_key);
+    openPromoDeeplinkDialog(
+      "confirm_tariff",
+      code,
+      stringField(payload.message),
+      "",
+      promoTariffPreviewFromPayload(payload)
+    );
+    return true;
+  }
+
+  async function confirmTariffUpgrade() {
+    if (state.promoBusy || !previewTarget || state.promoDeeplinkStatus !== "confirm_tariff") return;
+    state.promoBusy = true;
+    try {
+      await activatePromoDeeplinkCode(state.promoDeeplinkCode, "", previewTarget);
+    } finally {
+      state.promoBusy = false;
+    }
+  }
+
   function openPromoDeeplinkDialog(
     status: PromoDeeplinkStatus,
     code: string,
     message = "",
-    effectSummary = ""
+    effectSummary = "",
+    tariffPreview: PromoTariffPreview | null = null
   ) {
     state.promoDeeplinkOpen = true;
     state.promoDeeplinkStatus = status;
     state.promoDeeplinkCode = code;
     state.promoDeeplinkMessage = message;
     state.promoDeeplinkEffectSummary = effectSummary;
+    state.promoDeeplinkTariffPreview = tariffPreview;
   }
 
   function closePromoDeeplink() {
+    previewTarget = "";
     state.promoDeeplinkOpen = false;
     state.promoDeeplinkStatus = "";
     state.promoDeeplinkCode = "";
     state.promoDeeplinkMessage = "";
     state.promoDeeplinkEffectSummary = "";
+    state.promoDeeplinkTariffPreview = null;
   }
 
   async function handlePromoDeeplink(code: string, context: PromoDeeplinkContext = {}) {
@@ -283,14 +328,22 @@ export function createActionsStore({
     }
   }
 
-  async function activatePromoDeeplinkCode(code: string, effectSummary: string) {
+  async function activatePromoDeeplinkCode(
+    code: string,
+    effectSummary: string,
+    confirmedTarget?: string
+  ) {
     try {
-      const payload: PostPayload<"/api/promo/apply"> = { code };
+      const payload = {
+        code,
+        ...(confirmedTarget ? { confirmed_target: confirmedTarget } : {}),
+      } satisfies PostPayload<"/api/promo/apply">;
       const response = await api(buildPromoApplyPath(), {
         method: "POST",
         body: JSON.stringify(payload),
       });
       const responsePayload = asRecord(unwrap(response));
+      if (showTariffPreview(responsePayload, code)) return;
       if (responsePayload.requires_checkout === true) {
         // Race: the code switched to checkout-only between check and apply.
         startCheckoutPromo(stringField(responsePayload.code) || code);
@@ -300,9 +353,11 @@ export function createActionsStore({
       openPromoDeeplinkDialog(
         "activated",
         code,
-        endDateText
-          ? t("wa_promo_activated_until", { date: endDateText })
-          : t("wa_promo_activated"),
+        responsePayload.target_tariff_key
+          ? formatPromoTariffSuccess(responsePayload, t, currentLang())
+          : endDateText
+            ? t("wa_promo_activated_until", { date: endDateText })
+            : t("wa_promo_activated"),
         effectSummary
       );
       await loadData({ fresh: true });

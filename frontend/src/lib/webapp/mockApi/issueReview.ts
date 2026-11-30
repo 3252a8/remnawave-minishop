@@ -22,6 +22,8 @@ function sharedPromoActivations(): components["schemas"]["PromoActivationOut"][]
   )?.user;
   return [REVIEW_SOURCE_ID, Number(target?.user_id)].map((userId, index) => ({
     activation_id: 970001 + index,
+    from_tariff_key: null,
+    to_tariff_key: null,
     promo_id: REVIEW_PROMO_ID,
     user_id: reviewMergedTarget ?? userId,
     user_label:

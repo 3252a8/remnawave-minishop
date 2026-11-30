@@ -3166,7 +3166,7 @@
   "admin_promo_regular_traffic_short": "ГБ обычного",
   "admin_promo_premium_traffic_short": "ГБ премиум",
   "admin_promo_effect_discount_title": "Скидка",
-  "admin_promo_effect_discount_hint": "Уменьшает сумму на checkout перед оплатой.",
+  "admin_promo_effect_discount_hint": "Уменьшает сумму заказа перед оплатой.",
   "admin_promo_effect_discount_example": "Пример: 15% превратит 1000 в 850 до оплаты.",
   "admin_promo_effect_duration_title": "Множитель срока",
   "admin_promo_effect_duration_hint": "Умножает оплаченный срок подписки.",

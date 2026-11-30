@@ -172,3 +172,11 @@ def test_promo_effects_from_payment_snapshot_normalizes_scope_and_discount():
     assert effects.premium_traffic_gb == 3
     assert effects.discount_percent is None
     assert effects.applies_to == "all"
+
+
+def test_promotional_assignment_is_a_standalone_exclusive_effect():
+    effects = PromoEffects.from_payload({"target_tariff_key": "premium"})
+    validate_effects(effects)
+    assert effects.can_apply_standalone and not effects.applies_to_sale_mode("subscription")
+    with pytest.raises(PromoEffectsValidationError):
+        validate_effects(PromoEffects(target_tariff_key="premium", discount_percent=15))

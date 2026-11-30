@@ -247,7 +247,7 @@ async def admin_promo_options_route(request: web.Request) -> web.Response:
     )
 
 
-def _valid_subscription_tariff(config: TariffsConfig, key: str) -> bool:
+def _valid_subscription_tariff(config: TariffsConfig, key: str, *, enabled: bool = False) -> bool:
     tariff = config.get(key)
     return tariff is not None and tariff.key == key and tariff.billing_model == "period"
 
@@ -265,6 +265,10 @@ async def admin_promo_create_route(request: web.Request) -> web.Response:
             return _error(400, "invalid_valid_days")
 
     settings = get_settings(request)
+    if body.target_tariff_key and not _valid_subscription_tariff(
+        settings.tariffs_config, body.target_tariff_key, enabled=True
+    ):
+        return _error(400, "invalid_subscription_tariff_key")
     if body.subscription_tariff_key and not _valid_subscription_tariff(
         settings.tariffs_config, body.subscription_tariff_key
     ):
@@ -315,6 +319,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
         "min_subscription_months",
         "min_subscription_days",
         "subscription_tariff_key",
+        "target_tariff_key",
         "exact_subscription_days",
         "min_traffic_gb",
         "origin",
@@ -336,6 +341,11 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
         return _error(400, "no_changes")
 
     settings = get_settings(request)
+    target_key = update_data.get("target_tariff_key")
+    if target_key and not _valid_subscription_tariff(
+        settings.tariffs_config, target_key, enabled=True
+    ):
+        return _error(400, "invalid_subscription_tariff_key")
     tariff_key = update_data.get("subscription_tariff_key")
     if tariff_key and not _valid_subscription_tariff(settings.tariffs_config, tariff_key):
         return _error(400, "invalid_subscription_tariff_key")
@@ -360,6 +370,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
             "min_subscription_months",
             "min_subscription_days",
             "subscription_tariff_key",
+            "target_tariff_key",
             "exact_subscription_days",
             "min_traffic_gb",
         }
@@ -378,6 +389,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
                 "applies_to": getattr(current, "applies_to", "all"),
                 "min_subscription_months": getattr(current, "min_subscription_months", None),
                 "min_subscription_days": getattr(current, "min_subscription_days", None),
+                "target_tariff_key": getattr(current, "target_tariff_key", None),
                 "subscription_tariff_key": getattr(current, "subscription_tariff_key", None),
                 "exact_subscription_days": getattr(current, "exact_subscription_days", None),
                 "min_traffic_gb": getattr(current, "min_traffic_gb", None),

@@ -206,6 +206,13 @@ AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
             {
                 "end_date": NULLABLE_STRING_SCHEMA,
                 "end_date_text": NULLABLE_STRING_SCHEMA,
+                "target_tariff_key": STRING_SCHEMA,
+                "requires_confirmation": BOOLEAN_SCHEMA,
+                "message": STRING_SCHEMA,
+                "source_tariff_name": STRING_SCHEMA,
+                "target_tariff_name": STRING_SCHEMA,
+                "devices_limit": NULLABLE_INTEGER_SCHEMA,
+                "traffic_limit_gb": NULLABLE_NUMBER_SCHEMA,
                 "requires_checkout": BOOLEAN_SCHEMA,
                 "code": STRING_SCHEMA,
                 "effect_summary": STRING_SCHEMA,

@@ -11,7 +11,12 @@ from bot.keyboards.inline.user_keyboards import (
     get_connect_and_main_keyboard,
 )
 from bot.middlewares.i18n import JsonI18n
-from bot.services.promo_code_service import PromoCheckoutRequired, PromoCodeService
+from bot.services.promo_code_service import (
+    PromoCheckoutRequired,
+    PromoCodeService,
+    PromoTariffAssigned,
+    PromoTariffPreview,
+)
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_account import require_telegram_account_id
 from bot.states.user_states import UserPromoStates
@@ -24,11 +29,13 @@ from bot.utils.mini_app_url import subscription_mini_app_checkout_code_url
 from config.settings import Settings
 from db.dal import user_dal
 
+from .promo_tariff_confirm import confirm_tariff_preview, show_tariff_preview
 from .start import send_main_menu
 
 logger = logging.getLogger(__name__)
 
 router = Router(name="user_promo_router")
+router.callback_query.register(confirm_tariff_preview, F.data.startswith("promo_tariff_ok:"))
 
 SUSPICIOUS_SQL_KEYWORDS_REGEX = re.compile(
     r"\b(DROP\s*TABLE|DELETE\s*FROM|ALTER\s*TABLE|TRUNCATE\s*TABLE|UNION\s*SELECT|"
@@ -166,6 +173,10 @@ async def process_promo_code_input(
     success, result = await promo_code_service.apply_promo_code(
         session, account_user_id, code_input, current_lang
     )
+    if success and isinstance(result, PromoTariffPreview):
+        await session.commit()
+        await show_tariff_preview(message, state, result, _)
+        return
     if success and isinstance(result, PromoCheckoutRequired):
         await session.commit()
         logger.info(
@@ -220,6 +231,8 @@ async def process_promo_code_input(
             end_date=(new_end_date.strftime("%d.%m.%Y %H:%M:%S") if new_end_date else "N/A"),
             config_link=config_link_text,
         )
+        if isinstance(result, PromoTariffAssigned):
+            response_to_user_text = result.bot_message(_)
         install_links = await ensure_user_install_guide_links(session, settings, account_user_id)
         install_share_url = install_links.public_share_url
         if install_share_url:

@@ -17,6 +17,7 @@ function promo(overrides: TestOverrides = {}) {
     applies_to: "subscription",
     min_subscription_months: null,
     min_subscription_days: null,
+    target_tariff_key: null,
     subscription_tariff_key: null,
     exact_subscription_days: null,
     min_traffic_gb: null,
@@ -103,6 +104,8 @@ describe("promosStore", () => {
   it("loads activation history for the selected row", async () => {
     const row = {
       activation_id: 9,
+      from_tariff_key: null,
+      to_tariff_key: null,
       promo_id: 5,
       user_id: 42,
       user_label: "Ada",

@@ -13,6 +13,7 @@ export type PromoEffectSource = {
   traffic_multiplier?: number | string | null;
   bonus_requires_payment?: boolean | null;
   min_subscription_days?: number | string | null;
+  target_tariff_key?: string | null;
   subscription_tariff_key?: string | null;
   exact_subscription_days?: number | null;
   min_subscription_months?: number | string | null;
@@ -109,6 +110,8 @@ export function formatAdminPromoEffect(
   at: AdminTranslate,
   { includeGrantMode = false }: { includeGrantMode?: boolean } = {}
 ): string {
+  if (source.target_tariff_key)
+    return at("promo_target_value", { tariff: source.target_tariff_key });
   const values = resolvedEffectValues(source);
   if (!values) return String(source.effect_summary || "").trim() || "—";
 

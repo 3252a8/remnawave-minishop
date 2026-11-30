@@ -132,6 +132,11 @@
       .filter((tariff) => tariff.billing_model !== "traffic")
       .map((tariff) => ({ value: tariff.key, label: tariffDisplayName(tariff) }))
   );
+  const upgradeTargets = $derived(
+    tariffsStore.tariffsCatalog.tariffs
+      .filter((tariff) => tariff.enabled && tariff.billing_model === "period")
+      .map((tariff) => ({ value: tariff.key, label: tariffDisplayName(tariff) }))
+  );
   const promosTable = new TableHandler<Promo>();
 
   const promos = $derived(promosStore.promos as Promo[]);
@@ -905,6 +910,7 @@
   usesCheckout={promoCreateUsesCheckout}
   {scopeItems}
   tariffItems={subscriptionTariffs}
+  {upgradeTargets}
   onClose={() => promosStore.setCreateOpen(false)}
   onCreate={promosStore.createPromo}
   onCodeInput={(code) => promosStore.updateDraft({ code })}
@@ -945,6 +951,7 @@
   onScopeChange={(scope) => promosStore.updateEditDraft(promoScopePatch(scope))}
   {scopeItems}
   tariffItems={subscriptionTariffs}
+  {upgradeTargets}
   onEffectEnabledChange={toggleEditEffect}
   {selectPromoEditTab}
   {setEditBonusRequiresPayment}

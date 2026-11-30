@@ -127,6 +127,7 @@ class PromoCreateBody(HttpBodyModel):
     applies_to: str = "all"
     min_subscription_months: int | None = Field(default=None, gt=0)
     min_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
+    target_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     subscription_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     exact_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
     min_traffic_gb: float | None = Field(default=None, gt=0)
@@ -166,6 +167,7 @@ class PromoCreateBody(HttpBodyModel):
             applies_to=self.applies_to or "all",
             min_subscription_months=self.min_subscription_months,
             min_subscription_days=self.min_subscription_days,
+            target_tariff_key=self.target_tariff_key,
             subscription_tariff_key=self.subscription_tariff_key,
             exact_subscription_days=self.exact_subscription_days,
             min_traffic_gb=self.min_traffic_gb,
@@ -184,6 +186,7 @@ class PromoUpdateBody(HttpBodyModel):
     applies_to: str | None = None
     min_subscription_months: int | None = Field(default=None, gt=0)
     min_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
+    target_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     subscription_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     exact_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
     min_traffic_gb: float | None = Field(default=None, gt=0)
@@ -632,6 +635,7 @@ class PromoOut(HttpResponseModel):
     applies_to: str
     min_subscription_months: int | None = None
     min_subscription_days: int | None = None
+    target_tariff_key: str | None = None
     subscription_tariff_key: str | None = None
     exact_subscription_days: int | None = None
     min_traffic_gb: float | None = None
@@ -678,6 +682,7 @@ class PromoOut(HttpResponseModel):
             applies_to=effects.applies_to,
             min_subscription_months=effects.min_subscription_months,
             min_subscription_days=effects.min_subscription_days,
+            target_tariff_key=effects.target_tariff_key,
             subscription_tariff_key=effects.subscription_tariff_key,
             exact_subscription_days=effects.exact_subscription_days,
             min_traffic_gb=effects.min_traffic_gb,
@@ -735,6 +740,8 @@ class PromoRevenueSummaryOut(HttpResponseModel):
 
 
 class PromoActivationOut(HttpResponseModel):
+    from_tariff_key: str | None = None
+    to_tariff_key: str | None = None
     activation_id: int
     promo_id: int
     user_id: int
@@ -803,6 +810,8 @@ class PromoActivationOut(HttpResponseModel):
             payment_sale_mode=loaded_payment.sale_mode if loaded_payment is not None else None,
             payment_description=loaded_payment.description if loaded_payment is not None else None,
             payment_created_at=loaded_payment.created_at if loaded_payment is not None else None,
+            from_tariff_key=getattr(activation, "from_tariff_key", None),
+            to_tariff_key=getattr(activation, "to_tariff_key", None),
             effect_summary=getattr(activation, "effect_summary", None),
             bonus_days=(
                 int(activation.bonus_days)

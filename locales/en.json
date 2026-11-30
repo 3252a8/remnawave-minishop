@@ -3174,7 +3174,7 @@
   "admin_promo_regular_traffic_short": "GB regular",
   "admin_promo_premium_traffic_short": "GB premium",
   "admin_promo_effect_discount_title": "Discount",
-  "admin_promo_effect_discount_hint": "Reduces the checkout amount before payment.",
+  "admin_promo_effect_discount_hint": "Reduces the order amount before payment.",
   "admin_promo_effect_discount_example": "Example: 15% changes 1000 to 850 before payment.",
   "admin_promo_effect_duration_title": "Duration multiplier",
   "admin_promo_effect_duration_hint": "Multiplies paid subscription duration.",

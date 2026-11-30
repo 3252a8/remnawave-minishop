@@ -2863,7 +2863,32 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
     ".dialog-card.admin-promo-dialog:not(.admin-promo-edit-dialog)"
   );
   await expect(createCodeDialog).toBeVisible();
-  await expect(createCodeDialog.locator(".admin-promo-effect-row")).toHaveCount(6);
+  const upgrade = createCodeDialog.getByRole("checkbox", {
+    name: "Перевести на тариф",
+    exact: true,
+  });
+  const otherEffects = [
+    "Партнёр",
+    "Бонусные дни",
+    "Обычный трафик",
+    "Премиум-трафик",
+    "Скидка",
+    "Множитель срока",
+    "Множитель трафика",
+  ];
+  await expect(upgrade).not.toBeChecked();
+  await upgrade.check();
+  await expect(createCodeDialog.getByRole("combobox", { name: "Целевой тариф" })).toBeEnabled();
+  for (const label of otherEffects) {
+    const effect = createCodeDialog.getByRole("checkbox", { name: label, exact: true });
+    await expect(effect).toBeVisible();
+    await expect(effect).toBeDisabled();
+  }
+  await upgrade.uncheck();
+  await expect(createCodeDialog.getByRole("combobox", { name: "Целевой тариф" })).toBeDisabled();
+  await expect(
+    createCodeDialog.getByRole("checkbox", { name: "Партнёр", exact: true })
+  ).toBeEnabled();
   await assertFormFieldsNamed(page, "admin-codes:create-dialog");
   await page.setViewportSize(MOBILE_VIEWPORT);
   const createCodeViewport = createCodeDialog.locator(
@@ -2875,6 +2900,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
       createCodeViewport.evaluate((element) => element.scrollHeight - element.clientHeight)
     )
     .toBeGreaterThan(100);
+  await createCodeViewport.evaluate((element) => (element.scrollTop = 0));
   const summaryTop = await createCodeSummary.evaluate(
     (element) => element.getBoundingClientRect().top
   );

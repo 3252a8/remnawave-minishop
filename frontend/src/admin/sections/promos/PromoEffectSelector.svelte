@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AdminBadge, AdminField } from "$components/patterns/admin/index.js";
+  import "./promoEffectRows.css";
   import { Checkbox, Input } from "$components/ui/index.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -22,6 +23,7 @@
   let {
     at,
     values,
+    exclusive = false,
     dirtyFields = {},
     bonusRequiresPayment = false,
     bonusModeDirty = false,
@@ -31,6 +33,7 @@
   }: {
     at: TranslateFn;
     values: EffectValues;
+    exclusive?: boolean;
     dirtyFields?: Partial<Record<PromoEffectKind, boolean>>;
     bonusRequiresPayment?: boolean;
     bonusModeDirty?: boolean;
@@ -189,11 +192,12 @@
     <div
       class="admin-promo-effect-row"
       class:is-selected={isEnabled(option.kind)}
+      class:is-disabled={exclusive || isIncompatible(option.kind)}
       class:is-dirty={dirtyFields[option.kind]}
     >
       <Checkbox
         checked={isEnabled(option.kind)}
-        disabled={isIncompatible(option.kind)}
+        disabled={exclusive || isIncompatible(option.kind)}
         ariaLabel={option.title}
         onCheckedChange={(checked) => onEnabledChange(option.kind, checked)}
       />
@@ -206,13 +210,15 @@
         </strong>
         <small>{option.hint}</small>
         <span>
-          {isIncompatible(option.kind)
-            ? at(
-                "promo_effect_fixed_traffic_multiplier_incompatible",
-                {},
-                "Fixed grants cannot be combined with a traffic multiplier."
-              )
-            : option.example}
+          {exclusive
+            ? ""
+            : isIncompatible(option.kind)
+              ? at(
+                  "promo_effect_fixed_traffic_multiplier_incompatible",
+                  {},
+                  "Fixed grants cannot be combined with a traffic multiplier."
+                )
+              : option.example}
         </span>
       </div>
       <div class="admin-promo-effect-input">
@@ -224,7 +230,7 @@
             max={maxValue(option.kind)}
             step={stepValue(option.kind)}
             value={fieldValue(option.kind)}
-            disabled={isIncompatible(option.kind)}
+            disabled={exclusive || isIncompatible(option.kind)}
             onfocus={() => {
               if (!isEnabled(option.kind)) onEnabledChange(option.kind, true);
             }}
@@ -241,7 +247,7 @@
     <label class="admin-promo-effect-mode-line">
       <Checkbox
         checked={fixedGrantRequiresCheckout()}
-        disabled={hasFixedGrant() && hasCheckoutEffect()}
+        disabled={exclusive || (hasFixedGrant() && hasCheckoutEffect())}
         ariaLabel={at("promo_bonus_mode_payment", {}, "Grant fixed bonuses after payment")}
         onCheckedChange={toggleBonusRequiresPayment}
       />
@@ -273,67 +279,6 @@
     display: grid;
     gap: 8px;
     max-width: 100%;
-    min-width: 0;
-  }
-
-  .admin-promo-effect-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(160px, 220px);
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--admin-border);
-    border-radius: 8px;
-    background: var(--admin-surface-2);
-    cursor: pointer;
-    transition:
-      border-color 0.14s ease,
-      background 0.14s ease;
-  }
-
-  .admin-promo-effect-row:hover,
-  .admin-promo-effect-row.is-selected {
-    border-color: var(--accent);
-  }
-
-  .admin-promo-effect-row.is-dirty {
-    border-color: color-mix(in srgb, var(--warning) 70%, var(--admin-border));
-    background: color-mix(in srgb, var(--warning) 8%, var(--admin-surface-2));
-  }
-
-  .admin-promo-effect-row.is-selected {
-    background: color-mix(in srgb, var(--accent) 9%, var(--admin-surface-2));
-  }
-
-  .admin-promo-effect-copy {
-    display: grid;
-    gap: 3px;
-    min-width: 0;
-  }
-
-  .admin-promo-effect-copy strong {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    color: var(--admin-text);
-    font-size: 13px;
-    line-height: 1.2;
-  }
-
-  .admin-promo-effect-copy small,
-  .admin-promo-effect-copy span {
-    color: var(--admin-muted);
-    font-size: 12px;
-    line-height: 1.35;
-  }
-
-  .admin-promo-effect-copy span {
-    color: color-mix(in srgb, var(--admin-muted) 80%, var(--admin-text));
-  }
-
-  .admin-promo-effect-input {
     min-width: 0;
   }
 
@@ -387,14 +332,6 @@
   }
 
   @media (max-width: 720px) {
-    .admin-promo-effect-row {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .admin-promo-effect-input {
-      grid-column: 2;
-    }
-
     .admin-promo-effect-mode {
       align-items: stretch;
       flex-direction: column;

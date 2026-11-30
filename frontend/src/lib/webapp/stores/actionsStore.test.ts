@@ -22,6 +22,43 @@ function makeActionsStore(overrides: TestOverrides = {}) {
 }
 
 describe("actionsStore", () => {
+  it("shows plan changes before spending the code and submits the displayed target once", async () => {
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        requires_confirmation: true,
+        target_tariff_key: "premium",
+        message: "Standard → Premium",
+        code: "UPGRADE",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        target_tariff_key: "premium",
+        target_tariff_name: "Premium",
+        end_date: "2026-12-30T21:30:00+00:00",
+        end_date_text: "30.12.2026 21:30",
+      });
+    const { store } = makeActionsStore({
+      api,
+      currentLang: () => "en",
+      t: (key: string, params: Record<string, unknown> = {}) =>
+        key === "wa_promo_tariff_success" ? `Plan changed to ${String(params.tariff)}` : key,
+    });
+    store.setPromoCode("UPGRADE");
+    await store.applyPromo();
+    expect(store.promoDeeplinkStatus).toBe("confirm_tariff");
+    expect(api).toHaveBeenCalledTimes(1);
+    await Promise.all([store.confirmTariffUpgrade(), store.confirmTariffUpgrade()]);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({
+      code: "UPGRADE",
+      confirmed_target: "premium",
+    });
+    expect(store.promoDeeplinkStatus).toBe("activated");
+    expect(store.promoDeeplinkMessage).toBe("Plan changed to Premium");
+  });
+
   it("opens checkout for checkout-only promo codes", async () => {
     const { deps, store } = makeActionsStore({
       api: vi.fn().mockResolvedValue({

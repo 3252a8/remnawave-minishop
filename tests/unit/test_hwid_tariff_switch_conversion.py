@@ -429,6 +429,12 @@ class HwidTariffSwitchConversionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(update_data["suppress_early_expiry_notifications"])
 
     async def test_admin_assign_overrides_creator_renewal_and_applies_hwid_limit(self):
+        await self._assign_higher_tariff("admin_assign")
+
+    async def test_promo_assign_keeps_original_price_and_expiry(self):
+        await self._assign_higher_tariff("promo_assign")
+
+    async def _assign_higher_tariff(self, mode):
         with tempfile.TemporaryDirectory() as tmpdir:
             settings = _settings(tmpdir)
             service = _service(settings)
@@ -507,7 +513,8 @@ class HwidTariffSwitchConversionTests(unittest.IsolatedAsyncioTestCase):
                     AsyncMock(),
                     user_id=42,
                     target_tariff_key="pro",
-                    mode="admin_assign",
+                    mode=mode,
+                    promo_code_id=17 if mode == "promo_assign" else None,
                     apply_tariff_hwid_limit=True,
                 )
 
@@ -515,6 +522,10 @@ class HwidTariffSwitchConversionTests(unittest.IsolatedAsyncioTestCase):
         set_auto_renew.assert_awaited_once()
         update_data = update_subscription.await_args.args[2]
         self.assertEqual(update_data["hwid_device_limit"], 5)
+        if mode == "promo_assign":
+            self.assertEqual(update_data["effective_monthly_price_rub"], 100)
+            self.assertNotIn("end_date", update_data)
+            self.assertEqual(update_data["tariff_binding_source"], "promo")
         panel_payload = service.panel_service.update_user_details_on_panel.await_args.args[1]
         self.assertEqual(panel_payload["hwidDeviceLimit"], 6)
 

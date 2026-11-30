@@ -1,0 +1,83 @@
+.admin-promo-effect-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(160px, 220px);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-surface-2);
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease;
+}
+
+.admin-promo-effect-row:hover,
+.admin-promo-effect-row.is-selected {
+  border-color: var(--accent);
+}
+
+.admin-promo-effect-row.is-dirty {
+  border-color: color-mix(in srgb, var(--warning) 70%, var(--admin-border));
+  background: color-mix(in srgb, var(--warning) 8%, var(--admin-surface-2));
+}
+
+.admin-promo-effect-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 9%, var(--admin-surface-2));
+}
+
+.admin-promo-effect-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-promo-effect-copy strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--admin-text);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.admin-promo-effect-copy small,
+.admin-promo-effect-copy span {
+  color: var(--admin-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.admin-promo-effect-copy span {
+  color: color-mix(in srgb, var(--admin-muted) 80%, var(--admin-text));
+}
+
+.admin-promo-effect-input {
+  min-width: 0;
+}
+
+/* A blocked effect stays readable: the dashed outline and muted title mark it,
+   while the disabled checkbox and field carry their own disabled state. */
+.admin-promo-effect-row.is-disabled {
+  cursor: default;
+  border-style: dashed;
+  border-color: var(--admin-border-strong);
+  background: transparent;
+}
+
+.admin-promo-effect-row.is-disabled .admin-promo-effect-copy strong {
+  color: var(--admin-muted);
+}
+
+@media (max-width: 720px) {
+  .admin-promo-effect-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .admin-promo-effect-input {
+    grid-column: 2;
+  }
+}

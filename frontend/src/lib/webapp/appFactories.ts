@@ -449,6 +449,7 @@ export function createAppFactories({
     loadData,
     maybeShowActivationSuccessDialog: activation.maybeShowActivationSuccessDialog,
     termUnitLabel,
+    currentLang: getCurrentLang,
     startCheckoutPromo: (code) => {
       shellState.activeTab = "home";
       shellState.screen = "home";

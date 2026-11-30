@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
@@ -11,6 +11,8 @@ from bot.services.promo_code_service import (
     PROMO_STATUS_THROTTLED,
     PromoCheckoutRequired,
     PromoCodeService,
+    PromoTariffAssigned,
+    PromoTariffPreview,
 )
 from bot.services.promo_effects import PromoEffects
 
@@ -106,6 +108,245 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
         payload = create_promo.await_args.args[1]
         self.assertEqual(payload["regular_traffic_gb"], 50)
         self.assertEqual(payload["premium_traffic_gb"], 20)
+
+    async def test_upgrade_code_requires_a_paid_period_before_consuming(self):
+        service = PromoCodeService(AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock())
+        session = AsyncMock()
+        session.scalar.return_value = None
+        sub = SimpleNamespace(
+            user_id=1,
+            tariff_key="standard",
+            provider="yookassa",
+            suspended_at=None,
+            gift_terms_snapshot=None,
+            status_from_panel="ACTIVE",
+        )
+        with (
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(return_value=SimpleNamespace(is_banned=False)),
+            ),
+            patch(
+                "bot.services.promo_code_service.subscription_dal.get_active_subscription_by_user_id_for_update",
+                AsyncMock(return_value=sub),
+            ),
+            patch(
+                "bot.services.promo_code_service.promo_code_dal.consume_promo_activation"
+            ) as consume,
+        ):
+            success, reason = await service._apply_tariff_code(
+                session, 1, SimpleNamespace(promo_code_id=1), PromoEffects(), str
+            )
+        self.assertFalse(success)
+        self.assertEqual(reason, "promo_tariff_unavailable")
+        consume.assert_not_called()
+
+    async def test_upgrade_preview_is_read_only_and_checks_the_displayed_target(self):
+        service = _status_service()
+        target = SimpleNamespace(
+            key="premium",
+            enabled=True,
+            billing_model="period",
+            name=lambda _lang: "Premium",
+            monthly_gb=200,
+            hwid_device_limit=5,
+        )
+        current = SimpleNamespace(
+            key="standard", billing_model="period", name=lambda _lang: "Standard"
+        )
+        service.settings.tariffs_config = {"standard": current, "premium": target}
+        service.subscription_service._base_hwid_limit_for_tariff = lambda tariff: (
+            tariff.hwid_device_limit
+        )
+        service.subscription_service._tariff_effective_monthly_price = lambda tariff, _: (
+            200 if tariff is target else 100
+        )
+        sub = SimpleNamespace(
+            user_id=1,
+            tariff_key="standard",
+            end_date=datetime(2026, 12, 30, tzinfo=UTC),
+            provider="yookassa",
+            suspended_at=None,
+            gift_terms_snapshot=None,
+            status_from_panel="ACTIVE",
+        )
+        promo = SimpleNamespace(promo_code_id=1, code="UPGRADE")
+        with (
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(return_value=SimpleNamespace(is_banned=False)),
+            ),
+            patch(
+                "bot.services.promo_code_service.subscription_dal.get_active_subscription_by_user_id_for_update",
+                AsyncMock(return_value=sub),
+            ),
+            patch(
+                "bot.services.promo_code_service.payment_for_active_period",
+                AsyncMock(return_value=True),
+            ),
+            patch(
+                "bot.services.promo_code_service.promo_code_dal.consume_promo_activation",
+                AsyncMock(),
+            ) as consume,
+            patch("config.tariffs_config.default_currency_key_for_settings", return_value="RUB"),
+        ):
+            for previous_target in (None, "old-key"):
+                ok, preview = await service._apply_tariff_code(
+                    AsyncMock(),
+                    1,
+                    promo,
+                    PromoEffects(target_tariff_key="premium"),
+                    lambda key, **values: f"{key} {values}",
+                    "en",
+                    previous_target,
+                )
+                self.assertTrue(ok)
+                self.assertEqual(preview.target, "premium")
+                self.assertIn("30.12.2026", preview.message)
+            consume.assert_not_awaited()
+
+    async def test_upgrade_preview_escapes_only_the_telegram_message(self):
+        from bot.app.web.webapp.billing_subscription import _tariff_preview_response
+        from bot.middlewares.i18n import JsonI18n
+
+        service = _status_service()
+        target = SimpleNamespace(
+            key="premium",
+            enabled=True,
+            billing_model="period",
+            name=lambda _lang: "Pro <Max>",
+            monthly_gb=200.0,
+        )
+        current = SimpleNamespace(
+            key="standard", billing_model="period", name=lambda _lang: "Basic & Co"
+        )
+        service.settings.tariffs_config = {"standard": current, "premium": target}
+        service.subscription_service._base_hwid_limit_for_tariff = lambda _tariff: 5
+        service.subscription_service._tariff_effective_monthly_price = lambda tariff, _: (
+            200 if tariff is target else 100
+        )
+        sub = SimpleNamespace(
+            user_id=1,
+            tariff_key="standard",
+            end_date=datetime(2026, 12, 31, 0, 30, tzinfo=timezone(timedelta(hours=3))),
+            provider="yookassa",
+            suspended_at=None,
+            gift_terms_snapshot=None,
+            status_from_panel="ACTIVE",
+        )
+        i18n = JsonI18n("locales", "en")
+        with (
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(return_value=SimpleNamespace(is_banned=False)),
+            ),
+            patch(
+                "bot.services.promo_code_service.subscription_dal.get_active_subscription_by_user_id_for_update",
+                AsyncMock(return_value=sub),
+            ),
+            patch(
+                "bot.services.promo_code_service.payment_for_active_period",
+                AsyncMock(return_value=True),
+            ),
+            patch("config.tariffs_config.default_currency_key_for_settings", return_value="RUB"),
+        ):
+            ok, preview = await service._apply_tariff_code(
+                AsyncMock(),
+                1,
+                SimpleNamespace(promo_code_id=1, code="UPGRADE"),
+                PromoEffects(target_tariff_key="premium"),
+                lambda key, **values: i18n.gettext("en", key, **values),
+                "en",
+            )
+        self.assertTrue(ok)
+        assert isinstance(preview, PromoTariffPreview)
+        # Telegram HTML: names escaped, the zone named because the bot cannot localize it.
+        self.assertIn("Basic &amp; Co → Pro &lt;Max&gt;.", preview.message)
+        self.assertIn("devices — 5, traffic — 200 GB.", preview.message)
+        self.assertIn("expires on 30.12.2026 21:30 UTC.", preview.message)
+        # Web app: raw names and an ISO instant it formats in the reader's zone.
+        response = _tariff_preview_response(preview)
+        self.assertEqual(response["source_tariff_name"], "Basic & Co")
+        self.assertEqual(response["target_tariff_name"], "Pro <Max>")
+        self.assertEqual(response["devices_limit"], 5)
+        self.assertEqual(response["traffic_limit_gb"], 200.0)
+        self.assertEqual(response["end_date"], "2026-12-30T21:30:00+00:00")
+        self.assertNotIn("&amp;", str(response))
+        self.assertNotIn("&lt;", str(response))
+
+    async def test_confirmed_upgrade_names_the_plan_and_the_expiry_zone(self):
+        from bot.app.web.webapp.billing_subscription import _tariff_assigned_response
+        from bot.middlewares.i18n import JsonI18n
+
+        service = _status_service()
+        target = SimpleNamespace(
+            key="premium",
+            enabled=True,
+            billing_model="period",
+            name=lambda _lang: "Pro <Max>",
+            monthly_gb=200.0,
+        )
+        current = SimpleNamespace(
+            key="standard", billing_model="period", name=lambda _lang: "Basic & Co"
+        )
+        service.settings.tariffs_config = {"standard": current, "premium": target}
+        service.subscription_service._tariff_effective_monthly_price = lambda tariff, _: (
+            200 if tariff is target else 100
+        )
+        service.subscription_service.switch_tariff_without_payment = AsyncMock(return_value=True)
+        sub = SimpleNamespace(
+            user_id=1,
+            tariff_key="standard",
+            end_date=datetime(2026, 12, 31, 0, 30, tzinfo=timezone(timedelta(hours=3))),
+            provider="yookassa",
+            suspended_at=None,
+            gift_terms_snapshot=None,
+            status_from_panel="ACTIVE",
+        )
+        i18n = JsonI18n("locales", "en")
+        translate = lambda key, **values: i18n.gettext("en", key, **values)
+        with (
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(return_value=SimpleNamespace(is_banned=False)),
+            ),
+            patch(
+                "bot.services.promo_code_service.subscription_dal.get_active_subscription_by_user_id_for_update",
+                AsyncMock(return_value=sub),
+            ),
+            patch(
+                "bot.services.promo_code_service.payment_for_active_period",
+                AsyncMock(return_value=True),
+            ),
+            patch(
+                "bot.services.promo_code_service.promo_code_dal.consume_promo_activation",
+                AsyncMock(return_value=SimpleNamespace()),
+            ),
+            patch("config.tariffs_config.default_currency_key_for_settings", return_value="RUB"),
+        ):
+            ok, assigned = await service._apply_tariff_code(
+                AsyncMock(),
+                1,
+                SimpleNamespace(promo_code_id=1, code="UPGRADE"),
+                PromoEffects(target_tariff_key="premium"),
+                translate,
+                "en",
+                "premium",
+            )
+        self.assertTrue(ok)
+        assert isinstance(assigned, PromoTariffAssigned)
+        self.assertEqual(assigned.tariff_key, "premium")
+        self.assertEqual(assigned.tariff_name, "Pro <Max>")
+        # Telegram HTML: the escaped plan name, not its key, and the zone named.
+        self.assertEqual(
+            assigned.bot_message(translate),
+            "Plan changed to Pro &lt;Max&gt;. Your subscription expires on 30.12.2026 21:30 UTC.",
+        )
+        # Web app: the raw name and an ISO instant it formats in the reader's zone.
+        response = _tariff_assigned_response(assigned)
+        self.assertEqual(response["target_tariff_key"], "premium")
+        self.assertEqual(response["target_tariff_name"], "Pro <Max>")
+        self.assertEqual(response["end_date"], "2026-12-30T21:30:00+00:00")
 
     async def test_apply_promo_passes_default_tariff_for_new_bonus_subscription(self):
         end_date = datetime(2026, 1, 8, tzinfo=UTC)

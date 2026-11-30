@@ -139,6 +139,7 @@ class WebAppPromoApplyPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     code: ActivationCodeString
+    confirmed_target: TariffKeyString | None = Field(default_factory=lambda: None)
 
 
 class WebAppCheckoutAddonsPayload(BaseModel):

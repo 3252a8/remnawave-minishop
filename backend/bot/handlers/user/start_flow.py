@@ -617,7 +617,12 @@ async def start_command_handler(
     # Auto-apply promo code if provided via start parameter
     if promo_code_to_apply:
         try:
-            from bot.services.promo_code_service import PromoCheckoutRequired, PromoCodeService
+            from bot.services.promo_code_service import (
+                PromoCheckoutRequired,
+                PromoCodeService,
+                PromoTariffAssigned,
+                PromoTariffPreview,
+            )
 
             promo_code_service = PromoCodeService(
                 settings, subscription_service, message_bot(message), i18n
@@ -627,6 +632,12 @@ async def start_command_handler(
                 session, user_id, promo_code_to_apply, current_lang
             )
 
+            if success and isinstance(result, PromoTariffPreview):
+                from .promo_tariff_confirm import show_tariff_preview
+
+                await session.commit()
+                await show_tariff_preview(message, state, result, _)
+                return
             if success and isinstance(result, PromoCheckoutRequired):
                 await session.commit()
                 checkout_url = subscription_mini_app_checkout_code_url(
@@ -685,6 +696,8 @@ async def start_command_handler(
                     ),
                     config_link=config_link_text,
                 )
+                if isinstance(result, PromoTariffAssigned):
+                    promo_success_text = result.bot_message(_)
                 install_links = await ensure_user_install_guide_links(session, settings, user_id)
                 install_share_url = install_links.public_share_url
                 if install_share_url:

@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { Checkbox, DateInput, Input, Tabs } from "$components/ui/index.js";
   import { Copy, ExternalLink } from "$components/ui/icons.js";
   import Dialog from "$components/ui/dialog.svelte";
@@ -10,6 +10,7 @@
   } from "$components/patterns/admin/index.js";
   import PromoActivationsPanel from "./PromoActivationsPanel.svelte";
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
+  import PromoTariffTarget from "./PromoTariffTarget.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
@@ -83,6 +84,7 @@
     promosStore,
     scopeItems,
     tariffItems,
+    upgradeTargets,
     onEffectEnabledChange,
     onScopeChange,
     selectPromoEditTab,
@@ -120,6 +122,7 @@
     promosStore: PromosStoreBridge;
     scopeItems: Array<{ value: string; label: string }>;
     tariffItems: Array<{ value: string; label: string }>;
+    upgradeTargets: Array<{ value: string; label: string }>;
     onEffectEnabledChange: (kind: PromoEffectKind, checked: boolean) => void;
     onScopeChange: (scope: string) => void;
     selectPromoEditTab: (value: string) => void;
@@ -313,7 +316,7 @@
                           promosStore.updateEditDraft({
                             clear_valid_until: checked,
                             valid_until: checked ? null : promoEditing.valid_until,
-                          } as Partial<PromoPatch>)}
+                          })}
                       />
                       <span>{at("unlimited", {}, "Unlimited")}</span>
                     </label>
@@ -348,7 +351,15 @@
                   </AdminBadge>
                 {/if}
               </header>
+                disabled={Boolean(promoEditDraft.target_tariff_key)}
+              <PromoTariffTarget
+                {at}
+                items={upgradeTargets}
+                value={promoEditDraft.target_tariff_key}
+                onchange={(patch) => promosStore.updateEditDraft(patch)}
+              />
               <PromoEffectSelector
+                exclusive={Boolean(promoEditDraft.target_tariff_key)}
                 {at}
                 values={promoEditDraft}
                 dirtyFields={promoEffectDirtyFields}

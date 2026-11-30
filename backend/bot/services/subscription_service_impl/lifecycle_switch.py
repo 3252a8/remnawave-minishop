@@ -37,7 +37,7 @@ _FREE_TARIFF_SWITCH_MODES = {
 
 def _tariff_switch_mode_matches_options(mode: str, options: dict[str, Any]) -> bool:
     transition = str(options.get("mode") or "")
-    if mode == "admin_assign":
+    if mode in {"admin_assign", "promo_assign"}:
         return True
     if mode == "paid_diff":
         return transition == "period_to_period"
@@ -228,6 +228,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
         mode: str,
         payment_id: int | None = None,
         apply_tariff_hwid_limit: bool = False,
+        promo_code_id: int | None = None,
     ) -> dict[str, Any] | None:
         config = self._tariffs_config()
         if not config:
@@ -245,10 +246,32 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
         )
         if not sub:
             return None
+        original_price = getattr(sub, "effective_monthly_price_rub", None)
+        if mode == "promo_assign":
+            if (
+                not promo_code_id
+                or target.billing_model != "period"
+                or target.key == sub.tariff_key
+            ):
+                return None
+            source = config.get(sub.tariff_key) if sub.tariff_key else None
+            currency = default_currency_key_for_settings(self.settings)
+            if (
+                not source
+                or source.billing_model != "period"
+                or getattr(db_user, "is_banned", False)
+                or (sub.provider or "").lower() in {"", "admin", "trial", "gift"}
+            ):
+                return None
+            source_price = self._tariff_effective_monthly_price(source, currency) or 0
+            target_price = self._tariff_effective_monthly_price(target, currency) or 0
+            if target_price <= source_price or source_price <= 0:
+                return None
+            original_price = original_price or source_price
         if str(getattr(sub, "provider", "") or "").strip().lower() == "tribute" and bool(
             getattr(sub, "auto_renew_enabled", False)
         ):
-            if mode != "admin_assign":
+            if mode not in {"admin_assign", "promo_assign"}:
                 logger.warning(
                     "Rejecting tariff switch for user %s while Tribute recurrence is active",
                     user_id,
@@ -338,7 +361,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                         preflight.reason,
                     )
                     return None
-        if mode == "admin_assign":
+        if mode in {"admin_assign", "promo_assign"}:
             options = dict(self.calculate_tariff_switch_options(sub, target))
         elif quote_snapshot is not None:
             options = {
@@ -414,6 +437,8 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
         tariff_binding_source = (
             "admin" if mode == "admin_assign" else "payment" if mode == "paid_diff" else "user"
         )
+        if mode == "promo_assign":
+            tariff_binding_source = "promo"
         update_data: dict[str, Any] = {
             "tariff_key": target.key,
             "tariff_binding_source": tariff_binding_source,
@@ -478,6 +503,12 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 target,
                 default_currency_key_for_settings(self.settings),
             )
+            if mode == "promo_assign":
+                update_data["effective_monthly_price_rub"] = original_price
+                if sub.auto_renew_enabled and sub.provider != "tribute":
+                    await subscription_dal.set_auto_renew(
+                        session, int(sub.subscription_id), False, stop_reason="promo_tariff_change"
+                    )
             if (
                 convert_trial_admin_assignment
                 and not getattr(sub, "duration_months", None)
@@ -655,6 +686,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 "from_tariff_key": before_tariff_key,
                 "to_tariff_key": target.key,
                 "mode": mode,
+                "promo_code_id": promo_code_id,
                 "payment_id": payment_id,
                 "days_before": options.get("remaining_days"),
                 "days_after": (updated.end_date - now).days
@@ -663,7 +695,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 "converted_bytes": converted_bytes,
                 "converted_hwid_value_rub": options.get("converted_hwid_value_rub"),
                 "converted_hwid_days": options.get("converted_hwid_days"),
-                "eff_price_before": sub.effective_monthly_price_rub,
+                "eff_price_before": original_price,
                 "eff_price_after": updated.effective_monthly_price_rub,
             },
             user_id=user_id,

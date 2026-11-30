@@ -406,7 +406,7 @@ async function chooseMerge(page: Page, name: string) {
 }
 async function returnToMergeSearch(dialog: Locator) {
   await dialog.getByRole("button", { name: ru.admin_user_merge_choose_another }).click();
-  // Stage replacement restores focus on the next animation frame; typing must start after it.
+  // Wait for the stage change to restore keyboard focus before typing.
   await expect(dialog.locator(".dialog-close-button")).toBeFocused();
   await expect(dialog.getByRole("searchbox")).toBeVisible();
 }

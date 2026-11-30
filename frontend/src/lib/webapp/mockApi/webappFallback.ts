@@ -383,6 +383,30 @@ export function webappFallbackResponse(
   if (path === "/promo/apply" || path === "/promo/status") {
     const code = String(jsonBody(options).code || "DEMO");
     const requiresCheckout = code.trim().toUpperCase() === DEMO_CHECKOUT_PROMO_CODE;
+    if (code.trim().toUpperCase() === "UPGRADE") {
+      if (path === "/promo/status") return { ok: true, status: "standalone", code, message: "" };
+      if (jsonBody(options).confirmed_target === "premium")
+        return {
+          ok: true,
+          target_tariff_key: "premium",
+          target_tariff_name: "Премиум",
+          end_date: "2026-06-28T09:00:00+00:00",
+          end_date_text: "28.06.2026 09:00",
+        };
+      return {
+        ok: true,
+        requires_confirmation: true,
+        code,
+        target_tariff_key: "premium",
+        message:
+          "Стандарт → Премиум. Сразу изменятся лимиты тарифа: устройства — 5, трафик — 200 ГБ. Подписка действует до 28.06.2026 09:00 UTC. Автопродление по старому тарифу остановится.",
+        source_tariff_name: "Стандарт",
+        target_tariff_name: "Премиум",
+        devices_limit: 5,
+        traffic_limit_gb: 200,
+        end_date: "2026-06-28T09:00:00+00:00",
+      };
+    }
     if (path === "/promo/apply") {
       return requiresCheckout
         ? { ok: true, requires_checkout: true, code, effect_summary: "−20%", discount_percent: 20 }

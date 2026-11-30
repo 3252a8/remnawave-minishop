@@ -1,9 +1,12 @@
+import { tick } from "svelte";
+
 const FOCUSABLE_SELECTOR =
   "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
 export function focusFirstDialogControl(getDialog: () => HTMLElement | null): void {
   if (typeof window === "undefined") return;
-  window.requestAnimationFrame(() => {
+  // Bindings and portalled content must be ready before the next keyboard event.
+  void tick().then(() => {
     getDialog()?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
   });
 }

@@ -144,6 +144,7 @@ const defaultPromoDraft = (): PromoDraft => ({
   applies_to: "all",
   min_subscription_months: null,
   min_subscription_days: null,
+  target_tariff_key: null,
   subscription_tariff_key: null,
   exact_subscription_days: null,
   min_traffic_gb: null,
@@ -164,6 +165,7 @@ const defaultPromoPatchDraft = (): PromoPatch => ({
   applies_to: null,
   min_subscription_months: null,
   min_subscription_days: null,
+  target_tariff_key: null,
   subscription_tariff_key: null,
   exact_subscription_days: null,
   min_traffic_gb: null,
@@ -187,6 +189,7 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
     min_subscription_months: null,
     min_subscription_days:
       promo.min_subscription_days ?? legacyMonthsToDays(promo.min_subscription_months),
+    target_tariff_key: promo.target_tariff_key ?? null,
     subscription_tariff_key: promo.subscription_tariff_key ?? null,
     exact_subscription_days: promo.exact_subscription_days ?? null,
     min_traffic_gb: promo.min_traffic_gb,

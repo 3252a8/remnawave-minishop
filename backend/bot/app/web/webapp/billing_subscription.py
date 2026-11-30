@@ -33,7 +33,12 @@ from bot.infra.redis import redis_lock
 from bot.services.balance_recurring import balance_recurring_available
 from bot.services.code_attempts import check_code_attempt
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
-from bot.services.promo_code_service import PromoCheckoutRequired, PromoCodeService
+from bot.services.promo_code_service import (
+    PromoCheckoutRequired,
+    PromoCodeService,
+    PromoTariffAssigned,
+    PromoTariffPreview,
+)
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.subscription_service_impl.renewal import quote_grant_balance_renewal
 from bot.utils.config_link import prepare_config_links
@@ -130,6 +135,33 @@ async def promo_status_route(request: web.Request) -> web.Response:
             return _json_error(500, "promo_status_failed", "Promo status check failed")
 
 
+def _tariff_preview_response(preview: PromoTariffPreview) -> dict[str, object]:
+    """Upgrade terms as raw fields: the web app escapes nothing and formats the date."""
+    return {
+        "ok": True,
+        "requires_confirmation": True,
+        "code": preview.code,
+        "target_tariff_key": preview.target,
+        "message": _plain_text_message(preview.message),
+        "source_tariff_name": preview.source_name,
+        "target_tariff_name": preview.target_name,
+        "devices_limit": preview.devices_limit,
+        "traffic_limit_gb": preview.traffic_limit_gb,
+        "end_date": preview.expires_at.isoformat() if preview.expires_at else None,
+    }
+
+
+def _tariff_assigned_response(assigned: PromoTariffAssigned) -> dict[str, object]:
+    """The completed upgrade as raw fields: the web app names the plan and formats the date."""
+    return {
+        "ok": True,
+        "target_tariff_key": assigned.tariff_key,
+        "target_tariff_name": assigned.tariff_name,
+        "end_date": assigned.end_date.isoformat(),
+        "end_date_text": assigned.end_date.strftime("%d.%m.%Y %H:%M"),
+    }
+
+
 async def apply_promo_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     promo_payload = await _parse_model_payload(request, WebAppPromoApplyPayload)
@@ -155,6 +187,11 @@ async def apply_promo_route(request: web.Request) -> web.Response:
                 user_id,
                 code,
                 lang,
+                **(
+                    {"confirmed_target": promo_payload.confirmed_target}
+                    if promo_payload.confirmed_target
+                    else {}
+                ),
             )
             if not success:
                 throttle = await check_code_attempt(session, settings, user_id)
@@ -184,6 +221,10 @@ async def apply_promo_route(request: web.Request) -> web.Response:
                         "traffic_multiplier": result.traffic_multiplier,
                     }
                 )
+            if isinstance(result, PromoTariffPreview):
+                return json_response(_tariff_preview_response(result))
+            if isinstance(result, PromoTariffAssigned):
+                return json_response(_tariff_assigned_response(result))
             end_date = result if isinstance(result, datetime) else None
             return json_response(
                 {

@@ -665,6 +665,9 @@ class SubscriptionNotification(Base):
 
 
 class TariffChange(Base):
+    promo_code_id = Column(
+        Integer, ForeignKey("promo_codes.promo_code_id", ondelete="SET NULL"), nullable=True
+    )
     __tablename__ = "tariff_changes"
 
     change_id = Column(Integer, primary_key=True, autoincrement=True)
@@ -834,6 +837,7 @@ class PromoCode(Base):
     min_subscription_months = Column(Integer, nullable=True)
     min_subscription_days = Column(Integer, nullable=True)
     subscription_tariff_key = Column(String, nullable=True)
+    target_tariff_key = Column(String(128), nullable=True)
     exact_subscription_days = Column(Integer, nullable=True)
     min_traffic_gb = Column(Numeric(10, 2), nullable=True)
     origin = Column(String(32), nullable=False, default="admin")
@@ -856,6 +860,8 @@ class PromoCode(Base):
 
 
 class PromoCodeActivation(Base):
+    from_tariff_key = Column(String(128), nullable=True)
+    to_tariff_key = Column(String(128), nullable=True)
     __tablename__ = "promo_code_activations"
 
     activation_id = Column(Integer, primary_key=True, autoincrement=True)

@@ -78,6 +78,7 @@ class PromoEffects:
     applies_to: str = PROMO_APPLIES_TO_ALL
     min_subscription_months: int | None = None
     min_subscription_days: int | None = None
+    target_tariff_key: str | None = None
     subscription_tariff_key: str | None = None
     exact_subscription_days: int | None = None
     min_traffic_gb: float | None = None
@@ -103,6 +104,7 @@ class PromoEffects:
             applies_to=applies_to if applies_to in ALLOWED_PROMO_SCOPES else PROMO_APPLIES_TO_ALL,
             min_subscription_months=min_subscription_months,
             min_subscription_days=_optional_int(getattr(promo, "min_subscription_days", None)),
+            target_tariff_key=getattr(promo, "target_tariff_key", None),
             subscription_tariff_key=getattr(promo, "subscription_tariff_key", None),
             exact_subscription_days=_optional_int(getattr(promo, "exact_subscription_days", None)),
             min_traffic_gb=min_traffic_gb,
@@ -193,7 +195,7 @@ class PromoEffects:
 
     @property
     def has_effect(self) -> bool:
-        return self.has_fixed_grant or self.has_checkout_effect
+        return bool(self.target_tariff_key) or self.has_fixed_grant or self.has_checkout_effect
 
     @property
     def active_effect_count(self) -> int:
@@ -220,6 +222,8 @@ class PromoEffects:
 
     @property
     def can_apply_standalone(self) -> bool:
+        if self.target_tariff_key:
+            return True
         return (
             self.has_fixed_grant
             and not self.has_checkout_effect
@@ -229,6 +233,8 @@ class PromoEffects:
         )
 
     def applies_to_sale_mode(self, sale_mode_base: str) -> bool:
+        if self.target_tariff_key:
+            return sale_mode_base == "standalone"
         scope = sale_mode_bonus_scope(sale_mode_base)
         return self.applies_to == PROMO_APPLIES_TO_ALL or self.applies_to == scope
 
@@ -290,6 +296,14 @@ def validate_effects(
     max_traffic_multiplier: float = 12.0,
 ) -> None:
     errors: list[str] = []
+    if effects.target_tariff_key and (
+        effects.has_fixed_grant
+        or effects.has_checkout_effect
+        or effects.has_threshold
+        or effects.bonus_requires_payment
+        or effects.applies_to not in {"all", "subscription"}
+    ):
+        errors.append("promo_tariff_exclusive")
     if effects.applies_to not in ALLOWED_PROMO_SCOPES:
         errors.append("invalid_applies_to")
     if not effects.has_effect:
@@ -393,6 +407,8 @@ def validate_effects(
 
 
 def summarize_effects(effects: PromoEffects) -> str:
+    if effects.target_tariff_key:
+        return f"→ {effects.target_tariff_key}"
     parts: list[str] = []
     if effects.discount_percent:
         parts.append(f"-{effects.discount_percent:g}%")
