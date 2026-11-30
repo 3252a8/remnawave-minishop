@@ -62,6 +62,7 @@ class FullTestRun:
             APP_ENV_FILE=self.env_path.as_posix(),
             PANEL_WRITE_MODE="live",
             SUBSCRIPTION_MINI_APP_URL="http://frontend/",
+            TRUSTED_PROXIES="127.0.0.1,::1,host:frontend",
             WEBHOOK_BASE_URL="http://backend:8080",
         )
         for key in self.values:

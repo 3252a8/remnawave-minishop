@@ -858,6 +858,8 @@ for (const width of [1440, 768, 390, 320]) {
         animations: "disabled",
       });
       await page.reload();
+      // The document loads before the lazy admin view mounts.
+      await graph.waitFor({ state: "visible", timeout: 15_000 });
       await expect(filter).toContainText(/Партнёры|Partners/);
       await expect(graph.locator(".relationships-stage")).toHaveAttribute("aria-busy", "false");
       await page.goBack();
