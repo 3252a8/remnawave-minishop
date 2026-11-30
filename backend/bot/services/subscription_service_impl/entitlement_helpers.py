@@ -4,8 +4,12 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.checkout_addons import CheckoutAddonGrants
+from config.tariffs_config import Tariff
 from db.dal import subscription_dal, tariff_dal, user_dal
+from db.models import Payment, Subscription
 
+from ._typing import SubscriptionServiceMixinContract
 from .panel_identity import PanelUserCreateOptions
 
 logger = logging.getLogger(__name__)
@@ -154,3 +158,60 @@ async def record_traffic_topup_best_effort(
             kind,
             subscription_id,
         )
+
+
+def checkout_context_matches(
+    service: SubscriptionServiceMixinContract,
+    checkout_grants: CheckoutAddonGrants,
+    current_active_sub: Subscription | None,
+    current_active_is_trial: bool,
+    tariff: Tariff | None,
+    payment: Payment | None,
+    payment_db_id: int | None,
+    allow_subscription_end_change: bool,
+) -> bool:
+    if checkout_grants.active_context_present:
+        from bot.payment_providers.shared.entitlement_context import (
+            preflight_payment_entitlement,
+        )
+
+        current_subscription_id = (
+            int(current_active_sub.subscription_id) if current_active_sub is not None else None
+        )
+        current_end_at = service._as_aware_utc(
+            getattr(current_active_sub, "end_date", None) if current_active_sub else None
+        )
+        if current_subscription_id != checkout_grants.active_subscription_id or (
+            current_end_at != checkout_grants.active_end_at
+            and not (
+                allow_subscription_end_change
+                and preflight_payment_entitlement(
+                    payment, current_active_sub, allow_subscription_end_change=True
+                ).allowed
+            )
+        ):
+            logger.error(
+                "Checkout quote became stale for payment %s: subscription=%s/%s end=%s/%s",
+                payment_db_id,
+                checkout_grants.active_subscription_id,
+                current_subscription_id,
+                checkout_grants.active_end_at,
+                current_end_at,
+            )
+            return False
+    if checkout_grants.has_addons and current_active_sub and tariff and not current_active_is_trial:
+        active_key = str(getattr(current_active_sub, "tariff_key", "") or "").strip()
+        active_tariff = (
+            tariff
+            if active_key == tariff.key
+            else (service._resolve_tariff(active_key) if active_key else None)
+        )
+        if active_tariff is None or active_tariff.key != tariff.key:
+            logger.error(
+                "Subscription checkout cannot switch tariff for payment %s: %s -> %s",
+                payment_db_id,
+                active_key,
+                tariff.key,
+            )
+            return False
+    return True

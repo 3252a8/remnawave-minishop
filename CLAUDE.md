@@ -29,5 +29,6 @@ Non-negotiables (details in CONTRIBUTING.md §2):
 Before pushing, run the gates in CONTRIBUTING.md §1 (`pytest`, `ruff`, `mypy`,
 `npm run check`). Commits: Conventional Commits, no `Co-Authored-By` trailer.
 
-No `CHANGELOG.md` — the project deliberately has none; do not create or maintain one.
-Change history lives in Conventional Commits and PR descriptions (`pr-changelog` skill).
+Record significant Core changes under the existing development section of
+`CHANGELOG.md` as described in CONTRIBUTING.md §8. Use the `pr-changelog` skill
+for PR descriptions and release notes.

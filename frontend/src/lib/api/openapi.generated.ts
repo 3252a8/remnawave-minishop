@@ -906,6 +906,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/appearance/payment-icon": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Payment Icon Upload */
+    post: operations["post_admin_payment_icon_upload_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/audiences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Audiences */
+    get: operations["get_admin_audiences_route"];
+    put?: never;
+    /** Admin Audience Save */
+    post: operations["post_admin_audience_save_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/audiences/members": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Audience Members */
+    post: operations["post_admin_audience_members_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/backup-archives/{archive_name}": {
     parameters: {
       query?: never;
@@ -1036,6 +1088,23 @@ export interface paths {
     get: operations["get_admin_broadcast_audience_counts_route"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/broadcast/client-audiences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Client Audience */
+    post: operations["post_admin_client_audience_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1370,6 +1439,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/home/banners": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Home Banners */
+    get: operations["get_admin_home_banners_route"];
+    put?: never;
+    /** Admin Home Banner Save */
+    post: operations["post_admin_home_banner_save_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/information-pages": {
     parameters: {
       query?: never;
@@ -1448,6 +1535,23 @@ export interface paths {
     };
     /** Admin Message Targets */
     get: operations["get_admin_message_targets_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/panel/external-squads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Panel External Squads */
+    get: operations["get_admin_panel_external_squads_route"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2469,6 +2573,75 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/surveys": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Surveys */
+    get: operations["get_admin_surveys_route"];
+    put?: never;
+    /** Admin Survey Publish */
+    post: operations["post_admin_survey_publish_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/surveys/close": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Survey Close */
+    post: operations["post_admin_survey_close_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/surveys/edit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Survey Edit */
+    post: operations["post_admin_survey_edit_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/surveys/options": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Survey Options */
+    get: operations["get_admin_survey_options_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/sync": {
     parameters: {
       query?: never;
@@ -3126,6 +3299,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/users/{user_id}/hwid-devices/edit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin User Device Edit */
+    put: operations["put_admin_user_device_edit_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/users/{user_id}/hwid-devices/reset": {
     parameters: {
       query?: never;
@@ -3261,6 +3451,23 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  "/api/admin/users/{user_id}/referral-preference": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Admin User Referral Preference */
+    patch: operations["patch_admin_user_referral_preference_route"];
     trace?: never;
   };
   "/api/admin/users/{user_id}/referrals": {
@@ -3875,6 +4082,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/devices/cleanup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Device Cleanup */
+    get: operations["get_device_cleanup_route"];
+    /** Set Device Cleanup */
+    put: operations["put_set_device_cleanup_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/devices/disconnect": {
     parameters: {
       query?: never;
@@ -4142,6 +4367,40 @@ export interface paths {
     put?: never;
     /** Gift Preview */
     post: operations["post_gift_preview_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/home/banner-emoji/{emoji_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Banner Emoji */
+    get: operations["get_banner_emoji_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/home/banners": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Home Banners */
+    get: operations["get_home_banners_route"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4473,6 +4732,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/referral/preference": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Referral Preference */
+    post: operations["post_referral_preference_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/referral/welcome-bonus/claim": {
     parameters: {
       query?: never;
@@ -4757,6 +5033,40 @@ export interface paths {
     get: operations["get_support_unread_route"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/surveys": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** User Surveys */
+    get: operations["get_user_surveys_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/surveys/vote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** User Survey Vote */
+    post: operations["post_user_survey_vote_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -5659,6 +5969,19 @@ export interface components {
         [key: string]: number;
       };
     };
+    /** AdminAudienceSnapshotOut */
+    AdminAudienceSnapshotOut: {
+      /** Date */
+      date: string;
+      /** Free */
+      free: number;
+      /** Paid */
+      paid: number;
+      /** Total */
+      total: number;
+      /** Trial */
+      trial: number;
+    };
     /** AdminBackupArchiveOut */
     AdminBackupArchiveOut: {
       /** Compose Files Count */
@@ -5923,6 +6246,11 @@ export interface components {
        * @default null
        */
       scheduled_at: string | null;
+      /**
+       * Survey Id
+       * @default null
+       */
+      survey_id: number | null;
       /**
        * Target
        * @default all
@@ -6222,6 +6550,11 @@ export interface components {
        */
       mode: string;
       /**
+       * Survey Id
+       * @default null
+       */
+      survey_id: number | null;
+      /**
        * Text
        * @default
        */
@@ -6289,6 +6622,101 @@ export interface components {
       allowed_tags: string[];
       /** Shortcodes */
       shortcodes: components["schemas"]["AdminBroadcastShortcodeOut"][];
+    };
+    /** AdminClientAudienceBody */
+    AdminClientAudienceBody: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "save" | "remove";
+      /** Target */
+      target: string;
+    };
+    /** AdminClientAudienceOut */
+    AdminClientAudienceOut: {
+      /** Target */
+      target: string;
+    };
+    /** AdminDeviceEditBody */
+    AdminDeviceEditBody: {
+      /** Device Token */
+      device_token: string;
+      /** Name */
+      name: string;
+      /** Note */
+      note: string;
+      /** Previous Name */
+      previous_name: string;
+      /** Previous Note */
+      previous_note: string;
+    };
+    /** AdminDeviceOut */
+    AdminDeviceOut: {
+      /**
+       * Admin Note
+       * @default
+       */
+      admin_note: string;
+      /** Can Disconnect */
+      can_disconnect: boolean;
+      /**
+       * Created At
+       * @default null
+       */
+      created_at: string | null;
+      /** Created At Text */
+      created_at_text: string;
+      /**
+       * Custom Name
+       * @default null
+       */
+      custom_name: string | null;
+      /**
+       * Default Name
+       * @default
+       */
+      default_name: string;
+      /**
+       * Device Model
+       * @default
+       */
+      device_model: string;
+      /**
+       * Device Type
+       * @default unknown
+       * @enum {string}
+       */
+      device_type: "phone" | "tablet" | "laptop" | "desktop" | "tv" | "router" | "unknown";
+      /** Display Name */
+      display_name: string;
+      /** Hwid Short */
+      hwid_short: string;
+      /** Index */
+      index: number;
+      /**
+       * Last Connected At
+       * @default null
+       */
+      last_connected_at: string | null;
+      /** Last Connected At Text */
+      last_connected_at_text: string;
+      /** Os Version */
+      os_version: string;
+      /** Platform */
+      platform: string;
+      /** Platform Label */
+      platform_label: string;
+      /**
+       * Router Platform
+       * @default null
+       */
+      router_platform:
+        ("openwrt" | "keenetic" | "routeros" | "dd-wrt" | "asuswrt" | "tomato") | null;
+      /** Token */
+      token: string;
+      /** User Agent */
+      user_agent: string;
     };
     /** AdminDocumentCreateBody */
     AdminDocumentCreateBody: {
@@ -7197,6 +7625,41 @@ export interface components {
       /** Total */
       total: number;
     };
+    /** AdminRenewalForecastOut */
+    AdminRenewalForecastOut: {
+      /** As Of */
+      as_of: string;
+      /** Currency */
+      currency: string;
+      /** Months */
+      months: components["schemas"]["AdminRenewalMonthOut"][];
+      /** Other Currency */
+      other_currency: number;
+      /** Rolling */
+      rolling?: components["schemas"]["AdminRenewalWindowOut"][];
+      /** Unknown */
+      unknown: number;
+    };
+    /** AdminRenewalMonthOut */
+    AdminRenewalMonthOut: {
+      /** Automatic */
+      automatic: string;
+      /** Balance */
+      balance: string;
+      /** External */
+      external: string;
+      /** Manual */
+      manual: string;
+      /** Month */
+      month: string;
+    };
+    /** AdminRenewalWindowOut */
+    AdminRenewalWindowOut: {
+      /** Days */
+      days: number;
+      /** External */
+      external: string;
+    };
     /** AdminRoleCandidateOut */
     AdminRoleCandidateOut: {
       /** Email */
@@ -7264,6 +7727,11 @@ export interface components {
        */
       choices: components["schemas"]["AdminSettingChoiceOut"][] | null;
       /**
+       * Currency
+       * @default null
+       */
+      currency: string | null;
+      /**
        * Default
        * @default null
        */
@@ -7312,6 +7780,11 @@ export interface components {
        * @default null
        */
       min: number | null;
+      /**
+       * Money Minor
+       * @default null
+       */
+      money_minor: boolean | null;
       /**
        * Mutually Exclusive Key
        * @default null
@@ -7456,6 +7929,8 @@ export interface components {
     AdminStatsOut: {
       /** Active Tariffs */
       active_tariffs: components["schemas"]["AdminActiveTariffOut"][];
+      /** Audience History */
+      audience_history?: components["schemas"]["AdminAudienceSnapshotOut"][];
       /** Currency Symbol */
       currency_symbol: string;
       /** Financial */
@@ -7484,6 +7959,8 @@ export interface components {
       } | null;
       /** Recent Payments */
       recent_payments: components["schemas"]["PaymentOut"][];
+      /** @default null */
+      renewal_forecast: components["schemas"]["AdminRenewalForecastOut"] | null;
       /**
        * Subscription Mrr
        * @description Monthly run rate of active subscriptions in the reporting currency, before fees.
@@ -8379,7 +8856,7 @@ export interface components {
     /** AdminUserDevicesOut */
     AdminUserDevicesOut: {
       /** Devices */
-      devices: components["schemas"]["WebAppDeviceOut"][];
+      devices: components["schemas"]["AdminDeviceOut"][];
     };
     /** AdminUserDisconnectDeviceBody */
     AdminUserDisconnectDeviceBody: {
@@ -8968,10 +9445,403 @@ export interface components {
       /** Trials */
       trials: number;
     };
+    /** AudienceCatalog */
+    AudienceCatalog: {
+      /** Extension Filters */
+      extension_filters: {
+        [key: string]: unknown;
+      }[];
+      /** Saved */
+      saved: components["schemas"]["SavedAudienceItem"][];
+      /** Tariffs */
+      tariffs: {
+        [key: string]: string;
+      };
+    };
+    /** AudienceDeviceFact */
+    AudienceDeviceFact: {
+      /** Client */
+      client: string;
+      /** Model */
+      model: string;
+      /** Platform */
+      platform: string;
+    };
+    /** AudienceEdit */
+    AudienceEdit: {
+      /**
+       * Action
+       * @default save
+       * @enum {string}
+       */
+      action: "save" | "remove";
+      filters?: components["schemas"]["AudienceFilters"];
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Legacy Target
+       * @default null
+       */
+      legacy_target: string | null;
+      /**
+       * Name
+       * @default
+       */
+      name: string;
+    };
+    /** AudienceFilters */
+    AudienceFilters: {
+      /**
+       * App
+       * @default
+       */
+      app: string;
+      /**
+       * Client
+       * @default
+       */
+      client: string;
+      /**
+       * Comparison
+       * @default lt
+       * @enum {string}
+       */
+      comparison: "lt" | "eq" | "gte";
+      /**
+       * Device
+       * @default
+       */
+      device: string;
+      /**
+       * Expires From
+       * @default
+       */
+      expires_from: string;
+      /**
+       * Expires To
+       * @default
+       */
+      expires_to: string;
+      /** Extensions */
+      extensions?: string[];
+      /**
+       * Filter
+       * @default all
+       * @enum {string}
+       */
+      filter:
+        | "all"
+        | "active"
+        | "banned"
+        | "active_today"
+        | "referred"
+        | "active_subscription"
+        | "paid"
+        | "free"
+        | "trial"
+        | "inactive_subscription"
+        | "expired_subscription"
+        | "unmapped_tariff"
+        | "tg_linked"
+        | "no_tg"
+        | "email_linked"
+        | "no_email"
+        | "panel_linked";
+      /**
+       * Panel Status
+       * @default all
+       * @enum {string}
+       */
+      panel_status: "all" | "active" | "expired" | "limited";
+      /**
+       * Payments
+       * @default
+       * @enum {string}
+       */
+      payments: "" | "paid" | "unpaid";
+      /**
+       * Platform
+       * @default
+       */
+      platform: string;
+      /**
+       * Premium Traffic
+       * @default all
+       * @enum {string}
+       */
+      premium_traffic: "all" | "none" | "unlimited" | "good" | "warn" | "critical";
+      /**
+       * Q
+       * @default
+       */
+      q: string;
+      /**
+       * Registered From
+       * @default
+       */
+      registered_from: string;
+      /**
+       * Registered To
+       * @default
+       */
+      registered_to: string;
+      /**
+       * Squad
+       * @default
+       */
+      squad: string;
+      /**
+       * Tariff Filter
+       * @default all
+       */
+      tariff_filter: string;
+      /**
+       * Version
+       * @default
+       */
+      version: string;
+    };
+    /** AudienceMember */
+    AudienceMember: {
+      /**
+       * Avatar Url
+       * @default null
+       */
+      avatar_url: string | null;
+      /** Devices */
+      devices: components["schemas"]["AudienceDeviceFact"][];
+      /**
+       * Email
+       * @default null
+       */
+      email: string | null;
+      /** Expires At */
+      expires_at: string | null;
+      /** Has Email */
+      has_email: boolean;
+      /** Has Referrer */
+      has_referrer: boolean;
+      /** Has Telegram */
+      has_telegram: boolean;
+      /** Is Banned */
+      is_banned: boolean;
+      /** Is Trial */
+      is_trial: boolean;
+      /** Minishop Id */
+      minishop_id: string;
+      /** Name */
+      name: string;
+      /** Payments Count */
+      payments_count: number;
+      /** Premium State */
+      premium_state: string | null;
+      /** Registered At */
+      registered_at: string | null;
+      /** Status */
+      status: string;
+      /** Tariff Key */
+      tariff_key: string | null;
+      /**
+       * Telegram Photo Url
+       * @default null
+       */
+      telegram_photo_url: string | null;
+      /** User Id */
+      user_id: number;
+      /**
+       * Username
+       * @default null
+       */
+      username: string | null;
+    };
+    /** AudienceMembers */
+    AudienceMembers: {
+      /** Total */
+      total: number;
+      /** Users */
+      users: components["schemas"]["AudienceMember"][];
+    };
+    /** AudienceMembersBody */
+    AudienceMembersBody: {
+      /** @default null */
+      filters: components["schemas"]["AudienceFilters"] | null;
+      /**
+       * Page
+       * @default 0
+       */
+      page: number;
+      /**
+       * Page Size
+       * @default 25
+       */
+      page_size: number;
+      /**
+       * Target
+       * @default null
+       */
+      target: string | null;
+    };
+    /** AudienceReference */
+    AudienceReference: {
+      /** Target */
+      target: string;
+    };
     /** Author */
     Author: {
       /** Name */
       name: string;
+    };
+    /** BannerAdminItem */
+    BannerAdminItem: {
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Ends At
+       * @default null
+       */
+      ends_at: string | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: string | null;
+      /**
+       * Icon Custom Emoji Id
+       * @default null
+       */
+      icon_custom_emoji_id: string | null;
+      /** Id */
+      id: number;
+      /** Revision */
+      revision: number;
+      /**
+       * Starts At
+       * @default null
+       */
+      starts_at: string | null;
+      /** Texts */
+      texts: {
+        [key: string]: components["schemas"]["BannerText"];
+      };
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "info" | "warning" | "danger" | "success";
+    };
+    /** BannerAdminList */
+    BannerAdminList: {
+      /** Banners */
+      banners: components["schemas"]["BannerAdminItem"][];
+      /** Templates */
+      templates: {
+        [key: string]: {
+          [key: string]: components["schemas"]["BannerText"];
+        };
+      };
+    };
+    /** BannerText */
+    BannerText: {
+      /**
+       * Body
+       * @default
+       */
+      body: string;
+      /** Title */
+      title: string;
+    };
+    /** BannerVisibleItem */
+    BannerVisibleItem: {
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: string | null;
+      /**
+       * Icon Custom Emoji Id
+       * @default null
+       */
+      icon_custom_emoji_id: string | null;
+      /** Id */
+      id: number;
+      /** Texts */
+      texts: {
+        [key: string]: components["schemas"]["BannerText"];
+      };
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "info" | "warning" | "danger" | "success";
+    };
+    /** BannerVisibleList */
+    BannerVisibleList: {
+      /** Banners */
+      banners: components["schemas"]["BannerVisibleItem"][];
+      /** Next Change At */
+      next_change_at: string | null;
+    };
+    /** BannerWrite */
+    BannerWrite: {
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Ends At
+       * @default null
+       */
+      ends_at: string | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: string | null;
+      /**
+       * Icon Custom Emoji Id
+       * @default null
+       */
+      icon_custom_emoji_id: string | null;
+      /**
+       * Id
+       * @default null
+       */
+      id: number | null;
+      /**
+       * Revision
+       * @default 0
+       */
+      revision: number;
+      /**
+       * Starts At
+       * @default null
+       */
+      starts_at: string | null;
+      /** Texts */
+      texts: {
+        [key: string]: components["schemas"]["BannerText"];
+      };
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "info" | "warning" | "danger" | "success";
     };
     /** BirthdayActivationConfig */
     BirthdayActivationConfig: {
@@ -9006,6 +9876,36 @@ export interface components {
        * @enum {string}
        */
       style: "default" | "primary" | "success" | "danger";
+    };
+    /** CabinetServerStatus */
+    CabinetServerStatus: {
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Externalurl
+       * @default null
+       */
+      externalUrl: string | null;
+      /** Groups */
+      groups?: components["schemas"]["StatusGroup"][];
+      /** Incidents */
+      incidents?: components["schemas"]["StatusIncident"][];
+      /** Maintenance */
+      maintenance?: components["schemas"]["MaintenanceWindow"][];
+      maintenance_appearance: components["schemas"]["MaintenanceAppearance"];
+      /** Sources */
+      sources?: components["schemas"]["StatusSource"][];
+      /**
+       * Stale
+       * @default false
+       */
+      stale: boolean;
+      status: components["schemas"]["OverallStatus"];
+      /**
+       * Updatedat
+       * @default null
+       */
+      updatedAt: string | null;
     };
     /** Candidate */
     Candidate: {
@@ -9170,6 +10070,11 @@ export interface components {
       priority: "normal" | "high";
       /** Subject */
       subject: string;
+    };
+    /** DeviceCleanupBody */
+    DeviceCleanupBody: {
+      /** Enabled */
+      enabled: boolean;
     };
     /** EffectsRequest */
     EffectsRequest: {
@@ -9469,6 +10374,16 @@ export interface components {
     };
     /** ExtensionPaymentMethodOut */
     ExtensionPaymentMethodOut: {
+      /**
+       * Icon
+       * @default null
+       */
+      icon: string | null;
+      /**
+       * Icon Url
+       * @default null
+       */
+      icon_url: string | null;
       /** Id */
       id: string;
       /** Label */
@@ -9864,6 +10779,8 @@ export interface components {
       is_admin_event: boolean;
       /** Log Id */
       log_id: number;
+      /** @default null */
+      reward: components["schemas"]["LogRewardOut"] | null;
       /**
        * Target User Id
        * @default null
@@ -9899,6 +10816,76 @@ export interface components {
        * @default null
        */
       user_label: string | null;
+    };
+    /**
+     * LogRewardOut
+     * @description Terms of a granted reward, so the panel can describe a journal line in its own language.
+     */
+    LogRewardOut: {
+      /** Amount Minor */
+      amount_minor: number;
+      /** Currency */
+      currency: string;
+      /** Days */
+      days: number;
+      /** Grant Id */
+      grant_id: number;
+      /** Permanent */
+      permanent: boolean;
+      /** Premium Bytes */
+      premium_bytes: number;
+      /** Regular Bytes */
+      regular_bytes: number;
+      /** Source */
+      source: string;
+    };
+    /** MaintenanceAppearance */
+    MaintenanceAppearance: {
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: string | null;
+      /**
+       * Icon Custom Emoji Id
+       * @default null
+       */
+      icon_custom_emoji_id: string | null;
+      /**
+       * Tone
+       * @default warning
+       * @enum {string}
+       */
+      tone: "info" | "warning" | "danger" | "success";
+    };
+    /** MaintenanceWindow */
+    MaintenanceWindow: {
+      /** Content */
+      content: string;
+      /**
+       * Endsat
+       * @default null
+       */
+      endsAt: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Startsat
+       * @default null
+       */
+      startsAt: string | null;
+      /**
+       * Timezone
+       * @default null
+       */
+      timezone: string | null;
+      /** Title */
+      title: string;
     };
     /** MenuButtonInfo */
     MenuButtonInfo: {
@@ -10287,6 +11274,8 @@ export interface components {
        * Format: date-time
        */
       activated_at: string;
+      /** @default null */
+      assigned_promo: components["schemas"]["PartnerPromoOut"] | null;
       /**
        * Avatar Url
        * @default null
@@ -10325,6 +11314,15 @@ export interface components {
        * @default null
        */
       welcome_message: string | null;
+    };
+    /** PartnerPromoOut */
+    PartnerPromoOut: {
+      /** Available */
+      available: boolean;
+      /** Code */
+      code: string;
+      /** Discount Percent */
+      discount_percent: number;
     };
     /** PartnerWithdrawalCreateIn */
     PartnerWithdrawalCreateIn: {
@@ -11069,6 +12067,11 @@ export interface components {
        */
       effect_summary: string | null;
       /**
+       * From Tariff Key
+       * @default null
+       */
+      from_tariff_key: string | null;
+      /**
        * Granted Days
        * @default null
        */
@@ -11146,6 +12149,11 @@ export interface components {
        */
       telegram_id: number | null;
       /**
+       * To Tariff Key
+       * @default null
+       */
+      to_tariff_key: string | null;
+      /**
        * Traffic Multiplier
        * @default null
        */
@@ -11220,6 +12228,16 @@ export interface components {
        */
       origin: string;
       /**
+       * Partner Enabled
+       * @default false
+       */
+      partner_enabled: boolean;
+      /**
+       * Partner Id
+       * @default null
+       */
+      partner_id: number | null;
+      /**
        * Premium Traffic Gb
        * @default 0
        */
@@ -11234,6 +12252,11 @@ export interface components {
        * @default null
        */
       subscription_tariff_key: string | null;
+      /**
+       * Target Tariff Key
+       * @default null
+       */
+      target_tariff_key: string | null;
       /**
        * Traffic Multiplier
        * @default null
@@ -11307,6 +12330,11 @@ export interface components {
        * @default null
        */
       subscription_tariff_key: string | null;
+      /**
+       * Target Tariff Key
+       * @default null
+       */
+      target_tariff_key: string | null;
       /**
        * Traffic Multiplier
        * @default 1
@@ -11398,6 +12426,16 @@ export interface components {
       /** Origin */
       origin: string;
       /**
+       * Partner Enabled
+       * @default false
+       */
+      partner_enabled: boolean;
+      /**
+       * Partner Id
+       * @default null
+       */
+      partner_id: number | null;
+      /**
        * Premium Traffic Gb
        * @default 0
        */
@@ -11412,6 +12450,11 @@ export interface components {
        * @default null
        */
       subscription_tariff_key: string | null;
+      /**
+       * Target Tariff Key
+       * @default null
+       */
+      target_tariff_key: string | null;
       /**
        * Traffic Multiplier
        * @default null
@@ -11529,6 +12572,16 @@ export interface components {
        */
       origin: string | null;
       /**
+       * Partner Enabled
+       * @default null
+       */
+      partner_enabled: boolean | null;
+      /**
+       * Partner Id
+       * @default null
+       */
+      partner_id: number | null;
+      /**
        * Premium Traffic Gb
        * @default null
        */
@@ -11543,6 +12596,11 @@ export interface components {
        * @default null
        */
       subscription_tariff_key: string | null;
+      /**
+       * Target Tariff Key
+       * @default null
+       */
+      target_tariff_key: string | null;
       /**
        * Traffic Multiplier
        * @default null
@@ -11583,6 +12641,11 @@ export interface components {
        * @default null
        */
       icon: string | null;
+      /**
+       * Icon Url
+       * @default null
+       */
+      icon_url: string | null;
       /** Id */
       id: string;
       /** Label */
@@ -11710,6 +12773,32 @@ export interface components {
       /** @default null */
       subscription: components["schemas"]["PublicSubscriptionContextOut"] | null;
     };
+    /** ReferralPreferenceBody */
+    ReferralPreferenceBody: {
+      /**
+       * Choice
+       * @enum {string}
+       */
+      choice: "days" | "balance";
+    };
+    /** ReferralTrafficTerms */
+    ReferralTrafficTerms: {
+      /**
+       * Permanent
+       * @default false
+       */
+      permanent: boolean;
+      /**
+       * Premium Gb
+       * @default 0
+       */
+      premium_gb: number;
+      /**
+       * Regular Gb
+       * @default 0
+       */
+      regular_gb: number;
+    };
     /** Release */
     Release: {
       /**
@@ -11763,6 +12852,14 @@ export interface components {
        */
       status: "disabled" | "available" | "missing_rights" | "unavailable";
     };
+    /** SavedAudienceItem */
+    SavedAudienceItem: {
+      filters: components["schemas"]["AudienceFilters"];
+      /** Name */
+      name: string;
+      /** Target */
+      target: string;
+    };
     /** ServerStatus */
     ServerStatus: {
       /** Enabled */
@@ -11776,6 +12873,8 @@ export interface components {
       groups?: components["schemas"]["StatusGroup"][];
       /** Incidents */
       incidents?: components["schemas"]["StatusIncident"][];
+      /** Maintenance */
+      maintenance?: components["schemas"]["MaintenanceWindow"][];
       /** Sources */
       sources?: components["schemas"]["StatusSource"][];
       /**
@@ -12113,6 +13212,297 @@ export interface components {
       /** Typing */
       typing: boolean;
     };
+    /** SurveyAppearance */
+    SurveyAppearance: {
+      /**
+       * Color
+       * @default
+       */
+      color: string;
+      /**
+       * Customemojiid
+       * @default
+       */
+      customEmojiId: string;
+      /**
+       * Icon
+       * @default
+       */
+      icon: string;
+      /**
+       * Tone
+       * @default info
+       * @enum {string}
+       */
+      tone: "info" | "success" | "warning" | "danger";
+    };
+    /** SurveyBody */
+    SurveyBody: {
+      /**
+       * Amount Minor
+       * @default 0
+       */
+      amount_minor: number;
+      appearance?: components["schemas"]["SurveyAppearance"];
+      /**
+       * Currency
+       * @default
+       */
+      currency: string;
+      /**
+       * Days
+       * @default 0
+       */
+      days: number;
+      /**
+       * Mode
+       * @default none
+       * @enum {string}
+       */
+      mode: "none" | "instant" | "promo";
+      /** Options */
+      options: string[];
+      /**
+       * Premium Gb
+       * @default 0
+       */
+      premium_gb: number;
+      /** Question */
+      question: string;
+      /** Questions */
+      questions?: components["schemas"]["SurveyQuestion"][];
+      /**
+       * Regular Gb
+       * @default 0
+       */
+      regular_gb: number;
+      /**
+       * Request Key
+       * Format: uuid
+       */
+      request_key: string;
+      /** Targets */
+      targets?: string[];
+    };
+    /** SurveyCatalog */
+    SurveyCatalog: {
+      /** Balance Enabled */
+      balance_enabled: boolean;
+      /** Currency */
+      currency: string;
+      /** Currency Scale */
+      currency_scale: number;
+      /** Surveys */
+      surveys: components["schemas"]["SurveyResult"][];
+    };
+    /** SurveyEditBody */
+    SurveyEditBody: {
+      /**
+       * Amount Minor
+       * @default 0
+       */
+      amount_minor: number;
+      appearance?: components["schemas"]["SurveyAppearance"];
+      /**
+       * Currency
+       * @default
+       */
+      currency: string;
+      /**
+       * Days
+       * @default 0
+       */
+      days: number;
+      /**
+       * Mode
+       * @default none
+       * @enum {string}
+       */
+      mode: "none" | "instant" | "promo";
+      /** Options */
+      options: string[];
+      /**
+       * Premium Gb
+       * @default 0
+       */
+      premium_gb: number;
+      /** Question */
+      question: string;
+      /** Questions */
+      questions?: components["schemas"]["SurveyQuestion"][];
+      /**
+       * Regular Gb
+       * @default 0
+       */
+      regular_gb: number;
+      /**
+       * Request Key
+       * Format: uuid
+       */
+      request_key: string;
+      /** Revision */
+      revision: string;
+      /** Survey Id */
+      survey_id: number;
+      /** Targets */
+      targets?: string[];
+    };
+    /** SurveyIdBody */
+    SurveyIdBody: {
+      /** Survey Id */
+      survey_id: number;
+    };
+    /** SurveyItem */
+    SurveyItem: {
+      /**
+       * Amount Minor
+       * @default 0
+       */
+      amount_minor: number;
+      appearance: components["schemas"]["SurveyAppearance"];
+      /**
+       * Choice
+       * @default null
+       */
+      choice: number | null;
+      /** Closed */
+      closed: boolean;
+      /**
+       * Currency
+       * @default
+       */
+      currency: string;
+      /** Days */
+      days: number;
+      /** Id */
+      id: number;
+      /** Mode */
+      mode: string;
+      /** Options */
+      options: string[];
+      /** Premium Gb */
+      premium_gb: number;
+      /** Progress */
+      progress?: number[];
+      /**
+       * Promo Code
+       * @default null
+       */
+      promo_code: string | null;
+      /** Question */
+      question: string;
+      /** Questions */
+      questions: components["schemas"]["SurveyQuestion"][];
+      /** Regular Gb */
+      regular_gb: number;
+    };
+    /** SurveyOption */
+    SurveyOption: {
+      /** Id */
+      id: number;
+      /** Multiple Questions */
+      multiple_questions: boolean;
+      /** Options */
+      options: string[];
+      /** Question */
+      question: string;
+    };
+    /** SurveyQuestion */
+    SurveyQuestion: {
+      /** Options */
+      options: string[];
+      /** Question */
+      question: string;
+    };
+    /** SurveyReceipt */
+    SurveyReceipt: {
+      /**
+       * Amount Minor
+       * @default 0
+       */
+      amount_minor: number;
+      /** Choice */
+      choice: number;
+      /** Completed */
+      completed: boolean;
+      /**
+       * Currency
+       * @default
+       */
+      currency: string;
+      /** Progress */
+      progress: number[];
+      /** Promo Code */
+      promo_code: string | null;
+    };
+    /** SurveyResult */
+    SurveyResult: {
+      /**
+       * Amount Minor
+       * @default 0
+       */
+      amount_minor: number;
+      /** Answers */
+      answers: number[];
+      appearance: components["schemas"]["SurveyAppearance"];
+      /**
+       * Choice
+       * @default null
+       */
+      choice: number | null;
+      /** Closed */
+      closed: boolean;
+      /**
+       * Currency
+       * @default
+       */
+      currency: string;
+      /** Days */
+      days: number;
+      /** Editable */
+      editable: boolean;
+      /** Id */
+      id: number;
+      /** Mode */
+      mode: string;
+      /** Options */
+      options: string[];
+      /** Premium Gb */
+      premium_gb: number;
+      /** Progress */
+      progress?: number[];
+      /**
+       * Promo Code
+       * @default null
+       */
+      promo_code: string | null;
+      /** Question */
+      question: string;
+      /** Questions */
+      questions: components["schemas"]["SurveyQuestion"][];
+      /** Regular Gb */
+      regular_gb: number;
+      /** Results */
+      results?: number[][];
+      /** Revision */
+      revision: string;
+      /** Sent */
+      sent: number;
+      /** Targets */
+      targets: string[];
+    };
+    /** SurveyVoteBody */
+    SurveyVoteBody: {
+      /** Choice */
+      choice: number;
+      /**
+       * Step
+       * @default 0
+       */
+      step: number;
+      /** Survey Id */
+      survey_id: number;
+    };
     /** Tariff */
     Tariff: {
       /**
@@ -12161,6 +13551,11 @@ export interface components {
       enabled: boolean;
       /** Enabled Periods */
       enabled_periods?: number[];
+      /**
+       * External Squad Uuid
+       * @default null
+       */
+      external_squad_uuid: string | null;
       /** @default null */
       flexible_traffic_limit: components["schemas"]["FlexibleTrafficLimitConfig"] | null;
       /**
@@ -12241,6 +13636,22 @@ export interface components {
       /** Referral Bonus Days Referee */
       referral_bonus_days_referee?: {
         [key: string]: number;
+      };
+      /** Referral Inviter Balance Minor */
+      referral_inviter_balance_minor?: {
+        [key: string]: number;
+      };
+      /** Referral Referee Balance Minor */
+      referral_referee_balance_minor?: {
+        [key: string]: number;
+      };
+      /** Referral Traffic Inviter */
+      referral_traffic_inviter?: {
+        [key: string]: components["schemas"]["ReferralTrafficTerms"];
+      };
+      /** Referral Traffic Referee */
+      referral_traffic_referee?: {
+        [key: string]: components["schemas"]["ReferralTrafficTerms"];
       };
       /** Squad Uuids */
       squad_uuids?: string[];
@@ -12622,6 +14033,16 @@ export interface components {
        * @default null
        */
       home_logo_scale_mobile: number | null;
+      /**
+       * Home Logo Width Desktop
+       * @default null
+       */
+      home_logo_width_desktop: number | null;
+      /**
+       * Home Logo Width Mobile
+       * @default null
+       */
+      home_logo_width_mobile: number | null;
       /**
        * Home Premium Traffic Visibility
        * @default null
@@ -13366,9 +14787,16 @@ export interface components {
     WebAppPromoApplyPayload: {
       /** Code */
       code: string;
+      /** Confirmed Target */
+      confirmed_target?: string | null;
     };
     /** WebAppPromoQuotePayload */
     WebAppPromoQuotePayload: {
+      /**
+       * Auto Suggest
+       * @default false
+       */
+      auto_suggest: boolean;
       /**
        * Balance Auto Renew
        * @default false
@@ -15482,6 +16910,114 @@ export interface operations {
       };
     };
   };
+  post_admin_payment_icon_upload_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            icon_url: string;
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  get_admin_audiences_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AudienceCatalog"];
+        };
+      };
+    };
+  };
+  post_admin_audience_save_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AudienceEdit"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AudienceReference"];
+        };
+      };
+    };
+  };
+  post_admin_audience_members_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AudienceMembersBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AudienceMembers"];
+        };
+      };
+    };
+  };
   get_admin_backup_detail_route: {
     parameters: {
       query?: never;
@@ -15684,6 +17220,33 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminBroadcastAudienceCountsOut"];
+        };
+      };
+    };
+  };
+  post_admin_client_audience_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminClientAudienceBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminClientAudienceOut"];
         };
       };
     };
@@ -16396,6 +17959,56 @@ export interface operations {
       };
     };
   };
+  get_admin_home_banners_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BannerAdminList"];
+        };
+      };
+    };
+  };
+  post_admin_home_banner_save_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BannerWrite"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BannerAdminItem"];
+        };
+      };
+    };
+  };
   get_admin_information_page_get_route: {
     parameters: {
       query?: never;
@@ -16533,6 +18146,30 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminMessageTargetsOut"];
+        };
+      };
+    };
+  };
+  get_admin_panel_external_squads_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+            squads: components["schemas"]["AdminPanelInternalSquadOut"][];
+          };
         };
       };
     };
@@ -18474,6 +20111,134 @@ export interface operations {
       };
     };
   };
+  get_admin_surveys_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["SurveyCatalog"];
+        };
+      };
+    };
+  };
+  post_admin_survey_publish_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SurveyBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["SurveyIdBody"];
+        };
+      };
+    };
+  };
+  post_admin_survey_close_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SurveyIdBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["SurveyIdBody"];
+        };
+      };
+    };
+  };
+  post_admin_survey_edit_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SurveyEditBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["SurveyIdBody"];
+        };
+      };
+    };
+  };
+  get_admin_survey_options_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+            surveys: components["schemas"]["SurveyOption"][];
+          };
+        };
+      };
+    };
+  };
   post_admin_sync_route: {
     parameters: {
       query?: never;
@@ -19543,6 +21308,8 @@ export interface operations {
               code: string | null;
               invitees_total: number;
               inviter: components["schemas"]["AdminUserWithAvatarOut"] | null;
+              /** @enum {string|null} */
+              reward_choice?: "days" | "balance" | null;
               webapp_link: string | null;
             };
             subscription_url: string | null;
@@ -19931,6 +21698,35 @@ export interface operations {
       };
     };
   };
+  put_admin_user_device_edit_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminDeviceEditBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminDeviceOut"];
+        };
+      };
+    };
+  };
   post_admin_user_hwid_devices_reset_route: {
     parameters: {
       query?: never;
@@ -20177,6 +21973,37 @@ export interface operations {
             /** @constant */
             ok: true;
             subscription?: components["schemas"]["AdminSubscriptionOut"];
+          };
+        };
+      };
+    };
+  };
+  patch_admin_user_referral_preference_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReferralPreferenceBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @enum {string} */
+            choice: "days" | "balance";
+            /** @constant */
+            ok: true;
           };
         };
       };
@@ -21284,6 +23111,60 @@ export interface operations {
       };
     };
   };
+  get_device_cleanup_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            available: boolean;
+            enabled: boolean;
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  put_set_device_cleanup_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeviceCleanupBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            available: boolean;
+            enabled: boolean;
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
   post_disconnect_device_route: {
     parameters: {
       query?: never;
@@ -21899,6 +23780,51 @@ export interface operations {
       };
     };
   };
+  get_banner_emoji_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        emoji_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/octet-stream": string;
+        };
+      };
+    };
+  };
+  get_home_banners_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BannerVisibleList"];
+        };
+      };
+    };
+  };
   get_i18n_route: {
     parameters: {
       query?: never;
@@ -21979,6 +23905,7 @@ export interface operations {
               balance_supported?: boolean;
               currency?: string;
               icon?: string;
+              icon_url?: string;
               id?: string;
               min_amount?: number;
               minimum_amount?: number;
@@ -22100,19 +24027,39 @@ export interface operations {
             referral: {
               bonus_details?: {
                 details?: {
-                  [key: string]: unknown;
+                  duration_days?: number;
+                  friend_days?: number;
+                  id?: string;
+                  inviter_balance_minor?: number;
+                  inviter_days?: number;
+                  months?: number;
+                  referee_balance_minor?: number;
+                  tariff_key?: string;
+                  tariff_name?: string;
+                  title?: string;
+                  traffic?: {
+                    [key: string]: unknown;
+                  };
                 }[];
+                duration_days?: number;
                 friend_days?: number;
                 friend_max_days?: number;
                 friend_min_days?: number;
                 id?: string;
+                inviter_balance_minor?: number;
                 inviter_days?: number;
                 inviter_max_days?: number;
                 inviter_min_days?: number;
                 months?: number;
+                referee_balance_minor?: number;
                 tariff_key?: string;
+                tariff_keys?: string[];
                 tariff_name?: string;
+                tariff_names?: string[];
                 title?: string;
+                traffic?: {
+                  [key: string]: unknown;
+                };
                 type?: string;
               }[];
               bot_link?: string | null;
@@ -22122,11 +24069,23 @@ export interface operations {
               purchased_count?: number;
               received_bonus_days?: number | null;
               received_bonus_since?: string | null;
+              received_reward_totals?: {
+                balance?: {
+                  [key: string]: number;
+                };
+                days?: number;
+                premium_bytes?: number;
+                regular_bytes?: number;
+              } | null;
+              referee_reward_currency?: string | null;
+              reward_choice?: string | null;
+              reward_currency?: string | null;
               webapp_link?: string | null;
               welcome_bonus_block_reason?: string | null;
               welcome_bonus_days?: number;
               welcome_bonus_requires_telegram?: boolean;
               welcome_bonus_without_telegram_enabled?: boolean;
+              welcome_premium_gb?: number;
             };
             settings: {
               auth_providers?: string[];
@@ -22282,6 +24241,8 @@ export interface operations {
               extra_hwid_devices_next_valid_from?: string | null;
               extra_hwid_devices_valid_until?: string | null;
               extra_hwid_devices_valid_until_text?: string | null;
+              grace_banner_appearance?: string;
+              grace_until?: string | null;
               http_url?: string | null;
               install_share_token?: string | null;
               install_share_url?: string | null;
@@ -22343,6 +24304,7 @@ export interface operations {
               [key: string]: unknown;
             };
             user: {
+              checkout_email_required?: boolean;
               email?: string | null;
               email_addresses?: {
                 email?: string;
@@ -22895,11 +24857,13 @@ export interface operations {
             applies_to?: string;
             bonus_days?: number;
             code?: string;
+            devices_limit?: number | null;
             discount_percent?: number | null;
             duration_multiplier?: number | null;
             effect_summary?: string;
             end_date?: string | null;
             end_date_text?: string | null;
+            message?: string;
             min_subscription_days?: number | null;
             min_subscription_months?: number | null;
             min_traffic_gb?: number | null;
@@ -22908,6 +24872,11 @@ export interface operations {
             premium_traffic_gb?: number;
             regular_traffic_gb?: number;
             requires_checkout?: boolean;
+            requires_confirmation?: boolean;
+            source_tariff_name?: string;
+            target_tariff_key?: string;
+            target_tariff_name?: string;
+            traffic_limit_gb?: number | null;
             traffic_multiplier?: number | null;
           };
         };
@@ -22951,6 +24920,34 @@ export interface operations {
             regular_traffic_gb?: number;
             status: string;
             traffic_multiplier?: number | null;
+          };
+        };
+      };
+    };
+  };
+  post_referral_preference_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReferralPreferenceBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            choice: string;
+            /** @constant */
+            ok: true;
           };
         };
       };
@@ -23000,7 +24997,7 @@ export interface operations {
           "application/json": {
             /** @constant */
             ok: true;
-          } & components["schemas"]["ServerStatus"];
+          } & components["schemas"]["CabinetServerStatus"];
         };
       };
     };
@@ -23485,6 +25482,57 @@ export interface operations {
             ok: true;
             unread: number;
           };
+        };
+      };
+    };
+  };
+  get_user_surveys_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+            surveys: components["schemas"]["SurveyItem"][];
+          };
+        };
+      };
+    };
+  };
+  post_user_survey_vote_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SurveyVoteBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["SurveyReceipt"];
         };
       };
     };

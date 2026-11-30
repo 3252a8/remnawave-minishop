@@ -1,9 +1,9 @@
 """Pin the exact ordered migration chain the migrator would apply.
 
-The migration chain is append-only (CONTRIBUTING §3.4): existing ids must never
+The migration chain is append-only (CONTRIBUTING В§3.4): existing ids must never
 be edited, reordered or renumbered. This snapshot turns that rule into a CI
 failure instead of a review comment. Adding a new migration is the only change
-that may touch this list — append its id at the end.
+that may touch this list вЂ” append its id at the end.
 """
 
 from collections.abc import Iterator
@@ -134,6 +134,27 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0115_broadcast_audiences",
     "0116_grant_balance_renewal",
     "0117_subscription_suspension",
+    "0118_admin_device_notes",
+    "0119_tariff_external_squad",
+    "0120_device_cleanup",
+    "0121_subscription_grace",
+    "0122_promo_assign",
+    "0123_home_banners",
+    "0126_reward_grants",
+    "0127_referral_preference",
+    "0128_login_rewards",
+    "0129_client_audiences",
+    "0130_surveys",
+    "0132_initial_channel_membership",
+    "0133_admin_payment_failure_log",
+    "0134_audience_snapshots",
+    "0135_renewal_forecast",
+    "0138_partner_promo",
+    "0139_home_banner_appearance",
+    "0140_saved_audiences",
+    "0141_survey_questions",
+    "0142_subscription_grace_toggle",
+    "0143_pending_reward_balance",
 ]
 
 
@@ -165,7 +186,7 @@ class CoreMigrationChainSnapshotTests(TestCase):
             actual,
             "The core migration chain diverged from the pinned snapshot. "
             "Migrations are append-only: never edit, reorder or renumber "
-            "existing ids — only append a new id at the end of both the "
+            "existing ids вЂ” only append a new id at the end of both the "
             "MIGRATIONS list and this snapshot.",
         )
 

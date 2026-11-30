@@ -1581,6 +1581,39 @@
         "title": "AdminAdsListOut",
         "type": "object"
       },
+      "AdminAudienceSnapshotOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "trial": {
+            "title": "Trial",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "total",
+          "paid",
+          "trial",
+          "free"
+        ],
+        "title": "AdminAudienceSnapshotOut",
+        "type": "object"
+      },
       "AdminBackupArchiveOut": {
         "properties": {
           "compose_files_count": {
@@ -2188,6 +2221,19 @@
             "default": null,
             "title": "Scheduled At"
           },
+          "survey_id": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Survey Id"
+          },
           "target": {
             "default": "all",
             "title": "Target"
@@ -2680,6 +2726,19 @@
             "title": "Mode",
             "type": "string"
           },
+          "survey_id": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Survey Id"
+          },
           "text": {
             "default": "",
             "title": "Text"
@@ -2818,6 +2877,229 @@
           "allowed_tags"
         ],
         "title": "AdminBroadcastShortcodesOut",
+        "type": "object"
+      },
+      "AdminClientAudienceBody": {
+        "properties": {
+          "action": {
+            "enum": [
+              "save",
+              "remove"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "action"
+        ],
+        "title": "AdminClientAudienceBody",
+        "type": "object"
+      },
+      "AdminClientAudienceOut": {
+        "properties": {
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "AdminClientAudienceOut",
+        "type": "object"
+      },
+      "AdminDeviceEditBody": {
+        "properties": {
+          "device_token": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Device Token",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 32,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "previous_name": {
+            "maxLength": 32,
+            "title": "Previous Name",
+            "type": "string"
+          },
+          "previous_note": {
+            "maxLength": 500,
+            "title": "Previous Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_token",
+          "name",
+          "previous_name",
+          "note",
+          "previous_note"
+        ],
+        "title": "AdminDeviceEditBody",
+        "type": "object"
+      },
+      "AdminDeviceOut": {
+        "properties": {
+          "admin_note": {
+            "default": "",
+            "title": "Admin Note",
+            "type": "string"
+          },
+          "can_disconnect": {
+            "title": "Can Disconnect",
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          },
+          "created_at_text": {
+            "title": "Created At Text",
+            "type": "string"
+          },
+          "custom_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Name"
+          },
+          "default_name": {
+            "default": "",
+            "title": "Default Name",
+            "type": "string"
+          },
+          "device_model": {
+            "default": "",
+            "title": "Device Model",
+            "type": "string"
+          },
+          "device_type": {
+            "default": "unknown",
+            "enum": [
+              "phone",
+              "tablet",
+              "laptop",
+              "desktop",
+              "tv",
+              "router",
+              "unknown"
+            ],
+            "title": "Device Type",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "hwid_short": {
+            "title": "Hwid Short",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "last_connected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Connected At"
+          },
+          "last_connected_at_text": {
+            "title": "Last Connected At Text",
+            "type": "string"
+          },
+          "os_version": {
+            "title": "Os Version",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "platform_label": {
+            "title": "Platform Label",
+            "type": "string"
+          },
+          "router_platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "openwrt",
+                  "keenetic",
+                  "routeros",
+                  "dd-wrt",
+                  "asuswrt",
+                  "tomato"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Router Platform"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "user_agent": {
+            "title": "User Agent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "display_name",
+          "platform",
+          "os_version",
+          "platform_label",
+          "user_agent",
+          "created_at_text",
+          "last_connected_at_text",
+          "hwid_short",
+          "token",
+          "can_disconnect"
+        ],
+        "title": "AdminDeviceOut",
         "type": "object"
       },
       "AdminDocumentCreateBody": {
@@ -4976,6 +5258,100 @@
         "title": "AdminPaymentsListOut",
         "type": "object"
       },
+      "AdminRenewalForecastOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRenewalMonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "other_currency": {
+            "title": "Other Currency",
+            "type": "integer"
+          },
+          "rolling": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRenewalWindowOut"
+            },
+            "title": "Rolling",
+            "type": "array"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "currency",
+          "months",
+          "unknown",
+          "other_currency"
+        ],
+        "title": "AdminRenewalForecastOut",
+        "type": "object"
+      },
+      "AdminRenewalMonthOut": {
+        "properties": {
+          "automatic": {
+            "title": "Automatic",
+            "type": "string"
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "external": {
+            "title": "External",
+            "type": "string"
+          },
+          "manual": {
+            "title": "Manual",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "automatic",
+          "manual",
+          "balance",
+          "external"
+        ],
+        "title": "AdminRenewalMonthOut",
+        "type": "object"
+      },
+      "AdminRenewalWindowOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "external": {
+            "title": "External",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "external"
+        ],
+        "title": "AdminRenewalWindowOut",
+        "type": "object"
+      },
       "AdminRoleCandidateOut": {
         "properties": {
           "email": {
@@ -5183,6 +5559,18 @@
             "default": null,
             "title": "Choices"
           },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency"
+          },
           "default": {
             "default": null,
             "title": "Default"
@@ -5290,6 +5678,18 @@
             ],
             "default": null,
             "title": "Min"
+          },
+          "money_minor": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Money Minor"
           },
           "mutually_exclusive_key": {
             "anyOf": [
@@ -5646,6 +6046,13 @@
             "title": "Active Tariffs",
             "type": "array"
           },
+          "audience_history": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAudienceSnapshotOut"
+            },
+            "title": "Audience History",
+            "type": "array"
+          },
           "currency_symbol": {
             "title": "Currency Symbol",
             "type": "string"
@@ -5695,6 +6102,17 @@
             },
             "title": "Recent Payments",
             "type": "array"
+          },
+          "renewal_forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminRenewalForecastOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "subscription_mrr": {
             "anyOf": [
@@ -7855,7 +8273,7 @@
         "properties": {
           "devices": {
             "items": {
-              "$ref": "#/components/schemas/WebAppDeviceOut"
+              "$ref": "#/components/schemas/AdminDeviceOut"
             },
             "title": "Devices",
             "type": "array"
@@ -9115,6 +9533,504 @@
         "title": "AdvertisingReportOut",
         "type": "object"
       },
+      "AudienceCatalog": {
+        "properties": {
+          "extension_filters": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Extension Filters",
+            "type": "array"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedAudienceItem"
+            },
+            "title": "Saved",
+            "type": "array"
+          },
+          "tariffs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Tariffs",
+            "type": "object"
+          }
+        },
+        "required": [
+          "saved",
+          "tariffs",
+          "extension_filters"
+        ],
+        "title": "AudienceCatalog",
+        "type": "object"
+      },
+      "AudienceDeviceFact": {
+        "properties": {
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "model",
+          "client"
+        ],
+        "title": "AudienceDeviceFact",
+        "type": "object"
+      },
+      "AudienceEdit": {
+        "properties": {
+          "action": {
+            "default": "save",
+            "enum": [
+              "save",
+              "remove"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AudienceFilters"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legacy_target": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Legacy Target"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AudienceEdit",
+        "type": "object"
+      },
+      "AudienceFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "default": "",
+            "maxLength": 128,
+            "title": "App",
+            "type": "string"
+          },
+          "client": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Client",
+            "type": "string"
+          },
+          "comparison": {
+            "default": "lt",
+            "enum": [
+              "lt",
+              "eq",
+              "gte"
+            ],
+            "title": "Comparison",
+            "type": "string"
+          },
+          "device": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Device",
+            "type": "string"
+          },
+          "expires_from": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Expires From",
+            "type": "string"
+          },
+          "expires_to": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Expires To",
+            "type": "string"
+          },
+          "extensions": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Extensions",
+            "type": "array"
+          },
+          "filter": {
+            "default": "all",
+            "enum": [
+              "all",
+              "active",
+              "banned",
+              "active_today",
+              "referred",
+              "active_subscription",
+              "paid",
+              "free",
+              "trial",
+              "inactive_subscription",
+              "expired_subscription",
+              "unmapped_tariff",
+              "tg_linked",
+              "no_tg",
+              "email_linked",
+              "no_email",
+              "panel_linked"
+            ],
+            "title": "Filter",
+            "type": "string"
+          },
+          "panel_status": {
+            "default": "all",
+            "enum": [
+              "all",
+              "active",
+              "expired",
+              "limited"
+            ],
+            "title": "Panel Status",
+            "type": "string"
+          },
+          "payments": {
+            "default": "",
+            "enum": [
+              "",
+              "paid",
+              "unpaid"
+            ],
+            "title": "Payments",
+            "type": "string"
+          },
+          "platform": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Platform",
+            "type": "string"
+          },
+          "premium_traffic": {
+            "default": "all",
+            "enum": [
+              "all",
+              "none",
+              "unlimited",
+              "good",
+              "warn",
+              "critical"
+            ],
+            "title": "Premium Traffic",
+            "type": "string"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Q",
+            "type": "string"
+          },
+          "registered_from": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Registered From",
+            "type": "string"
+          },
+          "registered_to": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Registered To",
+            "type": "string"
+          },
+          "squad": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Squad",
+            "type": "string"
+          },
+          "tariff_filter": {
+            "default": "all",
+            "maxLength": 128,
+            "title": "Tariff Filter",
+            "type": "string"
+          },
+          "version": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "title": "AudienceFilters",
+        "type": "object"
+      },
+      "AudienceMember": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Avatar Url"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceDeviceFact"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Email"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "has_email": {
+            "title": "Has Email",
+            "type": "boolean"
+          },
+          "has_referrer": {
+            "title": "Has Referrer",
+            "type": "boolean"
+          },
+          "has_telegram": {
+            "title": "Has Telegram",
+            "type": "boolean"
+          },
+          "is_banned": {
+            "title": "Is Banned",
+            "type": "boolean"
+          },
+          "is_trial": {
+            "title": "Is Trial",
+            "type": "boolean"
+          },
+          "minishop_id": {
+            "title": "Minishop Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payments_count": {
+            "title": "Payments Count",
+            "type": "integer"
+          },
+          "premium_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premium State"
+          },
+          "registered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registered At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tariff_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Key"
+          },
+          "telegram_photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Telegram Photo Url"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Username"
+          }
+        },
+        "required": [
+          "user_id",
+          "minishop_id",
+          "name",
+          "status",
+          "is_banned",
+          "tariff_key",
+          "is_trial",
+          "registered_at",
+          "expires_at",
+          "payments_count",
+          "has_telegram",
+          "has_email",
+          "has_referrer",
+          "premium_state",
+          "devices"
+        ],
+        "title": "AudienceMember",
+        "type": "object"
+      },
+      "AudienceMembers": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceMember"
+            },
+            "title": "Users",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users",
+          "total"
+        ],
+        "title": "AudienceMembers",
+        "type": "object"
+      },
+      "AudienceMembersBody": {
+        "properties": {
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceFilters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "page": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "default": 25,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          }
+        },
+        "title": "AudienceMembersBody",
+        "type": "object"
+      },
+      "AudienceReference": {
+        "properties": {
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "AudienceReference",
+        "type": "object"
+      },
       "Author": {
         "additionalProperties": false,
         "properties": {
@@ -9128,6 +10044,391 @@
           "name"
         ],
         "title": "Author",
+        "type": "object"
+      },
+      "BannerAdminItem": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends At"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_custom_emoji_id": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{0,19}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Custom Emoji Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starts At"
+          },
+          "texts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BannerText"
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "ru",
+                "en"
+              ]
+            },
+            "title": "Texts",
+            "type": "object"
+          },
+          "tone": {
+            "enum": [
+              "info",
+              "warning",
+              "danger",
+              "success"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "tone",
+          "texts",
+          "id",
+          "revision"
+        ],
+        "title": "BannerAdminItem",
+        "type": "object"
+      },
+      "BannerAdminList": {
+        "properties": {
+          "banners": {
+            "items": {
+              "$ref": "#/components/schemas/BannerAdminItem"
+            },
+            "title": "Banners",
+            "type": "array"
+          },
+          "templates": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/BannerText"
+              },
+              "type": "object"
+            },
+            "title": "Templates",
+            "type": "object"
+          }
+        },
+        "required": [
+          "banners",
+          "templates"
+        ],
+        "title": "BannerAdminList",
+        "type": "object"
+      },
+      "BannerText": {
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 1200,
+            "title": "Body",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "BannerText",
+        "type": "object"
+      },
+      "BannerVisibleItem": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_custom_emoji_id": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{0,19}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Custom Emoji Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "texts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BannerText"
+            },
+            "title": "Texts",
+            "type": "object"
+          },
+          "tone": {
+            "enum": [
+              "info",
+              "warning",
+              "danger",
+              "success"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tone",
+          "texts"
+        ],
+        "title": "BannerVisibleItem",
+        "type": "object"
+      },
+      "BannerVisibleList": {
+        "properties": {
+          "banners": {
+            "items": {
+              "$ref": "#/components/schemas/BannerVisibleItem"
+            },
+            "title": "Banners",
+            "type": "array"
+          },
+          "next_change_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Change At"
+          }
+        },
+        "required": [
+          "banners",
+          "next_change_at"
+        ],
+        "title": "BannerVisibleList",
+        "type": "object"
+      },
+      "BannerWrite": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends At"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_custom_emoji_id": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{0,19}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Custom Emoji Id"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Id"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starts At"
+          },
+          "texts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BannerText"
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "ru",
+                "en"
+              ]
+            },
+            "title": "Texts",
+            "type": "object"
+          },
+          "tone": {
+            "enum": [
+              "info",
+              "warning",
+              "danger",
+              "success"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "tone",
+          "texts"
+        ],
+        "title": "BannerWrite",
         "type": "object"
       },
       "BirthdayActivationConfig": {
@@ -9190,6 +10491,85 @@
           }
         },
         "title": "ButtonAppearance",
+        "type": "object"
+      },
+      "CabinetServerStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "externalUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Externalurl"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/StatusGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/StatusIncident"
+            },
+            "title": "Incidents",
+            "type": "array"
+          },
+          "maintenance": {
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWindow"
+            },
+            "title": "Maintenance",
+            "type": "array"
+          },
+          "maintenance_appearance": {
+            "$ref": "#/components/schemas/MaintenanceAppearance"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/StatusSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OverallStatus"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "enabled",
+          "status",
+          "maintenance_appearance"
+        ],
+        "title": "CabinetServerStatus",
         "type": "object"
       },
       "Candidate": {
@@ -9539,6 +10919,19 @@
           "body"
         ],
         "title": "CreateTicketPayload",
+        "type": "object"
+      },
+      "DeviceCleanupBody": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "DeviceCleanupBody",
         "type": "object"
       },
       "EffectsRequest": {
@@ -10295,6 +11688,30 @@
       },
       "ExtensionPaymentMethodOut": {
         "properties": {
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Url"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -11140,6 +12557,17 @@
             "title": "Log Id",
             "type": "integer"
           },
+          "reward": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogRewardOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "target_user_id": {
             "anyOf": [
               {
@@ -11231,6 +12659,172 @@
           "is_admin_event"
         ],
         "title": "LogOut",
+        "type": "object"
+      },
+      "LogRewardOut": {
+        "description": "Terms of a granted reward, so the panel can describe a journal line in its own language.",
+        "properties": {
+          "amount_minor": {
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "grant_id": {
+            "title": "Grant Id",
+            "type": "integer"
+          },
+          "permanent": {
+            "title": "Permanent",
+            "type": "boolean"
+          },
+          "premium_bytes": {
+            "title": "Premium Bytes",
+            "type": "integer"
+          },
+          "regular_bytes": {
+            "title": "Regular Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant_id",
+          "source",
+          "days",
+          "regular_bytes",
+          "premium_bytes",
+          "permanent",
+          "amount_minor",
+          "currency"
+        ],
+        "title": "LogRewardOut",
+        "type": "object"
+      },
+      "MaintenanceAppearance": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon"
+          },
+          "icon_custom_emoji_id": {
+            "anyOf": [
+              {
+                "pattern": "^[1-9][0-9]{0,19}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Custom Emoji Id"
+          },
+          "tone": {
+            "default": "warning",
+            "enum": [
+              "info",
+              "warning",
+              "danger",
+              "success"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "title": "MaintenanceAppearance",
+        "type": "object"
+      },
+      "MaintenanceWindow": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Endsat"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Startsat"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "content"
+        ],
+        "title": "MaintenanceWindow",
         "type": "object"
       },
       "MenuButtonInfo": {
@@ -12176,6 +13770,17 @@
             "title": "Activated At",
             "type": "string"
           },
+          "assigned_promo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartnerPromoOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "avatar_url": {
             "anyOf": [
               {
@@ -12267,6 +13872,30 @@
           "created_at"
         ],
         "title": "PartnerProfileOut",
+        "type": "object"
+      },
+      "PartnerPromoOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "discount_percent": {
+            "title": "Discount Percent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "discount_percent",
+          "available"
+        ],
+        "title": "PartnerPromoOut",
         "type": "object"
       },
       "PartnerWithdrawalCreateIn": {
@@ -13953,6 +15582,18 @@
             "default": null,
             "title": "Effect Summary"
           },
+          "from_tariff_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "From Tariff Key"
+          },
           "granted_days": {
             "anyOf": [
               {
@@ -14138,6 +15779,18 @@
             "default": null,
             "title": "Telegram Id"
           },
+          "to_tariff_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "To Tariff Key"
+          },
           "traffic_multiplier": {
             "anyOf": [
               {
@@ -14303,6 +15956,24 @@
             "title": "Origin",
             "type": "string"
           },
+          "partner_enabled": {
+            "default": false,
+            "title": "Partner Enabled",
+            "type": "boolean"
+          },
+          "partner_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Partner Id"
+          },
           "premium_traffic_gb": {
             "default": 0,
             "maximum": 1000000.0,
@@ -14330,6 +16001,20 @@
             ],
             "default": null,
             "title": "Subscription Tariff Key"
+          },
+          "target_tariff_key": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Tariff Key"
           },
           "traffic_multiplier": {
             "anyOf": [
@@ -14459,6 +16144,18 @@
             ],
             "default": null,
             "title": "Subscription Tariff Key"
+          },
+          "target_tariff_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Tariff Key"
           },
           "traffic_multiplier": {
             "default": 1.0,
@@ -14656,6 +16353,23 @@
             "title": "Origin",
             "type": "string"
           },
+          "partner_enabled": {
+            "default": false,
+            "title": "Partner Enabled",
+            "type": "boolean"
+          },
+          "partner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Partner Id"
+          },
           "premium_traffic_gb": {
             "default": 0,
             "title": "Premium Traffic Gb",
@@ -14677,6 +16391,18 @@
             ],
             "default": null,
             "title": "Subscription Tariff Key"
+          },
+          "target_tariff_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Tariff Key"
           },
           "traffic_multiplier": {
             "anyOf": [
@@ -14968,6 +16694,31 @@
             "default": null,
             "title": "Origin"
           },
+          "partner_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Partner Enabled"
+          },
+          "partner_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Partner Id"
+          },
           "premium_traffic_gb": {
             "anyOf": [
               {
@@ -15009,6 +16760,20 @@
             ],
             "default": null,
             "title": "Subscription Tariff Key"
+          },
+          "target_tariff_key": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target Tariff Key"
           },
           "traffic_multiplier": {
             "anyOf": [
@@ -15104,6 +16869,18 @@
             ],
             "default": null,
             "title": "Icon"
+          },
+          "icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Url"
           },
           "id": {
             "title": "Id",
@@ -15437,6 +17214,48 @@
         "title": "PublicSubscriptionGuidesOut",
         "type": "object"
       },
+      "ReferralPreferenceBody": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "days",
+              "balance"
+            ],
+            "title": "Choice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ReferralPreferenceBody",
+        "type": "object"
+      },
+      "ReferralTrafficTerms": {
+        "properties": {
+          "permanent": {
+            "default": false,
+            "title": "Permanent",
+            "type": "boolean"
+          },
+          "premium_gb": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "Premium Gb",
+            "type": "number"
+          },
+          "regular_gb": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "Regular Gb",
+            "type": "number"
+          }
+        },
+        "title": "ReferralTrafficTerms",
+        "type": "object"
+      },
       "Release": {
         "properties": {
           "published_at": {
@@ -15550,6 +17369,28 @@
         "title": "RequiredChannelDiagnostics",
         "type": "object"
       },
+      "SavedAudienceItem": {
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/AudienceFilters"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "name",
+          "filters"
+        ],
+        "title": "SavedAudienceItem",
+        "type": "object"
+      },
       "ServerStatus": {
         "properties": {
           "enabled": {
@@ -15580,6 +17421,13 @@
               "$ref": "#/components/schemas/StatusIncident"
             },
             "title": "Incidents",
+            "type": "array"
+          },
+          "maintenance": {
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWindow"
+            },
+            "title": "Maintenance",
             "type": "array"
           },
           "sources": {
@@ -16329,6 +18177,681 @@
         "title": "SupportTypingIn",
         "type": "object"
       },
+      "SurveyAppearance": {
+        "properties": {
+          "color": {
+            "default": "",
+            "pattern": "^(?:#[a-fA-F0-9]{6})?$",
+            "title": "Color",
+            "type": "string"
+          },
+          "customEmojiId": {
+            "default": "",
+            "pattern": "^(?:[0-9]{1,20})?$",
+            "title": "Customemojiid",
+            "type": "string"
+          },
+          "icon": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Icon",
+            "type": "string"
+          },
+          "tone": {
+            "default": "info",
+            "enum": [
+              "info",
+              "success",
+              "warning",
+              "danger"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "title": "SurveyAppearance",
+        "type": "object"
+      },
+      "SurveyBody": {
+        "properties": {
+          "amount_minor": {
+            "default": 0,
+            "maximum": 1000000000000000,
+            "minimum": 0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/SurveyAppearance"
+          },
+          "currency": {
+            "default": "",
+            "pattern": "^(?:[A-Z]{3})?$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "default": 0,
+            "maximum": 36500,
+            "minimum": 0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "none",
+            "enum": [
+              "none",
+              "instant",
+              "promo"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "premium_gb": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "title": "Premium Gb",
+            "type": "number"
+          },
+          "question": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyQuestion"
+            },
+            "maxItems": 20,
+            "title": "Questions",
+            "type": "array"
+          },
+          "regular_gb": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "title": "Regular Gb",
+            "type": "number"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_key",
+          "question",
+          "options"
+        ],
+        "title": "SurveyBody",
+        "type": "object"
+      },
+      "SurveyCatalog": {
+        "properties": {
+          "balance_enabled": {
+            "title": "Balance Enabled",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "currency_scale": {
+            "title": "Currency Scale",
+            "type": "integer"
+          },
+          "surveys": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyResult"
+            },
+            "title": "Surveys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "surveys",
+          "balance_enabled",
+          "currency",
+          "currency_scale"
+        ],
+        "title": "SurveyCatalog",
+        "type": "object"
+      },
+      "SurveyEditBody": {
+        "properties": {
+          "amount_minor": {
+            "default": 0,
+            "maximum": 1000000000000000,
+            "minimum": 0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/SurveyAppearance"
+          },
+          "currency": {
+            "default": "",
+            "pattern": "^(?:[A-Z]{3})?$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "default": 0,
+            "maximum": 36500,
+            "minimum": 0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "none",
+            "enum": [
+              "none",
+              "instant",
+              "promo"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "premium_gb": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "title": "Premium Gb",
+            "type": "number"
+          },
+          "question": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyQuestion"
+            },
+            "maxItems": 20,
+            "title": "Questions",
+            "type": "array"
+          },
+          "regular_gb": {
+            "default": 0,
+            "maximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.001,
+            "title": "Regular Gb",
+            "type": "number"
+          },
+          "request_key": {
+            "format": "uuid",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "survey_id": {
+            "minimum": 1,
+            "title": "Survey Id",
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request_key",
+          "question",
+          "options",
+          "survey_id",
+          "revision"
+        ],
+        "title": "SurveyEditBody",
+        "type": "object"
+      },
+      "SurveyIdBody": {
+        "properties": {
+          "survey_id": {
+            "minimum": 1,
+            "title": "Survey Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survey_id"
+        ],
+        "title": "SurveyIdBody",
+        "type": "object"
+      },
+      "SurveyItem": {
+        "properties": {
+          "amount_minor": {
+            "default": 0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/SurveyAppearance"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Choice"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "currency": {
+            "default": "",
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "premium_gb": {
+            "title": "Premium Gb",
+            "type": "number"
+          },
+          "progress": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promo Code"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "regular_gb": {
+            "title": "Regular Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "options",
+          "questions",
+          "appearance",
+          "mode",
+          "days",
+          "regular_gb",
+          "premium_gb",
+          "closed"
+        ],
+        "title": "SurveyItem",
+        "type": "object"
+      },
+      "SurveyOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "multiple_questions": {
+            "title": "Multiple Questions",
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "options",
+          "multiple_questions"
+        ],
+        "title": "SurveyOption",
+        "type": "object"
+      },
+      "SurveyQuestion": {
+        "properties": {
+          "options": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "options"
+        ],
+        "title": "SurveyQuestion",
+        "type": "object"
+      },
+      "SurveyReceipt": {
+        "properties": {
+          "amount_minor": {
+            "default": 0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "choice": {
+            "title": "Choice",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "currency": {
+            "default": "",
+            "title": "Currency",
+            "type": "string"
+          },
+          "progress": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promo Code"
+          }
+        },
+        "required": [
+          "completed",
+          "progress",
+          "choice",
+          "promo_code"
+        ],
+        "title": "SurveyReceipt",
+        "type": "object"
+      },
+      "SurveyResult": {
+        "properties": {
+          "amount_minor": {
+            "default": 0,
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "answers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/SurveyAppearance"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Choice"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "currency": {
+            "default": "",
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "premium_gb": {
+            "title": "Premium Gb",
+            "type": "number"
+          },
+          "progress": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promo Code"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SurveyQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "regular_gb": {
+            "title": "Regular Gb",
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "options",
+          "questions",
+          "appearance",
+          "mode",
+          "days",
+          "regular_gb",
+          "premium_gb",
+          "closed",
+          "editable",
+          "revision",
+          "sent",
+          "answers",
+          "targets"
+        ],
+        "title": "SurveyResult",
+        "type": "object"
+      },
+      "SurveyVoteBody": {
+        "properties": {
+          "choice": {
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Choice",
+            "type": "integer"
+          },
+          "step": {
+            "default": 0,
+            "exclusiveMaximum": 20,
+            "minimum": 0,
+            "title": "Step",
+            "type": "integer"
+          },
+          "survey_id": {
+            "minimum": 1,
+            "title": "Survey Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survey_id",
+          "choice"
+        ],
+        "title": "SurveyVoteBody",
+        "type": "object"
+      },
       "Tariff": {
         "properties": {
           "access_code": {
@@ -16429,6 +18952,18 @@
             },
             "title": "Enabled Periods",
             "type": "array"
+          },
+          "external_squad_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "External Squad Uuid"
           },
           "flexible_traffic_limit": {
             "anyOf": [
@@ -16616,6 +19151,38 @@
               "type": "integer"
             },
             "title": "Referral Bonus Days Referee",
+            "type": "object"
+          },
+          "referral_inviter_balance_minor": {
+            "additionalProperties": {
+              "maximum": 1000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": "Referral Inviter Balance Minor",
+            "type": "object"
+          },
+          "referral_referee_balance_minor": {
+            "additionalProperties": {
+              "maximum": 1000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": "Referral Referee Balance Minor",
+            "type": "object"
+          },
+          "referral_traffic_inviter": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReferralTrafficTerms"
+            },
+            "title": "Referral Traffic Inviter",
+            "type": "object"
+          },
+          "referral_traffic_referee": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReferralTrafficTerms"
+            },
+            "title": "Referral Traffic Referee",
             "type": "object"
           },
           "squad_uuids": {
@@ -17462,6 +20029,30 @@
             ],
             "default": null,
             "title": "Home Logo Scale Mobile"
+          },
+          "home_logo_width_desktop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Home Logo Width Desktop"
+          },
+          "home_logo_width_mobile": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Home Logo Width Mobile"
           },
           "home_premium_traffic_visibility": {
             "anyOf": [
@@ -19195,6 +21786,19 @@
             "minLength": 1,
             "title": "Code",
             "type": "string"
+          },
+          "confirmed_target": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Target"
           }
         },
         "required": [
@@ -19205,6 +21809,11 @@
       },
       "WebAppPromoQuotePayload": {
         "properties": {
+          "auto_suggest": {
+            "default": false,
+            "title": "Auto Suggest",
+            "type": "boolean"
+          },
           "balance_auto_renew": {
             "default": false,
             "title": "Balance Auto Renew",
@@ -23696,6 +26305,224 @@
         ]
       }
     },
+    "/api/admin/appearance/payment-icon": {
+      "post": {
+        "operationId": "post_admin_payment_icon_upload_route",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "icon_url": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "icon_url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Payment Icon Upload",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/audiences": {
+      "get": {
+        "operationId": "get_admin_audiences_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AudienceCatalog"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Audiences",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_audience_save_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudienceEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AudienceReference"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Audience Save",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/audiences/members": {
+      "post": {
+        "operationId": "post_admin_audience_members_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudienceMembersBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AudienceMembers"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Audience Members",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/backup-archives/{archive_name}": {
       "get": {
         "operationId": "get_admin_backup_detail_route",
@@ -24149,6 +26976,62 @@
           }
         ],
         "summary": "Admin Broadcast Audience Counts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/broadcast/client-audiences": {
+      "post": {
+        "operationId": "post_admin_client_audience_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminClientAudienceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminClientAudienceOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Client Audience",
         "tags": [
           "admin"
         ]
@@ -25772,6 +28655,106 @@
         ]
       }
     },
+    "/api/admin/home/banners": {
+      "get": {
+        "operationId": "get_admin_home_banners_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BannerAdminList"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Home Banners",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_home_banner_save_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BannerAdminItem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Home Banner Save",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/information-pages": {
       "get": {
         "operationId": "get_admin_information_page_get_route",
@@ -26046,6 +29029,52 @@
           }
         ],
         "summary": "Admin Message Targets",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/panel/external-squads": {
+      "get": {
+        "operationId": "get_admin_panel_external_squads_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "squads": {
+                      "items": {
+                        "$ref": "#/components/schemas/AdminPanelInternalSquadOut"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "squads"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Panel External Squads",
         "tags": [
           "admin"
         ]
@@ -30001,6 +33030,264 @@
         ]
       }
     },
+    "/api/admin/surveys": {
+      "get": {
+        "operationId": "get_admin_surveys_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SurveyCatalog"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Surveys",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_survey_publish_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SurveyIdBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Survey Publish",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/surveys/close": {
+      "post": {
+        "operationId": "post_admin_survey_close_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyIdBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SurveyIdBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Survey Close",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/surveys/edit": {
+      "post": {
+        "operationId": "post_admin_survey_edit_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyEditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SurveyIdBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Survey Edit",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/surveys/options": {
+      "get": {
+        "operationId": "get_admin_survey_options_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "surveys": {
+                      "items": {
+                        "$ref": "#/components/schemas/SurveyOption"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "surveys"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Survey Options",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/sync": {
       "post": {
         "operationId": "post_admin_sync_route",
@@ -32554,6 +35841,17 @@
                             }
                           ]
                         },
+                        "reward_choice": {
+                          "enum": [
+                            "days",
+                            "balance",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "webapp_link": {
                           "type": [
                             "string",
@@ -33501,6 +36799,72 @@
         ]
       }
     },
+    "/api/admin/users/{user_id}/hwid-devices/edit": {
+      "put": {
+        "operationId": "put_admin_user_device_edit_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminDeviceEditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminDeviceOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin User Device Edit",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/users/{user_id}/hwid-devices/reset": {
       "post": {
         "operationId": "post_admin_user_hwid_devices_reset_route",
@@ -34030,6 +37394,73 @@
           }
         ],
         "summary": "Admin User Premium Override",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/users/{user_id}/referral-preference": {
+      "patch": {
+        "operationId": "patch_admin_user_referral_preference_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferralPreferenceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "choice": {
+                      "enum": [
+                        "days",
+                        "balance"
+                      ],
+                      "type": "string"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "choice"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin User Referral Preference",
         "tags": [
           "admin"
         ]
@@ -36412,6 +39843,108 @@
         ]
       }
     },
+    "/api/devices/cleanup": {
+      "get": {
+        "operationId": "get_device_cleanup_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "enabled",
+                    "available"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Device Cleanup",
+        "tags": [
+          "devices"
+        ]
+      },
+      "put": {
+        "operationId": "put_set_device_cleanup_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCleanupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "enabled",
+                    "available"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Set Device Cleanup",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
     "/api/devices/disconnect": {
       "post": {
         "operationId": "post_disconnect_device_route",
@@ -37991,6 +41524,93 @@
         ]
       }
     },
+    "/api/home/banner-emoji/{emoji_id}": {
+      "get": {
+        "operationId": "get_banner_emoji_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emoji_id",
+            "required": true,
+            "schema": {
+              "pattern": "[^{}/]+",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Banner Emoji",
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/api/home/banners": {
+      "get": {
+        "operationId": "get_home_banners_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BannerVisibleList"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Home Banners",
+        "tags": [
+          "home"
+        ]
+      }
+    },
     "/api/i18n": {
       "get": {
         "operationId": "get_i18n_route",
@@ -38187,6 +41807,9 @@
                             "type": "string"
                           },
                           "icon": {
+                            "type": "string"
+                          },
+                          "icon_url": {
                             "type": "string"
                           },
                           "id": {
@@ -38688,10 +42311,49 @@
                             "properties": {
                               "details": {
                                 "items": {
-                                  "additionalProperties": true,
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "duration_days": {
+                                      "type": "integer"
+                                    },
+                                    "friend_days": {
+                                      "type": "integer"
+                                    },
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "inviter_balance_minor": {
+                                      "type": "integer"
+                                    },
+                                    "inviter_days": {
+                                      "type": "integer"
+                                    },
+                                    "months": {
+                                      "type": "integer"
+                                    },
+                                    "referee_balance_minor": {
+                                      "type": "integer"
+                                    },
+                                    "tariff_key": {
+                                      "type": "string"
+                                    },
+                                    "tariff_name": {
+                                      "type": "string"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "traffic": {
+                                      "additionalProperties": true,
+                                      "type": "object"
+                                    }
+                                  },
                                   "type": "object"
                                 },
                                 "type": "array"
+                              },
+                              "duration_days": {
+                                "type": "integer"
                               },
                               "friend_days": {
                                 "type": "integer"
@@ -38705,6 +42367,9 @@
                               "id": {
                                 "type": "string"
                               },
+                              "inviter_balance_minor": {
+                                "type": "integer"
+                              },
                               "inviter_days": {
                                 "type": "integer"
                               },
@@ -38717,14 +42382,33 @@
                               "months": {
                                 "type": "integer"
                               },
+                              "referee_balance_minor": {
+                                "type": "integer"
+                              },
                               "tariff_key": {
                                 "type": "string"
+                              },
+                              "tariff_keys": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
                               },
                               "tariff_name": {
                                 "type": "string"
                               },
+                              "tariff_names": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
                               "title": {
                                 "type": "string"
+                              },
+                              "traffic": {
+                                "additionalProperties": true,
+                                "type": "object"
                               },
                               "type": {
                                 "type": "string"
@@ -38767,6 +42451,48 @@
                             "null"
                           ]
                         },
+                        "received_reward_totals": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "balance": {
+                              "additionalProperties": {
+                                "type": "integer"
+                              },
+                              "type": "object"
+                            },
+                            "days": {
+                              "type": "integer"
+                            },
+                            "premium_bytes": {
+                              "type": "integer"
+                            },
+                            "regular_bytes": {
+                              "type": "integer"
+                            }
+                          },
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "referee_reward_currency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reward_choice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reward_currency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "webapp_link": {
                           "type": [
                             "string",
@@ -38787,6 +42513,9 @@
                         },
                         "welcome_bonus_without_telegram_enabled": {
                           "type": "boolean"
+                        },
+                        "welcome_premium_gb": {
+                          "type": "number"
                         }
                       },
                       "type": "object"
@@ -39419,6 +43148,15 @@
                             "null"
                           ]
                         },
+                        "grace_banner_appearance": {
+                          "type": "string"
+                        },
+                        "grace_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "http_url": {
                           "type": [
                             "string",
@@ -39674,6 +43412,9 @@
                     "user": {
                       "additionalProperties": false,
                       "properties": {
+                        "checkout_email_required": {
+                          "type": "boolean"
+                        },
                         "email": {
                           "type": [
                             "string",
@@ -40828,6 +44569,12 @@
                     "code": {
                       "type": "string"
                     },
+                    "devices_limit": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "discount_percent": {
                       "type": [
                         "number",
@@ -40854,6 +44601,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "message": {
+                      "type": "string"
                     },
                     "min_subscription_days": {
                       "type": [
@@ -40885,6 +44635,24 @@
                     },
                     "requires_checkout": {
                       "type": "boolean"
+                    },
+                    "requires_confirmation": {
+                      "type": "boolean"
+                    },
+                    "source_tariff_name": {
+                      "type": "string"
+                    },
+                    "target_tariff_key": {
+                      "type": "string"
+                    },
+                    "target_tariff_name": {
+                      "type": "string"
+                    },
+                    "traffic_limit_gb": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "traffic_multiplier": {
                       "type": [
@@ -41034,6 +44802,59 @@
         ]
       }
     },
+    "/api/referral/preference": {
+      "post": {
+        "operationId": "post_referral_preference_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferralPreferenceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "choice": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "choice"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Referral Preference",
+        "tags": [
+          "referral"
+        ]
+      }
+    },
     "/api/referral/welcome-bonus/claim": {
       "post": {
         "operationId": "post_referral_welcome_bonus_claim_route",
@@ -41114,7 +44935,7 @@
                       "type": "object"
                     },
                     {
-                      "$ref": "#/components/schemas/ServerStatus"
+                      "$ref": "#/components/schemas/CabinetServerStatus"
                     }
                   ]
                 }
@@ -42269,6 +46090,108 @@
         "summary": "Support Unread",
         "tags": [
           "support"
+        ]
+      }
+    },
+    "/api/surveys": {
+      "get": {
+        "operationId": "get_user_surveys_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "surveys": {
+                      "items": {
+                        "$ref": "#/components/schemas/SurveyItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "surveys"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "User Surveys",
+        "tags": [
+          "surveys"
+        ]
+      }
+    },
+    "/api/surveys/vote": {
+      "post": {
+        "operationId": "post_user_survey_vote_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyVoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SurveyReceipt"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "User Survey Vote",
+        "tags": [
+          "surveys"
         ]
       }
     },

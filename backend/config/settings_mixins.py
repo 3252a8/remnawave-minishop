@@ -162,6 +162,8 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
     @property
     def referral_settings(self) -> ReferralSettings:
         return ReferralSettings(
+            welcome_premium_gb=self.REFERRAL_WELCOME_PREMIUM_GB,
+            inviter_balance_enabled=self.REFERRAL_INVITER_BALANCE_ENABLED,
             enabled=self.REFERRAL_PROGRAM_ENABLED,
             bonus_days_inviter_1_month=self.REFERRAL_BONUS_DAYS_INVITER_1_MONTH,
             bonus_days_inviter_3_months=self.REFERRAL_BONUS_DAYS_INVITER_3_MONTHS,

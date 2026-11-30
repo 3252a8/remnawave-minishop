@@ -9,7 +9,7 @@
 
 Модель данных события: `AccountEmailLinkedPayload`
 
-Источники события: `backend/bot/app/web/webapp/account.py`
+Источники события: `backend/bot/app/web/webapp/account.py`, `backend/bot/handlers/user/checkout_email.py`
 
 Реакции Core: `CoreEventReactions.on_account_email_linked`
 
@@ -447,6 +447,26 @@
 | `one_bonus_per_referee` | `bool | None` | `None` |
 | `gift_id` | `int | None` | `None` |
 | `reason` | `'payment' | 'welcome' | 'gift_activation'` | обязательно |
+
+## `reward.granted`
+
+Модель данных события: `RewardGrantedPayload`
+
+Источники события: `backend/bot/services/reward_service.py`
+
+Реакции Core: `CoreEventReactions.on_reward_granted`
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `grant_id` | `int` | обязательно |
+| `user_id` | `int` | обязательно |
+| `source` | `str` | обязательно |
+| `days` | `int` | обязательно |
+| `regular_bytes` | `int` | обязательно |
+| `premium_bytes` | `int` | обязательно |
+| `permanent` | `bool` | обязательно |
+| `amount_minor` | `int` | обязательно |
+| `currency` | `str` | обязательно |
 
 ## `subscription.auto_renew_failed`
 

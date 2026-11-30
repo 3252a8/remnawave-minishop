@@ -1,6 +1,8 @@
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Annotated, Any, NamedTuple
 from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field, field_validator
 
 
 def _canonical_positive_decimal(value: Any, *, integer: bool, label: str) -> str:
@@ -66,3 +68,25 @@ def validate_tribute_link(value: str) -> str:
     if port not in {None, 443}:
         raise ValueError("Tribute link must use the default HTTPS port")
     return link
+
+
+class TributeProductConfig(BaseModel):
+    product_id: Annotated[int, Field(strict=True, gt=0)]
+    link: str
+
+    @field_validator("link")
+    @classmethod
+    def validate_link(cls, value: str) -> str:
+        return validate_tribute_link(value)
+
+
+class TributePeriodSubscription(NamedTuple):
+    """One local period resolved to the Tribute subscription that sells it."""
+
+    months: int
+    link: str
+    subscription_id: int
+    period_id: int
+
+
+PositiveStrictInt = Annotated[int, Field(strict=True, gt=0)]

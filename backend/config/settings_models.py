@@ -136,6 +136,8 @@ class SupportSettings(BaseModel):
 
 
 class ReferralSettings(BaseModel):
+    welcome_premium_gb: float = 0
+    inviter_balance_enabled: bool = False
     enabled: bool = True
     bonus_days_inviter_1_month: int | None
     bonus_days_inviter_3_months: int | None
