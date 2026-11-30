@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bot.app.web.admin_settings_channel_fields import CHANNEL_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_email_fields import EMAIL_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_login_fields import LOGIN_METHOD_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_types import TRAFFIC_STRATEGY_CHOICES, SettingField
@@ -146,33 +147,7 @@ SETTINGS_MANIFEST: list[SettingField] = [
         i18n_label_key="admin_tg_emoji_library_title",
         i18n_description_key="admin_tg_emoji_library_description",
     ),
-    SettingField(
-        "REQUIRED_CHANNEL_ID",
-        "int",
-        "general",
-        "Required Channel ID",
-        ("Controls the 'Required Channel ID' setting in admin overrides."),
-    ),
-    SettingField(
-        "REQUIRED_CHANNEL_LINK",
-        "string",
-        "general",
-        "Required Channel Link",
-        ("Controls the 'Required Channel Link' setting in admin overrides."),
-    ),
-    # ─── Login methods ─────────────────────────────────────────────
-    SettingField(
-        "REQUIRED_CHANNEL_VERIFICATION_TTL_SECONDS",
-        "int",
-        "general",
-        "Channel membership verification lifetime",
-        "Seconds to trust channel membership before checking again.",
-        optional=False,
-        min=5,
-        max=86400,
-        i18n_label_key="admin_channel_verification_ttl",
-        i18n_description_key="admin_channel_verification_ttl_hint",
-    ),
+    *CHANNEL_SETTINGS_FIELDS,
     *LOGIN_METHOD_SETTINGS_FIELDS,
     # ─── Email auth & SMTP ─────────────────────────────────────────
     *EMAIL_SETTINGS_FIELDS,

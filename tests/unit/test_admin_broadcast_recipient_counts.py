@@ -43,6 +43,7 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
                     AdminBroadcast.__table__,
                     AdminBroadcastDelivery.__table__,
                     BroadcastAudienceExclusion.__table__,
+                    ClientAudience.__table__,
                 ],
             )
         self.factory = async_sessionmaker(self.engine, expire_on_commit=False)
@@ -112,6 +113,37 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
                 observed, {"all": 6, "active": 1, "inactive": 5, "expired": 3, "never": 1}
             )
 
+    async def test_client_version_and_platform_must_match_the_same_registered_device(self) -> None:
+        from bot.services.client_version_audiences import device_client, version_key
+        from db.client_audience import ClientAudience
+
+        target = "client:happ:lt:2.10:os:android"
+        self.assertLess(version_key("v2.10-beta"), version_key("2.10.0"))
+        self.assertEqual(version_key("2.10.0"), version_key("2.10"))
+        self.assertEqual(device_client("RabbitHole/185")[1], version_key("185"))
+        panel = SimpleNamespace(get_user_devices=AsyncMock())
+        panel.get_user_devices.side_effect = lambda ref, **_: {
+            "11": [
+                {"hwid": "one", "platform": "Android", "userAgent": "Happ/2.9"},
+                {"hwid": "two", "platform": "Android", "userAgent": "Happ/3"},
+            ],
+            "22": [
+                {"hwid": "one", "platform": "iOS", "userAgent": "Happ/2.9"},
+                {"hwid": "two", "platform": "Android", "userAgent": "Happ/2.10"},
+                {"hwid": "three", "platform": "Android", "userAgent": "Happ"},
+            ],
+        }[ref]
+        async with self.factory.begin() as session:
+            for uid in (1, 2):
+                user = await session.get(User, uid)
+                assert user
+                user.panel_user_uuid = str(uid * 11)
+            session.add(ClientAudience(target=target))
+        service = AudienceSegmentationService(cast(Any, self.factory), panel_service=panel)
+        self.assertEqual(await service.resolve_targets([target]), [1])
+        self.assertEqual((await service.platform_groups())[target].user_ids, {1})
+        self.assertEqual(panel.get_user_devices.await_count, 2)
+
     async def test_registered_platforms_count_and_send_unique_eligible_users(self) -> None:
         panel = SimpleNamespace(get_user_devices=AsyncMock(), get_user_by_uuid_lookup=AsyncMock())
         panel.get_user_devices.side_effect = lambda ref, **_: {
@@ -139,6 +171,39 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
         panel.get_user_by_uuid_lookup.return_value = {"not_found": False}
         with self.assertRaises(AudienceUnavailableError):
             await service.resolve_targets(["all", "platform:ios"])
+
+    async def test_inventory_after_panel_upgrade_uses_only_confirmed_references(self) -> None:
+        from bot.services.device_platform_audiences import (
+            DeviceInventoryUnavailable,
+            visit_device_inventory,
+        )
+
+        owners = {f"former-{i}": {i} for i in range(32)}
+        legacy = "2b9fb219-f647-40f2-9cf1-0eb2e61305f0"
+        owners.update({"3": {910000002}, legacy: {90}})
+        panel = SimpleNamespace(
+            get_all_panel_users=AsyncMock(return_value=[{"id": 3}, {"uuid": legacy}]),
+            get_user_devices=AsyncMock(side_effect=lambda ref, **_: [{"hwid": "device-" + ref}]),
+            get_user_by_uuid_lookup=AsyncMock(),
+        )
+        devices = []
+        await visit_device_inventory(
+            panel, owners, lambda device, ids: devices.append((device["hwid"], ids))
+        )
+        self.assertEqual(devices, [("device-3", {910000002}), ("device-" + legacy, {90})])
+        panel.get_all_panel_users.assert_awaited_once_with(use_cache=False)
+        panel.get_user_by_uuid_lookup.assert_not_awaited()
+        panel.get_all_panel_users.return_value = None
+        with self.assertRaises(DeviceInventoryUnavailable):
+            await visit_device_inventory(panel, owners, lambda *_: None)
+
+        panel.get_user_devices.side_effect = None
+        panel.get_user_devices.return_value = None
+        panel.get_user_by_uuid_lookup.return_value = {"reference_incompatible": True}
+        await visit_device_inventory(panel, {"former": {42}}, lambda *_: self.fail())
+        panel.get_user_by_uuid_lookup.return_value = {"not_found": False}
+        with self.assertRaises(DeviceInventoryUnavailable):
+            await visit_device_inventory(panel, {"current": {90}}, lambda *_: None)
 
     async def test_platform_inventory_pages_collect_only_local_owners(self) -> None:
         async with self.factory.begin() as session:

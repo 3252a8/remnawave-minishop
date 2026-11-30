@@ -34,6 +34,7 @@ from .broadcast_shortcodes import (
     admin_broadcast_preview_route,
     admin_broadcast_shortcodes_route,
 )
+from .client_audiences import admin_client_audience_route
 from .core_updates import (
     admin_core_apply_route,
     admin_core_check_route,
@@ -62,6 +63,11 @@ from .information_pages import (
 )
 from .logs import (
     admin_logs_route,
+)
+from .marketing_audiences import (
+    admin_audience_members_route,
+    admin_audience_save_route,
+    admin_audiences_route,
 )
 from .message_targets import admin_message_targets_route
 from .panel import (
@@ -478,6 +484,10 @@ def setup_admin_routes(app: web.Application) -> None:
     )
 
     router.add_get("/api/admin/broadcast/audience-counts", admin_broadcast_audience_counts_route)
+    router.add_get("/api/admin/audiences", admin_audiences_route)
+    router.add_post("/api/admin/audiences", admin_audience_save_route)
+    router.add_post("/api/admin/audiences/members", admin_audience_members_route)
+    router.add_post("/api/admin/broadcast/client-audiences", admin_client_audience_route)
     router.add_get("/api/admin/broadcast/shortcodes", admin_broadcast_shortcodes_route)
     router.add_get("/api/admin/message/targets", admin_message_targets_route)
     router.add_post("/api/admin/broadcast/preview", admin_broadcast_preview_route)

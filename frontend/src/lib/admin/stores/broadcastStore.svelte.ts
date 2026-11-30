@@ -127,6 +127,7 @@ export type BroadcastStore = BroadcastState & {
   runBroadcast: () => Promise<void>;
   updateField: (fields: Partial<BroadcastState>) => void;
   loadCounts: (options?: CountsOptions) => Promise<void>;
+  saveClientAudience: (target: string, remove?: boolean) => Promise<boolean>;
   addButton: () => void;
   removeButton: (index: number) => void;
   updateButton: (index: number, fields: Partial<BroadcastButtonDraft>) => void;
@@ -311,6 +312,19 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     runBroadcast,
     updateField,
     loadCounts,
+    async saveClientAudience(target: string, remove = false) {
+      try {
+        const response = await api("/admin/broadcast/client-audiences", {
+          method: "POST",
+          body: JSON.stringify({ target, action: remove ? "remove" : "save" }),
+        });
+        if (!response.ok) return false;
+        await loadCounts({ force: true });
+        return true;
+      } catch {
+        return false;
+      }
+    },
     addButton,
     removeButton,
     updateButton,
@@ -510,6 +524,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
     try {
       const body = {
+        survey_id: null,
         target: `user:${Math.trunc(input.userId)}`,
         text: input.text.trim(),
         channels: input.channels,
@@ -720,8 +735,22 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
   }
 
+  let previewRevision = 0;
   function updateField(fields: Partial<BroadcastState>): void {
-    updateState((s) => ({ ...s, ...fields }));
+    const contentChanged = [
+      "broadcastText",
+      "broadcastTexts",
+      "broadcastLanguage",
+      "broadcastSurveyId",
+      "broadcastEmailSubject",
+      "broadcastEmailSubjects",
+    ].some((key) => key in fields);
+    if (contentChanged) previewRevision++;
+    updateState((s) => ({
+      ...s,
+      ...(contentChanged ? { broadcastPreviewResult: null } : {}),
+      ...fields,
+    }));
   }
 
   async function loadShortcodes(): Promise<void> {
@@ -767,6 +796,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     userId: number | null = null
   ): Promise<void> {
     if (state.broadcastPreviewBusy) return;
+    const revision = previewRevision;
     const written = localizedForPayload(state.broadcastTexts);
     const text =
       state.broadcastText.trim() ||
@@ -795,6 +825,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       });
       if (res?.ok) {
         const payload = unwrap(res);
+        if (revision !== previewRevision) return;
         updateState((s) => ({
           ...s,
           broadcastPreviewResult: {

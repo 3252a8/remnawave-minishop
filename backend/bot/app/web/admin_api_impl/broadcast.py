@@ -803,6 +803,7 @@ async def admin_broadcast_audience_counts_route(request: web.Request) -> web.Res
                     "Device platform audiences unavailable while loading broadcast counts"
                 )
         audiences = service.audiences(platforms)
+        audiences.extend(await service.saved_audiences())
         counts = await service.counts(platforms, local_only=local_only)
     else:
         async_session_factory: sessionmaker = get_session_factory(request)

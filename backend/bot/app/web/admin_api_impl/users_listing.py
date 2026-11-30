@@ -18,6 +18,7 @@ from bot.infra.redis import cache_delete_pattern, redis_key
 from bot.plugins.extensions import ExtensionError
 from bot.services.device_platform_audiences import DeviceInventoryUnavailable
 from bot.services.partner_common import currency_scale
+from bot.utils.traffic_reset import aware_utc
 from bot.utils.ttl_cache import AsyncTTLCache
 from config.settings import Settings
 from db.dal import partner_dal, user_balance_dal, user_subscription_plans
@@ -461,6 +462,7 @@ async def _bulk_user_statuses(
     for uid, panel_status, is_active, end_date in rows:
         if uid in out:
             continue
+        end_date = aware_utc(end_date)
         if is_active and (end_date is None or end_date > now):
             status = (panel_status or "active").lower()
         elif end_date and end_date <= now:
