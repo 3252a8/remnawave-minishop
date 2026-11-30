@@ -52,6 +52,16 @@ def _provider_payment_id(payment: Any) -> str:
     ).strip()
 
 
+def _requires_provider_cancel_confirmation(payment: Any) -> bool:
+    """True when canceling locally would release a promo or balance reservation."""
+
+    return (
+        getattr(payment, "promo_code_id", None) is not None
+        or int(getattr(payment, "partner_balance_amount_minor", 0) or 0) > 0
+        or int(getattr(payment, "user_balance_amount_minor", 0) or 0) > 0
+    )
+
+
 async def _cancel_provider_checkout(request: web.Request, payment: Any) -> bool | None:
     """Return ``None`` when the provider has no confirmed checkout cancellation."""
 
@@ -62,16 +72,22 @@ async def _cancel_provider_checkout(request: web.Request, payment: Any) -> bool 
         return None
 
     service = get_payment_service(request, spec.service_key)
-    if service is None or not getattr(service, "configured", False):
-        return False
+    if service is None:
+        return None
 
     cancel = getattr(service, "cancel_pending_checkout", None)
-    if not callable(cancel) and provider == "yookassa":
+    if (
+        not callable(cancel)
+        and provider == "yookassa"
+        and str(getattr(payment, "status", "") or "").strip().lower() == "waiting_for_capture"
+    ):
         cancel = getattr(service, "cancel_payment", None)
     if not callable(cancel):
         cancel = getattr(service, "cancel_pending_bill", None)
     if not callable(cancel):
         return None
+    if not getattr(service, "configured", False):
+        return False
 
     try:
         result = await cancel(provider_payment_id)
@@ -132,30 +148,29 @@ async def cancel_payment_route(request: web.Request) -> web.Response:
             if terminal_response is not None:
                 await session.rollback()
                 return terminal_response
-            if getattr(payment, "promo_code_id", None) is None:
-                await session.rollback()
-                return _json_error(
-                    409,
-                    "payment_has_no_promo",
-                    "Payment does not reserve a promo code",
-                )
 
             payment_snapshot = detached_payment_snapshot(payment)
+            requires_provider_cancel = _requires_provider_cancel_confirmation(payment_snapshot)
             await session.rollback()
             provider_canceled = await _cancel_provider_checkout(request, payment_snapshot)
-            if provider_canceled is None:
+            if provider_canceled is None and requires_provider_cancel:
                 return _json_error(
                     409,
                     "payment_cancel_unavailable",
                     "This payment provider cannot cancel the checkout immediately",
                 )
-            if not provider_canceled:
+            if provider_canceled is False:
                 return _json_error(
                     502,
                     "payment_cancel_provider_failed",
                     "The payment provider did not confirm the cancellation",
                 )
 
+            cancellation_reason = (
+                "customer_requested_promo_reuse"
+                if getattr(payment_snapshot, "promo_code_id", None) is not None
+                else "customer_requested_cancel"
+            )
             updated, _transitioned = await payment_dal.transition_provider_payment_to_terminal(
                 session,
                 payment_id,
@@ -163,7 +178,7 @@ async def cancel_payment_route(request: web.Request) -> web.Response:
                 "canceled",
                 failure_kind="customer_canceled_checkout",
                 provider_cancellation_party="customer",
-                provider_cancellation_reason="customer_requested_promo_reuse",
+                provider_cancellation_reason=cancellation_reason,
                 suppress_failure_notification=True,
             )
             if updated is None:

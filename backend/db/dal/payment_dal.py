@@ -872,7 +872,7 @@ async def update_provider_payment_and_status(
 async def transition_provider_payment_to_terminal(
     session: AsyncSession,
     payment_db_id: int,
-    provider_payment_id: str,
+    provider_payment_id: str | None,
     new_status: str,
     *,
     failure_kind: str | None = None,
@@ -914,7 +914,8 @@ async def transition_provider_payment_to_terminal(
 
     payment.status = normalized_new_status
     payment.updated_at = func.now()
-    payment.provider_payment_id = provider_payment_id
+    if provider_payment_id:
+        payment.provider_payment_id = provider_payment_id
     if normalized_new_status == _PAYMENT_STATUS_SUCCEEDED:
         await snapshot_payment_provider_fee(session, payment)
     if failure_kind is not None:

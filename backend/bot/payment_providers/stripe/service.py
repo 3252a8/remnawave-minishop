@@ -259,6 +259,37 @@ class StripeService(HttpClientMixin):
             log_prefix="Stripe retrieve_checkout_session",
         )
 
+    async def cancel_pending_checkout(
+        self,
+        checkout_session_id: str,
+    ) -> tuple[bool, dict[str, Any]]:
+        """Expire an open Stripe Checkout Session without touching completed ones."""
+        session_id = str(checkout_session_id or "").strip()
+        if not self.configured:
+            return False, {"message": "service_not_configured"}
+        if not session_id.startswith("cs_"):
+            return False, {"message": "unsupported_checkout_session_id"}
+        ok, data = await self.retrieve_checkout_session(session_id)
+        if not ok:
+            return False, data
+        status = str(data.get("status") or "").strip().lower()
+        if status == "expired":
+            return True, data
+        if status != "open":
+            return False, {"message": "session_not_open", "status": status}
+        expired_ok, expired_data = await self._post_form(
+            f"/v1/checkout/sessions/{session_id}/expire",
+            [],
+            idempotency_key=f"checkout-expire:{session_id}",
+            log_prefix="Stripe expire_checkout_session",
+        )
+        if not expired_ok:
+            return False, expired_data
+        expired_status = str(expired_data.get("status") or "").strip().lower()
+        if expired_status and expired_status != "expired":
+            return False, {"message": "session_not_expired", "status": expired_status}
+        return True, expired_data
+
     async def create_off_session_payment_intent(
         self,
         *,
