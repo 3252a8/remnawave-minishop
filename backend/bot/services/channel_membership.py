@@ -93,6 +93,13 @@ async def check_membership(
     channel_id = normalize_required_channel_id(settings.REQUIRED_CHANNEL_ID)
     if channel_id is None:
         return True
+    if (
+        not settings.REQUIRED_CHANNEL_RECHECK_ENABLED
+        and user.telegram_id is not None
+        and user.channel_first_verified_telegram_id == user.telegram_id
+        and user.channel_first_verified_for == channel_id
+    ):
+        return True
     if (await check_required_channel(bot, settings)).status != "available":
         return None
     active_key = (bot.id, int(user.user_id))

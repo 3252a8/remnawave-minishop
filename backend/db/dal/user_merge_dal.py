@@ -500,6 +500,13 @@ async def merge_users(
         )
     if not target.channel_subscription_verified_for and source.channel_subscription_verified_for:
         target.channel_subscription_verified_for = source.channel_subscription_verified_for
+    if (
+        getattr(source, "channel_first_verified_telegram_id", None) is not None
+        and source.channel_first_verified_telegram_id == target.telegram_id
+        and getattr(target, "channel_first_verified_telegram_id", None) != target.telegram_id
+    ):
+        target.channel_first_verified_for = source.channel_first_verified_for
+        target.channel_first_verified_telegram_id = source.channel_first_verified_telegram_id
     source_tg_status = str(getattr(source, "telegram_notifications_status", None) or "unknown")
     target_tg_status = str(getattr(target, "telegram_notifications_status", None) or "unknown")
     if (source_tg_status == "enabled" and target_tg_status != "enabled") or (

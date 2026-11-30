@@ -242,6 +242,7 @@ class Settings(
     REQUIRED_CHANNEL_ID: int | None = Field(
         default=None, description="Telegram channel ID the user must join to access the bot"
     )
+    REQUIRED_CHANNEL_RECHECK_ENABLED: bool = Field(default=False)
     REQUIRED_CHANNEL_VERIFICATION_TTL_SECONDS: int = Field(
         default=900,
         ge=5,
