@@ -45,6 +45,10 @@ const messageKeys = [
   'payment_successful_full', 'payment_successful_hwid_devices_full', 'promo_code_prompt',
   'promo_code_not_found', 'promo_code_already_used_by_user', 'promo_code_applied_success_full',
   'promo_code_requires_checkout', 'open_mini_app', 'referral_program_info_new',
+  'wa_referral_stats_received', 'wa_referral_stats_received_since', 'wa_referral_stats_received_days',
+  'wa_referral_received_balance', 'wa_referral_regular_received', 'wa_referral_premium_received', 'wa_referral_gb_amount',
+  'referral_stats_bonus_days_line', 'referral_stats_regular_traffic_line', 'referral_stats_premium_traffic_line',
+  'referral_stats_balance_line',
   'referral_webapp_link_line', 'referral_bonus_per_period', 'referral_share_message_button',
   'referral_friend_message', 'referral_friend_message_with_webapp', 'trial_activated_details_message',
   'trial_already_had_subscription_or_trial', 'wa_trial_activated',
@@ -133,6 +137,19 @@ type Order = {
 
 export function escape(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/** Mirrors `format_minor_money` in the bot: "75 ₽", "50.25 ₽", "1 200 EUR". */
+export function minorMoney(minor: number, currency: string) {
+  const code = currency.trim().toUpperCase();
+  let scale = 2;
+  try {
+    scale = new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch { /* not an ISO code: keep two digits */ }
+  const amount = minor / 10 ** scale;
+  const [whole, fraction] = (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${grouped}${fraction === undefined ? '' : `.${fraction}`} ${code === 'RUB' ? '₽' : code}`;
 }
 
 export class BotDemoConversation {
@@ -1038,7 +1055,30 @@ export class BotDemoConversation {
   private referral(message: ChatMessage, menu: Exclude<Menu, 'admin'>) {
     const referral = this.data.referral;
     const webappLink = this.settings.app ? this.t('referral_webapp_link_line', { webapp_referral_link: referral.webapp }) : '';
+    const received = this.settings.active ? referral.received : null;
+    const label = received?.since
+      ? this.t('wa_referral_stats_received_since', {date: new Date(received.since).toLocaleDateString(this.language === 'ru' ? 'ru-RU' : 'sv-SE', {timeZone: 'UTC'})})
+      : this.t('wa_referral_stats_received');
+    const lines = received ? [this.t('referral_stats_bonus_days_line', {
+      label, value: this.t('wa_referral_stats_received_days', {days: received.days}),
+    })] : [];
+    if (this.settings.active) {
+      const totals = referral.totals;
+      for (const [bytes, key, line] of [
+        [totals.regular_bytes, 'wa_referral_regular_received', 'referral_stats_regular_traffic_line'],
+        [totals.premium_bytes, 'wa_referral_premium_received', 'referral_stats_premium_traffic_line'],
+      ] as const) {
+        if (bytes > 0) lines.push(this.t(line, {label: this.t(key), value: this.t('wa_referral_gb_amount', {gb: bytes / 1024 ** 3})}));
+      }
+      for (const [currency, minor] of Object.entries(totals.balance).sort(([a], [b]) => a.localeCompare(b))) {
+        if (minor <= 0) continue;
+        lines.push(this.t('referral_stats_balance_line', {
+          label: this.t('wa_referral_received_balance'), value: escape(minorMoney(minor, currency)),
+        }));
+      }
+    }
     this.edit(message, this.t('referral_program_info_new', {
+      received_section: lines.map(line => '\n' + line).join(''),
       invited_count: this.settings.active ? referral.invited : 0, purchased_count: this.settings.active ? referral.paid : 0,
       referral_link: referral.telegram, webapp_link_section: webappLink,
       bonus_details: referral.bonuses.map((bonus) => [`🎁 <b>${escape(bonus.name)}</b>`,

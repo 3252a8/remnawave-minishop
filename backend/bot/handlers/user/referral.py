@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from datetime import datetime
 from html import escape
 from typing import Any
 
@@ -8,6 +9,9 @@ from aiogram.filters import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.middlewares.i18n import JsonI18n
+from bot.services.partner_common import (
+    format_minor_money,
+)
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
 from bot.services.referral_traffic import balance_choice_available, referee_reward_currency
@@ -127,6 +131,7 @@ async def referral_command_handler(
         referral_link=referral_link,
         webapp_link_section=webapp_link_section,
         bonus_details=bonus_details_str,
+        received_section=_received_bonus_section(referral_stats, _, current_lang),
         invited_count=referral_stats["invited_count"],
         purchased_count=referral_stats["purchased_count"],
     )
@@ -226,6 +231,38 @@ async def referral_action_handler(
 
 
 Translator = Callable[..., str]
+
+
+def _received_bonus_section(stats: dict, translate: Translator, lang: str) -> str:
+    days = stats.get("received_bonus_days")
+    since = stats.get("received_bonus_since")
+    lines = []
+    if isinstance(days, int) and days > 0 and (since is None or isinstance(since, datetime)):
+        label = translate("wa_referral_stats_received")
+        if since:
+            date = since.strftime("%d.%m.%Y") if lang.startswith("ru") else since.date().isoformat()
+            label = translate("wa_referral_stats_received_since", date=date)
+        value = translate("wa_referral_stats_received_days", days=days)
+        lines.append(translate("referral_stats_bonus_days_line", label=label, value=value))
+    totals = stats.get("received_reward_totals") or {}
+    for field, label_key, line_key in (
+        ("regular_bytes", "wa_referral_regular_received", "referral_stats_regular_traffic_line"),
+        ("premium_bytes", "wa_referral_premium_received", "referral_stats_premium_traffic_line"),
+    ):
+        if totals.get(field, 0) > 0:
+            gb = f"{totals[field] / 1024**3:g}"
+            value = translate("wa_referral_gb_amount", gb=gb)
+            lines.append(translate(line_key, label=translate(label_key), value=value))
+    for currency, minor in sorted((totals.get("balance") or {}).items()):
+        if minor > 0:
+            lines.append(
+                translate(
+                    "referral_stats_balance_line",
+                    label=translate("wa_referral_received_balance"),
+                    value=escape(format_minor_money(minor, currency)),
+                )
+            )
+    return "".join(f"\n{line}" for line in lines)
 
 
 def _period_bonus_text(

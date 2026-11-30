@@ -1,6 +1,8 @@
 import { withDemoIdentities } from '../../../frontend/src/lib/webapp/demoIdentities';
 import { DEMO_AUTO_RENEW_SUBSCRIPTION } from '../../../frontend/src/lib/webapp/previewMock/devMock';
 
+import { referralStats } from '../../../frontend/src/lib/webapp/referralStats';
+
 type RecordData = Record<string, unknown>;
 type Language = 'ru' | 'en';
 
@@ -194,6 +196,8 @@ export function botDemoData(
     },
     referral: {
       telegram: text(referral.bot_link), webapp: text(referral.webapp_link),
+      received: referralStats({received_bonus_days: 14, ...referral}).received,
+      totals: {regular_bytes: 2 * 1024 ** 3, premium_bytes: 1024 ** 3, balance: {RUB: 7500}},
       invited: numeric(referral.invited_count), paid: numeric(referral.purchased_count),
       bonuses: rows(referral.bonus_details).map((row) => ({
         tariff: text(row.tariff_key),

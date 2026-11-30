@@ -9,11 +9,10 @@ describe("referralStats", () => {
     ).toEqual({ invited: 4, paid: 2, received: { days: 14, since: null } });
   });
 
-  it("keeps a complete total of zero visible", () => {
-    expect(referralStats({ received_bonus_days: 0, received_bonus_since: null }).received).toEqual({
-      days: 0,
-      since: null,
-    });
+  it("hides days until the first reward lands", () => {
+    expect(
+      referralStats({ received_bonus_days: 0, received_bonus_since: null }).received
+    ).toBeNull();
   });
 
   it("shows a dated total once a bonus lands after the ledger start", () => {

@@ -2582,7 +2582,7 @@ a {
 
 .referral-stat {
   display: grid;
-  align-content: start;
+  grid-template-rows: 1fr auto;
   gap: 4px;
   min-width: 0;
   padding: 10px 11px;

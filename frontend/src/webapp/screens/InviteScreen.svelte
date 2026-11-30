@@ -313,9 +313,31 @@
                 <dt>{t("wa_referral_stats_paid")}</dt>
                 <dd>{stats.paid}</dd>
               </div>
+              {#if Number(totals?.regular_bytes) > 0}
                 <div class="referral-stat">
+                  <dt>{t("wa_referral_regular_received")}</dt>
+                  <dd
+                    >{t("wa_referral_gb_amount", {
+                      gb: Number(totals?.regular_bytes) / 1024 ** 3,
+                    })}</dd
+                  >
                 </div>
               {/if}
+              {#if Number(totals?.premium_bytes) > 0}
+                <div class="referral-stat">
+                  <dt>{t("wa_referral_premium_received")}</dt>
+                  <dd
+                    >{t("wa_referral_gb_amount", {
+                      gb: Number(totals?.premium_bytes) / 1024 ** 3,
+                    })}</dd
+                  >
+                </div>
+              {/if}
+              {#each Object.entries(totals?.balance || {}).filter(([, minor]) => Number(minor) > 0) as [currency, minor] (currency)}
+                <div class="referral-stat">
+                  <dt>{t("wa_referral_received_balance")}</dt>
+                  <dd>{moneyText(Number(minor), currency)}</dd>
+                </div>
               {/each}
               {#if stats.received}
                 <div class="referral-stat">

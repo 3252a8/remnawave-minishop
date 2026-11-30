@@ -49,6 +49,18 @@ def minor_to_decimal_string(amount_minor: int, *, scale: int) -> str:
     return format(Decimal(amount_minor) / (Decimal(10) ** scale), f".{scale}f")
 
 
+def format_minor_money(amount_minor: int, currency: str) -> str:
+    """Show minor units the way the cabinet does: ``75 ₽``, ``50.25 ₽``, ``1 200 EUR``."""
+    code = str(currency or "").strip().upper()
+    amount = Decimal(amount_minor) / (Decimal(10) ** currency_scale(code))
+    if amount == amount.to_integral_value():
+        text = format(amount, ",.0f")
+    else:
+        text = format(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ",.2f")
+    symbol = "₽" if code == "RUB" else code
+    return text.replace(",", " ") + " " + symbol
+
+
 def safe_user_label(user: User | None, fallback: str = "User") -> str:
     if user is None:
         return fallback
