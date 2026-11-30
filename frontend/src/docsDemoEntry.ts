@@ -1,4 +1,5 @@
 import { mount } from "svelte";
+import { listenForInstall } from "./lib/webapp/pwaInstall.svelte";
 import { readJsonScript } from "./lib/webapp/browser.js";
 import { createI18n } from "./lib/webapp/i18n.js";
 import { createApiClient } from "./lib/webapp/publicApi.js";
@@ -21,6 +22,8 @@ import "./styles.css";
 
 const RUNTIME_BASE = "/demo/runtime";
 const DEFAULT_FAVICON_DIGEST = "19b2a242e5b7bc2d";
+listenForInstall("/demo/runtime");
+
 const DEMO_HOME_LOGO_SCALE = 70;
 
 type DemoTheme = {

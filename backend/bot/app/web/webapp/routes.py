@@ -169,6 +169,7 @@ from .payloads import (
     WebAppPaymentCreatePayload as WebAppPaymentCreatePayload,
 )
 from .payment_history import payment_history_route
+from .pwa import pwa_manifest_route, pwa_worker_route
 from .qr_login import (
     account_qr_login_approve_route,
     account_qr_login_claim_route,
@@ -294,6 +295,8 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     )
     app.router.add_get(LOGIN_PROVIDER_START_ROUTE, login_provider_start_route, allow_head=False)
     app.router.add_get("/health", health_route)
+    app.router.add_get("/manifest.webmanifest", pwa_manifest_route)
+    app.router.add_get("/webapp-sw.js", pwa_worker_route)
     app.router.add_get("/favicon.ico", webapp_current_favicon_route)
     app.router.add_get("/apple-touch-icon.png", webapp_current_favicon_route)
     app.router.add_get("/apple-touch-icon-precomposed.png", webapp_current_favicon_route)

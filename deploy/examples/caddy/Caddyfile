@@ -24,5 +24,6 @@
 	encode zstd gzip
 
 	# Keep forwarded headers for Web App URL generation and request logging.
+	# Keep the dynamic /manifest.webmanifest and /webapp-sw.js on the frontend edge route.
 	reverse_proxy frontend:80
 }

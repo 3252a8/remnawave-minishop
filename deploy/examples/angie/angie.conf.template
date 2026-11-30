@@ -95,6 +95,7 @@ http {
         # Leave room for multipart framing around a 20 MiB theme ZIP.
         client_max_body_size 21m;
 
+        # The general frontend location also forwards /manifest.webmanifest and /webapp-sw.js.
         location ^~ /s/ {
             access_log off;
             proxy_pass http://remnawave_frontend;

@@ -12,6 +12,9 @@ import {
 import { computeThemeView } from "./lib/webapp/themeView";
 import "./styles.css";
 
+import { listenForInstall } from "./lib/webapp/pwaInstall.svelte";
+listenForInstall();
+
 const PUBLIC_INSTALL_PRELOAD_KEY = "__RW_PUBLIC_INSTALL_PRELOAD__";
 const BOOTSTRAP_TIMEOUT_MS = 4000;
 const BOOTSTRAP_RETRY_WINDOW_MS = 90_000;

@@ -11,6 +11,7 @@ import path from "node:path";
 import sharp from "sharp";
 
 const CONTENT_TYPES = new Map([
+  [".webmanifest", "application/manifest+json"],
   [".html", "text/html; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"],

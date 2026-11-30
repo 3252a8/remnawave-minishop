@@ -203,6 +203,8 @@ _EDGE_TOKEN_EXACT_PATHS = {
     "/open-app",
     "/webapp-logo",
     "/webapp-default-logo.webp",
+    "/manifest.webmanifest",
+    "/webapp-sw.js",
     "/favicon.ico",
     "/apple-touch-icon.png",
     "/apple-touch-icon-precomposed.png",

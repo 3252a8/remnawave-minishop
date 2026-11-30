@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InstallShortcut from "../InstallShortcut.svelte";
   import { onMount } from "svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import {
@@ -303,6 +304,7 @@
       </button>
       <QrLoginApprover bind:this={qrApprover} {api} {t} site={qrLoginSite} />
     {/if}
+    <InstallShortcut {t} />
     {#if notificationPreferencesEnabled}
       <button
         data-webapp-action="open-notifications"
