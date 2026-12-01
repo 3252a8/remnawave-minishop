@@ -8,6 +8,8 @@ function promo(overrides: TestOverrides = {}) {
     id: 5,
     code: "SAVE20",
     bonus_days: 0,
+    balance_amount_minor: 0,
+    balance_currency: null,
     regular_traffic_gb: 0,
     premium_traffic_gb: 0,
     discount_percent: 20,

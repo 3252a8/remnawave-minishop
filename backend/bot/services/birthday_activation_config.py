@@ -19,6 +19,8 @@ class BirthdayActivationConfig(BaseModel):
     effects: PromoEffects = Field(default_factory=PromoEffects)
 
     def validate_for(self, settings: Settings) -> None:
+        if self.effects.has_balance_credit:
+            raise ValueError("birthday_activation_balance_unsupported")
         if self.enabled:
             validate_effects(
                 self.effects,

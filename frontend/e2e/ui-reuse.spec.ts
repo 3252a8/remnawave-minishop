@@ -1079,6 +1079,43 @@ for (const [device, viewport] of [
   ["desktop", { width: 1440, height: 900 }],
   ["mobile", { width: 390, height: 844 }],
 ] as const) {
+  test(`promo balance effect is editable on ${device}`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.goto(
+      `/demo/runtime/admin/promos?theme_preview=${device === "mobile" ? "light" : "dark"}`
+    );
+    await page.getByRole("button", { name: "Создать промокод", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const effect = dialog.getByRole("checkbox", { name: "Личный баланс", exact: true });
+    const amount = dialog.getByRole("textbox", { name: "Сумма, RUB", exact: true });
+    const create = dialog.getByRole("button", { name: "Создать", exact: true });
+    await dialog.getByPlaceholder("AUTO").fill("CREDIT231");
+    await effect.check();
+    await expect(dialog.getByRole("checkbox", { name: "Бонусные дни", exact: true })).toBeHidden();
+    await expect(create).toBeDisabled();
+    await amount.fill("150,555");
+    await expect(amount).toHaveAttribute("aria-invalid", "true");
+    await expect(create).toBeDisabled();
+    await amount.fill("150,50");
+    await expect(amount).toHaveValue("150,50");
+    await expect(create).toBeEnabled();
+    await amount.evaluate((input) => input.scrollIntoView({ block: "center" }));
+    await noOverflow(dialog.locator(".dialog-body-scroll > .scroll-area__viewport"));
+    await page.screenshot({ path: testInfo.outputPath("balance-code-create.png") });
+    await create.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/\+.*150[.,]50.*на личный баланс/).first()).toBeVisible();
+    await page.getByRole("button", { name: "Редактировать", exact: true }).first().click();
+    await expect(amount).toHaveValue("150.5");
+    await amount.fill("175");
+    await amount.evaluate((input) => input.scrollIntoView({ block: "center" }));
+    await noOverflow(dialog.locator(".dialog-body-scroll > .scroll-area__viewport"));
+    await page.screenshot({ path: testInfo.outputPath("balance-code-edit.png") });
+    await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/\+.*175[.,]00.*на личный баланс/).first()).toBeVisible();
+  });
+
   test(`promo expiry uses the shared calendar and preserves time on ${device}`, async ({
     page,
   }) => {

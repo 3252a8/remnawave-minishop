@@ -739,7 +739,10 @@ class CoreEventReactions(PartnerEventReactionsMixin):
 
     async def on_reward_granted(self, event_name: str, payload: dict[str, Any]) -> None:
         from bot.services.partner_common import currency_scale, minor_to_decimal_string
-        from bot.services.reward_service import GIB
+        from bot.services.reward_service import GIB, PROMO_CODE_REWARD_SOURCE
+
+        if payload["source"] == PROMO_CODE_REWARD_SOURCE:
+            return
 
         user_id = int(payload["user_id"])
         user = await self._load_user(user_id)

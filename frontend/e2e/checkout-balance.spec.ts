@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+test("balance code link confirms the credited amount", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo/runtime/home?mock=checkout-balance-partial&startapp=promo_BALANCE150");
+  const dialog = page.getByRole("dialog", { name: "Промокод активирован" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/На личный баланс начислено.+150,50/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("balance-code-credited.png") });
+});
+
 for (const width of [390, 1280]) {
   test(`activation link opens checkout with the adjusted price at ${width}px`, async ({
     page,

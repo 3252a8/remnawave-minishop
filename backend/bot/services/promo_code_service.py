@@ -15,7 +15,9 @@ from bot.infra.event_payloads import PromoCodeAppliedPayload
 from bot.infra.promo_policies import PromoRedemptionContext, evaluate_promo_access
 from bot.middlewares.i18n import JsonI18n
 from bot.services.activation_code_input import validate_code_input, validate_issued_code
+from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from bot.services.promo_effects import PromoEffects, summarize_effects, validate_effects
+from bot.services.reward_service import PROMO_CODE_REWARD_SOURCE, Reward, grant_reward
 from bot.services.subscription_days_quotes import payment_for_active_period
 from config.settings import Settings
 from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
@@ -30,6 +32,19 @@ PROMO_STATUS_ALREADY_USED = "already_used"
 PROMO_STATUS_REQUIRES_CHECKOUT = "requires_checkout"
 PROMO_STATUS_STANDALONE = "standalone"
 PROMO_STATUS_THROTTLED = "throttled"
+PROMO_STATUS_UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class PromoBalanceCredited:
+    amount_minor: int
+    currency: str
+
+    def bot_message(self, translate: Callable[..., str]) -> str:
+        amount = minor_to_decimal_string(self.amount_minor, scale=currency_scale(self.currency))
+        return translate(
+            "promo_balance_credited", amount=amount, currency=html_escape(self.currency)
+        )
 
 
 @dataclass(frozen=True)
@@ -107,6 +122,8 @@ class PromoCodeStatus:
     bonus_days: int = 0
     regular_traffic_gb: float = 0
     premium_traffic_gb: float = 0
+    balance_amount_minor: int = 0
+    balance_currency: str | None = None
     discount_percent: float | None = None
     duration_multiplier: float | None = None
     traffic_multiplier: float | None = None
@@ -160,6 +177,8 @@ class PromoCodeService:
             max_duration_multiplier=max_duration_multiplier,
             max_traffic_multiplier=max_traffic_multiplier,
         )
+        if effects.has_balance_credit and not effects.balance_currency:
+            raise ValueError("promo_balance_currency_required")
         normalized_origin = str(origin or "admin").strip()[:32] or "admin"
         if owner_plugin_id is not None and (
             not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", owner_plugin_id) or user_id is None
@@ -193,6 +212,10 @@ class PromoCodeService:
                 "bonus_days": effects.bonus_days,
                 "regular_traffic_gb": effects.regular_traffic_gb or None,
                 "premium_traffic_gb": effects.premium_traffic_gb or None,
+                "balance_amount_minor": effects.balance_amount_minor or None,
+                "balance_currency": effects.balance_currency
+                if effects.has_balance_credit
+                else None,
                 "discount_percent": effects.discount_percent,
                 "duration_multiplier": (
                     effects.duration_multiplier if effects.duration_multiplier != 1.0 else None
@@ -364,6 +387,10 @@ class PromoCodeService:
             )
 
         effects = PromoEffects.from_model(promo_data)
+        if effects.has_balance_credit and (problem := self._balance_problem(effects)):
+            return PromoCodeStatus(
+                status=PROMO_STATUS_UNAVAILABLE, code=applied_code, message=_(problem)
+            )
         summary = summarize_effects(effects)
         if not effects.can_apply_standalone:
             return PromoCodeStatus(
@@ -396,6 +423,8 @@ class PromoCodeService:
             bonus_days=int(effects.bonus_days or 0),
             regular_traffic_gb=effects.regular_traffic_gb,
             premium_traffic_gb=effects.premium_traffic_gb,
+            balance_amount_minor=effects.balance_amount_minor,
+            balance_currency=effects.balance_currency,
         )
 
     async def apply_promo_code(
@@ -407,7 +436,13 @@ class PromoCodeService:
         *,
         confirmed_target: str | None = None,
     ) -> tuple[
-        bool, datetime | str | PromoCheckoutRequired | PromoTariffAssigned | PromoTariffPreview
+        bool,
+        datetime
+        | str
+        | PromoBalanceCredited
+        | PromoCheckoutRequired
+        | PromoTariffAssigned
+        | PromoTariffPreview,
     ]:
         _ = lambda k, **kw: self.i18n.gettext(user_lang, k, **kw)
         preserve_case = bool(
@@ -487,6 +522,8 @@ class PromoCodeService:
             return await self._apply_tariff_code(
                 session, user_id, promo_data, effects, _, user_lang, confirmed_target
             )
+        if effects.has_balance_credit:
+            return await self._apply_balance_code(session, user_id, promo_data, effects, _)
         if not effects.can_apply_standalone:
             return True, PromoCheckoutRequired(
                 code=applied_code,
@@ -598,6 +635,50 @@ class PromoCodeService:
         )
 
         return True, new_end_date
+
+    def _balance_problem(self, effects: PromoEffects) -> str | None:
+        balance = self.settings.balance_settings
+        if not balance.enabled:
+            return "promo_balance_disabled"
+        if effects.balance_currency != balance.currency:
+            return "promo_balance_currency_changed"
+        return None
+
+    async def _apply_balance_code(
+        self,
+        session: AsyncSession,
+        user_id: int,
+        promo: PromoCode,
+        effects: PromoEffects,
+        translate: Callable[..., str],
+    ) -> tuple[bool, str | PromoBalanceCredited]:
+        if problem := self._balance_problem(effects):
+            return False, translate(problem)
+        currency = self.settings.balance_settings.currency
+        # Some bot callers commit a failed request to keep throttle updates. Roll back
+        # the activation and reward together if posting the balance raises.
+        async with session.begin_nested():
+            activation = await promo_code_dal.consume_promo_activation(
+                session,
+                promo.promo_code_id,
+                user_id,
+                effect_summary=summarize_effects(effects),
+                applies_to=effects.applies_to,
+                balance_amount_minor=effects.balance_amount_minor,
+                balance_currency=currency,
+            )
+            if activation is None:
+                return False, translate("error_applying_promo_bonus")
+            await grant_reward(
+                session,
+                self.settings,
+                user_id=user_id,
+                source=PROMO_CODE_REWARD_SOURCE,
+                event_key=str(activation.activation_id),
+                reward=Reward(amount_minor=effects.balance_amount_minor),
+                expected_currency=currency,
+            )
+        return True, PromoBalanceCredited(effects.balance_amount_minor, currency)
 
     async def _apply_tariff_code(
         self,

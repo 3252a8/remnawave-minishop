@@ -12092,6 +12092,16 @@ export interface components {
        */
       applies_to: string | null;
       /**
+       * Balance Amount Minor
+       * @default null
+       */
+      balance_amount_minor: number | null;
+      /**
+       * Balance Currency
+       * @default null
+       */
+      balance_currency: string | null;
+      /**
        * Base Amount
        * @default null
        */
@@ -12246,6 +12256,11 @@ export interface components {
        */
       applies_to: string;
       /**
+       * Balance Amount Minor
+       * @default 0
+       */
+      balance_amount_minor: number;
+      /**
        * Bonus Days
        * @default 0
        */
@@ -12346,6 +12361,16 @@ export interface components {
        */
       applies_to: string;
       /**
+       * Balance Amount Minor
+       * @default 0
+       */
+      balance_amount_minor: number;
+      /**
+       * Balance Currency
+       * @default null
+       */
+      balance_currency: string | null;
+      /**
        * Bonus Days
        * @default 0
        */
@@ -12429,6 +12454,16 @@ export interface components {
     PromoOut: {
       /** Applies To */
       applies_to: string;
+      /**
+       * Balance Amount Minor
+       * @default 0
+       */
+      balance_amount_minor: number;
+      /**
+       * Balance Currency
+       * @default null
+       */
+      balance_currency: string | null;
       /** Bonus Days */
       bonus_days: number;
       /**
@@ -12588,6 +12623,11 @@ export interface components {
        * @default null
        */
       applies_to: string | null;
+      /**
+       * Balance Amount Minor
+       * @default null
+       */
+      balance_amount_minor: number | null;
       /**
        * Bonus Days
        * @default null
@@ -19558,6 +19598,7 @@ export interface operations {
         };
         content: {
           "application/json": {
+            balance_currency: string;
             /** @constant */
             ok: true;
             owned_total: number;
@@ -24932,6 +24973,8 @@ export interface operations {
         content: {
           "application/json": {
             applies_to?: string;
+            balance_amount_minor?: number;
+            balance_currency?: string;
             bonus_days?: number;
             code?: string;
             devices_limit?: number | null;
@@ -24981,6 +25024,8 @@ export interface operations {
         content: {
           "application/json": {
             applies_to?: string;
+            balance_amount_minor?: number;
+            balance_currency?: string | null;
             bonus_days?: number;
             code: string;
             discount_percent?: number | null;

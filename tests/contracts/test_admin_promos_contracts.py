@@ -68,6 +68,7 @@ def _settings():
         PROMO_DURATION_MULTIPLIER_MAX=12.0,
         PROMO_TRAFFIC_MULTIPLIER_MAX=12.0,
         SUBSCRIPTION_MINI_APP_URL=None,
+        balance_settings=SimpleNamespace(currency="RUB"),
     )
 
 
@@ -330,6 +331,8 @@ def test_promo_create_uses_typed_body_and_response_model():
         "bonus_days": 7,
         "regular_traffic_gb": None,
         "premium_traffic_gb": None,
+        "balance_amount_minor": None,
+        "balance_currency": None,
         "discount_percent": None,
         "duration_multiplier": None,
         "traffic_multiplier": None,

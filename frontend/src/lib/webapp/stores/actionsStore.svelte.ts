@@ -7,7 +7,7 @@ import {
   buildTrialActivatePath,
   unwrap,
 } from "../publicApi";
-import { formatPromoEffectSummary } from "../promoEffectSummary.js";
+import { formatPromoBalanceAmount, formatPromoEffectSummary } from "../promoEffectSummary.js";
 import {
   formatPromoTariffSuccess,
   promoTariffPreviewFromPayload,
@@ -200,11 +200,14 @@ export function createActionsStore({
       }
       state.promoCode = "";
       const endDateText = stringField(payloadRecord.end_date_text);
-      state.promoStatus = payloadRecord.target_tariff_key
-        ? formatPromoTariffSuccess(payloadRecord, t, currentLang())
-        : endDateText
-          ? t("wa_promo_activated_until", { date: endDateText })
-          : t("wa_promo_activated");
+      const balanceAmount = formatPromoBalanceAmount(payloadRecord, currentLang());
+      state.promoStatus = balanceAmount
+        ? t("wa_promo_balance_credited", { amount: balanceAmount })
+        : payloadRecord.target_tariff_key
+          ? formatPromoTariffSuccess(payloadRecord, t, currentLang())
+          : endDateText
+            ? t("wa_promo_activated_until", { date: endDateText })
+            : t("wa_promo_activated");
       state.promoIsError = false;
       await loadData({ fresh: true });
     } catch (error: unknown) {
@@ -350,15 +353,18 @@ export function createActionsStore({
         return;
       }
       const endDateText = stringField(responsePayload.end_date_text);
+      const balanceAmount = formatPromoBalanceAmount(responsePayload, currentLang());
       openPromoDeeplinkDialog(
         "activated",
         code,
-        responsePayload.target_tariff_key
-          ? formatPromoTariffSuccess(responsePayload, t, currentLang())
-          : endDateText
-            ? t("wa_promo_activated_until", { date: endDateText })
-            : t("wa_promo_activated"),
-        effectSummary
+        balanceAmount
+          ? t("wa_promo_balance_credited", { amount: balanceAmount })
+          : responsePayload.target_tariff_key
+            ? formatPromoTariffSuccess(responsePayload, t, currentLang())
+            : endDateText
+              ? t("wa_promo_activated_until", { date: endDateText })
+              : t("wa_promo_activated"),
+        balanceAmount ? "" : effectSummary
       );
       await loadData({ fresh: true });
     } catch (error: unknown) {

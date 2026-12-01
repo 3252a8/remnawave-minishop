@@ -19,6 +19,7 @@ from db.transaction_events import defer_event_until_commit
 
 GIB = 1024**3
 MAX_BYTES = int(PROMO_TRAFFIC_GRANT_MAX_GB * GIB)
+PROMO_CODE_REWARD_SOURCE = "promo_code"
 # complete_grant starts every journal line with the grant id, so readers can find its terms.
 _JOURNAL_GRANT_ID = re.compile(r"#(\d+) · ")
 

@@ -8,6 +8,8 @@ from typing import Any
 
 from config.subscription_periods import legacy_months_to_days
 
+from .partner_common import currency_scale, minor_to_decimal_string
+
 PROMO_APPLIES_TO_ALL = "all"
 PROMO_APPLIES_TO_SUBSCRIPTION = "subscription"
 PROMO_APPLIES_TO_TRAFFIC = "traffic"
@@ -26,6 +28,7 @@ ALLOWED_PROMO_SCOPES = frozenset(
 
 PROMO_TRAFFIC_GRANT_MIN_GB = 0.001
 PROMO_TRAFFIC_GRANT_MAX_GB = 1_000_000.0
+PROMO_BALANCE_MAX_MINOR = 10**15
 
 
 class PromoEffectsValidationError(ValueError):
@@ -82,6 +85,8 @@ class PromoEffects:
     subscription_tariff_key: str | None = None
     exact_subscription_days: int | None = None
     min_traffic_gb: float | None = None
+    balance_amount_minor: int = 0
+    balance_currency: str | None = None
 
     @classmethod
     def from_model(cls, promo: Any) -> PromoEffects:
@@ -97,6 +102,8 @@ class PromoEffects:
             bonus_days=max(0, int(getattr(promo, "bonus_days", 0) or 0)),
             regular_traffic_gb=regular_traffic_gb if regular_traffic_gb is not None else 0.0,
             premium_traffic_gb=premium_traffic_gb if premium_traffic_gb is not None else 0.0,
+            balance_amount_minor=int(getattr(promo, "balance_amount_minor", 0) or 0),
+            balance_currency=getattr(promo, "balance_currency", None),
             discount_percent=discount if discount and discount > 0 else None,
             duration_multiplier=duration_multiplier if duration_multiplier else 1.0,
             traffic_multiplier=traffic_multiplier if traffic_multiplier else 1.0,
@@ -190,12 +197,21 @@ class PromoEffects:
         return self.bonus_days > 0 or self.has_traffic_grant
 
     @property
+    def has_balance_credit(self) -> bool:
+        return self.balance_amount_minor > 0
+
+    @property
     def has_checkout_effect(self) -> bool:
         return self.has_discount or self.has_multiplier
 
     @property
     def has_effect(self) -> bool:
-        return bool(self.target_tariff_key) or self.has_fixed_grant or self.has_checkout_effect
+        return (
+            bool(self.target_tariff_key)
+            or self.has_fixed_grant
+            or self.has_checkout_effect
+            or self.has_balance_credit
+        )
 
     @property
     def active_effect_count(self) -> int:
@@ -204,6 +220,7 @@ class PromoEffects:
                 self.bonus_days > 0,
                 self.regular_traffic_gb > 0,
                 self.premium_traffic_gb > 0,
+                self.has_balance_credit,
                 self.has_discount,
                 self.duration_multiplier > 1.0,
                 self.traffic_multiplier > 1.0,
@@ -215,6 +232,7 @@ class PromoEffects:
         return (
             self.bonus_days > 0
             and not self.has_traffic_grant
+            and not self.has_balance_credit
             and not self.has_discount
             and not self.has_multiplier
             and self.applies_to in {PROMO_APPLIES_TO_ALL, PROMO_APPLIES_TO_SUBSCRIPTION}
@@ -222,7 +240,7 @@ class PromoEffects:
 
     @property
     def can_apply_standalone(self) -> bool:
-        if self.target_tariff_key:
+        if self.target_tariff_key or self.has_balance_credit:
             return True
         return (
             self.has_fixed_grant
@@ -296,6 +314,17 @@ def validate_effects(
     max_traffic_multiplier: float = 12.0,
 ) -> None:
     errors: list[str] = []
+    if not 0 <= effects.balance_amount_minor <= PROMO_BALANCE_MAX_MINOR:
+        errors.append("invalid_promo_balance_amount")
+    if effects.has_balance_credit and (
+        effects.target_tariff_key
+        or effects.has_fixed_grant
+        or effects.has_checkout_effect
+        or effects.has_threshold
+        or effects.bonus_requires_payment
+        or effects.applies_to != PROMO_APPLIES_TO_ALL
+    ):
+        errors.append("promo_balance_exclusive")
     if effects.target_tariff_key and (
         effects.has_fixed_grant
         or effects.has_checkout_effect
@@ -409,6 +438,12 @@ def validate_effects(
 def summarize_effects(effects: PromoEffects) -> str:
     if effects.target_tariff_key:
         return f"→ {effects.target_tariff_key}"
+    if effects.has_balance_credit:
+        currency = effects.balance_currency or ""
+        amount = minor_to_decimal_string(
+            effects.balance_amount_minor, scale=currency_scale(currency)
+        )
+        return f"+{amount} {currency}".rstrip()
     parts: list[str] = []
     if effects.discount_percent:
         parts.append(f"-{effects.discount_percent:g}%")

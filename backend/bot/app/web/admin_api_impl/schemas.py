@@ -29,6 +29,7 @@ from bot.payment_providers.base import PaymentProviderPresentation, PaymentProvi
 from bot.services.activation_code_input import IssuedCodeString
 from bot.services.message_button_icons import validate_button_icon
 from bot.services.promo_effects import (
+    PROMO_BALANCE_MAX_MINOR,
     PROMO_TRAFFIC_GRANT_MAX_GB,
     PromoEffects,
     summarize_effects,
@@ -123,6 +124,7 @@ class PromoCreateBody(HttpBodyModel):
     bonus_days: int = Field(default=0, ge=0)
     regular_traffic_gb: float = Field(default=0, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
     premium_traffic_gb: float = Field(default=0, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
+    balance_amount_minor: int = Field(default=0, ge=0, le=PROMO_BALANCE_MAX_MINOR, strict=True)
     discount_percent: float | None = Field(default=None, gt=0, le=100)
     duration_multiplier: float | None = Field(default=None, ge=1)
     traffic_multiplier: float | None = Field(default=None, ge=1)
@@ -163,6 +165,7 @@ class PromoCreateBody(HttpBodyModel):
             bonus_days=int(self.bonus_days or 0),
             regular_traffic_gb=float(self.regular_traffic_gb or 0),
             premium_traffic_gb=float(self.premium_traffic_gb or 0),
+            balance_amount_minor=self.balance_amount_minor,
             discount_percent=self.discount_percent,
             duration_multiplier=float(self.duration_multiplier or 1.0),
             traffic_multiplier=float(self.traffic_multiplier or 1.0),
@@ -184,6 +187,9 @@ class PromoUpdateBody(HttpBodyModel):
     bonus_days: int | None = Field(default=None, ge=0)
     regular_traffic_gb: float | None = Field(default=None, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
     premium_traffic_gb: float | None = Field(default=None, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
+    balance_amount_minor: int | None = Field(
+        default=None, ge=0, le=PROMO_BALANCE_MAX_MINOR, strict=True
+    )
     discount_percent: float | None = Field(default=None, gt=0, le=100)
     duration_multiplier: float | None = Field(default=None, ge=1)
     traffic_multiplier: float | None = Field(default=None, ge=1)
@@ -638,6 +644,8 @@ class PromoOut(HttpResponseModel):
     bonus_days: int
     regular_traffic_gb: float = 0
     premium_traffic_gb: float = 0
+    balance_amount_minor: int = 0
+    balance_currency: str | None = None
     discount_percent: float | None = None
     duration_multiplier: float | None = None
     traffic_multiplier: float | None = None
@@ -682,6 +690,8 @@ class PromoOut(HttpResponseModel):
             bonus_days=int(promo.bonus_days),
             regular_traffic_gb=effects.regular_traffic_gb,
             premium_traffic_gb=effects.premium_traffic_gb,
+            balance_amount_minor=effects.balance_amount_minor,
+            balance_currency=effects.balance_currency,
             discount_percent=effects.discount_percent,
             duration_multiplier=(
                 effects.duration_multiplier if effects.duration_multiplier != 1.0 else None
@@ -776,6 +786,8 @@ class PromoActivationOut(HttpResponseModel):
     bonus_days: int | None = None
     regular_traffic_gb: float | None = None
     premium_traffic_gb: float | None = None
+    balance_amount_minor: int | None = None
+    balance_currency: str | None = None
     discount_percent: float | None = None
     duration_multiplier: float | None = None
     traffic_multiplier: float | None = None
@@ -834,6 +846,8 @@ class PromoActivationOut(HttpResponseModel):
                 else None
             ),
             regular_traffic_gb=_float_or_none(getattr(activation, "regular_traffic_gb", None)),
+            balance_amount_minor=getattr(activation, "balance_amount_minor", None),
+            balance_currency=getattr(activation, "balance_currency", None),
             premium_traffic_gb=_float_or_none(getattr(activation, "premium_traffic_gb", None)),
             discount_percent=_float_or_none(getattr(activation, "discount_percent", None)),
             duration_multiplier=_float_or_none(getattr(activation, "duration_multiplier", None)),

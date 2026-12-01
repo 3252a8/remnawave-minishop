@@ -15624,6 +15624,30 @@
             "default": null,
             "title": "Applies To"
           },
+          "balance_amount_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Amount Minor"
+          },
+          "balance_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Currency"
+          },
           "base_amount": {
             "anyOf": [
               {
@@ -15990,6 +16014,13 @@
             "title": "Applies To",
             "type": "string"
           },
+          "balance_amount_minor": {
+            "default": 0,
+            "maximum": 1000000000000000,
+            "minimum": 0,
+            "title": "Balance Amount Minor",
+            "type": "integer"
+          },
           "bonus_days": {
             "default": 0,
             "minimum": 0,
@@ -16198,6 +16229,23 @@
             "title": "Applies To",
             "type": "string"
           },
+          "balance_amount_minor": {
+            "default": 0,
+            "title": "Balance Amount Minor",
+            "type": "integer"
+          },
+          "balance_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Currency"
+          },
           "bonus_days": {
             "default": 0,
             "title": "Bonus Days",
@@ -16356,6 +16404,23 @@
           "applies_to": {
             "title": "Applies To",
             "type": "string"
+          },
+          "balance_amount_minor": {
+            "default": 0,
+            "title": "Balance Amount Minor",
+            "type": "integer"
+          },
+          "balance_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Currency"
           },
           "bonus_days": {
             "title": "Bonus Days",
@@ -16727,6 +16792,20 @@
             ],
             "default": null,
             "title": "Applies To"
+          },
+          "balance_amount_minor": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Amount Minor"
           },
           "bonus_days": {
             "anyOf": [
@@ -31867,6 +31946,9 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "balance_currency": {
+                      "type": "string"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -31901,7 +31983,8 @@
                     "page",
                     "page_size",
                     "total",
-                    "owned_total"
+                    "owned_total",
+                    "balance_currency"
                   ],
                   "type": "object"
                 }
@@ -44736,6 +44819,12 @@
                     "applies_to": {
                       "type": "string"
                     },
+                    "balance_amount_minor": {
+                      "type": "integer"
+                    },
+                    "balance_currency": {
+                      "type": "string"
+                    },
                     "bonus_days": {
                       "type": "integer"
                     },
@@ -44880,6 +44969,15 @@
                   "properties": {
                     "applies_to": {
                       "type": "string"
+                    },
+                    "balance_amount_minor": {
+                      "type": "integer"
+                    },
+                    "balance_currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "bonus_days": {
                       "type": "integer"

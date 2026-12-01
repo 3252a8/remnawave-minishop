@@ -45,31 +45,17 @@
   } from "$lib/admin/promoEffectDisplay.js";
   import type { PromoEffectSource } from "$lib/admin/promoEffectDisplay.js";
 
+  import {
+    toggledEffectPatch,
+    type CreateNumberField,
+    type PromoDraft,
+    type PromoEffectKind,
+  } from "$lib/admin/promoEffectDraft";
+
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Promo = components["schemas"]["PromoOut"];
-  type PromoDraft = Omit<components["schemas"]["PromoCreateBody"], "valid_days"> & {
-    valid_days: number;
-  };
   type PromoPatch = components["schemas"]["PromoUpdateBody"];
   type PromoActivation = components["schemas"]["PromoActivationOut"];
-  type CreateNumberField =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier"
-    | "min_subscription_days"
-    | "min_traffic_gb"
-    | "max_activations"
-    | "valid_days";
-  type PromoEffectKind =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier";
   type PromoEditTab = "settings" | "activations";
   type PromoEditField =
     | "is_active"
@@ -77,6 +63,7 @@
     | "max_activations"
     | "valid_until"
     | "bonus_days"
+    | "balance_amount_minor"
     | "regular_traffic_gb"
     | "premium_traffic_gb"
     | "bonus_requires_payment"
@@ -95,6 +82,7 @@
   ];
   const EFFECT_EDIT_FIELDS: readonly PromoEditField[] = [
     "bonus_days",
+    "balance_amount_minor",
     "regular_traffic_gb",
     "premium_traffic_gb",
     "bonus_requires_payment",
@@ -188,6 +176,7 @@
   );
   const promoEffectDirtyFields = $derived({
     bonus_days: editFieldDirty("bonus_days") || editFieldDirty("bonus_requires_payment"),
+    balance_amount_minor: editFieldDirty("balance_amount_minor"),
     regular_traffic_gb:
       editFieldDirty("regular_traffic_gb") || editFieldDirty("bonus_requires_payment"),
     premium_traffic_gb:
@@ -287,15 +276,6 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  function positiveNumber(
-    value: number | string | null | undefined,
-    fallback: number,
-    minimum = 0
-  ): number {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > minimum ? parsed : fallback;
-  }
-
   function hasFixedGrant(promo: PromoEffectSource): boolean {
     return (
       Number(promo.bonus_days || 0) > 0 ||
@@ -332,6 +312,11 @@
 
   function editFieldDirty(field: PromoEditField): boolean {
     if (!promoEditing) return false;
+    if (field === "balance_amount_minor") {
+      return (
+        (promoEditDraft.balance_amount_minor || 0) !== (promoEditing.balance_amount_minor || 0)
+      );
+    }
     if (field === "is_active") {
       return Boolean(promoEditDraft.is_active) !== Boolean(promoEditing.is_active);
     }
@@ -354,22 +339,6 @@
 
   function editDirtyCount(fields: readonly PromoEditField[]): number {
     return fields.filter((field) => editFieldDirty(field)).length;
-  }
-
-  function toggledEffectPatch(
-    kind: PromoEffectKind,
-    checked: boolean,
-    source: PromoEffectSource
-  ): Partial<PromoDraft> {
-    const values: Record<PromoEffectKind, number | null> = {
-      bonus_days: checked ? Math.max(1, Math.trunc(positiveNumber(source.bonus_days, 7))) : 0,
-      regular_traffic_gb: checked ? positiveNumber(source.regular_traffic_gb, 50) : 0,
-      premium_traffic_gb: checked ? positiveNumber(source.premium_traffic_gb, 20) : 0,
-      discount_percent: checked ? positiveNumber(source.discount_percent, 10) : null,
-      duration_multiplier: checked ? positiveNumber(source.duration_multiplier, 2, 1) : null,
-      traffic_multiplier: checked ? positiveNumber(source.traffic_multiplier, 2, 1) : null,
-    };
-    return { [kind]: values[kind] } as Partial<PromoDraft>;
   }
 
   function toggleCreateEffect(kind: PromoEffectKind, checked: boolean): void {
@@ -464,6 +433,7 @@
   }
 
   function promoType(promo: Promo | PromoPatch): string {
+    if (promo.balance_amount_minor) return at("promo_effect_balance_title");
     const hasBonus = Number(promo.bonus_days || 0) > 0;
     const hasRegularTraffic = Number(promo.regular_traffic_gb || 0) > 0;
     const hasPremiumTraffic = Number(promo.premium_traffic_gb || 0) > 0;
@@ -548,6 +518,8 @@
     const parsed = nullableNumber(value);
     if (field === "bonus_days") {
       promosStore.updateDraft({ bonus_days: Number(parsed || 0) });
+    } else if (field === "balance_amount_minor") {
+      promosStore.updateDraft({ balance_amount_minor: parsed ?? -1 });
     } else if (field === "regular_traffic_gb") {
       promosStore.updateDraft({ regular_traffic_gb: Number(parsed || 0) });
     } else if (field === "premium_traffic_gb") {
@@ -914,6 +886,7 @@
   {at}
   open={promoCreateOpen}
   draft={promoDraft}
+  balanceCurrency={promosStore.promoBalanceCurrency}
   usesCheckout={promoCreateUsesCheckout}
   {scopeItems}
   searchPartners={promosStore.searchPromoPartners}
@@ -950,6 +923,7 @@
   {promoEditTab}
   {promoEditUsesCheckout}
   {promoEditing}
+  balanceCurrency={promoEditing?.balance_currency || promosStore.promoBalanceCurrency}
   {promoEffectDirtyCount}
   {promoEffectDirtyFields}
   {promoEligibilityDirtyCount}

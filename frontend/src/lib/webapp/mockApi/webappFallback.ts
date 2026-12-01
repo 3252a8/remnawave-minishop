@@ -16,7 +16,7 @@ import {
   demoAuthConfig,
 } from "./authDemo";
 import { defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
-import { currentDemoBalance, spendDemoBalance } from "./balance";
+import { creditDemoBalance, currentDemoBalance, spendDemoBalance } from "./balance";
 import { balanceRecurringEligible } from "../balanceUiPolicy";
 import { applyDemoDeviceTopup, demoDeviceTopupPlan } from "./deviceTopup";
 import type { AdminDemoFixtures } from "./adminFixtures";
@@ -27,6 +27,8 @@ import {
   nextDemoPaymentId,
 } from "./state";
 import { issueReviewReferral } from "./issueReview";
+
+let demoBalanceCodeUsed = false;
 
 function demoCheckoutQuote(body: DemoRecord) {
   const method = String(body.method || "").toLowerCase();
@@ -382,6 +384,25 @@ export function webappFallbackResponse(
   }
   if (path === "/promo/apply" || path === "/promo/status") {
     const code = String(jsonBody(options).code || "DEMO");
+    if (code.trim().toUpperCase() === "BALANCE150") {
+      const onApply = path === "/promo/apply";
+      if (demoBalanceCodeUsed) {
+        return onApply
+          ? { ok: false, error: "promo_apply_failed", message: "Promo code already activated" }
+          : { ok: true, status: "already_used", code };
+      }
+      const balance_amount_minor = 15050;
+      if (onApply) {
+        creditDemoBalance(balance_amount_minor, "BALANCE150");
+        demoBalanceCodeUsed = true;
+      }
+      return {
+        ok: true,
+        ...(onApply ? {} : { status: "standalone", code }),
+        balance_amount_minor,
+        balance_currency: currentDemoBalance().currency,
+      };
+    }
     const requiresCheckout = code.trim().toUpperCase() === DEMO_CHECKOUT_PROMO_CODE;
     if (code.trim().toUpperCase() === "UPGRADE") {
       if (path === "/promo/status") return { ok: true, status: "standalone", code, message: "" };

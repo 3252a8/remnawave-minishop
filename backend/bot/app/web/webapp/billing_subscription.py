@@ -34,6 +34,7 @@ from bot.services.balance_recurring import balance_recurring_available
 from bot.services.code_attempts import check_code_attempt
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
 from bot.services.promo_code_service import (
+    PromoBalanceCredited,
     PromoCheckoutRequired,
     PromoCodeService,
     PromoTariffAssigned,
@@ -119,6 +120,8 @@ async def promo_status_route(request: web.Request) -> web.Response:
                     "bonus_days": status.bonus_days,
                     "regular_traffic_gb": status.regular_traffic_gb,
                     "premium_traffic_gb": status.premium_traffic_gb,
+                    "balance_amount_minor": status.balance_amount_minor,
+                    "balance_currency": status.balance_currency,
                     "discount_percent": status.discount_percent,
                     "duration_multiplier": status.duration_multiplier,
                     "traffic_multiplier": status.traffic_multiplier,
@@ -225,6 +228,14 @@ async def apply_promo_route(request: web.Request) -> web.Response:
                 return json_response(_tariff_preview_response(result))
             if isinstance(result, PromoTariffAssigned):
                 return json_response(_tariff_assigned_response(result))
+            if isinstance(result, PromoBalanceCredited):
+                return json_response(
+                    {
+                        "ok": True,
+                        "balance_amount_minor": result.amount_minor,
+                        "balance_currency": result.currency,
+                    }
+                )
             end_date = result if isinstance(result, datetime) else None
             return json_response(
                 {

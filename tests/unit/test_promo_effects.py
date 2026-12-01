@@ -33,6 +33,12 @@ def test_promo_effects_normalize_model_defaults():
     "effects",
     [
         PromoEffects(),
+        PromoEffects(balance_amount_minor=-1),
+        PromoEffects(balance_amount_minor=5000, discount_percent=10),
+        PromoEffects(balance_amount_minor=5000, bonus_days=7),
+        PromoEffects(balance_amount_minor=5000, applies_to="subscription"),
+        PromoEffects(balance_amount_minor=5000, min_subscription_days=30),
+        PromoEffects(balance_amount_minor=5000, target_tariff_key="premium"),
         PromoEffects(discount_percent=0),
         PromoEffects(discount_percent=101),
         PromoEffects(duration_multiplier=0.5),

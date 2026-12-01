@@ -4,12 +4,15 @@ import asyncio
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from bot.services.promo_code_service import PromoBalanceCredited, PromoCodeService
+from bot.services.promo_effects import PromoEffects
 from bot.services.referral_service import ReferralService
 from bot.services.reward_service import GIB, Reward, grant_reward, journal_grant_id
 from bot.services.reward_worker import RewardWorker
@@ -18,7 +21,7 @@ from config.tariffs_config import TariffsConfig
 from db.activity_models import MessageLog
 from db.base import Base
 from db.dal.reward_dal import merge_grants, received_totals
-from db.models import Payment, User, UserBalanceLedgerEntry
+from db.models import Payment, PromoCode, PromoCodeActivation, User, UserBalanceLedgerEntry
 from db.reward_models import RewardGrant
 from tests.support.settings_stub import settings_stub
 
@@ -108,6 +111,67 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             self.assertEqual(
                 (await received_totals(session, 1, "referral_inviter"))["balance"], {"RUB": 120}
             )
+
+    async def test_promo_balance_credit_spends_one_use_only_after_ledger_posting(self):
+        subscriptions = SimpleNamespace(extend_active_subscription_days=AsyncMock())
+        i18n = SimpleNamespace(gettext=lambda _locale, key, **_params: key)
+        service = PromoCodeService(self.settings, subscriptions, None, i18n)
+        async with self.sessions.begin() as session:
+            await service.issue_code(
+                session,
+                code="CREDIT",
+                effects=PromoEffects(balance_amount_minor=15050, balance_currency="RUB"),
+                max_activations=2,
+                valid_until=None,
+                origin="admin",
+                created_by_admin_id=1,
+            )
+
+        for settings, reason in (
+            (settings_stub(USER_BALANCE_ENABLED=False), "promo_balance_disabled"),
+            (
+                settings_stub(USER_BALANCE_ENABLED=True, USER_BALANCE_CURRENCY="JPY"),
+                "promo_balance_currency_changed",
+            ),
+        ):
+            unavailable = PromoCodeService(settings, subscriptions, None, i18n)
+            async with self.sessions.begin() as session:
+                status = await unavailable.get_promo_code_status(session, 1, "CREDIT", "en")
+                self.assertEqual((status.status, status.message), ("unavailable", reason))
+                self.assertEqual(
+                    await unavailable.apply_promo_code(session, 1, "CREDIT", "en"), (False, reason)
+                )
+
+        async with self.sessions.begin() as session:
+            with (
+                patch(
+                    "bot.services.reward_service.post_reward_balance",
+                    AsyncMock(side_effect=RuntimeError("ledger unavailable")),
+                ),
+                self.assertRaisesRegex(RuntimeError, "ledger unavailable"),
+            ):
+                await service.apply_promo_code(session, 1, "CREDIT", "en")
+            self.assertEqual(await session.scalar(select(PromoCode.current_activations)), 0)
+            self.assertIsNone(await session.scalar(select(PromoCodeActivation)))
+            self.assertIsNone(await session.scalar(select(RewardGrant)))
+
+        async with self.sessions.begin() as session:
+            status = await service.get_promo_code_status(session, 1, "CREDIT", "en")
+            self.assertEqual((status.status, status.balance_amount_minor), ("standalone", 15050))
+            self.assertEqual(
+                await service.apply_promo_code(session, 1, "CREDIT", "en"),
+                (True, PromoBalanceCredited(15050, "RUB")),
+            )
+        async with self.sessions.begin() as session:
+            success, _ = await service.apply_promo_code(session, 1, "CREDIT", "en")
+            self.assertFalse(success)
+            self.assertEqual(await session.scalar(select(PromoCode.current_activations)), 1)
+            activation = (await session.scalars(select(PromoCodeActivation))).one()
+            entry = (await session.scalars(select(UserBalanceLedgerEntry))).one()
+            self.assertEqual((activation.user_id, activation.balance_amount_minor), (1, 15050))
+            self.assertEqual((entry.user_id, entry.amount_minor, entry.currency), (1, 15050, "RUB"))
+            self.assertEqual(entry.state, "posted")
+        subscriptions.extend_active_subscription_days.assert_not_awaited()
 
     async def test_admin_journal_carries_reward_terms_and_keeps_old_text(self):
         from aiohttp.test_utils import make_mocked_request

@@ -277,6 +277,7 @@ async def get_all_promo_codes_with_details(
     has_discount = func.coalesce(PromoCode.discount_percent, 0) > 0
     has_duration = func.coalesce(PromoCode.duration_multiplier, 1) > 1
     has_traffic = func.coalesce(PromoCode.traffic_multiplier, 1) > 1
+    has_balance_credit = func.coalesce(PromoCode.balance_amount_minor, 0) > 0
     effect_count = (
         case((has_bonus, 1), else_=0)
         + case((has_regular_traffic_grant, 1), else_=0)
@@ -289,6 +290,7 @@ async def get_all_promo_codes_with_details(
         (effect_count > 1, 2),
         (has_discount, 1),
         (or_(has_duration, has_traffic), 3),
+        (has_balance_credit, 4),
         else_=0,
     )
     status_rank = case(
@@ -310,6 +312,7 @@ async def get_all_promo_codes_with_details(
             PromoCode.discount_percent,
             PromoCode.duration_multiplier,
             PromoCode.traffic_multiplier,
+            PromoCode.balance_amount_minor,
         ),
         "scope": (PromoCode.applies_to,),
         "eligibility": (
@@ -394,7 +397,11 @@ async def get_promo_activations_by_code_id(
         "amount": (Payment.amount,),
         "base": (PromoCodeActivation.base_amount,),
         "discount": (PromoCodeActivation.discount_amount,),
-        "grant": (PromoCodeActivation.granted_days, PromoCodeActivation.granted_gb),
+        "grant": (
+            PromoCodeActivation.granted_days,
+            PromoCodeActivation.granted_gb,
+            PromoCodeActivation.balance_amount_minor,
+        ),
         "effect": (PromoCodeActivation.effect_summary,),
         "status": (Payment.status,),
         "provider": (Payment.provider,),
@@ -720,6 +727,8 @@ async def consume_promo_activation(
     granted_gb: float | None = None,
     granted_regular_traffic_gb: float | None = None,
     granted_premium_traffic_gb: float | None = None,
+    balance_amount_minor: int | None = None,
+    balance_currency: str | None = None,
     allow_existing_user: bool = False,
 ) -> PromoCodeActivation | None:
     """Atomically increment usage and record the activation in one transaction.
@@ -789,6 +798,8 @@ async def consume_promo_activation(
         "granted_gb": granted_gb,
         "granted_regular_traffic_gb": granted_regular_traffic_gb,
         "granted_premium_traffic_gb": granted_premium_traffic_gb,
+        "balance_amount_minor": balance_amount_minor,
+        "balance_currency": balance_currency,
         "is_manual_override": bool(existing_activation and allow_existing_user),
         "activated_at": datetime.now(UTC),
     }

@@ -15,19 +15,13 @@
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
+  import type { PromoEffectKind } from "$lib/admin/promoEffectDraft";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Promo = components["schemas"]["PromoOut"];
   type PromoPatch = components["schemas"]["PromoUpdateBody"];
   type PromoActivation = components["schemas"]["PromoActivationOut"];
   type PromoRevenueSummary = components["schemas"]["PromoRevenueSummaryOut"];
-  type PromoEffectKind =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier";
   type PromoEditTab = "settings" | "activations";
   type PromoEditField =
     | "is_active"
@@ -35,6 +29,7 @@
     | "max_activations"
     | "valid_until"
     | "bonus_days"
+    | "balance_amount_minor"
     | "regular_traffic_gb"
     | "premium_traffic_gb"
     | "bonus_requires_payment"
@@ -58,6 +53,7 @@
 
   let {
     at,
+    balanceCurrency,
     activationsLoading,
     activationsPage,
     activationsPageCount,
@@ -110,6 +106,7 @@
     openPromoLink: (link: string | null | undefined) => void;
     paymentStatusVariant: (status: string | null | undefined) => AdminBadgeVariant;
     promoBasicsDirtyCount: number;
+    balanceCurrency: string;
     promoEditDraft: PromoPatch;
     promoEditOpen: boolean;
     promoEditTab: PromoEditTab;
@@ -237,6 +234,7 @@
                   <AdminField label={at("promo_label_scope", {}, "Scope")}>
                     <AdminSelect
                       value={promoEditDraft.applies_to || "all"}
+                      disabled={Boolean(promoEditDraft.balance_amount_minor)}
                       items={scopeItems}
                       placeholder={at("promo_label_scope", {}, "Scope")}
                       onValueChange={onScopeChange}
@@ -339,9 +337,15 @@
               <header class="admin-editor-section-head">
                 <div class="admin-editor-section-title">
                   <strong>{at("promo_col_effect", {}, "Effect")}</strong>
-                  <small>
-                    {at("promo_effect_multiple_hint", {}, "Select one or more effects to combine.")}
-                  </small>
+                  {#if !promoEditDraft.balance_amount_minor}
+                    <small>
+                      {at(
+                        "promo_effect_multiple_hint",
+                        {},
+                        "Select one or more effects to combine."
+                      )}
+                    </small>
+                  {/if}
                 </div>
                 {#if promoEffectDirtyCount}
                   <AdminBadge variant="warning">
@@ -353,24 +357,27 @@
                   </AdminBadge>
                 {/if}
               </header>
-              <PromoPartnerAssignment
-                {at}
-                disabled={Boolean(promoEditDraft.target_tariff_key)}
-                discount={promoEditDraft.discount_percent}
-                partnerId={promoEditDraft.partner_id}
-                enabled={promoEditDraft.partner_enabled}
-                search={promosStore.searchPromoPartners}
-                onchange={(patch) => promosStore.updateEditDraft(patch)}
-              />
-              <PromoTariffTarget
-                {at}
-                items={upgradeTargets}
-                value={promoEditDraft.target_tariff_key}
-                onchange={(patch) => promosStore.updateEditDraft(patch)}
-              />
+              {#if !promoEditDraft.balance_amount_minor}
+                <PromoPartnerAssignment
+                  {at}
+                  disabled={Boolean(promoEditDraft.target_tariff_key)}
+                  discount={promoEditDraft.discount_percent}
+                  partnerId={promoEditDraft.partner_id}
+                  enabled={promoEditDraft.partner_enabled}
+                  search={promosStore.searchPromoPartners}
+                  onchange={(patch) => promosStore.updateEditDraft(patch)}
+                />
+                <PromoTariffTarget
+                  {at}
+                  items={upgradeTargets}
+                  value={promoEditDraft.target_tariff_key}
+                  onchange={(patch) => promosStore.updateEditDraft(patch)}
+                />
+              {/if}
               <PromoEffectSelector
                 exclusive={Boolean(promoEditDraft.target_tariff_key)}
                 {at}
+                {balanceCurrency}
                 values={promoEditDraft}
                 dirtyFields={promoEffectDirtyFields}
                 bonusRequiresPayment={Boolean(promoEditDraft.bonus_requires_payment)}
@@ -381,98 +388,100 @@
               />
             </section>
 
-            <section
-              class="admin-editor-section admin-promo-editor-section admin-promo-eligibility-section"
-              class:is-dirty={promoEligibilityDirtyCount}
-            >
-              <header class="admin-editor-section-head">
-                <div class="admin-editor-section-title">
-                  <strong>{at("promo_col_eligibility", {}, "Eligibility")}</strong>
-                  <small>
-                    {promoEditUsesCheckout
-                      ? at(
-                          "promo_conditions_hint",
-                          {},
-                          "Optional purchase requirements checked before the code can be applied."
-                        )
-                      : at(
-                          "promo_conditions_disabled_for_instant_bonus",
-                          {},
-                          "Instant bonus-day grants do not use purchase requirements."
-                        )}
-                  </small>
-                </div>
-                {#if promoEligibilityDirtyCount}
-                  <AdminBadge variant="warning">
-                    {at(
-                      "settings_dirty_count",
-                      { count: promoEligibilityDirtyCount },
-                      `Changes: ${promoEligibilityDirtyCount}`
-                    )}
-                  </AdminBadge>
-                {/if}
-              </header>
-              <div class="admin-promo-fields-grid admin-promo-eligibility-grid">
-                <PromoSubscriptionRestrictions
-                  {at}
-                  {tariffItems}
-                  tariffKey={promoEditDraft.subscription_tariff_key}
-                  durationDays={promoEditDraft.exact_subscription_days}
-                  disabled={!promoEditUsesCheckout ||
-                    !["all", "subscription"].includes(promoEditDraft.applies_to ?? "all")}
-                  dirty={editFieldDirty}
-                  onTariffChange={(subscription_tariff_key) =>
-                    promosStore.updateEditDraft({ subscription_tariff_key })}
-                  onDurationChange={(exact_subscription_days) =>
-                    promosStore.updateEditDraft({ exact_subscription_days })}
-                />
-                <div
-                  class="admin-promo-field-shell"
-                  class:is-dirty={editFieldDirty("min_subscription_days")}
-                >
-                  <AdminField label={at("promo_label_min_days", {}, "Minimum duration, days")}>
-                    <Input
-                      type="number"
-                      class="input"
-                      min="1"
-                      disabled={!promoEditUsesCheckout}
-                      value={promoEditDraft.min_subscription_days == null
-                        ? ""
-                        : String(promoEditDraft.min_subscription_days)}
-                      oninput={(e) => updateEditNumber("min_subscription_days", inputValue(e))}
-                    />
-                  </AdminField>
-                  {#if editFieldDirty("min_subscription_days")}
-                    <AdminBadge variant="warning"
-                      >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
-                    >
+            {#if !promoEditDraft.balance_amount_minor}
+              <section
+                class="admin-editor-section admin-promo-editor-section admin-promo-eligibility-section"
+                class:is-dirty={promoEligibilityDirtyCount}
+              >
+                <header class="admin-editor-section-head">
+                  <div class="admin-editor-section-title">
+                    <strong>{at("promo_col_eligibility", {}, "Eligibility")}</strong>
+                    <small>
+                      {promoEditUsesCheckout
+                        ? at(
+                            "promo_conditions_hint",
+                            {},
+                            "Optional purchase requirements checked before the code can be applied."
+                          )
+                        : at(
+                            "promo_conditions_disabled_for_instant_bonus",
+                            {},
+                            "Instant bonus-day grants do not use purchase requirements."
+                          )}
+                    </small>
+                  </div>
+                  {#if promoEligibilityDirtyCount}
+                    <AdminBadge variant="warning">
+                      {at(
+                        "settings_dirty_count",
+                        { count: promoEligibilityDirtyCount },
+                        `Changes: ${promoEligibilityDirtyCount}`
+                      )}
+                    </AdminBadge>
                   {/if}
+                </header>
+                <div class="admin-promo-fields-grid admin-promo-eligibility-grid">
+                  <PromoSubscriptionRestrictions
+                    {at}
+                    {tariffItems}
+                    tariffKey={promoEditDraft.subscription_tariff_key}
+                    durationDays={promoEditDraft.exact_subscription_days}
+                    disabled={!promoEditUsesCheckout ||
+                      !["all", "subscription"].includes(promoEditDraft.applies_to ?? "all")}
+                    dirty={editFieldDirty}
+                    onTariffChange={(subscription_tariff_key) =>
+                      promosStore.updateEditDraft({ subscription_tariff_key })}
+                    onDurationChange={(exact_subscription_days) =>
+                      promosStore.updateEditDraft({ exact_subscription_days })}
+                  />
+                  <div
+                    class="admin-promo-field-shell"
+                    class:is-dirty={editFieldDirty("min_subscription_days")}
+                  >
+                    <AdminField label={at("promo_label_min_days", {}, "Minimum duration, days")}>
+                      <Input
+                        type="number"
+                        class="input"
+                        min="1"
+                        disabled={!promoEditUsesCheckout}
+                        value={promoEditDraft.min_subscription_days == null
+                          ? ""
+                          : String(promoEditDraft.min_subscription_days)}
+                        oninput={(e) => updateEditNumber("min_subscription_days", inputValue(e))}
+                      />
+                    </AdminField>
+                    {#if editFieldDirty("min_subscription_days")}
+                      <AdminBadge variant="warning"
+                        >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
+                      >
+                    {/if}
+                  </div>
+                  <div
+                    class="admin-promo-field-shell"
+                    class:is-dirty={editFieldDirty("min_traffic_gb")}
+                  >
+                    <AdminField label={at("promo_label_min_gb", {}, "Min GB")}>
+                      <Input
+                        type="number"
+                        class="input"
+                        min="0"
+                        step="0.01"
+                        disabled={!promoEditUsesCheckout || hasFixedGrant(promoEditDraft)}
+                        value={promoEditDraft.min_traffic_gb == null
+                          ? ""
+                          : String(promoEditDraft.min_traffic_gb)}
+                        oninput={(e) => updateEditNumber("min_traffic_gb", inputValue(e))}
+                      />
+                    </AdminField>
+                    {#if editFieldDirty("min_traffic_gb")}
+                      <AdminBadge variant="warning"
+                        >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
+                      >
+                    {/if}
+                  </div>
                 </div>
-                <div
-                  class="admin-promo-field-shell"
-                  class:is-dirty={editFieldDirty("min_traffic_gb")}
-                >
-                  <AdminField label={at("promo_label_min_gb", {}, "Min GB")}>
-                    <Input
-                      type="number"
-                      class="input"
-                      min="0"
-                      step="0.01"
-                      disabled={!promoEditUsesCheckout || hasFixedGrant(promoEditDraft)}
-                      value={promoEditDraft.min_traffic_gb == null
-                        ? ""
-                        : String(promoEditDraft.min_traffic_gb)}
-                      oninput={(e) => updateEditNumber("min_traffic_gb", inputValue(e))}
-                    />
-                  </AdminField>
-                  {#if editFieldDirty("min_traffic_gb")}
-                    <AdminBadge variant="warning"
-                      >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
-                    >
-                  {/if}
-                </div>
-              </div>
-            </section>
+              </section>
+            {/if}
 
             <section
               class="admin-editor-section admin-promo-editor-section admin-promo-links-section"
@@ -589,7 +598,11 @@
               </span>
             {/if}
             <AdminButton onclick={closePromoEditor}>{at("btn_cancel", {}, "Cancel")}</AdminButton>
-            <AdminButton variant="primary" onclick={promosStore.savePromo}>
+            <AdminButton
+              variant="primary"
+              disabled={promoEditDraft.balance_amount_minor === -1}
+              onclick={promosStore.savePromo}
+            >
               {at("btn_save", {}, "Save")}
             </AdminButton>
           </div>

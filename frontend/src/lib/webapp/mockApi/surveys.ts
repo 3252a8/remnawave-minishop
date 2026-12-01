@@ -1,5 +1,5 @@
 import { DEV_MOCK } from "../previewMock.js";
-import { currentDemoBalance, creditDemoSurveyBalance } from "./balance";
+import { currentDemoBalance, creditDemoBalance } from "./balance";
 type Question = { question: string; options: string[] };
 type Survey = {
   id: number;
@@ -123,7 +123,7 @@ export function restoreDemoSurveyBalance() {
       appliedRewards.has(item.id)
     )
       continue;
-    creditDemoSurveyBalance(item.amount_minor, item.question);
+    creditDemoBalance(item.amount_minor, item.question);
     appliedRewards.add(item.id);
   }
   return appliedRewards.size ? wallet : null;

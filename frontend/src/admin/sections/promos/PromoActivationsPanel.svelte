@@ -15,6 +15,7 @@
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import { formatAdminPromoEffect } from "$lib/admin/promoEffectDisplay.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
+  import { currencyDisplay } from "$lib/currency.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type PromoActivation = components["schemas"]["PromoActivationOut"];
@@ -92,6 +93,7 @@
   }
 
   function activationEffectText(row: PromoActivation): string {
+    if (row.balance_amount_minor) return at("promo_effect_balance_title");
     return formatAdminPromoEffect(row, at);
   }
 
@@ -121,6 +123,9 @@
   }
 
   function grantLabel(row: PromoActivation): string {
+    if (row.balance_amount_minor && row.balance_currency) {
+      return `+${currencyDisplay(row.balance_currency).minor(row.balance_amount_minor)}`;
+    }
     const parts: string[] = [];
     if (Number(row.granted_days || 0) > 0) {
       parts.push(`+${numberText(row.granted_days)} ${at("days_short", {}, "d")}`);

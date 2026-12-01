@@ -59,6 +59,7 @@ type PromosState = {
   promosScope: PromoScopeFilter;
   promoKind: PromoKind;
   promoOwnedTotal: number;
+  promoBalanceCurrency: string;
   promosLoading: boolean;
   promoCreateOpen: boolean;
   promoDraft: PromoDraft;
@@ -137,6 +138,7 @@ class AdminPromosError extends Error {
 const defaultPromoDraft = (): PromoDraft => ({
   code: "",
   bonus_days: 7,
+  balance_amount_minor: 0,
   regular_traffic_gb: 0,
   premium_traffic_gb: 0,
   discount_percent: null,
@@ -160,6 +162,7 @@ const defaultPromoDraft = (): PromoDraft => ({
 const defaultPromoPatchDraft = (): PromoPatch => ({
   is_active: null,
   bonus_days: null,
+  balance_amount_minor: null,
   regular_traffic_gb: null,
   premium_traffic_gb: null,
   discount_percent: null,
@@ -185,6 +188,7 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
   return {
     is_active: promo.is_active,
     bonus_days: promo.bonus_days,
+    balance_amount_minor: promo.balance_amount_minor ?? 0,
     regular_traffic_gb: promo.regular_traffic_gb,
     premium_traffic_gb: promo.premium_traffic_gb,
     discount_percent: promo.discount_percent,
@@ -253,6 +257,7 @@ export function createPromosStore({
     promosScope: "",
     promoKind: "shared",
     promoOwnedTotal: 0,
+    promoBalanceCurrency: "",
     promosLoading: false,
     promoCreateOpen: false,
     promoDraft: defaultPromoDraft(),
@@ -418,6 +423,7 @@ export function createPromosStore({
       promos = payload.promos || [];
       state.promosTotal = payload.total || 0;
       state.promoOwnedTotal = payload.owned_total || 0;
+      state.promoBalanceCurrency = payload.balance_currency || "";
     } catch (error) {
       if (requestSeq !== promosRequestSeq) return;
       if (error instanceof AdminPromosError) {

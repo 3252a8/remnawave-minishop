@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -60,6 +61,7 @@ register_contract(
                 "page_size": {"type": "integer", "minimum": 1, "maximum": 100},
                 "total": {"type": "integer", "minimum": 0},
                 "owned_total": {"type": "integer", "minimum": 0},
+                "balance_currency": {"type": "string"},
             },
         ),
         models=(PromoOut,),
@@ -236,6 +238,7 @@ async def admin_promos_list_route(request: web.Request) -> web.Response:
             "page_size": page_size,
             "total": int(total or 0),
             "owned_total": int(owned_total or 0),
+            "balance_currency": get_settings(request).balance_settings.currency,
         }
     )
 
@@ -345,9 +348,12 @@ async def admin_promo_create_route(request: web.Request) -> web.Response:
             )
             if problem:
                 return _error(400, problem)
+            effects = body.to_effects()
+            if effects.has_balance_credit:
+                effects = replace(effects, balance_currency=settings.balance_settings.currency)
             promo = await PromoCodeService.issue_code(
                 session,
-                effects=body.to_effects(),
+                effects=effects,
                 code=body.code,
                 max_activations=max_activations,
                 valid_until=valid_until,
@@ -382,7 +388,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
         update_data["is_active"] = bool(body.is_active)
     if "bonus_days" in fields_set and body.bonus_days is not None:
         update_data["bonus_days"] = int(body.bonus_days)
-    for field in ("regular_traffic_gb", "premium_traffic_gb"):
+    for field in ("regular_traffic_gb", "premium_traffic_gb", "balance_amount_minor"):
         if field in fields_set:
             update_data[field] = getattr(body, field)
     if "bonus_requires_payment" in fields_set:
@@ -434,6 +440,12 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
         current = await promo_code_dal.get_promo_code_by_id(session, promo_id)
         if not current:
             return _error(404, "not_found")
+        if "balance_amount_minor" in update_data:
+            update_data["balance_currency"] = (
+                (getattr(current, "balance_currency", None) or settings.balance_settings.currency)
+                if update_data["balance_amount_minor"]
+                else None
+            )
         if "max_activations" in update_data and int(update_data["max_activations"]) < int(
             current.current_activations or 0
         ):
@@ -442,6 +454,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
             "bonus_days",
             "regular_traffic_gb",
             "premium_traffic_gb",
+            "balance_amount_minor",
             "discount_percent",
             "duration_multiplier",
             "traffic_multiplier",
@@ -462,6 +475,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
                 "bonus_days": getattr(current, "bonus_days", 0),
                 "regular_traffic_gb": getattr(current, "regular_traffic_gb", None),
                 "premium_traffic_gb": getattr(current, "premium_traffic_gb", None),
+                "balance_amount_minor": getattr(current, "balance_amount_minor", None),
                 "discount_percent": getattr(current, "discount_percent", None),
                 "duration_multiplier": getattr(current, "duration_multiplier", None),
                 "traffic_multiplier": getattr(current, "traffic_multiplier", None),

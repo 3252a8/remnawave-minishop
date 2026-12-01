@@ -53,6 +53,8 @@
   };
   const emptyEffects: Effects = {
     ...disabledEffects,
+    balance_amount_minor: 0,
+    balance_currency: null,
     applies_to: "all",
     bonus_requires_payment: false,
     min_subscription_days: null,
@@ -196,11 +198,15 @@
             {at}
             values={effects}
             bonusRequiresPayment={Boolean(effects.bonus_requires_payment)}
-            onEnabledChange={toggleEffect}
-            onNumberInput={(key, value) =>
-              updateEffects({
-                [key]: value === "" ? disabledEffects[key] : Number(value),
-              })}
+            onEnabledChange={(key, checked) => {
+              if (key !== "balance_amount_minor") toggleEffect(key, checked);
+            }}
+            onNumberInput={(key, value) => {
+              if (key !== "balance_amount_minor")
+                updateEffects({
+                  [key]: value === "" ? disabledEffects[key] : Number(value),
+                });
+            }}
             onBonusRequiresPaymentChange={(checked) =>
               updateEffects({ bonus_requires_payment: checked })}
           />

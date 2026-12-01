@@ -628,6 +628,7 @@ async def start_command_handler(
     if promo_code_to_apply:
         try:
             from bot.services.promo_code_service import (
+                PromoBalanceCredited,
                 PromoCheckoutRequired,
                 PromoCodeService,
                 PromoTariffAssigned,
@@ -641,6 +642,14 @@ async def start_command_handler(
             success, result = await promo_code_service.apply_promo_code(
                 session, user_id, promo_code_to_apply, current_lang
             )
+
+            if success and isinstance(result, PromoBalanceCredited):
+                await session.commit()
+                await message.answer(result.bot_message(_))
+                await send_main_menu(
+                    message, settings, i18n_data, subscription_service, session, is_edit=False
+                )
+                return
 
             if success and isinstance(result, PromoTariffPreview):
                 from .promo_tariff_confirm import show_tariff_preview

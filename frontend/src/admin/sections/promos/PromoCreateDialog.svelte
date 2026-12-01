@@ -6,36 +6,16 @@
   import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
-  import type { components } from "$lib/api/openapi.generated";
+  import type { CreateNumberField, PromoDraft, PromoEffectKind } from "$lib/admin/promoEffectDraft";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-  type PromoDraft = Omit<components["schemas"]["PromoCreateBody"], "valid_days"> & {
-    valid_days: number;
-  };
-  type CreateNumberField =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier"
-    | "min_subscription_days"
-    | "min_traffic_gb"
-    | "max_activations"
-    | "valid_days";
-  type PromoEffectKind =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier";
   type ScopeItem = { value: string; label: string };
 
   type Props = {
     searchPartners: (q: string) => Promise<{ value: string; label: string }[]>;
     at: TranslateFn;
     draft: PromoDraft;
+    balanceCurrency: string;
     onBonusRequiresPaymentChange: (checked: boolean) => void;
     onClose: () => void;
     onCodeInput: (code: string) => void;
@@ -54,6 +34,7 @@
   let {
     at,
     draft,
+    balanceCurrency,
     onBonusRequiresPaymentChange,
     onClose,
     onCodeInput,
@@ -103,7 +84,10 @@
       </div>
     </div>
 
-    <div class="admin-promo-settings-grid">
+    <div
+      class="admin-promo-settings-grid"
+      class:admin-promo-balance-selected={Boolean(draft.balance_amount_minor)}
+    >
       <section class="admin-editor-section admin-promo-editor-section admin-promo-basics-section">
         <header class="admin-editor-section-head">
           <div class="admin-editor-section-title">
@@ -126,6 +110,7 @@
             <AdminField label={at("promo_label_scope", {}, "Scope")}>
               <AdminSelect
                 value={draft.applies_to || "all"}
+                disabled={Boolean(draft.balance_amount_minor)}
                 items={scopeItems}
                 placeholder={at("promo_label_scope", {}, "Scope")}
                 onValueChange={onScopeChange}
@@ -157,96 +142,104 @@
         </div>
       </section>
 
-      <section
-        class="admin-editor-section admin-promo-editor-section admin-promo-eligibility-section"
-      >
-        <header class="admin-editor-section-head">
-          <div class="admin-editor-section-title">
-            <strong>{at("promo_col_eligibility", {}, "Eligibility")}</strong>
-            <small>
-              {usesCheckout
-                ? at(
-                    "promo_conditions_hint",
-                    {},
-                    "Optional purchase requirements checked before the code can be applied."
-                  )
-                : at(
-                    "promo_conditions_disabled_for_instant_bonus",
-                    {},
-                    "Instant bonus-day grants do not use purchase requirements."
-                  )}
-            </small>
+      {#if !draft.balance_amount_minor}
+        <section
+          class="admin-editor-section admin-promo-editor-section admin-promo-eligibility-section"
+        >
+          <header class="admin-editor-section-head">
+            <div class="admin-editor-section-title">
+              <strong>{at("promo_col_eligibility", {}, "Eligibility")}</strong>
+              <small>
+                {usesCheckout
+                  ? at(
+                      "promo_conditions_hint",
+                      {},
+                      "Optional purchase requirements checked before the code can be applied."
+                    )
+                  : at(
+                      "promo_conditions_disabled_for_instant_bonus",
+                      {},
+                      "Instant bonus-day grants do not use purchase requirements."
+                    )}
+              </small>
+            </div>
+          </header>
+          <div class="admin-promo-fields-grid admin-promo-eligibility-grid">
+            <PromoSubscriptionRestrictions
+              {at}
+              {tariffItems}
+              tariffKey={draft.subscription_tariff_key}
+              durationDays={draft.exact_subscription_days}
+              disabled={!usesCheckout ||
+                !["all", "subscription"].includes(draft.applies_to ?? "all")}
+              onTariffChange={(subscription_tariff_key) =>
+                onRestrictionsChange({ subscription_tariff_key })}
+              onDurationChange={(exact_subscription_days) =>
+                onRestrictionsChange({ exact_subscription_days })}
+            />
+            <div class="admin-promo-field-shell">
+              <AdminField label={at("promo_label_min_days", {}, "Minimum duration, days")}>
+                <Input
+                  type="number"
+                  class="input"
+                  min="1"
+                  disabled={!usesCheckout}
+                  value={draft.min_subscription_days == null
+                    ? ""
+                    : String(draft.min_subscription_days)}
+                  oninput={(event) => onNumberInput("min_subscription_days", inputValue(event))}
+                />
+              </AdminField>
+            </div>
+            <div class="admin-promo-field-shell">
+              <AdminField label={at("promo_label_min_gb", {}, "Min GB")}>
+                <Input
+                  type="number"
+                  class="input"
+                  min="0"
+                  step="0.01"
+                  disabled={!usesCheckout || hasFixedGrant(draft)}
+                  value={draft.min_traffic_gb == null ? "" : String(draft.min_traffic_gb)}
+                  oninput={(event) => onNumberInput("min_traffic_gb", inputValue(event))}
+                />
+              </AdminField>
+            </div>
           </div>
-        </header>
-        <div class="admin-promo-fields-grid admin-promo-eligibility-grid">
-          <PromoSubscriptionRestrictions
-            {at}
-            {tariffItems}
-            tariffKey={draft.subscription_tariff_key}
-            durationDays={draft.exact_subscription_days}
-            disabled={!usesCheckout || !["all", "subscription"].includes(draft.applies_to ?? "all")}
-            onTariffChange={(subscription_tariff_key) =>
-              onRestrictionsChange({ subscription_tariff_key })}
-            onDurationChange={(exact_subscription_days) =>
-              onRestrictionsChange({ exact_subscription_days })}
-          />
-          <div class="admin-promo-field-shell">
-            <AdminField label={at("promo_label_min_days", {}, "Minimum duration, days")}>
-              <Input
-                type="number"
-                class="input"
-                min="1"
-                disabled={!usesCheckout}
-                value={draft.min_subscription_days == null
-                  ? ""
-                  : String(draft.min_subscription_days)}
-                oninput={(event) => onNumberInput("min_subscription_days", inputValue(event))}
-              />
-            </AdminField>
-          </div>
-          <div class="admin-promo-field-shell">
-            <AdminField label={at("promo_label_min_gb", {}, "Min GB")}>
-              <Input
-                type="number"
-                class="input"
-                min="0"
-                step="0.01"
-                disabled={!usesCheckout || hasFixedGrant(draft)}
-                value={draft.min_traffic_gb == null ? "" : String(draft.min_traffic_gb)}
-                oninput={(event) => onNumberInput("min_traffic_gb", inputValue(event))}
-              />
-            </AdminField>
-          </div>
-        </div>
-      </section>
+        </section>
+      {/if}
 
       <section class="admin-editor-section admin-promo-editor-section admin-promo-effect-section">
         <header class="admin-editor-section-head">
           <div class="admin-editor-section-title">
             <strong>{at("promo_col_effect", {}, "Effect")}</strong>
-            <small>
-              {at("promo_effect_multiple_hint", {}, "Select one or more effects to combine.")}
-            </small>
+            {#if !draft.balance_amount_minor}
+              <small>
+                {at("promo_effect_multiple_hint", {}, "Select one or more effects to combine.")}
+              </small>
+            {/if}
           </div>
         </header>
-        <PromoPartnerAssignment
-          {at}
-          disabled={Boolean(draft.target_tariff_key)}
-          discount={draft.discount_percent}
-          partnerId={draft.partner_id}
-          enabled={draft.partner_enabled}
-          search={searchPartners}
-          onchange={onRestrictionsChange}
-        />
-        <PromoTariffTarget
-          {at}
-          items={upgradeTargets}
-          value={draft.target_tariff_key}
-          onchange={(patch) => onRestrictionsChange(patch as Partial<PromoDraft>)}
-        />
+        {#if !draft.balance_amount_minor}
+          <PromoPartnerAssignment
+            {at}
+            disabled={Boolean(draft.target_tariff_key)}
+            discount={draft.discount_percent}
+            partnerId={draft.partner_id}
+            enabled={draft.partner_enabled}
+            search={searchPartners}
+            onchange={onRestrictionsChange}
+          />
+          <PromoTariffTarget
+            {at}
+            items={upgradeTargets}
+            value={draft.target_tariff_key}
+            onchange={(patch) => onRestrictionsChange(patch as Partial<PromoDraft>)}
+          />
+        {/if}
         <PromoEffectSelector
           exclusive={Boolean(draft.target_tariff_key)}
           {at}
+          {balanceCurrency}
           values={draft}
           bonusRequiresPayment={Boolean(draft.bonus_requires_payment)}
           onEnabledChange={onEffectEnabledChange}
@@ -258,7 +251,11 @@
 
     <div class="admin-dialog-actions admin-promo-dialog-actions">
       <AdminButton onclick={onClose}>{at("btn_cancel", {}, "Cancel")}</AdminButton>
-      <AdminButton variant="primary" onclick={onCreate}>
+      <AdminButton
+        variant="primary"
+        disabled={draft.balance_amount_minor === -1}
+        onclick={onCreate}
+      >
         {at("btn_create", {}, "Create")}
       </AdminButton>
     </div>

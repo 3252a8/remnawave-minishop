@@ -1,3 +1,5 @@
+import { currencyDisplay } from "../currency";
+
 export type AdminTranslate = (
   key: string,
   params?: Record<string, unknown>,
@@ -8,6 +10,8 @@ export type PromoEffectSource = {
   bonus_days?: number | string | null;
   regular_traffic_gb?: number | string | null;
   premium_traffic_gb?: number | string | null;
+  balance_amount_minor?: number | null;
+  balance_currency?: string | null;
   discount_percent?: number | string | null;
   duration_multiplier?: number | string | null;
   traffic_multiplier?: number | string | null;
@@ -114,6 +118,10 @@ export function formatAdminPromoEffect(
 ): string {
   if (source.target_tariff_key)
     return at("promo_target_value", { tariff: source.target_tariff_key });
+  if (source.balance_amount_minor && source.balance_currency) {
+    const amount = currencyDisplay(source.balance_currency).minor(source.balance_amount_minor);
+    return at("promo_effect_balance_value", { amount });
+  }
   const values = resolvedEffectValues(source);
   if (!values) return String(source.effect_summary || "").trim() || "—";
 

@@ -12,6 +12,7 @@ from bot.keyboards.inline.user_keyboards import (
 )
 from bot.middlewares.i18n import JsonI18n
 from bot.services.promo_code_service import (
+    PromoBalanceCredited,
     PromoCheckoutRequired,
     PromoCodeService,
     PromoTariffAssigned,
@@ -173,6 +174,11 @@ async def process_promo_code_input(
     success, result = await promo_code_service.apply_promo_code(
         session, account_user_id, code_input, current_lang
     )
+    if success and isinstance(result, PromoBalanceCredited):
+        await session.commit()
+        await message.answer(result.bot_message(_), reply_markup=back_markup)
+        await state.clear()
+        return
     if success and isinstance(result, PromoTariffPreview):
         await session.commit()
         await show_tariff_preview(message, state, result, _)

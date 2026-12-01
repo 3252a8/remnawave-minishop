@@ -1,3 +1,4 @@
+import { currencyDisplay } from "../currency.js";
 import { formatCompactNumber } from "./formatters.js";
 import type { TermUnitLabel } from "./types.js";
 
@@ -18,10 +19,23 @@ function nonDefaultMultiplier(value: unknown): number | null {
   return numeric !== null && numeric !== 1 ? numeric : null;
 }
 
+export function formatPromoBalanceAmount(
+  payload: Record<string, unknown>,
+  locale?: string
+): string {
+  const amount = positiveNumber(payload.balance_amount_minor);
+  const currency = payload.balance_currency;
+  return amount !== null && typeof currency === "string" && currency
+    ? currencyDisplay(currency, locale).minor(amount)
+    : "";
+}
+
 export function formatPromoEffectSummary(
   payload: Record<string, unknown>,
   { t, termUnitLabel }: PromoEffectSummaryDeps
 ): string {
+  const balanceAmount = formatPromoBalanceAmount(payload);
+  if (balanceAmount) return t("wa_promo_effect_balance", { amount: balanceAmount });
   const parts: string[] = [];
   const bonusDays = positiveNumber(payload.bonus_days);
   const regularTrafficGb = positiveNumber(payload.regular_traffic_gb);

@@ -437,7 +437,9 @@ export function demoApiResponse(
       demoPromos().unshift({
         id: 3900 + demoPromos().length + 1,
         code: body.code || "DEMO",
-        bonus_days: Number(body.bonus_days || 7),
+        bonus_days: Number(body.bonus_days ?? 7),
+        balance_amount_minor: Number(body.balance_amount_minor || 0),
+        balance_currency: body.balance_amount_minor ? "RUB" : null,
         max_activations: Number(body.max_activations || 1),
         current_activations: 0,
         is_active: true,
@@ -571,6 +573,7 @@ export function demoApiResponse(
       ),
       total: page.total,
       owned_total: allPromos.filter((promo) => Boolean(promo.user_id)).length,
+      balance_currency: "RUB",
       page: page.page,
       page_size: page.pageSize,
     };
@@ -600,7 +603,11 @@ export function demoApiResponse(
       setDemoPromos(demoPromos().filter((item) => item.id !== id));
       return { ok: true };
     }
-    Object.assign(promo, jsonBody(options));
+    const body = jsonBody(options);
+    if ("balance_amount_minor" in body) {
+      body.balance_currency = body.balance_amount_minor ? promo.balance_currency || "RUB" : null;
+    }
+    Object.assign(promo, body);
     return { ok: true, promo: clone(promo) };
   }
 

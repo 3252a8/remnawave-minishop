@@ -8288,8 +8288,7 @@
     position: sticky;
     bottom: -1px;
     z-index: 2;
-    margin-inline: -14px;
-    padding: 10px 14px;
+    padding-block: 10px;
     border-top: 1px solid var(--admin-border);
     background: color-mix(in srgb, var(--panel) 96%, var(--bg));
   }
@@ -8372,6 +8371,15 @@
   .admin-promo-create-dialog .admin-promo-effect-section {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .admin-promo-create-dialog .admin-promo-balance-selected {
+    align-content: start;
+  }
+
+  .admin-promo-create-dialog .admin-promo-balance-selected .admin-promo-effect-section {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .admin-promo-editor-section {
