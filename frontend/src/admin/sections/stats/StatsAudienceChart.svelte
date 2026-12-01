@@ -1,87 +1,60 @@
 <script lang="ts">
   import * as Card from "$components/ui/card/index.js";
-  import {
-    AdminChartEmptyState,
-    AdminChartSkeleton,
-    AdminRevenueTabs,
-  } from "$components/patterns/admin/index.js";
-  import {
-    filterRevenueByPreset,
-    isRevenueGranularity,
-    isRevenuePreset,
-    lastAudienceCounts,
-    type RevenueGranularity,
-    type RevenuePreset,
-  } from "$lib/admin/revenueSeriesAgg";
+  import { AdminChartSkeleton } from "$components/patterns/admin/index.js";
+  import type { TranslateFn } from "$components/patterns/admin/types";
+  import { ChartRange, chartRangeBounds } from "$lib/admin/chartRange.svelte";
+  import { lastAudienceCounts } from "$lib/admin/revenueSeriesAgg";
+  import StatsChartPanel from "./StatsChartPanel.svelte";
+
+  const PLOT_HEIGHT = 204;
 
   type Props = {
     rows: { date: string; total: number }[];
     currentLang: string;
-    at: (key: string, params?: Record<string, unknown>, fallback?: string) => string;
+    at: TranslateFn;
   };
   let { rows, currentLang, at }: Props = $props();
-  let period = $state<RevenuePreset>(30);
-  let step = $state<RevenueGranularity>("day");
+
+  const range = new ChartRange(30);
   const counts = $derived(rows.map((row) => ({ date: row.date, amount: row.total })));
-  const series = $derived(lastAudienceCounts(filterRevenueByPreset(counts, period), step));
+  const bounds = $derived(chartRangeBounds(counts));
+  const selected = $derived(range.select(counts, bounds));
+  const series = $derived(lastAudienceCounts(selected, range.granularity));
   const countFormat = $derived(new Intl.NumberFormat(currentLang, { maximumFractionDigits: 0 }));
 </script>
 
-<Card.Header class="admin-cn-card-header--lead">
-  <Card.Title class="admin-cn-card-title--section">{at("stats_audience_history")}</Card.Title>
-</Card.Header>
 <Card.Content>
-  <div class="audience-controls">
-    <AdminRevenueTabs
-      value={String(period)}
-      items={["7", "30", "90", "all"].map((value) => ({
-        value,
-        label: at(`stats_revenue_period_${value}`),
-      }))}
-      ariaLabel={at("stats_audience_period")}
-      onValueChange={(value) => {
-        if (isRevenuePreset(value))
-          period = value === "all" ? "all" : (Number(value) as RevenuePreset);
-      }}
-    />
-    <AdminRevenueTabs
-      value={step}
-      variant="granularity"
-      items={["day", "week", "month"].map((value) => ({
-        value,
-        label: at(`stats_revenue_granularity_${value}`),
-      }))}
-      ariaLabel={at("stats_audience_step")}
-      onValueChange={(value) => {
-        if (isRevenueGranularity(value)) step = value;
-      }}
-    />
-  </div>
-  {#if series.length}
-    {#await import("$components/patterns/admin/AdminRevenueChart.svelte")}
-      <AdminChartSkeleton plotHeight={204} />
-    {:then chart}
-      <chart.default
-        {series}
-        granularity={step}
-        locale={currentLang}
-        fmtMoney={(value) => countFormat.format(value)}
-        legendTimeLabel={at("stats_revenue_chart_uplot_time")}
-        legendValueLabel={at("stats_label_active_subs")}
-        legendDeltaLabel={at("stats_revenue_chart_uplot_delta")}
-      />
-    {/await}
-  {:else}
-    <AdminChartEmptyState label={at("stats_audience_empty")} plotHeight={204} />
-  {/if}
+  <StatsChartPanel
+    chartId="audience"
+    {at}
+    {currentLang}
+    {range}
+    {bounds}
+    title={at("stats_audience_history")}
+    subtitle={at("stats_audience_history_hint")}
+    daysAvailable={counts.length}
+    bucketCount={series.length}
+    hasValues={series.length > 0}
+    emptyLabel={at("stats_audience_empty")}
+    periodAriaLabel={at("stats_audience_period")}
+    granularityAriaLabel={at("stats_audience_step")}
+    plotHeight={PLOT_HEIGHT}
+  >
+    {#snippet chart()}
+      {#await import("$components/patterns/admin/AdminRevenueChart.svelte")}
+        <AdminChartSkeleton plotHeight={PLOT_HEIGHT} />
+      {:then module}
+        <module.default
+          {series}
+          plotHeight={PLOT_HEIGHT}
+          granularity={range.granularity}
+          locale={currentLang}
+          fmtMoney={(value) => countFormat.format(value)}
+          legendTimeLabel={at("stats_revenue_chart_uplot_time")}
+          legendValueLabel={at("stats_label_active_subs")}
+          legendDeltaLabel={at("stats_revenue_chart_uplot_delta")}
+        />
+      {/await}
+    {/snippet}
+  </StatsChartPanel>
 </Card.Content>
-
-<style>
-  .audience-controls {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-</style>

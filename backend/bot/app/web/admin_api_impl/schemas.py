@@ -95,6 +95,7 @@ from .schema_helpers import (
     float_or_none as _float_or_none,
 )
 from .subscription_plan_schemas import AdminActiveTariffOut
+from .user_brief_schema import AdminUserBriefOut
 from .user_schemas import (
     AdminSubscriptionOut as AdminSubscriptionOut,
 )
@@ -627,6 +628,9 @@ class PromoOptionOut(HttpResponseModel):
 class PromoOut(HttpResponseModel):
     partner_id: int | None = None
     partner_enabled: bool = False
+    # The partner a first-purchase code belongs to, as the partners list names them.
+    partner_label: str | None = None
+    partner_user: AdminUserBriefOut | None = None
     id: int
     code: str
     bot_link: str | None = None
@@ -667,6 +671,7 @@ class PromoOut(HttpResponseModel):
         bot_link: str | None = None,
         webapp_link: str | None = None,
         owner: tuple[str | None, str | None] | None = None,
+        partner: tuple[str, AdminUserBriefOut | None] | None = None,
     ) -> PromoOut:
         effects = PromoEffects.from_model(promo)
         return cls(
@@ -690,6 +695,8 @@ class PromoOut(HttpResponseModel):
             min_subscription_days=effects.min_subscription_days,
             partner_id=getattr(promo, "partner_id", None),
             partner_enabled=bool(getattr(promo, "partner_enabled", False)),
+            partner_label=partner[0] if partner else None,
+            partner_user=partner[1] if partner else None,
             target_tariff_key=effects.target_tariff_key,
             subscription_tariff_key=effects.subscription_tariff_key,
             exact_subscription_days=effects.exact_subscription_days,

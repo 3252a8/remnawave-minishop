@@ -1,7 +1,59 @@
 import type { components } from "../../api/openapi.generated";
+import { demoAvatarUrl } from "../demoAvatars";
 import { demoAds, demoPromos } from "./state";
+import { demoAdminUserById } from "./users";
 
 type Detail = components["schemas"]["AdDetailOut"];
+type Touch = components["schemas"]["AdTouchOut"];
+
+/** The users-list cell fields the server attaches to a touch. */
+function touchUser(id: number | null): Touch["user"] {
+  const user = id === null ? undefined : demoAdminUserById(id);
+  if (!user) return null;
+  const avatar = demoAvatarUrl(user) || null;
+  return {
+    user_id: Number(user.user_id),
+    minishop_id: String(user.minishop_id || ""),
+    first_name: user.first_name ?? null,
+    last_name: user.last_name ?? null,
+    username: user.username ?? null,
+    email: user.email ?? null,
+    avatar_url: avatar,
+    telegram_photo_url: avatar,
+  };
+}
+
+function demoTouch(
+  id: number,
+  userId: number | null,
+  fields: Omit<Touch, "id" | "user_id" | "user" | "original_user_id">
+): Touch {
+  return { id, user_id: userId, user: touchUser(userId), original_user_id: null, ...fields };
+}
+
+/** Mirrors the server's touch_sort: one column, empty values last, id breaks ties. */
+function sortTouches(touches: Touch[], sort: string | null): Touch[] {
+  const match = /^(date|channel|evidence|account)_(asc|desc)$/.exec(sort || "date_desc");
+  const [, field, direction] = match ?? ["", "date", "desc"];
+  const value = (touch: Touch) =>
+    field === "channel"
+      ? touch.channel
+      : field === "evidence"
+        ? touch.evidence
+        : field === "account"
+          ? touch.is_new_user === null
+            ? null
+            : Number(touch.is_new_user)
+          : touch.occurred_at;
+  const factor = direction === "desc" ? -1 : 1;
+  return [...touches].sort((a, b) => {
+    const left = value(a);
+    const right = value(b);
+    if (left === null || right === null)
+      return left === right ? (a.id - b.id) * factor : left === null ? 1 : -1;
+    return (left < right ? -1 : left > right ? 1 : (a.id - b.id) * factor) * factor;
+  });
+}
 const cards = new Map<number, Detail>();
 const date = (days = 0) => new Date(Date.now() - days * 86400000).toISOString();
 
@@ -102,39 +154,30 @@ function card(id: number): Detail {
       },
     ],
     touches: [
-      {
-        id: 1,
-        user_id: 910000002,
-        original_user_id: null,
+      demoTouch(1, 910002, {
         channel: "web",
         evidence: "tagged_link",
         occurred_at: date(35),
         received_at: date(35),
         is_new_user: true,
         utm: { utm_source: "telegram" },
-      },
-      {
-        id: 2,
-        user_id: 910000001,
-        original_user_id: null,
+      }),
+      demoTouch(2, 910001, {
         channel: "bot",
         evidence: "tagged_link",
         occurred_at: date(2),
         received_at: date(2),
         is_new_user: false,
         utm: {},
-      },
-      {
-        id: 3,
-        user_id: null,
-        original_user_id: null,
+      }),
+      demoTouch(3, null, {
         channel: "web",
         evidence: "tagged_link",
         occurred_at: date(),
         received_at: date(),
         is_new_user: null,
         utm: {},
-      },
+      }),
     ],
     touch_total: 3,
     imports: [],
@@ -178,15 +221,41 @@ export function advertisingDemoResponse(path: string, options: RequestInit): unk
   }
   if (url.pathname.startsWith("/api/advertising/"))
     return { ok: true, captured: false, context: null };
-  if (url.pathname === "/api/admin/ads/unassigned")
-    return { ok: true, touches: [], total: 0, campaigns: { "101": "QA Advertising" } };
+  if (url.pathname === "/api/admin/ads/unassigned") {
+    const touches = sortTouches(
+      [
+        demoTouch(11, 910003, {
+          channel: "web",
+          evidence: "unassigned_utm",
+          occurred_at: date(1),
+          received_at: date(1),
+          is_new_user: true,
+          utm: { utm_source: "vk", utm_campaign: "winter" },
+        }),
+        demoTouch(12, null, {
+          channel: "web",
+          evidence: "unassigned_utm",
+          occurred_at: date(3),
+          received_at: date(3),
+          is_new_user: null,
+          utm: { utm_source: "yandex" },
+        }),
+      ],
+      url.searchParams.get("touch_sort")
+    );
+    return { ok: true, touches, total: touches.length, campaigns: { "101": "QA Advertising" } };
+  }
   if (url.pathname === "/api/admin/ads/unassigned/assign") return { ok: true };
   const match = url.pathname.match(
     /^\/api\/admin\/ads\/(\d+)\/(detail|edit|archive|links|bindings|spend|imports|candidates|export)(?:\/.*)?$/
   );
   if (!match) return undefined;
   const value = card(Number(match[1]));
-  if (match[2] === "detail") return { ok: true, ...structuredClone(value) };
+  if (match[2] === "detail") {
+    const detail = structuredClone(value);
+    detail.touches = sortTouches(detail.touches, url.searchParams.get("touch_sort"));
+    return { ok: true, ...detail };
+  }
   if (match[2] === "export") return "currency,product_minor,refund_minor\r\nRUB,160000,70000\r\n";
   const body: Record<string, unknown> =
     typeof options.body === "string" ? JSON.parse(options.body) : {};

@@ -1,4 +1,5 @@
 import { mockAudienceHistory } from "./audienceHistory";
+import { demoPartnerIdentity } from "./partnerProgram";
 import { mockRenewalForecast } from "./renewalForecast";
 import { demoPaymentIconUpload } from "./paymentIconUpload";
 import { homeBannersResponse } from "./homeBanners";
@@ -559,8 +560,11 @@ export function demoApiResponse(
       promos: clone(
         page.items.map((promo) => {
           const payload = encodeURIComponent(`promo_${String(promo.code)}`);
+          const partner = promo.partner_id ? demoPartnerIdentity(promo.partner_id) : null;
           return {
             ...promo,
+            partner_label: partner?.label ?? null,
+            partner_user: partner?.user ?? null,
             bot_link: `https://t.me/minishop_demo_bot?start=${payload}`,
             webapp_link: `https://t.me/minishop_demo_bot?startapp=${payload}`,
           };

@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from aiohttp import web
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from bot.app.web.context import get_bot_username, get_session_factory, get_settings
 from bot.app.web.request_parsing import parse_body_or_400
@@ -74,12 +76,41 @@ from .advertising_schemas import (
     AdUnassignedOut,
 )
 from .common import _error, _ok
+from .user_brief_schema import AdminUserBriefOut
+from .user_briefs import load_user_briefs
+
+_TOUCH_SORT_COLUMNS = {
+    "date": (AdTouchpoint.occurred_at,),
+    "channel": (AdTouchpoint.channel, AdTouchpoint.occurred_at),
+    "evidence": (AdTouchpoint.evidence, AdTouchpoint.occurred_at),
+    "account": (AdTouchpoint.is_new_user, AdTouchpoint.occurred_at),
+}
 
 
-def touch_out(touch: AdTouchpoint) -> AdTouchOut:
+def touch_order(sort: str) -> list[ColumnElement]:
+    """ORDER BY for a touches list; empty values last, the id keeps pages stable."""
+    field, _, direction = sort.rpartition("_")
+    descending = direction == "desc"
+    columns = _TOUCH_SORT_COLUMNS.get(field, _TOUCH_SORT_COLUMNS["date"])
+    order = [
+        column.desc().nullslast() if descending else column.asc().nullslast() for column in columns
+    ]
+    order.append(AdTouchpoint.id.desc() if descending else AdTouchpoint.id.asc())
+    return order
+
+
+async def touch_users(
+    session: AsyncSession, touches: list[AdTouchpoint]
+) -> dict[int, AdminUserBriefOut]:
+    """The people behind a page of touches, with the users-list cell fields."""
+    return await load_user_briefs(session, (touch.user_id for touch in touches))
+
+
+def touch_out(touch: AdTouchpoint, users: dict[int, AdminUserBriefOut] | None = None) -> AdTouchOut:
     return AdTouchOut(
         id=touch.id,
         user_id=touch.user_id,
+        user=(users or {}).get(int(touch.user_id)) if touch.user_id is not None else None,
         original_user_id=touch.original_user_id,
         channel=touch.channel,
         evidence=touch.evidence,
@@ -173,12 +204,13 @@ async def admin_ad_detail_route(request: web.Request) -> web.Response:
         touches = list(
             (
                 await session.execute(
-                    touch_query.order_by(AdTouchpoint.occurred_at.desc(), AdTouchpoint.id.desc())
+                    touch_query.order_by(*touch_order(query.touch_sort))
                     .offset(query.page * query.page_size)
                     .limit(query.page_size)
                 )
             ).scalars()
         )
+        people = await touch_users(session, touches)
         batches = list(
             (
                 await session.execute(
@@ -293,7 +325,7 @@ async def admin_ad_detail_route(request: web.Request) -> web.Response:
                 )
                 for spend in spends
             ],
-            touches=[touch_out(touch) for touch in touches],
+            touches=[touch_out(touch, people) for touch in touches],
             touch_total=total,
             imports=[import_out(batch) for batch in batches],
             candidates=[
@@ -635,12 +667,13 @@ async def admin_ad_unassigned_route(request: web.Request) -> web.Response:
                 await session.execute(
                     select(AdTouchpoint)
                     .where(AdTouchpoint.campaign_id.is_(None))
-                    .order_by(AdTouchpoint.id.desc())
+                    .order_by(*touch_order(query.touch_sort))
                     .offset(query.page * query.page_size)
                     .limit(query.page_size)
                 )
             ).scalars()
         )
+        people = await touch_users(session, touches)
         total = int(
             (
                 await session.execute(
@@ -668,7 +701,7 @@ async def admin_ad_unassigned_route(request: web.Request) -> web.Response:
         ).all()
         return _ok(
             {
-                "touches": [touch_out(touch).model_dump(mode="json") for touch in touches],
+                "touches": [touch_out(touch, people).model_dump(mode="json") for touch in touches],
                 "total": total,
                 "campaigns": {
                     str(ident): name or source or str(ident) for ident, name, source in campaigns

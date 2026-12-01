@@ -47,7 +47,7 @@ export default [
     files: ["src/**/*.svelte"],
     ignores: ["src/lib/components/ui/**"],
     plugins: { "ui-reuse": uiReuse },
-    rules: { "ui-reuse/native-controls": "error" },
+    rules: { "ui-reuse/native-controls": "error", "ui-reuse/list-parts": "error" },
   },
   {
     files: ["src/**/*.{js,ts,svelte}", "scripts/**/*.mjs"],

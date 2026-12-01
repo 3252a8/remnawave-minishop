@@ -2011,16 +2011,18 @@ test("partner loading and empty chart states preserve their final geometry", asy
   await expect(emptyDashboardTables).toHaveText(["Заявок на вывод пока нет", "Партнёров пока нет"]);
 
   await page.goto("/demo/runtime/admin/stats?stats_scenario=empty_revenue&theme_preview=dark");
-  const emptyRevenueChart = page.locator(".admin-revenue-chart .admin-chart-empty");
+  const emptyRevenueChart = page.locator('[data-stats-chart="revenue"] .admin-chart-empty');
   await expect(emptyRevenueChart).toHaveText("Нет данных для графика");
-  await expect(page.locator(".admin-revenue-chart .admin-revenue-chart-body")).toHaveCount(0);
+  await expect(page.locator('[data-stats-chart="revenue"] .admin-revenue-chart-body')).toHaveCount(
+    0
+  );
 });
 
 test("admin charts reveal on entry, morph between ranges, and respect reduced motion", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
-  const revenueSection = page.locator(".admin-revenue-chart");
+  const revenueSection = page.locator('[data-stats-chart="revenue"]');
   const revenueChart = revenueSection.locator(".admin-revenue-chart-body");
   await Promise.all([
     page.goto("/demo/runtime/admin/stats?theme_preview=dark"),
@@ -2643,7 +2645,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
 
   setPhase("admin-dashboard:revenue-chart-hover");
   const revenueChart = activeAdminSection(page, "stats").locator(
-    ".admin-revenue-chart .admin-revenue-chart-body"
+    '[data-stats-chart="revenue"] .admin-revenue-chart-body'
   );
   const revenueChartOver = revenueChart.locator(".u-over");
   await revenueChart.scrollIntoViewIfNeeded();

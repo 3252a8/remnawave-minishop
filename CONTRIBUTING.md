@@ -366,6 +366,15 @@ UI-примитив. Например, для провайдера нужен `P
 Одна лишь похожая стилизация не считается миграцией. Линтер запрещает возвращать старые классы
 панелей списков (`admin-toolbar`, `admin-toolbar-card`, `partners-filters`, панели поддержки).
 
+Списки админки собираются из общих частей: страницы — `AdminPagination`, сортировка —
+`AdminSortableHeader` (если список отдаётся страницами с сервера, порядок передаётся в запросе,
+а не сортирует одну видимую страницу), пользователь в строке — `AdminUserCell` с
+`name={userDisplayName(user)}` и `secondary={userSecondaryName(user)}`. Для этого API отдаёт
+`first_name`, `last_name`, `username` и `email`, а не одну готовую подпись: тогда человек без имени
+в Telegram показывается по почте, а не голым идентификатором. Правило `ui-reuse/list-parts`
+запрещает в `src/admin` самодельную пагинацию («Назад · 1 / 15 · Вперёд») и имя пользователя,
+собранное мимо `userDisplayName()`.
+
 **Автоматическая защита.** `npm --prefix frontend run lint` проверяет UI-ограничения из
 `frontend/eslint.config.mjs` и `frontend/scripts/eslint-ui-reuse.mjs`. Они входят в `npm run check`
 и CI. Для старых полей есть точный перечень `nativeFieldBaseline`: файл, тип, количество и причина.

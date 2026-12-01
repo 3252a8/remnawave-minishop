@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiohttp import web
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -41,6 +42,8 @@ from .schemas import (
     PromoRevenueSummaryOut,
     PromoUpdateBody,
 )
+from .user_brief_schema import AdminUserBriefOut
+from .user_briefs import load_user_briefs
 
 _PROMO_PICKER_GROUP_LIMIT = 50
 _PROMO_PICKER_SEARCH_LIMIT = 100
@@ -119,10 +122,12 @@ def _serialize_promo_for_request(
     request: web.Request,
     promo: Any,
     owners: dict[int, tuple[str | None, str | None]] | None = None,
+    partners: dict[int, tuple[str, AdminUserBriefOut | None]] | None = None,
 ) -> dict[str, Any]:
     settings = get_settings(request)
     code = str(getattr(promo, "code", "") or "")
     owner_id = getattr(promo, "user_id", None)
+    partner_id = getattr(promo, "partner_id", None)
     return PromoOut.from_orm_promo(
         promo,
         bot_link=_build_admin_promo_bot_link(get_bot_username(request), code),
@@ -131,7 +136,39 @@ def _serialize_promo_for_request(
             code,
         ),
         owner=(owners or {}).get(int(owner_id)) if owner_id else None,
+        partner=(partners or {}).get(int(partner_id)) if partner_id else None,
     ).model_dump(mode="json")
+
+
+async def _partner_labels(
+    session: Any, promos: list[Any]
+) -> dict[int, tuple[str, AdminUserBriefOut | None]]:
+    """``partner_id -> (profile label, partner's user)`` for the partners these codes name.
+
+    The live user fields let the list show the partner like the partners screen does (name,
+    handle, avatar); the profile label stays as the fallback for a partner without a user.
+    """
+
+    ids = {int(p.partner_id) for p in promos if getattr(p, "partner_id", None)}
+    if not ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(
+                PartnerProfile.partner_id,
+                PartnerProfile.display_label_snapshot,
+                PartnerProfile.user_id,
+            ).where(PartnerProfile.partner_id.in_(ids))
+        )
+    ).all()
+    people = await load_user_briefs(session, (user_id for _, _, user_id in rows))
+    return {
+        int(partner_id): (
+            str(label or ""),
+            people.get(int(user_id)) if user_id is not None else None,
+        )
+        for partner_id, label, user_id in rows
+    }
 
 
 async def _owner_labels_for(session: Any, promo: Any) -> dict[int, tuple[str | None, str | None]]:
@@ -191,9 +228,10 @@ async def admin_promos_list_route(request: web.Request) -> web.Response:
         owners = await user_reads_dal.get_user_labels(
             session, [int(p.user_id) for p in promos if getattr(p, "user_id", None)]
         )
+        partners = await _partner_labels(session, promos)
     return _ok(
         {
-            "promos": [_serialize_promo_for_request(request, p, owners) for p in promos],
+            "promos": [_serialize_promo_for_request(request, p, owners, partners) for p in promos],
             "page": page,
             "page_size": page_size,
             "total": int(total or 0),
@@ -211,7 +249,8 @@ async def admin_promo_detail_route(request: web.Request) -> web.Response:
         if promo is None:
             return _error(404, "not_found")
         owners = await _owner_labels_for(session, promo)
-        payload = _serialize_promo_for_request(request, promo, owners)
+        partners = await _partner_labels(session, [promo])
+        payload = _serialize_promo_for_request(request, promo, owners, partners)
     return _ok({"promo": payload})
 
 

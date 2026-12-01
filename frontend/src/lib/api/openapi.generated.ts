@@ -5888,6 +5888,8 @@ export interface components {
        * Format: date-time
        */
       received_at: string;
+      /** @default null */
+      user: components["schemas"]["AdminUserBriefOut"] | null;
       /**
        * User Id
        * @default null
@@ -8853,6 +8855,46 @@ export interface components {
        */
       banned: unknown;
     };
+    /**
+     * AdminUserBriefOut
+     * @description The fields the admin users list builds a user cell from (name, handle, avatar).
+     */
+    AdminUserBriefOut: {
+      /**
+       * Avatar Url
+       * @default null
+       */
+      avatar_url: string | null;
+      /**
+       * Email
+       * @default null
+       */
+      email: string | null;
+      /**
+       * First Name
+       * @default null
+       */
+      first_name: string | null;
+      /**
+       * Last Name
+       * @default null
+       */
+      last_name: string | null;
+      /** Minishop Id */
+      minishop_id: string;
+      /**
+       * Telegram Photo Url
+       * @default null
+       */
+      telegram_photo_url: string | null;
+      /** User Id */
+      user_id: number;
+      /**
+       * Username
+       * @default null
+       */
+      username: string | null;
+    };
     /** AdminUserDevicesOut */
     AdminUserDevicesOut: {
       /** Devices */
@@ -9620,6 +9662,11 @@ export interface components {
       email: string | null;
       /** Expires At */
       expires_at: string | null;
+      /**
+       * First Name
+       * @default null
+       */
+      first_name: string | null;
       /** Has Email */
       has_email: boolean;
       /** Has Referrer */
@@ -9630,6 +9677,11 @@ export interface components {
       is_banned: boolean;
       /** Is Trial */
       is_trial: boolean;
+      /**
+       * Last Name
+       * @default null
+       */
+      last_name: string | null;
       /** Minishop Id */
       minishop_id: string;
       /** Name */
@@ -9678,6 +9730,24 @@ export interface components {
        * @default 25
        */
       page_size: number;
+      /**
+       * Sort
+       * @default null
+       */
+      sort:
+        | (
+            | "user_asc"
+            | "user_desc"
+            | "status_asc"
+            | "status_desc"
+            | "expires_asc"
+            | "expires_desc"
+            | "registered_asc"
+            | "registered_desc"
+            | "payments_asc"
+            | "payments_desc"
+          )
+        | null;
       /**
        * Target
        * @default null
@@ -12435,6 +12505,13 @@ export interface components {
        * @default null
        */
       partner_id: number | null;
+      /**
+       * Partner Label
+       * @default null
+       */
+      partner_label: string | null;
+      /** @default null */
+      partner_user: components["schemas"]["AdminUserBriefOut"] | null;
       /**
        * Premium Traffic Gb
        * @default 0

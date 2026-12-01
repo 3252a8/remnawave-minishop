@@ -144,7 +144,9 @@
       {@const SelectedIcon = dynamicComponent(selectedIcon)}
       <SelectedIcon size={14} class="admin-select-item-icon" />
     {/if}
-    <span title={multipleValues ? triggerLabel : undefined}>{triggerLabel}</span>
+    <span class="admin-select-value" title={multipleValues ? triggerLabel : undefined}
+      >{triggerLabel}</span
+    >
     <ChevronDown size={14} class="admin-select-icon" />
   </Select.Trigger>
   <Select.Portal>
@@ -189,6 +191,12 @@
 {/snippet}
 
 <style>
+  /* The label takes the free space, so a swatch or an icon before it does not
+     push it to the middle of the trigger. */
+  .admin-select-value {
+    flex: 1 1 auto;
+    text-align: left;
+  }
   .select-swatch {
     display: inline-block;
     width: 0.8rem;

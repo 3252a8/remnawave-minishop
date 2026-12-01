@@ -1394,6 +1394,17 @@
             "title": "Received At",
             "type": "string"
           },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "user_id": {
             "anyOf": [
               {
@@ -8269,6 +8280,97 @@
         "title": "AdminUserBanBody",
         "type": "object"
       },
+      "AdminUserBriefOut": {
+        "description": "The fields the admin users list builds a user cell from (name, handle, avatar).",
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Avatar Url"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Email"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Name"
+          },
+          "minishop_id": {
+            "title": "Minishop Id",
+            "type": "string"
+          },
+          "telegram_photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Telegram Photo Url"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Username"
+          }
+        },
+        "required": [
+          "user_id",
+          "minishop_id"
+        ],
+        "title": "AdminUserBriefOut",
+        "type": "object"
+      },
       "AdminUserDevicesOut": {
         "properties": {
           "devices": {
@@ -9834,6 +9936,18 @@
             ],
             "title": "Expires At"
           },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "First Name"
+          },
           "has_email": {
             "title": "Has Email",
             "type": "boolean"
@@ -9853,6 +9967,18 @@
           "is_trial": {
             "title": "Is Trial",
             "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Name"
           },
           "minishop_id": {
             "title": "Minishop Id",
@@ -9999,6 +10125,30 @@
             "minimum": 1,
             "title": "Page Size",
             "type": "integer"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "user_asc",
+                  "user_desc",
+                  "status_asc",
+                  "status_desc",
+                  "expires_asc",
+                  "expires_desc",
+                  "registered_asc",
+                  "registered_desc",
+                  "payments_asc",
+                  "payments_desc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sort"
           },
           "target": {
             "anyOf": [
@@ -16369,6 +16519,29 @@
             ],
             "default": null,
             "title": "Partner Id"
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Partner Label"
+          },
+          "partner_user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "premium_traffic_gb": {
             "default": 0,

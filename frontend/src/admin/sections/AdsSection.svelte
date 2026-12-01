@@ -34,10 +34,12 @@
     at,
     fmtMoney,
     appRepositoryUrl = "https://dev.minishop.minidoc.cc/",
+    onOpenUserCard,
   }: {
     at: TranslateFn;
     fmtMoney: (value: number, currency?: string | null) => string;
     appRepositoryUrl?: string;
+    onOpenUserCard?: (userId: number) => void;
   } = $props();
 
   const ADS_PAGE_SIZE = 10;
@@ -172,6 +174,7 @@
 <div class="ads-page">
   {#if selectedCampaign !== null}
     <AdWorkspace
+      {onOpenUserCard}
       campaignId={selectedCampaign}
       documentationUrl={appRepositoryUrl}
       {at}
@@ -191,7 +194,7 @@
       </Tabs.List>
     </Tabs.Root>
     {#if view === "unassigned"}
-      <AdUnassignedPanel {at} />
+      <AdUnassignedPanel {at} {onOpenUserCard} />
     {:else}
       <AdminListToolbar
         total={adsStore.adsTotal}

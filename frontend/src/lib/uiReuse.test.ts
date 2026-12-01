@@ -8,6 +8,7 @@ async function violations(source: string, filePath = "src/admin/sections/UiReuse
   return result.messages.filter((message) =>
     [
       "ui-reuse/native-controls",
+      "ui-reuse/list-parts",
       "svelte/no-restricted-html-elements",
       "no-restricted-imports",
     ].includes(message.ruleId || "")
@@ -104,6 +105,29 @@ describe("UI reuse rules", () => {
         '<script lang="ts">import { Select } from "bits-ui"; import { Copy } from "@lucide/svelte";</script>'
       )
     ).toHaveLength(2);
+  });
+  it("rejects hand-made pagination and hand-built user names in admin lists", async () => {
+    const arrows = await violations(
+      '<script lang="ts">let page = $state(0);</script><button>Back</button><span>{page + 1} / {pages}</span>'
+    );
+    expect(arrows.map((item) => item.ruleId)).toEqual(["ui-reuse/list-parts"]);
+    expect(arrows[0].message).toContain("AdminPagination");
+    expect(
+      await violations(
+        '<script lang="ts">import { AdminPagination } from "$components/patterns/admin/index.js"; let page = $state(0);</script><AdminPagination {page} pageCount={3} prevLabel={at("prev_page")} />'
+      )
+    ).toEqual([]);
+    const named = await violations(
+      '<script lang="ts">import { AdminUserCell } from "$components/patterns/admin/index.js"; import { userDisplayName } from "$lib/admin/users"; const u = { name: "", minishop_id: "ms_1" };</script><AdminUserCell name={u.name || u.minishop_id} /><AdminUserCell name={userDisplayName(u)} />'
+    );
+    expect(named).toHaveLength(1);
+    expect(named[0].message).toContain("userDisplayName");
+    expect(
+      await violations(
+        "<span>{page + 1} / {pages}</span>",
+        "src/webapp/screens/UiReuseFixture.svelte"
+      )
+    ).toEqual([]);
   });
   it("allows native implementation within the UI layer", async () => {
     expect(

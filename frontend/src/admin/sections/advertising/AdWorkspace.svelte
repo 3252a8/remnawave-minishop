@@ -16,9 +16,13 @@
     AdminField,
     AdminSelect,
     AdminPagination,
+    AdminSortableHeader,
     AdminTable,
+    AdminTableSkeleton,
     AdminEmptyState,
   } from "$components/patterns/admin/index.js";
+  import type { AdminSortSpec } from "$lib/admin/tableSort.js";
+  import AdTouchUser from "./AdTouchUser.svelte";
   import { moneySymbol } from "$lib/admin/format";
   import AdReportPanel from "./AdReportPanel.svelte";
   import AdLinksPanel from "./AdLinksPanel.svelte";
@@ -36,7 +40,14 @@
     at,
     onback,
     documentationUrl,
-  }: { campaignId: number; at: Translate; onback: () => void; documentationUrl: string } = $props();
+    onOpenUserCard,
+  }: {
+    campaignId: number;
+    at: Translate;
+    onback: () => void;
+    documentationUrl: string;
+    onOpenUserCard?: (userId: number) => void;
+  } = $props();
   const store = getAdsStore();
   // The campaign's own (legacy) cost is kept in rubles, like the bot's campaign card.
   const legacyCurrency = moneySymbol("RUB");
@@ -49,6 +60,18 @@
   let end = $state("");
   let periodMode = $state("events");
   let page = $state(0);
+  // The touches list is paged on the server, so its order travels with the request.
+  let touchSort = $state("date_desc");
+  const touchSortColumns = {
+    channel: { asc: "channel_asc", desc: "channel_desc", defaultDirection: "asc" },
+    evidence: { asc: "evidence_asc", desc: "evidence_desc", defaultDirection: "asc" },
+    date: { asc: "date_asc", desc: "date_desc", defaultDirection: "desc" },
+    account: { asc: "account_asc", desc: "account_desc", defaultDirection: "desc" },
+  } satisfies Record<string, AdminSortSpec>;
+  const touchLayout = {
+    columnWidths: ["7%", "25%", "12%", "14%", "14%", "12%", "16%"],
+    minWidth: "0",
+  };
   let linkFilter = $state(""),
     evidenceFilter = $state(""),
     channelFilter = $state(""),
@@ -84,6 +107,7 @@
       period_mode: periodMode,
       page: String(page),
       page_size: "25",
+      touch_sort: touchSort || "date_desc",
     });
     if (linkFilter) query.set("link_id", linkFilter);
     if (evidenceFilter) query.set("evidence", evidenceFilter);
@@ -178,6 +202,20 @@
     }
   }
 </script>
+
+{#snippet touchHeader(key: keyof typeof touchSortColumns, label: string)}
+  <AdminSortableHeader
+    {label}
+    column={touchSortColumns[key]}
+    currentSort={touchSort}
+    {at}
+    onSort={(next) => {
+      touchSort = next;
+      page = 0;
+      void load();
+    }}
+  />
+{/snippet}
 
 <div class="ad-workspace" aria-busy={busy}>
   <header class="ad-workspace-header">
@@ -325,8 +363,11 @@
   </div>
   {#if error}<p role="alert">{error}</p>
     <AdminButton onclick={() => load()}>{at("retry")}</AdminButton>{/if}
-  {#if !data}<AdminEmptyState><span>{busy ? at("loading") : at("ads_empty")}</span></AdminEmptyState
-    >
+  {#if !data}
+    {#if busy}<AdminTableSkeleton rows={6} rowHeight={48} />
+    {:else}<AdminEmptyState tone="card"
+        ><span class="admin-muted">{at("ads_empty")}</span></AdminEmptyState
+      >{/if}
   {:else if tab === "overview"}<AdReportPanel {data} {at} />
   {:else if tab === "links"}<AdLinksPanel {data} {at} {mutate} />
   {:else if tab === "offers"}<AdLinksPanel {data} {at} {mutate} offers />
@@ -336,50 +377,56 @@
       <AdminButton onclick={() => store.loadAdPurchases(data!.campaign)}
         >{at("btn_purchases")}</AdminButton
       >
-      <AdminTable layout="fixed"
-        ><thead
-          ><tr
-            ><th>ID</th><th>{at("ads_user")}</th><th>{at("ads_channel")}</th><th
-              >{at("ads_evidence")}</th
-            ><th>{at("ads_date")}</th><th>{at("ads_registration")}</th><th>UTM</th></tr
-          ></thead
-        >
-        <tbody
-          >{#each data.touches as touch (touch.id)}<tr>
-              <td data-label="ID">{touch.id}</td><td data-label={at("ads_user")}
-                ><span
-                  >{touch.user_id ??
-                    at(
-                      "ads_anonymous"
-                    )}{#if touch.original_user_id && touch.original_user_id !== touch.user_id}
-                    <small>← {touch.original_user_id}</small>{/if}</span
-                ></td
-              >
-              <td data-label={at("ads_channel")}>{at(`ads_${touch.channel}`)}</td><td
-                data-label={at("ads_evidence")}>{at(`ads_${touch.evidence}`)}</td
-              >
-              <td data-label={at("ads_date")}>{adDate(touch.occurred_at)}</td><td
-                data-label={at("ads_registration")}
-                >{touch.is_new_user === null || touch.is_new_user === undefined
-                  ? "—"
-                  : touch.is_new_user
-                    ? at("ads_new_user")
-                    : at("ads_returning_user")}</td
-              ><td class="admin-cell-wrap" data-label="UTM"
-                >{Object.entries(touch.utm)
-                  .map(([key, value]) => `${key}=${value}`)
-                  .join(" · ")}</td
-              >
-            </tr>{/each}</tbody
-        >
-      </AdminTable>
+      <div class="ad-touches" aria-busy={busy}>
+        <AdminTable layout="fixed" aria-label={at("ads_tab_contacts")} {...touchLayout}
+          ><thead
+            ><tr
+              ><th>ID</th><th>{at("ads_user")}</th>{@render touchHeader(
+                "channel",
+                at("ads_channel")
+              )}{@render touchHeader("evidence", at("ads_evidence"))}{@render touchHeader(
+                "date",
+                at("ads_date")
+              )}{@render touchHeader("account", at("ads_registration"))}<th>UTM</th></tr
+            ></thead
+          >
+          <tbody
+            >{#each data.touches as touch (touch.id)}<tr>
+                <td class="admin-cell-mono" data-label="ID">{touch.id}</td><td
+                  class="admin-cell-primary"
+                  data-label={at("ads_user")}
+                  ><AdTouchUser {touch} {at} onopenuser={onOpenUserCard} /></td
+                >
+                <td data-label={at("ads_channel")}>{at(`ads_${touch.channel}`)}</td><td
+                  data-label={at("ads_evidence")}>{at(`ads_${touch.evidence}`)}</td
+                >
+                <td data-label={at("ads_date")}>{adDate(touch.occurred_at)}</td><td
+                  data-label={at("ads_registration")}
+                  >{touch.is_new_user === null || touch.is_new_user === undefined
+                    ? "—"
+                    : touch.is_new_user
+                      ? at("ads_new_user")
+                      : at("ads_returning_user")}</td
+                ><td class="admin-cell-wrap" data-label="UTM"
+                  >{Object.entries(touch.utm)
+                    .map(([key, value]) => `${key}=${value}`)
+                    .join(" · ") || "—"}</td
+                >
+              </tr>{/each}</tbody
+          >
+        </AdminTable>
+      </div>
       <AdminPagination
         {page}
         pageCount={Math.ceil(data.touch_total / 25)}
         total={data.touch_total}
+        disabled={busy}
         pageLabel={at("page_short")}
         ofLabel={at("pagination_of")}
         totalLabel={at("total")}
+        jumpLabel={at("page_short")}
+        jumpAriaLabel={at("pagination_jump_aria")}
+        goLabel={at("pagination_go")}
         prevLabel={at("back")}
         nextLabel={at("next")}
         onPageChange={(value) => {
@@ -573,6 +620,13 @@
 </Dialog>
 
 <style>
+  .ad-touches {
+    min-width: 0;
+    transition: opacity 120ms ease;
+  }
+  .ad-touches[aria-busy="true"] {
+    opacity: 0.6;
+  }
   .ad-workspace {
     display: grid;
     gap: 16px;

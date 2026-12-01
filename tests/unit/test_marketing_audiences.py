@@ -124,6 +124,67 @@ class NamedAudienceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(avatars[2], (None, None, "ada@example.com"))
         self.assertEqual(avatars[3], (None, None, None))
 
+    async def members_page(self, **body):
+        with (
+            patch.object(api, "_require_admin_user_id"),
+            patch.object(api, "_resolve_audience_service", return_value=self.segments),
+            patch.object(api, "get_session_factory", return_value=self.sessions),
+            patch.object(
+                api,
+                "parse_body_or_400",
+                new=AsyncMock(return_value=api.AudienceMembersBody(**body)),
+            ),
+        ):
+            response = await api.admin_audience_members_route(None)
+        self.assertEqual(response.status, 200)
+        return api.AudienceMembers.model_validate(
+            {k: v for k, v in json.loads(response.text).items() if k != "ok"}
+        )
+
+    async def test_members_sort_the_whole_audience_and_name_email_only_users(self):
+        now = datetime.now(UTC)
+        async with self.sessions.begin() as session:
+            first = await session.get(User, 1)
+            first.first_name, first.username = None, "zed"
+            first.registration_date = now - timedelta(days=3)
+            second = await session.get(User, 2)
+            second.first_name, second.email = None, "bea@example.com"
+            second.registration_date = now - timedelta(days=1)
+            third = await session.get(User, 3)
+            third.last_name = "Lovelace"
+            third.registration_date = now - timedelta(days=2)
+            for uid, days, active in ((2, 9, True), (3, -4, False)):
+                session.add(
+                    Subscription(
+                        user_id=uid,
+                        panel_user_uuid=str(uid),
+                        start_date=now - timedelta(days=30),
+                        end_date=now + timedelta(days=days),
+                        is_active=active,
+                        provider="paid",
+                    )
+                )
+        target = "platform:android"
+        page = await self.members_page(target=target)
+        self.assertEqual([u.user_id for u in page.users], [1, 2, 3])
+        named = {u.user_id: (u.name, u.first_name, u.last_name, u.email) for u in page.users}
+        self.assertEqual(named[2], ("bea@example.com", None, None, "bea@example.com"))
+        self.assertEqual(named[3], ("Ada Lovelace", "Ada", "Lovelace", None))
+        for sort, expected in [
+            ("user_asc", [3, 2, 1]),
+            ("user_desc", [1, 2, 3]),
+            ("registered_desc", [2, 3, 1]),
+            ("status_asc", [2, 3, 1]),
+            ("expires_asc", [3, 2, 1]),
+            ("expires_desc", [2, 3, 1]),
+            ("payments_desc", [1, 2, 3]),
+        ]:
+            with self.subTest(sort=sort):
+                page = await self.members_page(target=target, sort=sort)
+                self.assertEqual([u.user_id for u in page.users], expected)
+        page = await self.members_page(target=target, sort="user_asc", page=1, page_size=2)
+        self.assertEqual(([u.user_id for u in page.users], page.total), ([1], 3))
+
     async def devices(self, ref, **kwargs):
         return {
             "1": [

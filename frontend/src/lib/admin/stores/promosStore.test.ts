@@ -19,6 +19,8 @@ function promo(overrides: TestOverrides = {}) {
     min_subscription_days: null,
     partner_id: null,
     partner_enabled: false,
+    partner_label: null,
+    partner_user: null,
     target_tariff_key: null,
     subscription_tariff_key: null,
     exact_subscription_days: null,

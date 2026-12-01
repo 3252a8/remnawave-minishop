@@ -8,6 +8,7 @@ from aiohttp import web
 from pydantic import Field, StringConstraints
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.context import get_session_factory
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
@@ -23,6 +24,7 @@ from bot.services.marketing_audiences import (
     saved_definitions,
 )
 from bot.services.users_table_extensions import users_table_extensions
+from bot.utils.traffic_reset import aware_utc
 from db.client_audience import ClientAudience, SavedAudience
 from db.dal.user_subscription_plans import get_user_subscription_plans
 from db.models import User
@@ -59,11 +61,28 @@ class AudienceReference(HttpResponseModel):
     target: str
 
 
+AudienceMemberSort = Literal[
+    "user_asc",
+    "user_desc",
+    "status_asc",
+    "status_desc",
+    "expires_asc",
+    "expires_desc",
+    "registered_asc",
+    "registered_desc",
+    "payments_asc",
+    "payments_desc",
+]
+
+
 class AudienceMembersBody(HttpBodyModel):
     target: str | None = Field(default=None, min_length=1, max_length=64)
     filters: AudienceFilters | None = None
     page: int = Field(default=0, ge=0)
     page_size: int = Field(default=25, ge=1, le=100)
+    # Omitted: the stable internal id order. The order applies to the whole
+    # audience, so every page continues the same sorted list.
+    sort: AudienceMemberSort | None = None
 
 
 class AudienceDeviceFact(HttpResponseModel):
@@ -76,6 +95,10 @@ class AudienceMember(HttpResponseModel):
     user_id: int
     minishop_id: str
     name: str
+    # The users list builds its display name from these; ``name`` keeps the
+    # combined fallback for older clients.
+    first_name: str | None = None
+    last_name: str | None = None
     username: str | None = None
     # The avatar sources of the users list: the cached Telegram photo behind
     # the admin proxy, the Telegram photo URL, and the email for Gravatar.
@@ -99,6 +122,77 @@ class AudienceMember(HttpResponseModel):
 class AudienceMembers(HttpResponseModel):
     users: list[AudienceMember]
     total: int
+
+
+# Keeps each IN (...) list well below the driver's bind-parameter limit.
+_MEMBER_SORT_CHUNK = 5000
+_MEMBER_STATUS_ORDER = {
+    "active": 0,
+    "limited": 1,
+    "expired": 2,
+    "disabled": 3,
+    "bot_only": 4,
+    "banned": 5,
+}
+
+
+def _member_name(
+    first_name: str | None, last_name: str | None, username: str | None, email: str | None
+) -> str:
+    """The users list display name: full name, then @username, then email."""
+    full = " ".join(x for x in (first_name, last_name) if x).strip()
+    return full or (f"@{username}" if username else "") or (email or "")
+
+
+async def _sorted_member_ids(
+    session: AsyncSession, ids: list[int], sort: AudienceMemberSort
+) -> list[int]:
+    """Order the whole audience by one column; rows without a value go last."""
+    field, _, direction = sort.rpartition("_")
+    # (number, text): counts and status ranks fill the number, names and ISO
+    # dates (all UTC, so they sort as text) fill the text.
+    keys: dict[int, tuple[int, str]] = {}
+    for start in range(0, len(ids), _MEMBER_SORT_CHUNK):
+        chunk = ids[start : start + _MEMBER_SORT_CHUNK]
+        if field == "payments":
+            summaries = await _bulk_user_payment_summaries(session, chunk)
+            for uid in chunk:
+                keys[uid] = (int(summaries.get(uid, {}).get("count") or 0), "")
+            continue
+        if field == "expires":
+            statuses = await _bulk_user_statuses(session, chunk)
+            for uid in chunk:
+                if end_date := statuses[uid]["end_date"]:
+                    keys[uid] = (0, end_date)
+            continue
+        rows = await session.execute(
+            select(
+                User.user_id,
+                User.first_name,
+                User.last_name,
+                User.username,
+                User.email,
+                User.minishop_id,
+                User.registration_date,
+                User.is_banned,
+            ).where(User.user_id.in_(chunk))
+        )
+        statuses = await _bulk_user_statuses(session, chunk) if field == "status" else {}
+        for uid, first, last, username, email, minishop_id, registered, banned in rows:
+            if field == "user":
+                name = _member_name(first, last, username, email) or str(minishop_id or uid)
+                keys[uid] = (0, name.lstrip("@").casefold())
+            elif field == "registered":
+                if registered_at := aware_utc(registered):
+                    keys[uid] = (0, registered_at.isoformat())
+            else:
+                status = "banned" if banned else str(statuses[uid]["status"])
+                keys[uid] = (_MEMBER_STATUS_ORDER.get(status, len(_MEMBER_STATUS_ORDER)), "")
+    present = [uid for uid in ids if uid in keys]
+    missing = [uid for uid in ids if uid not in keys]
+    # ``ids`` is ascending, and a stable sort keeps that order between equal values.
+    present.sort(key=keys.__getitem__, reverse=direction == "desc")
+    return present + missing
 
 
 async def admin_audiences_route(request: web.Request) -> web.Response:
@@ -189,6 +283,9 @@ async def admin_audience_members_route(request: web.Request) -> web.Response:
     except (AudienceUnavailableError, DeviceInventoryUnavailable):
         return _error(503, "audience_unavailable")
     ids = sorted(set(matched))
+    if body.sort:
+        async with get_session_factory(request)() as session:
+            ids = await _sorted_member_ids(session, ids, body.sort)
     start = body.page * body.page_size
     page_ids = ids[start : start + body.page_size]
     if not page_ids:
@@ -205,10 +302,10 @@ async def admin_audience_members_route(request: web.Request) -> web.Response:
             filters = AudienceFilters(
                 app=rule.app, platform=rule.platform, version=target.split(":")[3]
             )
-        rows = list(
-            await session.scalars(
-                select(User).where(User.user_id.in_(page_ids)).order_by(User.user_id)
-            )
+        position = {uid: index for index, uid in enumerate(page_ids)}
+        rows = sorted(
+            await session.scalars(select(User).where(User.user_id.in_(page_ids))),
+            key=lambda user: position[int(user.user_id)],
         )
         statuses = await _bulk_user_statuses(session, page_ids)
         plans = await get_user_subscription_plans(session, page_ids, now=datetime.now(UTC))
@@ -234,9 +331,10 @@ async def admin_audience_members_route(request: web.Request) -> web.Response:
             {
                 "user_id": uid,
                 "minishop_id": str(u.minishop_id or ""),
-                "name": " ".join(x for x in (u.first_name, u.last_name) if x)
-                or u.username
+                "name": _member_name(u.first_name, u.last_name, u.username, u.email)
                 or str(u.minishop_id or uid),
+                "first_name": u.first_name,
+                "last_name": u.last_name,
                 "username": u.username,
                 "avatar_url": (
                     f"/api/admin/users/{uid}/avatar?v={avatar_keys[uid]}"

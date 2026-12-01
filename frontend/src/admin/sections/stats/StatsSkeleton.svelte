@@ -20,6 +20,30 @@
   } = $props();
 </script>
 
+{#snippet chartHead()}
+  <div class="admin-revenue-chart">
+    <div class="admin-revenue-chart-head">
+      <div class="admin-revenue-chart-title">
+        <span
+          class="admin-skeleton admin-skeleton-line admin-skeleton-line-tiny"
+          style="width:138px"
+        ></span>
+      </div>
+      <span class="admin-skeleton admin-chart-skeleton-control" style="width:292px"></span>
+    </div>
+    <div class="admin-revenue-granularity" aria-hidden="true">
+      {#each [52, 68, 64, 56] as width (width)}
+        <span class="admin-skeleton admin-skeleton-badge" style={`width:${width}px;height:26px`}
+        ></span>
+      {/each}
+    </div>
+    <span class="admin-skeleton admin-skeleton-line" style="width:66%;height:9px"></span>
+    <div class="admin-revenue-svg-frame admin-revenue-svg-frame--chart">
+      <AdminChartSkeleton plotHeight={204} />
+    </div>
+  </div>
+{/snippet}
+
 <AdminDashboardStack>
   <AdminDashboardGrid columns={4}>
     {#each Array(4) as _, i (i)}
@@ -41,6 +65,11 @@
       </Card.Root>
     {/each}
   </AdminDashboardGrid>
+
+  <!-- The audience chart card: the same head as the revenue chart. -->
+  <Card.Root class="admin-cn-card-skeleton">
+    <Card.Content>{@render chartHead()}</Card.Content>
+  </Card.Root>
 
   <Card.Root class="admin-cn-card-skeleton admin-cn-card-skeleton--tall">
     <Card.Content>

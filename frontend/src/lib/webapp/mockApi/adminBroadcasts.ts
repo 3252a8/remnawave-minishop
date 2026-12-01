@@ -11,12 +11,7 @@ import {
   type DemoUserDetail,
   type DemoAdminUser,
 } from "./dataset";
-import {
-  demoRegisteredDevices,
-  filterDemoUsers,
-  userName,
-  withDemoAdminUserMetrics,
-} from "./users";
+import { demoRegisteredDevices, filterDemoUsers, withDemoAdminUserMetrics } from "./users";
 import { demoBroadcastFailures } from "./broadcastFailures";
 import { demoBroadcasts, setDemoBroadcasts } from "./state";
 import { issueReviewEnabled } from "./issueReview";
@@ -268,6 +263,39 @@ function targetMembers(target: string) {
   return filteredMembers({ filter: filters[target] });
 }
 
+/** The backend fallback: full name, then @username, then email, then the Minishop id. */
+function memberName(u: DemoAdminUser): string {
+  const full = [u.first_name, u.last_name].filter(Boolean).join(" ").trim();
+  return full || (u.username ? `@${u.username}` : u.email || String(u.minishop_id || u.user_id));
+}
+
+const MEMBER_STATUS_ORDER = ["active", "limited", "expired", "disabled", "bot_only", "banned"];
+
+/** Mirrors the server: the whole audience is ordered, empty values go last. */
+function sortDemoMembers(rows: DemoAdminUser[], sort: string): void {
+  const match = /^(user|status|expires|registered|payments)_(asc|desc)$/.exec(sort);
+  if (!match) return;
+  const [, field, direction] = match;
+  const key = (raw: DemoAdminUser): string | number | null => {
+    const u = withDemoAdminUserMetrics(raw);
+    if (field === "user") return memberName(u).replace(/^@/, "").toLocaleLowerCase();
+    if (field === "registered") return u.registration_date || null;
+    if (field === "expires") return u.subscription_expires_at || null;
+    if (field === "payments") return Number(u.payments_count || 0);
+    const status = u.is_banned ? "banned" : String(u.panel_status || "bot_only");
+    const rank = MEMBER_STATUS_ORDER.indexOf(status);
+    return rank < 0 ? MEMBER_STATUS_ORDER.length : rank;
+  };
+  const keys = new Map(rows.map((row) => [row, key(row)]));
+  const factor = direction === "desc" ? -1 : 1;
+  rows.sort((a, b) => {
+    const left = keys.get(a) ?? null;
+    const right = keys.get(b) ?? null;
+    if (left === null || right === null) return left === right ? 0 : left === null ? 1 : -1;
+    return (left < right ? -1 : left > right ? 1 : 0) * factor;
+  });
+}
+
 export function adminBroadcastDemoResponse({
   cleanPath,
   method,
@@ -308,6 +336,7 @@ export function adminBroadcastDemoResponse({
         ? targetMembers(target)
         : filteredMembers((b.filters || {}) as DemoAudienceFilters);
     const start = Number(b.page || 0) * Number(b.page_size || 25);
+    sortDemoMembers(rows, String(b.sort || ""));
     const [kind, ref, , version, , platform] = target.split(":");
     const filters: DemoAudienceFilters =
       namedAudiences.get(target)?.filters ??
@@ -330,7 +359,9 @@ export function adminBroadcastDemoResponse({
         return {
           user_id: u.user_id,
           minishop_id: u.minishop_id,
-          name: userName(u),
+          name: memberName(u),
+          first_name: u.first_name ?? null,
+          last_name: u.last_name ?? null,
           username: u.username,
           avatar_url: avatar,
           telegram_photo_url: avatar,

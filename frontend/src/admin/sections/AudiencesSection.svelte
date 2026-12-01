@@ -1,20 +1,30 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
+  import AudienceCatalog from "./audiences/AudienceCatalog.svelte";
   import AudienceMembersTable from "./audiences/AudienceMembersTable.svelte";
+  import {
+    audienceConditions,
+    audienceFieldGroups,
+    audienceFieldVisible,
+    audienceRules,
+    type AudienceCondition,
+    type AudienceExtensionFilter,
+  } from "./audiences/audienceFields";
   import { getAdminApi, getBroadcastStore } from "$lib/admin/context";
   import { unwrap, type GetResponse, type PostResponse } from "$lib/webapp/publicApi";
-  import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
+  import {
+    AdminBadge,
+    AdminButton,
+    AdminField,
+    AdminFormGrid,
+    AdminSelect,
+  } from "$components/patterns/admin/index.js";
   import type { TranslateFn } from "$components/patterns/admin/types";
+  import * as Card from "$components/ui/card/index.js";
   import { DateInput, Input } from "$components/ui/index.js";
   import Dialog from "$components/ui/dialog.svelte";
-  import {
-    directoryFilterOptions,
-    panelFilterOptions,
-    premiumFilterOptions,
-  } from "$lib/admin/directoryFilterOptions";
-  import { broadcastClients } from "$lib/webapp/deviceClient";
-  import { ArrowLeft, UsersRound, Pencil, Trash2 } from "$components/ui/icons.js";
+  import { ArrowLeft, Pencil } from "$components/ui/icons.js";
 
   let {
     at,
@@ -27,74 +37,64 @@
   } = $props();
   const api = getAdminApi(),
     store = getBroadcastStore();
+  const PAGE_SIZE = 25;
+  const DEFAULT_SORT = "registered_desc";
   type Catalog = Extract<GetResponse<"/api/admin/audiences">, { ok: true }>;
   type MemberPage = Extract<PostResponse<"/api/admin/audiences/members">, { ok: true }>;
   type Item = Catalog["saved"][number];
+  type SystemItem = { value: string; label: string; group?: string; disabled?: boolean };
   type Draft = Record<string, string>;
-  let catalog = $state<Catalog | null>(null),
-    search = $state("");
-  let edit = $state(false),
+
+  let catalog = $state<Catalog | null>(null);
+  let error = $state("");
+  // "edit" shows the condition form; "view" shows the conditions as text.
+  let open = $state(false),
+    mode = $state<"view" | "edit">("view"),
     editingId = $state(""),
     legacyTarget = $state(""),
     name = $state(""),
     rules = $state<Draft>({}),
     ext = $state<Record<string, string>>({});
   let busy = $state(false),
-    error = $state(""),
     draftError = $state(""),
     pendingDelete = $state<Item | null>(null);
-  let systemItem = $state<{ value: string; label: string; group?: string } | null>(null);
+  let systemItem = $state<SystemItem | null>(null);
   let persistedTarget = $state("");
   let initialFilterKey = $state("");
   let initialName = $state("");
-  let expanded = $state(false);
   let memberPage = $state<MemberPage | null>(null),
-    cursor = $state({ key: "", page: 0 }),
-    memberError = $state("");
+    membersLoading = $state(false),
+    memberError = $state(""),
+    sort = $state(DEFAULT_SORT),
+    cursor = $state({ key: "", page: 0 });
   let memberRequest = 0;
   let pageHeading = $state<HTMLElement>();
   let catalogTrigger = "";
   let revision = $state(0);
+
   const filterKey = $derived(JSON.stringify(filters()));
-  const page = $derived(cursor.key === filterKey ? cursor.page : 0);
+  const listKey = $derived(filterKey + "|" + sort);
+  const page = $derived(cursor.key === listKey ? cursor.page : 0);
+  const isSaved = $derived(persistedTarget.startsWith("saved:"));
   // A saved audience opened without edits has nothing to save; new and legacy ones always do.
   const dirty = $derived(
-    !persistedTarget.startsWith("saved:") ||
-      filterKey !== initialFilterKey ||
-      name.trim() !== initialName.trim()
+    !isSaved || filterKey !== initialFilterKey || name.trim() !== initialName.trim()
   );
   const displayedTarget = $derived(
     systemItem?.value || (filterKey === initialFilterKey ? persistedTarget : "")
   );
-  $effect(() => {
-    if (!edit) return registerSectionCreate("audiences", at("audience_new"), () => openEdit());
-  });
-  $effect(() => {
-    if (!edit) return;
-    revision;
-    const target = displayedTarget,
-      snapshot = filterKey,
-      currentPage = page;
-    const seq = ++memberRequest;
-    memberPage = null;
-    memberError = "";
-    const timeout = setTimeout(() => void fetchMembers(target, snapshot, currentPage, seq), 240);
-    return () => {
-      clearTimeout(timeout);
-      memberRequest++;
-    };
-  });
-
-  async function focusDetail() {
-    await tick();
-    pageHeading?.focus();
-  }
-  async function returnToCatalog() {
-    edit = false;
-    await tick();
-    if (catalogTrigger) document.getElementById(catalogTrigger)?.focus();
-    else document.querySelector<HTMLElement>('[data-admin-action="create-audiences"]')?.focus();
-  }
+  const fieldGroups = $derived(audienceFieldGroups(at, catalog?.tariffs ?? {}));
+  const extOptions = $derived((catalog?.extension_filters ?? []) as AudienceExtensionFilter[]);
+  const dates = $derived(
+    new Intl.DateTimeFormat(currentLang, { dateStyle: "medium", timeZone: "UTC" })
+  );
+  const formatDate = (iso: string) => {
+    const parsed = new Date(iso + (iso.includes("T") ? "" : "T00:00:00Z"));
+    return Number.isNaN(parsed.getTime()) ? iso : dates.format(parsed);
+  };
+  const draftConditions = $derived(
+    audienceConditions(at, fieldGroups, extOptions, rules, ext, formatDate)
+  );
   const system = $derived(
     store.BROADCAST_TARGET_OPTIONS.filter(
       (x) =>
@@ -104,131 +104,35 @@
     )
   );
   const savedRows = $derived(
-    (catalog?.saved ?? []).filter((x) => x.name.toLowerCase().includes(search.trim().toLowerCase()))
+    (catalog?.saved ?? []).map((item) => {
+      const parsed = audienceRules(item.filters);
+      return {
+        target: item.target,
+        name: item.name,
+        conditions: audienceConditions(
+          at,
+          fieldGroups,
+          extOptions,
+          parsed.rules,
+          parsed.ext,
+          formatDate
+        ),
+      };
+    })
   );
-  const automatic = $derived(
-    system.filter((x) => x.label.toLowerCase().includes(search.trim().toLowerCase()))
-  );
-  const any = $derived({ value: "all", label: at("filter_all") });
-  const fields = $derived([
-    {
-      title: "audience_people",
-      fields: [
-        { key: "filter", label: "users_filters_title", items: directoryFilterOptions(at) },
-        { key: "panel_status", label: "audience_panel_status", items: panelFilterOptions(at) },
-        {
-          key: "premium_traffic",
-          label: "premium_traffic_filter_label",
-          items: premiumFilterOptions(at),
-        },
-        {
-          key: "tariff_filter",
-          label: "audience_tariff",
-          items: [
-            any,
-            ...[
-              { value: "trial", label: at("audience_tariff_trial") },
-              { value: "no_subscription", label: at("audience_tariff_no_subscription") },
-              { value: "no_tariff", label: at("audience_tariff_no_tariff") },
-            ],
-            ...Object.entries(catalog?.tariffs ?? {}).map(([value, label]) => ({
-              value: "tariff:" + value,
-              label,
-            })),
-          ],
-        },
-        {
-          key: "payments",
-          label: "users_advanced_payments",
-          items: [
-            { ...any, value: "" },
-            ...[
-              { value: "paid", label: at("users_advanced_paid") },
-              { value: "unpaid", label: at("users_advanced_unpaid") },
-            ],
-          ],
-        },
-        { key: "q", label: "audience_user_search" },
-      ],
-    },
-    {
-      title: "audience_dates",
-      fields: ["registered_from", "registered_to", "expires_from", "expires_to"].map((key) => ({
-        key,
-        label: "users_advanced_" + key,
-        type: "date",
-      })),
-    },
-    {
-      title: "users_advanced_connection",
-      fields: [
-        {
-          key: "platform",
-          label: "users_advanced_platform",
-          items: [
-            { ...any, value: "" },
-            ...["Android", "iOS", "iPadOS", "Windows", "Linux", "macOS", "tvOS"].map((value) => ({
-              value,
-              label: value,
-            })),
-          ],
-        },
-        { key: "device", label: "users_advanced_device" },
-        { key: "squad", label: "users_advanced_squad" },
-        { key: "client", label: "users_advanced_client" },
-        {
-          key: "app",
-          label: "broadcast_client_app",
-          items: [
-            { ...any, value: "" },
-            ...broadcastClients.map((c) => ({ value: c.key, label: c.name })),
-          ],
-        },
-        {
-          key: "comparison",
-          label: "audience_compare",
-          items: [
-            { value: "lt", label: at("audience_cmp_lt") },
-            { value: "eq", label: at("audience_cmp_eq") },
-            { value: "gte", label: at("audience_cmp_gte") },
-          ],
-        },
-        { key: "version", label: "audience_version" },
-      ],
-    },
-  ] as {
-    title: string;
-    fields: {
-      key: string;
-      label: string;
-      type?: string;
-      items?: { value: string; label: string }[];
-    }[];
-  }[]);
-  const extOptions = $derived(
-    (catalog?.extension_filters ?? []) as {
-      id: string;
-      label: string;
-      options: { value: string; label: string }[];
-    }[]
-  );
-  const summary = $derived([
-    ...fields.flatMap((group) =>
-      group.fields.flatMap((field) => {
-        const value = rules[field.key];
-        if (!value || value === "all" || (field.key === "comparison" && !rules.version)) return [];
-        return [field.items?.find((item) => item.value === value)?.label || value];
-      })
-    ),
-    ...extOptions.flatMap((field) =>
-      field.options.filter((option) => option.value === ext[field.id]).map((option) => option.label)
-    ),
-  ]);
-  const systemConditions = $derived.by(() => {
+  const systemConditions = $derived.by((): AudienceCondition[] => {
     if (!systemItem) return [];
     const { value, label, group } = systemItem;
-    const account = { label: at("users_filters_title"), value: at("filter_not_banned") };
-    const subscription = (key: string) => ({ label: at("audience_panel_status"), value: at(key) });
+    const account = {
+      key: "account",
+      label: at("users_filters_title"),
+      value: at("filter_not_banned"),
+    };
+    const subscription = (key: string) => ({
+      key: "subscription",
+      label: at("audience_panel_status"),
+      value: at(key),
+    });
     if (value === "all") return [account];
     const subscriptionFilters: Record<string, string> = {
       active: "filter_active_subscription",
@@ -241,18 +145,65 @@
       return [
         account,
         subscription("filter_active_subscription"),
-        { label: at("audience_tariff"), value: catalog?.tariffs[value.slice(7)] || label },
+        {
+          key: "tariff",
+          label: at("audience_tariff"),
+          value: catalog?.tariffs[value.slice(7)] || label,
+        },
       ];
     if (value.startsWith("platform:"))
-      return [account, { label: at("users_advanced_platform"), value: label }];
+      return [account, { key: "platform", label: at("users_advanced_platform"), value: label }];
     if (value === "active_never_connected")
       return [
         account,
         subscription("filter_active_subscription"),
-        { label: at("users_advanced_connection"), value: at("audience_never_connected") },
+        {
+          key: "connection",
+          label: at("users_advanced_connection"),
+          value: at("audience_never_connected"),
+        },
       ];
-    return [{ label: group || at("audience_conditions"), value: label }];
+    return [{ key: "group", label: group || at("audience_conditions"), value: label }];
   });
+  const shownConditions = $derived(systemItem ? systemConditions : draftConditions);
+  // The member count already sits on the members card; the head names the kind.
+  const detailMeta = $derived(systemItem ? systemItem.group || at("audience_system") : "");
+
+  $effect(() => {
+    if (!open) return registerSectionCreate("audiences", at("audience_new"), () => openEdit());
+  });
+  $effect(() => {
+    if (!open) return;
+    void revision;
+    const target = displayedTarget,
+      snapshot = filterKey,
+      order = sort,
+      currentPage = page;
+    const seq = ++memberRequest;
+    // Keep the rows on screen while the next page or order loads.
+    membersLoading = true;
+    memberError = "";
+    const timeout = setTimeout(
+      () => void fetchMembers(target, snapshot, order, currentPage, seq),
+      240
+    );
+    return () => {
+      clearTimeout(timeout);
+      memberRequest++;
+    };
+  });
+
+  async function focusDetail() {
+    await tick();
+    pageHeading?.focus();
+  }
+  async function returnToCatalog() {
+    open = false;
+    await tick();
+    const trigger = catalogTrigger ? document.getElementById(catalogTrigger) : null;
+    if (trigger) trigger.focus();
+    else document.querySelector<HTMLElement>('[data-admin-action="create-audiences"]')?.focus();
+  }
   async function refresh() {
     try {
       error = "";
@@ -265,26 +216,42 @@
   onMount(() => {
     void refresh();
   });
+  function savedItem(target: string): Item | undefined {
+    return catalog?.saved.find((item) => item.target === target);
+  }
   function openEdit(item?: Item, view = false) {
     systemItem = null;
     persistedTarget = item?.target || "";
-    expanded = !view;
+    mode = view ? "view" : "edit";
     cursor = { key: "", page: 0 };
+    sort = DEFAULT_SORT;
+    memberPage = null;
     catalogTrigger = item ? (view ? "audience-members-" : "audience-edit-") + item.target : "";
     legacyTarget = item?.target.startsWith("client:") ? item.target : "";
     editingId = item?.target.startsWith("saved:")
       ? item.target.slice(6)
       : crypto.randomUUID().replaceAll("-", "");
     name = item?.name ?? "";
-    rules = Object.fromEntries(
-      Object.entries(item?.filters ?? {}).filter(([, v]) => typeof v === "string")
-    ) as Draft;
-    ext = Object.fromEntries((item?.filters.extensions ?? []).map((x) => x.split("=")));
+    const parsed = audienceRules(item?.filters);
+    rules = parsed.rules;
+    ext = parsed.ext;
     draftError = "";
     initialFilterKey = JSON.stringify(filters());
     initialName = name;
-    edit = true;
+    open = true;
     void focusDetail();
+  }
+  function openSystem(item: SystemItem) {
+    openEdit();
+    mode = "view";
+    systemItem = item;
+    name = item.label;
+    catalogTrigger = "audience-members-" + item.value;
+  }
+  function cancelEdit() {
+    const item = savedItem(persistedTarget);
+    if (item) openEdit(item, true);
+    else void returnToCatalog();
   }
   function filters() {
     const result = Object.fromEntries(
@@ -346,16 +313,10 @@
       busy = false;
     }
   }
-  function openSystem(item: { value: string; label: string; group?: string }) {
-    openEdit();
-    expanded = false;
-    systemItem = item;
-    name = item.label;
-    catalogTrigger = "audience-members-" + item.value;
-  }
   async function fetchMembers(
     target: string,
     snapshot: string,
+    order: string,
     currentPage: number,
     request: number
   ) {
@@ -366,131 +327,113 @@
           body: JSON.stringify({
             ...(target ? { target } : { filters: JSON.parse(snapshot) }),
             page: currentPage,
-            page_size: 25,
+            page_size: PAGE_SIZE,
+            sort: order || null,
           }),
         })
       );
       if (request === memberRequest) memberPage = result;
     } catch {
       if (request === memberRequest) memberError = at("audience_members_error");
+    } finally {
+      if (request === memberRequest) membersLoading = false;
     }
   }
 </script>
 
-{#if !edit}
-  <div class="audience-page">
-    <div class="toolbar">
-      <Input
-        type="search"
-        aria-label={at("audience_search")}
-        placeholder={at("audience_search")}
-        bind:value={search}
-      />
-    </div>
-    {#if error}<p role="alert"
-        >{error} <AdminButton size="sm" onclick={refresh}>{at("retry")}</AdminButton></p
-      >{/if}
-    {#if !catalog && !error}
-      <p class="muted">{at("loading")}</p>
-    {:else if catalog}
-      {#if savedRows.length || !search.trim()}
-        <section class="audience-group" aria-labelledby="audience-saved">
-          <h3 id="audience-saved">{at("audience_saved")}</h3>
-          {#each savedRows as item (item.target)}<div class="aud-row"
-              ><div
-                ><strong>{item.name}</strong><small
-                  >{at("audience_rules_count", {
-                    count: Object.entries(item.filters).filter(
-                      ([k, v]) =>
-                        v && v !== "all" && k !== "comparison" && (!Array.isArray(v) || v.length)
-                    ).length,
-                  })}</small
-                ></div
-              >
-              <div class="actions"
-                ><AdminButton
-                  id={"audience-members-" + item.target}
-                  size="sm"
-                  onclick={() => openEdit(item, true)}
-                  ><UsersRound size={15} />{at("audience_members")}</AdminButton
-                ><AdminButton
-                  size="sm"
-                  variant="ghost"
-                  id={"audience-edit-" + item.target}
-                  aria-label={at("btn_edit") + " " + item.name}
-                  onclick={() => openEdit(item)}><Pencil size={16} /></AdminButton
-                ><AdminButton
-                  size="sm"
-                  variant="ghost"
-                  aria-label={at("delete") + " " + item.name}
-                  onclick={() => (pendingDelete = item)}><Trash2 size={16} /></AdminButton
-                ></div
-              ></div
-            >{/each}
-          {#if !savedRows.length}<p class="muted"
-              >{at("audience_no_saved")}. {at("audience_empty_hint")}</p
-            >{/if}
-        </section>
-      {/if}
-      {#if automatic.length}
-        <section class="audience-group" aria-labelledby="audience-system">
-          <h3 id="audience-system">{at("audience_system")}</h3>
-          {#each automatic as item (item.value)}<div class="aud-row"
-              ><div
-                ><strong>{item.label}</strong>{#if item.group}<small>{item.group}</small>{/if}</div
-              ><AdminButton
-                size="sm"
-                id={"audience-members-" + item.value}
-                disabled={item.disabled}
-                onclick={() => openSystem(item)}
-                ><UsersRound size={15} />{at("audience_members")}</AdminButton
-              ></div
-            >{/each}
-        </section>
-      {/if}
-      {#if !savedRows.length && !automatic.length && search.trim()}<p class="empty"
-          >{at("audience_no_matches")}</p
-        >{/if}
-    {/if}
-  </div>
+{#if !open}
+  <AudienceCatalog
+    {at}
+    {currentLang}
+    loaded={Boolean(catalog)}
+    {error}
+    saved={savedRows}
+    {system}
+    counts={store.broadcastCounts ?? {}}
+    countsLoading={store.broadcastCountsLoading}
+    onretry={refresh}
+    oncreate={() => openEdit()}
+    onview={(target) => {
+      const item = savedItem(target);
+      if (item) openEdit(item, true);
+    }}
+    onedit={(target) => {
+      const item = savedItem(target);
+      if (item) openEdit(item);
+    }}
+    onremove={(target) => (pendingDelete = savedItem(target) ?? null)}
+    onviewsystem={openSystem}
+  />
 {:else}
-  <section class="audience-page admin-card" aria-labelledby="audience-editor-title">
-    <header class="detail-header">
-      <AdminButton variant="ghost" size="sm" onclick={returnToCatalog}
-        ><ArrowLeft size={16} />{at("audience_back_catalog")}</AdminButton
+  <section class="audience-detail" aria-labelledby="audience-editor-title">
+    <header class="audience-detail-header">
+      <AdminButton onclick={returnToCatalog}
+        ><ArrowLeft size={15} />{at("audience_back_catalog")}</AdminButton
       >
-      <h3 class="detail-heading" id="audience-editor-title" tabindex="-1" bind:this={pageHeading}
-        >{name || at("audience_new")}</h3
-      >
-    </header>
-    {#if systemItem}
-      <div class="audience-criteria">
-        <h4>{at("audience_conditions")}</h4>
-        <div class="field-grid">
-          {#each systemConditions as condition (condition.label)}
-            <AdminField label={condition.label}
-              ><Input value={condition.value} disabled aria-label={condition.label} /></AdminField
-            >
-          {/each}
-        </div>
-        <small class="muted">{at("audience_system_locked")}</small>
+      <div class="audience-detail-title">
+        <h2 id="audience-editor-title" tabindex="-1" bind:this={pageHeading}>
+          {name || at("audience_new")}
+        </h2>
+        {#if detailMeta}<small>{detailMeta}</small>{/if}
       </div>
-    {:else}
-      <details class="audience-criteria" bind:open={expanded}>
-        <summary
-          ><strong>{at("audience_conditions")}</strong><span
-            >{summary.length ? summary.join(" · ") : at("filter_all")}</span
-          ></summary
+      {#if systemItem}
+        <AdminBadge>{at("audience_system_badge")}</AdminBadge>
+      {:else if mode === "view"}
+        <AdminButton variant="ghost" onclick={() => (mode = "edit")}
+          ><Pencil size={15} />{at("audience_edit_conditions")}</AdminButton
         >
-        <div class="aud-fields">
-          <AdminField label={at("audience_name")}
-            ><Input maxlength={100} bind:value={name} /></AdminField
+      {:else}
+        <div class="audience-detail-actions">
+          {#if isSaved}<AdminButton variant="ghost" disabled={busy} onclick={cancelEdit}
+              >{at("cancel")}</AdminButton
+            >{/if}
+          <AdminButton variant="primary" disabled={busy || !name.trim() || !dirty} onclick={save}
+            >{at("save")}</AdminButton
           >
-          {#each fields as group (group.title)}<fieldset
-              ><legend>{at(group.title)}</legend><div class="field-grid">
-                {#each group.fields as f (f.key)}{#if !["comparison", "version"].includes(f.key) || rules.app}<AdminField
-                      label={at(f.label)}
-                    >
+        </div>
+      {/if}
+    </header>
+
+    {#if mode === "view"}
+      <Card.Root>
+        <Card.Header class="admin-cn-card-header--lead">
+          <Card.Title class="admin-cn-card-title--section">{at("audience_conditions")}</Card.Title>
+          {#if systemItem}<Card.Description>{at("audience_system_locked")}</Card.Description>{/if}
+        </Card.Header>
+        <Card.Content>
+          {#if shownConditions.length}
+            <dl class="audience-condition-list">
+              {#each shownConditions as condition (condition.key)}
+                <div>
+                  <dt>{condition.label}</dt>
+                  <dd>{condition.value}</dd>
+                </div>
+              {/each}
+            </dl>
+          {:else}
+            <p class="audience-muted">{at("audience_everyone")}</p>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    {:else}
+      <Card.Root>
+        <Card.Header class="admin-cn-card-header--lead">
+          <Card.Title class="admin-cn-card-title--section">{at("audience_editor")}</Card.Title>
+          <Card.Description>{at("audience_empty_hint")}</Card.Description>
+        </Card.Header>
+        <Card.Content class="audience-editor">
+          <div class="audience-name-field">
+            <AdminField label={at("audience_name")}
+              ><Input maxlength={100} bind:value={name} /></AdminField
+            >
+          </div>
+          {#each fieldGroups as group (group.title)}
+            <section class="audience-field-group" aria-label={at(group.title)}>
+              <h3>{at(group.title)}</h3>
+              <AdminFormGrid columns={4}>
+                {#each group.fields as f (f.key)}
+                  {#if audienceFieldVisible(f.key, rules)}
+                    <AdminField label={at(f.label)}>
                       {#if f.items}<AdminSelect
                           value={rules[f.key] ?? f.items[0].value}
                           items={f.items}
@@ -510,78 +453,73 @@
                           value={rules[f.key] ?? ""}
                           oninput={(e) => (rules[f.key] = e.currentTarget.value)}
                         />{/if}
-                    </AdminField>{/if}{/each}</div
-              ></fieldset
-            >{/each}
-          {#if extOptions.length}<fieldset
-              ><legend>{at("audience_extensions")}</legend><div class="field-grid"
-                >{#each extOptions as x (x.id)}<AdminField label={x.label}
+                    </AdminField>
+                  {/if}
+                {/each}
+              </AdminFormGrid>
+            </section>
+          {/each}
+          {#if extOptions.length}
+            <section class="audience-field-group" aria-label={at("audience_extensions")}>
+              <h3>{at("audience_extensions")}</h3>
+              <AdminFormGrid columns={4}>
+                {#each extOptions as x (x.id)}
+                  <AdminField label={x.label}
                     ><AdminSelect
-                      items={[{ ...any, value: "" }, ...x.options]}
+                      items={[{ value: "", label: at("filter_all") }, ...x.options]}
                       value={ext[x.id] ?? ""}
                       ariaLabel={x.label}
                       onValueChange={(v) => (ext[x.id] = v)}
                     /></AdminField
-                  >{/each}</div
-              ></fieldset
-            >{/if}
-          {#if draftError}<p role="alert">{draftError}</p>{/if}</div
-        >
-      </details>
-      <div class="editor-actions">
-        <AdminButton variant="primary" disabled={busy || !name.trim() || !dirty} onclick={save}
-          >{at("save")}</AdminButton
-        >
-      </div>
+                  >
+                {/each}
+              </AdminFormGrid>
+            </section>
+          {/if}
+          {#if draftError}<p class="audience-error" role="alert">{draftError}</p>{/if}
+        </Card.Content>
+      </Card.Root>
     {/if}
-    <section class="member-section" aria-labelledby="audience-members-title">
-      <header class="members-header"
-        ><h4 id="audience-members-title">{at("audience_members")}</h4>
-        {#if memberPage}<small class="muted"
-            >{at("audience_member_count", { count: memberPage.total })}</small
+
+    <Card.Root>
+      <Card.Header class="admin-cn-card-header--lead">
+        <Card.Title class="admin-cn-card-title--section">{at("audience_members")}</Card.Title>
+        {#if mode === "edit"}<Card.Description>{at("audience_members_live_hint")}</Card.Description
           >{/if}
-      </header>
-      {#if memberError}<p role="alert"
-          >{memberError}
-          <AdminButton size="sm" onclick={() => revision++}>{at("retry")}</AdminButton></p
-        >
-      {:else if !memberPage}<p role="status">{at("loading")}</p>
-      {:else if memberPage.users.length}
+        {#if memberPage}<Card.Action><AdminBadge>{memberPage.total}</AdminBadge></Card.Action>{/if}
+      </Card.Header>
+      <Card.Content class="admin-cn-card-content--flush">
         <AudienceMembersTable
           {at}
           {currentLang}
-          users={memberPage.users}
+          members={memberPage}
+          loading={membersLoading}
+          error={memberError}
+          {page}
+          pageSize={PAGE_SIZE}
+          {sort}
           tariffs={catalog?.tariffs ?? {}}
           {rules}
           target={systemItem?.value || ""}
+          onsort={(next) => (sort = next)}
+          onpage={(next) => (cursor = { key: listKey, page: next })}
+          onretry={() => revision++}
           onopenuser={onOpenUserCard}
         />
-        {#if memberPage.total > 25}
-          <div class="toolbar"
-            ><AdminButton
-              disabled={!page}
-              onclick={() => (cursor = { key: filterKey, page: page - 1 })}
-              >{at("prev_page")}</AdminButton
-            >
-            <span>{page + 1} / {Math.ceil(memberPage.total / 25)}</span>
-            <AdminButton
-              disabled={(page + 1) * 25 >= memberPage.total}
-              onclick={() => (cursor = { key: filterKey, page: page + 1 })}
-              >{at("next_page")}</AdminButton
-            ></div
-          >
-        {/if}
-      {:else}<p class="muted">{at("audience_empty_members")}</p>{/if}
-    </section>
+      </Card.Content>
+    </Card.Root>
   </section>
 {/if}
 {#if pendingDelete}<Dialog
     open
     portal
+    class="admin-dialog"
     title={at("audience_remove")}
+    description={pendingDelete.name}
     closeLabel={at("close")}
+    showCloseButton={false}
     onclose={() => (pendingDelete = null)}
-    ><p>{pendingDelete.name}</p>{#snippet footer()}<div class="actions"
+    >{#snippet footer()}<div class="audience-dialog-actions"
         ><AdminButton onclick={() => (pendingDelete = null)}>{at("cancel")}</AdminButton
         ><AdminButton
           variant="danger"
@@ -592,141 +530,97 @@
   >{/if}
 
 <style>
-  .audience-page,
-  .aud-fields {
+  .audience-detail {
     display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .audience-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 12px;
   }
-  .toolbar,
-  .actions {
+  .audience-detail-title {
+    display: grid;
+    gap: 3px;
+    flex: 1;
+    min-width: 180px;
+  }
+  .audience-detail-title h2 {
+    margin: 0;
+    font-size: 20px;
+    overflow-wrap: anywhere;
+  }
+  .audience-detail-title h2:focus {
+    outline: none;
+  }
+  .audience-detail-title small {
+    color: var(--admin-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .audience-detail-actions,
+  .audience-dialog-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
-  .toolbar {
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-  /* Title on the left, actions on the right at every width, so long names
-     wrap inside their column instead of pushing the button below. */
-  .aud-row {
+  .audience-condition-list {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px 12px;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    gap: 12px 24px;
+    margin: 0;
   }
-  .aud-row,
-  .empty {
-    padding: 12px 16px;
-    border: 1px solid var(--admin-border);
-    border-radius: 12px;
-    background: var(--admin-surface);
-  }
-  .aud-row > div:first-child {
+  .audience-condition-list div {
     display: grid;
     gap: 3px;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
-  .aud-row small,
-  .muted,
-  .empty {
+  .audience-condition-list dt {
     color: var(--admin-muted);
+    font-size: 12px;
   }
-  .empty {
-    display: grid;
-    justify-items: center;
-    text-align: center;
-    gap: 8px;
-    padding: 28px;
-  }
-  .aud-fields fieldset {
-    min-width: 0;
-    border: 1px solid var(--admin-border);
-    border-radius: 10px;
-    padding: 12px;
-  }
-  .aud-fields legend {
-    padding-inline: 6px;
+  .audience-condition-list dd {
+    margin: 0;
     font-weight: 600;
-  }
-  .field-grid {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
-  }
-  .audience-group {
-    display: grid;
-    gap: 8px;
-  }
-  .audience-group + .audience-group {
-    border-top: 1px solid var(--admin-border);
-    padding-top: 16px;
-  }
-  .audience-page h3,
-  .audience-page p {
-    margin: 0;
-  }
-  .audience-group h3 {
-    font-size: 1rem;
-  }
-  .detail-heading {
-    font-size: 1.15rem;
-  }
-  .detail-heading:focus {
-    outline: none;
-  }
-  .audience-page.admin-card {
-    padding: clamp(12px, 2vw, 20px);
-  }
-  .detail-header {
-    display: grid;
-    justify-items: start;
-    gap: 12px;
-  }
-  .editor-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .audience-criteria {
-    display: grid;
-    gap: 8px;
-    min-width: 0;
-    padding: 14px;
-    border: 1px solid var(--admin-border);
-    border-radius: 10px;
-  }
-  details.audience-criteria {
-    display: block;
-  }
-  .audience-criteria summary {
-    cursor: pointer;
-  }
-  .audience-criteria summary span {
-    margin-inline-start: 8px;
-    color: var(--admin-muted);
     overflow-wrap: anywhere;
   }
-  .audience-criteria .aud-fields {
-    margin-top: 14px;
+  .audience-muted {
+    margin: 0;
+    color: var(--admin-muted);
   }
-  .member-section {
+  .audience-detail :global(.audience-editor) {
+    display: grid;
+    gap: 20px;
+  }
+  .audience-name-field {
+    max-width: 420px;
+  }
+  .audience-field-group {
     display: grid;
     gap: 12px;
     min-width: 0;
-    border-top: 1px solid var(--admin-border);
     padding-top: 16px;
+    border-top: 1px solid var(--admin-border);
   }
-  .members-header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .audience-page h4 {
+  .audience-field-group h3 {
     margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .audience-error {
+    margin: 0;
+    color: var(--danger);
+  }
+  @media (max-width: 720px) {
+    .audience-detail-title {
+      flex-basis: calc(100% - 150px);
+      min-width: 0;
+    }
+    .audience-name-field {
+      max-width: none;
+    }
   }
 </style>

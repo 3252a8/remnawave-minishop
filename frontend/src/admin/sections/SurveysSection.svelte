@@ -2,17 +2,26 @@
   import { onMount, tick } from "svelte";
   import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
   import {
+    AdminBadge,
     AdminButton,
+    AdminEmptyState,
     AdminField,
     AdminFormGrid,
     AdminSelect,
+    AdminSortableHeader,
+    AdminTable,
+    AdminTableSkeleton,
   } from "$components/patterns/admin/index.js";
-  import type { TranslateFn } from "$components/patterns/admin/types";
+  import type { AdminBadgeVariant, TranslateFn } from "$components/patterns/admin/types";
+  import * as Card from "$components/ui/card/index.js";
   import { Input } from "$components/ui/index.js";
-  import { Plus, Trash2, ChevronDown, Eye, Copy, Pencil } from "$components/ui/icons.js";
+  import { ArrowLeft, Plus, Trash2, Eye, Copy, Pencil } from "$components/ui/icons.js";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
   import SurveyPreview from "./SurveyPreview.svelte";
+  import SurveyResultsDialog from "./surveys/SurveyResultsDialog.svelte";
   import { currencyDisplay } from "$lib/currency";
+  import { fmtPercent } from "$lib/admin/format.js";
+  import { sortAdminRows, type AdminSortColumn } from "$lib/admin/tableSort.js";
   import { getAdminApi } from "$lib/admin/context";
   import { unwrap, type GetResponse, type PostPayload } from "$lib/webapp/publicApi";
   type Item = Extract<GetResponse<"/api/admin/surveys">, { ok: true }>["surveys"][number];
@@ -32,6 +41,7 @@
     more = $state(false),
     loadingPage = $state(false),
     busy = $state(false),
+    listError = $state(""),
     error = $state("");
   let composing = $state(false),
     format = $state<"quick" | "series">("quick"),
@@ -55,10 +65,38 @@
     scale = $state(2),
     amount = $state(0);
   let resultsId = $state<number | null>(null);
+  const resultsItem = $derived(surveys.find((s) => s.id === resultsId) ?? null);
   const included = $derived(format === "quick" ? questions.slice(0, 1) : questions);
   const amountMinor = $derived(
     mode === "instant" && balanceEnabled ? Math.round((amount || 0) * 10 ** scale) : 0
   );
+  const tableLayout = { columnWidths: ["34%", "13%", "16%", "17%", "20%"], minWidth: "0" };
+  // Without a choice the list keeps the server order: newest first, older pages appended.
+  let sort = $state("");
+  const STATUS_RANK = { active: 0, draft: 1, closed: 2 };
+  const sortColumns = [
+    { asc: "title_asc", desc: "title_desc", defaultDirection: "asc", value: (s) => s.question },
+    {
+      asc: "status_asc",
+      desc: "status_desc",
+      defaultDirection: "asc",
+      value: (s) => STATUS_RANK[s.editable ? "draft" : s.closed ? "closed" : "active"],
+    },
+    {
+      asc: "responses_asc",
+      desc: "responses_desc",
+      defaultDirection: "desc",
+      value: (s) => (s.editable || !s.sent ? null : votes(s) / s.sent),
+    },
+  ] satisfies AdminSortColumn<Item>[];
+  const rows = $derived(sortAdminRows(surveys, sort, sortColumns));
+  const headers = $derived([
+    at("survey_col_title"),
+    at("status"),
+    at("survey_col_responses"),
+    at("survey_col_reward"),
+    at("actions"),
+  ]);
   function benefit(
     rewardMode: string,
     dayCount: number,
@@ -76,6 +114,24 @@
     ]
       .filter(Boolean)
       .join(" · ");
+  }
+  function itemBenefit(item: Item) {
+    return benefit(
+      item.mode,
+      item.days,
+      item.regular_gb,
+      item.premium_gb,
+      item.amount_minor ?? 0,
+      item.currency ?? ""
+    );
+  }
+  function votes(item: Item) {
+    return item.answers.reduce((a, b) => a + b, 0);
+  }
+  function statusBadge(item: Item): { label: string; variant: AdminBadgeVariant } {
+    if (item.editable) return { label: at("survey_status_draft"), variant: "muted" };
+    if (item.closed) return { label: at("survey_status_closed"), variant: "muted" };
+    return { label: at("survey_status_active"), variant: "success" };
   }
   const valid = $derived(
     (format === "quick" || (title.trim() && included.length >= 2)) &&
@@ -95,6 +151,7 @@
 
   function closeComposer() {
     composing = false;
+    error = "";
     void tick().then(() => {
       document.querySelector<HTMLButtonElement>('[data-admin-action="create-surveys"]')?.focus();
     });
@@ -137,14 +194,7 @@
           title: item.question,
           questions: item.questions,
           appearance: { ...appearanceDefaults, ...item.appearance },
-          reward: benefit(
-            item.mode,
-            item.days,
-            item.regular_gb,
-            item.premium_gb,
-            item.amount_minor ?? 0,
-            item.currency ?? ""
-          ),
+          reward: itemBenefit(item),
         }
       : {
           title: (format === "series" ? title : included[0]?.question) || at("survey_question"),
@@ -173,8 +223,9 @@
       surveys = append ? [...surveys, ...page] : page;
       more = page.length === 100;
       ready = true;
+      listError = "";
     } catch {
-      if (request === catalogRequest) error = at("survey_error");
+      if (request === catalogRequest) listError = at("survey_error");
     } finally {
       if (request === catalogRequest) loadingPage = false;
     }
@@ -251,103 +302,144 @@
 </script>
 
 {#if preview}<SurveyPreview {at} {...preview} onclose={() => (preview = null)} />{/if}
-{#if error}<p role="alert">{error}</p>{/if}
+{#if resultsItem}
+  <SurveyResultsDialog
+    {at}
+    title={resultsItem.question}
+    questions={resultsItem.questions}
+    results={resultsItem.results ?? []}
+    votes={votes(resultsItem)}
+    sent={resultsItem.sent}
+    closed={resultsItem.closed}
+    {busy}
+    onclose={() => (resultsId = null)}
+    onclosesurvey={() => resultsItem && closeSurvey(resultsItem.id)}
+  />
+{/if}
 {#if composing}
   <form
-    class="survey-stack"
+    class="survey-editor"
+    aria-labelledby="survey-editor-title"
     onsubmit={(e) => {
       e.preventDefault();
       void publish();
     }}
   >
-    <section class="admin-card">
-      <header class="admin-card-head"
-        ><h3 bind:this={editorHeading} tabindex="-1"
-          >{at(editing ? "survey_edit" : "survey_new")}</h3
-        ><AdminButton type="button" variant="ghost" onclick={() => showPreview()}
-          ><Eye size={16} />{at("survey_preview")}</AdminButton
-        ></header
+    <header class="survey-editor-header">
+      <AdminButton type="button" onclick={closeComposer}
+        ><ArrowLeft size={15} />{at("survey_back")}</AdminButton
       >
-      <div class="admin-card-body survey-stack">
-        <AdminField label={at("survey_format")}
-          ><AdminSelect
-            value={format}
-            ariaLabel={at("survey_format")}
-            items={[
-              { value: "quick", label: at("survey_format_quick") },
-              { value: "series", label: at("survey_format_series") },
-            ]}
-            onValueChange={chooseFormat}
-          /></AdminField
+      <h2 id="survey-editor-title" bind:this={editorHeading} tabindex="-1">
+        {at(editing ? "survey_edit" : "survey_new")}
+      </h2>
+      <div class="survey-actions">
+        <AdminButton type="button" variant="ghost" onclick={() => showPreview()}
+          ><Eye size={15} />{at("survey_preview")}</AdminButton
         >
-        {#if format === "series"}<AdminField label={at("survey_title")}
-            ><Input maxlength={400} bind:value={title} required /></AdminField
-          >{/if}
+        <AdminButton type="submit" variant="primary" disabled={busy || !valid}
+          >{at("survey_save")}</AdminButton
+        >
+      </div>
+    </header>
+    {#if error}<p class="survey-error" role="alert">{error}</p>{/if}
+    <Card.Root>
+      <Card.Header class="admin-cn-card-header--lead">
+        <Card.Title class="admin-cn-card-title--section">{at("survey_questions")}</Card.Title>
+      </Card.Header>
+      <Card.Content class="survey-card-body">
+        <AdminFormGrid columns={2}>
+          <AdminField label={at("survey_format")}
+            ><AdminSelect
+              value={format}
+              ariaLabel={at("survey_format")}
+              items={[
+                { value: "quick", label: at("survey_format_quick") },
+                { value: "series", label: at("survey_format_series") },
+              ]}
+              onValueChange={chooseFormat}
+            /></AdminField
+          >
+          {#if format === "series"}<AdminField label={at("survey_title")}
+              ><Input maxlength={400} bind:value={title} required /></AdminField
+            >{/if}
+        </AdminFormGrid>
         {#each included as q, i (q.id)}
-          <fieldset class="survey-question"
-            ><legend>{at("survey_question_number", { n: i + 1 })}</legend>
+          <section class="survey-question" aria-label={at("survey_question_number", { n: i + 1 })}>
+            {#if format === "series"}
+              <!-- A single quick question needs no "Question 1" heading over its own field. -->
+              <header>
+                <h3>{at("survey_question_number", { n: i + 1 })}</h3>
+                {#if questions.length > 2}<AdminButton
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onclick={() => questions.splice(i, 1)}
+                    ><Trash2 size={14} />{at("survey_remove_question")}</AdminButton
+                  >{/if}
+              </header>
+            {/if}
             <AdminField label={at("survey_question")}
               ><Input maxlength={400} bind:value={q.question} required /></AdminField
             >
-            {#each q.options as _, j (j)}
-              <div class="option-edit"
-                ><AdminField label={at("survey_option", { n: j + 1 })}
-                  ><Input maxlength={64} bind:value={q.options[j]} required /></AdminField
-                >
-                {#if q.options.length > 2}<AdminButton
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={at("survey_remove_n", { n: j + 1 })}
-                    onclick={() => q.options.splice(j, 1)}><Trash2 size={16} /></AdminButton
-                  >{/if}
-              </div>
-            {/each}
-            <div class="survey-actions"
-              >{#if q.options.length < 4}<AdminButton
-                  type="button"
-                  size="sm"
-                  onclick={() => q.options.push("")}
-                  ><Plus size={15} />{at("survey_add_option")}</AdminButton
-                >{/if}
-              {#if format === "series" && questions.length > 2}<AdminButton
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onclick={() => questions.splice(i, 1)}>{at("survey_remove_question")}</AdminButton
-                >{/if}
+            <div class="survey-options">
+              {#each q.options as _, j (j)}
+                <div class="option-edit">
+                  <AdminField label={at("survey_option", { n: j + 1 })}
+                    ><Input maxlength={64} bind:value={q.options[j]} required /></AdminField
+                  >
+                  {#if q.options.length > 2}<AdminButton
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={at("survey_remove_n", { n: j + 1 })}
+                      onclick={() => q.options.splice(j, 1)}><Trash2 size={16} /></AdminButton
+                    >{/if}
+                </div>
+              {/each}
             </div>
-          </fieldset>
+            {#if q.options.length < 4}<div>
+                <AdminButton type="button" size="sm" onclick={() => q.options.push("")}
+                  ><Plus size={15} />{at("survey_add_option")}</AdminButton
+                >
+              </div>{/if}
+          </section>
         {/each}
-        {#if format === "series" && questions.length < 20}<div
-            ><AdminButton type="button" onclick={() => questions.push(newQuestion())}
+        {#if format === "series" && questions.length < 20}<div>
+            <AdminButton type="button" onclick={() => questions.push(newQuestion())}
               ><Plus size={16} />{at("survey_add_question")}</AdminButton
-            ></div
-          >{/if}
-      </div>
-    </section>
-    <section class="admin-card"
-      ><header class="admin-card-head"><h3>{at("survey_banner")}</h3></header>
-      <div class="admin-card-body"
-        ><BannerAppearanceFields {at} {...appearance} onchange={(v) => (appearance = v)} /></div
-      ></section
-    >
-    <section class="admin-card"
-      ><header class="admin-card-head"><h3>{at("survey_reward")}</h3></header><div
-        class="admin-card-body survey-stack"
-      >
-        <AdminSelect
-          ariaLabel={at("survey_reward")}
-          value={mode}
-          items={[
-            { value: "none", label: at("survey_mode_none") },
-            { value: "instant", label: at("survey_mode_instant") },
-            { value: "promo", label: at("survey_mode_promo") },
-          ]}
-          onValueChange={(v) =>
-            (mode = v === "promo" ? "promo" : v === "instant" ? "instant" : "none")}
-        />
-        {#if mode !== "none"}<AdminFormGrid columns={3}>
+            >
+          </div>{/if}
+      </Card.Content>
+    </Card.Root>
+    <Card.Root>
+      <Card.Header class="admin-cn-card-header--lead">
+        <Card.Title class="admin-cn-card-title--section">{at("survey_banner")}</Card.Title>
+      </Card.Header>
+      <Card.Content>
+        <BannerAppearanceFields {at} {...appearance} onchange={(v) => (appearance = v)} />
+      </Card.Content>
+    </Card.Root>
+    <Card.Root>
+      <Card.Header class="admin-cn-card-header--lead">
+        <Card.Title class="admin-cn-card-title--section">{at("survey_reward")}</Card.Title>
+      </Card.Header>
+      <Card.Content class="survey-card-body">
+        <AdminFormGrid columns={2}>
+          <AdminField label={at("survey_reward_mode")}
+            ><AdminSelect
+              ariaLabel={at("survey_reward_mode")}
+              value={mode}
+              items={[
+                { value: "none", label: at("survey_mode_none") },
+                { value: "instant", label: at("survey_mode_instant") },
+                { value: "promo", label: at("survey_mode_promo") },
+              ]}
+              onValueChange={(v) =>
+                (mode = v === "promo" ? "promo" : v === "instant" ? "instant" : "none")}
+            /></AdminField
+          >
+        </AdminFormGrid>
+        {#if mode !== "none"}<AdminFormGrid columns={4}>
             <AdminField label={at("survey_days")}
               ><Input type="number" min="0" max="36500" bind:value={days} /></AdminField
             >
@@ -381,149 +473,243 @@
                 />
               </AdminField>{/if}
           </AdminFormGrid>{/if}
-      </div></section
-    >
-    <div class="survey-actions"
-      ><AdminButton type="submit" variant="primary" disabled={busy || !valid}
-        >{at("survey_save")}</AdminButton
-      ><AdminButton type="button" variant="ghost" onclick={closeComposer}
-        >{at("cancel")}</AdminButton
-      ></div
-    >
+      </Card.Content>
+    </Card.Root>
   </form>
 {:else}
-  <section class="admin-card">
-    <header class="admin-card-head"><h3>{at("survey_library")}</h3></header>
-    <div class="admin-card-body survey-stack">
-      {#each surveys as s (s.id)}
-        <article class="survey-item">
-          <div class="survey-row"
-            ><div
-              ><small
-                >{at(
-                  s.questions.length > 1 ? "survey_format_series" : "survey_format_quick"
-                )}{s.closed ? " · " + at("survey_closed") : ""}</small
-              >
-              <h4>{s.question}</h4><small
-                >{s.editable
-                  ? at("survey_draft")
-                  : at("survey_participation", {
-                      votes: s.answers.reduce((a, b) => a + b, 0),
-                      audience: s.sent,
-                    })}</small
-              ></div
-            >
-            <div class="survey-actions">
-              <AdminButton size="sm" variant="ghost" onclick={() => showPreview(s)}
-                ><Eye size={15} />{at("survey_preview")}</AdminButton
-              >
-              {#if s.editable}<AdminButton size="sm" variant="ghost" onclick={() => begin(s)}
-                  ><Pencil size={15} />{at("survey_edit")}</AdminButton
-                >
-              {:else}<AdminButton size="sm" variant="ghost" onclick={() => begin(s, true)}
-                  ><Copy size={15} />{at("survey_copy")}</AdminButton
-                >{/if}
-              {#if !s.editable}<AdminButton
-                  type="button"
-                  size="sm"
-                  aria-expanded={resultsId === s.id}
-                  onclick={() => (resultsId = resultsId === s.id ? null : s.id)}
-                  >{at("survey_results")}<ChevronDown size={15} /></AdminButton
-                >{/if}</div
-            ></div
+  <div class="survey-catalog">
+    {#if error}<p class="survey-error" role="alert">{error}</p>{/if}
+    {#if listError && !ready}
+      <AdminEmptyState tone="card" role="alert">
+        <span>{listError}</span>
+        <AdminButton size="sm" onclick={() => refresh()}>{at("retry")}</AdminButton>
+      </AdminEmptyState>
+    {:else if !ready}
+      <AdminTableSkeleton
+        {headers}
+        rows={4}
+        rowHeight={64}
+        actionColumn
+        layout="fixed"
+        {...tableLayout}
+      />
+    {:else if !surveys.length}
+      <AdminEmptyState tone="card" title={at("survey_empty")} description={at("survey_empty_hint")}>
+        {#snippet actions()}
+          <AdminButton size="sm" variant="primary" onclick={() => begin()}
+            ><Plus size={14} />{at("survey_new")}</AdminButton
           >
-          {#if resultsId === s.id}<div class="survey-stack survey-details">
-              {#each s.questions as q, i (i)}<div
-                  ><strong>{q.question}</strong>
-                  {#each q.options as opt, j (j)}<div class="result"
-                      ><span>{opt}</span><b>{s.results?.[i]?.[j] ?? 0}</b>
-                      <progress
-                        max={Math.max(1, s.sent)}
-                        value={s.results?.[i]?.[j] ?? 0}
-                        aria-label={opt}
-                      ></progress></div
-                    >{/each}</div
-                >{/each}
-              {#if !s.closed}<div
-                  ><AdminButton
-                    type="button"
-                    variant="ghost"
-                    disabled={busy}
-                    onclick={() => closeSurvey(s.id)}>{at("survey_close")}</AdminButton
-                  ></div
-                >{/if}
+        {/snippet}
+      </AdminEmptyState>
+    {:else}
+      <Card.Root>
+        <Card.Header class="admin-cn-card-header--lead">
+          <Card.Title class="admin-cn-card-title--section">{at("survey_library")}</Card.Title>
+          <Card.Action><AdminBadge>{surveys.length}</AdminBadge></Card.Action>
+        </Card.Header>
+        <Card.Content class="admin-cn-card-content--flush">
+          <AdminTable aria-label={at("survey_library")} layout="fixed" {...tableLayout}>
+            <thead>
+              <tr>
+                {#each sortColumns as column, index (column.asc)}
+                  <AdminSortableHeader
+                    label={headers[index]}
+                    {column}
+                    currentSort={sort}
+                    {at}
+                    onSort={(next) => (sort = next)}
+                  />
+                {/each}
+                <th scope="col">{headers[3]}</th>
+                <th scope="col">{headers[4]}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each rows as s (s.id)}
+                {@const badge = statusBadge(s)}
+                {@const reward = itemBenefit(s)}
+                <tr>
+                  <td class="admin-cell-primary" data-label={headers[0]}>
+                    <div class="survey-identity">
+                      <strong>{s.question}</strong>
+                      <small
+                        >{at(
+                          s.questions.length > 1 ? "survey_format_series" : "survey_format_quick"
+                        )}{s.questions.length > 1
+                          ? " · " + at("survey_questions_count", { count: s.questions.length })
+                          : ""}</small
+                      >
+                    </div>
+                  </td>
+                  <td data-label={headers[1]}>
+                    <AdminBadge variant={badge.variant}>{badge.label}</AdminBadge>
+                  </td>
+                  <td class="survey-number" data-label={headers[2]}>
+                    {#if s.editable}
+                      <span class="admin-muted">{at("survey_not_sent")}</span>
+                    {:else}
+                      <div class="survey-identity">
+                        <span
+                          >{at("survey_responses_value", {
+                            votes: votes(s),
+                            audience: s.sent,
+                          })}</span
+                        >
+                        {#if s.sent}<small>{fmtPercent(votes(s) / s.sent)}</small>{/if}
+                      </div>
+                    {/if}
+                  </td>
+                  <td class="admin-cell-wrap" data-label={headers[3]}>
+                    {#if reward}
+                      <div class="survey-identity">
+                        <span>{at(`survey_mode_${s.mode}`, {}, s.mode)}</span>
+                        <small>{reward}</small>
+                      </div>
+                    {:else}
+                      <span class="admin-muted">—</span>
+                    {/if}
+                  </td>
+                  <td class="admin-cell-actions" data-label={headers[4]}>
+                    <div class="survey-row-actions">
+                      {#if !s.editable}<AdminButton size="sm" onclick={() => (resultsId = s.id)}
+                          >{at("survey_results")}</AdminButton
+                        >{/if}
+                      <AdminButton
+                        size="icon"
+                        variant="ghost"
+                        aria-label={at("survey_preview_named", { name: s.question })}
+                        onclick={() => showPreview(s)}><Eye size={15} /></AdminButton
+                      >
+                      {#if s.editable}<AdminButton
+                          size="icon"
+                          variant="ghost"
+                          aria-label={at("survey_edit_named", { name: s.question })}
+                          onclick={() => begin(s)}><Pencil size={15} /></AdminButton
+                        >
+                      {:else}<AdminButton
+                          size="icon"
+                          variant="ghost"
+                          aria-label={at("survey_copy_named", { name: s.question })}
+                          onclick={() => begin(s, true)}><Copy size={15} /></AdminButton
+                        >{/if}
+                    </div>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </AdminTable>
+          {#if more}<div class="survey-more">
+              <AdminButton type="button" disabled={loadingPage} onclick={() => refresh(true)}
+                >{at("survey_load_more")}</AdminButton
+              >
             </div>{/if}
-        </article>
-      {:else}{#if ready}<p>{at("survey_empty")}</p>{/if}{/each}
-      {#if more}<AdminButton type="button" disabled={loadingPage} onclick={() => refresh(true)}
-          >{at("survey_load_more")}</AdminButton
-        >{/if}
-    </div>
-  </section>
+        </Card.Content>
+      </Card.Root>
+    {/if}
+  </div>
 {/if}
 
 <style>
-  .survey-stack,
-  .survey-question {
+  .survey-catalog,
+  .survey-editor {
     display: grid;
-    gap: 1rem;
+    gap: 16px;
     min-width: 0;
   }
-  .survey-actions,
-  .survey-row {
+  .survey-editor-header {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
   }
-  .survey-row {
-    justify-content: space-between;
-  }
-  .survey-item + .survey-item,
-  .survey-details {
-    border-top: 1px solid var(--admin-border);
-    padding-top: 1rem;
-  }
-  .survey-details {
-    margin-top: 1rem;
-  }
-  h4 {
-    margin: 0.25rem 0;
-    font-size: 1rem;
+  .survey-editor-header h2 {
+    flex: 1;
+    min-width: 180px;
+    margin: 0;
+    font-size: 20px;
     overflow-wrap: anywhere;
   }
-  small {
-    color: var(--admin-muted);
+  .survey-editor-header h2:focus {
+    outline: none;
+  }
+  .survey-actions,
+  .survey-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .survey-row-actions {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .survey-editor :global(.survey-card-body) {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
   }
   .survey-question {
-    margin: 0;
-    border: 1px solid var(--admin-border);
-    border-radius: 12px;
-    padding: 1rem;
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--admin-border);
   }
-  legend {
-    font-weight: 600;
-    padding: 0 0.4rem;
+  .survey-question header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .survey-question h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .survey-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
   }
   .option-edit {
     display: flex;
     align-items: end;
-    gap: 0.5rem;
+    gap: 8px;
+    min-width: 0;
   }
   .option-edit > :global(:first-child) {
     flex: 1;
     min-width: 0;
   }
-  .result {
+  .survey-identity {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.2rem 0.75rem;
-    margin-top: 0.55rem;
+    gap: 3px;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
-  .result progress {
-    grid-column: 1/-1;
-    width: 100%;
-    height: 0.4rem;
-    accent-color: var(--accent);
+  .survey-identity strong {
+    font-weight: 650;
+  }
+  .survey-identity small {
+    color: var(--admin-muted);
+    font-size: 12px;
+  }
+  .survey-number {
+    font-variant-numeric: tabular-nums;
+  }
+  .survey-more {
+    display: flex;
+    justify-content: center;
+    padding-top: 12px;
+  }
+  .survey-error {
+    margin: 0;
+    color: var(--danger);
+  }
+  @media (max-width: 720px) {
+    .survey-options {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>
