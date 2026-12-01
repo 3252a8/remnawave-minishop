@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra import events
 from bot.infra.event_payloads import ReferralBonusGrantedPayload
+from bot.infra.invite_policies import has_invite_policies
 from bot.middlewares.i18n import JsonI18n
 from bot.services.behavior_events import BotStartedSource, emit_bot_started
 from bot.services.gift_links import GIFT_TOKEN_PATTERN
@@ -138,6 +139,13 @@ async def start_command_handler(
     if page not in BOT_PAGES or message.chat.type != "private":
         page = ""
     decoded_invite = decode_invitation_payload(start_param, invitation_link_prefix(settings))
+    plugin_invite = (
+        decoded_invite if decoded_invite.startswith("inv_") and has_invite_policies() else None
+    )
+    if plugin_invite is not None:
+        # Plugin invites can contain bearer tokens, like gift links.
+        start_param = None
+        ad_param_match = None
     if decoded_invite != (start_param or ""):
         ref_match = re.fullmatch(r"ref_([A-Za-z0-9_-]{1,64})", decoded_invite)
         partner_match = re.fullmatch(r"p_([A-Za-z0-9_-]{8,64})", decoded_invite)
@@ -264,6 +272,7 @@ async def start_command_handler(
 
     db_user = started_user
     is_existing_user = db_user is not None
+    ticket_base_url = (settings.SUBSCRIPTION_MINI_APP_URL or "").strip() if ticket_match else ""
     if db_user:
         user_id = int(db_user.user_id)
     if db_user:
@@ -277,10 +286,12 @@ async def start_command_handler(
     else:
         invite_check = await evaluate_registration_invite(
             session,
-            f"gift_{gift_token}" if gift_token else raw_ref_value,
+            f"gift_{gift_token}" if gift_token else plugin_invite or raw_ref_value,
             settings=settings,
             current_user_id=user_id,
             source="telegram_start",
+            stage="preflight" if ticket_base_url else "register",
+            telegram_id=telegram_user_id,
         )
         if invite_check.requires_invite:
             await message.answer(_("registration_invite_required"))
@@ -291,8 +302,7 @@ async def start_command_handler(
 
     if ticket_match:
         ticket_id = int(ticket_match.group(1))
-        base_url = (settings.SUBSCRIPTION_MINI_APP_URL or "").strip()
-        if base_url:
+        if ticket_base_url:
             if user_id is not None:
                 await emit_bot_started(
                     user_id=user_id,
@@ -300,7 +310,7 @@ async def start_command_handler(
                     source=start_source,
                     start_param=start_param,
                 )
-            ticket_url = f"{base_url.rstrip('/')}/support/{ticket_id}"
+            ticket_url = f"{ticket_base_url.rstrip('/')}/support/{ticket_id}"
             keyboard = types.InlineKeyboardMarkup(
                 inline_keyboard=[
                     [

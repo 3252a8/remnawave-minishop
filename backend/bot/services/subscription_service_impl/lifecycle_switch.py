@@ -16,6 +16,7 @@ from db.models import Subscription, User
 
 from ._typing import SubscriptionServiceMixinContract
 from .entitlement_helpers import (
+    defer_tariff_change,
     record_tariff_change_best_effort,
     record_traffic_topup_best_effort,
     subscription_is_trial,
@@ -628,6 +629,11 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                 managed_internal_squads=managed_squads,
                 override_detection_managed_internal_squads=(override_detection_managed_squads),
+                subscription=updated,
+                tariff=target,
+                previous_tariff_key=before_tariff_key,
+                trigger="switch",
+                include_premium=not premium_is_limited,
                 include_internal_squads=True,
                 source="tariff_switch",
             )
@@ -699,4 +705,5 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             user_id=user_id,
         )
         updated.tariff_managed_external_uuid = getattr(target, "external_squad_uuid", None)
+        defer_tariff_change(session, user_id, updated, before_tariff_key, target.key, "switch")
         return {"subscription_id": updated.subscription_id, "tariff_key": target.key}

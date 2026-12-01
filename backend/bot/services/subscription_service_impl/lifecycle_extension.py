@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.panel_squads import has_panel_squads_resolvers
 from bot.services.referral_accruals import utc_date
 from bot.services.subscription_order_terms import gift_tariff
 from config.tariffs_config import default_currency_key_for_settings
@@ -165,6 +166,9 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
             self.settings.parsed_user_external_squad_uuid,
             desired_tariff_tag,
             is_trial=keep_trial,
+            tariff=initial_tariff,
+            previous_subscription=active_sub,
+            include_premium=not initial_premium_is_limited,
         )
         (
             panel_uuid,
@@ -436,11 +440,9 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 include_default_squads=False,
             )
             if panel_tariff:
+                include_premium = not bool(getattr(updated_sub_model, "premium_is_limited", False))
                 managed_squads = self._panel_squads_for_tariff(
-                    panel_tariff,
-                    include_premium=not bool(
-                        getattr(updated_sub_model, "premium_is_limited", False)
-                    ),
+                    panel_tariff, include_premium=include_premium
                 )
                 panel_update_payload.update(
                     await self.build_effective_panel_squad_fields(
@@ -452,6 +454,12 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                             updated_sub_model, "tariff_managed_external_uuid", None
                         ),
                         managed_internal_squads=managed_squads,
+                        subscription=updated_sub_model,
+                        tariff=panel_tariff,
+                        previous_tariff_key=rollback_payload.get("tariff_key"),
+                        trigger="extension",
+                        include_premium=include_premium,
+                        created_squads=create_options.squad_resolution,
                         override_detection_managed_internal_squads=(
                             list(
                                 dict.fromkeys(
@@ -485,6 +493,11 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 created_new_subscription
                 and panel_user_created_now
                 and previous_panel_user_uuid is None
+                and (
+                    not has_panel_squads_resolvers()
+                    or tuple(panel_update_payload.get("activeInternalSquads", ()))
+                    == create_options.effective_squad_uuids()
+                )
             ):
                 # Confirm the persisted CREATE result through an uncached GET.
                 panel_update_result = None
@@ -502,7 +515,7 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                     include_default_squads=False,
                 )
                 expected_panel_payload["activeInternalSquads"] = list(
-                    create_options.specific_squad_uuids
+                    create_options.effective_squad_uuids()
                 )
                 if create_options.external_squad_uuid:
                     expected_panel_payload["externalSquadUuid"] = create_options.external_squad_uuid
@@ -577,6 +590,14 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                     session,
                     pending_tariff_change_payload,
                     user_id=user_id,
+                )
+                entitlement_helpers.defer_tariff_change(
+                    session,
+                    user_id,
+                    updated_sub_model,
+                    rollback_payload.get("tariff_key"),
+                    pending_tariff_change_payload["to_tariff_key"],
+                    "extension",
                 )
 
             if hwid_extension_context:

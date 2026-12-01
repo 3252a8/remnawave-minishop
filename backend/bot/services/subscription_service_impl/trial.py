@@ -73,19 +73,20 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             trial_limit += carried_regular
         previous_panel_user_uuid = db_user.panel_user_uuid
         trial_squads = self._trial_all_panel_squad_uuids()
+        create_options = PanelUserCreateOptions(
+            default_expire_days=trial_days,
+            default_traffic_limit_bytes=trial_limit,
+            default_traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
+            hwid_device_limit=self.settings.TRIAL_HWID_DEVICE_LIMIT,
+            specific_squad_uuids=tuple(trial_squads),
+            external_squad_uuid=self.settings.parsed_user_external_squad_uuid,
+            is_trial=True,
+        )
         panel_link = await self._get_or_create_panel_user_link(
             session,
             user_id,
             db_user,
-            create_options=PanelUserCreateOptions(
-                default_expire_days=trial_days,
-                default_traffic_limit_bytes=trial_limit,
-                default_traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
-                hwid_device_limit=self.settings.TRIAL_HWID_DEVICE_LIMIT,
-                specific_squad_uuids=tuple(trial_squads),
-                external_squad_uuid=self.settings.parsed_user_external_squad_uuid,
-                is_trial=True,
-            ),
+            create_options=create_options,
         )
         panel_user_uuid = panel_link.panel_user_uuid
         panel_sub_link_id = panel_link.panel_subscription_uuid
@@ -176,6 +177,8 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
                     user_id=user_id,
                     panel_user_uuid=panel_user_uuid,
                     managed_internal_squads=trial_squads,
+                    trigger="activation",
+                    created_squads=create_options.squad_resolution,
                     include_internal_squads=bool(trial_squads),
                     source="trial_activation",
                 )

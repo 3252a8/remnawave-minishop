@@ -8,7 +8,14 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.panel_squads import (
+    PanelSquadResolution,
+    PanelSquadResolutionContext,
+    PanelSquadTrigger,
+    resolve_panel_squads,
+)
 from bot.services.subscription_order_terms import gift_tariff
+from config.tariffs_config import Tariff
 from db.dal import user_panel_squad_override_dal as override_dal
 from db.models import Subscription, UserPanelSquadOverride
 
@@ -397,8 +404,49 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         include_internal_squads: bool = True,
         keep_manual_internal_squads: Iterable[str] = (),
         source: str = "subscription",
+        subscription: Subscription | None = None,
+        tariff: Tariff | None = None,
+        previous_tariff_key: str | None = None,
+        trigger: PanelSquadTrigger = "sync",
+        include_premium: bool = True,
+        created_squads: PanelSquadResolution | None = None,
     ) -> dict[str, Any]:
         persist_overrides = _can_persist_overrides(session)
+        baseline = tuple(managed_internal_squads or ())
+        resolution = await resolve_panel_squads(
+            PanelSquadResolutionContext(
+                session,
+                user_id,
+                panel_user_uuid,
+                subscription,
+                tariff,
+                previous_tariff_key,
+                baseline,
+                trigger,
+                include_premium,
+            ),
+            initial=created_squads,
+        )
+        removed: set[str] = set()
+        if resolution is not None:
+            removed.update(_dedupe_squad_uuids(resolution.removed_internal_squads))
+            if removed:
+                await self.deactivate_panel_managed_internal_overrides(
+                    session,
+                    user_id=user_id,
+                    panel_user_uuid=panel_user_uuid,
+                    managed_internal_squads=list(removed),
+                )
+            resolved_managed = list(resolution.effective_squads(baseline))
+            override_detection_managed_internal_squads = [
+                *(override_detection_managed_internal_squads or ()),
+                *baseline,
+                *resolved_managed,
+                *removed,
+                *(created_squads.effective_squads(baseline) if created_squads else ()),
+            ]
+            managed_internal_squads = resolved_managed
+            include_internal_squads = True
         snapshot = panel_user_snapshot
         if snapshot is None and discover_panel_overrides and fetch_panel_snapshot:
             snapshot = await self._fetch_panel_user_snapshot_for_squads(
@@ -440,7 +488,9 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         )
         payload: dict[str, Any] = {}
         if include_internal_squads or effective_internal:
-            payload["activeInternalSquads"] = effective_internal
+            payload["activeInternalSquads"] = [
+                squad for squad in effective_internal if squad not in removed
+            ]
 
         external_override: UserPanelSquadOverride | None = None
         if persist_overrides:

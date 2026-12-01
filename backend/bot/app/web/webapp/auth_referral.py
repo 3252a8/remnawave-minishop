@@ -342,6 +342,8 @@ async def _ensure_user_from_telegram(
             current_user_id=None,
             settings=settings,
             source="webapp",
+            stage="register",
+            telegram_id=telegram_user_id,
         )
         if invite_check.requires_invite:
             raise RegistrationInviteRequiredError(invite_check.status)

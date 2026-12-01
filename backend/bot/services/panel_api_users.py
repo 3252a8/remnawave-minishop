@@ -611,8 +611,9 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
         tag: str | None = None,
         status: str = "ACTIVE",
         log_response: bool = False,
+        *,
+        force_squad_selection: bool = False,
     ) -> dict[str, Any] | None:
-
         if not await self.panel_mutation_allowed(PanelApiOperation.USER_CREATE):
             return None
 
@@ -661,8 +662,8 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
                     hwid_limit_value,
                     username_on_panel,
                 )
-        if specific_squad_uuids:
-            payload["activeInternalSquads"] = specific_squad_uuids
+        if specific_squad_uuids or force_squad_selection:
+            payload["activeInternalSquads"] = specific_squad_uuids or []
         if external_squad_uuid:
             payload["externalSquadUuid"] = external_squad_uuid
         if telegram_id is not None:

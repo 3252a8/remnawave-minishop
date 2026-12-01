@@ -19,6 +19,7 @@ from bot.services.traffic_topup_accounting import consume_topup_overflow
 from bot.utils.date_utils import month_start
 from bot.utils.traffic_reset import previous_traffic_reset, traffic_period_starts_match
 from config.settings import Settings
+from config.tariffs_config import Tariff
 from db.dal import tariff_dal
 from db.models import Subscription
 from db.tariff_squad_sync import (
@@ -345,6 +346,9 @@ class TariffWorkerPremiumMixin(
                     fetch_panel_snapshot=False,
                     include_internal_squads=True,
                     source="premium_squad_limit",
+                    subscription=sub,
+                    tariff=tariff if isinstance(tariff, Tariff) else None,
+                    include_premium=not should_limit,
                 )
             ),
         }
@@ -407,6 +411,9 @@ class TariffWorkerPremiumMixin(
                                     fetch_panel_snapshot=False,
                                     include_internal_squads=True,
                                     source="premium_squad_limit",
+                                    subscription=sub,
+                                    tariff=tariff if isinstance(tariff, Tariff) else None,
+                                    include_premium=not should_limit,
                                 )
                             ),
                         }
@@ -569,6 +576,9 @@ class TariffWorkerPremiumMixin(
                     fetch_panel_snapshot=False,
                     include_internal_squads=True,
                     source="tariff_squad_sync",
+                    subscription=sub,
+                    tariff=tariff if isinstance(tariff, Tariff) else None,
+                    include_premium=False,
                 )
             ),
         }
@@ -620,6 +630,9 @@ class TariffWorkerPremiumMixin(
                         fetch_panel_snapshot=False,
                         include_internal_squads=True,
                         source="tariff_squad_sync",
+                        subscription=sub,
+                        tariff=tariff if isinstance(tariff, Tariff) else None,
+                        include_premium=False,
                     )
                 ),
             }

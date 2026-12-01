@@ -525,6 +525,8 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                         settings=settings,
                         current_user_id=None,
                         source="webapp",
+                        stage="register" if email else "preflight",
+                        email=email or None,
                     )
                     if invite.requires_invite:
                         return finish("invite_required")

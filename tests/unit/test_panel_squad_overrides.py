@@ -8,6 +8,12 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from bot.infra.panel_squads import (
+    PanelSquadResolution,
+    PanelSquadResolutionContext,
+    register_panel_squads_resolver,
+    reset_panel_squads_resolvers,
+)
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.subscription_service_impl.squad_overrides import (
@@ -72,6 +78,54 @@ def _build_squads(
 
 def _squads(*uuids: str) -> list[dict[str, Any]]:
     return [{"uuid": uuid, "name": uuid} for uuid in uuids]
+
+
+def test_resolver_removal_is_not_rediscovered_as_a_panel_override():
+    asyncio.run(_resolver_removal_is_not_rediscovered_as_a_panel_override())
+
+
+async def _resolver_removal_is_not_rediscovered_as_a_panel_override():
+    async def resolve(context: PanelSquadResolutionContext) -> PanelSquadResolution:
+        assert context.trigger == "switch"
+        assert context.previous_tariff_key == "old"
+        return PanelSquadResolution(
+            managed_internal_squads=("new",), removed_internal_squads=("retired",)
+        )
+
+    session = MagicMock(spec=AsyncSession)
+    host = _SquadOverrideHost(_PanelSquads(_squads("new", "manual", "retired")))
+    deactivate = AsyncMock(return_value=1)
+    capture = AsyncMock()
+    register_panel_squads_resolver(resolve)
+    try:
+        with (
+            patch.object(
+                override_dal, "deactivate_panel_internal_overrides_for_squads", deactivate
+            ),
+            patch.object(override_dal, "upsert_internal_override", capture),
+            patch.object(
+                override_dal,
+                "get_active_internal_squad_uuids",
+                AsyncMock(return_value=["manual"]),
+            ),
+            patch.object(
+                override_dal, "get_active_external_override", AsyncMock(return_value=None)
+            ),
+        ):
+            payload = await host.build_effective_panel_squad_fields(
+                session,
+                user_id=42,
+                panel_user_uuid="panel-user",
+                managed_internal_squads=["base"],
+                panel_user_snapshot={"activeInternalSquads": ["base", "retired", "manual"]},
+                previous_tariff_key="old",
+                trigger="switch",
+            )
+        assert payload["activeInternalSquads"] == ["new", "manual"]
+        assert deactivate.await_args.kwargs["squad_uuids"] == ["retired"]
+        assert [item.kwargs["squad_uuid"] for item in capture.await_args_list] == ["manual"]
+    finally:
+        reset_panel_squads_resolvers()
 
 
 def test_normalize_panel_internal_squads_supports_strings_objects_and_nested_items():

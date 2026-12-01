@@ -1,12 +1,17 @@
 import contextlib
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.panel_squads import (
+    PanelSquadResolution,
+    PanelSquadResolutionContext,
+    resolve_panel_squads,
+)
 from bot.services.account_roles import ADMIN_ROLES
 from bot.services.panel_identity_match import (
     panel_candidate_matches_account,
@@ -21,17 +26,18 @@ from bot.services.panel_tariff_tags import (
 )
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.utils.text_sanitizer import panel_description_from_profile
+from config.tariffs_config import Tariff
 from config.traffic_strategy import normalize_traffic_limit_strategy
 from db.auth_models import AccountRole
 from db.dal import subscription_panel_identity_dal, user_dal, user_panel_squad_override_dal
-from db.models import User
+from db.models import Subscription, User
 
 from ._typing import SubscriptionServiceMixinContract
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class PanelUserCreateOptions:
     default_expire_days: int
     default_traffic_limit_bytes: int
@@ -43,6 +49,15 @@ class PanelUserCreateOptions:
     # Canonical tariff key; map it with the catalog before sending it to Remnawave.
     tag: str | None = None
     is_trial: bool = False
+    tariff: Tariff | None = None
+    previous_subscription: Subscription | None = None
+    include_premium: bool = True
+    squad_resolution: PanelSquadResolution | None = field(default=None, init=False)
+
+    def effective_squad_uuids(self) -> tuple[str, ...]:
+        if self.squad_resolution is None:
+            return self.specific_squad_uuids
+        return self.squad_resolution.effective_squads(self.specific_squad_uuids)
 
 
 @dataclass(frozen=True, slots=True)
@@ -482,6 +497,20 @@ class PanelIdentityMixin(SubscriptionServiceMixinContract):
                     user_id,
                     panel_username_on_panel_standard,
                 )
+                previous_subscription = create_options.previous_subscription
+                create_options.squad_resolution = await resolve_panel_squads(
+                    PanelSquadResolutionContext(
+                        session,
+                        user_id,
+                        None,
+                        previous_subscription,
+                        create_options.tariff,
+                        getattr(previous_subscription, "tariff_key", None),
+                        create_options.specific_squad_uuids,
+                        "create",
+                        create_options.include_premium,
+                    )
+                )
                 creation_response = await self.panel_service.create_panel_user(
                     username_on_panel=panel_username_on_panel_standard,
                     telegram_id=telegram_id_for_panel,
@@ -490,7 +519,8 @@ class PanelIdentityMixin(SubscriptionServiceMixinContract):
                     default_expire_days=create_options.default_expire_days,
                     expire_at=create_options.expire_at,
                     hwid_device_limit=create_options.hwid_device_limit,
-                    specific_squad_uuids=list(create_options.specific_squad_uuids),
+                    specific_squad_uuids=list(create_options.effective_squad_uuids()),
+                    force_squad_selection=create_options.squad_resolution is not None,
                     external_squad_uuid=create_options.external_squad_uuid,
                     default_traffic_limit_bytes=create_options.default_traffic_limit_bytes,
                     default_traffic_limit_strategy=create_options.default_traffic_limit_strategy,

@@ -216,6 +216,8 @@ async def email_auth_verify_route(request: web.Request) -> web.Response:
                     current_user_id=None,
                     settings=settings,
                     source="webapp",
+                    stage="register",
+                    email=email,
                 )
                 if invite_check.requires_invite:
                     await session.rollback()
@@ -322,6 +324,8 @@ async def email_auth_magic_route(request: web.Request) -> web.Response:
                     current_user_id=None,
                     settings=settings,
                     source="webapp",
+                    stage="register",
+                    email=verified_email,
                 )
                 if invite_check.requires_invite:
                     await session.rollback()

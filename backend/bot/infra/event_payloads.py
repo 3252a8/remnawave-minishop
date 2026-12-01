@@ -154,6 +154,26 @@ class SubscriptionExtendedPayload(SubscriptionCreatedPayload):
     EVENT_NAME: ClassVar[str] = "subscription.extended"
 
 
+class SubscriptionTariffChangedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "subscription.tariff_changed"
+
+    user_id: int
+    subscription_id: int
+    previous_tariff_key: str | None
+    tariff_key: str | None
+    trigger: Literal["activation", "extension", "switch"]
+
+
+class UserBannedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "user.banned"
+
+    user_id: int
+
+
+class UserUnbannedPayload(UserBannedPayload):
+    EVENT_NAME: ClassVar[str] = "user.unbanned"
+
+
 class TrialActivatedPayload(EventPayload):
     EVENT_NAME: ClassVar[str] = "trial.activated"
 

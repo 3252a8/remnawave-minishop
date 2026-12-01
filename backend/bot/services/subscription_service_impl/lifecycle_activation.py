@@ -621,6 +621,18 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             tariff,
             include_premium=not premium_is_limited,
         )
+        create_options = entitlement_helpers.panel_user_create_options(
+            final_end_date,
+            traffic_limit_bytes,
+            self._period_tariff_traffic_strategy(tariff),
+            effective_hwid_limit,
+            managed_squads,
+            self.settings.parsed_user_external_squad_uuid,
+            tariff.key if tariff else None,
+            tariff=tariff,
+            previous_subscription=previous_squad_subscription,
+            include_premium=not premium_is_limited,
+        )
         (
             panel_user_uuid,
             panel_sub_link_id,
@@ -630,15 +642,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             session,
             user_id,
             db_user,
-            create_options=entitlement_helpers.panel_user_create_options(
-                final_end_date,
-                traffic_limit_bytes,
-                self._period_tariff_traffic_strategy(tariff),
-                effective_hwid_limit,
-                managed_squads,
-                self.settings.parsed_user_external_squad_uuid,
-                tariff.key if tariff else None,
-            ),
+            create_options=create_options,
         )
         if not panel_user_uuid or not panel_sub_link_id:
             logger.error("Failed to ensure panel user for TG %s during paid subscription.", user_id)
@@ -656,6 +660,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             previous_managed_squads, _ = self._managed_panel_squad_uuids_for_subscription(
                 previous_squad_subscription
             )
+        previous_tariff_key = getattr(previous_squad_subscription, "tariff_key", None)
         grace_internal = getattr(previous_squad_subscription, "grace_internal_squad_uuid", None)
         grace_external = getattr(previous_squad_subscription, "grace_external_squad_uuid", None)
         if grace_internal:
@@ -874,6 +879,12 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 or getattr(new_or_updated_sub, "tariff_managed_external_uuid", None),
                 managed_internal_squads=managed_squads,
                 override_detection_managed_internal_squads=(override_detection_managed_squads),
+                subscription=new_or_updated_sub,
+                tariff=tariff,
+                previous_tariff_key=previous_tariff_key,
+                trigger="activation",
+                include_premium=not premium_is_limited,
+                created_squads=create_options.squad_resolution,
                 include_internal_squads=bool(grace_internal or tariff or managed_squads),
                 source="paid_activation",
             )
@@ -951,6 +962,15 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
         new_or_updated_sub.tariff_managed_external_uuid = getattr(
             tariff, "external_squad_uuid", None
         )
+        if previous_squad_subscription is not None:
+            entitlement_helpers.defer_tariff_change(
+                session,
+                user_id,
+                new_or_updated_sub,
+                previous_tariff_key,
+                tariff.key if tariff else None,
+                "activation",
+            )
         return {
             "subscription_id": new_or_updated_sub.subscription_id,
             "end_date": final_end_date,

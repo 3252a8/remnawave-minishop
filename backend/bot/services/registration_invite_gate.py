@@ -7,6 +7,12 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.invite_policies import (
+    InvitePolicyContext,
+    InviteStage,
+    decide_invite,
+    has_invite_policies,
+)
 from bot.utils.invite_links import decode_invitation_payload, invitation_link_prefix
 from config.settings import Settings
 from db.dal import gift_dal, partner_dal, payment_dal, user_dal
@@ -360,8 +366,63 @@ async def evaluate_registration_invite(
     settings: Settings,
     current_user_id: int | None,
     source: ReferralLookupSource = "webapp",
+    stage: InviteStage = "preflight",
+    telegram_id: int | None = None,
+    email: str | None = None,
 ) -> RegistrationInviteCheck:
     raw_value = decode_invitation_payload(raw_referral_param, invitation_link_prefix(settings))
+    core_result = await _evaluate_core_invite(session, raw_value, settings, current_user_id, source)
+    if not has_invite_policies() or raw_value == "ambiguous_invite":
+        return core_result
+
+    context = InvitePolicyContext(
+        session, raw_value or None, source, stage, current_user_id, telegram_id, email, core_result
+    )
+    if stage == "preflight":
+        return await _apply_invite_policy(context)
+
+    # A rejected signup must not retain token consumption by an earlier policy.
+    async with session.begin_nested() as savepoint:
+        result = await _apply_invite_policy(context)
+        if result.requires_invite:
+            await savepoint.rollback()
+        return result
+
+
+async def _apply_invite_policy(context: InvitePolicyContext) -> RegistrationInviteCheck:
+    decision = await decide_invite(context)
+    if decision.action == "pass":
+        return context.core_result
+    if decision.action == "deny":
+        return RegistrationInviteCheck(True, RegistrationInviteStatus.INVALID)
+    if decision.inviter_user_id is None:
+        if context.core_result.status == RegistrationInviteStatus.VALID:
+            return context.core_result
+        return RegistrationInviteCheck(context.core_result.enabled, RegistrationInviteStatus.VALID)
+
+    inviter = await user_dal.get_user_by_id(context.session, decision.inviter_user_id)
+    if not inviter or inviter.is_banned:
+        return RegistrationInviteCheck(True, RegistrationInviteStatus.INVALID)
+    if (
+        inviter.user_id == context.current_user_id
+        or (context.telegram_id is not None and inviter.telegram_id == context.telegram_id)
+        or (
+            context.email and inviter.email and inviter.email.casefold() == context.email.casefold()
+        )
+    ):
+        return RegistrationInviteCheck(True, RegistrationInviteStatus.SELF_REFERRAL)
+    return RegistrationInviteCheck(
+        context.core_result.enabled, RegistrationInviteStatus.VALID, inviter.user_id
+    )
+
+
+async def _evaluate_core_invite(
+    session: AsyncSession,
+    raw_value: str,
+    settings: Settings,
+    current_user_id: int | None,
+    source: ReferralLookupSource,
+) -> RegistrationInviteCheck:
     if raw_value == "ambiguous_invite":
         return RegistrationInviteCheck(
             enabled=True,

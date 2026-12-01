@@ -15,13 +15,14 @@ from sqlalchemy.future import select
 from sqlalchemy.orm import undefer
 
 from bot.infra import events
-from bot.infra.event_payloads import UserRegisteredPayload
+from bot.infra.event_payloads import UserBannedPayload, UserRegisteredPayload, UserUnbannedPayload
 
 from ..models import (
     User,
     UserExternalIdentity,
     UserTelegramAvatar,
 )
+from ..transaction_events import defer_event_until_commit
 from ._sqlalchemy import rowcount
 from .user_broadcast_dal import (  # noqa: F401
     count_active_subscriptions_per_tariff,
@@ -354,11 +355,20 @@ async def update_user(
 ) -> User | None:
     user = await get_user_by_id(session, user_id)
     if user:
+        was_banned = bool(getattr(user, "is_banned", False))
         for key, value in update_data.items():
             setattr(user, key, value)
         await session.flush()
+        if "is_banned" in update_data and user.is_banned != was_banned:
+            defer_user_ban_event(session, user_id, bool(user.is_banned))
         await session.refresh(user)
     return user
+
+
+def defer_user_ban_event(session: AsyncSession, user_id: int, banned: bool) -> None:
+    payload_type = UserBannedPayload if banned else UserUnbannedPayload
+    if events.has_subscribers(payload_type.EVENT_NAME):
+        defer_event_until_commit(session, payload_type(user_id=user_id))
 
 
 async def update_user_language(session: AsyncSession, user_id: int, lang_code: str) -> bool:

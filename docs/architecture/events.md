@@ -556,6 +556,22 @@
 | `tariff_key` | `str | None` | `None` |
 | `end_date` | `datetime | None` | `None` |
 
+## `subscription.tariff_changed`
+
+Модель данных события: `SubscriptionTariffChangedPayload`
+
+Источники события: `backend/bot/services/subscription_service_impl/entitlement_helpers.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `subscription_id` | `int` | обязательно |
+| `previous_tariff_key` | `str | None` | обязательно |
+| `tariff_key` | `str | None` | обязательно |
+| `trigger` | `'activation' | 'extension' | 'switch'` | обязательно |
+
 ## `support.message_created`
 
 Модель данных события: `SupportMessageCreatedPayload`
@@ -622,6 +638,18 @@
 | `days` | `int` | обязательно |
 | `traffic_gb` | `float | None` | `None` |
 
+## `user.banned`
+
+Модель данных события: `UserBannedPayload`
+
+Источники события: `backend/db/dal/user_dal.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+
 ## `user.registered`
 
 Модель данных события: `UserRegisteredPayload`
@@ -643,3 +671,15 @@
 | `referred_by_id` | `int | None` | `None` |
 | `partner_user_id` | `int | None` | `None` |
 | `registered_via` | `'telegram' | 'email' | 'discord_oauth' | 'google_oauth' | 'yandex_oauth' | 'panel_sync' | 'unknown'` | обязательно |
+
+## `user.unbanned`
+
+Модель данных события: `UserUnbannedPayload`
+
+Источники события: `backend/db/dal/user_dal.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |

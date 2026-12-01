@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.grants import GrantContext, resolve_effective_grant
+from bot.infra.panel_squads import has_panel_squads_resolvers
 from bot.services.panel_activity import record_subscription_panel_activity
 from bot.services.payment_promo import consume_payment_promo, load_payment_promo_effects
 from bot.services.subscription_order_terms import gift_tariff
@@ -14,7 +15,11 @@ from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Subscription
 
 from ._typing import SubscriptionServiceMixinContract
-from .entitlement_helpers import immutable_subscription_start, panel_user_create_options
+from .entitlement_helpers import (
+    defer_tariff_change,
+    immutable_subscription_start,
+    panel_user_create_options,
+)
 from .hwid_limits import HwidDeviceLimits, resolve_hwid_base_limit
 
 logger = logging.getLogger(__name__)
@@ -185,6 +190,18 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             final_end_date = active_sub.end_date
 
         managed_squads = self._panel_squads_for_tariff(tariff)
+        previous_tariff_key = getattr(active_sub, "tariff_key", None)
+        create_options = panel_user_create_options(
+            final_end_date,
+            new_limit,
+            "NO_RESET",
+            effective_hwid_limit,
+            managed_squads,
+            self.settings.parsed_user_external_squad_uuid,
+            tariff.key if tariff else None,
+            tariff=tariff,
+            previous_subscription=active_sub,
+        )
         (
             panel_user_uuid,
             panel_sub_link_id,
@@ -194,15 +211,7 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             session,
             user_id,
             db_user,
-            create_options=panel_user_create_options(
-                final_end_date,
-                new_limit,
-                "NO_RESET",
-                effective_hwid_limit,
-                managed_squads,
-                self.settings.parsed_user_external_squad_uuid,
-                tariff.key if tariff else None,
-            ),
+            create_options=create_options,
         )
         if not panel_user_uuid or not panel_sub_link_id:
             logger.error(
@@ -322,6 +331,11 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                     new_or_updated_sub, "tariff_managed_external_uuid", None
                 ),
                 managed_internal_squads=managed_squads,
+                subscription=new_or_updated_sub,
+                tariff=tariff,
+                previous_tariff_key=previous_tariff_key,
+                trigger="activation",
+                created_squads=create_options.squad_resolution,
                 include_internal_squads=bool(tariff or managed_squads),
                 source="traffic_package",
             )
@@ -342,7 +356,16 @@ class TrafficMixin(SubscriptionServiceMixinContract):
         if tariff_tag_plan is not None:
             panel_update_payload.update(tariff_tag_plan.verification_payload)
 
-        if panel_user_created_now and previous_panel_user_uuid is None and not active_sub:
+        if (
+            panel_user_created_now
+            and previous_panel_user_uuid is None
+            and not active_sub
+            and (
+                not has_panel_squads_resolvers()
+                or tuple(panel_update_payload.get("activeInternalSquads", ()))
+                == create_options.effective_squad_uuids()
+            )
+        ):
             # CREATE already requested the exact entitlement. Verify it with an
             # uncached GET instead of fabricating a successful PATCH response.
             panel_update_result = None
@@ -389,6 +412,15 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             end_date=None,
             provider=provider,
         )
+        if active_sub is not None:
+            defer_tariff_change(
+                session,
+                user_id,
+                new_or_updated_sub,
+                previous_tariff_key,
+                tariff.key if tariff else None,
+                "activation",
+            )
 
         return {
             "subscription_id": new_or_updated_sub.subscription_id,

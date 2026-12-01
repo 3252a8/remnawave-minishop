@@ -81,7 +81,9 @@ async def admin_user_ban_route(request: web.Request) -> web.Response:
                 await session.rollback()
                 return _error(502, "panel_status_update_failed")
 
-        user.is_banned = desired
+        if user.is_banned != desired:
+            user.is_banned = desired
+            user_dal.defer_user_ban_event(session, target_id, desired)
         await session.commit()
         await session.refresh(user)
     await _invalidate_after_admin_user_mutation(settings, target_id)

@@ -1,18 +1,44 @@
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra import events
+from bot.infra.event_payloads import SubscriptionTariffChangedPayload
 from bot.services.checkout_addons import CheckoutAddonGrants
 from config.tariffs_config import Tariff
 from db.dal import subscription_dal, tariff_dal, user_dal
 from db.models import Payment, Subscription
+from db.transaction_events import defer_event_until_commit
 
 from ._typing import SubscriptionServiceMixinContract
 from .panel_identity import PanelUserCreateOptions
 
 logger = logging.getLogger(__name__)
+
+
+def defer_tariff_change(
+    session: AsyncSession,
+    user_id: int,
+    subscription: Subscription,
+    previous_tariff_key: str | None,
+    tariff_key: str | None,
+    trigger: Literal["activation", "extension", "switch"],
+) -> None:
+    if previous_tariff_key != tariff_key and events.has_subscribers(
+        events.SUBSCRIPTION_TARIFF_CHANGED
+    ):
+        defer_event_until_commit(
+            session,
+            SubscriptionTariffChangedPayload(
+                user_id=user_id,
+                subscription_id=subscription.subscription_id,
+                previous_tariff_key=previous_tariff_key,
+                tariff_key=tariff_key,
+                trigger=trigger,
+            ),
+        )
 
 
 async def deactivate_replaced_panel_subscriptions(
@@ -83,6 +109,9 @@ def panel_user_create_options(
     tag: str | None = None,
     *,
     is_trial: bool = False,
+    tariff: Tariff | None = None,
+    previous_subscription: Subscription | None = None,
+    include_premium: bool = True,
 ) -> PanelUserCreateOptions:
     return PanelUserCreateOptions(
         default_expire_days=1,
@@ -94,6 +123,9 @@ def panel_user_create_options(
         external_squad_uuid=external_squad_uuid,
         tag=tag,
         is_trial=is_trial,
+        tariff=tariff,
+        previous_subscription=previous_subscription,
+        include_premium=include_premium,
     )
 
 
