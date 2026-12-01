@@ -107,6 +107,42 @@ for (const width of [390, 1440]) {
       width
     );
   });
+
+  test(`a completed update rechecks the updater connection at ${width}px`, async ({ page }) => {
+    const mobile = width === 390;
+    await page.setViewportSize({ width, height: mobile ? 844 : 900 });
+    await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "en"));
+    await page.clock.install();
+    await page.goto(dashboard + `?theme_preview=${mobile ? "dark" : "light"}&mock=core-update`);
+    await page.getByRole("button", { name: "Update Minishop", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const offline = dialog.getByText("The update service is offline", { exact: true });
+    await dialog.getByRole("button", { name: "Start update" }).click();
+    await expect(dialog.getByText("Update queued", { exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      const current = new URL(location.href);
+      current.searchParams.set("mock", "core-update-offline");
+      history.replaceState(null, "", current);
+    });
+    await page.clock.fastForward(13_000);
+    await expect(dialog.getByText("Update complete", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("This tag is up to date.")).toBeVisible();
+    await expect(offline).toHaveCount(0);
+
+    if (mobile) {
+      await page.evaluate(() => {
+        const current = new URL(location.href);
+        current.searchParams.set("mock", "core-update");
+        history.replaceState(null, "", current);
+      });
+    }
+    await page.clock.runFor(15_000);
+    // At 390px the old updater recovered on its own. At 1440px it stayed offline.
+    await expect(offline).toHaveCount(mobile ? 0 : 1);
+    if (!mobile)
+      await expect(dialog.getByRole("button", { name: "Check connection" })).toBeVisible();
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
 }
 
 test("a bundled build shows Minishop publication times and upgrade instructions", async ({

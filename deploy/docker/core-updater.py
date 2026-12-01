@@ -11,6 +11,7 @@ import stat
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,9 +19,11 @@ STATE = Path("/var/lib/minishop-updater")
 SERVICES = ("migrate", "backend", "worker", "frontend")
 TAG = re.compile(r"(?:latest|dev|[0-9]+\.[0-9]+\.[0-9]+)")
 MARKER = "minishop-enrolled-image-tag"
+POLL_INTERVAL = 5
+LIVE_TTL = "30"
 CLAIM = """
 redis.call('SET', KEYS[1], ARGV[1])
-redis.call('SET', KEYS[2], '1', 'EX', 30)
+redis.call('SET', KEYS[2], '1', 'EX', ARGV[3])
 local p = redis.call('HGET', KEYS[3], 'phase')
 if p == 'queued' then
     redis.call('HSET', KEYS[3], 'phase', 'pulling')
@@ -31,6 +34,10 @@ if ARGV[2] == '1' and (p == 'pulling' or p == 'migrating' or p == 'starting') th
     redis.call('HSET', KEYS[3], 'phase', 'failed')
 end
 return {}
+"""
+PHASE = """
+redis.call('SET', KEYS[1], '1', 'EX', ARGV[1])
+return redis.call('HSET', KEYS[2], 'phase', ARGV[2])
 """
 
 
@@ -383,7 +390,18 @@ def serve():
         )
 
     def phase(value):
-        redis("HSET", prefix + "job", "phase", value)
+        redis("EVAL", PHASE, "2", prefix + "live", prefix + "job", LIVE_TTL, value)
+
+    def update(tag, revision):
+        # Compose can block for longer than the Redis heartbeat lasts.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(apply, config, tag, revision, phase)
+            while not wait((result,), timeout=POLL_INTERVAL).done:
+                try:
+                    redis("SET", prefix + "live", "1", "EX", LIVE_TTL)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    print(f"Updater heartbeat failed: {type(exc).__name__}", flush=True)
+            result.result()
 
     fresh = True
     while True:
@@ -396,10 +414,11 @@ def serve():
             prefix + "job",
             config["registry"],
             "1" if fresh else "0",
+            LIVE_TTL,
         ).splitlines()
         if len(job) == 2:
             try:
-                apply(config, job[0], job[1], phase)
+                update(job[0], job[1])
             except (
                 OSError,
                 ValueError,
@@ -413,7 +432,7 @@ def serve():
             else:
                 phase("complete")
         fresh = False
-        time.sleep(5)
+        time.sleep(POLL_INTERVAL)
 
 
 if __name__ == "__main__":

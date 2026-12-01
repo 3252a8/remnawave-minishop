@@ -34,6 +34,8 @@
   let error = $state("");
   let reconnecting = $state(false);
   let awaitingJob = $state(false);
+  let recheckingExecutor = $state(false);
+  let executorRetryTimer: number | undefined;
   let connectionChecked = $state(false);
   let copyResult = $state<"copied" | "failed" | null>(null);
   let requestSequence = 0;
@@ -63,7 +65,9 @@
   const canApply = $derived(
     candidate && (selected?.available || (status?.phase === "failed" && status.job_tag === tag))
   );
-  const setupNeeded = $derived(status?.installable && !status.executor && !active);
+  const setupNeeded = $derived(
+    status?.installable && !status.executor && !active && !recheckingExecutor
+  );
   const guide = $derived(
     documentationBaseUrlForVersion(status?.current) + "troubleshooting/maintenance/#host-updater"
   );
@@ -105,6 +109,24 @@
     ).state;
   }
 
+  function updateStatus(next: State) {
+    const needsRecheck =
+      next.installable && !next.executor && (next.phase === "complete" || next.phase === "failed");
+    if (needsRecheck && executorRetryTimer === undefined) {
+      recheckingExecutor = true;
+      // Older host updaters can publish the final phase before their next heartbeat.
+      // Keep the timer handle after it fires so the same offline state can't restart the window.
+      executorRetryTimer = window.setTimeout(() => {
+        recheckingExecutor = false;
+      }, 12_000);
+    } else if (!needsRecheck && executorRetryTimer !== undefined) {
+      window.clearTimeout(executorRetryTimer);
+      executorRetryTimer = undefined;
+      recheckingExecutor = false;
+    }
+    status = next;
+  }
+
   async function load(refresh = false) {
     const sequence = ++requestSequence;
     try {
@@ -113,7 +135,7 @@
       if (sequence !== requestSequence) return;
       if (awaitingJob && !next.phase) error = "core_update_expired";
       if (open && !status) tag = next.tag || "latest";
-      status = next;
+      updateStatus(next);
       reconnecting = false;
       awaitingJob = steps.slice(0, 4).includes(next.phase);
     } catch {
@@ -128,7 +150,8 @@
     window.addEventListener("focus", refreshOnFocus);
     let polling = false;
     const timer = window.setInterval(async () => {
-      if (!(active || awaitingJob || (reconnecting && open)) || busy || polling) return;
+      if (!(active || awaitingJob || ((reconnecting || recheckingExecutor) && open))) return;
+      if (busy || polling) return;
       polling = true;
       try {
         await load();
@@ -138,6 +161,7 @@
     }, 2500);
     return () => {
       window.clearInterval(timer);
+      window.clearTimeout(executorRetryTimer);
       window.removeEventListener("focus", refreshOnFocus);
     };
   });
@@ -177,22 +201,26 @@
       if (action === "check") {
         preview = await checkTag(tag);
         checkedTag = tag;
-        if (tag === status?.tag) status = preview;
+        if (tag === status?.tag) updateStatus(preview);
       } else if (action === "notify") {
-        status = unwrap(
-          await api("/admin/core-updates/notifications", {
-            method: "PUT",
-            body: JSON.stringify({ enabled }),
-          })
-        ).state;
+        updateStatus(
+          unwrap(
+            await api("/admin/core-updates/notifications", {
+              method: "PUT",
+              body: JSON.stringify({ enabled }),
+            })
+          ).state
+        );
       } else if (candidate) {
         awaitingJob = true;
-        status = unwrap(
-          await api("/admin/core-updates/apply", {
-            method: "POST",
-            body: JSON.stringify({ tag, revision: candidate.revision }),
-          })
-        ).state;
+        updateStatus(
+          unwrap(
+            await api("/admin/core-updates/apply", {
+              method: "POST",
+              body: JSON.stringify({ tag, revision: candidate.revision }),
+            })
+          ).state
+        );
         preview = null;
       }
       reconnecting = false;

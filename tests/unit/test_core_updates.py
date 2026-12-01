@@ -3,6 +3,7 @@ import importlib.util
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -301,6 +302,56 @@ def test_host_checks_all_images_before_migration_and_persists_tag_only_on_succes
     (deploy / ".env").write_bytes(b"CHANGED=1\n")
     with pytest.raises(ValueError, match="Deployment changed"):
         host.apply(config, "latest", revision, phases.append)
+
+
+@pytest.mark.parametrize("final_phase", ["complete", "failed"])
+def test_host_renews_liveness_throughout_an_update(tmp_path, monkeypatch, final_phase):
+    host = host_executor()
+    prefix = "example:core-update:"
+    (tmp_path / "enrollment.json").write_text(
+        json.dumps({"prefix": prefix, "project": "shop", "registry": "docker.io"}), encoding="utf-8"
+    )
+    heartbeats = Event()
+    phases: list[str] = []
+
+    def command(*args, **_kwargs):
+        if args[:2] == ("docker", "ps"):
+            return "a" * 12
+        operation, *params = args[10:]
+        if operation == "EVAL" and params[0] == host.CLAIM:
+            return "dev\n" + "b" * 40
+        if operation == "SET":
+            assert params == [prefix + "live", "1", "EX", "30"]
+            heartbeats.set()
+            return "OK"
+        assert operation == "EVAL"
+        _, keys, live_key, job_key, ttl, phase = params
+        assert (keys, live_key, job_key, ttl) == ("2", prefix + "live", prefix + "job", "30")
+        phases.append(phase)
+        return "0"
+
+    def apply(_config, tag, revision, phase):
+        assert (tag, revision) == ("dev", "b" * 40)
+        assert heartbeats.wait(2), "A running Compose command blocked the updater heartbeat"
+        phase("starting")
+        if final_phase == "failed":
+            raise host.DeploymentError("Update failed in test")
+
+    class EndOfIteration(Exception):
+        pass
+
+    def stop_after_job(_interval):
+        raise EndOfIteration
+
+    monkeypatch.setattr(host, "STATE", tmp_path)
+    monkeypatch.setattr(host, "POLL_INTERVAL", 0.01, raising=False)
+    monkeypatch.setattr(host, "command", command)
+    monkeypatch.setattr(host, "apply", apply)
+    monkeypatch.setattr(host, "time", MagicMock(sleep=stop_after_job))
+
+    with pytest.raises(EndOfIteration):
+        host.serve()
+    assert phases == ["starting", final_phase]
 
 
 def test_installer_profile_reuses_data_inside_the_deployment_volume(tmp_path, monkeypatch):
