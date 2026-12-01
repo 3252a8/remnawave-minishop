@@ -52,6 +52,7 @@ from config.subscription_periods import (
     with_period_days,
 )
 from config.tariffs_config import (
+    Tariff,
     default_currency_key_for_settings,
     default_payment_currency_code_for_settings,
     payment_currency_code,
@@ -154,8 +155,9 @@ async def create_payment_route(request: web.Request) -> web.Response:
     payment_units: int | float
     price: float | None = None
     stars_price: int | None = None
+    tariff: Tariff | None = None
 
-    async def resolve_requested_tariff(tariff_key: str) -> Any:
+    async def resolve_requested_tariff(tariff_key: str) -> Tariff:
         if tariffs_config is None:
             raise KeyError(tariff_key)
         try:
@@ -164,11 +166,15 @@ async def create_payment_route(request: web.Request) -> web.Response:
             if payment_payload.gift:
                 raise
             async with get_session_factory(request)() as eligibility_session:
+                user = await user_dal.get_user_by_id(eligibility_session, user_id)
+                if user is None:
+                    raise
                 return await require_user_available_tariff(
                     eligibility_session,
                     tariffs_config,
                     user_id=user_id,
                     tariff_key=tariff_key,
+                    panel_user_uuid=user.panel_user_uuid,
                     access_code=request_tariff_access_code(request),
                 )
 
@@ -560,7 +566,7 @@ async def create_payment_route(request: web.Request) -> web.Response:
                 payment_payload=payment_payload,
                 method=method,
                 pricing_context=checkout_pricing_context,
-                tariff_access_code=request_tariff_access_code(request),
+                authorized_tariff=tariff,
             )
         except CheckoutBundleError as exc:
             return _json_error(400, exc.code, exc.message)

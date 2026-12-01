@@ -52,6 +52,7 @@ from .core_common import (
 from .core_status import my_subscription_command_handler
 
 _SWITCH_MODES = {"d": "recalc_days", "g": "convert_days_to_gb"}
+_CUSTOMER_SWITCH_MODES = frozenset(_SWITCH_MODES.values())
 
 
 @router.callback_query(F.data.in_({"tariff_topup:list", "tariff_topup:list:bot"}))
@@ -481,7 +482,10 @@ async def tariff_change_select_callback(
     data, context = split_callback_context(callback_data(callback))
     suffix = callback_suffix_for_context(context)
     tariff_key = data.split(":", 2)[2]
-    target = config.require(tariff_key)
+    target = config.get(tariff_key)
+    if target is None or not target.enabled:
+        await callback.answer(get_text("telegram_confirmation_expired"), show_alert=True)
+        return
     db_sub = await subscription_dal.get_active_subscription_by_user_id(session, account_user_id)
     if not db_sub:
         await callback.answer(get_text("error_try_again"), show_alert=True)
@@ -587,7 +591,11 @@ async def tariff_change_confirm_apply_callback(
     data, context = split_callback_context(callback_data(callback))
     suffix = callback_suffix_for_context(context)
     _, _, tariff_key, mode = data.split(":", 3)
-    target = config.require(tariff_key)
+    target = config.get(tariff_key)
+    switch_mode = _SWITCH_MODES.get(mode, mode)
+    if target is None or not target.enabled or switch_mode not in _CUSTOMER_SWITCH_MODES:
+        await callback.answer(get_text("telegram_confirmation_expired"), show_alert=True)
+        return
     db_sub = await subscription_dal.get_active_subscription_by_user_id(session, account_user_id)
     if not db_sub:
         await callback.answer(get_text("error_try_again"), show_alert=True)
@@ -595,17 +603,14 @@ async def tariff_change_confirm_apply_callback(
     options = await subscription_service.calculate_tariff_switch_options_with_hwid(
         session, db_sub, target
     )
-    switch_mode = _SWITCH_MODES.get(mode, mode)
     if switch_mode == "recalc_days":
         action_text = get_text(
             "wa_tariff_change_confirm_recalc", days=options.get("recalc_days", 0)
         )
-    elif switch_mode == "convert_days_to_gb":
+    else:
         action_text = get_text(
             "wa_tariff_change_confirm_convert", gb=options.get("converted_gb", 0)
         )
-    else:
-        action_text = get_text("tariff_change_confirm_no_payment")
     rows = [
         [
             InlineKeyboardButton(
@@ -654,7 +659,10 @@ async def tariff_change_confirm_pay_callback(
     data, context = split_callback_context(callback_data(callback))
     suffix = callback_suffix_for_context(context)
     _, _, tariff_key, amount_raw = data.split(":", 3)
-    target = config.require(tariff_key)
+    target = config.get(tariff_key)
+    if target is None or not target.enabled:
+        await callback.answer(get_text("telegram_confirmation_expired"), show_alert=True)
+        return
     currency_code = default_payment_currency_code_for_settings(settings)
     rows = [
         [
@@ -708,8 +716,12 @@ async def tariff_change_apply_callback(
     )
     data, context = split_callback_context(callback_data(callback))
     _, _, tariff_key, mode = data.split(":", 3)
+    switch_mode = _SWITCH_MODES.get(mode, mode)
+    if switch_mode not in _CUSTOMER_SWITCH_MODES:
+        await callback.answer(get_text("telegram_confirmation_expired"), show_alert=True)
+        return
     result = await subscription_service.switch_tariff_without_payment(
-        session, account_user_id, tariff_key, _SWITCH_MODES.get(mode, mode)
+        session, account_user_id, tariff_key, switch_mode
     )
     if result:
         await session.commit()
@@ -744,11 +756,14 @@ async def tariff_change_pay_callback(
     data, context = split_callback_context(callback_data(callback))
     _, _, tariff_key, amount_raw = data.split(":", 3)
     config = settings.tariffs_config
-    active = await subscription_dal.get_active_subscription_by_user_id(session, account_user_id)
-    if not config or not active:
+    target = config.get(tariff_key) if config else None
+    if target is None or not target.enabled:
         await callback.answer(get_text("telegram_confirmation_expired"), show_alert=True)
         return
-    target = config.require(tariff_key)
+    active = await subscription_dal.get_active_subscription_by_user_id(session, account_user_id)
+    if not active:
+        await callback.answer(get_text("telegram_confirmation_expired"), show_alert=True)
+        return
     options = await subscription_service.calculate_tariff_switch_options_with_hwid(
         session, active, target
     )

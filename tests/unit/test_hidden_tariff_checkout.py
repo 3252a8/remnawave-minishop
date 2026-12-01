@@ -83,10 +83,33 @@ def _payload(with_addons: bool = False, method: str = "yookassa") -> WebAppPayme
 
 
 class HiddenTariffCheckoutTests(IsolatedAsyncioTestCase):
-    async def test_private_link_quotes_trial_and_first_purchase(self) -> None:
-        for active in (None, _trial(None), _trial("standard")):
+    async def test_gift_quote_excludes_hidden_tariffs(self) -> None:
+        with patch.object(billing_quotes, "_get_cached_webapp_settings", return_value={}):
+            quote, error = await billing_quotes._resolve_base_payment_quote(
+                request=SimpleNamespace(headers={"X-Tariff-Access-Code": ACCESS_CODE}),
+                session=AsyncMock(),
+                user_id=42,
+                db_user=SimpleNamespace(panel_user_uuid=None),
+                payment_payload=_payload().model_copy(update={"gift": True}),
+                method="yookassa",
+                settings=_settings(),
+                subscription_service=AsyncMock(),
+            )
+        self.assertIsNone(quote)
+        assert error is not None
+        self.assertEqual(error.status, 400)
+
+    async def test_quotes_first_purchase_trial_conversion_and_expired_renewal(self) -> None:
+        for active, expired in (
+            (None, False),
+            (_trial(None), False),
+            (_trial("standard"), False),
+            (None, True),
+        ):
             for with_addons, method in ((False, "yookassa"), (True, "yookassa"), (True, "stars")):
-                with self.subTest(active=active, with_addons=with_addons, method=method):
+                with self.subTest(
+                    active=active, expired=expired, with_addons=with_addons, method=method
+                ):
                     with (
                         patch.object(
                             billing_quotes, "_get_cached_webapp_settings", return_value={}
@@ -96,9 +119,20 @@ class HiddenTariffCheckoutTests(IsolatedAsyncioTestCase):
                             "get_active_subscription_by_user_id",
                             AsyncMock(return_value=active),
                         ),
+                        patch.object(
+                            billing_quotes.subscription_dal,
+                            "get_latest_subscription_by_user_id",
+                            AsyncMock(
+                                return_value=SimpleNamespace(tariff_key="hidden")
+                                if expired
+                                else None
+                            ),
+                        ),
                     ):
                         quote, error = await billing_quotes._resolve_base_payment_quote(
-                            request=SimpleNamespace(headers={"X-Tariff-Access-Code": ACCESS_CODE}),
+                            request=SimpleNamespace(
+                                headers={} if expired else {"X-Tariff-Access-Code": ACCESS_CODE}
+                            ),
                             session=AsyncMock(),
                             user_id=42,
                             db_user=SimpleNamespace(panel_user_uuid=None),
@@ -122,10 +156,19 @@ class HiddenTariffCheckoutTests(IsolatedAsyncioTestCase):
                     else:
                         self.assertIsNone(quote.checkout_bundle_snapshot)
 
-    async def test_private_link_creates_trial_and_first_purchase_payments(self) -> None:
-        for active in (None, _trial(None), _trial("standard")):
+    async def test_creates_first_purchase_trial_conversion_and_expired_renewal_payments(
+        self,
+    ) -> None:
+        for active, expired in (
+            (None, False),
+            (_trial(None), False),
+            (_trial("standard"), False),
+            (None, True),
+        ):
             for with_addons, method in ((False, "yookassa"), (True, "yookassa"), (True, "stars")):
-                with self.subTest(active=active, with_addons=with_addons, method=method):
+                with self.subTest(
+                    active=active, expired=expired, with_addons=with_addons, method=method
+                ):
                     session = AsyncMock()
                     session_context = AsyncMock()
                     session_context.__aenter__.return_value = session
@@ -170,13 +213,25 @@ class HiddenTariffCheckoutTests(IsolatedAsyncioTestCase):
                             "get_active_subscription_by_user_id",
                             AsyncMock(return_value=active),
                         ),
+                        patch.object(
+                            billing_quotes.subscription_dal,
+                            "get_latest_subscription_by_user_id",
+                            AsyncMock(
+                                return_value=SimpleNamespace(tariff_key="hidden")
+                                if expired
+                                else None
+                            ),
+                        ),
                         patch("bot.services.account_roles.is_admin", AsyncMock(return_value=False)),
                         patch.object(
                             billing_payments, "_create_subscription_payment", create_payment
                         ),
                     ):
                         response = await billing_payments.create_payment_route(
-                            SimpleNamespace(app={}, headers={"X-Tariff-Access-Code": ACCESS_CODE})
+                            SimpleNamespace(
+                                app={},
+                                headers={} if expired else {"X-Tariff-Access-Code": ACCESS_CODE},
+                            )
                         )
 
                     self.assertEqual(response.status, 200)
