@@ -223,10 +223,12 @@ jobs:
       - name: Scan the published candidate
         uses: aquasecurity/trivy-action@v0.36.0
         env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           version: v0.76.2
+          cache: "false"
           scan-type: image
           image-ref: ghcr.io/${{ github.repository_owner }}/remnawave-minishop-${{ matrix.target }}@${{ fromJSON(needs.build.outputs.digests)[matrix.target] }}
           scanners: vuln

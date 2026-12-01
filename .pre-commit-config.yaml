@@ -8,6 +8,20 @@ repos:
 
   - repo: local
     hooks:
+      - id: dependency-security
+        name: dependency and runtime image security
+        entry: node scripts/check_dependency_security.mjs
+        language: system
+        files: >-
+          (?x)^(
+            \.dockerignore|\.node-version|\.pre-commit-config\.yaml|package\.json|
+            (frontend|docs-site)/(package(-lock)?\.json|\.node-version)|
+            backend/requirements\.(in|txt)|requirements-dev\.txt|deploy/docker/.*|
+            scripts/check_dependency_security\.mjs|
+            \.github/workflows/(security|_docker-publish-ghcr)\.yml
+          )$
+        pass_filenames: false
+
       - id: npm-lockfiles-sync
         name: npm lockfiles are synchronized
         entry: node scripts/check_npm_lockfiles.mjs

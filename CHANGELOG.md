@@ -168,7 +168,11 @@
 
 - Сборка frontend-образа требует libxml2 2.13.9-r5 и OpenSSL 3.5.9-r2 или новее.
   Эти минимальные версии защищают публикацию образов при отставании зеркала Alpine.
-  [2c33463d](https://gitlab.com/3252a8/remnawave-minishop/-/commit/2c33463d13ba8464f3d58296f4d4d8efa533ecfb)
+  [2c33463d](https://gitlab.com/3252a8/remnawave-minishop/-/commit/2c33463d13ba8464f3d58296f4d4d8efa533ecfb) · [f4d049e6](https://gitlab.com/3252a8/remnawave-minishop/-/commit/f4d049e6b2481179d70c7287e5293ea79528c914)
+
+- Core загружает базу уязвимостей Trivy заново перед проверкой и публикацией образов.
+  Хук pre-commit проверяет зависимости и локальные образы при изменении манифестов
+  или конфигурации сборки.
 
 - При сборке образов backend и worker на `amd64` пакеты Ubuntu загружаются по HTTPS
   с зеркала Azure. Сборка повторяет обновление индексов после ошибок загрузки.
