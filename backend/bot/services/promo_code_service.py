@@ -169,6 +169,8 @@ class PromoCodeService:
         created_by_admin_id: int | None,
         user_id: int | None = None,
         owner_plugin_id: str | None = None,
+        issuer_plugin_id: str | None = None,
+        issuance_reason: str | None = None,
         max_duration_multiplier: float = 12.0,
         max_traffic_multiplier: float = 12.0,
     ) -> PromoCode:
@@ -184,6 +186,13 @@ class PromoCodeService:
             not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", owner_plugin_id) or user_id is None
         ):
             raise ValueError("invalid_plugin_code_owner")
+        if issuer_plugin_id is not None and (
+            not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", issuer_plugin_id) or user_id is None
+        ):
+            raise ValueError("invalid_plugin_code_issuer")
+        reason = (issuance_reason or "").strip()
+        if len(reason) > 128 or (reason and issuer_plugin_id is None and owner_plugin_id is None):
+            raise ValueError("invalid_code_issuance_reason")
         normalized_code = validate_issued_code(code) if code is not None else ""
         if normalized_code:
             existing = await promo_code_dal.get_promo_code_by_code(session, normalized_code)
@@ -235,6 +244,8 @@ class PromoCodeService:
                 "min_traffic_gb": effects.min_traffic_gb,
                 "origin": normalized_origin,
                 "owner_plugin_id": owner_plugin_id,
+                "issuer_plugin_id": issuer_plugin_id,
+                "issuance_reason": reason or None,
                 "max_activations": int(max_activations),
                 "valid_until": valid_until,
                 "created_by_admin_id": created_by_admin_id,

@@ -26,6 +26,7 @@
     wrap && "admin-badge-wrap",
     variant === "success" && "admin-badge-success",
     variant === "danger" && "admin-badge-danger",
+    variant === "info" && "admin-badge-info",
     variant === "warning" && "admin-badge-warning",
     variant === "muted" && "admin-badge-muted",
     className

@@ -28,6 +28,7 @@ function promo(overrides: TestOverrides = {}) {
     exact_subscription_days: null,
     min_traffic_gb: null,
     origin: "admin",
+    issuance_source: null,
     effect_summary: "-20%",
     max_activations: 10,
     current_activations: 2,

@@ -99,6 +99,40 @@ export function demoPromos(): DemoRecord[] {
       valid_until: null,
       created_at: "2026-02-09T12:00:00Z",
     });
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("mock") === "promo-sources"
+    ) {
+      demoPromosState.push(
+        ...[
+          {
+            code: "OFFER-17",
+            origin: "crm_flow_17",
+            issuance_source: { kind: "plugin", plugin: "crm", reason: "flow_17" },
+          },
+          { code: "BIRTHDAY-26", origin: "birthday-2026", issuance_source: { kind: "birthday" } },
+          { code: "LOYALTY-7", origin: "admin", issuance_source: { kind: "manual" } },
+          { code: "BIRTHDAY-25", origin: "birthday-2025", issuance_source: { kind: "birthday" } },
+          {
+            code: "OFFER-24",
+            origin: "crm_flow_24",
+            issuance_source: { kind: "plugin", plugin: "crm", reason: "flow_24" },
+          },
+        ].map((source, index) => ({
+          ...source,
+          id: 3151 + index,
+          user_id: 9101,
+          user_name: "Алекс Соколов",
+          bonus_days: 7,
+          applies_to: "subscription",
+          max_activations: 1,
+          current_activations: 0,
+          is_active: true,
+          valid_until: null,
+          created_at: `2026-02-${15 - index}T12:00:00Z`,
+        }))
+      );
+    }
   }
   return demoPromosState;
 }

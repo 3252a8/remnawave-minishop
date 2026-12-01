@@ -16364,6 +16364,50 @@
         "title": "PromoEffects",
         "type": "object"
       },
+      "PromoIssuanceSourceOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "manual",
+              "birthday",
+              "plugin",
+              "survey",
+              "unknown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Plugin"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "PromoIssuanceSourceOut",
+        "type": "object"
+      },
       "PromoOptionOut": {
         "properties": {
           "code": {
@@ -16523,6 +16567,17 @@
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
+          },
+          "issuance_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromoIssuanceSourceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "max_activations": {
             "title": "Max Activations",

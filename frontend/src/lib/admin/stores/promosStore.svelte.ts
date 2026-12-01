@@ -649,6 +649,7 @@ export function createPromosStore({
   function setPromoKind(kind: PromoKind): void {
     if (state.promoKind === kind) return;
     state.promoKind = kind;
+    if (kind !== "personal" && state.promosSort.startsWith("source_")) state.promosSort = "";
     // Each tab has its own paging, so switching starts from the first page.
     state.promosPage = 0;
     void loadPromos();

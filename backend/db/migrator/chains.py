@@ -69,6 +69,7 @@ from .chain_0142_subscription_grace_toggle import CHAIN_0142_SUBSCRIPTION_GRACE_
 from .chain_0143_pending_reward_balance import CHAIN_0143_PENDING_REWARD_BALANCE
 from .chain_0144_audience_history import CHAIN_0144_AUDIENCE_HISTORY
 from .chain_0145_promo_balance import CHAIN_0145_PROMO_BALANCE
+from .chain_0146_promo_issuance import CHAIN_0146_PROMO_ISSUANCE
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -139,4 +140,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0143_PENDING_REWARD_BALANCE,
     *CHAIN_0144_AUDIENCE_HISTORY,
     *CHAIN_0145_PROMO_BALANCE,
+    *CHAIN_0146_PROMO_ISSUANCE,
 ]

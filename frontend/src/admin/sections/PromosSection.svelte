@@ -38,7 +38,6 @@
     PromoStatusFilter,
   } from "$lib/admin/stores/promosStore.svelte";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
-  import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import {
     formatAdminPromoEffect,
     formatAdminPromoEligibility,
@@ -135,6 +134,7 @@
   const promosScope = $derived(promosStore.promosScope as PromoScopeFilter);
   const promosLoading = $derived(Boolean(promosStore.promosLoading));
   const promoKind = $derived(String(promosStore.promoKind || "shared"));
+  const showPromoSource = $derived(promoKind === "personal");
   // The split only means something once some code carries an owner, so an
   // install that never issues one keeps the plain single list.
   let openBirthdaySettings = $state(false);
@@ -208,31 +208,63 @@
   const activationsPageCount = $derived(
     Math.max(1, Math.ceil(Number(activationsTotal || 0) / promosStore.ACTIVATIONS_PAGE_SIZE))
   );
-  const promoTableLayout = {
-    columnWidths: ["184px", "10%", "auto", "9%", "9%", "9%", "9%", "10%", "232px"],
+  const promoTableLayout = $derived({
+    columnWidths: showPromoSource
+      ? ["152px", "130px", "9%", "auto", "9%", "8%", "9%", "7%", "8%", "212px"]
+      : ["184px", "10%", "auto", "9%", "9%", "9%", "9%", "10%", "232px"],
     minWidth: "1040px",
-  };
+  });
+  const sourceLabel = $derived(at("promo_col_origin"));
+  const promoSortColumns = $derived(
+    (
+      [
+        ["code", at("promo_csv_code"), "asc"],
+        ["type", at("promo_col_type"), "asc"],
+        ["effect", at("promo_col_effect"), "desc"],
+        ["scope", at("promo_col_scope"), "asc"],
+        ["eligibility", at("promo_col_eligibility"), "asc"],
+        ["activations", at("promo_col_activations"), "desc"],
+        ["status", at("promo_col_status"), "desc"],
+        ["valid_until", at("promo_col_expires"), "asc"],
+      ] as const
+    ).map(([key, label, defaultDirection]) => ({
+      label,
+      asc: `${key}_asc`,
+      desc: `${key}_desc`,
+      defaultDirection,
+    }))
+  );
+  const sourceSort = $derived({
+    label: sourceLabel,
+    asc: "source_asc",
+    desc: "source_desc",
+    defaultDirection: "asc",
+  } as const);
+  const visibleSortColumns = $derived(
+    showPromoSource
+      ? [promoSortColumns[0], sourceSort, ...promoSortColumns.slice(1)]
+      : promoSortColumns
+  );
   const promoHeaders = $derived([
-    at("promo_csv_code", {}, "Code"),
-    at("promo_col_type", {}, "Type"),
-    at("promo_col_effect", {}, "Effect"),
-    at("promo_col_scope", {}, "Scope"),
-    at("promo_col_eligibility", {}, "Eligibility"),
-    at("promo_col_activations", {}, "Uses"),
-    at("promo_col_status", {}, "Status"),
-    at("promo_col_expires", {}, "Expires"),
+    ...visibleSortColumns.map((column) => column.label),
     at("actions", {}, "Actions"),
   ]);
-  const promoSortColumns = [
-    { asc: "code_asc", desc: "code_desc", defaultDirection: "asc" },
-    { asc: "type_asc", desc: "type_desc", defaultDirection: "asc" },
-    { asc: "effect_asc", desc: "effect_desc", defaultDirection: "desc" },
-    { asc: "scope_asc", desc: "scope_desc", defaultDirection: "asc" },
-    { asc: "eligibility_asc", desc: "eligibility_desc", defaultDirection: "asc" },
-    { asc: "activations_asc", desc: "activations_desc", defaultDirection: "desc" },
-    { asc: "status_asc", desc: "status_desc", defaultDirection: "desc" },
-    { asc: "valid_until_asc", desc: "valid_until_desc", defaultDirection: "asc" },
-  ] satisfies AdminSortColumn<never>[];
+  const activeColumn = $derived(
+    promoSortColumns.find(({ asc, desc }) => asc === promosSort || desc === promosSort)
+  );
+  const promoMobileSortItems = $derived([
+    { value: "created_desc", label: at("sort_registered_desc") },
+    { value: sourceSort.asc, label: `${at("promo_sort_source")} ↑` },
+    { value: sourceSort.desc, label: `${at("promo_sort_source")} ↓` },
+    ...(activeColumn
+      ? [
+          {
+            value: promosSort,
+            label: `${activeColumn.label} ${promosSort === activeColumn.asc ? "↑" : "↓"}`,
+          },
+        ]
+      : []),
+  ]);
   const promoKindTabs = $derived([
     { value: "shared", label: at("promo_kind_shared", {}, "Shared") },
     { value: "personal", label: at("promo_kind_personal", {}, "Personal") },
@@ -432,6 +464,25 @@
     return at("user", {}, "User");
   }
 
+  function promoSourceBadge(promo: Promo): { label: string; variant: AdminBadgeVariant } {
+    const source = promo.issuance_source;
+    switch (source?.kind) {
+      case "manual":
+        return { label: at("promo_source_manual"), variant: "muted" };
+      case "birthday":
+        return { label: at("promo_source_birthday"), variant: "warning" };
+      case "survey":
+        return { label: at("promo_source_survey"), variant: "muted" };
+      case "plugin": {
+        const plugin = source.plugin?.replace(/^[a-z]{2,3}$/, (id) => id.toUpperCase());
+        const label = plugin || at("promo_source_plugin");
+        return { label: source.reason ? `${label} — ${source.reason}` : label, variant: "info" };
+      }
+      default:
+        return { label: at("promo_source_unknown"), variant: "muted" };
+    }
+  }
+
   function promoType(promo: Promo | PromoPatch): string {
     if (promo.balance_amount_minor) return at("promo_effect_balance_title");
     const hasBonus = Number(promo.bonus_days || 0) > 0;
@@ -622,9 +673,23 @@
       <RefreshCw size={15} />{at("refresh", {}, "Refresh")}
     </AdminButton>
   {/snippet}
+  {#snippet footer()}
+    {#if showPromoSource && (promosTotal || promosLoading)}
+      <div class="promo-mobile-sort admin-toolbar-field">
+        <span class="admin-toolbar-field-label">{at("sort")}</span>
+        <AdminSelect
+          value={promosSort || "created_desc"}
+          items={promoMobileSortItems}
+          class="admin-toolbar-select"
+          ariaLabel={at("sort")}
+          onValueChange={promosStore.setSort}
+        />
+      </div>
+    {/if}
+  {/snippet}
 </AdminListToolbar>
 
-<div class="admin-table-wrap admin-promos-table-wrap">
+<div class="admin-table-wrap admin-promos-table-wrap" class:promo-personal-table={showPromoSource}>
   {#if promosLoading}
     <AdminTableSkeleton
       headers={promoHeaders}
@@ -672,66 +737,24 @@
     <AdminTable class="admin-promos-table" {...promoTableLayout}>
       <thead>
         <tr>
-          <AdminSortableHeader
-            label={at("promo_csv_code", {}, "Code")}
-            column={promoSortColumns[0]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_type", {}, "Type")}
-            column={promoSortColumns[1]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_effect", {}, "Effect")}
-            column={promoSortColumns[2]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_scope", {}, "Scope")}
-            column={promoSortColumns[3]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_eligibility", {}, "Eligibility")}
-            column={promoSortColumns[4]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_activations", {}, "Uses")}
-            column={promoSortColumns[5]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_status", {}, "Status")}
-            column={promoSortColumns[6]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_expires", {}, "Expires")}
-            column={promoSortColumns[7]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
+          {#each visibleSortColumns as column (column.asc)}
+            <AdminSortableHeader
+              label={column.label}
+              {column}
+              currentSort={promosSort}
+              {at}
+              onSort={promosStore.setSort}
+            />
+          {/each}
           <th class="admin-cell-actions">{at("actions", {}, "Actions")}</th>
         </tr>
       </thead>
-      <VirtualTableRows rows={promoRows} colspan={9} rowHeight={70} getKey={(p) => p.id}>
+      <VirtualTableRows
+        rows={promoRows}
+        colspan={promoHeaders.length}
+        rowHeight={70}
+        getKey={(p) => p.id}
+      >
         {#snippet children(p)}
           {@const status = promoStatus(p)}
           {@const toggleLabel = p.is_active
@@ -758,6 +781,14 @@
                 </button>
               {/if}
             </td>
+            {#if showPromoSource}
+              {@const source = promoSourceBadge(p)}
+              <td data-label={sourceLabel}>
+                <AdminBadge variant={source.variant} wrap title={source.label}>
+                  {source.label}
+                </AdminBadge>
+              </td>
+            {/if}
             <td data-label={at("promo_col_type", {}, "Type")}>
               <div class="admin-promo-type">
                 <AdminBadge variant="muted">{promoType(p)}</AdminBadge>
@@ -941,3 +972,24 @@
   {updateEditValidUntil}
   {validUntilInputValue}
 />
+
+<style>
+  .promo-mobile-sort {
+    display: none;
+  }
+  @media (min-width: 721px) {
+    .promo-personal-table :global(.admin-promos-table th),
+    .promo-personal-table :global(.admin-promos-table td) {
+      padding-inline: 12px;
+    }
+    .promo-personal-table :global(.admin-promos-table td.admin-cell-actions) {
+      padding-inline-start: 4px;
+    }
+  }
+  @media (max-width: 720px) {
+    .promo-mobile-sort {
+      display: grid;
+      gap: 6px;
+    }
+  }
+</style>

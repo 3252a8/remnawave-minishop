@@ -109,6 +109,28 @@ def test_promo_response_can_include_application_links():
     assert payload["webapp_link"] == "https://app.example.com/webapp?lang=ru&startapp=promo_SAVE20"
 
 
+def test_personal_promo_response_labels_existing_and_new_issuers():
+    for fields, expected in (
+        ({"origin": "admin"}, ("manual", None, None)),
+        ({"origin": "birthday-2026"}, ("birthday", None, None)),
+        ({"origin": "extension"}, ("plugin", None, None)),
+        ({"origin": "survey_10"}, ("survey", None, None)),
+        ({"origin": "legacy"}, ("unknown", None, None)),
+        (
+            {"origin": "example_offer_24", "owner_plugin_id": "example"},
+            ("plugin", "example", "offer_24"),
+        ),
+        (
+            {"origin": "extension", "issuer_plugin_id": "rewards", "issuance_reason": "Welcome"},
+            ("plugin", "rewards", "Welcome"),
+        ),
+    ):
+        source = PromoOut.from_orm_promo(_promo(user_id=77, **fields)).issuance_source
+        assert source is not None
+        assert (source.kind, source.plugin, source.reason) == expected
+    assert PromoOut.from_orm_promo(_promo(origin="admin")).issuance_source is None
+
+
 def test_promo_list_pages_each_kind_separately_and_names_the_owner():
     promo = _promo(user_id=77, code="OWNED")
 
@@ -350,6 +372,8 @@ def test_promo_create_uses_typed_body_and_response_model():
         "created_by_admin_id": 100,
         # No owner was named, so the code stays shared.
         "owner_plugin_id": None,
+        "issuer_plugin_id": None,
+        "issuance_reason": None,
         "user_id": None,
         "is_active": True,
     }

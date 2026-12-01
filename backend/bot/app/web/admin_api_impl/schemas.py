@@ -631,6 +631,29 @@ class PromoOptionOut(HttpResponseModel):
         )
 
 
+class PromoIssuanceSourceOut(HttpResponseModel):
+    kind: Literal["manual", "birthday", "plugin", "survey", "unknown"]
+    plugin: str | None = None
+    reason: str | None = None
+
+    @classmethod
+    def from_orm_promo(cls, promo: Any, origin: str) -> PromoIssuanceSourceOut:
+        plugin = getattr(promo, "issuer_plugin_id", None) or getattr(promo, "owner_plugin_id", None)
+        if plugin or origin == "extension":
+            reason = getattr(promo, "issuance_reason", None)
+            if not reason and plugin and origin not in {"admin", "extension"}:
+                # Existing issuers can have a short, owner-prefixed origin key.
+                reason = origin.removeprefix(f"{plugin}_").removeprefix(f"{plugin}-")
+            return cls(kind="plugin", plugin=plugin, reason=reason or None)
+        if origin == "admin":
+            return cls(kind="manual")
+        if origin.startswith("birthday-"):
+            return cls(kind="birthday")
+        if origin.startswith("survey_"):
+            return cls(kind="survey")
+        return cls(kind="unknown")
+
+
 class PromoOut(HttpResponseModel):
     partner_id: int | None = None
     partner_enabled: bool = False
@@ -658,6 +681,7 @@ class PromoOut(HttpResponseModel):
     exact_subscription_days: int | None = None
     min_traffic_gb: float | None = None
     origin: str
+    issuance_source: PromoIssuanceSourceOut | None = None
     effect_summary: str
     max_activations: int
     current_activations: int
@@ -682,6 +706,7 @@ class PromoOut(HttpResponseModel):
         partner: tuple[str, AdminUserBriefOut | None] | None = None,
     ) -> PromoOut:
         effects = PromoEffects.from_model(promo)
+        origin = str(getattr(promo, "origin", None) or "admin")
         return cls(
             id=int(promo.promo_code_id),
             code=promo.code,
@@ -711,7 +736,10 @@ class PromoOut(HttpResponseModel):
             subscription_tariff_key=effects.subscription_tariff_key,
             exact_subscription_days=effects.exact_subscription_days,
             min_traffic_gb=effects.min_traffic_gb,
-            origin=str(getattr(promo, "origin", None) or "admin"),
+            origin=origin,
+            issuance_source=PromoIssuanceSourceOut.from_orm_promo(promo, origin)
+            if getattr(promo, "user_id", None)
+            else None,
             effect_summary=summarize_effects(effects),
             max_activations=int(promo.max_activations),
             current_activations=int(promo.current_activations or 0),

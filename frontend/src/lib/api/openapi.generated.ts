@@ -12436,6 +12436,24 @@ export interface components {
        */
       traffic_multiplier: number;
     };
+    /** PromoIssuanceSourceOut */
+    PromoIssuanceSourceOut: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "manual" | "birthday" | "plugin" | "survey" | "unknown";
+      /**
+       * Plugin
+       * @default null
+       */
+      plugin: string | null;
+      /**
+       * Reason
+       * @default null
+       */
+      reason: string | null;
+    };
     /** PromoOptionOut */
     PromoOptionOut: {
       /** Code */
@@ -12511,6 +12529,8 @@ export interface components {
       id: number;
       /** Is Active */
       is_active: boolean;
+      /** @default null */
+      issuance_source: components["schemas"]["PromoIssuanceSourceOut"] | null;
       /** Max Activations */
       max_activations: number;
       /**

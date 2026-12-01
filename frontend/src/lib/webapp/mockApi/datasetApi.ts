@@ -33,6 +33,7 @@ import {
 import { demoTranslationsPayload } from "./translations";
 import { demoActiveTariffs } from "./subscriptionPlans";
 import { sortAdminRows, type AdminSortColumn, type AdminSortValue } from "$lib/admin/tableSort.js";
+import type { components } from "$lib/api/openapi.generated";
 import {
   demoInviteesForUser,
   demoSupportCounts,
@@ -49,6 +50,7 @@ import {
 const demoInformationPages = new Map<string, string>();
 const demoDocuments = loadDemoDocuments();
 let demoBirthdayCampaign: Record<string, unknown> = { enabled: false, valid_days: 7, effects: {} };
+const promoSourceRank = { manual: 0, birthday: 1, plugin: 2, survey: 3, unknown: 4 };
 
 function demoSortValue(value: unknown): AdminSortValue {
   if (value == null || typeof value === "string" || typeof value === "number") return value;
@@ -491,6 +493,21 @@ export function demoApiResponse(
           desc: "code_desc",
           defaultDirection: "asc",
           value: (row) => demoSortValue(row.code),
+        },
+        {
+          asc: "source_asc",
+          desc: "source_desc",
+          defaultDirection: "asc",
+          value: (row) => {
+            const source = row.issuance_source as
+              components["schemas"]["PromoIssuanceSourceOut"] | undefined;
+            return [
+              promoSourceRank[source?.kind ?? "unknown"],
+              source?.plugin,
+              source?.reason ?? demoSortValue(row.origin),
+              demoSortValue(row.id),
+            ];
+          },
         },
         {
           asc: "type_asc",

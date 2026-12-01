@@ -302,8 +302,17 @@ async def get_all_promo_codes_with_details(
         (PromoCode.current_activations >= PromoCode.max_activations, 2),
         else_=3,
     )
+    issuer = func.coalesce(PromoCode.issuer_plugin_id, PromoCode.owner_plugin_id)
+    source_rank = case(
+        (or_(issuer.is_not(None), PromoCode.origin == "extension"), 2),
+        (PromoCode.origin == "admin", 0),
+        (PromoCode.origin.startswith("birthday-"), 1),
+        (PromoCode.origin.startswith("survey_", autoescape=True), 3),
+        else_=4,
+    )
     sort_columns: dict[str, tuple[Any, ...]] = {
         "code": (PromoCode.code,),
+        "source": (source_rank, issuer, func.coalesce(PromoCode.issuance_reason, PromoCode.origin)),
         "type": (type_rank,),
         "effect": (
             PromoCode.bonus_days,

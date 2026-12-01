@@ -23,6 +23,7 @@ class Reward(ContractModel):
     kind: Literal["balance", "days", "traffic", "codes"]
     amount: int = Field(gt=0, le=1_000_000_000_000, strict=True)
     currency: str = Field(default="RUB", pattern=r"^[A-Z]{3,8}$")
+    reason: str | None = Field(default=None, max_length=128)
     # codes uses amount as fixed subscription days; richer code policies remain plugin-owned.
 
 
@@ -49,7 +50,10 @@ async def _grant(
         kind="_reward",
         user_id=user_id,
         idempotency_key=idempotency_key,
-        payload=reward.model_dump(mode="json"),
+        # Preserve the payload of existing idempotent grants when no reason is supplied.
+        payload=reward.model_dump(
+            mode="json", exclude={"reason"} if reward.reason is None else None
+        ),
     )
     if operation.result_json is not None:
         return operation
@@ -77,6 +81,8 @@ async def _grant(
             origin="extension",
             created_by_admin_id=None,
             user_id=user_id,
+            issuer_plugin_id=owner,
+            issuance_reason=reward.reason,
         )
         operation.state = "succeeded"
         operation.result_json = json_object({"applied": True, "code": str(code.code)})

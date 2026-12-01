@@ -241,6 +241,12 @@ a.admin-btn {
   background: var(--warning-soft);
 }
 
+.admin-badge.admin-badge-info {
+  border-color: var(--info-border);
+  color: var(--info-text);
+  background: var(--info-soft);
+}
+
 .admin-badge.admin-badge-muted {
   color: var(--admin-muted);
 }
