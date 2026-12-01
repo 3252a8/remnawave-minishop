@@ -4,6 +4,26 @@ const dashboard = "/demo/runtime/admin/stats";
 const updater = `${dashboard}/updater`;
 
 for (const width of [390, 1440]) {
+  test(`a bundled dev dashboard shows newly published updates at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "en"));
+    await page.clock.install();
+    await page.goto(dashboard + "?mock=core-update-bundled-dev");
+    await expect(page.getByRole("button", { name: "Check for updates" })).toBeVisible();
+    const banner = page.getByRole("region", { name: "Minishop updates" });
+    await expect(banner).toHaveCount(0);
+    await page.evaluate(() => {
+      const current = new URL(location.href);
+      current.searchParams.set("published", "1");
+      history.replaceState(null, "", current);
+    });
+    await page.clock.fastForward(60_000);
+    await expect(banner).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Minishop updates" })).toHaveCount(0);
+  });
+}
+
+for (const width of [390, 1440]) {
   test(`an administrator connects an offline updater at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "en"));

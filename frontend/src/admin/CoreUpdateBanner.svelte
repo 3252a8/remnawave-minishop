@@ -144,13 +144,8 @@
   }
   onMount(() => {
     if (!open) void load();
-    const refreshOnFocus = () => {
-      if (open && setupNeeded && !busy) void load();
-    };
-    window.addEventListener("focus", refreshOnFocus);
     let polling = false;
-    const timer = window.setInterval(async () => {
-      if (!(active || awaitingJob || ((reconnecting || recheckingExecutor) && open))) return;
+    const poll = async () => {
       if (busy || polling) return;
       polling = true;
       try {
@@ -158,9 +153,22 @@
       } finally {
         polling = false;
       }
+    };
+    const refreshDashboard = () => {
+      if (visible && !open && !active && !awaitingJob && !document.hidden) void poll();
+    };
+    const refreshOnFocus = () => {
+      if (open && setupNeeded) void poll();
+      else refreshDashboard();
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    const dashboardTimer = window.setInterval(refreshDashboard, 60_000);
+    const timer = window.setInterval(() => {
+      if (active || awaitingJob || ((reconnecting || recheckingExecutor) && open)) void poll();
     }, 2500);
     return () => {
       window.clearInterval(timer);
+      window.clearInterval(dashboardTimer);
       window.clearTimeout(executorRetryTimer);
       window.removeEventListener("focus", refreshOnFocus);
     };

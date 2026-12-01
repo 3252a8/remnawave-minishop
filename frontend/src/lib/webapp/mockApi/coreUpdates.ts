@@ -7,9 +7,14 @@ let notifications: boolean | undefined;
 export function coreUpdateResponse(path: string, options: RequestInit) {
   if (!path.startsWith("/admin/core-updates")) return undefined;
   const scenario = new URLSearchParams(location.search).get("mock");
-  const bundled = scenario === "core-update-bundled";
-  const demo = scenario === "core-update" || scenario === "core-update-offline" || bundled;
-  const currentDev = scenario === "core-update-current";
+  const bundled = scenario === "core-update-bundled" || scenario === "core-update-bundled-dev";
+  const currentDev = scenario === "core-update-current" || scenario === "core-update-bundled-dev";
+  const demo =
+    scenario === "core-update" ||
+    scenario === "core-update-offline" ||
+    scenario === "core-update-bundled" ||
+    (scenario === "core-update-bundled-dev" &&
+      new URLSearchParams(location.search).has("published"));
   const body = JSON.parse(String(options.body || "{}"));
   if (path.endsWith("/notifications")) notifications = body.enabled === true;
   if (path.endsWith("/apply")) {
