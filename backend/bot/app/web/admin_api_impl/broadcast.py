@@ -561,6 +561,7 @@ def _broadcast_out(item: AdminBroadcast) -> AdminBroadcastOut:
         target=str(item.target),
         targets=list(getattr(item, "targets", None) or [str(item.target)]),
         channels=[str(value) for value in list(item.channels or [])],
+        mobile_push_platform=str(getattr(item, "mobile_push_platform", "all") or "all"),
         exclude_blocked_telegram=bool(getattr(item, "exclude_blocked_telegram", False)),
         texts={str(key): str(value) for key, value in dict(item.texts or {}).items()},
         email_subjects={
@@ -733,6 +734,7 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
             targets=targets,
             user_ids=user_ids,
             channels=channels,
+            mobile_push_platform=body.mobile_push_platform,
             exclude_blocked_telegram=exclude_blocked_telegram,
             texts=texts,
             email_subjects=email_subjects,

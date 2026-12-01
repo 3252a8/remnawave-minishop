@@ -26,6 +26,7 @@ from bot.services.broadcast_channels import (
     BroadcastDispatchContext,
     descriptor_hard_text_limit,
     get_broadcast_channel_provider,
+    resolve_broadcast_recipients,
 )
 from bot.services.broadcast_personalization import (
     BroadcastUserContext,
@@ -276,12 +277,14 @@ class AdminBroadcastDeliveryService:
         provider: BroadcastChannelProvider,
     ) -> list[AdminBroadcastDelivery]:
         async with self.session_factory() as session:
-            recipients = await provider.resolve_recipients(
+            recipients = await resolve_broadcast_recipients(
+                provider,
                 session,
                 user_ids=user_ids,
                 exclude_blocked_telegram=bool(
                     getattr(broadcast, "exclude_blocked_telegram", False)
                 ),
+                platform=str(getattr(broadcast, "mobile_push_platform", "all") or "all"),
             )
             recipient_user_ids = list(
                 dict.fromkeys(int(recipient.user_id) for recipient in recipients)

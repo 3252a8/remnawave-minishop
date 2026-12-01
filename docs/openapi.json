@@ -2182,6 +2182,17 @@
             "default": null,
             "title": "Exclude Blocked Telegram"
           },
+          "mobile_push_platform": {
+            "default": "all",
+            "enum": [
+              "all",
+              "android",
+              "ios",
+              "desktop"
+            ],
+            "title": "Mobile Push Platform",
+            "type": "string"
+          },
           "scheduled_at": {
             "anyOf": [
               {
@@ -2660,6 +2671,11 @@
             ],
             "default": null,
             "title": "Last Error"
+          },
+          "mobile_push_platform": {
+            "default": "all",
+            "title": "Mobile Push Platform",
+            "type": "string"
           },
           "recipient_count": {
             "default": 0,
@@ -9442,6 +9458,206 @@
         "title": "AdvertisingReportOut",
         "type": "object"
       },
+      "AppPushDeviceOut": {
+        "properties": {
+          "app_flavor": {
+            "title": "App Flavor",
+            "type": "string"
+          },
+          "app_version": {
+            "title": "App Version",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "device_label": {
+            "title": "Device Label",
+            "type": "string"
+          },
+          "hwid_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hwid Token"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Seen At"
+          },
+          "locale": {
+            "title": "Locale",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "transport": {
+            "title": "Transport",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "transport",
+          "device_label",
+          "app_version",
+          "app_flavor",
+          "locale",
+          "current"
+        ],
+        "title": "AppPushDeviceOut",
+        "type": "object"
+      },
+      "AppPushPreferenceOut": {
+        "properties": {
+          "marketing_push": {
+            "title": "Marketing Push",
+            "type": "boolean"
+          },
+          "system_push": {
+            "title": "System Push",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "system_push",
+          "marketing_push"
+        ],
+        "title": "AppPushPreferenceOut",
+        "type": "object"
+      },
+      "AppPushRegisterBody": {
+        "properties": {
+          "app_flavor": {
+            "default": "",
+            "maxLength": 16,
+            "title": "App Flavor",
+            "type": "string"
+          },
+          "app_version": {
+            "default": "",
+            "maxLength": 32,
+            "title": "App Version",
+            "type": "string"
+          },
+          "device_label": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Device Label",
+            "type": "string"
+          },
+          "hwid_token": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hwid Token"
+          },
+          "locale": {
+            "default": "",
+            "maxLength": 16,
+            "title": "Locale",
+            "type": "string"
+          },
+          "platform": {
+            "default": "android",
+            "maxLength": 16,
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          },
+          "transport": {
+            "default": "fcm",
+            "maxLength": 16,
+            "title": "Transport",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "AppPushRegisterBody",
+        "type": "object"
+      },
+      "AppPushUnregisterBody": {
+        "properties": {
+          "device_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Id"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Token"
+          }
+        },
+        "title": "AppPushUnregisterBody",
+        "type": "object"
+      },
       "Author": {
         "additionalProperties": false,
         "properties": {
@@ -12047,6 +12263,11 @@
             "title": "Marketing Email",
             "type": "boolean"
           },
+          "marketing_push": {
+            "default": true,
+            "title": "Marketing Push",
+            "type": "boolean"
+          },
           "marketing_telegram": {
             "title": "Marketing Telegram",
             "type": "boolean"
@@ -12063,6 +12284,11 @@
           },
           "system_email": {
             "title": "System Email",
+            "type": "boolean"
+          },
+          "system_push": {
+            "default": true,
+            "title": "System Push",
             "type": "boolean"
           },
           "system_telegram": {
@@ -12092,6 +12318,18 @@
             ],
             "default": null,
             "title": "Marketing Email"
+          },
+          "marketing_push": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Marketing Push"
           },
           "marketing_telegram": {
             "anyOf": [
@@ -12140,6 +12378,18 @@
             ],
             "default": null,
             "title": "System Email"
+          },
+          "system_push": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "System Push"
           },
           "system_telegram": {
             "anyOf": [
@@ -42345,6 +42595,233 @@
         "summary": "Promo Status",
         "tags": [
           "promo"
+        ]
+      }
+    },
+    "/api/push/devices/register": {
+      "post": {
+        "operationId": "post_app_push_register_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppPushRegisterBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "current_device_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "devices": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppPushDeviceOut"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "preference": {
+                      "$ref": "#/components/schemas/AppPushPreferenceOut"
+                    },
+                    "transports": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "device_id",
+                    "outcome",
+                    "configured",
+                    "transports",
+                    "preference",
+                    "devices",
+                    "current_device_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "App Push Register",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/push/devices/status": {
+      "get": {
+        "operationId": "get_app_push_status_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "current_device_id": {
+                      "type": "string"
+                    },
+                    "devices": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppPushDeviceOut"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "preference": {
+                      "$ref": "#/components/schemas/AppPushPreferenceOut"
+                    },
+                    "transports": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "configured",
+                    "transports",
+                    "preference",
+                    "devices",
+                    "current_device_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "App Push Status",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/push/devices/unregister": {
+      "post": {
+        "operationId": "post_app_push_unregister_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppPushUnregisterBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "current_device_id": {
+                      "type": "string"
+                    },
+                    "devices": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppPushDeviceOut"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "preference": {
+                      "$ref": "#/components/schemas/AppPushPreferenceOut"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "transports": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "revoked",
+                    "configured",
+                    "transports",
+                    "preference",
+                    "devices",
+                    "current_device_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "App Push Unregister",
+        "tags": [
+          "push"
         ]
       }
     },

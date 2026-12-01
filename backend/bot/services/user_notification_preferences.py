@@ -16,19 +16,46 @@ _TOKEN_VERSION = 1
 _TOKEN_DOMAIN = b"remnawave-minishop:notification-preferences:v1\0"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class UserNotificationPreferences:
-    marketing_email: bool = True
-    marketing_telegram: bool = True
-    system_email: bool = True
-    system_telegram: bool = True
-    # Single Web Push opt-in covering service/support updates and
-    # news/promotions. There is intentionally no separate marketing push
-    # toggle: enabling notifications enables both.
-    push_enabled: bool = True
+    marketing_email: bool
+    marketing_telegram: bool
+    system_email: bool
+    system_telegram: bool
+    system_push: bool
+    marketing_push: bool
+    push_enabled: bool
+
+    def __init__(
+        self,
+        marketing_email: bool = True,
+        marketing_telegram: bool = True,
+        system_email: bool = True,
+        system_telegram: bool = True,
+        push_enabled: bool | None = None,
+        *,
+        system_push: bool | None = None,
+        marketing_push: bool | None = None,
+    ) -> None:
+        legacy = True if push_enabled is None else bool(push_enabled)
+        resolved_system = legacy if system_push is None else bool(system_push)
+        resolved_marketing = legacy if marketing_push is None else bool(marketing_push)
+        resolved_push = resolved_system or resolved_marketing
+        object.__setattr__(self, "marketing_email", bool(marketing_email))
+        object.__setattr__(self, "marketing_telegram", bool(marketing_telegram))
+        object.__setattr__(self, "system_email", bool(system_email))
+        object.__setattr__(self, "system_telegram", bool(system_telegram))
+        object.__setattr__(self, "system_push", resolved_system)
+        object.__setattr__(self, "marketing_push", resolved_marketing)
+        object.__setattr__(self, "push_enabled", resolved_push)
 
     @classmethod
     def from_user(cls, user: Any) -> UserNotificationPreferences:
+        legacy = bool(getattr(user, "push_notifications_enabled", True))
+        raw_system = getattr(user, "system_notifications_push_enabled", None)
+        raw_marketing = getattr(user, "marketing_notifications_push_enabled", None)
+        system_push = legacy and (legacy if raw_system is None else bool(raw_system))
+        marketing_push = legacy and (legacy if raw_marketing is None else bool(raw_marketing))
         return cls(
             marketing_email=bool(getattr(user, "marketing_notifications_email_enabled", True)),
             marketing_telegram=bool(
@@ -36,15 +63,18 @@ class UserNotificationPreferences:
             ),
             system_email=bool(getattr(user, "system_notifications_email_enabled", True)),
             system_telegram=bool(getattr(user, "system_notifications_telegram_enabled", True)),
-            push_enabled=bool(getattr(user, "push_notifications_enabled", True)),
+            system_push=system_push,
+            marketing_push=marketing_push,
         )
 
     def as_dict(self) -> dict[str, bool]:
         return {
             "marketing_email": self.marketing_email,
             "marketing_telegram": self.marketing_telegram,
+            "marketing_push": self.marketing_push,
             "system_email": self.system_email,
             "system_telegram": self.system_telegram,
+            "system_push": self.system_push,
             "push": self.push_enabled,
         }
 
@@ -64,6 +94,8 @@ def apply_user_notification_preferences(
     user.marketing_notifications_telegram_enabled = preferences.marketing_telegram
     user.system_notifications_email_enabled = preferences.system_email
     user.system_notifications_telegram_enabled = preferences.system_telegram
+    user.system_notifications_push_enabled = preferences.system_push
+    user.marketing_notifications_push_enabled = preferences.marketing_push
     user.push_notifications_enabled = preferences.push_enabled
 
 

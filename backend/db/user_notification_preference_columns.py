@@ -21,3 +21,9 @@ class UserNotificationPreferenceColumns:
     push_notifications_enabled = Column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
+    system_notifications_push_enabled = Column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    marketing_notifications_push_enabled = Column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )

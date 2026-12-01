@@ -103,7 +103,8 @@ async def email_notification_preferences_update_route(request: web.Request) -> w
                 marketing_telegram=current.marketing_telegram,
                 system_email=body.system_email,
                 system_telegram=current.system_telegram,
-                push_enabled=current.push_enabled,
+                system_push=current.system_push,
+                marketing_push=current.marketing_push,
             ),
         )
         user_id = int(user.user_id)

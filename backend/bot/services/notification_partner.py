@@ -9,6 +9,12 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.text_decorations import html_decoration as hd
 
+from bot.services.notification_channels import (
+    NotificationOccurrence,
+    fanout_push_occurrence,
+    occurrence_id_for,
+    plaintext_for_push,
+)
 from bot.services.notification_user_context import NotificationUserContextMixin
 from bot.services.partner_common import minor_to_decimal_string
 from bot.services.telegram_notifications import (
@@ -18,6 +24,7 @@ from bot.services.telegram_notifications import (
     normalize_telegram_notification_status,
     telegram_notification_status_from_error,
 )
+from bot.services.user_notification_policy import UserNotificationCategory
 from bot.utils import MessageContent, send_message_via_queue
 from bot.utils.message_queue import get_queue_manager
 from db.models import User
@@ -160,6 +167,38 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
             return False
         return True
 
+    async def _fanout_partner_push(
+        self,
+        *,
+        user: User,
+        occurrence_id: str,
+        event_type: str,
+        message: str,
+    ) -> None:
+        lines = [line.strip() for line in str(message or "").splitlines() if line.strip()]
+        title = plaintext_for_push(lines[0], limit=120) if lines else ""
+        body = plaintext_for_push(" ".join(lines[1:]), limit=200) if len(lines) > 1 else title
+        try:
+            await fanout_push_occurrence(
+                settings=self.settings,
+                user=user,
+                occurrence=NotificationOccurrence(
+                    occurrence_id=occurrence_id,
+                    category=UserNotificationCategory.REFERRALS,
+                    user_id=int(user.user_id),
+                    push_title=title,
+                    push_body=body,
+                    push_url="/partner",
+                    event_type=event_type,
+                ),
+            )
+        except Exception:
+            logger.exception(
+                "Failed to fan out partner push %s for user %s.",
+                occurrence_id,
+                getattr(user, "user_id", None),
+            )
+
     async def notify_partner_application_submitted(
         self,
         *,
@@ -231,6 +270,14 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
             return
         message = self._partner_text(getattr(user, "language_code", None), key, fallback)
         await self._send_partner_user_notification(user, message)
+        await self._fanout_partner_push(
+            user=user,
+            occurrence_id=occurrence_id_for(
+                "partner-application-decided", application_id, normalized
+            ),
+            event_type="partner_application_decided",
+            message=message,
+        )
 
     async def notify_partner_profile_status_changed(
         self,
@@ -284,6 +331,18 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
             return
         message = self._partner_text(getattr(user, "language_code", None), key, fallback)
         await self._send_partner_user_notification(user, message)
+        await self._fanout_partner_push(
+            user=user,
+            occurrence_id=occurrence_id_for(
+                "partner-status-changed",
+                partner_id,
+                old_normalized,
+                normalized,
+                int(changed_at.timestamp()),
+            ),
+            event_type="partner_status_changed",
+            message=message,
+        )
 
     async def notify_partner_withdrawal_requested(
         self,
@@ -422,3 +481,9 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
                     )
             message = f"{message}\n\n" + "\n".join(details)
         await self._send_partner_user_notification(user, message)
+        await self._fanout_partner_push(
+            user=user,
+            occurrence_id=occurrence_id_for("partner-withdrawal-status", withdrawal_id, normalized),
+            event_type="partner_withdrawal_status",
+            message=message,
+        )

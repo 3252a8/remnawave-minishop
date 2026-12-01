@@ -273,6 +273,49 @@ async def process_direct_message_handler(
             )
             return
 
+        try:
+            from bot.services.notification_channels import (
+                NotificationOccurrence,
+                fanout_push_occurrence,
+                occurrence_id_for,
+                plaintext_for_push,
+            )
+            from bot.services.user_notification_policy import UserNotificationCategory
+
+            target_lang = (
+                getattr(target_user, "language_code", None) or settings.DEFAULT_LANGUAGE or "ru"
+            )
+            push_title = i18n.gettext(target_lang, "push_direct_admin_message_title")
+            if not push_title or push_title == "push_direct_admin_message_title":
+                push_title = "Message from administrator"
+            push_body = plaintext_for_push(content.text or "")
+            if not push_body:
+                push_body = i18n.gettext(target_lang, "push_direct_admin_message_media_body")
+                if not push_body or push_body == "push_direct_admin_message_media_body":
+                    push_body = "You have a new message from the administrator."
+            await fanout_push_occurrence(
+                settings=settings,
+                user=target_user,
+                occurrence=NotificationOccurrence(
+                    occurrence_id=occurrence_id_for(
+                        "direct-admin-message",
+                        int(target_user.user_id),
+                        getattr(message, "message_id", None) or int(datetime.now(UTC).timestamp()),
+                    ),
+                    category=UserNotificationCategory.SUPPORT,
+                    user_id=int(target_user.user_id),
+                    push_title=push_title,
+                    push_body=push_body,
+                    push_url="/support",
+                    event_type="direct_admin_message",
+                ),
+            )
+        except Exception:
+            logger.exception(
+                "Failed to fan out bot direct admin message push to user %s.",
+                target_user_id,
+            )
+
         # Confirm to admin
         await message.answer(
             _(

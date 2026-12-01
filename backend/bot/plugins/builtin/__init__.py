@@ -5,6 +5,7 @@ serve as reference implementations. They are always active regardless of
 ``PLUGINS_ENABLED``, which only gates entry-point discovery.
 """
 
+from .app_push import AppPushPlugin
 from .ga4funnel import Ga4FunnelPlugin
 from .guide_media import GuideMediaPlugin
 from .lknpd import LknpdPlugin
@@ -18,10 +19,12 @@ BUILTIN_PLUGINS = (
     Ga4FunnelPlugin,
     GuideMediaPlugin,
     WebPushPlugin,
+    AppPushPlugin,
 )
 
 __all__ = [
     "BUILTIN_PLUGINS",
+    "AppPushPlugin",
     "Ga4FunnelPlugin",
     "GuideMediaPlugin",
     "LknpdPlugin",

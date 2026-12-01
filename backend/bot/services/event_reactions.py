@@ -469,6 +469,56 @@ class CoreEventReactions(PartnerEventReactionsMixin):
         except Exception:
             logger.exception("Failed to react to promo activation for user %s.", user_id)
 
+    async def _fanout_security_push(
+        self,
+        *,
+        user: User | None,
+        occurrence_id: str,
+        event_type: str,
+        title_key: str,
+        title_fallback: str,
+        body_key: str,
+        body_fallback: str,
+        push_url: str = "/security",
+        **format_kwargs: Any,
+    ) -> None:
+        if user is None:
+            return
+        lang = (
+            getattr(user, "language_code", None)
+            or getattr(self.ctx.settings, "DEFAULT_LANGUAGE", "ru")
+            or "ru"
+        )
+        i18n = self.ctx.i18n
+
+        def _t(key: str, fallback: str) -> str:
+            if i18n is not None:
+                translated = i18n.gettext(lang, key, **format_kwargs)
+                if translated and translated != key:
+                    return translated
+            return fallback.format(**format_kwargs) if format_kwargs else fallback
+
+        try:
+            await fanout_push_occurrence(
+                settings=self.ctx.settings,
+                user=user,
+                occurrence=NotificationOccurrence(
+                    occurrence_id=occurrence_id,
+                    category=UserNotificationCategory.SUPPORT,
+                    user_id=int(user.user_id),
+                    push_title=_t(title_key, title_fallback),
+                    push_body=_t(body_key, body_fallback),
+                    push_url=push_url,
+                    event_type=event_type,
+                ),
+            )
+        except Exception:
+            logger.exception(
+                "Failed to fan out account security push %s for user %s.",
+                occurrence_id,
+                getattr(user, "user_id", None),
+            )
+
     async def on_account_email_linked(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
         if not _truthy(payload.get("first_link")):
@@ -477,20 +527,32 @@ class CoreEventReactions(PartnerEventReactionsMixin):
         email = payload.get("email")
         if user_id is None or not email:
             return
-        service = self._notification_service()
-        if service is None:
-            return
         user = await self._load_user(user_id)
-        try:
-            await service.notify_account_email_linked(
-                user_id=int(user_id),
-                email=str(email),
-                telegram_id=payload.get("telegram_id") or getattr(user, "telegram_id", None),
-                username=payload.get("username") or getattr(user, "username", None),
-                first_name=payload.get("first_name") or getattr(user, "first_name", None),
-            )
-        except Exception:
-            logger.exception("Failed to react to email link for user %s.", user_id)
+        service = self._notification_service()
+        if service is not None:
+            try:
+                await service.notify_account_email_linked(
+                    user_id=int(user_id),
+                    email=str(email),
+                    telegram_id=payload.get("telegram_id") or getattr(user, "telegram_id", None),
+                    username=payload.get("username") or getattr(user, "username", None),
+                    first_name=payload.get("first_name") or getattr(user, "first_name", None),
+                )
+            except Exception:
+                logger.exception("Failed to react to email link for user %s.", user_id)
+        await self._fanout_security_push(
+            user=user,
+            occurrence_id=occurrence_id_for("account-security-email-linked", int(user_id)),
+            event_type="account_security_email_linked",
+            title_key="push_account_email_linked_title",
+            title_fallback="Email linked to your account",
+            body_key="push_account_email_linked_body",
+            body_fallback=(
+                "A new email address was linked to your account. "
+                "If this wasn't you, contact support."
+            ),
+            push_url="/security",
+        )
 
     async def on_account_telegram_linked(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
@@ -500,20 +562,34 @@ class CoreEventReactions(PartnerEventReactionsMixin):
         telegram_id = payload.get("telegram_id")
         if user_id is None or not telegram_id:
             return
-        service = self._notification_service()
-        if service is None:
-            return
         user = await self._load_user(user_id)
-        try:
-            await service.notify_account_telegram_linked(
-                user_id=int(user_id),
-                email=payload.get("email") or getattr(user, "email", None),
-                telegram_id=int(telegram_id),
-                username=payload.get("username") or getattr(user, "username", None),
-                first_name=payload.get("first_name") or getattr(user, "first_name", None),
-            )
-        except Exception:
-            logger.exception("Failed to react to Telegram link for user %s.", user_id)
+        service = self._notification_service()
+        if service is not None:
+            try:
+                await service.notify_account_telegram_linked(
+                    user_id=int(user_id),
+                    email=payload.get("email") or getattr(user, "email", None),
+                    telegram_id=int(telegram_id),
+                    username=payload.get("username") or getattr(user, "username", None),
+                    first_name=payload.get("first_name") or getattr(user, "first_name", None),
+                )
+            except Exception:
+                logger.exception("Failed to react to Telegram link for user %s.", user_id)
+        await self._fanout_security_push(
+            user=user,
+            occurrence_id=occurrence_id_for(
+                "account-security-telegram-linked", int(user_id), int(telegram_id)
+            ),
+            event_type="account_security_telegram_linked",
+            title_key="push_account_telegram_linked_title",
+            title_fallback="Telegram linked to your account",
+            body_key="push_account_telegram_linked_body",
+            body_fallback=(
+                "A Telegram account was linked to your profile. "
+                "If this wasn't you, contact support."
+            ),
+            push_url="/security",
+        )
 
     async def on_account_external_identity_linked(
         self, event_name: str, payload: dict[str, Any]
@@ -961,6 +1037,20 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 await email_service.send_rendered_email(email=email, content=content)
             except Exception:
                 logger.exception("Failed to send account merge email to %s.", email)
+
+        merged_user = await self._load_user(target_user_id)
+        await self._fanout_security_push(
+            user=merged_user,
+            occurrence_id=occurrence_id_for(
+                "account-merged", int(target_user_id), int(source_user_id)
+            ),
+            event_type="account_merged",
+            title_key="push_account_merged_title",
+            title_fallback="Accounts merged",
+            body_key="push_account_merged_body",
+            body_fallback="Your accounts were merged. Open the app to review your subscription.",
+            push_url="/settings",
+        )
 
 
 def register_core_reactions(ctx: PluginContext) -> None:

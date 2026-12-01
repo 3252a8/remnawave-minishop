@@ -27,6 +27,7 @@ set for direct one-user messages; broadcasts use this registry.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, Protocol
@@ -269,3 +270,39 @@ def normalize_broadcast_channels(raw: list[str] | None) -> list[str]:
     if unknown:
         raise MessageValidationError("invalid_channel", ", ".join(unknown))
     return [name for name in _registered_names_in_registration_order() if name in channels]
+
+
+def _accepts_keyword(fn: Any, keyword: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    if keyword in params:
+        return True
+    return any(param.kind == inspect.Parameter.VAR_KEYWORD for param in params.values())
+
+
+async def resolve_broadcast_recipients(
+    provider: BroadcastChannelProvider,
+    session: AsyncSession,
+    *,
+    user_ids: list[int],
+    exclude_blocked_telegram: bool,
+    platform: str | None = None,
+) -> list[BroadcastRecipient]:
+    """Resolve recipients, forwarding ``platform`` only to providers that accept it."""
+
+    resolver: Any = provider.resolve_recipients
+    if platform is not None and _accepts_keyword(resolver, "platform"):
+        resolved: list[BroadcastRecipient] = await resolver(
+            session,
+            user_ids=user_ids,
+            exclude_blocked_telegram=exclude_blocked_telegram,
+            platform=platform,
+        )
+        return resolved
+    return await provider.resolve_recipients(
+        session,
+        user_ids=user_ids,
+        exclude_blocked_telegram=exclude_blocked_telegram,
+    )

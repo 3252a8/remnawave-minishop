@@ -11,7 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from bot.services.user_notification_policy import push_notifications_allowed
+from bot.services.user_notification_policy import (
+    UserNotificationCategory,
+    push_notifications_allowed,
+)
 from db.dal import user_dal
 from db.web_push_models import WebPushDelivery, WebPushSubscription
 
@@ -152,13 +155,31 @@ class WebPushDeliveryWorker:
             return "user_inactive"
         if bool(getattr(user, "is_banned", False)):
             return "user_banned"
-        if not push_notifications_allowed(user):
+        category = self._delivery_category(delivery)
+        if not push_notifications_allowed(user, category):
             return "preference_disabled"
         if not bool(self.settings.USER_NOTIFICATION_PUSH_ENABLED) or not web_push_configured(
             self.settings
         ):
             return "provider_disabled"
         return ""
+
+    @staticmethod
+    def _delivery_category(delivery: WebPushDelivery) -> UserNotificationCategory:
+        if str(delivery.kind or "") == "broadcast":
+            return UserNotificationCategory.MARKETING
+        occurrence_id = str(delivery.occurrence_id or "")
+        if occurrence_id.startswith(
+            (
+                "support-",
+                "direct-admin-",
+                "account-security-",
+                "account-merged:",
+                "subscription-reissued:",
+            )
+        ):
+            return UserNotificationCategory.SUPPORT
+        return UserNotificationCategory.SUBSCRIPTIONS
 
     async def _send_authorized(
         self, session: AsyncSession, row: WebPushDelivery, subscription: WebPushSubscription

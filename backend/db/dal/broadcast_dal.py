@@ -11,7 +11,10 @@ from typing import Any
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.services.broadcast_channels import get_broadcast_channel_provider
+from bot.services.broadcast_channels import (
+    get_broadcast_channel_provider,
+    resolve_broadcast_recipients,
+)
 from db.broadcast_models import AdminBroadcast, AdminBroadcastDelivery
 
 ACTIVE_BROADCAST_STATUSES = ("scheduled", "queued", "running")
@@ -50,10 +53,12 @@ async def create_broadcast(
     is_visible: bool = True,
     image_id: str | None = None,
     targets: list[str] | None = None,
+    mobile_push_platform: str = "all",
 ) -> AdminBroadcast:
     recipient_ids: set[int] = set()
     total_deliveries = 0
     channel_stats: dict[str, dict[str, Any]] = {}
+    normalized_platform = str(mobile_push_platform or "all").strip().lower() or "all"
     for channel in channels:
         provider = get_broadcast_channel_provider(channel)
         if provider is None:
@@ -61,10 +66,12 @@ async def create_broadcast(
             # silently fall through to another transport.
             channel_stats[str(channel)] = _channel_stats_entry(reason="provider_absent")
             continue
-        recipients = await provider.resolve_recipients(
+        recipients = await resolve_broadcast_recipients(
+            provider,
             session,
             user_ids=user_ids,
             exclude_blocked_telegram=bool(exclude_blocked_telegram),
+            platform=normalized_platform,
         )
         channel_user_ids = {int(recipient.user_id) for recipient in recipients}
         recipient_ids.update(channel_user_ids)
@@ -83,6 +90,7 @@ async def create_broadcast(
         target=target,
         targets=targets,
         channels=list(channels),
+        mobile_push_platform=normalized_platform,
         exclude_blocked_telegram=bool(exclude_blocked_telegram),
         texts=dict(texts),
         email_subjects=dict(email_subjects),

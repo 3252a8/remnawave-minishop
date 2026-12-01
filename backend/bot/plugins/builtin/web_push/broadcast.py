@@ -172,6 +172,7 @@ class WebPushBroadcastChannelProvider(BroadcastChannelProvider):
                         User.language_code,
                         User.is_banned,
                         User.push_notifications_enabled,
+                        User.marketing_notifications_push_enabled,
                     )
                     .join(User, User.user_id == WebPushSubscription.user_id)
                     .where(
@@ -183,12 +184,20 @@ class WebPushBroadcastChannelProvider(BroadcastChannelProvider):
                         ),
                         User.is_banned.is_(False),
                         User.push_notifications_enabled.is_(True),
+                        User.marketing_notifications_push_enabled.is_(True),
                     )
                     .order_by(WebPushSubscription.user_id, WebPushSubscription.id)
                 )
             ).all()
-            for subscription_id, user_id, language_code, is_banned, push_enabled in rows:
-                if bool(is_banned) or not bool(push_enabled):
+            for (
+                subscription_id,
+                user_id,
+                language_code,
+                is_banned,
+                push_enabled,
+                marketing_push_enabled,
+            ) in rows:
+                if bool(is_banned) or not bool(push_enabled) or not bool(marketing_push_enabled):
                     continue
                 recipients.append(
                     BroadcastRecipient(

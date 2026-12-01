@@ -71,6 +71,62 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         max=86400,
     ),
     SettingField(
+        "APP_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Native App Push",
+        (
+            "Deliver native mobile and desktop push notifications through the built-in "
+            "app_push plugin (FCM HTTP v1 for Android and future APNs/inbox transports)."
+        ),
+        subsection="app_push",
+    ),
+    SettingField(
+        "FCM_PROJECT_ID",
+        "string",
+        "notifications",
+        "FCM project ID",
+        "Firebase project ID used for FCM HTTP v1 delivery.",
+        subsection="app_push",
+        allow_empty=True,
+    ),
+    SettingField(
+        "FCM_SERVICE_ACCOUNT_JSON",
+        "string",
+        "notifications",
+        "FCM service account JSON",
+        (
+            "Firebase service account JSON (inline string or server path) used to mint "
+            "FCM HTTP v1 OAuth2 tokens. Stored as a secret and never returned by the API."
+        ),
+        subsection="app_push",
+        secret=True,
+        allow_empty=True,
+    ),
+    SettingField(
+        "APP_PUSH_STORAGE_KEY",
+        "string",
+        "notifications",
+        "App Push storage key",
+        (
+            "Optional secret used to derive AES-GCM keys for encrypted push tokens. "
+            "Falls back to FCM credentials or session secret when empty."
+        ),
+        subsection="app_push",
+        secret=True,
+        allow_empty=True,
+    ),
+    SettingField(
+        "APP_PUSH_DELIVERY_TTL_SECONDS",
+        "int",
+        "notifications",
+        "App Push delivery TTL",
+        "Seconds FCM retains an undelivered message. Range 0–2419200.",
+        subsection="app_push",
+        min=0,
+        max=2419200,
+    ),
+    SettingField(
         "SUBSCRIPTION_NOTIFICATIONS_ENABLED",
         "bool",
         "notifications",

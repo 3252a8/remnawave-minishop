@@ -7,6 +7,7 @@ from pydantic import Field, PrivateAttr, SecretStr, ValidationError
 from pydantic_settings import SettingsConfigDict
 
 from config.settings_analytics import AnalyticsSettings
+from config.settings_app_push import AppPushSettings
 from config.settings_auth import AuthenticationSettings
 from config.settings_defaults import (
     DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_EN,
@@ -38,6 +39,7 @@ class Settings(
     SettingsComputedMixin,
     AnalyticsSettings,
     WebPushSettings,
+    AppPushSettings,
     SettingsValidationMixin,
     AuthenticationSettings,
     InvitationSettings,

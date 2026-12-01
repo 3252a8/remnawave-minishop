@@ -423,11 +423,52 @@ def test_plan_push_defaults_and_single_preference(isolated_channels):
     opted_out = _user(push_notifications_enabled=False)
     for category in (
         UserNotificationCategory.MARKETING,
-        UserNotificationCategory.SUPPORT,
         UserNotificationCategory.PAYMENTS,
     ):
         plan = user_notification_delivery_plan(settings, category, opted_out)
         assert plan.push is False, category
+    # Support, direct admin, and security notices bypass user opt-out on push,
+    # matching Telegram and email policy.
+    support_plan = user_notification_delivery_plan(
+        settings, UserNotificationCategory.SUPPORT, opted_out
+    )
+    assert support_plan.push is True
+
+    # Split preferences control system and marketing push independently.
+    system_only = _user(
+        push_notifications_enabled=True,
+        system_notifications_push_enabled=True,
+        marketing_notifications_push_enabled=False,
+    )
+    assert (
+        user_notification_delivery_plan(
+            settings, UserNotificationCategory.PAYMENTS, system_only
+        ).push
+        is True
+    )
+    assert (
+        user_notification_delivery_plan(
+            settings, UserNotificationCategory.MARKETING, system_only
+        ).push
+        is False
+    )
+    marketing_only = _user(
+        push_notifications_enabled=True,
+        system_notifications_push_enabled=False,
+        marketing_notifications_push_enabled=True,
+    )
+    assert (
+        user_notification_delivery_plan(
+            settings, UserNotificationCategory.PAYMENTS, marketing_only
+        ).push
+        is False
+    )
+    assert (
+        user_notification_delivery_plan(
+            settings, UserNotificationCategory.MARKETING, marketing_only
+        ).push
+        is True
+    )
 
 
 def test_plan_push_does_not_join_single_channel_fallback(isolated_channels):

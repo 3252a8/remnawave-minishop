@@ -88,17 +88,23 @@ def test_single_push_preference_round_trip() -> None:
     preferences = UserNotificationPreferences.from_user(user)
 
     assert preferences.push_enabled is False
-    # Telegram/email preferences are preserved alongside the push toggle.
+    assert preferences.system_push is False
+    assert preferences.marketing_push is False
+    # Telegram/email preferences are preserved alongside the push toggles.
     assert preferences.as_dict() == {
         "marketing_email": True,
         "marketing_telegram": True,
+        "marketing_push": False,
         "system_email": True,
         "system_telegram": True,
+        "system_push": False,
         "push": False,
     }
 
     apply_user_notification_preferences(user, UserNotificationPreferences())
     assert user.push_notifications_enabled is True
+    assert user.system_notifications_push_enabled is True
+    assert user.marketing_notifications_push_enabled is True
     assert UserNotificationPreferences.from_user(user).push_enabled is True
 
 

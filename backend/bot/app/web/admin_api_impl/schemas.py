@@ -453,6 +453,7 @@ class AdminBroadcastBody(HttpBodyModel):
         return _normalize_localized_text(value)
 
     channels: list[str] = Field(default_factory=lambda: ["telegram"])
+    mobile_push_platform: Literal["all", "android", "ios", "desktop"] = "all"
     exclude_blocked_telegram: bool | None = None
     email_subject: Any = ""
     buttons: list[AdminBroadcastButtonBody] = Field(default_factory=list)

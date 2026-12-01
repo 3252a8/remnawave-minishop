@@ -6,7 +6,9 @@ link is delivered by email when possible, falls back to a linked Telegram
 account, and always remains available in the Mini App.
 """
 
+import hashlib
 import logging
+from datetime import UTC, datetime
 from html import escape as html_escape
 from typing import Any
 
@@ -24,11 +26,20 @@ from bot.app.web.context import (
 )
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.middlewares.i18n import JsonI18n
+from bot.services.notification_channels import (
+    NotificationOccurrence,
+    fanout_push_occurrence,
+    occurrence_id_for,
+)
 from bot.services.outbound_messaging import OutboundMessagingService
 from bot.services.subscription_reissue_access import AccessRotationBusy, reissue_subscription_access
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.user_email_notifications import send_user_notification_email
-from bot.services.user_notification_policy import email_recipient, telegram_recipient
+from bot.services.user_notification_policy import (
+    UserNotificationCategory,
+    email_recipient,
+    telegram_recipient,
+)
 from bot.utils.config_link import prepare_config_links
 from bot.utils.mini_app_url import (
     subscription_mini_app_install_url,
@@ -149,6 +160,12 @@ async def subscription_reissue_route(request: web.Request) -> web.Response:
             include_me=True,
         )
         await session.commit()
+        await fanout_subscription_reissue_push(
+            settings=settings,
+            i18n=i18n,
+            db_user=db_user,
+            updated_panel_user=updated_panel_user,
+        )
 
     logger.info(
         "User %s reissued their subscription via WebApp (email_sent=%s, telegram_sent=%s).",
@@ -292,3 +309,60 @@ async def send_subscription_reissue_telegram(
         audit_user_id=int(db_user.user_id),
         audit_content="subscription reissue: new link and connection instructions",
     )
+
+
+async def fanout_subscription_reissue_push(
+    *,
+    settings: Settings,
+    i18n: JsonI18n | None,
+    db_user: Any,
+    updated_panel_user: dict[str, Any] | None = None,
+) -> None:
+    """Send a generic lock-screen-safe push alert when a subscription link rotates.
+
+    Never includes the new subscription URL, short UUID, or any credentials in
+    the push payload or occurrence identity.
+    """
+
+    language = (
+        str(getattr(db_user, "language_code", "") or "").strip()
+        or settings.DEFAULT_LANGUAGE
+        or "ru"
+    )
+    title = (
+        _reissue_email_text(i18n, language, "push_subscription_reissued_title")
+        or "Subscription link updated"
+    )
+    body = (
+        _reissue_email_text(i18n, language, "push_subscription_reissued_body")
+        or "Your subscription link was reissued. Open the app to reconnect."
+    )
+    raw_marker = str(
+        (updated_panel_user or {}).get("shortUuid")
+        or (updated_panel_user or {}).get("updatedAt")
+        or int(datetime.now(UTC).timestamp())
+    )
+    rotation_digest = hashlib.sha256(raw_marker.encode("utf-8")).hexdigest()[:16]
+    try:
+        await fanout_push_occurrence(
+            settings=settings,
+            user=db_user,
+            occurrence=NotificationOccurrence(
+                occurrence_id=occurrence_id_for(
+                    "subscription-reissued",
+                    int(db_user.user_id),
+                    rotation_digest,
+                ),
+                category=UserNotificationCategory.SUPPORT,
+                user_id=int(db_user.user_id),
+                push_title=title,
+                push_body=body,
+                push_url="/",
+                event_type="subscription_reissued",
+            ),
+        )
+    except Exception:
+        logger.exception(
+            "Failed to fan out subscription reissue push for user %s.",
+            getattr(db_user, "user_id", None),
+        )

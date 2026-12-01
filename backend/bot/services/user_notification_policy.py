@@ -112,14 +112,26 @@ def push_notifications_selected(settings: Any, category: UserNotificationCategor
     return bool(getattr(settings, PUSH_NOTIFICATIONS_ENABLED_SETTING, True))
 
 
-def push_notifications_allowed(user: Any) -> bool:
-    """Return the single user Web Push opt-in, independent of other channels.
+def push_notifications_allowed(
+    user: Any,
+    category: UserNotificationCategory | None = None,
+) -> bool:
+    """Return the user's push opt-in for ``category`` (or overall when omitted).
 
-    One preference covers service/support updates and news/promotions, and it
-    never depends on Telegram delivery state or Telegram ownership.
+    Support replies, direct admin messages, and security notices (mapped to
+    ``UserNotificationCategory.SUPPORT``) always bypass opt-out, matching
+    Telegram and email policy. Marketing checks ``marketing_push`` and all
+    other service categories check ``system_push``.
     """
 
-    return bool(getattr(user, "push_notifications_enabled", True))
+    if category == UserNotificationCategory.SUPPORT:
+        return True
+    preferences = UserNotificationPreferences.from_user(user)
+    if category is None:
+        return preferences.push_enabled
+    if category == UserNotificationCategory.MARKETING:
+        return preferences.marketing_push
+    return preferences.system_push
 
 
 def user_notification_channel_allowed(
@@ -129,9 +141,9 @@ def user_notification_channel_allowed(
 ) -> bool:
     """Return the user's opt-in independently from channel availability."""
 
-    preferences = UserNotificationPreferences.from_user(user)
     if channel == "push":
-        return push_notifications_allowed(user)
+        return push_notifications_allowed(user, category)
+    preferences = UserNotificationPreferences.from_user(user)
     if channel != "telegram" and channel != "email":
         # Unknown channels never fall through to another channel (in
         # particular, never to email): they are simply not allowed.
@@ -259,7 +271,7 @@ def _push_plan_enabled(
 ) -> bool:
     if not push_notifications_selected(settings, category):
         return False
-    if not push_notifications_allowed(user):
+    if not push_notifications_allowed(user, category):
         return False
     if push_available is None:
         # Local import: notification_channels owns the provider registry and

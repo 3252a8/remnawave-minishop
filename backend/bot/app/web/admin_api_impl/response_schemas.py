@@ -185,6 +185,7 @@ class AdminBroadcastOut(HttpResponseModel):
     target: str
     targets: list[str] = Field(default_factory=list)
     channels: list[str]
+    mobile_push_platform: str = "all"
     exclude_blocked_telegram: bool = False
     texts: dict[str, str]
     email_subjects: dict[str, str]

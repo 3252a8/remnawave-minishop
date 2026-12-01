@@ -1,4 +1,5 @@
 import logging
+from datetime import UTC, datetime
 from html import escape as html_escape
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -7,6 +8,13 @@ from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import get_i18n, get_session_factory, get_settings
 from bot.app.web.request_parsing import parse_body_or_400
+from bot.services.notification_channels import (
+    NotificationOccurrence,
+    fanout_push_occurrence,
+    occurrence_id_for,
+    plaintext_for_push,
+)
+from bot.services.user_notification_policy import UserNotificationCategory
 from bot.utils import MessageContent, send_message_via_queue
 from bot.utils.message_queue import get_queue_manager
 from config.settings import Settings
@@ -50,7 +58,7 @@ async def admin_user_message_route(request: web.Request) -> web.Response:
             logger.warning("Admin direct message failed: %s", exc)
             return _error(502, "send_failed", str(exc))
 
-        await message_log_dal.create_message_log(
+        created_log = await message_log_dal.create_message_log(
             session,
             {
                 "user_id": actor_id,
@@ -60,6 +68,37 @@ async def admin_user_message_route(request: web.Request) -> web.Response:
                 "target_user_id": target_id,
             },
         )
+        try:
+            settings = get_settings(request)
+            i18n_instance = get_i18n(request)
+            lang = (
+                getattr(target_user, "language_code", None)
+                or getattr(settings, "DEFAULT_LANGUAGE", "ru")
+                or "ru"
+            )
+            title = (
+                i18n_instance.gettext(lang, "push_direct_admin_message_title")
+                if i18n_instance is not None
+                else "Message from administrator"
+            )
+            if not title or title == "push_direct_admin_message_title":
+                title = "Message from administrator"
+            log_id = getattr(created_log, "log_id", None) or int(datetime.now(UTC).timestamp())
+            await fanout_push_occurrence(
+                settings=settings,
+                user=target_user,
+                occurrence=NotificationOccurrence(
+                    occurrence_id=occurrence_id_for("direct-admin-message", target_id, log_id),
+                    category=UserNotificationCategory.SUPPORT,
+                    user_id=int(target_user.user_id),
+                    push_title=title,
+                    push_body=plaintext_for_push(text),
+                    push_url="/support",
+                    event_type="direct_admin_message",
+                ),
+            )
+        except Exception:
+            logger.exception("Failed to fan out direct admin message push to user %s.", target_id)
 
     return _ok({})
 

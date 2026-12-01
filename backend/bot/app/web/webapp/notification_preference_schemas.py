@@ -9,8 +9,10 @@ from bot.services.user_notification_preferences import UserNotificationPreferenc
 class NotificationPreferencesPatchBody(HttpBodyModel):
     marketing_email: bool | None = None
     marketing_telegram: bool | None = None
+    marketing_push: bool | None = None
     system_email: bool | None = None
     system_telegram: bool | None = None
+    system_push: bool | None = None
     push: bool | None = None
     push_notifications_enabled: bool | None = None
 
@@ -22,11 +24,22 @@ class NotificationPreferencesPatchBody(HttpBodyModel):
             marketing_telegram=True,
             system_email=True,
             system_telegram=True,
-            push_enabled=True,
+            system_push=True,
+            marketing_push=True,
         )
         requested_push = self.push
         if self.push_notifications_enabled is not None:
             requested_push = self.push_notifications_enabled
+        system_push = (
+            self.system_push
+            if self.system_push is not None
+            else (requested_push if requested_push is not None else base.system_push)
+        )
+        marketing_push = (
+            self.marketing_push
+            if self.marketing_push is not None
+            else (requested_push if requested_push is not None else base.marketing_push)
+        )
         return UserNotificationPreferences(
             marketing_email=self.marketing_email
             if self.marketing_email is not None
@@ -38,7 +51,8 @@ class NotificationPreferencesPatchBody(HttpBodyModel):
             system_telegram=self.system_telegram
             if self.system_telegram is not None
             else base.system_telegram,
-            push_enabled=(requested_push if requested_push is not None else base.push_enabled),
+            system_push=system_push,
+            marketing_push=marketing_push,
         )
 
 
@@ -51,8 +65,10 @@ class EmailNotificationPreferencesPatchBody(HttpBodyModel):
 class NotificationPreferencesOut(HttpResponseModel):
     marketing_email: bool
     marketing_telegram: bool
+    marketing_push: bool = True
     system_email: bool
     system_telegram: bool
+    system_push: bool = True
     push: bool = True
     push_notifications_enabled: bool = True
 
@@ -62,8 +78,10 @@ class NotificationPreferencesOut(HttpResponseModel):
         return cls(
             marketing_email=preferences.marketing_email,
             marketing_telegram=preferences.marketing_telegram,
+            marketing_push=preferences.marketing_push,
             system_email=preferences.system_email,
             system_telegram=preferences.system_telegram,
+            system_push=preferences.system_push,
             push=preferences.push_enabled,
             push_notifications_enabled=preferences.push_enabled,
         )

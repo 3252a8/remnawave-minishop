@@ -4662,6 +4662,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/push/devices/register": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** App Push Register */
+    post: operations["post_app_push_register_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/push/devices/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** App Push Status */
+    get: operations["get_app_push_status_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/push/devices/unregister": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** App Push Unregister */
+    post: operations["post_app_push_unregister_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/referral/welcome-bonus/claim": {
     parameters: {
       query?: never;
@@ -6110,6 +6161,12 @@ export interface components {
        */
       exclude_blocked_telegram: boolean | null;
       /**
+       * Mobile Push Platform
+       * @default all
+       * @enum {string}
+       */
+      mobile_push_platform: "all" | "android" | "ios" | "desktop";
+      /**
        * Scheduled At
        * @default null
        */
@@ -6409,6 +6466,11 @@ export interface components {
        * @default null
        */
       last_error: string | null;
+      /**
+       * Mobile Push Platform
+       * @default all
+       */
+      mobile_push_platform: string;
       /**
        * Recipient Count
        * @default 0
@@ -9324,6 +9386,100 @@ export interface components {
       /** Trials */
       trials: number;
     };
+    /** AppPushDeviceOut */
+    AppPushDeviceOut: {
+      /** App Flavor */
+      app_flavor: string;
+      /** App Version */
+      app_version: string;
+      /**
+       * Created At
+       * @default null
+       */
+      created_at: string | null;
+      /** Current */
+      current: boolean;
+      /** Device Label */
+      device_label: string;
+      /**
+       * Hwid Token
+       * @default null
+       */
+      hwid_token: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Last Seen At
+       * @default null
+       */
+      last_seen_at: string | null;
+      /** Locale */
+      locale: string;
+      /** Platform */
+      platform: string;
+      /** Transport */
+      transport: string;
+    };
+    /** AppPushPreferenceOut */
+    AppPushPreferenceOut: {
+      /** Marketing Push */
+      marketing_push: boolean;
+      /** System Push */
+      system_push: boolean;
+    };
+    /** AppPushRegisterBody */
+    AppPushRegisterBody: {
+      /**
+       * App Flavor
+       * @default
+       */
+      app_flavor: string;
+      /**
+       * App Version
+       * @default
+       */
+      app_version: string;
+      /**
+       * Device Label
+       * @default
+       */
+      device_label: string;
+      /**
+       * Hwid Token
+       * @default null
+       */
+      hwid_token: string | null;
+      /**
+       * Locale
+       * @default
+       */
+      locale: string;
+      /**
+       * Platform
+       * @default android
+       */
+      platform: string;
+      /** Token */
+      token: string;
+      /**
+       * Transport
+       * @default fcm
+       */
+      transport: string;
+    };
+    /** AppPushUnregisterBody */
+    AppPushUnregisterBody: {
+      /**
+       * Device Id
+       * @default null
+       */
+      device_id: string | null;
+      /**
+       * Token
+       * @default null
+       */
+      token: string | null;
+    };
     /** Author */
     Author: {
       /** Name */
@@ -10478,6 +10634,11 @@ export interface components {
     NotificationPreferencesOut: {
       /** Marketing Email */
       marketing_email: boolean;
+      /**
+       * Marketing Push
+       * @default true
+       */
+      marketing_push: boolean;
       /** Marketing Telegram */
       marketing_telegram: boolean;
       /**
@@ -10492,6 +10653,11 @@ export interface components {
       push_notifications_enabled: boolean;
       /** System Email */
       system_email: boolean;
+      /**
+       * System Push
+       * @default true
+       */
+      system_push: boolean;
       /** System Telegram */
       system_telegram: boolean;
     };
@@ -10502,6 +10668,11 @@ export interface components {
        * @default null
        */
       marketing_email: boolean | null;
+      /**
+       * Marketing Push
+       * @default null
+       */
+      marketing_push: boolean | null;
       /**
        * Marketing Telegram
        * @default null
@@ -10522,6 +10693,11 @@ export interface components {
        * @default null
        */
       system_email: boolean | null;
+      /**
+       * System Push
+       * @default null
+       */
+      system_push: boolean | null;
       /**
        * System Telegram
        * @default null
@@ -23903,6 +24079,101 @@ export interface operations {
             regular_traffic_gb?: number;
             status: string;
             traffic_multiplier?: number | null;
+          };
+        };
+      };
+    };
+  };
+  post_app_push_register_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppPushRegisterBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            configured: boolean;
+            current_device_id: string;
+            device_id: string;
+            devices: components["schemas"]["AppPushDeviceOut"][];
+            /** @constant */
+            ok: true;
+            outcome: string;
+            preference: components["schemas"]["AppPushPreferenceOut"];
+            transports: string[];
+          };
+        };
+      };
+    };
+  };
+  get_app_push_status_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            configured: boolean;
+            current_device_id: string;
+            devices: components["schemas"]["AppPushDeviceOut"][];
+            /** @constant */
+            ok: true;
+            preference: components["schemas"]["AppPushPreferenceOut"];
+            transports: string[];
+          };
+        };
+      };
+    };
+  };
+  post_app_push_unregister_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppPushUnregisterBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            configured: boolean;
+            current_device_id: string;
+            devices: components["schemas"]["AppPushDeviceOut"][];
+            /** @constant */
+            ok: true;
+            preference: components["schemas"]["AppPushPreferenceOut"];
+            revoked: boolean;
+            transports: string[];
           };
         };
       };

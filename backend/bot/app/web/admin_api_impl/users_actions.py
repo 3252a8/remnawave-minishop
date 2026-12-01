@@ -12,7 +12,10 @@ from bot.app.web.context import (
     get_settings,
 )
 from bot.app.web.request_parsing import parse_body_or_400
-from bot.app.web.webapp.subscription_reissue import send_subscription_reissue_email
+from bot.app.web.webapp.subscription_reissue import (
+    fanout_subscription_reissue_push,
+    send_subscription_reissue_email,
+)
 from bot.services.account_roles import can_ban_account
 from bot.services.subscription_reissue_access import AccessRotationBusy, reissue_subscription_access
 from config.settings import Settings
@@ -256,6 +259,12 @@ async def admin_user_subscription_reissue_route(request: web.Request) -> web.Res
             },
         )
         await session.commit()
+        await fanout_subscription_reissue_push(
+            settings=settings,
+            i18n=get_i18n(request),
+            db_user=user,
+            updated_panel_user=updated_panel_user,
+        )
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
     return _ok({"email_sent": bool(email_sent)})

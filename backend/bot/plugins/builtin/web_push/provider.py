@@ -14,6 +14,7 @@ from bot.services.notification_channels import (
     NotificationOccurrence,
 )
 from bot.services.user_notification_policy import (
+    UserNotificationCategory,
     push_notifications_allowed,
     push_notifications_selected,
 )
@@ -42,6 +43,7 @@ class WebPushChannelProvider:
     """
 
     name = PUSH_CHANNEL_NAME
+    provider_namespace = "web"
 
     def __init__(self, settings: Any, session_factory: sessionmaker) -> None:
         self.settings = settings
@@ -56,12 +58,18 @@ class WebPushChannelProvider:
         del settings, user
         return ()
 
-    async def resolve_destinations(self, settings: Any, user: Any) -> tuple[str, ...]:
+    async def resolve_destinations(
+        self,
+        settings: Any,
+        user: Any,
+        *,
+        category: UserNotificationCategory | None = None,
+    ) -> tuple[str, ...]:
         del settings
         user_id = int(getattr(user, "user_id", 0) or 0)
         if user_id <= 0:
             return ()
-        if not push_notifications_allowed(user):
+        if not push_notifications_allowed(user, category):
             return ()
         try:
             rows = await self.store.list_active_subscriptions(user_id)
@@ -86,7 +94,7 @@ class WebPushChannelProvider:
             return _outcome(channel, destination, ChannelOutcomeStatus.SKIPPED, "ineligible")
         if not push_notifications_selected(settings, occurrence.category):
             return _outcome(channel, destination, ChannelOutcomeStatus.SKIPPED, "provider_disabled")
-        if not push_notifications_allowed(user):
+        if not push_notifications_allowed(user, occurrence.category):
             return _outcome(
                 channel,
                 destination,

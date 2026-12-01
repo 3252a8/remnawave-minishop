@@ -39,23 +39,45 @@ async def react_to_external_identity_link(reactions: Any, payload: dict[str, Any
     provider = str(payload.get("provider") or "")
     if user_id is None or provider not in {"discord", "google", "yandex"}:
         return
-    service = reactions._notification_service()
-    if service is None:
-        return
     user = await reactions._load_user(user_id)
-    try:
-        await service.notify_account_external_identity_linked(
-            user_id=int(user_id),
-            provider=provider,
-            link_source=str(payload.get("link_source") or "settings"),
-            email=payload.get("email") or getattr(user, "email", None),
-            telegram_id=payload.get("telegram_id") or getattr(user, "telegram_id", None),
-            username=payload.get("username") or getattr(user, "username", None),
-            first_name=payload.get("first_name") or getattr(user, "first_name", None),
+    service = reactions._notification_service()
+    if service is not None:
+        try:
+            await service.notify_account_external_identity_linked(
+                user_id=int(user_id),
+                provider=provider,
+                link_source=str(payload.get("link_source") or "settings"),
+                email=payload.get("email") or getattr(user, "email", None),
+                telegram_id=payload.get("telegram_id") or getattr(user, "telegram_id", None),
+                username=payload.get("username") or getattr(user, "username", None),
+                first_name=payload.get("first_name") or getattr(user, "first_name", None),
+            )
+        except Exception:
+            logger.exception(
+                "Failed to react to external identity link provider=%s user_id=%s.",
+                provider,
+                user_id,
+            )
+    fanout = getattr(reactions, "_fanout_security_push", None)
+    if callable(fanout):
+        from bot.services.notification_channels import occurrence_id_for
+
+        provider_label = {"google": "Google", "yandex": "Yandex", "discord": "Discord"}.get(
+            provider, provider.title()
         )
-    except Exception:
-        logger.exception(
-            "Failed to react to external identity link provider=%s user_id=%s.",
-            provider,
-            user_id,
+        await fanout(
+            user=user,
+            occurrence_id=occurrence_id_for(
+                "account-security-external-linked", int(user_id), provider
+            ),
+            event_type="account_security_external_linked",
+            title_key="push_account_external_linked_title",
+            title_fallback="{provider} linked to your account",
+            body_key="push_account_external_linked_body",
+            body_fallback=(
+                "{provider} sign-in was linked to your account. "
+                "If this wasn't you, contact support."
+            ),
+            push_url="/security",
+            provider=provider_label,
         )

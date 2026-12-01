@@ -33,6 +33,7 @@ class AdminBroadcast(Base):
     target = Column(String(128), nullable=False, default="all")
     targets = Column(JSON, nullable=True)
     channels = Column(JSON, nullable=False, default=list)
+    mobile_push_platform = Column(String(16), nullable=False, default="all", server_default="all")
     exclude_blocked_telegram = Column(Boolean, nullable=False, default=False)
     texts = Column(JSON, nullable=False, default=dict)
     email_subjects = Column(JSON, nullable=False, default=dict)

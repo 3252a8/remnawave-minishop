@@ -77,6 +77,7 @@ enables both. Existing Telegram/email category preferences are preserved.
 from __future__ import annotations
 
 import html
+import inspect
 import logging
 import re
 import time
@@ -144,6 +145,7 @@ class NotificationOccurrence:
     push_title: str = ""
     push_body: str = ""
     push_url: str | None = None
+    event_type: str = ""
     sensitive: bool = False
     admin_only: bool = False
     dedupe_ttl_seconds: int = 24 * 60 * 60
@@ -187,6 +189,141 @@ class NotificationChannelProvider(Protocol):
         ...
 
 
+class CompositeNotificationChannelProvider:
+    """Fan out one logical channel across multiple namespaced providers.
+
+    Each child provider is keyed by a short namespace (for example ``"web"``
+    for browser Web Push and ``"app"`` for native mobile/desktop App Push).
+    Destinations are namespaced as ``"<namespace>:<destination>"`` so Redis
+    delivery deduplication never suppresses one transport when another
+    delivered the same occurrence.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        providers: dict[str, NotificationChannelProvider] | None = None,
+    ) -> None:
+        self.name = str(name).strip().lower()
+        self._providers: dict[str, NotificationChannelProvider] = dict(providers or {})
+
+    def with_provider(
+        self,
+        namespace: str,
+        provider: NotificationChannelProvider,
+    ) -> CompositeNotificationChannelProvider:
+        updated = dict(self._providers)
+        updated[namespace] = provider
+        return CompositeNotificationChannelProvider(self.name, updated)
+
+    def without_provider(
+        self,
+        namespace: str,
+    ) -> tuple[CompositeNotificationChannelProvider, bool]:
+        if namespace not in self._providers:
+            return self, False
+        updated = dict(self._providers)
+        updated.pop(namespace, None)
+        return CompositeNotificationChannelProvider(self.name, updated), True
+
+    def providers(self) -> dict[str, NotificationChannelProvider]:
+        return dict(self._providers)
+
+    def is_empty(self) -> bool:
+        return not self._providers
+
+    def is_configured(self, settings: Any) -> bool:
+        for namespace, provider in self._providers.items():
+            try:
+                if provider.is_configured(settings):
+                    return True
+            except Exception:
+                logger.exception(
+                    "Notification channel provider %s/%s configuration check failed.",
+                    self.name,
+                    namespace,
+                )
+        return False
+
+    def destinations_for_user(self, settings: Any, user: Any) -> tuple[str, ...]:
+        destinations: list[str] = []
+        for namespace, provider in self._providers.items():
+            try:
+                if not provider.is_configured(settings):
+                    continue
+                raw = provider.destinations_for_user(settings, user) or ()
+            except Exception:
+                logger.exception(
+                    "Notification channel provider %s/%s destination lookup failed.",
+                    self.name,
+                    namespace,
+                )
+                continue
+            for destination in raw:
+                cleaned = str(destination or "").strip()
+                if cleaned:
+                    destinations.append(f"{namespace}:{cleaned}")
+        return tuple(destinations)
+
+    async def resolve_destinations(
+        self,
+        settings: Any,
+        user: Any,
+        *,
+        category: UserNotificationCategory | None = None,
+    ) -> tuple[str, ...]:
+        destinations: list[str] = []
+        for namespace, provider in self._providers.items():
+            try:
+                if not provider.is_configured(settings):
+                    continue
+                raw = await resolve_channel_destinations(
+                    provider,
+                    settings,
+                    user,
+                    category=category,
+                )
+            except Exception:
+                logger.exception(
+                    "Notification channel provider %s/%s async destination lookup failed.",
+                    self.name,
+                    namespace,
+                )
+                continue
+            for destination in raw:
+                cleaned = str(destination or "").strip()
+                if cleaned:
+                    destinations.append(f"{namespace}:{cleaned}")
+        return tuple(destinations)
+
+    async def deliver(
+        self,
+        *,
+        settings: Any,
+        user: Any,
+        occurrence: NotificationOccurrence,
+        destination: str,
+    ) -> NotificationChannelOutcome:
+        if ":" not in destination:
+            return _skipped(self.name, destination, "provider_absent")
+        namespace, raw_destination = destination.split(":", 1)
+        provider = self._providers.get(namespace)
+        if provider is None:
+            return _skipped(self.name, destination, "provider_absent")
+        outcome = await provider.deliver(
+            settings=settings,
+            user=user,
+            occurrence=occurrence,
+            destination=raw_destination,
+        )
+        return NotificationChannelOutcome(
+            channel=outcome.channel,
+            destination=destination,
+            status=outcome.status,
+            reason=outcome.reason,
+        )
+
+
 _CHANNEL_PROVIDERS: dict[str, NotificationChannelProvider] = {}
 
 
@@ -205,21 +342,66 @@ def parse_notification_channel(value: Any) -> NotificationChannel | None:
         return None
 
 
-def register_notification_channel_provider(provider: NotificationChannelProvider) -> None:
-    """Register (or replace) the provider for ``provider.name``."""
+def _provider_namespace(provider: Any, provider_key: str | None = None) -> str:
+    raw = provider_key if provider_key is not None else getattr(provider, "provider_namespace", "")
+    return str(raw or "").strip().lower()
+
+
+def register_notification_channel_provider(
+    provider: NotificationChannelProvider,
+    *,
+    provider_key: str | None = None,
+) -> None:
+    """Register (or replace) a provider for ``provider.name``.
+
+    Providers declaring ``provider_namespace`` (or passed with
+    ``provider_key``) are composed under a
+    :class:`CompositeNotificationChannelProvider` with namespaced destinations
+    so multiple transports (for example Web Push and native App Push) can fan
+    out concurrently under ``NotificationChannel.PUSH``.
+    """
 
     channel = parse_notification_channel(provider.name)
     if channel is None:
         raise ValueError(f"Cannot register provider for unknown channel {provider.name!r}")
-    _CHANNEL_PROVIDERS[channel.value] = provider
+    namespace = _provider_namespace(provider, provider_key)
+    if not namespace:
+        _CHANNEL_PROVIDERS[channel.value] = provider
+        return
+    existing = _CHANNEL_PROVIDERS.get(channel.value)
+    if isinstance(existing, CompositeNotificationChannelProvider):
+        _CHANNEL_PROVIDERS[channel.value] = existing.with_provider(namespace, provider)
+        return
+    composite = CompositeNotificationChannelProvider(channel.value)
+    if existing is not None:
+        existing_ns = _provider_namespace(existing) or "default"
+        composite = composite.with_provider(existing_ns, existing)
+    _CHANNEL_PROVIDERS[channel.value] = composite.with_provider(namespace, provider)
 
 
-def unregister_notification_channel_provider(name: Any) -> bool:
-    """Remove a registered provider; returns whether one was registered."""
+def unregister_notification_channel_provider(
+    name: Any,
+    *,
+    provider_key: str | None = None,
+) -> bool:
+    """Remove a registered provider (or one namespaced member)."""
 
     channel = parse_notification_channel(name)
     if channel is None:
         return False
+    if provider_key is not None:
+        namespace = str(provider_key or "").strip().lower()
+        existing = _CHANNEL_PROVIDERS.get(channel.value)
+        if not isinstance(existing, CompositeNotificationChannelProvider):
+            return False
+        updated, removed = existing.without_provider(namespace)
+        if not removed:
+            return False
+        if updated.is_empty():
+            _CHANNEL_PROVIDERS.pop(channel.value, None)
+        else:
+            _CHANNEL_PROVIDERS[channel.value] = updated
+        return True
     return _CHANNEL_PROVIDERS.pop(channel.value, None) is not None
 
 
@@ -232,26 +414,53 @@ def get_notification_channel_provider(name: Any) -> NotificationChannelProvider 
     return _CHANNEL_PROVIDERS.get(channel.value)
 
 
+def get_notification_channel_providers(name: Any) -> tuple[NotificationChannelProvider, ...]:
+    """Return all registered providers for a channel."""
+
+    provider = get_notification_channel_provider(name)
+    if provider is None:
+        return ()
+    if isinstance(provider, CompositeNotificationChannelProvider):
+        return tuple(provider.providers().values())
+    return (provider,)
+
+
 def registered_notification_channel_names() -> tuple[str, ...]:
     return tuple(sorted(_CHANNEL_PROVIDERS))
+
+
+def _accepts_keyword(fn: Any, keyword: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    if keyword in params:
+        return True
+    return any(param.kind == inspect.Parameter.VAR_KEYWORD for param in params.values())
 
 
 async def resolve_channel_destinations(
     provider: NotificationChannelProvider,
     settings: Any,
     user: Any,
+    *,
+    category: UserNotificationCategory | None = None,
 ) -> tuple[str, ...]:
     """Resolve a provider's destinations asynchronously when it supports it.
 
     The base protocol keeps ``destinations_for_user`` synchronous for
     compatibility. Providers whose destinations live in the database (Web Push
-    subscriptions) implement an additive ``resolve_destinations`` coroutine;
-    callers must use this helper so every fan-out path resolves the same set.
+    subscriptions, native App Push devices) implement an additive
+    ``resolve_destinations`` coroutine; callers must use this helper so every
+    fan-out path resolves the same set.
     """
 
     resolver = getattr(provider, "resolve_destinations", None)
     if callable(resolver):
-        resolved = await resolver(settings, user)
+        if category is not None and _accepts_keyword(resolver, "category"):
+            resolved = await resolver(settings, user, category=category)
+        else:
+            resolved = await resolver(settings, user)
         return tuple(resolved or ())
     return tuple(provider.destinations_for_user(settings, user) or ())
 
@@ -666,7 +875,7 @@ async def fanout_push_occurrence(
         return [_skipped(channel, "", "admin_only")]
     if not push_notifications_selected(settings, occurrence.category):
         return [_skipped(channel, "", "channel_disabled")]
-    if not push_notifications_allowed(user):
+    if not push_notifications_allowed(user, occurrence.category):
         return [_skipped(channel, "", "user_opted_out")]
 
     active_provider = provider
@@ -683,7 +892,12 @@ async def fanout_push_occurrence(
         return [_skipped(channel, "", "provider_not_configured")]
 
     try:
-        destinations = await resolve_channel_destinations(active_provider, settings, user)
+        destinations = await resolve_channel_destinations(
+            active_provider,
+            settings,
+            user,
+            category=occurrence.category,
+        )
     except Exception:
         logger.exception("Push provider destination lookup failed.")
         return [_skipped(channel, "", "destinations_error")]
