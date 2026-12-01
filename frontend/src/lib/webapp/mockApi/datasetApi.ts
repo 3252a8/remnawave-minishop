@@ -7,6 +7,7 @@ import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
+import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
 import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
@@ -21,13 +22,11 @@ import {
 import { demoProviderCurrencySupport } from "./providers";
 import { demoSettingsSections, persistDemoSettings } from "./settings";
 import {
-  demoAds,
   demoPromos,
   demoSettingsChanges,
   demoSupportMessages,
   demoSupportTickets,
   demoTariffs,
-  setDemoAds,
   setDemoPromos,
   setDemoTariffs,
 } from "./state";
@@ -605,37 +604,8 @@ export function demoApiResponse(
     return { ok: true, promo: clone(promo) };
   }
 
-  if (cleanPath === "/admin/ads") {
-    if (method === "POST") {
-      const body = jsonBody(options);
-      demoAds().unshift({
-        id: 900 + demoAds().length + 1,
-        source: body.source || "demo",
-        start_param: body.start_param || "demo_campaign",
-        cost: Number(body.cost || 0),
-        is_active: true,
-        created_at: new Date().toISOString(),
-        stats: { users: 0, trial_activations: 0, payments: 0, revenue: 0 },
-      });
-      return { ok: true, campaign: clone(demoAds()[0]) };
-    }
-    return { ok: true, campaigns: clone(demoAds()), totals: clone(DATASET.adsTotals || {}) };
-  }
-  if (cleanPath.startsWith("/admin/ads/")) {
-    const parts = cleanPath.split("/");
-    const id = Number(parts[3]);
-    const campaign = demoAds().find((item) => item.id === id);
-    if (!campaign) return { ok: false, error: "not_found" };
-    if (parts[4] === "toggle") {
-      campaign.is_active = !campaign.is_active;
-      return { ok: true, campaign: clone(campaign) };
-    }
-    if (method === "DELETE") {
-      setDemoAds(demoAds().filter((item) => item.id !== id));
-      return { ok: true };
-    }
-    return { ok: true, campaign: clone(campaign) };
-  }
+  const advertising = advertisingCampaignsDemoResponse(cleanPath, method, options, clone);
+  if (advertising !== undefined) return advertising;
 
   if (cleanPath === "/admin/backups") {
     const backups = clone(DATASET.backups);

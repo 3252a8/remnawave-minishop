@@ -1,10 +1,52 @@
 import type { components } from "../../api/openapi.generated";
 import { demoAvatarUrl } from "../demoAvatars";
-import { demoAds, demoPromos } from "./state";
+import { jsonBody } from "../demoMockRuntime.js";
+import { DATASET, type CloneFn } from "./dataset";
+import { demoAds, demoPromos, setDemoAds } from "./state";
 import { demoAdminUserById } from "./users";
 
 type Detail = components["schemas"]["AdDetailOut"];
 type Touch = components["schemas"]["AdTouchOut"];
+
+export function advertisingCampaignsDemoResponse(
+  cleanPath: string,
+  method: string,
+  options: RequestInit,
+  clone: CloneFn
+): unknown {
+  if (cleanPath === "/admin/ads") {
+    if (method === "POST") {
+      const body = jsonBody(options);
+      demoAds().unshift({
+        id: 900 + demoAds().length + 1,
+        source: body.source || "demo",
+        start_param: body.start_param || "demo_campaign",
+        cost: Number(body.cost || 0),
+        is_active: true,
+        created_at: new Date().toISOString(),
+        stats: { users: 0, trial_activations: 0, payments: 0, revenue: 0 },
+      });
+      return { ok: true, campaign: clone(demoAds()[0]) };
+    }
+    return { ok: true, campaigns: clone(demoAds()), totals: clone(DATASET.adsTotals || {}) };
+  }
+  if (cleanPath.startsWith("/admin/ads/")) {
+    const parts = cleanPath.split("/");
+    const id = Number(parts[3]);
+    const campaign = demoAds().find((item) => item.id === id);
+    if (!campaign) return { ok: false, error: "not_found" };
+    if (parts[4] === "toggle") {
+      campaign.is_active = !campaign.is_active;
+      return { ok: true, campaign: clone(campaign) };
+    }
+    if (method === "DELETE") {
+      setDemoAds(demoAds().filter((item) => item.id !== id));
+      return { ok: true };
+    }
+    return { ok: true, campaign: clone(campaign) };
+  }
+  return undefined;
+}
 
 /** The users-list cell fields the server attaches to a touch. */
 function touchUser(id: number | null): Touch["user"] {
