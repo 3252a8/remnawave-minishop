@@ -297,6 +297,9 @@ RUN set -eu; \
     if apk info --installed 'libxml2<2.13.9-r5' >/dev/null; then \
         echo 'The frontend requires the Alpine libxml2 security fix in 2.13.9-r5 or later.' >&2; exit 1; \
     fi; \
+    if ! apk info --installed 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' >/dev/null; then \
+        echo 'The frontend requires the Alpine OpenSSL security fix in 3.5.9-r2 or later.' >&2; exit 1; \
+    fi; \
     rm /tmp/retry_apk.sh; \
     sed -i '1i load_module modules/ngx_http_brotli_static_module.so;' /etc/nginx/nginx.conf
 COPY deploy/docker/frontend/nginx.conf /etc/nginx/minishop/default.conf.template
