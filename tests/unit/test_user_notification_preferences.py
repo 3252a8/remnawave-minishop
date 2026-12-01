@@ -99,6 +99,7 @@ def test_single_push_preference_round_trip() -> None:
         "system_telegram": True,
         "system_push": False,
         "push": False,
+        "push_notifications_enabled": False,
     }
 
     apply_user_notification_preferences(user, UserNotificationPreferences())

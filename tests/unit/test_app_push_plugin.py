@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import tempfile
 import unittest
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
@@ -134,6 +136,7 @@ def _make_settings(**overrides: Any) -> Any:
         "REDIS_URL": None,
         "REDIS_KEY_PREFIX": "test",
         "LOG_PARTNER_THREAD_ID": None,
+        "trusted_proxies": [],
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -202,7 +205,13 @@ class _FakeHttpSession:
 
 class AppPushPluginTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        self.engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        db_path = Path(self._tmpdir.name) / "app_push.db"
+        self.engine = create_async_engine(
+            f"sqlite+aiosqlite:///{db_path}",
+            connect_args={"timeout": 30},
+        )
         self.addAsyncCleanup(self.engine.dispose)
         async with self.engine.begin() as connection:
             await connection.run_sync(
@@ -375,7 +384,15 @@ class AppPushPluginTests(unittest.IsolatedAsyncioTestCase):
     async def test_account_reassignment_skips_previous_user_deliveries_and_flushes_callback(
         self,
     ) -> None:
-        dev, _, _ = await self.store.upsert_device(user_id=1, token=FCM_TOKEN_1)
+        dev, _, _ = await self.store.upsert_device(
+            user_id=1,
+            token=FCM_TOKEN_1,
+            hwid_token="user1-private-hwid",
+            device_label="User 1 Private Phone",
+            app_version="1.0.6",
+            app_flavor="play",
+            locale="ru",
+        )
         await self.store.enqueue_notification(
             user_id=1,
             device_id=dev.id,
@@ -426,7 +443,7 @@ class AppPushPluginTests(unittest.IsolatedAsyncioTestCase):
             route="/",
         )
 
-        # User 2 signs in on the same device and registers the same FCM token.
+        # User 2 signs in on the same device and registers the same FCM token with minimal fields.
         reassigned, outcome, skipped_broadcasts = await self.store.upsert_device(
             user_id=2,
             token=FCM_TOKEN_1,
@@ -436,6 +453,12 @@ class AppPushPluginTests(unittest.IsolatedAsyncioTestCase):
         assert reassigned.user_id == 2
         assert outcome == REGISTER_REASSIGNED
         assert skipped_broadcasts == (core_delivery_id,)
+        # Previous account metadata must never carry over across account reassignment.
+        assert reassigned.hwid_token is None
+        assert reassigned.device_label == "User 2 phone"
+        assert reassigned.app_version == ""
+        assert reassigned.app_flavor == ""
+        assert reassigned.locale == ""
 
         sender = _FakeFcmSender()
         worker = AppPushDeliveryWorker(self.settings, self.factory, fcm_sender=sender)
@@ -570,6 +593,33 @@ class AppPushPluginTests(unittest.IsolatedAsyncioTestCase):
         assert fcm_req["json"]["message"]["android"]["priority"] == "high"
         assert fcm_req["json"]["message"]["android"]["collapse_key"] == "t1"
         assert fcm_req["json"]["message"]["data"] == data
+
+        # Transient OAuth 503 maps to RETRY; HTTP 403 SENDER_ID_MISMATCH maps to GONE without
+        # triggering a redundant OAuth refresh.
+        http_transient = _FakeHttpSession(
+            [
+                _FakeResponse(503, b'{"error": "temporarily_unavailable"}'),
+                _FakeResponse(200, b'{"access_token": "tok-3", "expires_in": 3600}'),
+                _FakeResponse(
+                    403,
+                    b'{"error":{"status":"PERMISSION_DENIED","details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}',
+                ),
+            ]
+        )
+        sender2 = FcmHttpV1Sender(
+            _make_settings(
+                FCM_PROJECT_ID="my-fcm-proj",
+                FCM_SERVICE_ACCOUNT_JSON=SecretStr(sa_json),
+            ),
+            http_session=cast(Any, http_transient),
+        )
+        oauth_retry = await sender2.send(token=FCM_TOKEN_1, data=data)
+        assert oauth_retry.status == AppPushDeliveryStatus.RETRY
+        assert oauth_retry.error_code == "oauth_http_503"
+        sender_mismatch = await sender2.send(token=FCM_TOKEN_1, data=data)
+        assert sender_mismatch.status == AppPushDeliveryStatus.GONE
+        assert sender_mismatch.error_code == "token_sender_mismatch"
+        assert len(http_transient.requests) == 3
 
     def test_fcm_response_classification_and_credential_redaction(self) -> None:
         assert (
@@ -757,6 +807,8 @@ class AppPushPluginTests(unittest.IsolatedAsyncioTestCase):
         app = web.Application()
         app[web_context.SETTINGS] = self.settings
         app[web_context.SESSION_FACTORY] = self.factory
+        app[web_context.WEBAPP_RATE_LIMIT_BUCKETS] = {}
+        app[web_context.WEBAPP_RATE_LIMIT_LOCK] = asyncio.Lock()
         AppPushPlugin().setup_web(
             PluginContext(settings=self.settings, session_factory=self.factory),
             app,

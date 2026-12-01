@@ -71,11 +71,7 @@ async def admin_user_message_route(request: web.Request) -> web.Response:
         try:
             settings = get_settings(request)
             i18n_instance = get_i18n(request)
-            lang = (
-                getattr(target_user, "language_code", None)
-                or getattr(settings, "DEFAULT_LANGUAGE", "ru")
-                or "ru"
-            )
+            lang = getattr(target_user, "language_code", None) or settings.DEFAULT_LANGUAGE or "ru"
             title = (
                 i18n_instance.gettext(lang, "push_direct_admin_message_title")
                 if i18n_instance is not None

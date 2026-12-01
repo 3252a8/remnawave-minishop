@@ -103,7 +103,7 @@ def priority_for(category: str, event_type: str = "") -> str:
 
 
 def _origin_for(settings: Any) -> str:
-    raw = str(getattr(settings, "SUBSCRIPTION_MINI_APP_URL", "") or "").strip()
+    raw = str(settings.SUBSCRIPTION_MINI_APP_URL or "").strip()
     if not raw:
         return ""
     try:

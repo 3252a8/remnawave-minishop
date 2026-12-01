@@ -6162,10 +6162,9 @@ export interface components {
       exclude_blocked_telegram: boolean | null;
       /**
        * Mobile Push Platform
-       * @default all
        * @enum {string}
        */
-      mobile_push_platform: "all" | "android" | "ios" | "desktop";
+      mobile_push_platform?: "all" | "android" | "ios" | "desktop";
       /**
        * Scheduled At
        * @default null
@@ -23223,9 +23222,12 @@ export interface operations {
               notification_email?: string | null;
               notification_preferences?: {
                 marketing_email: boolean;
+                marketing_push?: boolean;
                 marketing_telegram: boolean;
                 push?: boolean;
+                push_notifications_enabled?: boolean;
                 system_email: boolean;
+                system_push?: boolean;
                 system_telegram: boolean;
               };
               passkeys?: {

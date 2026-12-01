@@ -76,6 +76,7 @@ class UserNotificationPreferences:
             "system_telegram": self.system_telegram,
             "system_push": self.system_push,
             "push": self.push_enabled,
+            "push_notifications_enabled": self.push_enabled,
         }
 
 

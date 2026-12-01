@@ -8,7 +8,7 @@ from aiogram.methods import SendMessage
 
 from bot.infra import events
 from bot.plugins import PluginContext
-from bot.services import event_reactions
+from bot.services import event_reactions, event_reactions_account
 from bot.services.event_reactions import register_core_reactions
 from tests.support.settings_stub import settings_stub
 
@@ -1328,7 +1328,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         )
 
         with patch.object(
-            event_reactions,
+            event_reactions_account,
             "render_account_merged",
             return_value=SimpleNamespace(subject="subject", html="html", text="text"),
         ):
@@ -1383,7 +1383,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         )
 
         with patch.object(
-            event_reactions,
+            event_reactions_account,
             "render_account_merged",
             return_value=SimpleNamespace(subject="subject", html="html", text="text"),
         ):

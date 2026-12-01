@@ -89,7 +89,7 @@ class AppPushBroadcastChannelProvider(BroadcastChannelProvider):
     def describe(self, settings: Settings) -> BroadcastChannelDescriptor:
         enabled = bool(getattr(settings, "APP_PUSH_ENABLED", False))
         configured = app_push_configured(settings)
-        kill_switch = bool(getattr(settings, "USER_NOTIFICATION_PUSH_ENABLED", True))
+        kill_switch = bool(settings.USER_NOTIFICATION_PUSH_ENABLED)
         if not enabled:
             reason = "app_push_disabled"
         elif not configured:

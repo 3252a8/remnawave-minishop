@@ -567,9 +567,12 @@ WEBAPP_USER_SCHEMA: dict[str, Any] = {
             "properties": {
                 "marketing_email": BOOLEAN_SCHEMA,
                 "marketing_telegram": BOOLEAN_SCHEMA,
+                "marketing_push": BOOLEAN_SCHEMA,
                 "system_email": BOOLEAN_SCHEMA,
                 "system_telegram": BOOLEAN_SCHEMA,
+                "system_push": BOOLEAN_SCHEMA,
                 "push": BOOLEAN_SCHEMA,
+                "push_notifications_enabled": BOOLEAN_SCHEMA,
             },
         },
         "email_addresses": {

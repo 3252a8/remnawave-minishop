@@ -2183,7 +2183,6 @@
             "title": "Exclude Blocked Telegram"
           },
           "mobile_push_platform": {
-            "default": "all",
             "enum": [
               "all",
               "android",
@@ -40821,13 +40820,22 @@
                             "marketing_email": {
                               "type": "boolean"
                             },
+                            "marketing_push": {
+                              "type": "boolean"
+                            },
                             "marketing_telegram": {
                               "type": "boolean"
                             },
                             "push": {
                               "type": "boolean"
                             },
+                            "push_notifications_enabled": {
+                              "type": "boolean"
+                            },
                             "system_email": {
+                              "type": "boolean"
+                            },
+                            "system_push": {
                               "type": "boolean"
                             },
                             "system_telegram": {

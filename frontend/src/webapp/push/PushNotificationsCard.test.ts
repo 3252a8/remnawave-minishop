@@ -8,8 +8,10 @@ import type { NotificationPreferences } from "$lib/webapp/notificationPreference
 const preferences: NotificationPreferences = {
   marketing_email: true,
   marketing_telegram: true,
+  marketing_push: true,
   system_email: true,
   system_telegram: true,
+  system_push: true,
   push: true,
   push_notifications_enabled: true,
 };

@@ -34,22 +34,26 @@ describe("notificationPreferences", () => {
     ).toBe(true);
   });
 
-  it("serializes one payload without dropping Telegram or email choices", () => {
+  it("serializes one payload without dropping Telegram, email, or split push choices", () => {
     expect(
       notificationPreferencesPayload({
         marketing_email: false,
         marketing_telegram: true,
+        marketing_push: false,
         system_email: false,
         system_telegram: true,
-        push: false,
-        push_notifications_enabled: false,
+        system_push: true,
+        push: true,
+        push_notifications_enabled: true,
       })
     ).toEqual({
       marketing_email: false,
       marketing_telegram: true,
+      marketing_push: false,
       system_email: false,
       system_telegram: true,
-      push_notifications_enabled: false,
+      system_push: true,
+      push_notifications_enabled: true,
     });
   });
 });

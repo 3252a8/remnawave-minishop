@@ -124,8 +124,10 @@ def classify_fcm_response(status_code: int, raw_body: bytes) -> AppPushSendResul
     rpc_status, fcm_code = _parse_fcm_error_codes(raw_body)
     if status_code == 404 or fcm_code == "UNREGISTERED" or rpc_status == "NOT_FOUND":
         return AppPushSendResult(AppPushDeliveryStatus.GONE, "token_unregistered")
+    if fcm_code == "SENDER_ID_MISMATCH":
+        return AppPushSendResult(AppPushDeliveryStatus.GONE, "token_sender_mismatch")
     if status_code == 400 and (
-        fcm_code in {"INVALID_ARGUMENT", "INVALID_REGISTRATION_TOKEN", "SENDER_ID_MISMATCH"}
+        fcm_code in {"INVALID_ARGUMENT", "INVALID_REGISTRATION_TOKEN"}
         or (rpc_status == "INVALID_ARGUMENT" and b"token" in raw_body.lower())
     ):
         return AppPushSendResult(AppPushDeliveryStatus.GONE, "token_invalid")
@@ -134,6 +136,13 @@ def classify_fcm_response(status_code: int, raw_body: bytes) -> AppPushSendResul
     if status_code == 429 or 500 <= status_code < 600:
         return AppPushSendResult(AppPushDeliveryStatus.RETRY, f"http_{status_code}")
     return AppPushSendResult(AppPushDeliveryStatus.TERMINAL, f"http_{status_code}")
+
+
+class _OAuthTokenError(RuntimeError):
+    def __init__(self, status: AppPushDeliveryStatus, error_code: str) -> None:
+        super().__init__(error_code)
+        self.status = status
+        self.error_code = error_code
 
 
 class FcmHttpV1Sender:
@@ -219,7 +228,13 @@ class FcmHttpV1Sender:
                     logger.warning(
                         "FCM OAuth2 token exchange failed with status %s.", response.status
                     )
-                    return None
+                    if response.status == 429 or 500 <= response.status < 600:
+                        raise _OAuthTokenError(
+                            AppPushDeliveryStatus.RETRY, f"oauth_http_{response.status}"
+                        )
+                    raise _OAuthTokenError(
+                        AppPushDeliveryStatus.TERMINAL, f"oauth_http_{response.status}"
+                    )
                 try:
                     decoded = json.loads(raw_body.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError):
@@ -276,6 +291,9 @@ class FcmHttpV1Sender:
                 )
             except asyncio.CancelledError:
                 raise
+            except _OAuthTokenError as exc:
+                self._invalidate_access_token()
+                return AppPushSendResult(exc.status, exc.error_code)
             except (TimeoutError, aiohttp.ClientError, OSError):
                 return AppPushSendResult(AppPushDeliveryStatus.RETRY, "oauth_network_error")
             except ValueError:
@@ -299,10 +317,15 @@ class FcmHttpV1Sender:
                     timeout=aiohttp.ClientTimeout(total=self._timeout_seconds),
                 ) as response:
                     raw_body = await response.content.read(FCM_RESPONSE_BODY_LIMIT)
-                    if response.status in {401, 403} and attempt == 0:
+                    classified = classify_fcm_response(response.status, raw_body)
+                    if (
+                        response.status in {401, 403}
+                        and classified.status != AppPushDeliveryStatus.GONE
+                        and attempt == 0
+                    ):
                         self._invalidate_access_token()
                         continue
-                    return classify_fcm_response(response.status, raw_body)
+                    return classified
             except asyncio.CancelledError:
                 raise
             except (TimeoutError, aiohttp.ClientError, OSError):

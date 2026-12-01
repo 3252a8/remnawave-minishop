@@ -1,8 +1,23 @@
-# App Push phase 2: continuation handoff
+# App Push phase 2: completion summary
 
-Date: 2026-12-01. Status: **unfinished implementation checkpoint**. The user stopped
-implementation and requested a handoff, commit and push. Resume only when requested;
-do not treat this checkpoint as phase 2 acceptance or a release.
+Date: 2026-12-01. Status: **Phase 2 backend implementation and automated verification completed** on branch `wip/notifications-phase2-checkpoint`.
+
+## Follow-up fixes completed after checkpoint
+
+1. Fixed the device route test fixture in `tests/unit/test_app_push_plugin.py` (`trusted_proxies` and real webapp rate-limit buckets/lock) and switched the unit test SQLite DB from `:memory:` (`StaticPool`) to a per-test temporary file so concurrent worker tasks use independent connections without transaction clobbering.
+2. Decomposed account-linking, security-push, and account-merge reactions out of `backend/bot/services/event_reactions.py` into `backend/bot/services/event_reactions_account.py` (`AccountEventReactionsMixin`) to satisfy the 1,000-line module-size gate, and updated `tests/unit/test_event_reactions.py` monkeypatch targets accordingly.
+3. Fixed cross-account metadata isolation in `AppPushStore.upsert_device()`: account reassignment now unconditionally overwrites `hwid_token`, `device_label`, `app_version`, `app_flavor`, and `locale` instead of retaining the previous user's values.
+4. Fixed `FcmHttpV1Sender` error classification: transient OAuth2 HTTP `429`/`5xx` responses now return `RETRY`, and HTTP `403` `SENDER_ID_MISMATCH` now returns `GONE` (`token_sender_mismatch`) immediately without a redundant OAuth refresh.
+5. Aligned `GET /api/me` (`WEBAPP_USER_SCHEMA` + `UserNotificationPreferences.as_dict()`) and frontend `NotificationPreferences` (`marketing_push`, `system_push`, `push_notifications_enabled`) so Web App preference updates preserve split mobile push toggles; made `AdminBroadcastBody.mobile_push_platform` optional on the wire (`default_factory=lambda: "all"`).
+6. Switched four settings reads to direct `settings.<ATTR>` access to satisfy `test_settings_access_hygiene.py`, and updated `test_migration_chain_snapshot.py` (`0117`, `0118`) and `test_plugins_loader.py` (`app_push`).
+7. Added PostgreSQL + Redis integration tests in `tests/integration/test_app_push_postgres.py` covering core/plugin migrations (`0117`, `0118`, `app_push.0001_initial`), concurrent `FOR UPDATE SKIP LOCKED` claims, advisory-lock serialization on reassign/unregister during in-flight sends, and multi-provider Redis deduplication (`web:` vs `app:`).
+8. Regenerated OpenAPI (`docs/openapi.json`, `docs-site/public/openapi.json`), TypeScript API types (`frontend/src/lib/api/openapi.generated.ts`), and settings manifest (`frontend/src/lib/webapp/settingsManifest.generated.json`).
+
+Note: live FCM delivery to a physical Android device remains part of Phase 3 (Android client) / staging deployment.
+
+---
+
+## Original checkpoint notes (historical)
 
 ## Repositories and branches
 

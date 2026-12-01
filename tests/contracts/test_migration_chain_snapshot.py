@@ -136,6 +136,8 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0114_support_message_images",
     "0115_broadcast_audiences",
     "0116_grant_balance_renewal",
+    "0117_split_push_notification_preferences",
+    "0118_broadcast_mobile_push_platform",
 ]
 
 

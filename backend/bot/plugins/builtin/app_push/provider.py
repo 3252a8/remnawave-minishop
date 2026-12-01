@@ -135,7 +135,7 @@ class AppPushChannelProvider:
                 channel, destination, ChannelOutcomeStatus.SKIPPED, "transport_unavailable"
             )
 
-        fallback_title = str(getattr(settings, "WEBAPP_TITLE", "") or "")
+        fallback_title = str(settings.WEBAPP_TITLE or "")
         title, body = sanitize_app_push_content(
             occurrence.push_title,
             occurrence.push_body,

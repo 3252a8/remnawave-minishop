@@ -183,6 +183,9 @@
     if (onPreferencesChange) {
       const result = await onPreferencesChange({
         ...preferences,
+        marketing_push: enabled,
+        system_push: enabled,
+        push: enabled,
         push_notifications_enabled: enabled,
       });
       return result !== false;

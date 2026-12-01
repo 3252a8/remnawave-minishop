@@ -299,7 +299,8 @@ class AppPushStore:
                 session.add(record)
                 outcome = REGISTER_NEW
             else:
-                if int(existing.user_id) != int(user_id):
+                reassigned = int(existing.user_id) != int(user_id)
+                if reassigned:
                     skipped_broadcasts = await self._skip_device_deliveries(
                         session,
                         str(existing.id),
@@ -313,16 +314,24 @@ class AppPushStore:
                 existing.platform = normalized_platform
                 existing.transport = normalized_transport
                 existing.token_ciphertext = self.encrypt_token(cleaned_token)
-                if hwid_value is not None:
+                if reassigned:
+                    # Never carry previous-account metadata across an account switch.
                     existing.hwid_token = hwid_value
-                if label_value:
                     existing.device_label = label_value
-                if version_value:
                     existing.app_version = version_value
-                if normalized_flavor:
                     existing.app_flavor = normalized_flavor
-                if locale_value:
                     existing.locale = locale_value
+                else:
+                    if hwid_value is not None:
+                        existing.hwid_token = hwid_value
+                    if label_value:
+                        existing.device_label = label_value
+                    if version_value:
+                        existing.app_version = version_value
+                    if normalized_flavor:
+                        existing.app_flavor = normalized_flavor
+                    if locale_value:
+                        existing.locale = locale_value
                 existing.revoked_at = None
                 existing.last_seen_at = moment
                 record = existing
