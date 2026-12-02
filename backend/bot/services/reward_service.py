@@ -113,6 +113,16 @@ async def post_reward_balance(session: AsyncSession, grant: RewardGrant) -> None
     grant.balance_pending = False
 
 
+async def start_reward_delivery(
+    session: AsyncSession, grant: RewardGrant, *, can_post_balance: bool
+) -> None:
+    grant.status = "pending"
+    if grant.balance_pending and can_post_balance:
+        await post_reward_balance(session, grant)
+    if grant.days_applied and grant.traffic_applied and not grant.balance_pending:
+        complete_grant(session, grant)
+
+
 async def grant_reward(
     session: AsyncSession,
     settings: Settings,
@@ -124,6 +134,7 @@ async def grant_reward(
     tariff_key: str | None = None,
     expected_currency: str | None = None,
     wait_for_balance: bool = False,
+    wait_for_purchase: bool = False,
 ) -> RewardGrant:
     if (
         not source
@@ -158,7 +169,8 @@ async def grant_reward(
             event_key=event_key,
             tariff_key=tariff_key,
             currency=currency,
-            balance_pending=balance_pending,
+            balance_pending=bool(reward.amount_minor),
+            status=reward_dal.AWAITING_PAYMENT if wait_for_purchase else "pending",
             days_applied=not reward.days,
             traffic_applied=not (reward.regular_bytes or reward.premium_bytes),
             **reward.model_dump(),
@@ -172,8 +184,6 @@ async def grant_reward(
         if existing is None:
             raise RuntimeError("Reward grant disappeared during delivery")
         return existing
-    if reward.amount_minor and not balance_pending:
-        await post_reward_balance(session, grant)
-    if grant.days_applied and grant.traffic_applied and not grant.balance_pending:
-        complete_grant(session, grant)
+    if not wait_for_purchase:
+        await start_reward_delivery(session, grant, can_post_balance=not balance_pending)
     return grant

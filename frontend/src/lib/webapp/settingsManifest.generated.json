@@ -515,6 +515,25 @@
     "order": 2,
     "fields": [
       {
+        "key": "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION",
+        "type": "bool",
+        "section": "login_methods",
+        "section_order": 2,
+        "subsection": null,
+        "label": "Award first-link rewards only with an active subscription",
+        "description": "With an active paid subscription, the reward is granted at linking. Otherwise it waits for a successful subscription purchase and activation. Turn this off to grant rewards at linking even to users who have never bought a subscription.",
+        "i18n_label_key": "admin_settings_field_link_reward_requires_paid_subscription_label",
+        "i18n_description_key": "admin_settings_field_link_reward_requires_paid_subscription_description",
+        "i18n_subsection_key": null,
+        "i18n_placeholder_key": null,
+        "placeholder": "",
+        "optional": true,
+        "secret": false,
+        "value": "",
+        "overridden": false,
+        "updated_at": null
+      },
+      {
         "key": "TELEGRAM_LOGIN_ENABLED",
         "type": "bool",
         "section": "login_methods",

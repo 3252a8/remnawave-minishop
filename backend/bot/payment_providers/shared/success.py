@@ -19,6 +19,7 @@ from bot.infra.event_payloads import (
 from bot.infra.payment_events import build_payment_succeeded_payload
 from bot.keyboards.inline.user_keyboards import get_connect_and_main_keyboard
 from bot.keyboards.inline.user_keyboards_context import payment_receipt_back_callback
+from bot.services.login_method_rewards import release_after_purchase
 from bot.services.partner_commission_service import PartnerCommissionService
 from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from bot.services.payment_fulfillment import (
@@ -709,6 +710,10 @@ async def finalize_successful_payment(
             payment_id,
             "succeeded",
         )
+        if activation.get("end_date") and activation.get("is_active", True):
+            await release_after_purchase(
+                req.session, req.settings, req.user_id, mode=base, amount=req.amount
+            )
         await auto_renew_dal.mark_cycle_succeeded_for_record(req.session, locked_payment)
         await req.session.commit()
     except Exception:

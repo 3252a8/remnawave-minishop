@@ -78,6 +78,7 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
     )
 
     settings.LINK_REWARD_TELEGRAM_ENABLED = True
+    settings.LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION = True
     settings.LINK_REWARD_TELEGRAM_DAYS = 1
     settings.LINK_REWARD_TELEGRAM_REGULAR_GB = settings.LINK_REWARD_TELEGRAM_PREMIUM_GB = 0
 
@@ -98,9 +99,12 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
                 assert await session.scalar(
                     select(func.count()).select_from(LoginRewardMethod)
                 ) == int(not banned)
-                assert await session.scalar(select(func.count()).select_from(RewardGrant)) == int(
-                    not banned and previous_telegram_id is None
-                )
+                reward = (await session.scalars(select(RewardGrant))).one_or_none()
+                if not banned and previous_telegram_id is None:
+                    assert reward is not None
+                    assert reward.status == "awaiting_payment"
+                else:
+                    assert reward is None
             return redirect.value
         finally:
             await engine.dispose()

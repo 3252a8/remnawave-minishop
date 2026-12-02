@@ -23,6 +23,7 @@ function demoSettingsValuesByKey(): Map<string, DemoSettingsField> {
 function demoRuntimeSettingValue(key: string): unknown {
   const values: DemoRecord = {
     WEBAPP_ADMIN_ON_START: DEV_MOCK.data.settings.admin_on_start !== false,
+    LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION: true,
     USER_BALANCE_ENABLED: Boolean(DEV_MOCK.data.settings.user_balance_enabled),
     SUBSCRIPTION_DAYS_DEVICES_ENABLED: false,
     SUBSCRIPTION_DAYS_TRAFFIC_ENABLED: false,

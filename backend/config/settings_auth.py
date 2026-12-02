@@ -9,6 +9,7 @@ from config.settings_defaults import DEFAULT_DISPOSABLE_EMAIL_DOMAINS
 
 
 class AuthenticationSettings(BaseSettings):
+    LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION: bool = True
     LINK_REWARD_TELEGRAM_ENABLED: bool = False
     LINK_REWARD_TELEGRAM_BALANCE_MINOR: int = Field(default=0, ge=0, le=10**15)
     LINK_REWARD_TELEGRAM_DAYS: int = Field(default=0, ge=0, le=36500)

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -21,7 +22,14 @@ from config.tariffs_config import TariffsConfig
 from db.activity_models import MessageLog
 from db.base import Base
 from db.dal.reward_dal import merge_grants, received_totals
-from db.models import Payment, PromoCode, PromoCodeActivation, User, UserBalanceLedgerEntry
+from db.models import (
+    Payment,
+    PromoCode,
+    PromoCodeActivation,
+    Subscription,
+    User,
+    UserBalanceLedgerEntry,
+)
 from db.reward_models import RewardGrant
 from tests.support.settings_stub import settings_stub
 
@@ -396,6 +404,7 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             settings = settings_stub(
                 USER_BALANCE_ENABLED=enabled,
                 USER_BALANCE_CURRENCY="USD",
+                LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION=False,
                 LINK_REWARD_GOOGLE_ENABLED=True,
                 LINK_REWARD_GOOGLE_DAYS=1,
                 LINK_REWARD_GOOGLE_REGULAR_GB=2,
@@ -428,6 +437,7 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
         from db.dal.login_reward_dal import merge_link_history
 
         settings = settings_stub(
+            LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION=False,
             LINK_REWARD_EMAIL_ENABLED=True,
             DISPOSABLE_EMAIL_DOMAINS="example.test",
             LINK_REWARD_GOOGLE_ENABLED=True,
@@ -451,6 +461,103 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             await record_method(session, settings, 2, "google", "once-more", explicit_link=True)
             rows = (await session.scalars(select(RewardGrant))).all()
             self.assertEqual([(r.days, r.regular_bytes) for r in rows], [(2, GIB)])
+
+    async def test_link_rewards_wait_for_paid_activation_and_keep_original_terms(self):
+        from bot.services.login_method_rewards import record_method, release_after_purchase
+
+        settings = settings_stub(
+            USER_BALANCE_ENABLED=True,
+            USER_BALANCE_CURRENCY="USD",
+            LINK_REWARD_GOOGLE_ENABLED=True,
+            LINK_REWARD_GOOGLE_DAYS=2,
+            LINK_REWARD_GOOGLE_REGULAR_GB=3,
+            LINK_REWARD_GOOGLE_PREMIUM_GB=4,
+            LINK_REWARD_GOOGLE_BALANCE_MINOR=1250,
+            LINK_REWARD_PASSKEY_ENABLED=True,
+            LINK_REWARD_PASSKEY_DAYS=0,
+            LINK_REWARD_PASSKEY_REGULAR_GB=0,
+            LINK_REWARD_PASSKEY_PREMIUM_GB=0,
+            LINK_REWARD_PASSKEY_BALANCE_MINOR=2500,
+        )
+        async with self.sessions.begin() as session:
+            session.add(
+                Subscription(
+                    user_id=1,
+                    panel_user_uuid="trial-user",
+                    end_date=datetime.now(UTC) + timedelta(days=2),
+                    provider="trial",
+                    status_from_panel="TRIAL",
+                )
+            )
+            await record_method(session, settings, 1, "google", "first", explicit_link=True)
+            await record_method(session, settings, 1, "passkey", "second", explicit_link=True)
+            await record_method(session, settings, 1, "google", "replay", explicit_link=True)
+            await release_after_purchase(session, settings, 1, mode="subscription", amount=0)
+            await release_after_purchase(session, settings, 1, mode="topup", amount=100)
+
+        worker = RewardWorker(self.sessions, SimpleNamespace(settings=settings))
+        await worker.tick()
+        async with self.sessions.begin() as session:
+            totals = await received_totals(session, 1, "login_method")
+            self.assertEqual(
+                totals, {"days": 0, "regular_bytes": 0, "premium_bytes": 0, "balance": {}}
+            )
+            self.assertIsNone(await session.scalar(select(UserBalanceLedgerEntry)))
+            settings.LINK_REWARD_GOOGLE_BALANCE_MINOR = 9000
+            await release_after_purchase(session, settings, 1, mode="subscription", amount=100)
+            await release_after_purchase(session, settings, 1, mode="subscription", amount=100)
+
+        async with self.sessions() as session:
+            rows = (await session.scalars(select(RewardGrant).order_by(RewardGrant.id))).all()
+            self.assertEqual(
+                [(row.event_key, row.status, row.amount_minor) for row in rows],
+                [("google", "pending", 1250), ("passkey", "applied", 2500)],
+            )
+            self.assertEqual(
+                (rows[0].days, rows[0].regular_bytes, rows[0].premium_bytes), (2, 3 * GIB, 4 * GIB)
+            )
+            self.assertEqual(
+                (await received_totals(session, 1, "login_method"))["balance"], {"USD": 3750}
+            )
+
+    async def test_active_paid_subscription_unlocks_first_link_immediately(self):
+        from bot.services.login_method_rewards import record_method
+
+        settings = settings_stub(
+            USER_BALANCE_ENABLED=True,
+            LINK_REWARD_TELEGRAM_ENABLED=True,
+            LINK_REWARD_TELEGRAM_DAYS=0,
+            LINK_REWARD_TELEGRAM_REGULAR_GB=0,
+            LINK_REWARD_TELEGRAM_PREMIUM_GB=0,
+            LINK_REWARD_TELEGRAM_BALANCE_MINOR=150,
+        )
+        async with self.sessions.begin() as session:
+            for user_id, amount in ((1, 200), (2, 0)):
+                session.add(
+                    Subscription(
+                        user_id=user_id,
+                        panel_user_uuid=f"panel-{user_id}",
+                        end_date=datetime.now(UTC) + timedelta(days=30),
+                        provider="yookassa",
+                        tariff_key="monthly",
+                    )
+                )
+                session.add(
+                    Payment(
+                        user_id=user_id,
+                        amount=amount,
+                        currency="RUB",
+                        status="succeeded",
+                        provider="yookassa",
+                        sale_mode="subscription@monthly",
+                        tariff_key="monthly",
+                    )
+                )
+                await record_method(
+                    session, settings, user_id, "telegram", str(user_id), explicit_link=True
+                )
+            entries = (await session.scalars(select(UserBalanceLedgerEntry))).all()
+            self.assertEqual([(entry.user_id, entry.amount_minor) for entry in entries], [(1, 150)])
 
     async def test_survey_cross_channel_replay_eligibility_and_locked_results(self):
         from bot.services.surveys import vote

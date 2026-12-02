@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.reward_models import RewardGrant
 
+AWAITING_PAYMENT = "awaiting_payment"
+
 
 async def grant_for_event(
     session: AsyncSession, user_id: int, source: str, event_key: str
@@ -23,6 +25,19 @@ async def grants_by_ids(session: AsyncSession, ids: set[int]) -> dict[int, Rewar
         return {}
     grants = await session.scalars(select(RewardGrant).where(RewardGrant.id.in_(ids)))
     return {grant.id: grant for grant in grants}
+
+
+async def awaiting_login_rewards(session: AsyncSession, user_id: int) -> list[RewardGrant]:
+    grants = await session.scalars(
+        select(RewardGrant)
+        .where(
+            RewardGrant.user_id == user_id,
+            RewardGrant.source == "login_method",
+            RewardGrant.status == AWAITING_PAYMENT,
+        )
+        .order_by(RewardGrant.id)
+    )
+    return list(grants)
 
 
 async def permanent_traffic(session: AsyncSession, user_id: int) -> tuple[int, int]:

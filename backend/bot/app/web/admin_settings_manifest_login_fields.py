@@ -4,6 +4,17 @@ from bot.app.web.admin_settings_manifest_types import SettingField
 
 LOGIN_METHOD_SETTINGS_FIELDS: tuple[SettingField, ...] = (
     SettingField(
+        "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION",
+        "bool",
+        "login_methods",
+        "Award first-link rewards only with an active subscription",
+        description=(
+            "With an active paid subscription, the reward is granted at linking. Otherwise it "
+            "waits for a successful subscription purchase and activation. Turn this off to "
+            "grant rewards at linking even to users who have never bought a subscription."
+        ),
+    ),
+    SettingField(
         "TELEGRAM_LOGIN_ENABLED",
         "bool",
         "login_methods",

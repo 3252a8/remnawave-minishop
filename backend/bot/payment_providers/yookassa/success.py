@@ -16,6 +16,7 @@ from bot.infra.event_payloads import (
 from bot.infra.payment_events import build_payment_succeeded_payload
 from bot.middlewares.i18n import JsonI18n
 from bot.services.lknpd_service import LknpdService
+from bot.services.login_method_rewards import release_after_purchase
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_gifts import is_gift_sale
 from bot.utils.config_link import prepare_config_links
@@ -618,6 +619,10 @@ async def process_successful_payment(
                 yk_payment_id_from_hook,
             )
             raise Exception(f"DB Error: Could not update payment record {payment_db_id}")
+        if activation_details.get("end_date") and activation_details.get("is_active", True):
+            await release_after_purchase(
+                session, settings, user_id, mode=sale_mode_base, amount=payment_value
+            )
         await auto_renew_dal.mark_cycle_succeeded_for_record(session, updated_payment_record)
 
         tariff_key_for_event = (
