@@ -70,7 +70,7 @@
 
 .admin-sidebar-brand {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 34px;
+  grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 2px 10px 14px;
@@ -149,7 +149,7 @@
   height: 18px;
 }
 
-.admin-nav-item > span:last-child {
+.admin-nav-badge {
   display: flex;
   min-width: 0;
   align-items: center;

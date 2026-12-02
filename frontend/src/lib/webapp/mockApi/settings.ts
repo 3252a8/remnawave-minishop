@@ -22,6 +22,7 @@ function demoSettingsValuesByKey(): Map<string, DemoSettingsField> {
 
 function demoRuntimeSettingValue(key: string): unknown {
   const values: DemoRecord = {
+    WEBAPP_ADMIN_ON_START: DEV_MOCK.data.settings.admin_on_start !== false,
     USER_BALANCE_ENABLED: Boolean(DEV_MOCK.data.settings.user_balance_enabled),
     SUBSCRIPTION_DAYS_DEVICES_ENABLED: false,
     SUBSCRIPTION_DAYS_TRAFFIC_ENABLED: false,
@@ -151,6 +152,7 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
   }
   if (key === "GIFTS_ENABLED") DEV_MOCK.config.giftsEnabled = Boolean(value);
   if (key === "WEBAPP_TITLE") DEV_MOCK.config.title = value || "";
+  if (key === "WEBAPP_ADMIN_ON_START") DEV_MOCK.data.settings.admin_on_start = value !== false;
   if (key === "WEBAPP_USER_THEME_MODE_ENABLED") {
     DEV_MOCK.config.userThemeModeEnabled = Boolean(value);
   }

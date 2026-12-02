@@ -1,5 +1,12 @@
 ﻿<script lang="ts">
-  import { ArrowLeft, Check, ChevronsUpDown, Globe2, Menu } from "$components/ui/icons.js";
+  import {
+    ArrowLeft,
+    Check,
+    ChevronsUpDown,
+    Globe2,
+    Menu,
+    UserRound,
+  } from "$components/ui/icons.js";
   import { onDestroy, onMount, setContext } from "svelte";
   import { ADMIN_COMPOSITION, type AdminCompositionContext } from "./sections/compositionContext";
   import { MediaQuery } from "svelte/reactivity";
@@ -397,15 +404,11 @@
         <strong class="admin-brand-title">{brandTitle}</strong>
         <small>{at("panel_title", {}, "Admin Panel")}</small>
       </div>
-      <AdminButton
-        variant="ghost"
-        size="icon"
-        onclick={onClose}
-        aria-label={at("exit", {}, "Exit")}
-      >
-        <ArrowLeft size={16} />
-      </AdminButton>
     </div>
+    <button type="button" class="admin-nav-item" onclick={onClose}>
+      <UserRound size={16} />
+      <span>{at("user_cabinet")}</span>
+    </button>
 
     {#each NAV_GROUPS as group}
       <div class="admin-sidebar-section-label">{group.label}</div>
@@ -423,7 +426,7 @@
           >
             <NavIcon size={16} />
             <span>{item.label}</span>
-            <span>
+            <span class="admin-nav-badge">
               {#if item.id === "support" && supportStore.stats?.total_unread_admin}
                 <AdminBadge variant="danger">
                   <span class="numeric-badge-value">{supportStore.stats.total_unread_admin}</span>

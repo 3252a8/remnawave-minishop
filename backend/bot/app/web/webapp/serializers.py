@@ -572,6 +572,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "support_url": support_settings.link,
             "server_status_url": settings.server_status_external_url,
             "support_tickets_enabled": bool(support_settings.tickets_enabled),
+            "admin_on_start": bool(settings.WEBAPP_ADMIN_ON_START),
             "support_ticket_max_body_length": int(support_settings.ticket_max_body_length or 4000),
             "support_ticket_max_subject_length": int(
                 support_settings.ticket_max_subject_length or 160

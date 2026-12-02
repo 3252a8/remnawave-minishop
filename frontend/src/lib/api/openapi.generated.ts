@@ -24226,6 +24226,7 @@ export interface operations {
               welcome_premium_gb?: number;
             };
             settings: {
+              admin_on_start?: boolean;
               auth_providers?: string[];
               email_address_change_enabled?: boolean;
               email_auth_enabled?: boolean;

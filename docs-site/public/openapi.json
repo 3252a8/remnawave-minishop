@@ -42834,6 +42834,9 @@
                     "settings": {
                       "additionalProperties": false,
                       "properties": {
+                        "admin_on_start": {
+                          "type": "boolean"
+                        },
                         "auth_providers": {
                           "items": {
                             "type": "string"

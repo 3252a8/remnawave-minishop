@@ -29,6 +29,15 @@ SETTINGS_MANIFEST: list[SettingField] = [
         placeholder="My subscription",
     ),
     SettingField(
+        "WEBAPP_ADMIN_ON_START",
+        "bool",
+        "general",
+        "Open admin panel on launch",
+        "Open the admin panel when an administrator launches the Web App "
+        "without a specific destination.",
+        optional=False,
+    ),
+    SettingField(
         "WEBAPP_SESSION_TTL_SECONDS",
         "int",
         "general",

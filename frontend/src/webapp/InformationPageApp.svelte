@@ -16,7 +16,9 @@
   import { createApiClient, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import type { Translate } from "$lib/webapp/types.js";
   import { createTelegramRuntime } from "$lib/webapp/telegramRuntime.js";
+  import { withRoutePrefix } from "$lib/webapp/routes.js";
   import {
+    APP_SECTION_PATHS,
     TELEGRAM_WEBAPP_SCRIPT_URL,
     TELEGRAM_SDK_BOOT_TIMEOUT_MS,
     TELEGRAM_SDK_ACTION_TIMEOUT_MS,
@@ -129,7 +131,7 @@
   <main class="information-page content">
     <div class="information-page-topbar">
       <Button
-        href={`${routePrefix}/`}
+        href={withRoutePrefix(APP_SECTION_PATHS.home, routePrefix)}
         variant="secondary"
         size="icon"
         aria-label={t("wa_nav_home", {}, "Home")}

@@ -43,6 +43,7 @@ type AppLoadExecutorDeps = {
   ensureWebappLanguage: (language: string) => Promise<void>;
   getModalState: () => ModalState;
   getWindowSearch: () => string;
+  hasCheckoutEntry?: () => boolean;
   hydrateSupportUnread: (input: { supportEnabled: boolean; unreadCount: unknown }) => void;
   initialAdminSectionFromLocation: () => string;
   isDocsDemo: () => boolean;
@@ -92,6 +93,7 @@ export function createAppLoadExecutor({
   ensureWebappLanguage,
   getModalState,
   getWindowSearch,
+  hasCheckoutEntry = () => false,
   hydrateSupportUnread,
   initialAdminSectionFromLocation,
   isDocsDemo,
@@ -168,6 +170,12 @@ export function createAppLoadExecutor({
       section: options.section,
     });
     const loadedRoute = resolveLoadedWebappRoute({
+      defaultEntry:
+        currentRoute.defaultEntry &&
+        !hasCheckoutEntry() &&
+        !currentQuery.has("topup") &&
+        currentQuery.get("after_login") !== "renew" &&
+        currentQuery.get("renew") !== "1",
       fallbackAdminSection: initialAdminSectionFromLocation(),
       partnerProgramPreview: currentSearchParams().has("partner_scenario"),
       payload,

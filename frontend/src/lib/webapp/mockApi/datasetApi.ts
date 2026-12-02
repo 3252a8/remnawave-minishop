@@ -24,6 +24,7 @@ import { demoSettingsSections, persistDemoSettings } from "./settings";
 import {
   demoPromos,
   demoSettingsChanges,
+  storeDemoSettingsChanges,
   demoSupportMessages,
   demoSupportTickets,
   demoTariffs,
@@ -675,6 +676,10 @@ export function demoApiResponse(
     const body = jsonBody(options);
     const deletes = (body.deletes || []) as string[];
     for (const key of deletes) demoSettingsChanges.set(key, { deleted: true });
+    if (deletes.includes("WEBAPP_ADMIN_ON_START")) {
+      DEV_MOCK.data.settings.admin_on_start = true;
+      storeDemoSettingsChanges();
+    }
     persistDemoSettings((body.updates || {}) as DemoRecord);
     return {
       ok: true,

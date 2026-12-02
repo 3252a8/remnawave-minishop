@@ -76,7 +76,7 @@ for (const platform of ["ios", "android"] as const) {
     const homeLink = page
       .locator(".information-page-topbar")
       .getByRole("link", { name: "Главная", exact: true });
-    await expect(homeLink).toHaveAttribute("href", "/demo/runtime/");
+    await expect(homeLink).toHaveAttribute("href", "/demo/runtime/home");
     await homeLink.click();
     await expect(root).toHaveAttribute("data-telegram-fullscreen", "true");
     await expect(page.locator(".bottom-nav")).toBeVisible();

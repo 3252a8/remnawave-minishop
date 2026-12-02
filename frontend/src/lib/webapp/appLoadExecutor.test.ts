@@ -168,6 +168,31 @@ describe("createAppLoadExecutor", () => {
     expect(shellState.data).toBeNull();
   });
 
+  it.each([
+    { pathname: "/", isAdmin: true, enabled: undefined, expected: "admin" },
+    { pathname: "/", isAdmin: true, enabled: false, expected: "home" },
+    { pathname: "/", isAdmin: false, enabled: true, expected: "home" },
+    { pathname: "/home", isAdmin: true, enabled: true, expected: "home" },
+    { pathname: "/settings", isAdmin: true, enabled: true, expected: "settings" },
+    { pathname: "/", isAdmin: true, enabled: true, checkout: true, expected: "home" },
+  ])(
+    "resolves the entry screen for %j",
+    async ({ pathname, isAdmin, enabled, checkout, expected }) => {
+      const { executor } = createDeps({
+        deps: {
+          dataClientLoadData: async () =>
+            createPayload({ user: { is_admin: isAdmin }, settings: { admin_on_start: enabled } }),
+          hasCheckoutEntry: () => Boolean(checkout),
+        },
+        state: { pathname },
+      });
+
+      await executor.loadData();
+
+      expect(shellState.screen).toBe(expected);
+    }
+  );
+
   it("loads app data and applies route, billing, support, and section effects", async () => {
     const payload = createPayload();
     const { billingState, deps, executor } = createDeps({

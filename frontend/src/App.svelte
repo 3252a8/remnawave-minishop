@@ -647,6 +647,8 @@
       topupModalOpen,
     }),
     getWindowSearch: () => window.location.search,
+    hasCheckoutEntry: () =>
+      Boolean(initialCheckoutDeeplink || readCheckoutDeeplink() || readCheckoutPromoDeeplink()),
     hydrateSupportUnread,
     initialAdminSectionFromLocation,
     isDocsDemo: () => isDocsDemo,

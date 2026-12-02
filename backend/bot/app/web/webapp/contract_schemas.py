@@ -814,6 +814,7 @@ WEBAPP_SETTINGS_SCHEMA: dict[str, Any] = {
         "support_url": NULLABLE_STRING_SCHEMA,
         "server_status_url": NULLABLE_STRING_SCHEMA,
         "support_tickets_enabled": BOOLEAN_SCHEMA,
+        "admin_on_start": BOOLEAN_SCHEMA,
         "support_ticket_max_body_length": INTEGER_SCHEMA,
         "support_ticket_max_subject_length": INTEGER_SCHEMA,
         "traffic_mode": BOOLEAN_SCHEMA,

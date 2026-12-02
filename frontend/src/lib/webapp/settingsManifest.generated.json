@@ -82,6 +82,25 @@
         "updated_at": null
       },
       {
+        "key": "WEBAPP_ADMIN_ON_START",
+        "type": "bool",
+        "section": "general",
+        "section_order": 1,
+        "subsection": null,
+        "label": "Open admin panel on launch",
+        "description": "Open the admin panel when an administrator launches the Web App without a specific destination.",
+        "i18n_label_key": "admin_settings_field_webapp_admin_on_start_label",
+        "i18n_description_key": "admin_settings_field_webapp_admin_on_start_description",
+        "i18n_subsection_key": null,
+        "i18n_placeholder_key": null,
+        "placeholder": "",
+        "optional": false,
+        "secret": false,
+        "value": "",
+        "overridden": false,
+        "updated_at": null
+      },
+      {
         "key": "WEBAPP_SESSION_TTL_SECONDS",
         "type": "int",
         "section": "general",

@@ -4,6 +4,7 @@ import {
   normalizeAdminSection,
   normalizeSection,
   sectionFromPath,
+  stripRoutePrefix,
   supportTicketIdFromPath,
   withRoutePrefix,
 } from "./routes.js";
@@ -25,6 +26,7 @@ export type InitialLoadRouteInput = {
 };
 
 export type InitialLoadRoute = {
+  defaultEntry: boolean;
   preservedAdminSection: string | null;
   preservedSection: string | null;
   routeSection: string;
@@ -32,6 +34,7 @@ export type InitialLoadRoute = {
 };
 
 export type LoadedWebappRouteInput = {
+  defaultEntry?: boolean;
   fallbackAdminSection: string;
   partnerProgramPreview?: boolean;
   payload: WebappRecord;
@@ -82,6 +85,8 @@ export function resolveInitialLoadRoute({
       : sectionFromPath(pathname, routePrefix);
 
   return {
+    defaultEntry:
+      !preserveView && !(mock && screenQuery) && stripRoutePrefix(pathname, routePrefix) === "/",
     preservedAdminSection,
     preservedSection,
     routeSection,
@@ -90,6 +95,7 @@ export function resolveInitialLoadRoute({
 }
 
 export function resolveLoadedWebappRoute({
+  defaultEntry = false,
   fallbackAdminSection,
   partnerProgramPreview = false,
   payload,
@@ -108,7 +114,7 @@ export function resolveLoadedWebappRoute({
     isAdmin,
     partnerProgramEnabled,
     referralProgramEnabled,
-    section: String(routeSection || "home"),
+    section: defaultEntry && isAdmin && settings.admin_on_start !== false ? "admin" : routeSection,
     supportEnabled: settings.support_tickets_enabled !== false,
   });
   return {
