@@ -1,5 +1,5 @@
 import type { components } from "$lib/api/openapi.generated";
-import { builtApiPath, unwrap, type ApiClient } from "./publicApi";
+import { buildSupportTicketsPath, builtApiPath, unwrap, type ApiClient } from "./publicApi";
 import { withRoutePrefix } from "./routes";
 import { APP_SECTION_PATHS } from "./constants";
 
@@ -70,6 +70,22 @@ export function createExtensionHost(
       const path = APP_SECTION_PATHS[section as keyof typeof APP_SECTION_PATHS];
       window.history.pushState(null, "", withRoutePrefix(path, prefix));
       window.dispatchEvent(new PopStateEvent("popstate"));
+    },
+    async createSupportTicket({
+      subject,
+      body,
+      category,
+    }: {
+      subject: string;
+      body: string;
+      category?: string;
+    }) {
+      return unwrap(
+        await client.api(buildSupportTicketsPath(), {
+          method: "POST" as const,
+          body: JSON.stringify({ subject, body, category, body_format: "text" }),
+        })
+      ).ticket;
     },
     async createOrder(product: string, options: Record<string, unknown>, idempotencyKey: string) {
       if (!/^[a-z][a-z0-9_-]{0,63}$/.test(product)) throw new Error("invalid_extension_product");

@@ -32,10 +32,12 @@ from bot.app.web.support_schemas import (
     AdminSupportUserOut,
     AdminSupportUserSnapshotOut,
     EmptyObjectOut,
+    SupportCategoryOut,
     SupportMessageButtonOut,
     SupportTicketOut,
     SupportTypingIn,
 )
+from bot.app.web.webapp.payloads import SupportCategory
 from bot.services.broadcast_personalization import (
     known_shortcodes,
     load_broadcast_contexts,
@@ -100,7 +102,7 @@ class AdminTicketPatchPayload(BaseModel):
 
     status: Literal["open", "awaiting_user", "awaiting_admin", "resolved", "closed"] | None = None
     priority: Literal["low", "normal", "high", "urgent"] | None = None
-    category: Literal["billing", "technical", "account", "other"] | None = None
+    category: SupportCategory | None = None
     assigned_admin_id: int | None = None
 
 
@@ -112,10 +114,11 @@ register_contract(
                 "tickets": {
                     "type": "array",
                     "items": schema_ref(AdminSupportTicketOut),
-                }
+                },
+                "plugin_categories": {"type": "array", "items": schema_ref(SupportCategoryOut)},
             }
         ),
-        models=(AdminSupportTicketOut, AdminSupportUserOut, EmptyObjectOut),
+        models=(AdminSupportTicketOut, AdminSupportUserOut, EmptyObjectOut, SupportCategoryOut),
     ),
 )
 register_contract(
@@ -281,6 +284,7 @@ async def admin_support_tickets_route(request: web.Request) -> web.Response:
                 }
                 for ticket in tickets
             ],
+            "plugin_categories": SupportCategoryOut.plugin_options(),
         }
     )
 

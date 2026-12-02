@@ -7722,12 +7722,8 @@
           "category": {
             "anyOf": [
               {
-                "enum": [
-                  "billing",
-                  "technical",
-                  "account",
-                  "other"
-                ],
+                "maxLength": 129,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -11025,12 +11021,8 @@
           },
           "category": {
             "default": "other",
-            "enum": [
-              "billing",
-              "technical",
-              "account",
-              "other"
-            ],
+            "maxLength": 129,
+            "minLength": 1,
             "title": "Category",
             "type": "string"
           },
@@ -18017,6 +18009,36 @@
           "suspended"
         ],
         "title": "SubscriptionSuspensionBody",
+        "type": "object"
+      },
+      "SupportCategoryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "label_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label Key"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "SupportCategoryOut",
         "type": "object"
       },
       "SupportCountsOut": {
@@ -32976,6 +32998,12 @@
                       "const": true,
                       "type": "boolean"
                     },
+                    "plugin_categories": {
+                      "items": {
+                        "$ref": "#/components/schemas/SupportCategoryOut"
+                      },
+                      "type": "array"
+                    },
                     "tickets": {
                       "items": {
                         "$ref": "#/components/schemas/AdminSupportTicketOut"
@@ -32985,7 +33013,8 @@
                   },
                   "required": [
                     "ok",
-                    "tickets"
+                    "tickets",
+                    "plugin_categories"
                   ],
                   "type": "object"
                 }
@@ -45957,6 +45986,12 @@
                       "const": true,
                       "type": "boolean"
                     },
+                    "plugin_categories": {
+                      "items": {
+                        "$ref": "#/components/schemas/SupportCategoryOut"
+                      },
+                      "type": "array"
+                    },
                     "tickets": {
                       "items": {
                         "$ref": "#/components/schemas/SupportTicketOut"
@@ -45967,7 +46002,8 @@
                   "required": [
                     "ok",
                     "tickets",
-                    "counts"
+                    "counts",
+                    "plugin_categories"
                   ],
                   "type": "object"
                 }

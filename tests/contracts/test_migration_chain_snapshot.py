@@ -158,6 +158,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0144_audience_history",
     "0145_promo_balance",
     "0146_promo_issuance",
+    "0147_support_categories",
 ]
 
 

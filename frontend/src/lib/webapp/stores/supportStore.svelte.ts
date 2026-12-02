@@ -27,6 +27,7 @@ import { createSupportTypingHeartbeat } from "../supportTyping.js";
 import { messageRequestBody } from "$lib/messageImage";
 import { isCustomEmojiId } from "$lib/richtext/customEmoji";
 import { isMaintenanceFailure } from "../maintenance";
+import type { PluginSupportCategory } from "../supportCategories";
 
 type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 type TicketRecord = Record<string, unknown> & {
@@ -62,6 +63,7 @@ type SupportListResult = SupportTicketsResponse | { ok: false; error: "maintenan
 export type SupportPayment = components["schemas"]["SupportPaymentOut"];
 export type SupportState = {
   tickets: TicketRecord[];
+  pluginCategories: PluginSupportCategory[];
   openedTicketId: number | null;
   openedTicket: TicketRecord | null;
   messages: MessageRecord[];
@@ -191,6 +193,7 @@ export function createSupportStore({
 
   const state = $state<SupportStore>({
     tickets: [],
+    pluginCategories: [],
     openedTicketId: null,
     openedTicket: null,
     messages: [],
@@ -370,6 +373,7 @@ export function createSupportStore({
         if (res?.ok) {
           const payload = unwrap(res);
           state.tickets = arrayRecords(payload.tickets) as TicketRecord[];
+          state.pluginCategories = payload.plugin_categories ?? [];
           state.counts = countsRecord(payload.counts, state.counts);
           state.loadedFilter = requestKey;
         } else if (asRecord(res).error) {

@@ -69,4 +69,34 @@ describe("customer extension host", () => {
     expect(await host.confirm("Proceed?")).toBe(true);
     expect(notify).toHaveBeenCalledWith("Ready");
   });
+
+  it("creates a support ticket through the current session without navigating", async () => {
+    const fetchMock = vi.fn(async (_url: string, _options: RequestInit) =>
+      Response.json({ ok: true, ticket: { ticket_id: 42, category: "sample:connection" } })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const host = createExtensionHost(
+      createApiClient({ getCsrfToken: () => "session-csrf" }),
+      "sample",
+      (key) => key
+    );
+    const draft = {
+      subject: "Help",
+      body: "The profile fails to update.",
+      category: "sample:connection",
+      user_id: 17,
+    };
+
+    expect(await host.createSupportTicket(draft)).toMatchObject({ ticket_id: 42 });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/support/tickets");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(String(options.body))).toEqual({
+      subject: draft.subject,
+      body: draft.body,
+      category: draft.category,
+      body_format: "text",
+    });
+    expect((options.headers as Headers).get("X-CSRF-Token")).toBe("session-csrf");
+  });
 });

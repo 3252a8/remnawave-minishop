@@ -8,11 +8,25 @@ from typing import Any
 from pydantic import ConfigDict, Field
 
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
+from bot.plugins.extensions.support_categories import plugin_support_categories
 from bot.services.support_message_body import normalize_body_format
 from bot.services.support_message_buttons import support_buttons_payload
 from db.activity_models import support_message_image_ids
 from db.models import Payment
 from db.payment_history import PaymentHistoryState, payment_history_state
+
+
+class SupportCategoryOut(HttpResponseModel):
+    id: str
+    label: str
+    label_key: str | None = None
+
+    @classmethod
+    def plugin_options(cls) -> list[dict[str, Any]]:
+        return [
+            cls(id=key, label=category.label, label_key=category.label_key).model_dump(mode="json")
+            for key, category in plugin_support_categories().items()
+        ]
 
 
 class SupportPaymentOut(HttpResponseModel):

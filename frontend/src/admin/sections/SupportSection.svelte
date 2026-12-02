@@ -8,6 +8,7 @@
   } from "$lib/admin/supportReplyDraft";
   import { supportMessageImageUrls } from "$lib/messageImage";
   import { escapeHtml } from "$lib/richtext/escape";
+  import { supportCategoryOptions } from "$lib/webapp/supportCategories";
   import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { followTicketMessages } from "$lib/followTicketMessages";
@@ -42,6 +43,7 @@
 
   let {
     at = (key) => key,
+    t = (key, _params, fallback) => fallback || key,
     initialTicketId = null,
     currentLang = "en",
     panelStatusBadge,
@@ -50,6 +52,7 @@
     onOpenUserCard = () => {},
   }: {
     at?: TranslateFn;
+    t?: TranslateFn;
     initialTicketId?: number | string | null;
     currentLang?: string;
     panelStatusBadge?: (user: { panel_status: string }) => { label: string };
@@ -158,13 +161,14 @@
     { value: "high", label: at("support_priority_high", {}, "High") },
     { value: "urgent", label: at("support_priority_urgent", {}, "Urgent") },
   ]);
+  const categoryOptions = $derived(supportCategoryOptions(supportStore.pluginCategories, t));
   const categoryFilterOptions = $derived([
     { value: "all", label: at("support_filter_all_categories", {}, "All categories") },
-    { value: "billing", label: at("support_category_billing", {}, "Billing") },
-    { value: "technical", label: at("support_category_technical", {}, "Technical") },
-    { value: "account", label: at("support_category_account", {}, "Account") },
-    { value: "other", label: at("support_category_other", {}, "Other") },
+    ...categoryOptions,
   ]);
+  const categoryLabels = $derived(
+    new Map(categoryOptions.map(({ value, label }) => [value, label]))
+  );
   const sortOptions = $derived([
     { value: "importance_desc", label: at("support_sort_importance_desc", {}, "Most important") },
     { value: "updated_desc", label: at("sort_updated_desc", {}, "Newest activity") },
@@ -475,6 +479,7 @@
           {#each tickets as ticket (ticket.ticket_id)}
             <SupportInboxRow
               {ticket}
+              categoryLabel={categoryLabels.get(ticket.category)}
               active={openedTicketId === ticket.ticket_id}
               {currentLang}
               {at}
@@ -505,6 +510,7 @@
 {#snippet ticketInfo()}
   <SupportTicketHeader
     ticket={openedTicket}
+    {categoryOptions}
     {at}
     onPatch={patchTicketFromHeader}
     onClose={() => supportStore.closeTicket()}

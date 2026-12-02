@@ -8625,7 +8625,7 @@ export interface components {
        * Category
        * @default null
        */
-      category: ("billing" | "technical" | "account" | "other") | null;
+      category: string | null;
       /**
        * Priority
        * @default null
@@ -10124,9 +10124,8 @@ export interface components {
       /**
        * Category
        * @default other
-       * @enum {string}
        */
-      category: "billing" | "technical" | "account" | "other";
+      category: string;
       /**
        * Payment Id
        * @default null
@@ -13120,6 +13119,18 @@ export interface components {
       subscription_id: number;
       /** Suspended */
       suspended: boolean;
+    };
+    /** SupportCategoryOut */
+    SupportCategoryOut: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /**
+       * Label Key
+       * @default null
+       */
+      label_key: string | null;
     };
     /**
      * SupportCountsOut
@@ -20094,6 +20105,7 @@ export interface operations {
           "application/json": {
             /** @constant */
             ok: true;
+            plugin_categories: components["schemas"]["SupportCategoryOut"][];
             tickets: components["schemas"]["AdminSupportTicketOut"][];
           };
         };
@@ -25427,6 +25439,7 @@ export interface operations {
             counts: components["schemas"]["SupportCountsOut"];
             /** @constant */
             ok: true;
+            plugin_categories: components["schemas"]["SupportCategoryOut"][];
             tickets: components["schemas"]["SupportTicketOut"][];
           };
         };

@@ -45,7 +45,7 @@ class SupportTicket(Base):
     ticket_id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
     subject = Column(String(160), nullable=False)
-    category = Column(String(32), nullable=False, default="other", index=True)
+    category = Column(String(129), nullable=False, default="other", index=True)
     priority = Column(String(16), nullable=False, default="normal", index=True)
     status = Column(String(24), nullable=False, default="open", index=True)
     assigned_admin_id = Column(BigInteger, nullable=True, index=True)

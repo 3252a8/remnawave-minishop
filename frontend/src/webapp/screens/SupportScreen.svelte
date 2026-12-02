@@ -28,6 +28,7 @@
   } from "$lib/webapp/supportListHint.js";
   import type { SupportListRevealState } from "$lib/webapp/supportListReveal.js";
   import { createSupportListReveal } from "$lib/webapp/supportListReveal.js";
+  import { supportCategoryOptions } from "$lib/webapp/supportCategories.js";
 
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type TicketRecord = Record<string, unknown> & { ticket_id?: number };
@@ -79,6 +80,10 @@
 
   const tickets = $derived(supportStore.tickets);
   const creating = $derived(supportStore.creating);
+  const categories = $derived(supportCategoryOptions(supportStore.pluginCategories, t));
+  const selectedCategory = $derived(
+    categories.some((option) => option.value === category) ? category : "other"
+  );
   const statusFilter = $derived(supportStore.statusFilter);
   const counts = $derived(supportStore.counts);
   const activeFilter = $derived(statusFilter || "all");
@@ -230,8 +235,8 @@
         subject,
         body,
         body_format: "html",
-        category,
-        payment_id: category === "billing" && paymentId ? Number(paymentId) : null,
+        category: selectedCategory,
+        payment_id: selectedCategory === "billing" && paymentId ? Number(paymentId) : null,
         priority: "normal",
       },
       images
@@ -254,9 +259,7 @@
   function loadCreateDraft(scope: string) {
     const draft = readSupportDraft("new", scope);
     subject = typeof draft?.subject === "string" ? draft.subject.slice(0, maxSubjectLength) : "";
-    category = ["billing", "technical", "account"].includes(String(draft?.category))
-      ? (draft?.category as DraftPayload["category"])
-      : "other";
+    category = typeof draft?.category === "string" ? draft.category : "other";
     paymentId = typeof draft?.paymentId === "string" ? draft.paymentId : "";
     body = typeof draft?.body === "string" ? draft.body.slice(0, DRAFT_BODY_STORAGE_CAP) : "";
     loadedCreateDraftScope = scope;
@@ -333,7 +336,8 @@
               />
             </label>
             <SupportTicketFields
-              bind:category
+              {categories}
+              bind:category={() => selectedCategory, (value) => (category = value)}
               bind:paymentId
               disabled={creating}
               {t}

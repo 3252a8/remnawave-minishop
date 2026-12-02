@@ -630,6 +630,7 @@
                     runtimeEntry={ADMIN_SECTIONS.find((section) => section.id === active)
                       ?.runtimeEntry}
                     {at}
+                    {t}
                     {availableFeatures}
                     {brand}
                     {currentLang}

@@ -19,6 +19,7 @@ import { snapshotForPayload } from "./snapshotForPayload.svelte";
 import { isCustomEmojiId } from "$lib/richtext/customEmoji";
 import { buildTelegramEmojiMediaPath } from "$lib/telegramEmoji/paths";
 import type { CustomEmojiMediaLoader } from "$lib/richtext/types";
+import type { PluginSupportCategory } from "$lib/webapp/supportCategories";
 
 type AdminApi = ApiClient["api"];
 type AdminApiBlob = ApiClient["apiBlob"];
@@ -60,6 +61,7 @@ export type SupportMessage = components["schemas"]["AdminSupportMessageOut"];
 
 export type AdminSupportState = {
   tickets: SupportTicket[];
+  pluginCategories: PluginSupportCategory[];
   stats: SupportStats;
   filters: SupportFilters;
   loading: boolean;
@@ -168,6 +170,7 @@ export function createAdminSupportStore({
   let tickets = $state.raw<SupportTicket[]>([]);
   let messages = $state.raw<SupportMessage[]>([]);
   const state = $state<ProxiedSupportState>({
+    pluginCategories: [],
     stats: {
       partner_attention_total: 0,
       active: 0,
@@ -232,6 +235,7 @@ export function createAdminSupportStore({
   function getSnapshot() {
     return snapshotForPayload({
       tickets,
+      pluginCategories: state.pluginCategories,
       stats: state.stats,
       filters: state.filters,
       loading: state.loading,
@@ -325,7 +329,11 @@ export function createAdminSupportStore({
       const res = await api(buildAdminSupportTicketsPath(params));
       if (res?.ok) {
         const payload = unwrap(res);
-        updateState((s) => ({ ...s, tickets: asTickets(payload.tickets) }));
+        updateState((s) => ({
+          ...s,
+          tickets: asTickets(payload.tickets),
+          pluginCategories: payload.plugin_categories ?? [],
+        }));
       } else onToast(adminErrorMessage(res, at));
     } finally {
       if (!silent) updateState((s) => ({ ...s, loading: false }));

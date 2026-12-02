@@ -1,7 +1,16 @@
 from typing import Annotated, Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
+from bot.plugins.extensions.support_categories import validate_support_category
 from bot.services.activation_code_input import ActivationCodeString
 from bot.services.email_auth_service import normalize_email
 
@@ -252,7 +261,9 @@ class WebAppDeviceRenamePayload(BaseModel):
     name: DeviceNameTransportString = ""
 
 
-SupportCategory = Literal["billing", "technical", "account", "other"]
+SupportCategory = Annotated[
+    str, StringConstraints(min_length=1, max_length=129), AfterValidator(validate_support_category)
+]
 SupportPriority = Literal["low", "normal", "high", "urgent"]
 SupportStatus = Literal["open", "awaiting_user", "awaiting_admin", "resolved", "closed"]
 
