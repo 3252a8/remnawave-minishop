@@ -1,6 +1,7 @@
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
+import { adminDiagnosticsDemoResponse } from "./adminDiagnostics";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
 import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
 import { DEV_MOCK } from "../previewMock.js";
@@ -392,32 +393,8 @@ export function demoApiResponse(
     return clone(decoratedDetail);
   }
 
-  if (cleanPath === "/admin/diagnostics/vpn-blocks/summary") {
-    const hours = Number(params.get("hours") || 24);
-    return {
-      ok: true,
-      window_hours: hours,
-      total_reports: 0,
-      unique_users: 0,
-      by_server: [],
-      by_operator: [],
-      by_server_operator: [],
-    };
-  }
-
-  if (cleanPath === "/admin/diagnostics/vpn-blocks") {
-    const hours = Number(params.get("hours") || 24);
-    const limit = Number(params.get("limit") || 50);
-    const offset = Number(params.get("offset") || 0);
-    return {
-      ok: true,
-      window_hours: hours,
-      total: 0,
-      limit,
-      offset,
-      reports: [],
-    };
-  }
+  const diagnosticsResponse = adminDiagnosticsDemoResponse(cleanPath, params);
+  if (diagnosticsResponse !== undefined) return diagnosticsResponse;
 
   if (cleanPath === "/admin/logs") {
     let logs = [...(DATASET.adminLogs || [])];

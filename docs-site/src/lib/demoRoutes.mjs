@@ -25,6 +25,7 @@ export const demoAdminRoutes = [
   "ads",
   "broadcast",
   "logs",
+  "vpn_blocks",
   "support",
   "tariffs",
   "appearance",

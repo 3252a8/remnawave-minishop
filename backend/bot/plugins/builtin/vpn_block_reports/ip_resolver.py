@@ -235,7 +235,7 @@ class IpGeoResolver:
             self._memory.popitem(last=False)
 
     async def _redis_get(self, settings: Any, digest: str) -> IpGeoInfo | None:
-        if settings is None or not getattr(settings, "REDIS_URL", None):
+        if settings is None or not settings.REDIS_URL:
             return None
         try:
             async with asyncio.timeout(0.3):
@@ -254,7 +254,7 @@ class IpGeoResolver:
         return None
 
     async def _redis_set(self, settings: Any, digest: str, info: IpGeoInfo) -> None:
-        if settings is None or not getattr(settings, "REDIS_URL", None):
+        if settings is None or not settings.REDIS_URL:
             return
         try:
             async with asyncio.timeout(0.3):

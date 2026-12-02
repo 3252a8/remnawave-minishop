@@ -27,13 +27,11 @@
     Users,
     X,
   } from "$components/ui/icons.js";
+  import { unwrap, type ApiClient, type GetResponse } from "../../lib/webapp/publicApi";
   import {
     buildAdminVpnBlocksPath,
     buildAdminVpnBlocksSummaryPath,
-    unwrap,
-    type ApiClient,
-    type GetResponse,
-  } from "../../lib/webapp/publicApi";
+  } from "../../lib/webapp/adminDiagnosticsPaths";
   import { adminErrorMessage } from "../../lib/admin/errors.js";
   import {
     buildVpnBlockListParams,
