@@ -299,6 +299,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             payment,
             payment_db_id,
             allow_subscription_end_change,
+            catalog=tariffs_config,
         ):
             return None
         previous_squad_subscription = current_active_sub

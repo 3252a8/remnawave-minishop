@@ -68,6 +68,10 @@ def registration_invite_only_enabled(settings: Settings) -> bool:
         return bool(settings.REGISTRATION_INVITE_ONLY_ENABLED)
 
 
+def registration_invite_preflight_enabled(settings: Settings) -> bool:
+    return registration_invite_only_enabled(settings) or has_invite_policies()
+
+
 def referral_program_enabled(settings: Settings) -> bool:
     try:
         return bool(settings.referral_settings.enabled)
@@ -215,7 +219,7 @@ async def _lookup_referrer_by_user_id(
     current_user_id: int | None,
 ) -> tuple[int | None, bool]:
     ref_user = await user_dal.get_user_by_id(session, int(raw_user_id))
-    if not ref_user:
+    if not ref_user or getattr(ref_user, "is_banned", False):
         return None, False
     if _is_self_referrer(ref_user, current_user_id):
         return None, True
@@ -234,7 +238,7 @@ async def _lookup_referrer_by_code(
         code,
         include_legacy=include_legacy,
     )
-    if not ref_user:
+    if not ref_user or getattr(ref_user, "is_banned", False):
         return None, False
     if _is_self_referrer(ref_user, current_user_id):
         return None, True

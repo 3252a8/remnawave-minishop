@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from datetime import UTC, datetime
@@ -47,6 +48,9 @@ class InviteOnlyRegistrationTests(unittest.IsolatedAsyncioTestCase):
             TELEGRAM_LOGIN_ENABLED=True,
             REFERRAL_PROGRAM_ENABLED=referral_program_enabled,
             REGISTRATION_INVITE_ONLY_ENABLED=invite_only,
+            EMAIL_CODE_RESEND_SECONDS=60,
+            REDIS_URL=None,
+            trusted_proxies=[],
             LEGACY_REFS=True,
             compatibility_settings=SimpleNamespace(remnashop_referral_code_compat_enabled=False),
             WEBAPP_SESSION_SECRET="session-secret",
@@ -492,6 +496,9 @@ class InviteOnlyRegistrationTests(unittest.IsolatedAsyncioTestCase):
             email_auth_service=email_service,
         )
         request.headers = {"X-Tariff-Access-Code": "AB" * 16}
+        request.remote = "192.0.2.1"
+        request.app["webapp_rate_limit_buckets"] = {}
+        request.app["webapp_rate_limit_lock"] = asyncio.Lock()
 
         response = await auth_email.email_auth_request_route(request)
 
@@ -506,6 +513,55 @@ class InviteOnlyRegistrationTests(unittest.IsolatedAsyncioTestCase):
             email_service.request_code.await_args.kwargs["tariff_access_code"],
             "ab" * 16,
         )
+        limited = await auth_email.email_auth_request_route(request)
+        self.assertEqual(limited.status, 429)
+        email_service.request_code.assert_awaited_once()
+
+    async def test_email_delivery_failure_has_neutral_status_under_invite_only_registration(self):
+        for invite_only, expected_status in [(True, 200), (False, 502)]:
+            with self.subTest(invite_only=invite_only):
+                request = self._request(
+                    self._settings(invite_only=invite_only),
+                    {"email": "new@example.com", "language": "en"},
+                    email_auth_service=SimpleNamespace(
+                        request_code=AsyncMock(side_effect=RuntimeError("SMTP unavailable"))
+                    ),
+                    webapp_rate_limit_buckets={},
+                    webapp_rate_limit_lock=asyncio.Lock(),
+                )
+                request.headers = {}
+                request.remote = "192.0.2.1"
+
+                response = await auth_email.email_auth_request_route(request)
+
+                self.assertEqual(response.status, expected_status)
+                if invite_only:
+                    self.assertEqual(json.loads(response.text), {"ok": True})
+
+    async def test_banned_referrer_cannot_invite_by_id_or_code(self):
+        banned = SimpleNamespace(user_id=42, is_banned=True)
+        session = AsyncMock()
+        with (
+            patch(
+                "bot.services.registration_invite_gate.user_dal.get_user_by_id",
+                AsyncMock(return_value=banned),
+            ),
+            patch(
+                "bot.services.registration_invite_gate.user_dal.get_user_by_referral_code",
+                AsyncMock(return_value=banned),
+            ),
+        ):
+            for value in ("42", "ABC123"):
+                with self.subTest(value=value):
+                    result = await evaluate_registration_invite(
+                        session,
+                        value,
+                        settings=self._settings(),
+                        current_user_id=None,
+                        source="telegram_start",
+                    )
+                    self.assertTrue(result.requires_invite)
+                    self.assertIsNone(result.referrer_user_id)
 
     async def test_email_verify_existing_user_without_ref_is_allowed(self):
         settings = self._settings(invite_only=True)

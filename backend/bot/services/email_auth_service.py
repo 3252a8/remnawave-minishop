@@ -19,12 +19,16 @@ from bot.middlewares.i18n import JsonI18n
 from bot.services.email_custom_emoji import prepare_email_custom_emoji
 from bot.services.email_templates import EmailContent, EmailInlineImage, render_login_code
 from bot.services.message_audit import log_user_message_delivery
+from bot.services.registration_invite_gate import (
+    evaluate_registration_invite,
+    registration_invite_preflight_enabled,
+)
 from bot.utils.outbound_network import OutboundPolicy
 from bot.utils.smtp_transport import GuardedSMTP, GuardedSMTPSSL
 from config.settings import Settings
 from config.tariffs_config import normalize_tariff_access_code
-from db.dal import security_dal, user_dal
-from db.models import EmailVerificationCode
+from db.dal import security_dal, user_dal, user_email_dal
+from db.models import EmailVerificationCode, User
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +222,9 @@ class EmailAuthService:
         if not is_valid_email(normalized_email):
             return EmailCodeRequestResult(ok=False, error="invalid_email")
 
+        signup_restricted = purpose == "login" and registration_invite_preflight_enabled(
+            self.settings
+        )
         now = datetime.now(UTC)
         throttle = await security_dal.check_throttle(
             session,
@@ -226,6 +233,9 @@ class EmailAuthService:
             now=now,
         )
         if throttle.locked:
+            # Private verification state must not change the public signup response.
+            if signup_restricted:
+                return EmailCodeRequestResult(ok=True)
             return EmailCodeRequestResult(
                 ok=False,
                 error="rate_limited",
@@ -245,11 +255,31 @@ class EmailAuthService:
             resend_after = max(1, int(self.settings.EMAIL_CODE_RESEND_SECONDS))
             elapsed = int((now - created_at).total_seconds())
             if elapsed < resend_after and latest_code.consumed_at is None:
+                if signup_restricted:
+                    return EmailCodeRequestResult(ok=True)
                 return EmailCodeRequestResult(
                     ok=False,
                     error="rate_limited",
                     retry_after=resend_after - elapsed,
                 )
+
+        login_user: User | None = None
+        if signup_restricted:
+            login_user = await user_dal.get_user_by_email(session, normalized_email) or (
+                await user_email_dal.get_user_by_verified_email_address(session, normalized_email)
+            )
+            if login_user is None:
+                invite_check = await evaluate_registration_invite(
+                    session,
+                    referral_param,
+                    settings=self.settings,
+                    current_user_id=None,
+                    source="webapp",
+                    stage="preflight",
+                    email=normalized_email,
+                )
+                if invite_check.requires_invite:
+                    return EmailCodeRequestResult(ok=True)
 
         await session.execute(
             update(EmailVerificationCode)
@@ -315,7 +345,9 @@ class EmailAuthService:
         else:
             logger.info("QA email auth code generated without SMTP delivery.")
         resolved_target_user_id = target_user_id
-        if resolved_target_user_id is None:
+        if signup_restricted and login_user is not None:
+            resolved_target_user_id = int(login_user.user_id)
+        elif resolved_target_user_id is None and not signup_restricted:
             try:
                 existing_user = await user_dal.get_user_by_email(session, normalized_email)
                 resolved_target_user_id = (

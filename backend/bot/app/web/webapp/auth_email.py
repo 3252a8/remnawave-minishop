@@ -11,9 +11,12 @@ from bot.app.web.context import (
     get_settings,
 )
 from bot.app.web.webapp_auth import create_webapp_session_token
-from bot.services.email_auth_service import EmailAuthService
+from bot.services.email_auth_service import EmailAuthService, normalize_email
 from bot.services.partner_program_service import PartnerProgramService
-from bot.services.registration_invite_gate import evaluate_registration_invite
+from bot.services.registration_invite_gate import (
+    evaluate_registration_invite,
+    registration_invite_preflight_enabled,
+)
 from config.settings import Settings
 from db.dal import security_dal, user_dal, user_email_dal
 from db.models import User
@@ -40,6 +43,7 @@ from .payloads import (
     WebAppEmailPasswordPayload,
     WebAppEmailRequestPayload,
 )
+from .rate_limits import check_request_limits, client_ip
 from .response_helpers import json_response
 
 logger = logging.getLogger(__name__)
@@ -160,7 +164,20 @@ async def email_password_auth_route(request: web.Request) -> web.Response:
 async def email_auth_request_route(request: web.Request) -> web.Response:
     settings: Settings = get_settings(request)
     email_payload = await _parse_model_payload(request, WebAppEmailRequestPayload)
-    email = email_payload.email
+    email = normalize_email(email_payload.email)
+    if registration_invite_preflight_enabled(settings):
+        limited = await check_request_limits(
+            request, [(f"email-code-request:ip:{client_ip(request)}", 20)], window_seconds=60
+        )
+        if limited is not None:
+            return limited
+        limited = await check_request_limits(
+            request,
+            [(f"email-code-request:email:{email}", 1)],
+            window_seconds=settings.EMAIL_CODE_RESEND_SECONDS,
+        )
+        if limited is not None:
+            return limited
     lang = _normalize_language(str(email_payload.language or settings.DEFAULT_LANGUAGE))
     referral_param = str(email_payload.referral_code or email_payload.start_param or "")
     return await _request_email_code(
@@ -440,6 +457,8 @@ async def _request_email_code(
         except Exception:
             await session.rollback()
             logger.exception("Failed to send email verification code")
+            if purpose == "login" and registration_invite_preflight_enabled(get_settings(request)):
+                return json_response({"ok": True})
             return _json_error(502, "email_send_failed", "Failed to send email")
 
 

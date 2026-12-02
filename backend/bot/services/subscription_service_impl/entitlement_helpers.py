@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.infra import events
 from bot.infra.event_payloads import SubscriptionTariffChangedPayload
 from bot.services.checkout_addons import CheckoutAddonGrants
-from config.tariffs_config import Tariff
+from config.tariffs_config import Tariff, TariffsConfig
 from db.dal import subscription_dal, tariff_dal, user_dal
 from db.models import Payment, Subscription
 from db.transaction_events import defer_event_until_commit
@@ -60,6 +60,21 @@ def subscription_is_trial(subscription: Any | None) -> bool:
     provider = str(getattr(subscription, "provider", "") or "").strip().lower()
     status = str(getattr(subscription, "status_from_panel", "") or "").strip().upper()
     return provider == "trial" or status == "TRIAL"
+
+
+def period_purchase_requires_tariff_switch(
+    catalog: TariffsConfig, active: Subscription | None, target: Tariff
+) -> bool:
+    if target.billing_model != "period" or active is None or subscription_is_trial(active):
+        return False
+    active_key = str(getattr(active, "tariff_key", "") or "").strip()
+    if not active_key:
+        return False
+    active_tariff = catalog.get(active_key)
+    if active_tariff is not None and active_tariff.billing_model == "traffic":
+        return False
+    target_tariff = catalog.get(target.key) or target
+    return (active_tariff.key if active_tariff else active_key) != target_tariff.key
 
 
 def immutable_subscription_start(
@@ -201,6 +216,8 @@ def checkout_context_matches(
     payment: Payment | None,
     payment_db_id: int | None,
     allow_subscription_end_change: bool,
+    *,
+    catalog: TariffsConfig | None,
 ) -> bool:
     if checkout_grants.active_context_present:
         from bot.payment_providers.shared.entitlement_context import (
@@ -231,6 +248,17 @@ def checkout_context_matches(
                 current_end_at,
             )
             return False
+    if (
+        catalog
+        and tariff
+        and not getattr(payment, "is_auto_renew", False)
+        and period_purchase_requires_tariff_switch(catalog, current_active_sub, tariff)
+    ):
+        logger.warning(
+            "Subscription payment %s requires a tariff switch before activation",
+            payment_db_id,
+        )
+        return False
     if checkout_grants.has_addons and current_active_sub and tariff and not current_active_is_trial:
         active_key = str(getattr(current_active_sub, "tariff_key", "") or "").strip()
         active_tariff = (

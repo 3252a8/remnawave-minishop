@@ -40,6 +40,9 @@ from bot.services.checkout_promos import (
 )
 from bot.services.partner_checkout_promos import partner_promo_exhausted
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.entitlement_helpers import (
+    period_purchase_requires_tariff_switch,
+)
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import (
     callback_data,
@@ -52,6 +55,7 @@ from config.tariffs_config import (
     default_currency_key_for_settings,
     default_payment_currency_code_for_settings,
 )
+from db.dal import subscription_dal
 
 from .core_common import (
     _assigned_tariff_key,
@@ -500,6 +504,13 @@ async def select_tariff_callback(
     except Exception:
         await callback.answer(get_text("error_try_again"), show_alert=True)
         return
+    if tariff.billing_model == "period" and period_purchase_requires_tariff_switch(
+        config,
+        await subscription_dal.get_active_subscription_by_user_id(session, account_user_id),
+        tariff,
+    ):
+        await callback.answer(get_text("wa_tariff_switch_required"), show_alert=True)
+        return
     default_currency = default_currency_key_for_settings(settings)
     candidates = await _promo_candidates(session, user_id=account_user_id, settings=settings)
     promo_quotes = await _period_promo_quotes(
@@ -619,6 +630,13 @@ async def select_tariff_period_callback(
         )
     except (ValueError, KeyError):
         await callback.answer(get_text("error_try_again"), show_alert=True)
+        return
+    if period_purchase_requires_tariff_switch(
+        config,
+        await subscription_dal.get_active_subscription_by_user_id(session, account_user_id),
+        tariff,
+    ):
+        await callback.answer(get_text("wa_tariff_switch_required"), show_alert=True)
         return
     default_currency = default_currency_key_for_settings(settings)
     currency_code = default_payment_currency_code_for_settings(settings)

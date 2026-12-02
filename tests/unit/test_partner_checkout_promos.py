@@ -174,6 +174,11 @@ def test_period_callback_uses_partner_price_and_renders_a_notice(monkeypatch, le
     monkeypatch.setattr(module, "_resolve_period_promo", resolve_period)
     monkeypatch.setattr(module, "require_telegram_account_id", AsyncMock(return_value=9))
     monkeypatch.setattr(core_purchase, "_assigned_tariff_key", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        core_purchase.subscription_dal,
+        "get_active_subscription_by_user_id",
+        AsyncMock(return_value=None),
+    )
     check_exhausted = AsyncMock(return_value=exhausted)
     monkeypatch.setattr(core_purchase, "partner_promo_exhausted", check_exhausted)
     # Exercise the real keyboard and provider callback encoding but isolate the shop's

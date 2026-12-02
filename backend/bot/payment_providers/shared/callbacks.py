@@ -24,7 +24,7 @@ from config.settings import Settings
 from config.subscription_periods import sale_mode_duration_days
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import payment_dal, subscription_dal
-from db.models import Payment
+from db.models import Payment, Subscription
 
 from .common import (
     Translator,
@@ -155,6 +155,7 @@ async def quote_hwid_callback_parts(
     settings: Any | None = None,
     provider_spec: Any | None = None,
 ) -> tuple[PaymentCallbackParts | None, dict[str, Any] | None]:
+    active_subscription = None
     if sale_mode_base(parts.sale_mode) in {"subscription", "tariff_upgrade"}:
         active_subscription = await subscription_dal.get_active_subscription_by_user_id(
             session,
@@ -180,6 +181,7 @@ async def quote_hwid_callback_parts(
             subscription_service=subscription_service,
             settings=settings,
             currency=currency,
+            active_subscription=active_subscription,
         )
         if quoted_parts is None:
             return None, None
@@ -400,6 +402,7 @@ async def _quote_configured_callback_parts(
     subscription_service: Any,
     settings: Any,
     currency: str,
+    active_subscription: Subscription | None,
 ) -> PaymentCallbackParts | None:
     """Rebuild a Telegram callback quote from current server configuration.
 
@@ -449,12 +452,11 @@ async def _quote_configured_callback_parts(
             target = tariffs_config.require_configured(tariff_key)
         except Exception:
             return None
-        active_sub = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
-        if not active_sub:
+        if active_subscription is None:
             return None
         options = await subscription_service.calculate_tariff_switch_options_with_hwid(
             session,
-            active_sub,
+            active_subscription,
             target,
         )
         price = float(options.get("paid_diff_rub") or 0)
@@ -472,7 +474,13 @@ async def _quote_configured_callback_parts(
         return None
 
     if base == "subscription":
-        if tariff.billing_model != "period":
+        from bot.services.subscription_service_impl.entitlement_helpers import (
+            period_purchase_requires_tariff_switch,
+        )
+
+        if tariff.billing_model != "period" or period_purchase_requires_tariff_switch(
+            tariffs_config, active_subscription, tariff
+        ):
             return None
         months = parse_positive_int_units(parts.months)
         if months is None or months not in tariff.enabled_periods:
