@@ -222,10 +222,16 @@
               bind:checked={telegramEnabled}
               disabled={busy || !hasTelegram}
             />
-            {at("broadcast_channel_telegram", {}, "Telegram")}
-            {#if !hasTelegram}<small class="admin-muted"
-                >{at("user_message_no_telegram", {}, "no linked account")}</small
-              >{/if}
+            <span class="admin-check-copy">
+              <span class="admin-check-title">
+                {at("broadcast_channel_telegram", {}, "Telegram")}
+              </span>
+              {#if !hasTelegram}
+                <small class="admin-muted">
+                  {at("user_message_no_telegram", {}, "No linked account")}
+                </small>
+              {/if}
+            </span>
           </label>
           <label class="admin-check" class:is-disabled={!hasEmail}>
             <Checkbox
@@ -235,10 +241,16 @@
               bind:checked={emailEnabled}
               disabled={busy || !hasEmail}
             />
-            {at("broadcast_channel_email", {}, "Email")}
-            {#if !hasEmail}<small class="admin-muted"
-                >{at("user_message_no_email", {}, "no linked address")}</small
-              >{/if}
+            <span class="admin-check-copy">
+              <span class="admin-check-title">
+                {at("broadcast_channel_email", {}, "Email")}
+              </span>
+              {#if !hasEmail}
+                <small class="admin-muted">
+                  {at("user_message_no_email", {}, "No linked address")}
+                </small>
+              {/if}
+            </span>
           </label>
           {#if pushChannel}
             <label class="admin-check" class:is-disabled={!pushAvailable}>
@@ -249,22 +261,28 @@
                 bind:checked={pushEnabled}
                 disabled={busy || !pushAvailable}
               />
-              {at(pushChannel.labelKey, {}, pushChannel.fallbackLabel)}
-              {#if !pushAvailable && pushChannel.reason}
-                <small class="admin-muted">{broadcastChannelReason(pushChannel.reason, at)}</small>
-              {/if}
-              <small class="admin-muted">
-                {at(
-                  "user_message_push_hint",
-                  {},
-                  "Plain text to subscribed devices; images and inline buttons are not displayed."
-                )}
-              </small>
+              <span class="admin-check-copy">
+                <span class="admin-check-title">
+                  {at(pushChannel.labelKey, {}, pushChannel.fallbackLabel)}
+                </span>
+                {#if !pushAvailable && pushChannel.reason}
+                  <small class="admin-muted">{broadcastChannelReason(pushChannel.reason, at)}</small
+                  >
+                {:else}
+                  <small class="admin-muted">
+                    {at(
+                      "user_message_push_hint",
+                      {},
+                      "Plain text to subscribed devices; images and inline buttons are not displayed."
+                    )}
+                  </small>
+                {/if}
+              </span>
             </label>
           {/if}
         </div>
         {#if emailEnabled}
-          <label class="admin-field-label">
+          <label class="admin-field-label admin-user-message-subject">
             <span>{at("broadcast_email_subject_label", {}, "Email subject")}</span>
             <Input
               class="input"
@@ -278,7 +296,7 @@
         {/if}
       </div>
       <div class="admin-field-label">
-        <label class="admin-check">
+        <label class="admin-check" class:is-disabled={busy}>
           <Checkbox
             id="user-message-schedule"
             name="user-message-schedule"
@@ -286,7 +304,11 @@
             bind:checked={scheduleEnabled}
             disabled={busy}
           />
-          {at("broadcast_schedule_later", {}, "Schedule for later")}
+          <span class="admin-check-copy">
+            <span class="admin-check-title">
+              {at("broadcast_schedule_later", {}, "Schedule for later")}
+            </span>
+          </span>
         </label>
         {#if scheduleEnabled}
           <DateInput
@@ -375,9 +397,22 @@
   .admin-user-message-main,
   .admin-user-message-options {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 18px;
     min-width: 0;
+  }
+  .admin-user-action-sheet--message small {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+    line-height: 1.4;
+  }
+  .admin-user-action-sheet--message small.admin-field-error {
+    color: var(--danger-text, var(--danger));
+    font-size: 12px;
+    font-weight: 400;
   }
   .admin-user-message-footer {
     display: flex;
@@ -393,13 +428,40 @@
   }
   .admin-user-message-channels {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+    min-width: 0;
   }
-  .admin-user-message-channels .is-disabled {
+  .admin-check {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .admin-check.is-disabled {
     opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .admin-check-copy {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .admin-check-title {
+    color: var(--admin-text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
   }
   .admin-user-message-channels small {
-    font-size: 11px;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .admin-user-message-subject {
+    margin-top: 6px;
   }
   @container user-detail (min-width: 960px) {
     .admin-user-message-body {

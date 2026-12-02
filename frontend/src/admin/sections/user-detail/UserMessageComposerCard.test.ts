@@ -37,5 +37,20 @@ describe("user message delivery", () => {
     const pushCheckbox = html.match(/<button[^>]*id="user-message-channel-push"[^>]*>/)?.[0];
     expect(pushCheckbox).toBeTruthy();
     expect(pushCheckbox?.includes("disabled")).toBe(!available);
+    if (available) {
+      expect(html).toContain("Plain text to subscribed devices");
+    } else {
+      expect(html).not.toContain("Plain text to subscribed devices");
+    }
+  });
+
+  it("renders structured copy stacks for delivery channels and disabled hints", () => {
+    const html = render(UserMessageComposerCard, {
+      props: { at, userId: 42, hasTelegram: false, hasEmail: true },
+    }).body;
+    expect(html).toContain("admin-check-copy");
+    expect(html).toContain("admin-check-title");
+    expect(html).toContain("No linked account");
+    expect(html).not.toContain("No linked address");
   });
 });
