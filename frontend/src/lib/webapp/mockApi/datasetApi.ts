@@ -302,6 +302,12 @@ export function demoApiResponse(
         system_email: true,
         system_telegram: true,
       },
+      web_push_notifications: detail.web_push_notifications || {
+        active_subscriptions: user?.is_banned ? 0 : 1,
+        enabled: true,
+        can_deliver: !user?.is_banned,
+        unavailable_reason: user?.is_banned ? "user_banned" : null,
+      },
     };
     if (parts[4]) {
       const resource = adminUserResourceDemoResponse(

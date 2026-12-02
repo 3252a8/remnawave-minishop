@@ -446,6 +446,8 @@
                 userId={openedUser?.user_id ?? null}
                 hasTelegram={Boolean(openedUser?.telegram_id)}
                 hasEmail={Boolean(openedUser?.email)}
+                webPush={openedUserDetail?.web_push_notifications ?? null}
+                isBanned={Boolean(openedUser?.is_banned)}
               />
             </Tabs.Content>
 

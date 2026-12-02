@@ -35,6 +35,7 @@ export type AdminLogsResponse = NonNullable<
 type AdminListUser = NonNullable<AdminUsersListResponse["users"]>[number];
 export type AdminSubscription = components["schemas"]["AdminSubscriptionOut"];
 export type AdminPanelSquadOverrides = components["schemas"]["AdminPanelSquadOverridesOut"];
+export type AdminWebPushNotifications = components["schemas"]["AdminWebPushNotificationsOut"];
 export type AdminUserDetail = AdminUserDetailResponse & {
   active_subscription: AdminSubscription | null;
   subscriptions: AdminSubscription[];

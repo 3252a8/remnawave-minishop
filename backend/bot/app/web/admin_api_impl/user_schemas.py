@@ -6,6 +6,7 @@ from typing import Any
 
 from bot.app.web.http_contracts import HttpResponseModel
 from bot.services.telegram_notifications import normalize_telegram_notification_status
+from bot.services.user_notification_preferences import UserNotificationPreferences
 
 
 class AdminUserOut(HttpResponseModel):
@@ -79,6 +80,43 @@ class AdminTelegramNotificationsOut(HttpResponseModel):
             checked_at=iso("telegram_notifications_checked_at"),
             enabled_at=iso("telegram_notifications_enabled_at"),
             blocked_at=iso("telegram_notifications_blocked_at"),
+        )
+
+
+class AdminWebPushNotificationsOut(HttpResponseModel):
+    active_subscriptions: int = 0
+    enabled: bool = False
+    can_deliver: bool = False
+    unavailable_reason: str | None = None
+
+    @classmethod
+    def from_user(
+        cls,
+        user: Any,
+        *,
+        active_subscriptions: int,
+    ) -> AdminWebPushNotificationsOut:
+        count = max(0, int(active_subscriptions))
+        preferences = UserNotificationPreferences.from_user(user)
+        push_enabled = bool(preferences.push_enabled)
+        marketing_push_enabled = bool(preferences.marketing_push)
+        is_banned = bool(getattr(user, "is_banned", False))
+        # Direct admin messages travel the broadcast Web Push provider, which
+        # requires active browser subscriptions, push + marketing_push enabled,
+        # and a non-banned account.
+        if count <= 0:
+            reason: str | None = "no_subscriptions"
+        elif not push_enabled or not marketing_push_enabled:
+            reason = "disabled_by_user"
+        elif is_banned:
+            reason = "user_banned"
+        else:
+            reason = None
+        return cls(
+            active_subscriptions=count,
+            enabled=push_enabled,
+            can_deliver=reason is None,
+            unavailable_reason=reason,
         )
 
 

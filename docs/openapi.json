@@ -9344,6 +9344,39 @@
         "title": "AdminUserWithAvatarOut",
         "type": "object"
       },
+      "AdminWebPushNotificationsOut": {
+        "properties": {
+          "active_subscriptions": {
+            "default": 0,
+            "title": "Active Subscriptions",
+            "type": "integer"
+          },
+          "can_deliver": {
+            "default": false,
+            "title": "Can Deliver",
+            "type": "boolean"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unavailable Reason"
+          }
+        },
+        "title": "AdminWebPushNotificationsOut",
+        "type": "object"
+      },
       "AdvertisingReportOut": {
         "properties": {
           "attributed_users": {
@@ -15295,7 +15328,6 @@
         "type": "object"
       },
       "PromoEffects": {
-        "additionalProperties": false,
         "properties": {
           "applies_to": {
             "default": "all",
@@ -33495,6 +33527,9 @@
                     },
                     "vpn_connection_status": {
                       "type": "string"
+                    },
+                    "web_push_notifications": {
+                      "$ref": "#/components/schemas/AdminWebPushNotificationsOut"
                     }
                   },
                   "required": [
@@ -33515,6 +33550,7 @@
                     "vpn_connection_status",
                     "hwid_devices",
                     "telegram_notifications",
+                    "web_push_notifications",
                     "notification_preferences",
                     "panel_squad_overrides",
                     "partner_attribution",

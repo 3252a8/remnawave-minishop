@@ -4,7 +4,7 @@ from typing import Any
 
 from aiohttp import web
 from sqlalchemy import func as sa_func
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, sessionmaker
 
@@ -39,6 +39,7 @@ from db.dal import (
 )
 from db.dal.user_relationships_dal import has_user_relationships
 from db.models import Payment, Subscription, User, UserTelegramAvatar
+from db.web_push_models import WebPushSubscription
 
 from .auth import _require_admin_user_id
 from .common import (
@@ -54,6 +55,7 @@ from .panel_links import build_panel_user_admin_url
 from .schemas import AdminTelegramNotificationsOut, AdminUserTrialOut
 from .squad_override_schemas import AdminPanelSquadOverridesOut
 from .user_device_summary import build_admin_user_hwid_devices
+from .user_schemas import AdminWebPushNotificationsOut
 from .users_common import _bulk_user_avatar_keys, _serialize_admin_user_with_avatar
 
 logger = logging.getLogger(__name__)
@@ -191,6 +193,19 @@ def _serialize_trial_summary(user: User, trial_subs: list[Subscription]) -> dict
     return AdminUserTrialOut.from_orm_trial(user, trial_subs).model_dump(mode="json")
 
 
+async def _count_active_web_push_subscriptions(session: AsyncSession, user_id: int) -> int:
+    now_ms = int(datetime.now(UTC).timestamp() * 1000)
+    stmt = select(sa_func.count(WebPushSubscription.id)).where(
+        WebPushSubscription.user_id == int(user_id),
+        WebPushSubscription.revoked_at.is_(None),
+        or_(
+            WebPushSubscription.expiration_time.is_(None),
+            WebPushSubscription.expiration_time > now_ms,
+        ),
+    )
+    return int((await session.scalar(stmt)) or 0)
+
+
 async def admin_user_detail_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     identifier = request.match_info["user_id"]
@@ -236,6 +251,9 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         )
         recent_payments = (await session.execute(recent_payments_stmt)).scalars().all()
         log_count = await message_log_dal.count_user_message_logs(session, target_id)
+        active_web_push_subscriptions = await _count_active_web_push_subscriptions(
+            session, target_id
+        )
         balance_payload = await UserBalanceService(settings).snapshot(
             session,
             user_id=target_id,
@@ -459,6 +477,10 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
             "telegram_notifications": AdminTelegramNotificationsOut.from_orm_user(user).model_dump(
                 mode="json"
             ),
+            "web_push_notifications": AdminWebPushNotificationsOut.from_user(
+                user,
+                active_subscriptions=active_web_push_subscriptions,
+            ).model_dump(mode="json"),
             "notification_preferences": NotificationPreferencesOut.from_user(user).model_dump(
                 mode="json"
             ),

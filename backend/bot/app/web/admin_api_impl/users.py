@@ -44,6 +44,7 @@ from .squad_override_schemas import (
     AdminUserSquadOverridesPatchBody,
 )
 from .subscription_plan_schemas import AdminSubscriptionPlanOut, AdminTariffOptionOut
+from .user_schemas import AdminWebPushNotificationsOut
 from .users_actions import (
     admin_user_ban_route,
     admin_user_delete_route,
@@ -181,6 +182,7 @@ register_contract(
             PaymentOut,
             AdminPanelSquadOverridesOut,
             AdminTelegramNotificationsOut,
+            AdminWebPushNotificationsOut,
             NotificationPreferencesOut,
         ),
         response_schema=ok_envelope_with(
@@ -203,6 +205,7 @@ register_contract(
                 "vpn_connection_status": STRING_SCHEMA,
                 "hwid_devices": schema_ref(AdminUserHwidDevicesOut),
                 "telegram_notifications": schema_ref(AdminTelegramNotificationsOut),
+                "web_push_notifications": schema_ref(AdminWebPushNotificationsOut),
                 "notification_preferences": schema_ref(NotificationPreferencesOut),
                 "panel_squad_overrides": {
                     "anyOf": [schema_ref(AdminPanelSquadOverridesOut), {"type": "null"}]

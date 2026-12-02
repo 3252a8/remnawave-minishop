@@ -9342,6 +9342,29 @@ export interface components {
        */
       username: string | null;
     };
+    /** AdminWebPushNotificationsOut */
+    AdminWebPushNotificationsOut: {
+      /**
+       * Active Subscriptions
+       * @default 0
+       */
+      active_subscriptions: number;
+      /**
+       * Can Deliver
+       * @default false
+       */
+      can_deliver: boolean;
+      /**
+       * Enabled
+       * @default false
+       */
+      enabled: boolean;
+      /**
+       * Unavailable Reason
+       * @default null
+       */
+      unavailable_reason: string | null;
+    };
     /** AdvertisingReportOut */
     AdvertisingReportOut: {
       /** Attributed Users */
@@ -20298,6 +20321,7 @@ export interface operations {
             trial: components["schemas"]["AdminUserTrialOut"];
             user: components["schemas"]["AdminUserWithAvatarOut"];
             vpn_connection_status: string;
+            web_push_notifications: components["schemas"]["AdminWebPushNotificationsOut"];
           };
         };
       };

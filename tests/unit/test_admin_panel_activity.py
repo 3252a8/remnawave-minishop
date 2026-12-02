@@ -302,6 +302,11 @@ class AdminPanelActivityTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(users_detail, "_bulk_user_avatar_keys", AsyncMock(return_value={})),
             patch.object(
+                users_detail,
+                "_count_active_web_push_subscriptions",
+                AsyncMock(return_value=2),
+            ) as web_push_count,
+            patch.object(
                 users_module.user_dal,
                 "ensure_referral_code",
                 AsyncMock(return_value="REF"),
@@ -331,7 +336,17 @@ class AdminPanelActivityTests(unittest.IsolatedAsyncioTestCase):
         payload = json.loads(response.text)
         self.assertEqual(response.status, 200)
         relationships.assert_awaited_once_with(session, 42)
+        web_push_count.assert_awaited_once_with(session, 42)
         self.assertTrue(payload["has_relationships"])
+        self.assertEqual(
+            payload["web_push_notifications"],
+            {
+                "active_subscriptions": 2,
+                "enabled": True,
+                "can_deliver": True,
+                "unavailable_reason": None,
+            },
+        )
         self.assertEqual(payload["subscription_url"], "https://panel.example/sub/short")
         self.assertEqual(payload["panel_user_url"], expected_url)
         self.assertEqual(payload["install_share_url"], "https://app.example/s/share")

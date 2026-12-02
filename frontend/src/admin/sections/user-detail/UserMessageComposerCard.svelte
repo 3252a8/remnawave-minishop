@@ -8,6 +8,7 @@
   import { broadcastChannelReason } from "$lib/admin/stores/broadcastChannels";
   import { getBroadcastStore } from "$lib/admin/context";
   import type { BroadcastButtonDraft } from "$lib/admin/stores/broadcastStore.svelte";
+  import type { AdminWebPushNotifications } from "$lib/admin/stores/usersStoreState";
 
   import type { TranslateFn } from "./userDetailTypes";
 
@@ -16,11 +17,15 @@
     userId,
     hasTelegram = false,
     hasEmail = false,
+    webPush = null,
+    isBanned = false,
   }: {
     at: TranslateFn;
     userId: number | null;
     hasTelegram?: boolean;
     hasEmail?: boolean;
+    webPush?: AdminWebPushNotifications | null;
+    isBanned?: boolean;
   } = $props();
 
   const MAX_BUTTONS = 4;
@@ -31,10 +36,34 @@
   const pushChannel = $derived(
     broadcastStore.broadcastChannels.find((channel) => channel.name === "push")
   );
-  const pushAvailable = $derived(Boolean(pushChannel?.available));
+  const serverPushAvailable = $derived(Boolean(pushChannel?.available));
+  const userPushReason = $derived.by((): string => {
+    if (!webPush || (webPush.active_subscriptions ?? 0) <= 0) return "no_subscriptions";
+    if (
+      !webPush.can_deliver &&
+      webPush.unavailable_reason &&
+      webPush.unavailable_reason !== "user_banned"
+    ) {
+      return webPush.unavailable_reason;
+    }
+    if (isBanned || webPush.unavailable_reason === "user_banned") return "user_banned";
+    return webPush.can_deliver ? "" : "no_subscriptions";
+  });
+  const userPushAvailable = $derived(!userPushReason);
+  const pushAvailable = $derived(serverPushAvailable && userPushAvailable);
   onMount(() => {
     void broadcastStore.loadCounts();
   });
+
+  function userPushUnavailableLabel(reason: string): string {
+    if (reason === "disabled_by_user") {
+      return at("user_message_push_disabled_by_user", {}, "Disabled by user");
+    }
+    if (reason === "user_banned") {
+      return at("user_message_push_user_banned", {}, "User is banned");
+    }
+    return at("user_message_no_push", {}, "No subscribed devices");
+  }
 
   let text = $state("");
   let image = $state<File | null>(null);
@@ -93,8 +122,16 @@
   // Unavailable delivery channels stay off instead of reporting a successful
   // zero-recipient send. Email becomes the default for email-only accounts.
   $effect(() => {
+    void userId;
     telegramEnabled = hasTelegram;
     emailEnabled = !hasTelegram && hasEmail;
+    pushEnabled = false;
+  });
+
+  $effect(() => {
+    if (!pushAvailable) {
+      pushEnabled = false;
+    }
   });
 
   function addButton(): void {
@@ -265,9 +302,11 @@
                 <span class="admin-check-title">
                   {at(pushChannel.labelKey, {}, pushChannel.fallbackLabel)}
                 </span>
-                {#if !pushAvailable && pushChannel.reason}
+                {#if !serverPushAvailable && pushChannel.reason}
                   <small class="admin-muted">{broadcastChannelReason(pushChannel.reason, at)}</small
                   >
+                {:else if !userPushAvailable}
+                  <small class="admin-muted">{userPushUnavailableLabel(userPushReason)}</small>
                 {:else}
                   <small class="admin-muted">
                     {at(
