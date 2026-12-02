@@ -1128,6 +1128,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/diagnostics/vpn-blocks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Vpn Block Reports List */
+    get: operations["get_admin_vpn_block_reports_list_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/diagnostics/vpn-blocks/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Vpn Block Reports Summary */
+    get: operations["get_admin_vpn_block_reports_summary_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/documents": {
     parameters: {
       query?: never;
@@ -3955,6 +3989,23 @@ export interface paths {
     get: operations["get_device_topup_options_route"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/diagnostics/vpn-blocks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Vpn Block Report Create */
+    post: operations["post_vpn_block_report_create_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -13756,6 +13807,241 @@ export interface components {
       /** Excluded */
       excluded: string[];
     };
+    /** VpnBlockOperatorSummaryOut */
+    VpnBlockOperatorSummaryOut: {
+      /** Client Asn */
+      client_asn: string;
+      /** Client Country */
+      client_country: string;
+      /** Client Isp */
+      client_isp: string;
+      /** Client Region */
+      client_region: string;
+      /**
+       * Last Seen At
+       * @default null
+       */
+      last_seen_at: string | null;
+      /** Mcc Mnc */
+      mcc_mnc: string;
+      /** Network Transport */
+      network_transport: string;
+      /** Operator Name */
+      operator_name: string;
+      /** Reports */
+      reports: number;
+      /** Unique Users */
+      unique_users: number;
+    };
+    /** VpnBlockReportBody */
+    VpnBlockReportBody: {
+      /**
+       * App Flavor
+       * @default
+       */
+      app_flavor: string;
+      /**
+       * App Version
+       * @default
+       */
+      app_version: string;
+      /**
+       * Direct Probe Ok
+       * @default true
+       */
+      direct_probe_ok: boolean;
+      /**
+       * Failure Detail
+       * @default
+       */
+      failure_detail: string;
+      /** Failure Reason */
+      failure_reason: string;
+      /**
+       * Failure Stage
+       * @default post_connect_probe
+       */
+      failure_stage: string;
+      /**
+       * Is Auto Selection
+       * @default false
+       */
+      is_auto_selection: boolean;
+      /**
+       * Mcc Mnc
+       * @default
+       */
+      mcc_mnc: string;
+      /**
+       * Network Transport
+       * @default unknown
+       */
+      network_transport: string;
+      /**
+       * Operator Name
+       * @default
+       */
+      operator_name: string;
+      /**
+       * Platform
+       * @default android
+       */
+      platform: string;
+      /**
+       * Probe Latency Ms
+       * @default null
+       */
+      probe_latency_ms: number | null;
+      /**
+       * Server Address
+       * @default
+       */
+      server_address: string;
+      /**
+       * Server Name
+       * @default
+       */
+      server_name: string;
+      /**
+       * Server Port
+       * @default null
+       */
+      server_port: number | null;
+      /**
+       * Server Protocol
+       * @default
+       */
+      server_protocol: string;
+      /**
+       * Server Security
+       * @default
+       */
+      server_security: string;
+      /**
+       * Server Sni
+       * @default
+       */
+      server_sni: string;
+      /**
+       * Server Transport
+       * @default
+       */
+      server_transport: string;
+    };
+    /** VpnBlockReportOut */
+    VpnBlockReportOut: {
+      /** App Flavor */
+      app_flavor: string;
+      /** App Version */
+      app_version: string;
+      /** Client Asn */
+      client_asn: string;
+      /** Client City */
+      client_city: string;
+      /** Client Country */
+      client_country: string;
+      /** Client Isp */
+      client_isp: string;
+      /** Client Region */
+      client_region: string;
+      /**
+       * Created At
+       * @default null
+       */
+      created_at: string | null;
+      /** Direct Probe Ok */
+      direct_probe_ok: boolean;
+      /** Failure Detail */
+      failure_detail: string;
+      /** Failure Reason */
+      failure_reason: string;
+      /** Failure Stage */
+      failure_stage: string;
+      /** Id */
+      id: string;
+      /** Is Auto Selection */
+      is_auto_selection: boolean;
+      /** Mcc Mnc */
+      mcc_mnc: string;
+      /** Network Transport */
+      network_transport: string;
+      /** Operator Name */
+      operator_name: string;
+      /** Platform */
+      platform: string;
+      /**
+       * Probe Latency Ms
+       * @default null
+       */
+      probe_latency_ms: number | null;
+      /** Server Address */
+      server_address: string;
+      /** Server Name */
+      server_name: string;
+      /**
+       * Server Port
+       * @default null
+       */
+      server_port: number | null;
+      /** Server Protocol */
+      server_protocol: string;
+      /** Server Security */
+      server_security: string;
+      /** Server Sni */
+      server_sni: string;
+      /** Server Transport */
+      server_transport: string;
+      /** User Id */
+      user_id: number;
+    };
+    /** VpnBlockServerOperatorSummaryOut */
+    VpnBlockServerOperatorSummaryOut: {
+      /** Client Asn */
+      client_asn: string;
+      /** Client Isp */
+      client_isp: string;
+      /** Client Region */
+      client_region: string;
+      /**
+       * Last Seen At
+       * @default null
+       */
+      last_seen_at: string | null;
+      /** Mcc Mnc */
+      mcc_mnc: string;
+      /** Network Transport */
+      network_transport: string;
+      /** Operator Name */
+      operator_name: string;
+      /** Reports */
+      reports: number;
+      /** Server Address */
+      server_address: string;
+      /** Server Name */
+      server_name: string;
+      /** Unique Users */
+      unique_users: number;
+    };
+    /** VpnBlockServerSummaryOut */
+    VpnBlockServerSummaryOut: {
+      /**
+       * Last Seen At
+       * @default null
+       */
+      last_seen_at: string | null;
+      /** Reports */
+      reports: number;
+      /** Server Address */
+      server_address: string;
+      /** Server Name */
+      server_name: string;
+      /** Server Protocol */
+      server_protocol: string;
+      /** Server Security */
+      server_security: string;
+      /** Unique Users */
+      unique_users: number;
+    };
     /** WebAppAccountMergePayload */
     WebAppAccountMergePayload: {
       /**
@@ -16644,6 +16930,63 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminBroadcastFailuresOut"];
+        };
+      };
+    };
+  };
+  get_admin_vpn_block_reports_list_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            limit: number;
+            offset: number;
+            /** @constant */
+            ok: true;
+            reports: components["schemas"]["VpnBlockReportOut"][];
+            total: number;
+            window_hours: number;
+          };
+        };
+      };
+    };
+  };
+  get_admin_vpn_block_reports_summary_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            by_operator: components["schemas"]["VpnBlockOperatorSummaryOut"][];
+            by_server: components["schemas"]["VpnBlockServerSummaryOut"][];
+            by_server_operator: components["schemas"]["VpnBlockServerOperatorSummaryOut"][];
+            /** @constant */
+            ok: true;
+            total_reports: number;
+            unique_users: number;
+            window_hours: number;
+          };
         };
       };
     };
@@ -22344,6 +22687,35 @@ export interface operations {
             topup_kind?: string;
             traffic_percent?: number;
             warning_levels?: number[];
+          };
+        };
+      };
+    };
+  };
+  post_vpn_block_report_create_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VpnBlockReportBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            deduplicated: boolean;
+            /** @constant */
+            ok: true;
+            report_id: string;
           };
         };
       };

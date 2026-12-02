@@ -15328,7 +15328,6 @@
         "type": "object"
       },
       "PromoEffects": {
-        "additionalProperties": false,
         "properties": {
           "applies_to": {
             "default": "all",
@@ -19390,6 +19389,496 @@
           "excluded"
         ],
         "title": "UserBroadcastExclusionsOut",
+        "type": "object"
+      },
+      "VpnBlockOperatorSummaryOut": {
+        "properties": {
+          "client_asn": {
+            "title": "Client Asn",
+            "type": "string"
+          },
+          "client_country": {
+            "title": "Client Country",
+            "type": "string"
+          },
+          "client_isp": {
+            "title": "Client Isp",
+            "type": "string"
+          },
+          "client_region": {
+            "title": "Client Region",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Seen At"
+          },
+          "mcc_mnc": {
+            "title": "Mcc Mnc",
+            "type": "string"
+          },
+          "network_transport": {
+            "title": "Network Transport",
+            "type": "string"
+          },
+          "operator_name": {
+            "title": "Operator Name",
+            "type": "string"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "integer"
+          },
+          "unique_users": {
+            "title": "Unique Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "network_transport",
+          "operator_name",
+          "mcc_mnc",
+          "client_asn",
+          "client_isp",
+          "client_country",
+          "client_region",
+          "reports",
+          "unique_users"
+        ],
+        "title": "VpnBlockOperatorSummaryOut",
+        "type": "object"
+      },
+      "VpnBlockReportBody": {
+        "properties": {
+          "app_flavor": {
+            "default": "",
+            "maxLength": 16,
+            "title": "App Flavor",
+            "type": "string"
+          },
+          "app_version": {
+            "default": "",
+            "maxLength": 32,
+            "title": "App Version",
+            "type": "string"
+          },
+          "direct_probe_ok": {
+            "default": true,
+            "title": "Direct Probe Ok",
+            "type": "boolean"
+          },
+          "failure_detail": {
+            "default": "",
+            "maxLength": 240,
+            "title": "Failure Detail",
+            "type": "string"
+          },
+          "failure_reason": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Failure Reason",
+            "type": "string"
+          },
+          "failure_stage": {
+            "default": "post_connect_probe",
+            "maxLength": 32,
+            "title": "Failure Stage",
+            "type": "string"
+          },
+          "is_auto_selection": {
+            "default": false,
+            "title": "Is Auto Selection",
+            "type": "boolean"
+          },
+          "mcc_mnc": {
+            "default": "",
+            "maxLength": 16,
+            "title": "Mcc Mnc",
+            "type": "string"
+          },
+          "network_transport": {
+            "default": "unknown",
+            "maxLength": 16,
+            "title": "Network Transport",
+            "type": "string"
+          },
+          "operator_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Operator Name",
+            "type": "string"
+          },
+          "platform": {
+            "default": "android",
+            "maxLength": 16,
+            "title": "Platform",
+            "type": "string"
+          },
+          "probe_latency_ms": {
+            "anyOf": [
+              {
+                "maximum": 300000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Probe Latency Ms"
+          },
+          "server_address": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Server Address",
+            "type": "string"
+          },
+          "server_name": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Server Name",
+            "type": "string"
+          },
+          "server_port": {
+            "anyOf": [
+              {
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Server Port"
+          },
+          "server_protocol": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Server Protocol",
+            "type": "string"
+          },
+          "server_security": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Server Security",
+            "type": "string"
+          },
+          "server_sni": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Server Sni",
+            "type": "string"
+          },
+          "server_transport": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Server Transport",
+            "type": "string"
+          }
+        },
+        "required": [
+          "failure_reason"
+        ],
+        "title": "VpnBlockReportBody",
+        "type": "object"
+      },
+      "VpnBlockReportOut": {
+        "properties": {
+          "app_flavor": {
+            "title": "App Flavor",
+            "type": "string"
+          },
+          "app_version": {
+            "title": "App Version",
+            "type": "string"
+          },
+          "client_asn": {
+            "title": "Client Asn",
+            "type": "string"
+          },
+          "client_city": {
+            "title": "Client City",
+            "type": "string"
+          },
+          "client_country": {
+            "title": "Client Country",
+            "type": "string"
+          },
+          "client_isp": {
+            "title": "Client Isp",
+            "type": "string"
+          },
+          "client_region": {
+            "title": "Client Region",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Created At"
+          },
+          "direct_probe_ok": {
+            "title": "Direct Probe Ok",
+            "type": "boolean"
+          },
+          "failure_detail": {
+            "title": "Failure Detail",
+            "type": "string"
+          },
+          "failure_reason": {
+            "title": "Failure Reason",
+            "type": "string"
+          },
+          "failure_stage": {
+            "title": "Failure Stage",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_auto_selection": {
+            "title": "Is Auto Selection",
+            "type": "boolean"
+          },
+          "mcc_mnc": {
+            "title": "Mcc Mnc",
+            "type": "string"
+          },
+          "network_transport": {
+            "title": "Network Transport",
+            "type": "string"
+          },
+          "operator_name": {
+            "title": "Operator Name",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "probe_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Probe Latency Ms"
+          },
+          "server_address": {
+            "title": "Server Address",
+            "type": "string"
+          },
+          "server_name": {
+            "title": "Server Name",
+            "type": "string"
+          },
+          "server_port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Server Port"
+          },
+          "server_protocol": {
+            "title": "Server Protocol",
+            "type": "string"
+          },
+          "server_security": {
+            "title": "Server Security",
+            "type": "string"
+          },
+          "server_sni": {
+            "title": "Server Sni",
+            "type": "string"
+          },
+          "server_transport": {
+            "title": "Server Transport",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "platform",
+          "app_version",
+          "app_flavor",
+          "server_name",
+          "server_address",
+          "server_protocol",
+          "server_transport",
+          "server_security",
+          "server_sni",
+          "is_auto_selection",
+          "network_transport",
+          "operator_name",
+          "mcc_mnc",
+          "client_asn",
+          "client_isp",
+          "client_country",
+          "client_region",
+          "client_city",
+          "failure_stage",
+          "failure_reason",
+          "failure_detail",
+          "direct_probe_ok"
+        ],
+        "title": "VpnBlockReportOut",
+        "type": "object"
+      },
+      "VpnBlockServerOperatorSummaryOut": {
+        "properties": {
+          "client_asn": {
+            "title": "Client Asn",
+            "type": "string"
+          },
+          "client_isp": {
+            "title": "Client Isp",
+            "type": "string"
+          },
+          "client_region": {
+            "title": "Client Region",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Seen At"
+          },
+          "mcc_mnc": {
+            "title": "Mcc Mnc",
+            "type": "string"
+          },
+          "network_transport": {
+            "title": "Network Transport",
+            "type": "string"
+          },
+          "operator_name": {
+            "title": "Operator Name",
+            "type": "string"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "integer"
+          },
+          "server_address": {
+            "title": "Server Address",
+            "type": "string"
+          },
+          "server_name": {
+            "title": "Server Name",
+            "type": "string"
+          },
+          "unique_users": {
+            "title": "Unique Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_name",
+          "server_address",
+          "network_transport",
+          "operator_name",
+          "mcc_mnc",
+          "client_asn",
+          "client_isp",
+          "client_region",
+          "reports",
+          "unique_users"
+        ],
+        "title": "VpnBlockServerOperatorSummaryOut",
+        "type": "object"
+      },
+      "VpnBlockServerSummaryOut": {
+        "properties": {
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Seen At"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "integer"
+          },
+          "server_address": {
+            "title": "Server Address",
+            "type": "string"
+          },
+          "server_name": {
+            "title": "Server Name",
+            "type": "string"
+          },
+          "server_protocol": {
+            "title": "Server Protocol",
+            "type": "string"
+          },
+          "server_security": {
+            "title": "Server Security",
+            "type": "string"
+          },
+          "unique_users": {
+            "title": "Unique Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_name",
+          "server_address",
+          "server_protocol",
+          "server_security",
+          "reports",
+          "unique_users"
+        ],
+        "title": "VpnBlockServerSummaryOut",
         "type": "object"
       },
       "WebAppAccountMergePayload": {
@@ -25625,6 +26114,140 @@
           }
         ],
         "summary": "Admin Broadcast Failures",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/diagnostics/vpn-blocks": {
+      "get": {
+        "operationId": "get_admin_vpn_block_reports_list_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "reports": {
+                      "items": {
+                        "$ref": "#/components/schemas/VpnBlockReportOut"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "window_hours": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "window_hours",
+                    "total",
+                    "limit",
+                    "offset",
+                    "reports"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Vpn Block Reports List",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/diagnostics/vpn-blocks/summary": {
+      "get": {
+        "operationId": "get_admin_vpn_block_reports_summary_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "by_operator": {
+                      "items": {
+                        "$ref": "#/components/schemas/VpnBlockOperatorSummaryOut"
+                      },
+                      "type": "array"
+                    },
+                    "by_server": {
+                      "items": {
+                        "$ref": "#/components/schemas/VpnBlockServerSummaryOut"
+                      },
+                      "type": "array"
+                    },
+                    "by_server_operator": {
+                      "items": {
+                        "$ref": "#/components/schemas/VpnBlockServerOperatorSummaryOut"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "total_reports": {
+                      "type": "integer"
+                    },
+                    "unique_users": {
+                      "type": "integer"
+                    },
+                    "window_hours": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "window_hours",
+                    "total_reports",
+                    "unique_users",
+                    "by_server",
+                    "by_operator",
+                    "by_server_operator"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Vpn Block Reports Summary",
         "tags": [
           "admin"
         ]
@@ -38069,6 +38692,63 @@
         "summary": "Device Topup Options",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/diagnostics/vpn-blocks": {
+      "post": {
+        "operationId": "post_vpn_block_report_create_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VpnBlockReportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "deduplicated": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "report_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "report_id",
+                    "deduplicated"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Vpn Block Report Create",
+        "tags": [
+          "diagnostics"
         ]
       }
     },

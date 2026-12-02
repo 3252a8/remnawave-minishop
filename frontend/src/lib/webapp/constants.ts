@@ -161,6 +161,7 @@ export const ADMIN_SECTIONS = new Set([
   "ads",
   "broadcast",
   "logs",
+  "vpn_blocks",
   "support",
   "tariffs",
   "appearance",
