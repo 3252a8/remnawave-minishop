@@ -200,20 +200,46 @@ def test_added_device_combines_limit_message_and_offers_topup(
     assert "device_connected_notification" in bot.messages[0]["text"]
     assert "device_limit_reached_notification_topup" in bot.messages[0]["text"]
     assert bot.messages[0]["reply_markup"] is not None
-    assert len(notification_state["emails"]) == 1
-    assert notification_state["emails"][0]["subject_key"] == ("email_device_limit_reached_subject")
-    assert notification_state["emails"][0]["cta_label_key"] == (
-        "device_limit_notification_cta_topup"
-    )
+    assert notification_state["emails"] == []
     assert {payload.EVENT_NAME for payload in notification_state["emitted"]} == {
         "device.connected",
         "device.limit_reached",
     }
     assert {
         f"device_connected:{'a' * 24}:telegram",
-        f"device_connected:{'a' * 24}:email",
         f"device_limit:{'a' * 24}:telegram",
-        f"device_limit:{'a' * 24}:email",
+    }.issubset(notification_state["recorded"])
+
+
+def test_added_device_combines_limit_message_for_email_only_user(
+    notification_state: dict[str, Any],
+) -> None:
+    bot = _Bot()
+    panel = SimpleNamespace(
+        get_user_devices=AsyncMock(return_value=[{"hwid": "one"}, {"hwid": "two"}])
+    )
+    service = _service(_settings(), bot, panel)
+
+    result = asyncio.run(
+        service.handle_added(
+            _SESSION,
+            user=_user(telegram_id=None, telegram_notifications_status="needs_start"),
+            subscription=_subscription(),
+            user_payload={"uuid": "panel-user", "hwidDeviceLimit": 2},
+            context={"fingerprint": "1" * 24, "device_model": "Pixel 9"},
+        )
+    )
+
+    assert result.needs_retry is False
+    assert bot.messages == []
+    assert len(notification_state["emails"]) == 1
+    assert notification_state["emails"][0]["subject_key"] == "email_device_limit_reached_subject"
+    assert notification_state["emails"][0]["cta_label_key"] == (
+        "device_limit_notification_cta_topup"
+    )
+    assert {
+        f"device_connected:{'1' * 24}:email",
+        f"device_limit:{'1' * 24}:email",
     }.issubset(notification_state["recorded"])
 
 
@@ -264,7 +290,7 @@ def test_panel_device_lookup_failure_never_claims_limit_reached(
 
     assert len(bot.messages) == 1
     assert "device_limit_reached" not in bot.messages[0]["text"]
-    assert len(notification_state["emails"]) == 1
+    assert notification_state["emails"] == []
     assert [payload.EVENT_NAME for payload in notification_state["emitted"]] == ["device.connected"]
 
 
@@ -305,8 +331,12 @@ def test_both_device_categories_disabled_emit_events_without_delivery(
     )
     service = _service(
         _settings(
+            USER_NOTIFICATION_DEVICE_ACTIVITY_NATIVE_PUSH_ENABLED=False,
+            USER_NOTIFICATION_DEVICE_ACTIVITY_WEB_PUSH_ENABLED=False,
             USER_NOTIFICATION_DEVICE_ACTIVITY_TELEGRAM_ENABLED=False,
             USER_NOTIFICATION_DEVICE_ACTIVITY_EMAIL_ENABLED=False,
+            USER_NOTIFICATION_DEVICE_LIMIT_NATIVE_PUSH_ENABLED=False,
+            USER_NOTIFICATION_DEVICE_LIMIT_WEB_PUSH_ENABLED=False,
             USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED=False,
             USER_NOTIFICATION_DEVICE_LIMIT_EMAIL_ENABLED=False,
         ),
@@ -352,4 +382,4 @@ def test_retry_skips_channel_already_recorded(
     )
 
     assert bot.messages == []
-    assert len(notification_state["emails"]) == 1
+    assert notification_state["emails"] == []

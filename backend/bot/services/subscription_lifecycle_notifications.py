@@ -33,8 +33,8 @@ from bot.services.telegram_notifications import (
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     email_recipient,
+    resolve_user_notification_delivery_plan,
     smtp_delivery_available,
-    user_notification_delivery_plan,
 )
 from bot.services.user_notification_preferences import add_user_email_preferences_footer
 from bot.utils.text_sanitizer import sanitize_display_name, sanitize_username
@@ -140,16 +140,23 @@ class SubscriptionLifecycleNotificationService:
             message_text = f"{message_text}\n\n{final_extra_text}"
             email_message_text = f"{email_message_text}\n\n{final_extra_text}"
 
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.settings,
             UserNotificationCategory.SUBSCRIPTIONS,
             resolved_user,
-            telegram_available=self._telegram_recipient_available(
-                resolved_user,
-                getattr(sub, "user_id", None),
+            telegram_available=(
+                self.bot is not None
+                and self._telegram_recipient_available(
+                    resolved_user,
+                    getattr(sub, "user_id", None),
+                )
             ),
             email_available=bool(recipient_email) and smtp_delivery_available(self.settings),
         )
+        if not plan.any_enabled:
+            return SubscriptionNotificationDelivery()
+        if await self._already_sent_any(session, sub.subscription_id, stage.key):
+            return SubscriptionNotificationDelivery()
 
         telegram_sent, telegram_retry = await self._send_telegram(
             session,
@@ -191,6 +198,7 @@ class SubscriptionLifecycleNotificationService:
             recipient=recipient_email,
             sent_at=sent_at,
             enabled=plan.push,
+            allowed_namespaces=plan.push_namespaces,
         )
         return SubscriptionNotificationDelivery(
             telegram_sent=telegram_sent,
@@ -416,6 +424,7 @@ class SubscriptionLifecycleNotificationService:
         recipient: str,
         sent_at: datetime,
         enabled: bool,
+        allowed_namespaces: tuple[str, ...] | None = None,
     ) -> bool:
         if not enabled or user is None:
             return False
@@ -438,6 +447,8 @@ class SubscriptionLifecycleNotificationService:
             settings=self.settings,
             user=user,
             occurrence=occurrence,
+            allowed_namespaces=allowed_namespaces,
+            enforce_category_selection=False,
         )
         sent_destinations = [outcome.destination for outcome in outcomes if outcome.delivered]
         if not sent_destinations:
@@ -482,6 +493,22 @@ class SubscriptionLifecycleNotificationService:
                 timestamp=sent_at,
             )
         return True
+
+    async def _already_sent_any(
+        self,
+        session: AsyncSession,
+        subscription_id: int,
+        stage_key: str,
+    ) -> bool:
+        for key in (
+            stage_key,
+            self._channel_key(stage_key, "telegram"),
+            self._channel_key(stage_key, "email"),
+            self._channel_key(stage_key, "push"),
+        ):
+            if await subscription_dal.has_subscription_notification(session, subscription_id, key):
+                return True
+        return False
 
     async def _already_sent(
         self,

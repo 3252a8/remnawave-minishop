@@ -32,8 +32,8 @@ from bot.services.payment_fulfillment import (
 )
 from bot.services.user_balance_service import UserBalanceService
 from bot.services.user_notification_policy import (
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
-    user_notification_delivery_plan,
 )
 from bot.utils.config_link import prepare_config_links
 from bot.utils.install_links import ensure_user_install_guide_links
@@ -142,11 +142,11 @@ async def send_success_message_to_user(
 ) -> None:
     """Send the rendered success text with the standard connect keyboard."""
     chat_id = telegram_recipient(user, user_id)
-    plan = user_notification_delivery_plan(
+    plan = await resolve_user_notification_delivery_plan(
         settings,
         _success_notification_category(sale_mode),
         user,
-        telegram_available=chat_id is not None,
+        telegram_available=bot is not None and chat_id is not None,
     )
     if plan.telegram and chat_id is not None and bot is not None:
         markup = None
@@ -171,7 +171,7 @@ async def send_success_message_to_user(
             )
         except Exception:
             logger.exception("%s: failed to notify user %s.", log_prefix, user_id)
-    if user is not None:
+    if plan.push and user is not None:
         await send_payment_success_push(
             settings=settings,
             i18n=i18n,
@@ -182,6 +182,8 @@ async def send_success_message_to_user(
             text=text,
             payment_db_id=payment_db_id,
             log_prefix=log_prefix,
+            allowed_namespaces=plan.push_namespaces,
+            enforce_category_selection=False,
         )
 
 
@@ -334,6 +336,17 @@ async def _retry_success_push_for_finalized(
         db_user = await user_dal.get_user_by_id(req.session, user_id)
         if db_user is None:
             return
+        category = _success_notification_category(sale_mode)
+        plan = await resolve_user_notification_delivery_plan(
+            req.settings,
+            category,
+            db_user,
+            telegram_available=(
+                req.bot is not None and telegram_recipient(db_user, user_id) is not None
+            ),
+        )
+        if not plan.push:
+            return
         language = str(getattr(db_user, "language_code", "") or "").strip() or str(
             getattr(req.settings, "DEFAULT_LANGUAGE", "") or "ru"
         )
@@ -350,12 +363,14 @@ async def _retry_success_push_for_finalized(
             user=db_user,
             occurrence=NotificationOccurrence(
                 occurrence_id=occurrence_id_for("payment-succeeded", payment_id),
-                category=_success_notification_category(sale_mode),
+                category=category,
                 user_id=int(getattr(db_user, "user_id", 0) or user_id),
                 push_title=push_title,
                 push_body=push_title,
                 push_url=dashboard_url,
             ),
+            allowed_namespaces=plan.push_namespaces,
+            enforce_category_selection=False,
         )
     except Exception:
         logger.exception(

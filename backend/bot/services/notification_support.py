@@ -34,8 +34,8 @@ from bot.services.support_message_buttons import decode_support_buttons
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     email_recipient,
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
-    user_notification_delivery_plan,
 )
 from bot.utils import MessageContent, send_message_via_queue
 from bot.utils.message_queue import get_queue_manager
@@ -607,7 +607,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
         images = await self._stored_support_images(support_message_image_ids(message))
         chat_id = telegram_recipient(user, user.user_id)
         recipient_email = email_recipient(self.settings, user)
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.settings,
             UserNotificationCategory.SUPPORT,
             user,
@@ -637,8 +637,6 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                         reply_markup=keyboard,
                     )
             except Exception:
-                # An earlier channel must never suppress a later one: a
-                # Telegram failure still delivers email and push below.
                 logger.exception("Failed to send support admin reply to Telegram user %s.", chat_id)
         if plan.email and self.email_auth_service and recipient_email:
             try:
@@ -664,18 +662,20 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                 )
             except Exception:
                 logger.exception("Failed to send support admin reply email to %s.", recipient_email)
-        try:
-            await self._fanout_support_reply_push(
-                ticket=ticket,
-                message=message,
-                user=user,
-                preview=preview,
-                url=url,
-            )
-        except Exception:
-            logger.exception(
-                "Failed to fan out support admin reply push for ticket %s.", ticket.ticket_id
-            )
+        if plan.push:
+            try:
+                await self._fanout_support_reply_push(
+                    ticket=ticket,
+                    message=message,
+                    user=user,
+                    preview=preview,
+                    url=url,
+                    allowed_namespaces=plan.push_namespaces,
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to fan out support admin reply push for ticket %s.", ticket.ticket_id
+                )
 
     async def notify_support_ticket_closed(
         self, ticket: SupportTicket, user: User, closing_admin: User | None
@@ -691,7 +691,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
         keyboard = self._support_user_keyboard(ticket, user)
         chat_id = telegram_recipient(user, user.user_id)
         recipient_email = email_recipient(self.settings, user)
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.settings,
             UserNotificationCategory.SUPPORT,
             user,
@@ -739,19 +739,21 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                 logger.exception(
                     "Failed to send support ticket closed email to %s.", recipient_email
                 )
-        try:
-            await self._fanout_support_reply_push(
-                ticket=ticket,
-                message=None,
-                user=user,
-                preview=plaintext_for_push(text),
-                url=url,
-                closed=True,
-            )
-        except Exception:
-            logger.exception(
-                "Failed to fan out support ticket closed push for ticket %s.", ticket.ticket_id
-            )
+        if plan.push:
+            try:
+                await self._fanout_support_reply_push(
+                    ticket=ticket,
+                    message=None,
+                    user=user,
+                    preview=plaintext_for_push(text),
+                    url=url,
+                    closed=True,
+                    allowed_namespaces=plan.push_namespaces,
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to fan out support ticket closed push for ticket %s.", ticket.ticket_id
+                )
 
     async def _fanout_support_reply_push(
         self,
@@ -762,8 +764,9 @@ class NotificationSupportMixin(NotificationUserContextMixin):
         preview: str,
         url: str,
         closed: bool = False,
+        allowed_namespaces: tuple[str, ...] | None = None,
     ) -> None:
-        """Mirror a user-facing support notice to push without touching Telegram/email."""
+        """Deliver a user-facing support notice to the selected push namespace(s)."""
 
         language = getattr(user, "language_code", None)
         if closed:
@@ -814,4 +817,6 @@ class NotificationSupportMixin(NotificationUserContextMixin):
             settings=self.settings,
             user=user,
             occurrence=occurrence,
+            allowed_namespaces=allowed_namespaces,
+            enforce_category_selection=allowed_namespaces is None,
         )

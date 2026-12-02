@@ -28,6 +28,7 @@ from config.settings_models import (
     SupportSettings,
     WebAppSettings,
 )
+from config.settings_notifications import NotificationDeliverySettings
 from config.settings_telegram import TelegramTransportSettings
 from config.settings_trial import TrialSettings
 from config.settings_web_push import WebPushSettings
@@ -40,6 +41,7 @@ class Settings(
     AnalyticsSettings,
     WebPushSettings,
     AppPushSettings,
+    NotificationDeliverySettings,
     SettingsValidationMixin,
     AuthenticationSettings,
     InvitationSettings,
@@ -361,23 +363,6 @@ class Settings(
     SUBSCRIPTION_NOTIFY_DAYS_BEFORE: int = Field(default=3)
     SUBSCRIPTION_NOTIFY_HOURS_BEFORE: int = Field(default=3)
     SUBSCRIPTION_NOTIFICATION_WORKER_TICK_SECONDS: int = Field(default=300)
-    USER_NOTIFICATION_PREFERENCES_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_SINGLE_CHANNEL_FALLBACK_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_PUSH_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_PAYMENTS_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_PAYMENTS_EMAIL_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_TRAFFIC_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_TRAFFIC_EMAIL_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_DEVICES_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_DEVICES_EMAIL_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_DEVICE_ACTIVITY_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_DEVICE_ACTIVITY_EMAIL_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_DEVICE_LIMIT_EMAIL_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_SUPPORT_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_SUPPORT_EMAIL_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_REFERRALS_TELEGRAM_ENABLED: bool = Field(default=True)
-    USER_NOTIFICATION_REFERRALS_EMAIL_ENABLED: bool = Field(default=True)
     AUTO_RENEW_RETRY_ENABLED: bool = Field(default=False)
     AUTO_RENEW_RETRY_DRY_RUN: bool = Field(default=True)
     AUTO_RENEW_SCHEDULER_ENABLED: bool = Field(default=False)

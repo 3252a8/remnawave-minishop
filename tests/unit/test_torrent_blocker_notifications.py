@@ -317,7 +317,7 @@ def test_email_channel_uses_dedicated_localized_copy(monkeypatch):
     assert email_kwargs["raise_on_error"] is True
 
 
-def test_telegram_transient_failure_still_delivers_email_and_requests_retry(monkeypatch):
+def test_telegram_transient_failure_does_not_fallback_to_email_and_requests_retry(monkeypatch):
     service, bot, factory = _service(
         TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED=True,
         smtp_delivery_configured=True,
@@ -349,13 +349,14 @@ def test_telegram_transient_failure_still_delivers_email_and_requests_retry(monk
         )
 
     assert exc_info.value.channels == ("telegram",)
-    send_email.assert_awaited_once()
+    send_email.assert_not_awaited()
     factory.session.rollback.assert_awaited_once()
-    factory.session.commit.assert_awaited_once()
+    factory.session.commit.assert_not_awaited()
 
 
-def test_email_transient_failure_commits_telegram_before_requesting_retry(monkeypatch):
-    service, _bot, factory = _service(
+def test_email_transient_failure_rolls_back_and_requests_retry(monkeypatch):
+    service, bot, factory = _service(
+        TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED=False,
         TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED=True,
         smtp_delivery_configured=True,
     )
@@ -386,12 +387,14 @@ def test_email_transient_failure_commits_telegram_before_requesting_retry(monkey
         )
 
     assert exc_info.value.channels == ("email",)
-    factory.session.commit.assert_awaited_once()
+    bot.send_message.assert_not_awaited()
+    factory.session.commit.assert_not_awaited()
     factory.session.rollback.assert_awaited_once()
 
 
-def test_retry_suppresses_committed_channel_and_delivers_only_failed_channel(monkeypatch):
+def test_retry_redelivers_failed_channel_and_suppresses_after_commit(monkeypatch):
     service, bot, _factory = _service(
+        TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED=False,
         TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED=True,
         smtp_delivery_configured=True,
     )
@@ -437,5 +440,5 @@ def test_retry_suppresses_committed_channel_and_delivers_only_failed_channel(mon
 
     assert retry_delivery.telegram_sent is False
     assert retry_delivery.email_sent is True
-    assert bot.send_message.await_count == 1
+    bot.send_message.assert_not_awaited()
     assert send_email.await_count == 2

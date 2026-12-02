@@ -16,7 +16,7 @@ from bot.services.notification_channels import (
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     push_notifications_allowed,
-    push_notifications_selected,
+    push_notifications_master_enabled,
 )
 
 from .payload import (
@@ -107,7 +107,7 @@ class AppPushChannelProvider:
             return _outcome(channel, destination, ChannelOutcomeStatus.SKIPPED, "user_mismatch")
         if occurrence.sensitive or occurrence.admin_only:
             return _outcome(channel, destination, ChannelOutcomeStatus.SKIPPED, "ineligible")
-        if not push_notifications_selected(settings, occurrence.category):
+        if not push_notifications_master_enabled(settings):
             return _outcome(channel, destination, ChannelOutcomeStatus.SKIPPED, "provider_disabled")
         if not push_notifications_allowed(user, occurrence.category):
             return _outcome(

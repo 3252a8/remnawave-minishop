@@ -9,7 +9,7 @@ from bot.services.email_templates import render_payment_success
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     email_recipient,
-    user_notification_delivery_plan,
+    resolve_user_notification_delivery_plan,
 )
 from bot.services.user_notification_preferences import add_user_email_preferences_footer
 from config.tariffs_config import default_payment_currency_code_for_settings
@@ -187,7 +187,7 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
             category = UserNotificationCategory.DEVICES
         else:
             category = UserNotificationCategory.PAYMENTS
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.settings,
             category,
             db_user,

@@ -24,7 +24,11 @@ from bot.services.telegram_notifications import (
     normalize_telegram_notification_status,
     telegram_notification_status_from_error,
 )
-from bot.services.user_notification_policy import UserNotificationCategory
+from bot.services.user_notification_policy import (
+    UserNotificationCategory,
+    resolve_user_notification_delivery_plan,
+    telegram_recipient,
+)
 from bot.utils import MessageContent, send_message_via_queue
 from bot.utils.message_queue import get_queue_manager
 from db.models import User
@@ -174,6 +178,7 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
         occurrence_id: str,
         event_type: str,
         message: str,
+        allowed_namespaces: tuple[str, ...] | None = None,
     ) -> None:
         lines = [line.strip() for line in str(message or "").splitlines() if line.strip()]
         title = plaintext_for_push(lines[0], limit=120) if lines else ""
@@ -191,6 +196,8 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
                     push_url="/partner",
                     event_type=event_type,
                 ),
+                allowed_namespaces=allowed_namespaces,
+                enforce_category_selection=allowed_namespaces is None,
             )
         except Exception:
             logger.exception(
@@ -198,6 +205,33 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
                 occurrence_id,
                 getattr(user, "user_id", None),
             )
+
+    async def _dispatch_partner_user_notification(
+        self,
+        *,
+        user: User,
+        occurrence_id: str,
+        event_type: str,
+        message: str,
+    ) -> None:
+        plan = await resolve_user_notification_delivery_plan(
+            self.settings,
+            UserNotificationCategory.REFERRALS,
+            user,
+            telegram_available=self.bot is not None and telegram_recipient(user) is not None,
+            email_available=False,
+        )
+        if plan.push:
+            await self._fanout_partner_push(
+                user=user,
+                occurrence_id=occurrence_id,
+                event_type=event_type,
+                message=message,
+                allowed_namespaces=plan.push_namespaces,
+            )
+            return
+        if plan.telegram:
+            await self._send_partner_user_notification(user, message)
 
     async def notify_partner_application_submitted(
         self,
@@ -269,8 +303,7 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
         else:
             return
         message = self._partner_text(getattr(user, "language_code", None), key, fallback)
-        await self._send_partner_user_notification(user, message)
-        await self._fanout_partner_push(
+        await self._dispatch_partner_user_notification(
             user=user,
             occurrence_id=occurrence_id_for(
                 "partner-application-decided", application_id, normalized
@@ -330,8 +363,7 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
         else:
             return
         message = self._partner_text(getattr(user, "language_code", None), key, fallback)
-        await self._send_partner_user_notification(user, message)
-        await self._fanout_partner_push(
+        await self._dispatch_partner_user_notification(
             user=user,
             occurrence_id=occurrence_id_for(
                 "partner-status-changed",
@@ -480,8 +512,7 @@ class NotificationPartnerMixin(NotificationUserContextMixin):
                         )
                     )
             message = f"{message}\n\n" + "\n".join(details)
-        await self._send_partner_user_notification(user, message)
-        await self._fanout_partner_push(
+        await self._dispatch_partner_user_notification(
             user=user,
             occurrence_id=occurrence_id_for("partner-withdrawal-status", withdrawal_id, normalized),
             event_type="partner_withdrawal_status",

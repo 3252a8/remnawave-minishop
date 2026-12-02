@@ -54,8 +54,10 @@ async def send_payment_success_push(
     text: str,
     payment_db_id: int | None,
     log_prefix: str = "payment_providers",
+    allowed_namespaces: tuple[str, ...] | None = None,
+    enforce_category_selection: bool = True,
 ) -> list[NotificationChannelOutcome] | None:
-    """Fan out the success push for one payment without touching Telegram.
+    """Dispatch the success push for one payment without touching Telegram.
 
     Returns the per-destination outcomes so callers can observe failures; a
     failed destination releases its fanout claim and stays retryable on a
@@ -89,6 +91,8 @@ async def send_payment_success_push(
                 push_body=_push_safe_body(text),
                 push_url=dashboard_url,
             ),
+            allowed_namespaces=allowed_namespaces,
+            enforce_category_selection=enforce_category_selection,
         )
     except Exception:
         logger.exception("%s: failed to fan out success push for user %s.", log_prefix, user_id)

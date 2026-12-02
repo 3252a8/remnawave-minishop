@@ -36,10 +36,8 @@ from bot.services.telegram_notifications import record_telegram_notification_fai
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
-    user_notification_channel_allowed,
-    user_notification_channel_selected,
-    user_notification_delivery_plan,
 )
 from db.dal import payment_dal, payment_reconciliation_dal, subscription_dal, user_dal
 from db.models import Payment, Subscription, User
@@ -581,7 +579,7 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
         )
         user = await self._load_user(user_id)
         chat_id = telegram_recipient(user, user_id)
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.ctx.settings,
             UserNotificationCategory.PAYMENTS,
             user,
@@ -659,20 +657,7 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
                     logger.exception("Failed to notify user %s about canceled payment.", user_id)
                 telegram_error = exc
         email_sent = False
-        email_requested = plan.email or (
-            user is not None
-            and user_notification_channel_selected(
-                self.ctx.settings,
-                UserNotificationCategory.PAYMENTS,
-                "email",
-            )
-            and user_notification_channel_allowed(
-                user,
-                UserNotificationCategory.PAYMENTS,
-                "email",
-            )
-        )
-        if email_requested and user is not None and telegram_email_claimed:
+        if plan.email and user is not None and telegram_email_claimed:
             try:
                 email_sent = await send_user_notification_email(
                     settings=self.ctx.settings,
@@ -685,12 +670,9 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
                     ),
                 )
             except Exception:
-                # Email must never suppress the independent push fan-out below.
                 logger.exception("Failed to send canceled payment email to user %s.", user_id)
                 email_sent = False
-        if user is not None:
-            # Push mirrors the same business occurrence independently: a
-            # Telegram failure (or success) never suppresses push delivery.
+        if plan.push and user is not None:
             try:
                 await fanout_push_occurrence(
                     settings=self.ctx.settings,
@@ -707,6 +689,8 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
                             getattr(self.ctx.settings, "SUBSCRIPTION_MINI_APP_URL", "") or None
                         ),
                     ),
+                    allowed_namespaces=plan.push_namespaces,
+                    enforce_category_selection=False,
                 )
             except Exception:
                 logger.exception("Failed to fan out canceled payment push for user %s.", user_id)
@@ -754,7 +738,7 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
             new_end_date=end_date.strftime("%Y-%m-%d") if end_date else "",
         )
         chat_id = telegram_recipient(inviter, inviter_user_id)
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.ctx.settings,
             UserNotificationCategory.REFERRALS,
             inviter,
@@ -777,19 +761,7 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
                         "Failed to send referral bonus notification to inviter %s.",
                         inviter_user_id,
                     )
-        email_requested = plan.email or (
-            user_notification_channel_selected(
-                self.ctx.settings,
-                UserNotificationCategory.REFERRALS,
-                "email",
-            )
-            and user_notification_channel_allowed(
-                inviter,
-                UserNotificationCategory.REFERRALS,
-                "email",
-            )
-        )
-        if email_requested:
+        if plan.email:
             try:
                 await send_user_notification_email(
                     settings=self.ctx.settings,
@@ -805,31 +777,36 @@ class CoreEventReactions(AccountEventReactionsMixin, PartnerEventReactionsMixin)
                 logger.exception(
                     "Failed to send referral bonus email to inviter %s.", inviter_user_id
                 )
-        try:
-            await fanout_push_occurrence(
-                settings=self.ctx.settings,
-                user=inviter,
-                occurrence=NotificationOccurrence(
-                    occurrence_id=occurrence_id_for(
-                        "referral-bonus",
-                        payload.get("inviter_user_id"),
-                        payload.get("referee_user_id"),
-                        payload.get("reason"),
-                        payload.get("inviter_bonus_kind"),
-                        payload.get("payment_db_id"),
-                        payload.get("gift_id"),
+        if plan.push:
+            try:
+                await fanout_push_occurrence(
+                    settings=self.ctx.settings,
+                    user=inviter,
+                    occurrence=NotificationOccurrence(
+                        occurrence_id=occurrence_id_for(
+                            "referral-bonus",
+                            payload.get("inviter_user_id"),
+                            payload.get("referee_user_id"),
+                            payload.get("reason"),
+                            payload.get("inviter_bonus_kind"),
+                            payload.get("payment_db_id"),
+                            payload.get("gift_id"),
+                        ),
+                        category=UserNotificationCategory.REFERRALS,
+                        user_id=int(inviter_user_id),
+                        push_title=str(translator("email_referral_bonus_subject")),
+                        push_body=plaintext_for_push(message_text),
+                        push_url=(
+                            getattr(self.ctx.settings, "SUBSCRIPTION_MINI_APP_URL", "") or None
+                        ),
                     ),
-                    category=UserNotificationCategory.REFERRALS,
-                    user_id=int(inviter_user_id),
-                    push_title=str(translator("email_referral_bonus_subject")),
-                    push_body=plaintext_for_push(message_text),
-                    push_url=(getattr(self.ctx.settings, "SUBSCRIPTION_MINI_APP_URL", "") or None),
-                ),
-            )
-        except Exception:
-            logger.exception(
-                "Failed to fan out referral bonus push to inviter %s.", inviter_user_id
-            )
+                    allowed_namespaces=plan.push_namespaces,
+                    enforce_category_selection=False,
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to fan out referral bonus push to inviter %s.", inviter_user_id
+                )
 
 
 def register_core_reactions(ctx: PluginContext) -> None:

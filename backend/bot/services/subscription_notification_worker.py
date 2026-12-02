@@ -42,8 +42,10 @@ from bot.services.telegram_notifications import (
 )
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
+    NOTIFICATION_CHANNEL_PRIORITY,
     UserNotificationCategory,
-    user_notification_delivery_plan,
+    resolve_user_notification_delivery_plan,
+    user_notification_channel_selected,
 )
 from config.settings import Settings
 from db.advisory_locks import acquire_subscription_background_sync_lock
@@ -124,10 +126,13 @@ class SubscriptionNotificationWorker:
         )
 
     async def expiry_tick(self, session: AsyncSession) -> None:
-        delivery_enabled = bool(
-            getattr(self.settings, "SUBSCRIPTION_NOTIFICATIONS_ENABLED", True)
-            or getattr(self.settings, "SUBSCRIPTION_EMAIL_NOTIFICATIONS_ENABLED", True)
-            or getattr(self.settings, "USER_NOTIFICATION_PUSH_ENABLED", True)
+        delivery_enabled = any(
+            user_notification_channel_selected(
+                self.settings,
+                UserNotificationCategory.SUBSCRIPTIONS,
+                channel,
+            )
+            for channel in NOTIFICATION_CHANNEL_PRIORITY
         )
         now = datetime.now(UTC)
         lower = now - EXPIRED_AFTER_NOTIFICATION_WINDOW
@@ -351,10 +356,11 @@ class SubscriptionNotificationWorker:
         )
 
     async def trial_traffic_tick(self, session: AsyncSession) -> None:
-        if not (
-            getattr(self.settings, "USER_NOTIFICATION_TRAFFIC_TELEGRAM_ENABLED", True)
-            or getattr(self.settings, "USER_NOTIFICATION_TRAFFIC_EMAIL_ENABLED", True)
-            or getattr(self.settings, "USER_NOTIFICATION_PUSH_ENABLED", True)
+        if not any(
+            user_notification_channel_selected(
+                self.settings, UserNotificationCategory.TRAFFIC, channel
+            )
+            for channel in NOTIFICATION_CHANNEL_PRIORITY
         ):
             return
         now = datetime.now(UTC)
@@ -407,7 +413,7 @@ class SubscriptionNotificationWorker:
                 sub.subscription_id,
                 "trial_traffic_depleted:push",
             )
-            if telegram_done and email_done and push_done:
+            if telegram_done or email_done or push_done:
                 continue
 
             used = int(getattr(sub, "traffic_used_bytes", 0) or 0)
@@ -497,11 +503,11 @@ class SubscriptionNotificationWorker:
             TELEGRAM_NOTIFICATIONS_NEEDS_START,
             TELEGRAM_NOTIFICATIONS_BLOCKED,
         }
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.settings,
             UserNotificationCategory.TRAFFIC,
             user,
-            telegram_available=telegram_chat_id > 0 and can_try_telegram,
+            telegram_available=self.bot is not None and telegram_chat_id > 0 and can_try_telegram,
         )
         delivery_observed_at = datetime.now(UTC)
         if send_telegram and plan.telegram and self.bot is not None:
@@ -572,6 +578,7 @@ class SubscriptionNotificationWorker:
                 used=used,
                 limit=limit,
                 sent_at=delivery_observed_at,
+                allowed_namespaces=plan.push_namespaces,
             )
         return {"telegram": telegram_sent, "email": email_sent, "push": push_sent}
 
@@ -586,6 +593,7 @@ class SubscriptionNotificationWorker:
         used: int,
         limit: int,
         sent_at: datetime,
+        allowed_namespaces: tuple[str, ...] | None = None,
     ) -> bool:
         occurrence = NotificationOccurrence(
             occurrence_id=occurrence_id_for(
@@ -601,6 +609,8 @@ class SubscriptionNotificationWorker:
             settings=self.settings,
             user=user,
             occurrence=occurrence,
+            allowed_namespaces=allowed_namespaces,
+            enforce_category_selection=False,
         )
         sent_destinations = [outcome.destination for outcome in outcomes if outcome.delivered]
         if not sent_destinations:

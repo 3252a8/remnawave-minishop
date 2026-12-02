@@ -6,52 +6,111 @@
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
+  const channels = [
+    {
+      id: "native_push",
+      labelKey: "notification_delivery_native_push",
+      fallback: "Native Push",
+    },
+    {
+      id: "web_push",
+      labelKey: "notification_delivery_web_push",
+      fallback: "Web Push",
+    },
+    {
+      id: "telegram",
+      labelKey: "notification_delivery_telegram",
+      fallback: "Telegram",
+    },
+    {
+      id: "email",
+      labelKey: "notification_delivery_email",
+      fallback: "Email",
+    },
+  ] as const;
+
   const rows = [
-    [
-      "payments",
-      "USER_NOTIFICATION_PAYMENTS_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_PAYMENTS_EMAIL_ENABLED",
-    ],
-    [
-      "subscriptions",
-      "SUBSCRIPTION_NOTIFICATIONS_ENABLED",
-      "SUBSCRIPTION_EMAIL_NOTIFICATIONS_ENABLED",
-    ],
-    [
-      "traffic",
-      "USER_NOTIFICATION_TRAFFIC_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_TRAFFIC_EMAIL_ENABLED",
-    ],
-    [
-      "devices",
-      "USER_NOTIFICATION_DEVICES_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_DEVICES_EMAIL_ENABLED",
-    ],
-    [
-      "device_activity",
-      "USER_NOTIFICATION_DEVICE_ACTIVITY_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_DEVICE_ACTIVITY_EMAIL_ENABLED",
-    ],
-    [
-      "device_limit",
-      "USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_DEVICE_LIMIT_EMAIL_ENABLED",
-    ],
-    [
-      "limits",
-      "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED",
-      "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED",
-    ],
-    [
-      "support",
-      "USER_NOTIFICATION_SUPPORT_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_SUPPORT_EMAIL_ENABLED",
-    ],
-    [
-      "referrals",
-      "USER_NOTIFICATION_REFERRALS_TELEGRAM_ENABLED",
-      "USER_NOTIFICATION_REFERRALS_EMAIL_ENABLED",
-    ],
+    {
+      id: "payments",
+      keys: [
+        "USER_NOTIFICATION_PAYMENTS_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_PAYMENTS_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_PAYMENTS_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_PAYMENTS_EMAIL_ENABLED",
+      ],
+    },
+    {
+      id: "subscriptions",
+      keys: [
+        "USER_NOTIFICATION_SUBSCRIPTIONS_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_SUBSCRIPTIONS_WEB_PUSH_ENABLED",
+        "SUBSCRIPTION_NOTIFICATIONS_ENABLED",
+        "SUBSCRIPTION_EMAIL_NOTIFICATIONS_ENABLED",
+      ],
+    },
+    {
+      id: "traffic",
+      keys: [
+        "USER_NOTIFICATION_TRAFFIC_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_TRAFFIC_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_TRAFFIC_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_TRAFFIC_EMAIL_ENABLED",
+      ],
+    },
+    {
+      id: "devices",
+      keys: [
+        "USER_NOTIFICATION_DEVICES_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_DEVICES_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_DEVICES_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_DEVICES_EMAIL_ENABLED",
+      ],
+    },
+    {
+      id: "device_activity",
+      keys: [
+        "USER_NOTIFICATION_DEVICE_ACTIVITY_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_DEVICE_ACTIVITY_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_DEVICE_ACTIVITY_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_DEVICE_ACTIVITY_EMAIL_ENABLED",
+      ],
+    },
+    {
+      id: "device_limit",
+      keys: [
+        "USER_NOTIFICATION_DEVICE_LIMIT_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_DEVICE_LIMIT_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_DEVICE_LIMIT_EMAIL_ENABLED",
+      ],
+    },
+    {
+      id: "limits",
+      keys: [
+        "USER_NOTIFICATION_LIMITS_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_LIMITS_WEB_PUSH_ENABLED",
+        "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED",
+        "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED",
+      ],
+    },
+    {
+      id: "support",
+      keys: [
+        "USER_NOTIFICATION_SUPPORT_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_SUPPORT_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_SUPPORT_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_SUPPORT_EMAIL_ENABLED",
+      ],
+    },
+    {
+      id: "referrals",
+      keys: [
+        "USER_NOTIFICATION_REFERRALS_NATIVE_PUSH_ENABLED",
+        "USER_NOTIFICATION_REFERRALS_WEB_PUSH_ENABLED",
+        "USER_NOTIFICATION_REFERRALS_TELEGRAM_ENABLED",
+        "USER_NOTIFICATION_REFERRALS_EMAIL_ENABLED",
+      ],
+    },
   ] as const;
 
   const FALLBACK_KEY = "USER_NOTIFICATION_SINGLE_CHANNEL_FALLBACK_ENABLED";
@@ -100,7 +159,7 @@
       {at(
         "notification_delivery_hint",
         {},
-        "Choose channels for each automatic notification type. If both are off, this type is never sent."
+        "Choose channels for each automatic notification type. Delivery uses strict priority order: Native Push → Web Push → Telegram → Email — only the first available channel receives the notification. If every channel in a row is off, this type is never sent."
       )}
     </small>
   </div>
@@ -110,26 +169,28 @@
       <thead>
         <tr>
           <th>{at("notification_delivery_type", {}, "Notification type")}</th>
-          <th>{at("notification_delivery_telegram", {}, "Telegram")}</th>
-          <th>{at("notification_delivery_email", {}, "Email")}</th>
+          {#each channels as channel}
+            <th>{at(channel.labelKey, {}, channel.fallback)}</th>
+          {/each}
         </tr>
       </thead>
       <tbody>
-        {#each rows as [id, telegramKey, emailKey]}
+        {#each rows as row}
           <tr>
             <th scope="row">
               <strong>
-                {at(`notification_delivery_category_${id}`, {}, id)}
+                {at(`notification_delivery_category_${row.id}`, {}, row.id)}
               </strong>
-              <small>{at(`notification_delivery_category_${id}_hint`, {}, "")}</small>
+              <small>{at(`notification_delivery_category_${row.id}_hint`, {}, "")}</small>
             </th>
-            {#each [telegramKey, emailKey] as key}
+            {#each channels as channel, index}
+              {@const key = row.keys[index]}
               <td data-settings-anchor={`settings-field:${key}`}>
                 <div class="notification-delivery-channel">
                   <Checkbox
                     checked={checked(key)}
                     disabled={!fieldMap.has(key)}
-                    ariaLabel={`${at(`notification_delivery_category_${id}`, {}, id)} · ${key === telegramKey ? "Telegram" : "Email"}`}
+                    ariaLabel={`${at(`notification_delivery_category_${row.id}`, {}, row.id)} · ${at(channel.labelKey, {}, channel.fallback)}`}
                     onCheckedChange={(value) => onValueChange(key, value)}
                   />
                   {#if canReset(key)}
@@ -160,7 +221,7 @@
         aria-label={at(
           "notification_delivery_fallback_title",
           {},
-          "Use the only linked channel as a fallback"
+          "Fall back to another available channel"
         )}
         onCheckedChange={(value) => onValueChange(FALLBACK_KEY, value)}
         class="admin-switch-root"
@@ -169,17 +230,13 @@
       </Switch.Root>
       <div>
         <strong>
-          {at(
-            "notification_delivery_fallback_title",
-            {},
-            "Use the only linked channel as a fallback"
-          )}
+          {at("notification_delivery_fallback_title", {}, "Fall back to another available channel")}
         </strong>
         <small>
           {at(
             "notification_delivery_fallback_hint",
             {},
-            "If the selected channel is not linked, use the user's only other available channel. This never overrides a row with both channels off."
+            "If none of the selected channels are available for the user, deliver to the highest-priority remaining channel (Native Push → Web Push → Telegram → Email). This never overrides a row with every channel off."
           )}
         </small>
       </div>
@@ -199,7 +256,7 @@
     {at(
       "notification_delivery_availability_hint",
       {},
-      "A channel is available only when it is linked and delivery is configured. Temporary send errors do not trigger fallback."
+      "A channel is available only when delivery is configured and the user has an active token, subscription, linked chat, or email. Temporary send errors do not trigger fallback."
     )}
   </small>
 </div>
@@ -242,7 +299,7 @@
 
   .notification-delivery-table {
     width: 100%;
-    min-width: 470px;
+    min-width: 640px;
     border-collapse: collapse;
   }
 
@@ -259,11 +316,12 @@
     font-size: 10px;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .notification-delivery-table thead th:not(:first-child),
   .notification-delivery-table td {
-    width: 112px;
+    width: 108px;
     text-align: center;
   }
 

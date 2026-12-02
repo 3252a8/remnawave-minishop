@@ -17,7 +17,10 @@ from bot.services.notification_channels import (
     fanout_push_occurrence,
     occurrence_id_for,
 )
-from bot.services.user_notification_policy import UserNotificationCategory
+from bot.services.user_notification_policy import (
+    UserNotificationCategory,
+    resolve_user_notification_delivery_plan,
+)
 from db.models import Subscription, User
 
 if TYPE_CHECKING:
@@ -101,6 +104,15 @@ class AccountEventReactionsMixin:
             return fallback.format(**format_kwargs) if format_kwargs else fallback
 
         try:
+            plan = await resolve_user_notification_delivery_plan(
+                self.ctx.settings,
+                UserNotificationCategory.SUPPORT,
+                user,
+                telegram_available=False,
+                email_available=False,
+            )
+            if not plan.push:
+                return
             await fanout_push_occurrence(
                 settings=self.ctx.settings,
                 user=user,
@@ -113,6 +125,8 @@ class AccountEventReactionsMixin:
                     push_url=push_url,
                     event_type=event_type,
                 ),
+                allowed_namespaces=plan.push_namespaces,
+                enforce_category_selection=False,
             )
         except Exception:
             logger.exception(

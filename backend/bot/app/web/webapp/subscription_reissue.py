@@ -38,6 +38,7 @@ from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     email_recipient,
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
 )
 from bot.utils.config_link import prepare_config_links
@@ -344,6 +345,15 @@ async def fanout_subscription_reissue_push(
     )
     rotation_digest = hashlib.sha256(raw_marker.encode("utf-8")).hexdigest()[:16]
     try:
+        plan = await resolve_user_notification_delivery_plan(
+            settings,
+            UserNotificationCategory.SUPPORT,
+            db_user,
+            telegram_available=False,
+            email_available=False,
+        )
+        if not plan.push:
+            return
         await fanout_push_occurrence(
             settings=settings,
             user=db_user,
@@ -360,6 +370,8 @@ async def fanout_subscription_reissue_push(
                 push_url="/",
                 event_type="subscription_reissued",
             ),
+            allowed_namespaces=plan.push_namespaces,
+            enforce_category_selection=False,
         )
     except Exception:
         logger.exception(

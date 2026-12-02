@@ -37,8 +37,8 @@ from bot.services.telegram_notifications import (
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
-    user_notification_delivery_plan,
 )
 from config.settings import Settings
 from db.dal import subscription_dal
@@ -50,8 +50,13 @@ HWID_DEVICE_NOTIFICATION_RUNTIME_SETTING_KEYS = {
     "MY_DEVICES_SECTION_ENABLED",
     "SUBSCRIPTION_MINI_APP_URL",
     "USER_HWID_DEVICE_LIMIT",
+    "USER_NOTIFICATION_PUSH_ENABLED",
+    "USER_NOTIFICATION_DEVICE_ACTIVITY_NATIVE_PUSH_ENABLED",
+    "USER_NOTIFICATION_DEVICE_ACTIVITY_WEB_PUSH_ENABLED",
     "USER_NOTIFICATION_DEVICE_ACTIVITY_EMAIL_ENABLED",
     "USER_NOTIFICATION_DEVICE_ACTIVITY_TELEGRAM_ENABLED",
+    "USER_NOTIFICATION_DEVICE_LIMIT_NATIVE_PUSH_ENABLED",
+    "USER_NOTIFICATION_DEVICE_LIMIT_WEB_PUSH_ENABLED",
     "USER_NOTIFICATION_DEVICE_LIMIT_EMAIL_ENABLED",
     "USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED",
     "USER_NOTIFICATION_SINGLE_CHANNEL_FALLBACK_ENABLED",
@@ -158,31 +163,42 @@ class HwidDeviceNotificationService:
                 limit=device_limit,
             )
 
+        telegram_available = self.bot is not None and telegram_recipient(user) is not None
         plans = {
-            "connected": user_notification_delivery_plan(
+            "connected": await resolve_user_notification_delivery_plan(
                 self.settings,
                 UserNotificationCategory.DEVICE_ACTIVITY,
                 user,
+                telegram_available=telegram_available,
             ),
-            "limit": user_notification_delivery_plan(
+            "limit": await resolve_user_notification_delivery_plan(
                 self.settings,
                 UserNotificationCategory.DEVICE_LIMIT,
                 user,
+                telegram_available=telegram_available,
             ),
         }
         pending: dict[str, list[str]] = {"telegram": [], "email": [], "push": []}
         for kind in messages:
-            plan = plans[kind]
+            already_delivered = False
             for channel in ("telegram", "email", "push"):
-                if not bool(getattr(plan, channel)):
-                    continue
                 key = self._delivery_key(kind, fingerprint, channel)
-                if not await subscription_dal.has_subscription_notification(
+                if await subscription_dal.has_subscription_notification(
                     session,
                     subscription.subscription_id,
                     key,
                 ):
-                    pending[channel].append(kind)
+                    already_delivered = True
+                    break
+            if already_delivered:
+                continue
+            plan = plans[kind]
+            if plan.push:
+                pending["push"].append(kind)
+            elif plan.telegram:
+                pending["telegram"].append(kind)
+            elif plan.email:
+                pending["email"].append(kind)
 
         dashboard_url = self._devices_url()
         retry_channels: list[str] = []
@@ -242,6 +258,9 @@ class HwidDeviceNotificationService:
                 messages=messages,
                 dashboard_url=dashboard_url,
                 lang=lang,
+                push_namespaces_by_kind={
+                    kind: plans[kind].push_namespaces for kind in pending["push"]
+                },
             )
             if sent and not retry:
                 await self._record_deliveries(
@@ -508,8 +527,9 @@ class HwidDeviceNotificationService:
         messages: dict[str, str],
         dashboard_url: str | None,
         lang: str,
+        push_namespaces_by_kind: dict[str, tuple[str, ...]] | None = None,
     ) -> tuple[bool, bool]:
-        """Mirror device notices to push per kind; never suppresses other channels."""
+        """Deliver device notices via the selected push namespace(s) per kind."""
 
         sent_any = False
         failed_any = False
@@ -532,11 +552,16 @@ class HwidDeviceNotificationService:
                 push_body=plaintext_for_push(messages[kind]),
                 push_url=dashboard_url,
             )
+            allowed_namespaces = (
+                push_namespaces_by_kind.get(kind) if push_namespaces_by_kind else None
+            )
             try:
                 outcomes = await fanout_push_occurrence(
                     settings=self.settings,
                     user=user,
                     occurrence=occurrence,
+                    allowed_namespaces=allowed_namespaces,
+                    enforce_category_selection=allowed_namespaces is None,
                 )
             except Exception:
                 logger.exception("Failed to fan out HWID device push for kind %s", kind)

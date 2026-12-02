@@ -243,15 +243,15 @@ def _send_reminder(monkeypatch, recorded, provider=None, **service_kwargs):
 # Reminders (direct path through send_stage)
 
 
-def test_reminder_mirrors_push_with_channel_history(monkeypatch, isolated_channels):
+def test_reminder_prefers_push_over_telegram_and_email(monkeypatch, isolated_channels):
     recorded: list = []
     provider = FakePushProvider()
     delivery = _send_reminder(monkeypatch, recorded, provider=provider)
 
-    assert delivery.telegram_sent is True
-    assert delivery.email_sent is True
+    assert delivery.telegram_sent is False
+    assert delivery.email_sent is False
     assert delivery.push_sent is True
-    assert recorded == ["before_3d:telegram", "before_3d:email", "before_3d:push"]
+    assert recorded == ["before_3d:push"]
     assert provider.calls == [
         {"occurrence_id": "subscription-notice:42:before_3d:1780272000", "destination": "device-1"}
     ]
@@ -269,21 +269,28 @@ def test_reminder_push_not_resent_after_history_recorded(monkeypatch, isolated_c
     assert len(provider.calls) == 1
 
 
-def test_reminder_without_provider_keeps_telegram_email_only(monkeypatch, isolated_channels):
+def test_reminder_without_provider_prefers_telegram_over_email(monkeypatch, isolated_channels):
     recorded: list = []
     delivery = _send_reminder(monkeypatch, recorded)
 
-    assert (delivery.telegram_sent, delivery.email_sent, delivery.push_sent) == (True, True, False)
-    assert recorded == ["before_3d:telegram", "before_3d:email"]
+    assert (delivery.telegram_sent, delivery.email_sent, delivery.push_sent) == (True, False, False)
+    assert recorded == ["before_3d:telegram"]
 
 
-def test_reminder_push_failure_does_not_suppress_telegram_email(monkeypatch, isolated_channels):
+def test_reminder_push_failure_does_not_fallback_to_telegram_or_email(
+    monkeypatch, isolated_channels
+):
     recorded: list = []
     provider = FakePushProvider(failures=("device-1",))
     delivery = _send_reminder(monkeypatch, recorded, provider=provider)
 
-    assert (delivery.telegram_sent, delivery.email_sent, delivery.push_sent) == (True, True, False)
-    assert recorded == ["before_3d:telegram", "before_3d:email"]
+    assert (delivery.telegram_sent, delivery.email_sent, delivery.push_sent) == (
+        False,
+        False,
+        False,
+    )
+    assert delivery.any_sent is False
+    assert recorded == []
 
 
 def test_reminder_push_delivers_without_telegram_email(monkeypatch, isolated_channels):
@@ -430,7 +437,7 @@ def _support_user(**overrides: Any) -> Any:
     return SimpleNamespace(**values)
 
 
-def test_support_admin_reply_mirrors_push_alongside_telegram_email(isolated_channels):
+def test_support_admin_reply_prefers_push_over_telegram_and_email(isolated_channels):
     provider = FakePushProvider()
     channels.register_notification_channel_provider(provider)
     bot = FakeBot()
@@ -439,8 +446,8 @@ def test_support_admin_reply_mirrors_push_alongside_telegram_email(isolated_chan
 
     run(service.notify_support_admin_reply(_ticket(), _support_message(), _support_user()))
 
-    assert len(bot.messages) == 1
-    assert len(email_service.messages) == 1
+    assert bot.messages == []
+    assert email_service.messages == []
     assert provider.calls == [
         {"occurrence_id": "support-admin-reply:11", "destination": "device-1"}
     ]
@@ -458,16 +465,20 @@ def test_support_admin_reply_push_duplicate_suppressed(isolated_channels):
     assert len(provider.calls) == 1
 
 
-def test_support_admin_reply_push_failure_keeps_telegram_email(isolated_channels):
+def test_support_admin_reply_falls_back_to_telegram_when_push_disabled(isolated_channels):
     channels.register_notification_channel_provider(FakePushProvider(failures=("device-1",)))
     bot = FakeBot()
     email_service = FakeEmailService()
-    service = _support_service(bot=bot, email_service=email_service)
+    settings = _settings(
+        USER_NOTIFICATION_SUPPORT_NATIVE_PUSH_ENABLED=False,
+        USER_NOTIFICATION_SUPPORT_WEB_PUSH_ENABLED=False,
+    )
+    service = _support_service(bot=bot, email_service=email_service, settings=settings)
 
     run(service.notify_support_admin_reply(_ticket(), _support_message(), _support_user()))
 
     assert len(bot.messages) == 1
-    assert len(email_service.messages) == 1
+    assert email_service.messages == []
 
 
 def test_support_ticket_closed_mirrors_push(isolated_channels):
@@ -545,8 +556,8 @@ def test_payment_canceled_mirrors_push_independently(monkeypatch, isolated_chann
 
     run(run_twice())
 
-    assert len(bot.messages) == 1
-    assert send_email.await_count == 1
+    assert bot.messages == []
+    assert send_email.await_count == 0
     assert provider.calls == [{"occurrence_id": "payment-failed:777", "destination": "device-1"}]
 
 
@@ -604,8 +615,8 @@ def test_referral_bonus_mirrors_push(monkeypatch, isolated_channels):
         )
     )
 
-    assert len(bot.messages) == 1
-    assert send_email.await_count == 1
+    assert bot.messages == []
+    assert send_email.await_count == 0
     assert provider.calls == [
         {
             "occurrence_id": "referral-bonus:7:9:payment:new_sub:55",
@@ -658,7 +669,7 @@ def test_success_payment_mirrors_push_without_secrets(isolated_channels):
         )
     )
 
-    assert len(bot.messages) == 1
+    assert bot.messages == []
     assert provider.calls == [{"occurrence_id": "payment-succeeded:999", "destination": "device-1"}]
     assert captured and "SECRET-TOKEN-123" not in captured[0].push_body
     assert "http" not in captured[0].push_body
@@ -714,7 +725,7 @@ def test_traffic_warning_mirrors_push(isolated_channels):
     finally:
         shared.user_dal.get_user_by_id = original_get_user  # type: ignore[assignment]
 
-    assert len(bot.messages) == 1
+    assert bot.messages == []
     assert provider.calls == [
         {
             "occurrence_id": "traffic-warning:42:traffic_warning_regular_almost:90:regular",
@@ -948,7 +959,7 @@ def test_support_admin_reply_push_survives_telegram_exception(isolated_channels)
 
     run(service.notify_support_admin_reply(_ticket(), _support_message(), _support_user()))
 
-    assert len(email_service.messages) == 1
+    assert email_service.messages == []
     assert provider.calls == [
         {"occurrence_id": "support-admin-reply:11", "destination": "device-1"}
     ]
@@ -967,7 +978,7 @@ def test_support_admin_reply_push_survives_email_exception(isolated_channels):
 
     run(service.notify_support_admin_reply(_ticket(), _support_message(), _support_user()))
 
-    assert len(bot.messages) == 1
+    assert bot.messages == []
     assert provider.calls == [
         {"occurrence_id": "support-admin-reply:11", "destination": "device-1"}
     ]
@@ -1062,14 +1073,14 @@ def test_payment_canceled_push_retries_after_outer_success(monkeypatch, isolated
     )
 
     run(reactions.on_payment_canceled("payment.canceled", {"user_id": 42, "payment_db_id": 779}))
-    assert len(bot.messages) == 1
+    assert bot.messages == []
     assert len(provider.calls) == 1
 
     provider.failures = ()
     run(reactions.on_payment_canceled("payment.canceled", {"user_id": 42, "payment_db_id": 779}))
 
-    # Telegram/email stay suppressed (outer claim) while push retries.
-    assert len(bot.messages) == 1
+    # Telegram/email stay suppressed while push retries and completes.
+    assert bot.messages == []
     assert len(provider.calls) == 2
 
 

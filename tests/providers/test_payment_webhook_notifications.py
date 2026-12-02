@@ -791,6 +791,15 @@ class PaymentWebhookNotificationTests(IsolatedAsyncioTestCase):
                 AsyncMock(return_value=SimpleNamespace(user_id=42, language_code="en")),
             ),
             patch(
+                "bot.payment_providers.shared.success.resolve_user_notification_delivery_plan",
+                AsyncMock(
+                    return_value=SimpleNamespace(
+                        push=True,
+                        push_namespaces=("web",),
+                    )
+                ),
+            ),
+            patch(
                 "bot.payment_providers.shared.success.fanout_push_occurrence",
                 AsyncMock(return_value=[]),
             ) as fanout_push,

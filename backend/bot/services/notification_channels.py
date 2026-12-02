@@ -1,95 +1,39 @@
 """Core contract for extensible user notification channels.
 
-This module is the Core side of the ONB-06 notification-channel contract. It
-introduces the shared vocabulary every channel (Telegram, email, Web Push, and
-future transports) speaks, without reimplementing the eligibility, category,
-ban, availability, or preference policy that already lives in
-:mod:`bot.services.user_notification_policy`:
-
-- :class:`NotificationChannel` — the closed set of known channel names.
-  Unknown names never fall through to another channel (in particular, never
-  to email); they resolve to ``None`` and are reported as skipped.
-- :class:`NotificationOccurrence` — one business occurrence rendered with
-  channel-appropriate content and actions. The same occurrence fans out to
-  every enabled, eligible channel; push eligibility never depends on Telegram
-  delivery success or Telegram ownership.
-- :class:`NotificationChannelProvider` — the transport interface a plugin
-  (for example the ONB-07 Web Push plugin) registers. Core keeps working
-  with no provider registered: dispatch reports ``provider_absent`` and the
-  Telegram/email behavior is unchanged.
-- :class:`NotificationChannelOutcome` — per-channel, per-destination outcome
-  reporting (``sent`` / ``failed`` / ``skipped`` with a stable reason).
-- Idempotent occurrence identity plus reliable enqueue boundaries across
-  backend and worker: delivery takes a short-lived in-progress lock on shared
-  Redis state (completed with a long-lived marker on success), with an
-  in-process fallback that is written through and reconciled on Redis
-  recovery, so independent channel or device deliveries never suppress each
-  other, a failed destination releases its lock for retry, and a crash
-  between lock and completion never leaves a permanent duplicate marker.
-
-Inventory of customer service/support user notices versus admin/log traffic
-(acceptance: distinguish the two; include direct-send paths instead of
-assuming every Telegram message originates in one domain-event stream):
-
-================= ============================================================
-User notice       Producer (push wired in this change)
-================= ============================================================
-payments          ``CoreEventReactions.on_payment_canceled``
-                  occurrence ``payment-failed:{payment_db_id}``;
-                  ``send_success_message_to_user`` (direct success path,
-                  secrets redacted from push content/URL)
-                  occurrence ``payment-succeeded:{payment_db_id}``
-subscription /    ``SubscriptionLifecycleNotificationService.send_stage``
-reminder / expiry (reminder worker direct path)
-                  occurrence ``subscription-notice:{subscription_id}:{stage}:{period}``
-traffic           ``SubscriptionNotificationWorker`` trial-traffic direct path
-                  occurrence ``trial-traffic-depleted:{subscription_id}``;
-                  ``deliver_traffic_warning`` (regular/premium traffic
-                  warnings) occurrence
-                  ``traffic-warning:{subscription_id}:{warning_key}:{level}:{kind}``
-traffic reset     ``_send_traffic_reset_notice`` (regular/premium
-                  quota-reset notices) occurrence
-                  ``traffic-reset:{subscription_id}:{warning_key}``
-device activity / ``HwidDeviceNotificationService.handle_added``
-limits            occurrences ``device-connected:{fingerprint}`` and
-                  ``device-limit:{fingerprint}``
-torrent limits    ``TorrentBlockerNotificationService.handle``
-                  occurrence ``torrent-blocked:{fingerprint}``
-referral updates  ``CoreEventReactions.on_referral_bonus_granted``
-                  occurrence ``referral-bonus:{inviter}:{referee}:{reason}:…``
-support replies   ``NotificationSupportMixin.notify_support_admin_reply`` and
-                  ``notify_support_ticket_closed`` (support direct paths)
-                  occurrences ``support-admin-reply:{message_id}`` and
-                  ``support-ticket-closed:{ticket_id}:{transition}``
-================= ============================================================
-
-Admin/log traffic (log channel, admin inboxes, partner notices) is explicitly
-*not* mirrored: occurrences flagged ``admin_only=True`` are skipped for push,
-as are occurrences carrying authentication secrets
-(``sensitive=True``), whose lock-screen previews must never leak credentials
-or subscription tokens.
-
-Preference model: one Web Push preference (``push_notifications_enabled``)
-covers service/support updates and news/promotions; enabling notifications
-enables both. Existing Telegram/email category preferences are preserved.
+This module owns the provider registry, composite namespaced push routing,
+and Redis/in-process delivery deduplication for user notification channels
+(Telegram, email, Native Push, and Web Push). Eligibility, priority order
+(``native_push → web_push → telegram → email``), category toggles, ban
+handling, and user opt-in policy live in
+:mod:`bot.services.user_notification_policy`.
 """
 
 from __future__ import annotations
 
-import html
 import inspect
 import logging
-import re
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, field
-from enum import StrEnum
-from typing import Any, Protocol
+from typing import Any
 
 from bot.infra.redis import get_redis, redis_key
+from bot.services.notification_channel_types import (
+    ChannelOutcomeStatus,
+    NotificationChannel,
+    NotificationChannelOutcome,
+    NotificationChannelProvider,
+    NotificationDeliveryClaim,
+    NotificationIntent,
+    NotificationOccurrence,
+    occurrence_id_for,
+    parse_notification_channel,
+    plaintext_for_push,
+)
 from bot.services.user_notification_policy import (
+    PUSH_NAMESPACE_TO_CHANNEL,
     UserNotificationCategory,
     push_notifications_allowed,
+    push_notifications_master_enabled,
     push_notifications_selected,
     user_notifications_blocked,
 )
@@ -97,106 +41,13 @@ from bot.services.user_notification_policy import (
 logger = logging.getLogger(__name__)
 
 
-class NotificationChannel(StrEnum):
-    """Known user notification channels."""
-
-    TELEGRAM = "telegram"
-    EMAIL = "email"
-    PUSH = "push"
-
-
-class ChannelOutcomeStatus(StrEnum):
-    """Delivery outcome for one channel/destination pair."""
-
-    SENT = "sent"
-    FAILED = "failed"
-    SKIPPED = "skipped"
-
-
-@dataclass(frozen=True)
-class NotificationChannelOutcome:
-    """Per-channel, per-destination outcome of one fan-out."""
-
-    channel: str
-    destination: str
-    status: ChannelOutcomeStatus
-    reason: str
-
-    @property
-    def delivered(self) -> bool:
-        return self.status == ChannelOutcomeStatus.SENT
-
-
-@dataclass(frozen=True)
-class NotificationOccurrence:
-    """One business occurrence fanned out with channel-appropriate content.
-
-    ``occurrence_id`` is the stable idempotency identity shared by backend
-    and worker (for example
-    ``"subscription-notice:42:before_3d:1780272000"``, where the trailing part
-    is the period identity so a renewed period redelivers anew). Push
-    content is plain text plus an optional same-origin action URL; Telegram
-    keeps its HTML message and keyboards, email keeps subject plus HTML body.
-    """
-
-    occurrence_id: str
-    category: UserNotificationCategory
-    user_id: int
-    push_title: str = ""
-    push_body: str = ""
-    push_url: str | None = None
-    event_type: str = ""
-    sensitive: bool = False
-    admin_only: bool = False
-    dedupe_ttl_seconds: int = 24 * 60 * 60
-
-    def __post_init__(self) -> None:
-        if not str(self.occurrence_id or "").strip():
-            raise ValueError("NotificationOccurrence requires a stable occurrence_id")
-
-
-class NotificationChannelProvider(Protocol):
-    """Transport interface registered for one notification channel.
-
-    Implemented by Core for built-in transports and by plugins (for example
-    the Web Push plugin) for additional ones. ``destinations_for_user`` must
-    stay cheap: it runs during fan-out for every occurrence. Authorization,
-    endpoint ownership rechecks, and retry/backoff live in the provider.
-    """
-
-    @property
-    def name(self) -> str:
-        """Channel this provider delivers, for example ``"push"``."""
-        ...
-
-    def is_configured(self, settings: Any) -> bool:
-        """Whether the provider has the credentials/config to deliver."""
-        ...
-
-    def destinations_for_user(self, settings: Any, user: Any) -> tuple[str, ...]:
-        """Delivery destinations for a user (for push: subscribed devices)."""
-        ...
-
-    async def deliver(
-        self,
-        *,
-        settings: Any,
-        user: Any,
-        occurrence: NotificationOccurrence,
-        destination: str,
-    ) -> NotificationChannelOutcome:
-        """Deliver one occurrence to one destination and report the outcome."""
-        ...
-
-
 class CompositeNotificationChannelProvider:
-    """Fan out one logical channel across multiple namespaced providers.
+    """Compose multiple namespaced providers under one logical channel.
 
-    Each child provider is keyed by a short namespace (for example ``"web"``
-    for browser Web Push and ``"app"`` for native mobile/desktop App Push).
+    Each child provider is keyed by a short namespace (for example ``"app"``
+    for native mobile/desktop App Push and ``"web"`` for browser Web Push).
     Destinations are namespaced as ``"<namespace>:<destination>"`` so Redis
-    delivery deduplication never suppresses one transport when another
-    delivered the same occurrence.
+    delivery deduplication keeps transports independent.
     """
 
     def __init__(
@@ -271,9 +122,12 @@ class CompositeNotificationChannelProvider:
         user: Any,
         *,
         category: UserNotificationCategory | None = None,
+        namespaces: set[str] | None = None,
     ) -> tuple[str, ...]:
         destinations: list[str] = []
         for namespace, provider in self._providers.items():
+            if namespaces is not None and namespace not in namespaces:
+                continue
             try:
                 if not provider.is_configured(settings):
                     continue
@@ -327,21 +181,6 @@ class CompositeNotificationChannelProvider:
 _CHANNEL_PROVIDERS: dict[str, NotificationChannelProvider] = {}
 
 
-def parse_notification_channel(value: Any) -> NotificationChannel | None:
-    """Resolve a channel name; unknown names resolve to ``None``.
-
-    Unknown channels never fall through to another channel (in particular,
-    never to email): callers must treat ``None`` as "no such channel".
-    """
-
-    if isinstance(value, NotificationChannel):
-        return value
-    try:
-        return NotificationChannel(str(value or "").strip().lower())
-    except ValueError:
-        return None
-
-
 def _provider_namespace(provider: Any, provider_key: str | None = None) -> str:
     raw = provider_key if provider_key is not None else getattr(provider, "provider_namespace", "")
     return str(raw or "").strip().lower()
@@ -357,8 +196,8 @@ def register_notification_channel_provider(
     Providers declaring ``provider_namespace`` (or passed with
     ``provider_key``) are composed under a
     :class:`CompositeNotificationChannelProvider` with namespaced destinations
-    so multiple transports (for example Web Push and native App Push) can fan
-    out concurrently under ``NotificationChannel.PUSH``.
+    so multiple transports (for example Web Push and native App Push) can
+    coexist under ``NotificationChannel.PUSH``.
     """
 
     channel = parse_notification_channel(provider.name)
@@ -452,7 +291,7 @@ async def resolve_channel_destinations(
     compatibility. Providers whose destinations live in the database (Web Push
     subscriptions, native App Push devices) implement an additive
     ``resolve_destinations`` coroutine; callers must use this helper so every
-    fan-out path resolves the same set.
+    dispatch path resolves the same set.
     """
 
     resolver = getattr(provider, "resolve_destinations", None)
@@ -465,8 +304,24 @@ async def resolve_channel_destinations(
     return tuple(provider.destinations_for_user(settings, user) or ())
 
 
+def _push_provider_for_namespace(namespace: str) -> NotificationChannelProvider | None:
+    target = str(namespace or "").strip().lower()
+    provider = get_notification_channel_provider(NotificationChannel.PUSH)
+    if provider is None:
+        return None
+    if isinstance(provider, CompositeNotificationChannelProvider):
+        return provider.providers().get(target)
+    provider_ns = _provider_namespace(provider)
+    if provider_ns == target:
+        return provider
+    # Un-namespaced custom/test push providers resolve under the web_push slot.
+    if not provider_ns and target == "web":
+        return provider
+    return None
+
+
 def push_provider_available(settings: Any) -> bool:
-    """Whether a push provider is registered and configured to deliver."""
+    """Whether any push provider is registered and configured to deliver."""
 
     provider = get_notification_channel_provider(NotificationChannel.PUSH)
     if provider is None:
@@ -478,26 +333,53 @@ def push_provider_available(settings: Any) -> bool:
         return False
 
 
-_TAG_RE = re.compile(r"<[^>]*>")
-_WHITESPACE_RE = re.compile(r"\s+")
+def sync_push_namespace_available(settings: Any, user: Any, namespace: str) -> bool:
+    """Synchronous destination availability check for one push namespace.
+
+    Returns ``True`` only when a provider for ``namespace`` is configured and
+    exposes at least one synchronous destination for ``user``. DB-backed
+    providers return ``()`` from ``destinations_for_user`` and are resolved via
+    :func:`push_namespace_has_destinations`.
+    """
+
+    provider = _push_provider_for_namespace(namespace)
+    if provider is None:
+        return False
+    try:
+        if not provider.is_configured(settings):
+            return False
+        destinations = provider.destinations_for_user(settings, user) or ()
+    except Exception:
+        logger.exception("Sync push availability check failed for namespace %s.", namespace)
+        return False
+    return any(str(dest or "").strip() for dest in destinations)
 
 
-def plaintext_for_push(value: Any, *, limit: int = 240) -> str:
-    """Render channel-appropriate plain text for push from an HTML message."""
+async def push_namespace_has_destinations(
+    settings: Any,
+    user: Any,
+    namespace: str,
+    *,
+    category: UserNotificationCategory | None = None,
+) -> bool:
+    """Whether ``user`` currently has at least one active push destination in ``namespace``."""
 
-    text = _WHITESPACE_RE.sub(" ", html.unescape(_TAG_RE.sub("", str(value or "")))).strip()
-    if limit > 0 and len(text) > limit:
-        text = text[: max(0, limit - 1)].rstrip() + "…"
-    return text
-
-
-def occurrence_id_for(*parts: Any) -> str:
-    """Build a stable occurrence identity from id parts (skips empties)."""
-
-    cleaned = [str(part).strip() for part in parts if part is not None and str(part).strip()]
-    if not cleaned:
-        raise ValueError("occurrence_id_for requires at least one non-empty part")
-    return ":".join(cleaned)
+    provider = _push_provider_for_namespace(namespace)
+    if provider is None:
+        return False
+    try:
+        if not provider.is_configured(settings):
+            return False
+        destinations = await resolve_channel_destinations(
+            provider,
+            settings,
+            user,
+            category=category,
+        )
+    except Exception:
+        logger.exception("Async push availability check failed for namespace %s.", namespace)
+        return False
+    return any(str(dest or "").strip() for dest in destinations)
 
 
 _NOTIFICATION_DELIVERY_TTL_SECONDS = 24 * 60 * 60
@@ -505,21 +387,6 @@ _NOTIFICATION_IN_PROGRESS_TTL_SECONDS = 5 * 60
 _NOTIFICATION_DELIVERY_DONE_VALUE = "done"
 _NOTIFICATION_DELIVERY_IN_PROGRESS_VALUE = "in-progress"
 _NOTIFICATION_DELIVERY_CACHE_MAX = 4096
-
-
-class NotificationDeliveryClaim(StrEnum):
-    """Result of attempting one occurrence/channel/destination delivery.
-
-    ``ACQUIRED`` means this caller holds the delivery and must proceed;
-    ``IN_PROGRESS`` means another backend/worker holds the short-lived lock
-    (retryable: this attempt skips but nothing is permanently suppressed);
-    ``COMPLETED`` means the delivery already finished (duplicate).
-    """
-
-    ACQUIRED = "acquired"
-    IN_PROGRESS = "in_progress"
-    COMPLETED = "completed"
-
 
 _notification_delivery_cache: OrderedDict[str, tuple[str, float]] = OrderedDict()
 
@@ -632,36 +499,13 @@ async def try_claim_notification_delivery(
     *,
     ttl_seconds: int = _NOTIFICATION_DELIVERY_TTL_SECONDS,
 ) -> NotificationDeliveryClaim:
-    """Claim one occurrence/channel/destination delivery (backend+worker safe).
-
-    Reliable enqueue boundary: the claim is a short-lived in-progress lock,
-    not the completion marker. ``complete_notification_delivery`` records the
-    long-lived completion after the provider reports success; failures release
-    the lock for retry. A crash between the lock and completion therefore never
-    leaves a permanent 24h duplicate marker: the lock expires and a replay
-    redelivers (at-least-once), while a completed delivery stays suppressed.
-
-    An observed in-progress lock is mirrored locally with its remaining TTL
-    and reported as ``IN_PROGRESS`` (retryable), never cached as a 24h
-    completion. Only an observed ``done`` value completes the local cache and
-    is reconciled back to Redis, propagating the remaining TTL.
-
-    The lock lives on shared Redis state so backend and worker cannot double
-    deliver; an in-process fallback keeps unit paths and Redis outages safe.
-    Both layers are kept in sync (write-through): a Redis completion also
-    marks the local cache, and a local completion observed during an outage is
-    reconciled back to Redis on recovery, so an outage transition cannot claim
-    the same delivery twice.
-    """
+    """Claim one occurrence/channel/destination delivery (backend+worker safe)."""
 
     ttl = max(1, int(ttl_seconds))
     lock_ttl = max(1, min(ttl, _NOTIFICATION_IN_PROGRESS_TTL_SECONDS))
     cache_key = _notification_delivery_cache_key(settings, occurrence_id, channel, destination)
     local_state = _peek_local_notification_delivery(cache_key)
     if local_state == _NOTIFICATION_DELIVERY_DONE_VALUE:
-        # Local completion (written through from an earlier Redis claim, or
-        # claimed locally during an outage) wins: reconcile it to Redis below
-        # and suppress without touching the provider.
         try:
             redis = await get_redis(settings)
         except Exception:
@@ -686,8 +530,6 @@ async def try_claim_notification_delivery(
         )
         return NotificationDeliveryClaim.COMPLETED
     if local_state == _NOTIFICATION_DELIVERY_IN_PROGRESS_VALUE:
-        # Concurrent protection for an in-progress delivery: retryable, not a
-        # duplicate. Never reconciled as done to Redis.
         logger.info(
             "Skipping in-progress %s delivery for occurrence %s destination %s.",
             channel,
@@ -716,8 +558,6 @@ async def try_claim_notification_delivery(
                 return NotificationDeliveryClaim.ACQUIRED
             remote_value, remote_ttl = await _read_remote_delivery_state(redis, cache_key)
             if remote_value == _NOTIFICATION_DELIVERY_DONE_VALUE:
-                # Another backend/worker completed: mirror completion with
-                # the remaining TTL so a later outage fallback still suppresses.
                 completed_ttl = max(1, min(ttl, remote_ttl)) if remote_ttl is not None else ttl
                 _complete_local_notification_delivery(cache_key, completed_ttl)
                 logger.info(
@@ -727,9 +567,6 @@ async def try_claim_notification_delivery(
                     destination,
                 )
                 return NotificationDeliveryClaim.COMPLETED
-            # Another backend/worker holds the lock (or the remote state is
-            # unreadable): mirror it as in-progress with its remaining TTL so
-            # the replay stays retryable instead of becoming a 24h duplicate.
             in_progress_ttl = (
                 max(1, min(lock_ttl, remote_ttl)) if remote_ttl is not None else lock_ttl
             )
@@ -761,13 +598,7 @@ async def claim_notification_delivery(
     *,
     ttl_seconds: int = _NOTIFICATION_DELIVERY_TTL_SECONDS,
 ) -> bool:
-    """Claim one occurrence/channel/destination delivery (backend+worker safe).
-
-    Returns ``True`` for the first claimant, ``False`` for duplicates and for
-    in-progress deliveries held by another backend/worker. Prefer
-    :func:`try_claim_notification_delivery` when the caller must distinguish a
-    retryable in-progress lock from a completed duplicate.
-    """
+    """Claim one occurrence/channel/destination delivery (backend+worker safe)."""
 
     claim = await try_claim_notification_delivery(
         settings,
@@ -845,18 +676,46 @@ def _skipped(channel: str, destination: str, reason: str) -> NotificationChannel
     )
 
 
+def _permitted_composite_namespaces(
+    provider: CompositeNotificationChannelProvider,
+    settings: Any,
+    category: UserNotificationCategory,
+    *,
+    allowed_namespaces: tuple[str, ...] | None,
+    enforce_category_selection: bool,
+) -> set[str]:
+    if allowed_namespaces is not None:
+        return {str(ns).strip().lower() for ns in allowed_namespaces if str(ns or "").strip()}
+    permitted: set[str] = set()
+    for namespace in provider.providers():
+        if not enforce_category_selection:
+            permitted.add(namespace)
+            continue
+        policy_channel = PUSH_NAMESPACE_TO_CHANNEL.get(namespace)
+        if policy_channel is None or push_notifications_selected(
+            settings,
+            category,
+            channel=policy_channel,
+        ):
+            permitted.add(namespace)
+    return permitted
+
+
 async def fanout_push_occurrence(
     *,
     settings: Any,
     user: Any,
     occurrence: NotificationOccurrence,
     provider: NotificationChannelProvider | None = None,
+    allowed_namespaces: tuple[str, ...] | None = None,
+    enforce_category_selection: bool = True,
 ) -> list[NotificationChannelOutcome]:
-    """Fan out one occurrence to every subscribed push destination.
+    """Dispatch one occurrence to permitted subscribed push destinations.
 
     Never raises: per-destination failures are reported as ``failed``
-    outcomes and never suppress other destinations. Push eligibility is
-    independent of Telegram delivery success and Telegram ownership.
+    outcomes and never suppress other destinations. When ``allowed_namespaces``
+    is provided (for example ``plan.push_namespaces`` from the priority-order
+    delivery plan), only those namespaces are targeted.
     """
 
     channel = NotificationChannel.PUSH.value
@@ -873,7 +732,13 @@ async def fanout_push_occurrence(
         return [_skipped(channel, "", "sensitive_content")]
     if occurrence.admin_only:
         return [_skipped(channel, "", "admin_only")]
-    if not push_notifications_selected(settings, occurrence.category):
+    if not push_notifications_master_enabled(settings):
+        return [_skipped(channel, "", "channel_disabled")]
+    if enforce_category_selection and not push_notifications_selected(
+        settings, occurrence.category
+    ):
+        return [_skipped(channel, "", "channel_disabled")]
+    if allowed_namespaces is not None and not allowed_namespaces:
         return [_skipped(channel, "", "channel_disabled")]
     if not push_notifications_allowed(user, occurrence.category):
         return [_skipped(channel, "", "user_opted_out")]
@@ -892,12 +757,46 @@ async def fanout_push_occurrence(
         return [_skipped(channel, "", "provider_not_configured")]
 
     try:
-        destinations = await resolve_channel_destinations(
-            active_provider,
-            settings,
-            user,
-            category=occurrence.category,
-        )
+        if isinstance(active_provider, CompositeNotificationChannelProvider):
+            permitted = _permitted_composite_namespaces(
+                active_provider,
+                settings,
+                occurrence.category,
+                allowed_namespaces=allowed_namespaces,
+                enforce_category_selection=enforce_category_selection,
+            )
+            if not permitted:
+                return [_skipped(channel, "", "channel_disabled")]
+            destinations = await active_provider.resolve_destinations(
+                settings,
+                user,
+                category=occurrence.category,
+                namespaces=permitted,
+            )
+        else:
+            provider_ns = _provider_namespace(active_provider)
+            if allowed_namespaces is not None and provider_ns:
+                allowed_set = {
+                    str(ns).strip().lower() for ns in allowed_namespaces if str(ns or "").strip()
+                }
+                if provider_ns not in allowed_set:
+                    return [_skipped(channel, "", "channel_disabled")]
+            elif (
+                enforce_category_selection
+                and provider_ns in PUSH_NAMESPACE_TO_CHANNEL
+                and not push_notifications_selected(
+                    settings,
+                    occurrence.category,
+                    channel=PUSH_NAMESPACE_TO_CHANNEL[provider_ns],
+                )
+            ):
+                return [_skipped(channel, "", "channel_disabled")]
+            destinations = await resolve_channel_destinations(
+                active_provider,
+                settings,
+                user,
+                category=occurrence.category,
+            )
     except Exception:
         logger.exception("Push provider destination lookup failed.")
         return [_skipped(channel, "", "destinations_error")]
@@ -961,31 +860,30 @@ async def fanout_push_occurrence(
     return outcomes
 
 
-@dataclass(frozen=True)
-class NotificationIntent:
-    """Declarative fan-out intent for one occurrence across channels.
-
-    Documents which channels an occurrence targets; unknown channels are kept
-    as-is so dispatch can report them instead of falling through to email.
-    """
-
-    occurrence: NotificationOccurrence
-    channels: tuple[str, ...] = field(
-        default=(
-            NotificationChannel.TELEGRAM.value,
-            NotificationChannel.EMAIL.value,
-            NotificationChannel.PUSH.value,
-        )
-    )
-
-    def known_channels(self) -> tuple[NotificationChannel, ...]:
-        return tuple(
-            channel
-            for channel in (parse_notification_channel(name) for name in self.channels)
-            if channel is not None
-        )
-
-    def unknown_channels(self) -> tuple[str, ...]:
-        return tuple(
-            str(name) for name in self.channels if parse_notification_channel(name) is None
-        )
+__all__ = [
+    "ChannelOutcomeStatus",
+    "CompositeNotificationChannelProvider",
+    "NotificationChannel",
+    "NotificationChannelOutcome",
+    "NotificationChannelProvider",
+    "NotificationDeliveryClaim",
+    "NotificationIntent",
+    "NotificationOccurrence",
+    "claim_notification_delivery",
+    "complete_notification_delivery",
+    "fanout_push_occurrence",
+    "get_notification_channel_provider",
+    "get_notification_channel_providers",
+    "occurrence_id_for",
+    "parse_notification_channel",
+    "plaintext_for_push",
+    "push_namespace_has_destinations",
+    "push_provider_available",
+    "register_notification_channel_provider",
+    "registered_notification_channel_names",
+    "release_notification_delivery",
+    "resolve_channel_destinations",
+    "sync_push_namespace_available",
+    "try_claim_notification_delivery",
+    "unregister_notification_channel_provider",
+]

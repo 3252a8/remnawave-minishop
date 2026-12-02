@@ -491,7 +491,9 @@ def outbound_runtime_setting_keys() -> set[str]:
     }
     for key in manifest_keys():
         owner = find_manifest_owner(key)
-        if key.startswith("SMTP_") or (owner is not None and owner[1].target == "config"):
+        if key.startswith(("SMTP_", "USER_NOTIFICATION_")) or (
+            owner is not None and owner[1].target == "config"
+        ):
             keys.add(key)
     return keys
 

@@ -422,8 +422,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
         bot.send_message.assert_awaited_once()
         sent_text = bot.send_message.await_args.args[1]
         self.assertIn("regular next 01.07.2026 200 B", sent_text)
-        email_text = worker._send_traffic_warning_email.await_args.kwargs["message_text"]
-        self.assertIn("regular next 01.07.2026 200 B", email_text)
+        worker._send_traffic_warning_email.assert_not_awaited()
 
     async def test_regular_warning_omits_reset_note_when_panel_never_resets(self):
         # The tariff resolves to a monthly reset, but the panel user is NO_RESET.
@@ -491,8 +490,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
         sent_text = bot.send_message.await_args.args[1]
         self.assertIn("regular almost 15", sent_text)
         self.assertNotIn("regular next", sent_text)
-        email_text = worker._send_traffic_warning_email.await_args.kwargs["message_text"]
-        self.assertNotIn("regular next", email_text)
+        worker._send_traffic_warning_email.assert_not_awaited()
 
     async def test_regular_tick_does_not_promise_reset_for_no_reset_panel_user(self):
         # A subscription whose tariff resets monthly while the Remnawave user is
@@ -755,8 +753,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
         bot.send_message.assert_awaited_once()
         sent_text = bot.send_message.await_args.args[1]
         self.assertIn("premium next 2026-07-01 280 B", sent_text)
-        email_text = worker._send_traffic_warning_email.await_args.kwargs["message_text"]
-        self.assertIn("premium next 2026-07-01 280 B", email_text)
+        worker._send_traffic_warning_email.assert_not_awaited()
 
     async def test_db_tick_retries_deadlock_once(self):
         class FakeSession:

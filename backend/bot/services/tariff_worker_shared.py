@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.notification_channels import (
     ChannelOutcomeStatus,
+    CompositeNotificationChannelProvider,
     NotificationChannelOutcome,
     NotificationChannelProvider,
     NotificationOccurrence,
@@ -24,10 +25,8 @@ from bot.services.notification_channels import (
 )
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
-    user_notification_channel_allowed,
-    user_notification_channel_selected,
-    user_notification_delivery_plan,
 )
 from config.settings import Settings
 from db.dal import message_log_dal, tariff_dal, user_dal
@@ -355,6 +354,8 @@ async def deliver_warning_push_only(
     occurrence_id: str | None = None,
     period: str | None = None,
     only_destinations: tuple[str, ...] | None = None,
+    allowed_namespaces: tuple[str, ...] | None = None,
+    enforce_category_selection: bool = True,
     logger: logging.Logger,
 ) -> bool:
     """Fan out a traffic warning push without touching Telegram/email.
@@ -391,6 +392,8 @@ async def deliver_warning_push_only(
             user=user,
             occurrence=occurrence,
             provider=provider,
+            allowed_namespaces=allowed_namespaces,
+            enforce_category_selection=enforce_category_selection,
         )
     except Exception:
         logger.exception("Failed to fan out traffic warning push for user %s", user_id)
@@ -451,11 +454,10 @@ async def retry_warning_push_if_pending(
         return
     if user is None:
         return
-    plan = user_notification_delivery_plan(
+    plan = await resolve_user_notification_delivery_plan(
         settings,
         UserNotificationCategory.TRAFFIC,
         user,
-        telegram_available=False,
     )
     if not plan.push:
         return
@@ -470,7 +472,20 @@ async def retry_warning_push_if_pending(
     pending: list[str] | None = None
     if provider is not None:
         try:
-            destinations = await resolve_channel_destinations(provider, settings, user)
+            if isinstance(provider, CompositeNotificationChannelProvider):
+                destinations = await provider.resolve_destinations(
+                    settings,
+                    user,
+                    category=UserNotificationCategory.TRAFFIC,
+                    namespaces=set(plan.push_namespaces),
+                )
+            else:
+                destinations = await resolve_channel_destinations(
+                    provider,
+                    settings,
+                    user,
+                    category=UserNotificationCategory.TRAFFIC,
+                )
         except Exception:
             logger.exception(
                 "Failed to resolve push destinations for warning retry for user %s", user_id
@@ -512,6 +527,8 @@ async def retry_warning_push_if_pending(
         event_type=event_type,
         occurrence_id=resolved_occurrence_id,
         only_destinations=tuple(pending) if pending is not None else None,
+        allowed_namespaces=plan.push_namespaces,
+        enforce_category_selection=False,
         logger=logger,
     )
 
@@ -561,7 +578,7 @@ async def deliver_traffic_warning(
             telegram_notifications_status="unknown",
         )
     chat_id = telegram_recipient(user, user_id)
-    plan = user_notification_delivery_plan(
+    plan = await resolve_user_notification_delivery_plan(
         settings,
         UserNotificationCategory.TRAFFIC,
         user,
@@ -586,18 +603,7 @@ async def deliver_traffic_warning(
         except Exception:
             logger.exception(telegram_failure_message, user_id)
 
-    if plan.email or (
-        user_notification_channel_selected(
-            settings,
-            UserNotificationCategory.TRAFFIC,
-            "email",
-        )
-        and user_notification_channel_allowed(
-            user,
-            UserNotificationCategory.TRAFFIC,
-            "email",
-        )
-    ):
+    if plan.email:
         try:
             await email_sender(
                 session,
@@ -626,6 +632,8 @@ async def deliver_traffic_warning(
             kind=kind,
             push_title=push_title,
             period=period,
+            allowed_namespaces=plan.push_namespaces,
+            enforce_category_selection=False,
             logger=logger,
         )
     return None

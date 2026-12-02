@@ -158,7 +158,7 @@ def test_send_stage_records_telegram_and_email_channel_keys(monkeypatch):
     delivery = asyncio.run(run())
 
     assert delivery.telegram_sent is True
-    assert delivery.email_sent is True
+    assert delivery.email_sent is False
     assert bot.messages == [
         {
             "chat_id": 555,
@@ -166,9 +166,8 @@ def test_send_stage_records_telegram_and_email_channel_keys(monkeypatch):
             "reply_markup": "markup",
         }
     ]
-    assert email_service.messages[0]["email"] == "user@example.test"
-    assert "Mirrored Telegram notice" in email_service.messages[0]["content"].html
-    assert recorded == ["before_3d:telegram", "before_3d:email"]
+    assert email_service.messages == []
+    assert recorded == ["before_3d:telegram"]
     assert status_changes == [
         {
             "user_id": 123,
@@ -218,7 +217,7 @@ def test_banned_user_receives_no_subscription_reminder(monkeypatch):
     assert email_service.messages == []
 
 
-def test_legacy_stage_key_suppresses_only_telegram(monkeypatch):
+def test_legacy_stage_key_suppresses_stage_across_channels(monkeypatch):
     recorded = ["before_3d"]
 
     async def fake_has(session, subscription_id, notification_key):
@@ -259,10 +258,10 @@ def test_legacy_stage_key_suppresses_only_telegram(monkeypatch):
     delivery = asyncio.run(run())
 
     assert delivery.telegram_sent is False
-    assert delivery.email_sent is True
+    assert delivery.email_sent is False
     assert bot.messages == []
-    assert email_service.messages[0]["email"] == "user@example.test"
-    assert recorded == ["before_3d", "before_3d:email"]
+    assert email_service.messages == []
+    assert recorded == ["before_3d"]
 
 
 def test_expired_telegram_markup_uses_mini_app_renewal_when_bot_menu_disabled(monkeypatch):

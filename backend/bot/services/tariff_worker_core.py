@@ -30,8 +30,8 @@ from bot.services.tariff_worker_shared import deliver_warning_push_only, warning
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
+    resolve_user_notification_delivery_plan,
     telegram_recipient,
-    user_notification_delivery_plan,
 )
 from bot.utils.mini_app_url import subscription_mini_app_topup_url
 from bot.utils.traffic_reset import (
@@ -373,7 +373,7 @@ class TariffWorkerCoreMixin:
             self.settings.DEFAULT_LANGUAGE or "ru"
         )
         chat_id = telegram_recipient(user, user_id)
-        plan = user_notification_delivery_plan(
+        plan = await resolve_user_notification_delivery_plan(
             self.settings,
             UserNotificationCategory.TRAFFIC,
             user,
@@ -450,6 +450,8 @@ class TariffWorkerCoreMixin:
                     warning_key,
                     warning_period_identity(period_start_at),
                 ),
+                allowed_namespaces=plan.push_namespaces,
+                enforce_category_selection=False,
                 logger=logger,
             )
 

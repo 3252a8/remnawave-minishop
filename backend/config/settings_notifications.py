@@ -1,0 +1,52 @@
+"""Per-category delivery settings for automatic user notifications."""
+
+from __future__ import annotations
+
+from pydantic import Field
+
+
+class NotificationDeliverySettings:
+    USER_NOTIFICATION_PREFERENCES_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_SINGLE_CHANNEL_FALLBACK_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_PUSH_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_PAYMENTS_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_PAYMENTS_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_PAYMENTS_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_PAYMENTS_EMAIL_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_SUBSCRIPTIONS_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_SUBSCRIPTIONS_WEB_PUSH_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_TRAFFIC_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_TRAFFIC_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_TRAFFIC_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_TRAFFIC_EMAIL_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_DEVICES_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICES_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICES_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICES_EMAIL_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_DEVICE_ACTIVITY_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICE_ACTIVITY_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICE_ACTIVITY_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICE_ACTIVITY_EMAIL_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_DEVICE_LIMIT_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICE_LIMIT_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_DEVICE_LIMIT_EMAIL_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_LIMITS_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_LIMITS_WEB_PUSH_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_SUPPORT_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_SUPPORT_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_SUPPORT_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_SUPPORT_EMAIL_ENABLED: bool = Field(default=True)
+
+    USER_NOTIFICATION_REFERRALS_NATIVE_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_REFERRALS_WEB_PUSH_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_REFERRALS_TELEGRAM_ENABLED: bool = Field(default=True)
+    USER_NOTIFICATION_REFERRALS_EMAIL_ENABLED: bool = Field(default=True)

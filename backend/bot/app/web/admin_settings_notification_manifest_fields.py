@@ -16,9 +16,9 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         "notifications",
         "Push notifications",
         (
-            "Mirror service, support, and promotional notices to subscribed "
-            "browsers when the Web Push provider is configured. Disabled "
-            "stops automatic push delivery without touching Telegram or email."
+            "Allow automatic service, support, and promotional push notifications through "
+            "configured Native Push and Web Push providers. Disabling stops all automatic "
+            "push delivery without touching Telegram or email."
         ),
     ),
     SettingField(
@@ -127,6 +127,20 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         max=2419200,
     ),
     SettingField(
+        "USER_NOTIFICATION_SUBSCRIPTIONS_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Subscription native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_SUBSCRIPTIONS_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Subscription web push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
         "SUBSCRIPTION_NOTIFICATIONS_ENABLED",
         "bool",
         "notifications",
@@ -139,10 +153,21 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         "bool",
         "notifications",
         "Subscription email notifications",
-        (
-            "When enabled, subscription lifecycle notifications are mirrored to linked user "
-            "email addresses."
-        ),
+        "Send subscription lifecycle notifications to linked user email addresses.",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_PAYMENTS_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Payment native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_PAYMENTS_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Payment web push notifications",
         subsection="notification_delivery",
     ),
     SettingField(
@@ -160,6 +185,20 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         subsection="notification_delivery",
     ),
     SettingField(
+        "USER_NOTIFICATION_TRAFFIC_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Traffic native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_TRAFFIC_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Traffic web push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
         "USER_NOTIFICATION_TRAFFIC_TELEGRAM_ENABLED",
         "bool",
         "notifications",
@@ -174,6 +213,20 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         subsection="notification_delivery",
     ),
     SettingField(
+        "USER_NOTIFICATION_DEVICES_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Device native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_DEVICES_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Device web push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
         "USER_NOTIFICATION_DEVICES_TELEGRAM_ENABLED",
         "bool",
         "notifications",
@@ -185,6 +238,22 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         "bool",
         "notifications",
         "Device email notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_DEVICE_ACTIVITY_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "New device native push notifications",
+        "Notify a user via native app push when Remnawave registers a new HWID device.",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_DEVICE_ACTIVITY_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "New device web push notifications",
+        "Notify a user via browser web push when Remnawave registers a new HWID device.",
         subsection="notification_delivery",
     ),
     SettingField(
@@ -204,6 +273,22 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         subsection="notification_delivery",
     ),
     SettingField(
+        "USER_NOTIFICATION_DEVICE_LIMIT_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Device limit native push notifications",
+        "Notify a user via native app push when the last available HWID device slot is occupied.",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_DEVICE_LIMIT_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Device limit web push notifications",
+        "Notify a user via browser web push when the last available HWID device slot is occupied.",
+        subsection="notification_delivery",
+    ),
+    SettingField(
         "USER_NOTIFICATION_DEVICE_LIMIT_TELEGRAM_ENABLED",
         "bool",
         "notifications",
@@ -220,6 +305,34 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         subsection="notification_delivery",
     ),
     SettingField(
+        "USER_NOTIFICATION_LIMITS_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Limits native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_LIMITS_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Limits web push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_SUPPORT_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Support native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_SUPPORT_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Support web push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
         "USER_NOTIFICATION_SUPPORT_TELEGRAM_ENABLED",
         "bool",
         "notifications",
@@ -231,6 +344,20 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         "bool",
         "notifications",
         "Support email notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_REFERRALS_NATIVE_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Referral native push notifications",
+        subsection="notification_delivery",
+    ),
+    SettingField(
+        "USER_NOTIFICATION_REFERRALS_WEB_PUSH_ENABLED",
+        "bool",
+        "notifications",
+        "Referral web push notifications",
         subsection="notification_delivery",
     ),
     SettingField(
@@ -251,10 +378,11 @@ NOTIFICATION_SETTINGS_FIELDS: list[SettingField] = [
         "USER_NOTIFICATION_SINGLE_CHANNEL_FALLBACK_ENABLED",
         "bool",
         "notifications",
-        "Use the only linked channel as a fallback",
+        "Fall back to another available channel",
         (
-            "When exactly one channel is selected but unavailable for a user, deliver through "
-            "their only other linked channel. Both channels disabled always means no delivery."
+            "When none of the selected channels are available for a user, deliver through the "
+            "highest-priority other available channel. All channels disabled always means no "
+            "delivery."
         ),
         subsection="notification_delivery",
     ),

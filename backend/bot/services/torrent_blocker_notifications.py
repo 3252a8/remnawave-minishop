@@ -36,7 +36,7 @@ from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     email_recipient,
-    user_notification_delivery_plan,
+    resolve_user_notification_delivery_plan,
 )
 from config.settings import Settings
 from db.dal import message_log_dal, user_dal
@@ -222,12 +222,13 @@ class TorrentBlockerNotificationService:
             telegram_status = normalize_telegram_notification_status(
                 user.telegram_notifications_status
             )
-            plan = user_notification_delivery_plan(
+            plan = await resolve_user_notification_delivery_plan(
                 self.settings,
                 UserNotificationCategory.LIMITS,
                 user,
                 telegram_available=(
-                    self._telegram_chat_id(user, user_payload) is not None
+                    self.bot is not None
+                    and self._telegram_chat_id(user, user_payload) is not None
                     and telegram_status
                     not in {
                         TELEGRAM_NOTIFICATIONS_NEEDS_START,
@@ -279,6 +280,7 @@ class TorrentBlockerNotificationService:
                 report=report,
                 message_text=message_text,
                 sent_at=now,
+                allowed_namespaces=plan.push_namespaces,
             )
             if push_error is not None:
                 failures.append(("push", push_error))
@@ -350,6 +352,7 @@ class TorrentBlockerNotificationService:
         report: TorrentBlockerReport,
         message_text: str,
         sent_at: datetime,
+        allowed_namespaces: tuple[str, ...] | None = None,
     ) -> tuple[bool, Exception | None]:
         if not enabled:
             self._log_outcome(
@@ -404,6 +407,8 @@ class TorrentBlockerNotificationService:
                 settings=self.settings,
                 user=locked_user,
                 occurrence=occurrence,
+                allowed_namespaces=allowed_namespaces,
+                enforce_category_selection=allowed_namespaces is None,
             )
         except Exception as exc:
             logger.exception("Transient torrent blocker push failure; user_id=%s", user_id)

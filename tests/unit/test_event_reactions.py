@@ -41,26 +41,30 @@ class _TemplateI18n:
         return template.format(**kwargs)
 
 
-def _settings():
+def _settings(**overrides):
     return settings_stub(
         DEFAULT_LANGUAGE="en",
         DEFAULT_CURRENCY="RUB",
         SUBSCRIPTION_MINI_APP_URL="https://mini.example.test",
+        **overrides,
     )
 
 
-def _context(*, notification_service=None, email_auth_service=None, bot=None):
+def _context(*, notification_service=None, email_auth_service=None, bot=None, **settings_overrides):
     return _context_with_i18n(
         _I18n(),
         notification_service=notification_service,
         email_auth_service=email_auth_service,
         bot=bot,
+        **settings_overrides,
     )
 
 
-def _context_with_i18n(i18n, *, notification_service=None, email_auth_service=None, bot=None):
+def _context_with_i18n(
+    i18n, *, notification_service=None, email_auth_service=None, bot=None, **settings_overrides
+):
     return PluginContext(
-        settings=_settings(),
+        settings=_settings(**settings_overrides),
         session_factory=_SessionFactory(),
         bot=bot or SimpleNamespace(send_message=AsyncMock()),
         i18n=i18n,
@@ -836,6 +840,27 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
 
         bot.send_message.assert_awaited_once_with(42, "payment_failed")
         invalidate.assert_awaited_once_with(ctx.settings, 42, include_devices=False)
+        email.assert_not_awaited()
+
+    async def test_payment_canceled_event_notifies_email_only_user(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        email = AsyncMock()
+        invalidate = AsyncMock()
+        ctx = _context(bot=bot, smtp_delivery_configured=True)
+        user = SimpleNamespace(language_code="ru", email="alice@example.test", telegram_id=None)
+
+        with (
+            patch.object(event_reactions.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
+            patch.object(event_reactions, "send_user_notification_email", email),
+            patch.object(event_reactions, "invalidate_webapp_user_caches", invalidate),
+        ):
+            register_core_reactions(ctx)
+            await events.emit(
+                events.PAYMENT_CANCELED,
+                {"user_id": 42, "message_key": "payment_failed"},
+            )
+
+        bot.send_message.assert_not_awaited()
         email.assert_awaited_once_with(
             settings=ctx.settings,
             i18n=ctx.i18n,
@@ -871,7 +896,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             await events.emit(events.PAYMENT_CANCELED, payload)
 
         bot.send_message.assert_awaited_once()
-        email.assert_awaited_once()
+        email.assert_not_awaited()
 
     async def test_payment_canceled_event_uses_redis_dedupe_by_payment_id(self):
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -901,7 +926,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             await events.emit(events.PAYMENT_CANCELED, payload)
 
         bot.send_message.assert_awaited_once()
-        email.assert_awaited_once()
+        email.assert_not_awaited()
         self.assertEqual(redis.set.await_count, 2)
         self.assertIn(
             "payment-failure-notification",
@@ -947,7 +972,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(bot.send_message.await_count, 2)
         redis.delete.assert_awaited_once()
-        self.assertEqual(email.await_count, 2)
+        email.assert_not_awaited()
         mark_sent.assert_awaited_once_with(ctx, 13)
 
     async def test_payment_canceled_event_logs_blocked_user_without_traceback(self):
@@ -1063,14 +1088,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             "- Payment ID: 42"
         )
         bot.send_message.assert_awaited_once_with(42, expected)
-        email.assert_awaited_once_with(
-            settings=ctx.settings,
-            i18n=ctx.i18n,
-            user=user,
-            subject_key="email_payment_failed_subject",
-            message_text=expected,
-            dashboard_url="https://mini.example.test",
-        )
+        email.assert_not_awaited()
 
     async def test_payment_canceled_event_includes_traffic_attempt_details(self):
         templates = {
@@ -1134,7 +1152,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             "- Payment ID: 43"
         )
         bot.send_message.assert_awaited_once_with(42, expected)
-        email.assert_awaited_once()
+        email.assert_not_awaited()
 
     async def test_payment_canceled_event_skips_stale_platega_failure_after_later_success(self):
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -1234,7 +1252,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             )
 
         bot.send_message.assert_awaited_once_with(42, "payment_failed_with_details")
-        email.assert_awaited_once()
+        email.assert_not_awaited()
 
     async def test_payment_canceled_event_skips_when_payment_already_succeeded(self):
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -1309,6 +1327,40 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             42,
             "referral_bonus_inviter_notification_new_sub",
         )
+        email.assert_not_awaited()
+
+    async def test_referral_bonus_event_notifies_email_only_inviter(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        email = AsyncMock()
+        ctx = _context(bot=bot, smtp_delivery_configured=True)
+        inviter = SimpleNamespace(
+            language_code="en", email="inviter@example.test", telegram_id=None
+        )
+        end_date = datetime(2026, 1, 9, tzinfo=UTC)
+
+        with (
+            patch.object(
+                event_reactions.user_dal,
+                "get_user_by_id",
+                AsyncMock(return_value=inviter),
+            ),
+            patch.object(event_reactions, "send_user_notification_email", email),
+        ):
+            register_core_reactions(ctx)
+            await events.emit(
+                events.REFERRAL_BONUS_GRANTED,
+                {
+                    "referee_user_id": 43,
+                    "referee_name": "Bob",
+                    "inviter_bonus_applied": True,
+                    "inviter_user_id": 42,
+                    "inviter_bonus_days": 7,
+                    "inviter_bonus_end_date": end_date.isoformat(),
+                    "inviter_bonus_kind": "new_sub",
+                },
+            )
+
+        bot.send_message.assert_not_awaited()
         email.assert_awaited_once_with(
             settings=ctx.settings,
             i18n=ctx.i18n,
