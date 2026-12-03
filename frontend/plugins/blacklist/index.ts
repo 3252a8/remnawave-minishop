@@ -1,6 +1,6 @@
 import { MatchesView } from "./matches";
 import { SettingsView } from "./settings";
-import { StatusView } from "./status";
+import { StatusView, ticketBadge } from "./status";
 import type { Props, View } from "./ui";
 import "./styles.css";
 
@@ -17,6 +17,11 @@ export function mountView(view: string, target: HTMLElement, props: Props): View
     default:
       throw new Error("unsupported_view");
   }
+}
+
+/** Attention dot for the compact ticket entry point on phones. */
+export function slotBadge(view: string, props: Props): Promise<"danger" | null> | null {
+  return view === "ticket-status" ? ticketBadge(props) : null;
 }
 
 export function updateView(instance: View, props: Props): void {

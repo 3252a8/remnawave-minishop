@@ -30,6 +30,8 @@ _ID = "status"
 _EXTENSION_ID = f"{PLUGIN_ID}:{_ID}"
 _ICONS = {"match": "⛔️", "clear": "❎", "unknown": "⏳", "unlinked": "❔"}
 _TITLE = "admin_minishop_blacklist_status"
+# The column header is short ("ЧС"); the filter keeps the full name.
+_COLUMN_TITLE = "admin_minishop_blacklist_users_column"
 _TABLE_VISIBLE: ContextVar[bool] = ContextVar("blacklist_users_table_visible", default=True)
 logger = logging.getLogger(__name__)
 
@@ -93,9 +95,10 @@ def add_users_table(
         AdminUserFilterOption(option, title)
         for option, title in _option_labels(i18n, language).items()
     )
+    column = i18n.gettext(language, _COLUMN_TITLE)
     return replace(
         contributions,
-        admin_user_columns=(AdminUserColumn(_ID, label, _resolve_icons),),
+        admin_user_columns=(AdminUserColumn(_ID, column, _resolve_icons),),
         admin_user_filters=(AdminUserFilter(_ID, label, options, _filter_users),),
     )
 
@@ -113,7 +116,8 @@ def _adapt_metadata(
             if not visible:
                 del items[index]
             else:
-                item["label"] = i18n.gettext(language, _TITLE)
+                title = _COLUMN_TITLE if key == "extension_columns" else _TITLE
+                item["label"] = i18n.gettext(language, title)
                 options = item.get("options")
                 if isinstance(options, list):
                     labels = _option_labels(i18n, language)

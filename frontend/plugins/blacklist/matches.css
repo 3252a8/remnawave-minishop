@@ -1,7 +1,13 @@
-.blacklist-native-users :is(.admin-list-toolbar, .blacklist-native-empty) {
+/* Blacklist section: toolbar, table, phone cards. The toolbar mirrors the host
+   AdminListToolbar, whose own styles are scoped to its Svelte component. */
+
+.blacklist-native-users :is(.admin-list-toolbar, .blacklist-list-body) {
+  min-width: 0;
+}
+
+.blacklist-native-users .admin-list-toolbar {
   display: grid;
   gap: 12px;
-  min-width: 0;
   padding: 12px;
   border: 1px solid var(--admin-border);
   border-radius: 12px;
@@ -42,6 +48,20 @@
   min-width: 0;
 }
 
+.blacklist-native-users .admin-toolbar-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.blacklist-native-users .admin-toolbar-field-label {
+  color: var(--admin-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .blacklist-native-users .admin-list-toolbar-summary {
   min-height: 36px;
   font-size: 14px;
@@ -65,7 +85,7 @@
 }
 
 .blacklist-native-users .blacklist-native-filter-toggle,
-.blacklist-native-users .admin-users-mobile-list {
+.blacklist-native-users .blacklist-match-cards {
   display: none;
 }
 
@@ -84,17 +104,22 @@
   padding: 3px 5px 3px 10px;
   border: 1px solid var(--admin-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--admin-muted) 8%, transparent);
+  background: var(--admin-surface-2);
   color: var(--admin-text);
   font-size: 12px;
 }
 
 .blacklist-native-users .admin-users-filter-chip strong {
-  font-size: 11px;
   color: var(--admin-muted);
+  font-size: 11px;
 }
 
 .blacklist-native-users .admin-users-filter-chip button {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -102,116 +127,105 @@
   cursor: pointer;
 }
 
-.blacklist-native-users .admin-users-tariff-hint {
-  color: var(--admin-muted);
-  font-size: 11px;
+.blacklist-native-users .admin-users-filter-chip button:hover {
+  color: var(--admin-text);
 }
 
-.blacklist-native-users .admin-users-table-wrap {
+.blacklist-native-users .blacklist-list-body {
+  display: grid;
+  gap: 16px;
+  transition: opacity 0.15s ease;
+}
+
+.blacklist-native-users .blacklist-list-body.is-refreshing {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Table: six stable columns that fit a 1440px desktop. */
+
+.blacklist-native-users .blacklist-matches {
   min-width: 0;
 }
 
-.blacklist-native-users .admin-users-table-wrap > .admin-table-wrap {
+.blacklist-native-users .blacklist-matches > .admin-table-wrap {
   overflow-x: auto;
 }
 
-.blacklist-native-users .admin-users-table {
-  min-width: 1290px;
+.blacklist-native-users .blacklist-match-table {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
 }
 
-.blacklist-native-users .has-user-balance .admin-users-table,
-.blacklist-native-users .has-partner-balance .admin-users-table {
-  min-width: 1420px;
+.blacklist-native-users .blacklist-match-table th.blacklist-col-user {
+  width: 240px;
 }
 
-.blacklist-native-users .has-user-balance.has-partner-balance .admin-users-table {
-  min-width: 1550px;
+.blacklist-native-users .blacklist-match-table th.blacklist-col-tariff {
+  width: 156px;
 }
 
-.blacklist-native-users :is(.blacklist-native-user, .blacklist-native-tariff) {
-  min-width: 150px;
-  max-width: 220px;
+.blacklist-native-users .blacklist-match-table th.blacklist-col-paid {
+  width: 128px;
 }
 
-.blacklist-native-users
-  :is(
-    .blacklist-native-balance,
-    .blacklist-native-partner-balance,
-    .blacklist-native-premium,
-    .blacklist-native-paid,
-    .blacklist-native-payments,
-    .blacklist-native-invited,
-    .blacklist-native-expiry,
-    .blacklist-native-registration
-  ) {
-  white-space: nowrap;
+.blacklist-native-users .blacklist-match-table th.blacklist-col-status {
+  width: 116px;
 }
 
-.blacklist-native-users :is(.blacklist-native-expiry, .blacklist-native-registration) {
+.blacklist-native-users .blacklist-match-table th.blacklist-col-registration {
+  width: 116px;
+}
+
+.blacklist-native-users .blacklist-match-table td {
+  vertical-align: top;
+}
+
+.blacklist-native-users .blacklist-match-table td.blacklist-col-registration {
   color: var(--admin-muted);
   font-family: var(--font-mono);
   font-size: 12px;
+  white-space: nowrap;
 }
 
-.blacklist-native-users :is(.admin-user-balance-value, .admin-user-counter) {
-  color: var(--admin-text);
-  font-size: 12px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+.blacklist-native-users .blacklist-match-table tr.is-clickable {
+  cursor: pointer;
 }
 
-.blacklist-native-users .admin-user-counter {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.blacklist-native-users .admin-user-premium-placeholder {
-  font-size: 12px;
-  color: var(--admin-dim);
-}
-
-.blacklist-native-users :is(.admin-user-cell, .admin-user-mobile-head) {
+.blacklist-native-users :is(.admin-user-cell, .blacklist-match-card-head) {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
 
-.blacklist-native-users
-  :is(.admin-user-cell-text, .admin-subscription-plan, .blacklist-native-reasons) {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+.blacklist-native-users .admin-user-cell {
+  align-items: flex-start;
 }
 
 .blacklist-native-users .admin-user-cell-text {
+  display: grid;
   flex: 1;
+  gap: 1px;
+  min-width: 0;
 }
 
 .blacklist-native-users .admin-user-cell-name {
   color: var(--admin-text);
-  font-weight: 650;
   font-size: 13px;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1.3;
   text-decoration: none;
 }
 
-.blacklist-native-users .blacklist-native-user-headline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.blacklist-native-users .blacklist-native-user-headline .blacklist-cross {
-  flex: none;
-  font-size: 15px;
+.blacklist-native-users .admin-user-cell-name:hover {
+  text-decoration: underline;
 }
 
 .blacklist-native-users .admin-user-cell-secondary {
-  color: var(--admin-dim);
-  font-size: 11px;
+  color: var(--admin-muted);
+  font-size: 12px;
 }
 
 .blacklist-native-users
@@ -222,47 +236,60 @@
 }
 
 .blacklist-native-users .admin-user-cell-id {
-  color: var(--admin-muted);
+  color: var(--admin-dim);
   font: 11px var(--font-mono);
 }
 
-.blacklist-native-users .admin-subscription-plan {
-  gap: 4px;
+.blacklist-native-users .admin-subscription-plan,
+.blacklist-native-users .blacklist-paid {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .blacklist-native-users .admin-subscription-plan-name {
+  overflow: hidden;
   color: var(--admin-text);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .blacklist-native-users .is-empty .admin-subscription-plan-name {
   color: var(--admin-muted);
-  font-weight: 450;
+  font-weight: 400;
 }
 
-.blacklist-native-users .admin-subscription-plan-meta {
+.blacklist-native-users :is(.admin-subscription-plan-meta, .blacklist-paid-count) {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 8px;
+  gap: 2px 8px;
   color: var(--admin-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
-.blacklist-native-users td.blacklist-native-reasons {
-  display: table-cell;
-  min-width: 180px;
-  max-width: 270px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+.blacklist-native-users .admin-user-balance-value {
+  color: var(--admin-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.blacklist-native-users .blacklist-native-match {
-  display: inline-flex;
-  align-items: center;
+.blacklist-native-users .blacklist-match-reasons {
+  display: grid;
+  justify-items: start;
   gap: 6px;
-  font: 11px var(--font-mono);
-  color: var(--admin-muted);
+  min-width: 0;
+}
+
+.blacklist-native-users .blacklist-match-table .blacklist-reason-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .blacklist-native-users .admin-sort-header {
@@ -277,13 +304,14 @@
   background: transparent;
   font: inherit;
   letter-spacing: inherit;
+  text-align: left;
   text-transform: inherit;
   cursor: pointer;
 }
 
 .blacklist-native-users .admin-sort-header:is(:hover, :focus-visible) {
   color: var(--admin-text);
-  background: color-mix(in srgb, var(--admin-muted) 10%, transparent);
+  background: var(--admin-surface-2);
 }
 
 .blacklist-native-users .admin-sort-state {
@@ -292,7 +320,7 @@
 }
 
 .blacklist-native-users .admin-sort-state[data-state]:not([data-state="none"]) {
-  color: color-mix(in srgb, var(--accent) 72%, var(--admin-muted));
+  color: var(--accent);
 }
 
 .blacklist-native-users .admin-pagination input.admin-pagination-jump-input {
@@ -302,10 +330,46 @@
   padding: 0 8px;
 }
 
-.blacklist-native-users .blacklist-native-skeleton {
+.blacklist-native-users .admin-pagination-nav {
+  gap: 4px;
+}
+
+/* First-load skeleton in the table's shape. */
+
+.blacklist-native-users .blacklist-skeleton {
   display: grid;
+  overflow: hidden;
+}
+
+.blacklist-native-users .blacklist-skeleton-head {
+  height: 41px;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-surface-2);
+}
+
+.blacklist-native-users .blacklist-skeleton-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 156px 116px;
+  align-items: center;
   gap: 16px;
-  padding: 16px;
+  padding: 14px 16px;
+}
+
+.blacklist-native-users .blacklist-skeleton-row + .blacklist-skeleton-row {
+  border-top: 1px solid var(--admin-border);
+}
+
+.blacklist-native-users .blacklist-skeleton-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.blacklist-native-users .blacklist-skeleton-lines {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
 }
 
 .blacklist-native-users .blacklist-native-sr-only {
@@ -316,6 +380,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Phone filters sheet. */
 
 .blacklist-native-users .blacklist-native-filters-dialog {
   margin: 0 auto;
@@ -347,6 +413,10 @@
   align-items: center;
 }
 
+.blacklist-native-users .blacklist-native-dialog-head h3 {
+  font-size: 15px;
+}
+
 .blacklist-native-users .blacklist-native-dialog-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -354,8 +424,7 @@
 }
 
 @media (max-width: 720px) {
-  .blacklist-native-users
-    :is(.admin-users-table-wrap > .admin-table-wrap, .admin-list-toolbar-filters) {
+  .blacklist-native-users :is(.blacklist-matches > .admin-table-wrap, .admin-list-toolbar-filters) {
     display: none;
   }
 
@@ -363,7 +432,15 @@
     display: inline-flex;
   }
 
-  .blacklist-native-users .admin-users-mobile-list {
+  .blacklist-native-users .blacklist-skeleton-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .blacklist-native-users .blacklist-skeleton-row > :nth-child(n + 2):not(:last-child) {
+    display: none;
+  }
+
+  .blacklist-native-users .blacklist-match-cards {
     display: grid;
     gap: 10px;
     list-style: none;
@@ -371,65 +448,68 @@
     padding: 0;
   }
 
-  .blacklist-native-users .admin-user-mobile-card {
+  .blacklist-native-users .blacklist-match-card {
     display: grid;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
     padding: 12px;
     border: 1px solid var(--admin-border);
     border-radius: 12px;
-    background: var(--admin-surface-2);
+    background: var(--admin-card-bg);
     cursor: pointer;
   }
 
-  .blacklist-native-users .admin-user-mobile-head {
+  .blacklist-native-users .blacklist-match-card-head {
     align-items: flex-start;
     justify-content: space-between;
   }
 
-  .blacklist-native-users .admin-user-mobile-metrics,
-  .blacklist-native-users .admin-user-mobile-dates {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 12px;
-    min-width: 0;
-    margin: 0;
+  .blacklist-native-users .blacklist-match-card .blacklist-match-reasons {
+    padding-left: 10px;
+    border-left: 2px solid var(--danger-border);
   }
 
-  .blacklist-native-users .admin-user-mobile-dates {
-    grid-template-columns: 1fr 1fr;
-    padding-top: 8px;
+  .blacklist-native-users .blacklist-match-card-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 12px;
+    min-width: 0;
+    margin: 0;
+    padding-top: 10px;
     border-top: 1px solid var(--admin-border);
   }
 
-  .blacklist-native-users .admin-user-mobile-dates > div:last-child {
-    text-align: right;
-  }
-
-  .blacklist-native-users .admin-user-mobile-metrics > div,
-  .blacklist-native-users .admin-user-mobile-dates > div {
+  .blacklist-native-users .blacklist-fact {
+    display: grid;
+    align-content: start;
+    gap: 2px;
     min-width: 0;
   }
 
-  .blacklist-native-users .admin-user-mobile-metrics > .blacklist-native-tariff {
-    grid-column: 1 / -1;
-  }
-
-  .blacklist-native-users .admin-user-mobile-card :is(dt, dd) {
+  .blacklist-native-users .blacklist-fact :is(dt, dd) {
     min-width: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
-  .blacklist-native-users .admin-user-mobile-card dt {
+  .blacklist-native-users .blacklist-fact dt {
     color: var(--admin-muted);
     font-size: 11px;
   }
 
-  .blacklist-native-users .admin-user-mobile-card dd > .admin-badge {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .blacklist-native-users .blacklist-fact dd {
+    font-size: 12px;
+    font-weight: 400;
   }
+
+  .blacklist-native-users .blacklist-fact-registration dd {
+    font-family: var(--font-mono);
+  }
+}
+
+.blacklist-native-users .blacklist-select-slot {
+  min-width: 0;
+}
+
+.blacklist-native-users .blacklist-select-slot .admin-select-trigger {
+  width: 100%;
 }

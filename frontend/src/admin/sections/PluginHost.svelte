@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { AdminSectionComponentProps, AdminUserDetailPanelProps } from "./extensionTypes";
+  import { createPluginUi } from "./pluginUi.svelte";
 
   type PluginModule = {
     mountView: (view: string, target: HTMLElement, props: Record<string, unknown>) => unknown;
@@ -21,10 +22,17 @@
   let module: PluginModule | null = null;
   let mounted = $state(false);
   let lastPropsSignature = "";
+  // Host UI kit for the plugin (`props.ui`); leftovers are removed with the view.
+  const pluginUi = createPluginUi();
+  const viewProps = () => ({ ...props, ui: pluginUi.ui }) as Record<string, unknown>;
   function unmountInstance() {
     if (!module || !mounted) return;
     mounted = false;
-    module.unmountView(instance);
+    try {
+      module.unmountView(instance);
+    } finally {
+      pluginUi.dispose();
+    }
   }
   function failView() {
     status = "failed";
@@ -56,15 +64,11 @@
     lastPropsSignature = signature;
     try {
       if (module.updateView) {
-        module.updateView(instance, props as Record<string, unknown>);
+        module.updateView(instance, viewProps());
       } else {
         // Older plugins have no update hook. Remount only when their inputs change.
         unmountInstance();
-        instance = module.mountView(
-          props.runtimeViewId as string,
-          target,
-          props as Record<string, unknown>
-        );
+        instance = module.mountView(props.runtimeViewId as string, target, viewProps());
         mounted = true;
       }
     } catch {
@@ -85,11 +89,7 @@
           throw new Error("invalid_extension_module");
         module = loaded;
         lastPropsSignature = propsSignature();
-        instance = loaded.mountView(
-          props.runtimeViewId as string,
-          target,
-          props as Record<string, unknown>
-        );
+        instance = loaded.mountView(props.runtimeViewId as string, target, viewProps());
         mounted = true;
         status = "ready";
       })

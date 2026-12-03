@@ -4213,6 +4213,7 @@
   "admin_section_support_subtitle": "Инбокс тикетов и ответы пользователям",
   "admin_support_select_ticket": "Выберите тикет",
   "admin_support_ticket_tools": "Инструменты тикета",
+  "admin_support_ticket_tools_attention": "{label}: требует внимания",
   "admin_support_ticket_details": "Сведения о тикете",
   "admin_support_reply_tools": "Инструменты ответа",
   "admin_support_note_audience": "Видно только сотрудникам",

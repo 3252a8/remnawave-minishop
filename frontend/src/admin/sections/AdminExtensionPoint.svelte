@@ -5,6 +5,9 @@
   import { isFeatureBoundDescriptorVisible, requiredFeatureForDescriptor } from "./extensionTypes";
   import { ADMIN_COMPOSITION, type AdminCompositionContext } from "./compositionContext";
   import AdminExtensionSlot from "./AdminExtensionSlot.svelte";
+  import { loadSlotBadge, type SlotBadge } from "./pluginSlotBadge";
+
+  type Launch = { icon?: unknown; badge: SlotBadge };
 
   let {
     target,
@@ -15,8 +18,11 @@
     target: string;
     context?: Record<string, unknown>;
     children?: Snippet;
-    /** Render an entry point for available views without mounting a second instance. */
-    launcher?: Snippet<[string | undefined]>;
+    /**
+     * Render an entry point for available views without mounting a second instance.
+     * With a single view it also gets that view's icon and attention badge.
+     */
+    launcher?: Snippet<[string | undefined, Launch]>;
   } = $props();
   const host = getContext<AdminCompositionContext | undefined>(ADMIN_COMPOSITION);
   const composition = $derived(
@@ -44,17 +50,36 @@
       target
     );
   });
+  const launchViews = $derived(
+    composition && launcher
+      ? [...content.before, ...(content.replacement ? [content.replacement] : []), ...content.after]
+      : []
+  );
+  let badge = $state<SlotBadge>(null);
+  $effect(() => {
+    const view = launchViews.length === 1 ? launchViews[0] : undefined;
+    const props = composition;
+    badge = null;
+    if (!view?.runtimeEntry || !view.runtimeViewId || !props) return;
+    let current = true;
+    void loadSlotBadge(view.runtimeEntry, view.runtimeViewId, { ...props }).then((value) => {
+      if (current) badge = value;
+    });
+    return () => {
+      current = false;
+    };
+  });
 </script>
 
 {#if composition && launcher}
-  {@const views = [
-    ...content.before,
-    ...(content.replacement ? [content.replacement] : []),
-    ...content.after,
-  ]}
-  {#if views.length}
+  {#if launchViews.length}
+    {@const single = launchViews.length === 1 ? launchViews[0] : undefined}
     {@render launcher(
-      views.length === 1 ? composition.at(views[0].i18nKey, {}, views[0].fallbackLabel) : undefined
+      single ? composition.at(single.i18nKey, {}, single.fallbackLabel) : undefined,
+      {
+        icon: single?.icon,
+        badge,
+      }
     )}
   {/if}
 {:else if composition}

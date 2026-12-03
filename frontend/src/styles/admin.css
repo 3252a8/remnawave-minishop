@@ -7831,8 +7831,31 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .support-mobile-title .support-extension-trigger {
+    position: relative;
     max-width: min(120px, 32vw);
     padding-inline: 8px;
+  }
+  /* A plugin with its own icon gets the same 32px square as the details button. */
+  .support-mobile-title .support-extension-trigger.is-icon {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+  .support-extension-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--danger);
+    box-shadow: 0 0 0 2px var(--admin-card-bg);
+    pointer-events: none;
+  }
+  .support-extension-badge[data-tone="warning"] {
+    background: var(--warning);
   }
   .support-extension-trigger span {
     overflow: hidden;

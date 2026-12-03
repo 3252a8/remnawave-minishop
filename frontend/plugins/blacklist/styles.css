@@ -1,201 +1,455 @@
+/* Shared plugin styles. Host classes (.admin-btn, .admin-badge, .admin-card, .admin-empty,
+   .admin-setting, .admin-switch-root, .ui-checkbox, .input) keep their admin look; this file
+   only lays them out and styles what the host has no class for. */
+
 .minishop-blacklist {
   display: grid;
   gap: 16px;
   min-width: 0;
-  color: var(--text, #20242a);
-  overflow-wrap: anywhere;
+  color: var(--admin-text);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .minishop-blacklist:empty {
   display: none;
 }
 
-.minishop-blacklist :is(p, h3) {
+.minishop-blacklist :is(p, h3, ul) {
   margin: 0;
 }
 
-.minishop-blacklist h3 {
-  font-size: 1rem;
+.minishop-blacklist :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--admin-ring);
+  outline-offset: 2px;
 }
 
-.minishop-blacklist :is(.blacklist-config, .blacklist-group) {
+.minishop-blacklist .blacklist-muted {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.minishop-blacklist .blacklist-error {
+  color: var(--danger-text);
+  font-size: 12px;
+}
+
+.minishop-blacklist .blacklist-dim {
+  color: var(--admin-dim);
+}
+
+.minishop-blacklist .admin-btn > svg {
+  flex: none;
+}
+
+.minishop-blacklist .blacklist-empty > p {
+  max-width: 440px;
+}
+
+/* Reasons: text first, sources as short host labels instead of bare arrows. */
+
+.minishop-blacklist .blacklist-reasons {
   display: grid;
-  gap: 10px;
-  min-inline-size: 0;
-  margin: 0;
-  border: 0;
+  gap: 6px;
   padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.minishop-blacklist .blacklist-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.minishop-blacklist .blacklist-reason-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.minishop-blacklist .blacklist-reason-sources {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.minishop-blacklist .blacklist-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--admin-muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--admin-muted) 40%, transparent);
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.minishop-blacklist .blacklist-source-link:hover {
+  color: var(--admin-text);
+  text-decoration-color: currentColor;
+}
+
+.minishop-blacklist .blacklist-stale {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--warning-text);
+  font-size: 12px;
+}
+
+.minishop-blacklist .blacklist-stale > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* User card tab and ticket block. */
+
+.minishop-blacklist.blacklist-status {
+  gap: 0;
+}
+
+.minishop-blacklist .blacklist-verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  background: var(--admin-card-bg);
+}
+
+.minishop-blacklist .blacklist-verdict-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--admin-surface-2);
+  color: var(--admin-muted);
+}
+
+.minishop-blacklist .blacklist-verdict.is-match {
+  border-color: var(--danger-border);
+}
+
+.minishop-blacklist .blacklist-verdict.is-match .blacklist-verdict-icon {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.minishop-blacklist .blacklist-verdict.is-clear .blacklist-verdict-icon {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.minishop-blacklist .blacklist-verdict.is-error .blacklist-verdict-icon {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.minishop-blacklist .blacklist-verdict-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.minishop-blacklist .blacklist-verdict-text strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.minishop-blacklist .blacklist-verdict-text small {
+  color: var(--admin-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.minishop-blacklist .blacklist-verdict > :is(.blacklist-reasons, .blacklist-stale) {
+  grid-column: 2 / -1;
+}
+
+.minishop-blacklist .blacklist-verdict > .blacklist-reasons {
+  padding-top: 10px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.minishop-blacklist .blacklist-verdict-skeleton {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 260px);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+}
+
+.minishop-blacklist .blacklist-skeleton-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.minishop-blacklist.is-compact .blacklist-verdict {
+  padding: 10px 12px;
+}
+
+.minishop-blacklist.is-compact .blacklist-verdict-icon {
+  width: 32px;
+  height: 32px;
+}
+
+@media (max-width: 720px) {
+  .minishop-blacklist .blacklist-verdict {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .minishop-blacklist .blacklist-verdict > :is(.admin-btn, a) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .minishop-blacklist .blacklist-verdict > :is(.blacklist-reasons, .blacklist-stale) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Plugin settings. */
+
+.minishop-blacklist.blacklist-settings,
+.minishop-blacklist .blacklist-settings-form,
+.minishop-blacklist .blacklist-settings-skeleton {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
 
 .minishop-blacklist .blacklist-config {
-  gap: 18px;
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.minishop-blacklist .blacklist-group legend {
-  padding: 0 0 8px;
+.minishop-blacklist .blacklist-card-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.minishop-blacklist .blacklist-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 720px;
+}
+
+.minishop-blacklist .blacklist-field-label {
+  padding: 0;
+  color: var(--admin-text);
+  font-size: 12px;
   font-weight: 600;
+}
+
+.minishop-blacklist .blacklist-field-hint {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.minishop-blacklist .blacklist-sources-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  padding: 9px 12px;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--admin-bg) 82%, var(--admin-surface-2));
+  color: var(--admin-text);
+  font: 12px/1.6 var(--font-mono);
+  outline: none;
+}
+
+.minishop-blacklist .blacklist-sources-input:focus {
+  border-color: var(--admin-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.minishop-blacklist .blacklist-hours-input {
+  width: 120px;
+}
+
+.minishop-blacklist :is(.input, textarea)[aria-invalid="true"] {
+  border-color: var(--danger-border);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
 .minishop-blacklist .blacklist-fields-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
+  max-width: 720px;
 }
 
-.minishop-blacklist :is(.blacklist-field, .blacklist-check) {
+.minishop-blacklist .blacklist-setting-rows > .admin-setting:last-child {
+  border-bottom: 0;
+}
+
+.minishop-blacklist .blacklist-setting-rows .admin-setting-meta {
+  cursor: pointer;
+}
+
+.minishop-blacklist .blacklist-setting-rows .admin-setting-control {
+  justify-content: flex-end;
+}
+
+.minishop-blacklist .blacklist-events {
   display: grid;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.minishop-blacklist .blacklist-field > span {
-  font-weight: 600;
-}
-
-.minishop-blacklist :is(.blacklist-muted, .blacklist-field small) {
-  color: var(--muted, #56616c);
-}
-
-.minishop-blacklist :is(input, textarea):not([type="checkbox"]) {
-  box-sizing: border-box;
-  min-height: 38px;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--border-strong, #aeb8c4);
-  border-radius: var(--radius-control, 8px);
-  padding: 8px 10px;
-  background: var(--panel-2, #f5f7fa);
-  color: inherit;
-  font: inherit;
-}
-
-.minishop-blacklist input[type="number"] {
-  max-width: 12rem;
-}
-
-.minishop-blacklist textarea {
-  resize: vertical;
+.minishop-blacklist .blacklist-event-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 
 .minishop-blacklist .blacklist-check {
-  grid-template-columns: auto 1fr;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  min-height: 26px;
+  min-height: 28px;
   cursor: pointer;
 }
 
-.minishop-blacklist input[type="checkbox"] {
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--accent, #087247);
-}
-
-.minishop-blacklist :is(button, a, input, textarea):focus-visible {
-  outline: 2px solid var(--accent, #087247);
-  outline-offset: 2px;
-}
-
-.minishop-blacklist .blacklist-button {
-  justify-self: start;
-  min-height: 36px;
-  border: 1px solid var(--border-strong, #aeb8c4);
-  border-radius: var(--radius-control, 8px);
-  padding: 6px 13px;
-  color: inherit;
-  background: var(--panel-2, #f5f7fa);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.minishop-blacklist .blacklist-button:hover:not(:disabled) {
-  border-color: var(--accent, #087247);
-}
-
-.minishop-blacklist .blacklist-button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.minishop-blacklist .blacklist-primary {
-  border-color: var(--accent, #087247);
-  background: var(--accent, #087247);
-  color: var(--accent-contrast, #fff);
-}
-
-.minishop-blacklist :is(.blacklist-message, .blacklist-sources) {
+.minishop-blacklist .blacklist-sources {
   display: grid;
   gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-border);
 }
 
-.minishop-blacklist .blacklist-error {
-  color: var(--danger-text, #aa2727);
-}
-
-.minishop-blacklist .blacklist-toolbar {
+.minishop-blacklist .blacklist-sources-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
-.minishop-blacklist :is(.blacklist-source-statuses, .blacklist-reasons) {
+.minishop-blacklist .blacklist-source-statuses {
   display: grid;
-  gap: 8px;
-  margin: 0;
+  gap: 0;
   padding: 0;
   list-style: none;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
 }
 
 .minishop-blacklist .blacklist-source-statuses > li {
   display: grid;
   gap: 4px;
+  min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--border, #ccd3da);
-  border-radius: var(--radius-inner, 6px);
-  background: var(--surface-muted, #f8fafb);
 }
 
-.minishop-blacklist.blacklist-status {
-  gap: 8px;
+.minishop-blacklist .blacklist-source-statuses > li + li {
+  border-top: 1px solid var(--admin-border);
 }
 
-.minishop-blacklist .blacklist-badge {
+.minishop-blacklist .blacklist-source-top {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 4px 9px;
-  border: 1px solid var(--danger-border, #f0bebe);
-  border-radius: var(--radius-inner, 6px);
-  background: var(--danger-soft, #fff4f4);
-  color: var(--danger-text, #aa2727);
+  min-width: 0;
 }
 
-.minishop-blacklist .blacklist-cross {
-  color: var(--danger, #bb2424);
-  font-size: 1.3rem;
-  line-height: 1;
-  font-weight: 700;
+.minishop-blacklist .blacklist-source-url {
+  min-width: 0;
+  overflow: hidden;
+  font: 12px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.minishop-blacklist .blacklist-source-link {
-  display: inline-grid;
-  place-items: center;
-  vertical-align: middle;
-  min-width: 32px;
-  min-height: 32px;
-  margin-inline-start: 5px;
-  border: 1px solid var(--border, #ccd3da);
-  border-radius: var(--radius-inner, 6px);
-  color: inherit;
-  text-decoration: none;
+.minishop-blacklist :is(.blacklist-source-meta, .blacklist-source-error) {
+  font-size: 12px;
 }
 
-.minishop-blacklist .blacklist-source-link:hover {
-  border-color: var(--accent, #087247);
+.minishop-blacklist .blacklist-source-meta {
+  color: var(--admin-muted);
+}
+
+.minishop-blacklist .blacklist-source-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--danger-text);
+}
+
+.minishop-blacklist .blacklist-source-error > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.minishop-blacklist .is-spinning > svg {
+  animation: blacklist-spin 1s linear infinite;
+}
+
+@keyframes blacklist-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minishop-blacklist .is-spinning > svg {
+    animation: none;
+  }
+}
+
+.minishop-blacklist .blacklist-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.minishop-blacklist .blacklist-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success-text);
+  font-size: 12px;
+}
+
+.minishop-blacklist .blacklist-skeleton-card {
+  gap: 10px;
+  padding: 18px;
+}
+
+@media (max-width: 720px) {
+  .minishop-blacklist .blacklist-fields-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .minishop-blacklist .blacklist-setting-rows .admin-setting {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
+  .minishop-blacklist .blacklist-save-bar > .admin-btn {
+    flex: 1 1 100%;
+  }
 }

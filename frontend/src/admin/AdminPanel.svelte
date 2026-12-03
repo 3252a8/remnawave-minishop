@@ -14,6 +14,7 @@
   } from "./sections/registry";
   import { createAdminSectionComponentLoader, type DynamicComponent } from "./adminLazyComponents";
   import { createAdminStores, type AdminApi } from "./adminStores";
+  import { setAdminToast } from "./adminToast";
   import {
     fmtDate,
     fmtDateShort,
@@ -283,6 +284,8 @@
   function flash(text: string): void {
     onToast(text);
   }
+  // Runtime plugin views show toasts through `props.ui.toast`.
+  onMount(() => setAdminToast(flash));
 
   const sectionComponentLoader = createAdminSectionComponentLoader();
   let sectionLoadToken = 0;

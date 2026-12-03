@@ -2,8 +2,8 @@ import type { MatchFilters, MatchPage, TariffOption } from "./api";
 import { nativeTranslator } from "./match-copy";
 import type { NativeKey, NativeTranslate } from "./match-copy";
 import { tariffName } from "./match-table";
-import { element, language, translator } from "./ui";
-import type { Props } from "./ui";
+import { element, icon, language, translator } from "./ui";
+import type { HostControl, HostUi, Props } from "./ui";
 
 export const MATCH_PAGE_SIZE = 25;
 export const MATCH_FILTERS: MatchFilters = {
@@ -19,7 +19,9 @@ type FilterKey = Exclude<keyof MatchFilters, "q" | "sort">;
 type FiltersPatch = Partial<MatchFilters>;
 type FiltersAction = (patch: FiltersPatch) => void;
 type Option = { value: string; label: string };
-type Filter = { key: FilterKey; label: string; options: Option[] };
+type Filter = { key: FilterKey; label: string; options: Option[]; hint?: string };
+/** Core selects mounted through `props.ui`; the caller destroys them on re-render. */
+export type HostSelects = { ui: HostUi; track: (control: HostControl) => void };
 const FILTER_KEYS = Object.keys(MATCH_FILTERS) as (keyof MatchFilters)[];
 
 export function listAddress(): { offset: number; filters: MatchFilters } {
@@ -125,6 +127,7 @@ function filterDescriptions(
     {
       key: "tariff_filter",
       label: t("users_col_tariff"),
+      hint: t("users_tariff_history_hint"),
       options: tariffChoices(page.tariff_options, filters.tariff_filter, lang, t),
     },
     { key: "filter", label: t("filter"), options: choices(FILTER_OPTIONS) },
@@ -157,8 +160,25 @@ function selectFilter(
   filter: Filter,
   value: string,
   action: FiltersAction,
-  prefix = ""
+  prefix = "",
+  host?: HostSelects
 ): HTMLElement {
+  const mountSelect = host?.ui.select;
+  if (mountSelect && host) {
+    const field = element("div", undefined, "admin-toolbar-field");
+    if (filter.hint) field.title = filter.hint;
+    const slot = element("div", undefined, "blacklist-select-slot");
+    field.append(element("span", filter.label, "admin-toolbar-field-label"), slot);
+    host.track(
+      mountSelect(slot, {
+        value,
+        items: filter.options,
+        ariaLabel: filter.label,
+        onChange: (next) => action({ [filter.key]: next }),
+      })
+    );
+    return field;
+  }
   const select = element("select", undefined, "admin-select admin-toolbar-select");
   select.name = `${prefix}${filter.key}`;
   for (const option of filter.options) {
@@ -169,6 +189,7 @@ function selectFilter(
   select.value = value;
   select.addEventListener("change", () => action({ [filter.key]: select.value }));
   const label = element("label", undefined, "admin-toolbar-field");
+  if (filter.hint) label.title = filter.hint;
   label.append(element("span", filter.label, "admin-toolbar-field-label"), select);
   return label;
 }
@@ -177,33 +198,6 @@ function control(label: string, className = ""): HTMLButtonElement {
   const result = element("button", label, `admin-btn${className ? ` ${className}` : ""}`);
   result.type = "button";
   return result;
-}
-
-function referralGraph(props: Props, t: NativeTranslate): HTMLAnchorElement {
-  const prefix = (props.routePrefix ?? "").replace(/\/+$/u, "");
-  const graph = element("a", t("relationships_open"), "admin-btn");
-  graph.dataset.adminAction = "open-relationships-graph";
-  graph.href = `${prefix}/admin/users?view=relationships`;
-  graph.addEventListener("click", (event) => {
-    if (
-      event.button !== 0 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      typeof window === "undefined"
-    )
-      return;
-    event.preventDefault();
-    const url = new URL(window.location.href);
-    url.pathname = `${prefix}/admin/users`;
-    url.searchParams.set("view", "relationships");
-    url.searchParams.delete("graph_kind");
-    url.searchParams.delete("focus");
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  });
-  return graph;
 }
 
 function filterDialog(
@@ -215,7 +209,8 @@ function filterDialog(
   let draft = { ...current };
   const dialog = element("dialog", undefined, "admin-dialog blacklist-native-filters-dialog");
   dialog.setAttribute("aria-label", t("users_filters_title"));
-  const close = control("×", "admin-btn-icon");
+  const close = control("", "admin-btn-icon");
+  close.replaceChildren(icon("close", 16));
   close.setAttribute("aria-label", t("close_menu"));
   close.addEventListener("click", () => dialog.close());
   const head = element("div", undefined, "blacklist-native-dialog-head");
@@ -255,9 +250,11 @@ export function matchesToolbar(
   draft: string,
   props: Props,
   onInput: (text: string) => void,
-  change: FiltersAction
+  change: FiltersAction,
+  track: (control: HostControl) => void = () => {}
 ): HTMLElement {
   const t = nativeTranslator(props);
+  const host = props.ui?.select ? { ui: props.ui, track } : undefined;
   const visible = filterDescriptions(page, filters, language(props), t);
   const active = visible.filter((item) => filters[item.key] !== MATCH_FILTERS[item.key]);
   const toolbar = element("form", undefined, "admin-list-toolbar admin-users-toolbar");
@@ -282,6 +279,7 @@ export function matchesToolbar(
     t("filters"),
     `blacklist-native-filter-toggle${active.length ? " admin-btn-primary" : ""}`
   );
+  toggle.prepend(icon("filters", 14));
   toggle.setAttribute("aria-haspopup", "dialog");
   toggle.setAttribute("aria-label", t("users_filters_open"));
   toggle.setAttribute("aria-expanded", "false");
@@ -292,11 +290,13 @@ export function matchesToolbar(
   dialog.addEventListener("close", () => toggle.setAttribute("aria-expanded", "false"));
   search.append(input, find, toggle);
   const filtersRow = element("div", undefined, "admin-list-toolbar-filters");
-  filtersRow.append(...visible.map((item) => selectFilter(item, filters[item.key], change)));
+  filtersRow.append(
+    ...visible.map((item) => selectFilter(item, filters[item.key], change, "", host))
+  );
   const total = element("div", undefined, "admin-list-toolbar-summary");
   total.append(element("span", t("total")), element("strong", String(page.total)));
   const controls = element("div", undefined, "admin-list-toolbar-controls");
-  controls.append(filtersRow, total, referralGraph(props, t));
+  controls.append(filtersRow, total);
   toolbar.append(search, controls);
   if (active.length) {
     const tags = element("div", undefined, "admin-users-filter-chips");
@@ -304,8 +304,9 @@ export function matchesToolbar(
     for (const item of active) {
       const tag = element("span", undefined, "admin-users-filter-chip");
       const value = item.options.find((option) => option.value === filters[item.key]);
-      const remove = element("button", "×");
+      const remove = element("button");
       remove.type = "button";
+      remove.append(icon("close", 12));
       remove.setAttribute("aria-label", t("clear_filter", { label: item.label }));
       remove.addEventListener("click", () => change({ [item.key]: MATCH_FILTERS[item.key] }));
       tag.append(
@@ -317,7 +318,7 @@ export function matchesToolbar(
     }
     toolbar.append(tags);
   }
-  toolbar.append(element("p", t("users_tariff_history_hint"), "admin-users-tariff-hint"), dialog);
+  toolbar.append(dialog);
   return toolbar;
 }
 
@@ -340,20 +341,25 @@ export function matchesPagination(
   rows: number,
   props: Props,
   load: (offset: number) => void
-): HTMLElement {
+): HTMLElement | null {
+  // Same visibility rules as the host AdminPagination: nothing for an empty list,
+  // only the total for one page, the page jump from five pages.
+  if (total <= 0) return null;
   const t = nativeTranslator(props);
   const page = offset / MATCH_PAGE_SIZE + 1;
   const count = Math.max(1, Math.ceil(total / MATCH_PAGE_SIZE));
   const pagination = element("div", undefined, "admin-pagination");
   const summary = element("div", undefined, "admin-pagination-summary");
-  summary.append(
-    element(
-      "span",
-      `${t("page_short")} ${page} ${t("pagination_of")} ${count}`,
-      "admin-pagination-count"
-    ),
-    element("span", `${t("total")} ${total}`, "admin-pagination-count")
-  );
+  if (count > 1) {
+    summary.append(
+      element(
+        "span",
+        `${t("page_short")} ${page} ${t("pagination_of")} ${count}`,
+        "admin-pagination-count"
+      )
+    );
+  }
+  summary.append(element("span", `${t("total")} ${total}`, "admin-pagination-count"));
   if (rows) {
     const range = translator(props)("count_range", {
       start: offset + 1,
@@ -367,11 +373,15 @@ export function matchesPagination(
   const go = (selected: number) => {
     if (selected !== page) load((selected - 1) * MATCH_PAGE_SIZE);
   };
-  const previous = control(`‹ ${t("back")}`, "admin-pagination-nav admin-btn-sm");
+  pagination.append(summary);
+  if (count === 1) return pagination;
+  const previous = control("", "admin-pagination-nav admin-btn-sm");
+  previous.append(icon("chevronLeft", 14), element("span", t("back")));
   previous.name = "previous";
   previous.disabled = page === 1;
   previous.addEventListener("click", () => go(page - 1));
-  const next = control(`${t("next")} ›`, "admin-pagination-nav admin-btn-sm");
+  const next = control("", "admin-pagination-nav admin-btn-sm");
+  next.append(element("span", t("next")), icon("chevronRight", 14));
   next.name = "next";
   next.disabled = page === count;
   next.addEventListener("click", () => go(page + 1));
@@ -392,6 +402,8 @@ export function matchesPagination(
   }
   const buttons = element("div", undefined, "admin-pagination-buttons");
   buttons.append(previous, pages, next);
+  pagination.append(buttons);
+  if (count <= 4) return pagination;
   const jump = element("form", undefined, "admin-pagination-jump");
   const label = element("label", undefined, "admin-pagination-jump-label");
   const input = element("input", undefined, "admin-pagination-jump-input");
@@ -404,7 +416,8 @@ export function matchesPagination(
   input.placeholder = String(page);
   input.setAttribute("aria-label", t("pagination_jump_aria"));
   label.append(element("span", t("page_short")), input);
-  const submit = control("→", "admin-pagination-jump-button admin-btn-sm");
+  const submit = control("", "admin-pagination-jump-button admin-btn-sm");
+  submit.append(icon("arrowRight", 14));
   submit.type = "submit";
   submit.title = t("pagination_go");
   submit.setAttribute("aria-label", submit.title);
@@ -418,6 +431,6 @@ export function matchesPagination(
     if (canJump()) go(Number(input.value));
   });
   jump.append(label, submit);
-  pagination.append(summary, buttons, jump);
+  pagination.append(jump);
   return pagination;
 }

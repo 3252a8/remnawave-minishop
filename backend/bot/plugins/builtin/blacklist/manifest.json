@@ -13,10 +13,11 @@
         "view": "matched-users",
         "group": "operations",
         "order": 100,
+        "icon": "shield-x",
         "i18nKey": "minishop_blacklist_nav",
-        "label": "Blacklisted users",
+        "label": "Blacklist",
         "titleI18nKey": "minishop_blacklist_title",
-        "title": "Blacklisted users",
+        "title": "Blacklist",
         "subtitleI18nKey": "minishop_blacklist_subtitle",
         "subtitle": "Minishop users found in the configured blacklists."
       }
@@ -43,6 +44,7 @@
         "view": "ticket-status",
         "target": "admin.support.ticket.content",
         "placement": "before",
+        "icon": "shield-x",
         "label": "Blacklist",
         "i18nKey": "minishop_blacklist_status"
       }

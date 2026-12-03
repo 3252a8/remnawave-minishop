@@ -1,8 +1,8 @@
 import type { MatchPage, MatchProfile, MatchRow, TariffOption } from "./api";
 import { nativeTranslator } from "./match-copy";
 import type { NativeKey, NativeTranslate } from "./match-copy";
-import { cross, element, language, reasonList, translator } from "./ui";
-import type { Props } from "./ui";
+import { element, language, reasonList, translator } from "./ui";
+import type { Props, Translate } from "./ui";
 
 type Badge = "danger" | "success" | "warning" | "muted";
 
@@ -28,7 +28,7 @@ function badge(text: string, variant: Badge): HTMLElement {
   return element("span", text, `admin-badge admin-badge-${variant}`);
 }
 
-function profileIdentity(row: MatchRow, props: MatchProps): HTMLElement {
+function profileIdentity(row: MatchRow, props: MatchProps, t: Translate): HTMLElement {
   const profile = row.profile;
   const username = row.username ? `@${row.username}` : "";
   const name =
@@ -65,6 +65,7 @@ function profileIdentity(row: MatchRow, props: MatchProps): HTMLElement {
     avatar.append(element("span", initials));
   }
   const link = element("a", name, "admin-user-cell-name");
+  link.title = name;
   const prefix = (props.routePrefix ?? "").replace(/\/+$/u, "");
   link.href = `${prefix}/admin/users/${encodeURIComponent(row.userId)}`;
   link.addEventListener("click", (event) => {
@@ -73,11 +74,15 @@ function profileIdentity(row: MatchRow, props: MatchProps): HTMLElement {
     props.onOpenUserCard(profile ?? row.userId);
   });
   const details = element("div", undefined, "admin-user-cell-text");
-  const headline = element("span", undefined, "blacklist-native-user-headline");
-  headline.append(link, cross(translator(props)("match")));
-  details.append(headline);
-  if (secondary) details.append(element("span", secondary, "admin-user-cell-secondary"));
-  details.append(element("span", row.userId, "admin-user-cell-id"));
+  details.append(link);
+  if (secondary) {
+    const line = element("span", secondary, "admin-user-cell-secondary");
+    line.title = secondary;
+    details.append(line);
+  }
+  const telegram = element("span", `TG ${row.telegramId}`, "admin-user-cell-id");
+  telegram.setAttribute("aria-label", `${t("telegram_id")} ${row.telegramId}`);
+  details.append(telegram);
   const cell = element("div", undefined, "admin-user-cell");
   cell.append(avatar, details);
   return cell;
@@ -116,7 +121,17 @@ export function tariffName(tariff: TariffOption, lang: string): string {
   );
 }
 
-function subscriptionPlan(profile: MatchProfile | null, t: NativeTranslate, lang: string): Node {
+function dateText(value: string | null, props: MatchProps): string {
+  if (!value) return "—";
+  return props.fmtDateShort?.(value) ?? new Date(value).toLocaleDateString(language(props));
+}
+
+function subscriptionPlan(
+  profile: MatchProfile | null,
+  props: MatchProps,
+  t: NativeTranslate,
+  tt: Translate
+): Node {
   const plan = profile?.subscription_plan;
   const value = element("span", undefined, "admin-subscription-plan-name");
   const node = element("div", undefined, "admin-subscription-plan");
@@ -128,7 +143,7 @@ function subscriptionPlan(profile: MatchProfile | null, t: NativeTranslate, lang
   }
   const metadata = element("span", undefined, "admin-subscription-plan-meta");
   if (plan.kind === "tariff") {
-    value.textContent = tariffName(plan, lang);
+    value.textContent = tariffName(plan, language(props));
     value.title = plan.tariff_key || value.textContent;
     if (!plan.is_configured) metadata.append(element("span", t("users_tariff_deleted")));
     else if (plan.is_enabled === false)
@@ -138,25 +153,29 @@ function subscriptionPlan(profile: MatchProfile | null, t: NativeTranslate, lang
       badge(t(plan.kind === "trial" ? "users_tariff_trial" : "users_tariff_unassigned"), "warning")
     );
   }
+  const expires = profile?.subscription_expires_at ?? null;
   if (!plan.is_active) metadata.append(element("span", t("users_tariff_inactive")));
+  else if (expires)
+    metadata.append(element("span", tt("expires_on", { date: dateText(expires, props) })));
   if (metadata.childNodes.length) node.append(metadata);
   return node;
 }
 
-function premiumTraffic(profile: MatchProfile | null, t: NativeTranslate): Node {
-  const premium = profile?.premium_traffic;
-  if (!premium || premium.state === "none")
-    return element("span", "—", "admin-user-premium-placeholder");
-  const gb = (bytes: number) =>
-    `${Number((bytes / 2 ** 30).toFixed(bytes >= 10 * 2 ** 30 ? 1 : 2))} GB`;
-  const limit = premium.limit_bytes
-    ? gb(premium.limit_bytes)
-    : t("premium_traffic_filter_unlimited");
-  const variant =
-    premium.state === "critical" ? "danger" : premium.state === "warn" ? "warning" : "success";
-  const span = badge(`${gb(premium.used_bytes)} / ${limit}`, variant);
-  span.classList.add("admin-user-premium-badge");
-  return span;
+function paidTotal(profile: MatchProfile | null, props: MatchProps, tt: Translate): Node {
+  const count = profile?.payments_count ?? 0;
+  if (!profile || count <= 0) return element("span", "—", "blacklist-dim");
+  const currency = profile.payments_currency || "RUB";
+  const amount =
+    props.fmtMoney?.(profile.payments_total_amount, currency) ??
+    new Intl.NumberFormat(language(props), { style: "currency", currency }).format(
+      profile.payments_total_amount
+    );
+  const node = element("div", undefined, "blacklist-paid");
+  node.append(
+    element("span", amount, "admin-user-balance-value"),
+    element("span", tt("payments_count", { count }), "blacklist-paid-count")
+  );
+  return node;
 }
 
 function profileStatus(profile: MatchProfile | null, props: MatchProps, t: NativeTranslate): Node {
@@ -182,40 +201,20 @@ function profileStatus(profile: MatchProfile | null, props: MatchProps, t: Nativ
 
 function reasonCell(row: MatchRow, props: MatchProps): Node {
   const t = translator(props);
-  const box = element("div", undefined, "blacklist-native-reasons");
-  const identity = element("span", undefined, "blacklist-native-match");
-  identity.textContent = row.telegramId;
-  identity.setAttribute("aria-label", `${t("telegram_id")} ${row.telegramId}`);
-  box.append(identity);
+  const box = element("div", undefined, "blacklist-match-reasons");
   const comments = reasonList(row.reasons, t);
   if (comments.childNodes.length) box.append(comments);
-  if (row.stale) box.append(element("p", t("stale"), "blacklist-muted"));
+  if (row.stale) {
+    const stale = badge(t("stale_badge"), "warning");
+    stale.title = t("stale");
+    box.append(stale);
+  }
+  if (!box.childNodes.length) box.append(element("span", "—", "blacklist-dim"));
   return box;
 }
 
-function columns(page: MatchPage, props: MatchProps, t: NativeTranslate): Column[] {
-  const date = (value: string | null) =>
-    element(
-      "span",
-      props.fmtDateShort?.(value) ??
-        (value ? new Date(value).toLocaleDateString(language(props)) : "—")
-    );
-  const money = (value: number | undefined, currency: string) =>
-    element(
-      "span",
-      value === undefined
-        ? "—"
-        : (props.fmtMoney?.(value, currency) ??
-            new Intl.NumberFormat(language(props), { style: "currency", currency }).format(value)),
-      "admin-user-balance-value"
-    );
-  const count = (value: number | undefined) =>
-    element("span", value === undefined ? "—" : String(value), "admin-user-counter");
-  const balance = (value: number | undefined) =>
-    money(
-      value === undefined ? undefined : value / 10 ** page.balance_currency_scale,
-      page.balance_currency
-    );
+function columns(props: MatchProps, t: NativeTranslate): Column[] {
+  const tt = translator(props);
   const col = (
     key: string,
     name: NativeKey,
@@ -223,60 +222,23 @@ function columns(page: MatchPage, props: MatchProps, t: NativeTranslate): Column
     sort?: Column["sort"]
   ): Column => ({ key, label: t(name), content, ...(sort && { sort }) });
   return [
-    col("user", "user", (row) => profileIdentity(row, props), { key: "name", first: "asc" }),
+    col("user", "user", (row) => profileIdentity(row, props, tt), { key: "name", first: "asc" }),
+    { key: "reasons", label: tt("reason_column"), content: (row) => reasonCell(row, props) },
+    col("tariff", "users_col_tariff", (row) => subscriptionPlan(row.profile, props, t, tt)),
     {
-      key: "reasons",
-      label: translator(props)("reason_column"),
-      content: (row) => reasonCell(row, props),
+      key: "paid",
+      label: tt("col_paid"),
+      content: (row) => paidTotal(row.profile, props, tt),
+      sort: { key: "payments_total", first: "desc" },
     },
-    col("tariff", "users_col_tariff", (row) => subscriptionPlan(row.profile, t, language(props))),
-    ...(page.user_balance_enabled
-      ? [
-          col("balance", "users_col_user_balance", (row) =>
-            balance(row.profile?.user_balance_amount_minor)
-          ),
-        ]
-      : []),
-    ...(page.partner_balance_enabled
-      ? [
-          col("partner-balance", "users_col_partner_balance", (row) =>
-            balance(row.profile?.partner_balance_amount_minor)
-          ),
-        ]
-      : []),
-    col("premium", "premium_traffic_filter_label", (row) => premiumTraffic(row.profile, t), {
-      key: "premium_ratio",
-      first: "desc",
-    }),
-    col(
-      "paid",
-      "users_col_payments_total",
-      (row) => money(row.profile?.payments_total_amount, row.profile?.payments_currency || "RUB"),
-      { key: "payments_total", first: "desc" }
-    ),
-    col("payments", "users_col_payments_count", (row) => count(row.profile?.payments_count), {
-      key: "payments_count",
-      first: "desc",
-    }),
-    col("invited", "users_col_invited", (row) => count(row.profile?.invited_users_count), {
-      key: "invited_users_count",
-      first: "desc",
-    }),
     col("status", "status", (row) => profileStatus(row.profile, props, t), {
       key: "status",
       first: "asc",
     }),
     col(
-      "expiry",
-      "users_col_subscription_expires",
-      (row) =>
-        date(row.profile?.subscription_expires_at ?? row.profile?.panel_status_expired_at ?? null),
-      { key: "subscription_expires_at", first: "asc" }
-    ),
-    col(
       "registration",
       "users_col_registration",
-      (row) => date(row.profile?.registration_date ?? null),
+      (row) => element("span", dateText(row.profile?.registration_date ?? null, props)),
       { key: "registered", first: "desc" }
     ),
   ];
@@ -288,7 +250,7 @@ function tableHeader(
   t: NativeTranslate,
   setSort: (value: string) => void
 ): HTMLElement {
-  const cell = element("th");
+  const cell = element("th", undefined, `blacklist-col-${column.key}`);
   cell.scope = "col";
   if (!column.sort) {
     cell.textContent = column.label;
@@ -331,7 +293,7 @@ function tableHeader(
 }
 
 function mobileFact(column: Column, row: MatchRow): HTMLElement {
-  const box = element("div", undefined, `blacklist-native-${column.key}`);
+  const box = element("div", undefined, `blacklist-fact blacklist-fact-${column.key}`);
   const value = element("dd");
   value.append(column.content(row));
   box.append(element("dt", column.label), value);
@@ -345,44 +307,39 @@ export function matchesTable(
   setSort: (value: string) => void
 ): HTMLElement {
   const t = nativeTranslator(props);
-  const fields = columns(page, props, t);
-  const wrapper = element("div", undefined, "admin-users-table-wrap");
-  wrapper.classList.toggle("has-user-balance", page.user_balance_enabled);
-  wrapper.classList.toggle("has-partner-balance", page.partner_balance_enabled);
+  const tt = translator(props);
+  const fields = columns(props, t);
+  const wrapper = element("div", undefined, "blacklist-matches");
   const tableWrap = element("div", undefined, "admin-table-wrap");
-  const table = element("table", undefined, "admin-table admin-users-table");
-  table.setAttribute("aria-label", translator(props)("title"));
+  const table = element("table", undefined, "admin-table blacklist-match-table");
+  table.setAttribute("aria-label", tt("title"));
   const header = element("tr");
   header.append(...fields.map((column) => tableHeader(column, sort, t, setSort)));
   const thead = element("thead");
   thead.append(header);
   const tbody = element("tbody");
-  const mobile = element("ul", undefined, "admin-users-mobile-list");
+  const mobile = element("ul", undefined, "blacklist-match-cards");
+  const facts = fields.filter((field) => ["tariff", "paid", "registration"].includes(field.key));
   for (const row of page.rows) {
     const desktop = element("tr");
     desktop.dataset.userId = String(row.profile?.user_id ?? row.userId);
     clickableRow(desktop);
     for (const field of fields) {
-      const td = element("td", undefined, `blacklist-native-${field.key}`);
+      const td = element("td", undefined, `blacklist-col-${field.key}`);
       td.dataset.label = field.label;
       td.append(field.content(row));
       desktop.append(td);
     }
     tbody.append(desktop);
 
-    const card = element("div", undefined, "admin-user-mobile-card");
+    const card = element("div", undefined, "blacklist-match-card");
     card.dataset.mobileUserId = desktop.dataset.userId;
     clickableRow(card);
-    const head = element("div", undefined, "admin-user-mobile-head");
-    head.append(profileIdentity(row, props), profileStatus(row.profile, props, t));
-    const metrics = element("dl", undefined, "admin-user-mobile-metrics");
-    const dates = element("dl", undefined, "admin-user-mobile-dates");
-    for (const field of fields) {
-      if (field.key === "user" || field.key === "status" || field.key === "reasons") continue;
-      const target = field.key === "registration" || field.key === "expiry" ? dates : metrics;
-      target.append(mobileFact(field, row));
-    }
-    card.append(head, metrics, dates, reasonCell(row, props));
+    const head = element("div", undefined, "blacklist-match-card-head");
+    head.append(profileIdentity(row, props, tt), profileStatus(row.profile, props, t));
+    const list = element("dl", undefined, "blacklist-match-card-facts");
+    list.append(...facts.map((field) => mobileFact(field, row)));
+    card.append(head, reasonCell(row, props), list);
     const item = element("li");
     item.append(card);
     mobile.append(item);

@@ -13,6 +13,7 @@ from .alerts import PLUGIN_ID, alert_contributions, subscribe_to_events
 from .api import setup_routes
 from .localization import plugin_i18n
 from .migrations import migrations
+from .runtime_menu import setup_runtime_menu
 from .settings import SUPPORTS_USERS_TABLE
 from .worker import run_refresh_worker
 
@@ -44,6 +45,7 @@ class BlacklistPlugin(Plugin):
     def setup_web(self, ctx: PluginContext, app: web.Application, *, scope: str) -> None:
         if scope == WEB_SCOPE_WEBAPP:
             setup_routes(app)
+            setup_runtime_menu(app)
             if SUPPORTS_USERS_TABLE:
                 from .users_table import setup_users_table
 

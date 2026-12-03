@@ -2,6 +2,7 @@ import { getMatches } from "./api";
 import type { MatchFilters, MatchPage } from "./api";
 import {
   listAddress,
+  MATCH_FILTERS,
   MATCH_PAGE_SIZE,
   matchesPagination,
   matchesToolbar,
@@ -9,11 +10,52 @@ import {
 } from "./match-controls";
 import { matchesTable } from "./match-table";
 import type { MatchProps } from "./match-table";
-import { element, errorState, language, root, stateMessage, translator } from "./ui";
-import type { View } from "./ui";
+import {
+  button,
+  element,
+  emptyState,
+  errorState,
+  language,
+  root,
+  settingsLink,
+  translator,
+  withIcon,
+} from "./ui";
+import type { HostControl, View } from "./ui";
 import "./matches.css";
 
 let returnPosition: { href: string; top: number } | null = null;
+
+function skeleton(label: string): HTMLElement {
+  const shell = element("div", undefined, "admin-table-wrap blacklist-skeleton");
+  shell.setAttribute("role", "status");
+  shell.setAttribute("aria-label", label);
+  shell.append(element("div", undefined, "blacklist-skeleton-head"));
+  for (let index = 0; index < 6; index += 1) {
+    const row = element("div", undefined, "blacklist-skeleton-row");
+    const user = element("div", undefined, "blacklist-skeleton-user");
+    const lines = element("div", undefined, "blacklist-skeleton-lines");
+    lines.append(
+      element("span", undefined, "admin-skeleton admin-skeleton-line admin-skeleton-line-strong"),
+      element("span", undefined, "admin-skeleton admin-skeleton-line admin-skeleton-line-short")
+    );
+    user.append(element("span", undefined, "admin-skeleton admin-skeleton-avatar"), lines);
+    const reason = element("div", undefined, "blacklist-skeleton-lines");
+    reason.append(
+      element("span", undefined, "admin-skeleton admin-skeleton-line"),
+      element("span", undefined, "admin-skeleton admin-skeleton-line admin-skeleton-line-short")
+    );
+    row.append(
+      user,
+      reason,
+      element("span", undefined, "admin-skeleton admin-skeleton-line admin-skeleton-line-short"),
+      element("span", undefined, "admin-skeleton admin-skeleton-badge")
+    );
+    row.setAttribute("aria-hidden", "true");
+    shell.append(row);
+  }
+  return shell;
+}
 
 export class MatchesView implements View {
   private readonly node: HTMLElement;
@@ -23,6 +65,7 @@ export class MatchesView implements View {
   private filters: MatchFilters;
   private queryDraft: string;
   private failed: { offset: number; error: unknown } | null = null;
+  private controls: HostControl[] = [];
 
   constructor(
     target: HTMLElement,
@@ -48,12 +91,24 @@ export class MatchesView implements View {
 
   destroy(): void {
     this.request?.abort();
+    this.releaseControls();
     this.node.remove();
+  }
+
+  private releaseControls(): void {
+    for (const control of this.controls.splice(0)) control.destroy();
   }
 
   private changeFilters(patch: Partial<MatchFilters>): void {
     this.filters = { ...this.filters, ...patch };
+    if ("q" in patch) this.queryDraft = this.filters.q;
     void this.load(0);
+  }
+
+  private filtered(): boolean {
+    return (Object.keys(MATCH_FILTERS) as (keyof MatchFilters)[]).some(
+      (key) => key !== "sort" && this.filters[key] !== MATCH_FILTERS[key]
+    );
   }
 
   private async load(offset: number): Promise<void> {
@@ -123,35 +178,70 @@ export class MatchesView implements View {
     };
   }
 
+  private content(page: MatchPage): HTMLElement[] {
+    const t = translator(this.props);
+    if (!page.enabled) {
+      return [
+        emptyState("eyeOff", t("users_disabled_title"), t("users_disabled"), [
+          settingsLink(this.props, t),
+        ]),
+      ];
+    }
+    const nodes: HTMLElement[] = [];
+    if (page.rows.length) {
+      nodes.push(
+        matchesTable(page, this.tableProps(), this.filters.sort, (sort) =>
+          this.changeFilters({ sort })
+        )
+      );
+    } else if (this.filtered()) {
+      const reset = withIcon(
+        button(t("reset_filters"), () => this.changeFilters({ ...MATCH_FILTERS })),
+        "close"
+      );
+      nodes.push(
+        emptyState("searchX", t("users_no_results_title"), t("users_no_results"), [reset])
+      );
+    } else {
+      nodes.push(
+        emptyState("shieldCheck", t("users_empty_title"), t("users_empty"), [
+          settingsLink(this.props, t),
+        ])
+      );
+    }
+    const pagination = matchesPagination(
+      this.offset,
+      page.total,
+      page.rows.length,
+      this.props,
+      (offset) => {
+        void this.load(offset);
+      }
+    );
+    if (pagination) nodes.push(pagination);
+    return nodes;
+  }
+
   private render(): void {
     const t = translator(this.props);
+    this.releaseControls();
     this.node.replaceChildren();
     this.node.setAttribute("aria-busy", String(this.request !== null));
-    if (this.page?.enabled) {
+    const page = this.page;
+    if (page?.enabled) {
       this.node.append(
         matchesToolbar(
-          this.page,
+          page,
           this.filters,
           this.queryDraft,
           this.props,
           (text) => {
             this.queryDraft = text;
           },
-          (patch) => this.changeFilters(patch)
+          (patch) => this.changeFilters(patch),
+          (control) => this.controls.push(control)
         )
       );
-    }
-    if (this.request) {
-      const shell = element("div", undefined, "admin-table-wrap blacklist-native-skeleton");
-      const loading = stateMessage(t("loading"));
-      shell.append(loading);
-      for (let index = 0; index < 5; index += 1) {
-        const line = element("span", undefined, "admin-skeleton admin-skeleton-line");
-        line.setAttribute("aria-hidden", "true");
-        shell.append(line);
-      }
-      this.node.append(shell);
-      return;
     }
     if (this.failed) {
       const { error, offset } = this.failed;
@@ -162,27 +252,14 @@ export class MatchesView implements View {
       );
       return;
     }
-    if (!this.page) return;
-    if (!this.page.enabled) {
-      this.node.append(stateMessage(t("users_disabled")));
+    if (!page) {
+      if (this.request) this.node.append(skeleton(t("loading")));
       return;
     }
-    const { rows, total } = this.page;
-    if (rows.length) {
-      this.node.append(
-        matchesTable(this.page, this.tableProps(), this.filters.sort, (sort) =>
-          this.changeFilters({ sort })
-        )
-      );
-    } else {
-      const empty = stateMessage(t("users_empty"));
-      empty.classList.add("admin-card", "blacklist-native-empty");
-      this.node.append(empty);
-    }
-    this.node.append(
-      matchesPagination(this.offset, total, rows.length, this.props, (offset) => {
-        void this.load(offset);
-      })
-    );
+    // A refetch keeps the previous rows in place, dimmed, so nothing jumps.
+    const body = element("div", undefined, "blacklist-list-body");
+    body.classList.toggle("is-refreshing", this.request !== null);
+    body.append(...this.content(page));
+    this.node.append(body);
   }
 }

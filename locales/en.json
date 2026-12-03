@@ -4213,6 +4213,7 @@
   "admin_section_support_subtitle": "Ticket inbox and user replies",
   "admin_support_select_ticket": "Select a ticket",
   "admin_support_ticket_tools": "Ticket tools",
+  "admin_support_ticket_tools_attention": "{label}: needs attention",
   "admin_support_ticket_details": "Ticket details",
   "admin_support_reply_tools": "Reply tools",
   "admin_support_note_audience": "Only visible to staff",

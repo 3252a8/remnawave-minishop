@@ -1,16 +1,19 @@
 import { getStatus } from "./api";
 import type { DetailArea, Status } from "./api";
 import {
-  cross,
+  button,
   element,
-  errorState,
+  errorText,
+  icon,
   language,
   reasonList,
   root,
-  stateMessage,
+  settingsLink,
+  staleNote,
   translator,
+  withIcon,
 } from "./ui";
-import type { Props, View } from "./ui";
+import type { IconName, Props, View } from "./ui";
 
 function telegramId(view: DetailArea, props: Props): string | null {
   const value =
@@ -20,6 +23,39 @@ function telegramId(view: DetailArea, props: Props): string | null {
   if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
   if (typeof value === "string" && /^[1-9]\d*$/u.test(value)) return value;
   return null;
+}
+
+const BADGE_TTL = 60_000;
+const badges = new Map<string, { at: number; value: Promise<"danger" | null> }>();
+
+/**
+ * Host contract: the ticket header button on phones shows a dot without mounting the view.
+ * Cached per Telegram ID for a minute, so new messages in the ticket do not refetch it.
+ */
+export function ticketBadge(props: Props): Promise<"danger" | null> {
+  const id = telegramId("ticket", props);
+  if (!id) return Promise.resolve(null);
+  const cached = badges.get(id);
+  if (cached && Date.now() - cached.at < BADGE_TTL) return cached.value;
+  const value = getStatus("ticket", id, new AbortController().signal).then(
+    (result) => (result.enabled && result.status?.state === "match" ? "danger" : null),
+    () => null
+  );
+  badges.set(id, { at: Date.now(), value });
+  return value;
+}
+
+type Tone = "match" | "clear" | "muted" | "error";
+
+function verdict(tone: Tone, iconName: IconName, title: string, hint: string): HTMLElement {
+  const node = element("div", undefined, `blacklist-verdict is-${tone}`);
+  const badge = element("span", undefined, "blacklist-verdict-icon");
+  badge.append(icon(iconName, 18));
+  const text = element("div", undefined, "blacklist-verdict-text");
+  text.append(element("strong", title));
+  if (hint) text.append(element("small", hint));
+  node.append(badge, text);
+  return node;
 }
 
 export class StatusView implements View {
@@ -37,6 +73,7 @@ export class StatusView implements View {
   ) {
     this.node = root(target);
     this.node.classList.add("blacklist-status");
+    if (view === "ticket") this.node.classList.add("is-compact");
     if (props.active !== false) void this.load();
   }
 
@@ -87,38 +124,66 @@ export class StatusView implements View {
   private render(): void {
     const t = translator(this.props);
     this.node.replaceChildren();
+    this.node.setAttribute("aria-busy", String(this.request !== null));
+    this.node.dataset.state = "";
     if (this.request) {
-      this.node.append(stateMessage(t("loading")));
+      const skeleton = element("div", undefined, "blacklist-verdict-skeleton");
+      skeleton.setAttribute("role", "status");
+      skeleton.setAttribute("aria-label", t("loading"));
+      skeleton.append(
+        element("span", undefined, "admin-skeleton blacklist-skeleton-icon"),
+        element("span", undefined, "admin-skeleton admin-skeleton-line")
+      );
+      this.node.append(skeleton);
       return;
     }
     if (this.failed) {
-      this.node.append(
-        errorState(t, this.failed.error, () => {
-          void this.load();
-        })
+      const retry = withIcon(
+        button(t("retry"), () => void this.load(), "default", "sm"),
+        "refresh"
       );
+      const box = verdict(
+        "error",
+        "alert",
+        t("request_failed_title"),
+        errorText(t, this.failed.error, "request_failed")
+      );
+      box.setAttribute("role", "alert");
+      box.append(retry);
+      this.node.append(box);
       return;
     }
     if (!this.enabled) {
-      if (this.view === "userCard") this.node.append(stateMessage(t("user_status_disabled")));
+      if (this.view === "userCard") {
+        const box = verdict("muted", "eyeOff", t("user_status_disabled"), "");
+        box.append(settingsLink(this.props, t));
+        this.node.append(box);
+      }
       return;
     }
     if (!this.status) {
-      this.node.append(stateMessage(t("unlinked")));
+      this.node.dataset.state = "unlinked";
+      this.node.append(verdict("muted", "unlink", t("unlinked"), t("unlinked_hint")));
       return;
     }
     const { state, reasons, stale } = this.status;
-    if (state !== "match") {
-      this.node.append(stateMessage(t(state)));
+    this.node.dataset.state = state;
+    if (state === "clear") {
+      this.node.append(
+        verdict("clear", "shieldCheck", t("clear"), t("clear_hint", { id: this.id ?? "" }))
+      );
+      return;
+    }
+    if (state === "unknown") {
+      this.node.append(verdict("muted", "clock", t("unknown"), t("unknown_hint")));
       return;
     }
 
-    const badge = element("p", undefined, "blacklist-badge");
-    badge.setAttribute("role", "status");
-    badge.append(cross(), element("strong", t("match")));
-    this.node.append(badge);
+    const box = verdict("match", "shieldX", t("match"), t("match_hint", { id: this.id ?? "" }));
+    box.setAttribute("role", "status");
     const comments = reasonList(reasons, t);
-    if (comments.childNodes.length) this.node.append(comments);
-    if (stale) this.node.append(element("p", t("stale"), "blacklist-muted"));
+    if (comments.childNodes.length) box.append(comments);
+    if (stale) box.append(staleNote(t));
+    this.node.append(box);
   }
 }

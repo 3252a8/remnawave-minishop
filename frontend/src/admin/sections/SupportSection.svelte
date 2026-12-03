@@ -27,6 +27,7 @@
   import { TicketMessageBubble, TypingIndicator } from "$components/patterns/webapp/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import AdminExtensionPoint from "./AdminExtensionPoint.svelte";
+  import { dynamicComponent } from "../adminLazyComponents";
   import type { AdminSupportReplyButton, AdminSupportTicketContext } from "./extensionTypes";
   import { Input, ScrollArea, Skeleton } from "$components/ui/index.js";
   import { Info, MessageSquare, Sliders } from "$components/ui/icons.js";
@@ -536,19 +537,31 @@
       <h2>{modalTitle}</h2>
       <p>{modalDescription}</p>
     </div>
-    <AdminExtensionPoint target="admin.support.ticket.content">
-      {#snippet launcher(label)}
+    <AdminExtensionPoint target="admin.support.ticket.content" context={ticketExtensionContext}>
+      {#snippet launcher(label, launch)}
         {@const title = label || at("support_ticket_tools", {}, "Ticket tools")}
+        {@const LaunchIcon = launch.icon ? dynamicComponent(launch.icon) : null}
+        {@const name = launch.badge
+          ? at("support_ticket_tools_attention", { label: title }, `${title}: needs attention`)
+          : title}
         <AdminButton
-          class="support-extension-trigger"
-          {title}
-          aria-label={title}
+          class={LaunchIcon ? "support-extension-trigger is-icon" : "support-extension-trigger"}
+          size={LaunchIcon ? "icon" : undefined}
+          variant={LaunchIcon ? "ghost" : undefined}
+          title={name}
+          aria-label={name}
           aria-haspopup="dialog"
           onclick={(event) => {
             extensionTitle = title;
             mobilePanelTrigger = event.currentTarget as HTMLButtonElement;
             mobilePanel = "extensions";
-          }}><span>{title}</span></AdminButton
+          }}
+          >{#if LaunchIcon}<LaunchIcon size={17} />{:else}<span>{title}</span
+            >{/if}{#if launch.badge}<span
+              class="support-extension-badge"
+              data-tone={launch.badge}
+              aria-hidden="true"
+            ></span>{/if}</AdminButton
         >
       {/snippet}
     </AdminExtensionPoint>

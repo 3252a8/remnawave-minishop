@@ -1,6 +1,6 @@
 /** Runtime descriptors from verified packages. The host owns their metadata. */
 
-import { Key, Sparkles, TrendingUp, Zap } from "$components/ui/icons.js";
+import { Key, ShieldX, Sparkles, TrendingUp, Zap } from "$components/ui/icons.js";
 import {
   ADMIN_SECTION_TABS,
   ADMIN_USER_DETAIL_PANELS,
@@ -73,6 +73,7 @@ const RUNTIME_ICONS: Record<string, unknown> = {
   key: Key,
   zap: Zap,
   "trending-up": TrendingUp,
+  "shield-x": ShieldX,
 };
 
 function validView(plugin: RuntimePlugin, view: RuntimeView): boolean {
@@ -207,6 +208,7 @@ export function registerRuntimeExtensions(plugins: readonly RuntimePlugin[]): vo
         sectionId: view.target.split(".")[1],
         target: view.target,
         placement: view.placement || "after",
+        icon: view.icon ? RUNTIME_ICONS[view.icon] : undefined,
         component: PluginHost,
       };
       if (!ADMIN_UI_SLOTS.some((existing) => existing.id === descriptor.id)) {

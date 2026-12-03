@@ -85,6 +85,7 @@ export {
   Share2,
   Shield,
   ShieldCheck,
+  ShieldX,
   SatelliteDish,
   Snowflake,
   Sliders,
