@@ -438,6 +438,7 @@
   "devices_unlimited_label": "Без ограничений",
   "my_devices_feature_disabled": "Раздел \"Мои устройства\" сейчас недоступен.",
   "device_topup_unavailable_menu_button": "Докупка устройств недоступна",
+  "device_topup_balance_recurrence_active": "Чтобы докупить устройства отдельно, отключите автопродление с баланса в личном кабинете.",
   "device_topup_unavailable_section_disabled": "Докупка устройств недоступна, потому что раздел «Мои устройства» выключен.",
   "device_topup_unavailable_tariffs_unavailable": "Докупка устройств временно недоступна: каталог тарифов не настроен.",
   "device_topup_unavailable_subscription_inactive": "Для докупки устройств нужна активная подписка.",

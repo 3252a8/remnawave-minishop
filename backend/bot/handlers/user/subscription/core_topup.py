@@ -265,6 +265,9 @@ async def hwid_devices_list_callback(
     if not callback.message:
         await callback.answer(get_text("error_try_again"), show_alert=True)
         return
+    if active and active.get("balance_recurrence_active"):
+        await callback.answer(get_text("device_topup_balance_recurrence_active"), show_alert=True)
+        return
     availability = resolve_device_topup_availability(
         settings,
         subscription_active=active is not None,
@@ -344,6 +347,9 @@ async def hwid_devices_package_callback(
         session,
         account_user_id,
     )
+    if active and active.get("balance_recurrence_active"):
+        await callback.answer(get_text("device_topup_balance_recurrence_active"), show_alert=True)
+        return
     availability = resolve_device_topup_availability(
         settings,
         subscription_active=active is not None,

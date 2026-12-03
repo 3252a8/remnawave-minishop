@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.panel_activity import (
     panel_status_means_active,
     record_subscription_panel_activity,
@@ -384,6 +385,7 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             "traffic_used_bytes": panel_traffic_used,
             "traffic_limit_strategy": traffic_limit_strategy,
             "tariff_key": local_active_sub.tariff_key if local_active_sub else None,
+            "balance_recurrence_active": active_balance_recurrence(local_active_sub),
             "tariff_name": tariff.name(db_user.language_code or self.settings.DEFAULT_LANGUAGE)
             if tariff
             else None,

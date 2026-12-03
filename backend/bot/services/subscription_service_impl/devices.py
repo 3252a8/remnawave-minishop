@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.subscription_order_terms import gift_tariff
 from bot.utils.date_utils import add_months
 from config.subscription_periods import (
@@ -418,7 +419,7 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         sub = await subscription_dal.get_active_subscription_by_user_id(
             session, user_id, db_user.panel_user_uuid
         )
-        if not sub:
+        if not sub or active_balance_recurrence(sub):
             return None
 
         if not sub.tariff_key:

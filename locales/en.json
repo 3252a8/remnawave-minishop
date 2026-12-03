@@ -439,6 +439,7 @@
   "devices_unlimited_label": "Unlimited",
   "my_devices_feature_disabled": "The My Devices section is currently unavailable.",
   "device_topup_unavailable_menu_button": "Device purchase unavailable",
+  "device_topup_balance_recurrence_active": "To buy additional devices separately, turn off automatic renewal from balance in your account.",
   "device_topup_unavailable_section_disabled": "Additional devices are unavailable because the My Devices section is disabled.",
   "device_topup_unavailable_tariffs_unavailable": "Additional devices are temporarily unavailable because the tariff catalog is not configured.",
   "device_topup_unavailable_subscription_inactive": "An active subscription is required to purchase additional devices.",

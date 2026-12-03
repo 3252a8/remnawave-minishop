@@ -416,7 +416,8 @@ async def my_subscription_command_handler(
             slots_callback = (
                 f"hwid_devices:list{hwid_origin_suffix(context, from_subscription=True)}"
             )
-            if device_topup_availability.allowed:
+            balance_recurrence = active.get("balance_recurrence_active")
+            if device_topup_availability.allowed and not balance_recurrence:
                 prepend_rows.append(
                     [
                         InlineKeyboardButton(
@@ -425,7 +426,7 @@ async def my_subscription_command_handler(
                         )
                     ]
                 )
-            elif max_devices_value not in (None, 0):
+            elif max_devices_value not in (None, 0) and not balance_recurrence:
                 prepend_rows.append(
                     [
                         InlineKeyboardButton(
@@ -637,7 +638,10 @@ async def my_devices_command_handler(
         tariff_key=active.get("tariff_key"),
         max_devices=max_devices_value,
     )
-    if device_topup_availability.allowed:
+    if active.get("balance_recurrence_active"):
+        if device_topup_availability.allowed:
+            text = f"{text}\n\n{get_text('device_topup_balance_recurrence_active')}"
+    elif device_topup_availability.allowed:
         devices_kb.append(
             [
                 InlineKeyboardButton(

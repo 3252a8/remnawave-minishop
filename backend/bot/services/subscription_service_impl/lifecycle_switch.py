@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.panel_activity import record_subscription_panel_activity
 from bot.services.subscription_order_terms import gift_tariff
 from bot.utils.config_link import prepare_config_links
@@ -174,6 +175,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             "traffic_used_bytes": local_active_sub.traffic_used_bytes,
             "traffic_limit_strategy": traffic_limit_strategy,
             "tariff_key": local_active_sub.tariff_key,
+            "balance_recurrence_active": active_balance_recurrence(local_active_sub),
             "tariff_name": tariff.name(language) if tariff else None,
             "tariff_description": tariff.description(language) if tariff else None,
             "premium_title": tariff_premium_title(tariff, language)
