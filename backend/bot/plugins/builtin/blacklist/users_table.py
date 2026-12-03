@@ -30,7 +30,7 @@ _ID = "status"
 _EXTENSION_ID = f"{PLUGIN_ID}:{_ID}"
 _ICONS = {"match": "⛔️", "clear": "❎", "unknown": "⏳", "unlinked": "❔"}
 _TITLE = "admin_minishop_blacklist_status"
-# The column header is short ("ЧС"); the filter keeps the full name.
+# The column header is abbreviated while the filter uses the full name.
 _COLUMN_TITLE = "admin_minishop_blacklist_users_column"
 _TABLE_VISIBLE: ContextVar[bool] = ContextVar("blacklist_users_table_visible", default=True)
 logger = logging.getLogger(__name__)
