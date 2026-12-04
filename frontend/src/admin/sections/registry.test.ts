@@ -73,7 +73,7 @@ describe("admin navigation groups", () => {
       )
         .sort((a, b) => a.order - b.order)
         .map((section) => section.id);
-    expect(byGroup("marketing")).toEqual(["broadcast", "partners", "promos", "ads"]);
+    expect(byGroup("marketing")).toEqual(["broadcast", "partners", "promos", "ads", "giveaway"]);
     expect(byGroup("support")).toEqual(["support", "logs", "vpn_blocks"]);
     // Core itself no longer populates the legacy group.
     expect(byGroup("communication")).toEqual([]);

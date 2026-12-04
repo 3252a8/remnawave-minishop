@@ -5,6 +5,7 @@ import { demoApiResponse } from "./mockApi/datasetApi";
 import { partnerProgramDemoResponse } from "./mockApi/partnerProgramResponse";
 import { webappFallbackResponse } from "./mockApi/webappFallback";
 import { giftsDemoResponse } from "./mockApi/giftsDemo";
+import { giveawayDemoResponse } from "./mockApi/giveawayDemo";
 import { advertisingDemoResponse } from "./mockApi/advertisingDemo";
 import { telegramMenuDemoResponse } from "./mockApi/telegramMenuDemo";
 import { accountMergeDemoResponse } from "./mockApi/accountMerge";
@@ -68,6 +69,8 @@ export async function mockApi(
   if (cleanPath === "/theme-effects") return { ok: true, effect: null };
   const giftsResponse = giftsDemoResponse(cleanPath, options, path);
   if (giftsResponse !== undefined) return giftsResponse;
+  const giveawayResponse = giveawayDemoResponse(cleanPath, options);
+  if (giveawayResponse !== undefined) return giveawayResponse;
   const resolvedContext: MockApiContext = { clone, currentLang, normalizeLangCode };
   const demoResponse = demoApiResponse(path, cleanPath, options, resolvedContext);
   if (demoResponse !== undefined) return demoResponse;

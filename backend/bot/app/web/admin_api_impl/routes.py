@@ -508,3 +508,6 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_post("/api/admin/backups/restore", admin_backups_restore_route)
     router.add_get("/api/backup-restore-status/{job_id}", backup_restore_status_route)
     router.add_get("/api/admin/panel/internal-squads", admin_panel_internal_squads_route)
+    from .giveaway import setup_admin_giveaway_routes
+
+    setup_admin_giveaway_routes(router)

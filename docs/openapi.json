@@ -3563,6 +3563,250 @@
         "title": "AdminGiftsList",
         "type": "object"
       },
+      "AdminGiveawayOverviewOut": {
+        "properties": {
+          "channel_required": {
+            "title": "Channel Required",
+            "type": "boolean"
+          },
+          "channel_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Channel Url"
+          },
+          "confirmations_total": {
+            "title": "Confirmations Total",
+            "type": "integer"
+          },
+          "disqualified_participants": {
+            "title": "Disqualified Participants",
+            "type": "integer"
+          },
+          "eligible_participants": {
+            "title": "Eligible Participants",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends At"
+          },
+          "min_payment_rub": {
+            "title": "Min Payment Rub",
+            "type": "number"
+          },
+          "min_payment_xtr": {
+            "title": "Min Payment Xtr",
+            "type": "integer"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/AdminGiveawayParticipantOut"
+            },
+            "title": "Participants",
+            "type": "array"
+          },
+          "payment_bonuses_count": {
+            "title": "Payment Bonuses Count",
+            "type": "integer"
+          },
+          "qualified_referrals_total": {
+            "title": "Qualified Referrals Total",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starts At"
+          },
+          "total_tickets": {
+            "title": "Total Tickets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "slug",
+          "channel_required",
+          "min_payment_rub",
+          "min_payment_xtr",
+          "confirmations_total",
+          "eligible_participants",
+          "disqualified_participants",
+          "total_tickets",
+          "payment_bonuses_count",
+          "qualified_referrals_total",
+          "participants"
+        ],
+        "title": "AdminGiveawayOverviewOut",
+        "type": "object"
+      },
+      "AdminGiveawayParticipantOut": {
+        "properties": {
+          "active_access_status": {
+            "enum": [
+              "paid",
+              "trial",
+              "bonus",
+              "none"
+            ],
+            "title": "Active Access Status",
+            "type": "string"
+          },
+          "base_tickets": {
+            "title": "Base Tickets",
+            "type": "integer"
+          },
+          "channel_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Channel Verified"
+          },
+          "disqualification_reason": {
+            "title": "Disqualification Reason",
+            "type": "string"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "format": "date-time",
+            "title": "Joined At",
+            "type": "string"
+          },
+          "masked_participant": {
+            "title": "Masked Participant",
+            "type": "string"
+          },
+          "payment_tickets": {
+            "title": "Payment Tickets",
+            "type": "integer"
+          },
+          "qualified_referrals_count": {
+            "title": "Qualified Referrals Count",
+            "type": "integer"
+          },
+          "qualifying_payment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Qualifying Payment Id"
+          },
+          "referral_tickets": {
+            "title": "Referral Tickets",
+            "type": "integer"
+          },
+          "telegram_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Telegram Id"
+          },
+          "ticket_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ticket From"
+          },
+          "ticket_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ticket To"
+          },
+          "total_tickets": {
+            "title": "Total Tickets",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "masked_participant",
+          "joined_at",
+          "active_access_status",
+          "eligible",
+          "disqualification_reason",
+          "base_tickets",
+          "payment_tickets",
+          "referral_tickets",
+          "qualified_referrals_count",
+          "total_tickets"
+        ],
+        "title": "AdminGiveawayParticipantOut",
+        "type": "object"
+      },
       "AdminGuideCatalogAppOut": {
         "properties": {
           "ambiguous": {
@@ -11288,6 +11532,182 @@
           "duration_days"
         ],
         "title": "GiftView",
+        "type": "object"
+      },
+      "GiveawayStatusOut": {
+        "properties": {
+          "active_access_status": {
+            "enum": [
+              "paid",
+              "trial",
+              "bonus",
+              "none"
+            ],
+            "title": "Active Access Status",
+            "type": "string"
+          },
+          "base_tickets": {
+            "title": "Base Tickets",
+            "type": "integer"
+          },
+          "channel_required": {
+            "title": "Channel Required",
+            "type": "boolean"
+          },
+          "channel_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Channel Url"
+          },
+          "channel_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Channel Verified"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ends At"
+          },
+          "has_active_access": {
+            "title": "Has Active Access",
+            "type": "boolean"
+          },
+          "join_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "joined",
+                  "already_joined",
+                  "channel_required",
+                  "channel_check_failed",
+                  "telegram_required"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Join State"
+          },
+          "joined": {
+            "title": "Joined",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Joined At"
+          },
+          "min_payment_rub": {
+            "title": "Min Payment Rub",
+            "type": "number"
+          },
+          "min_payment_xtr": {
+            "title": "Min Payment Xtr",
+            "type": "integer"
+          },
+          "payment_qualified": {
+            "title": "Payment Qualified",
+            "type": "boolean"
+          },
+          "payment_tickets": {
+            "title": "Payment Tickets",
+            "type": "integer"
+          },
+          "qualified_referrals_count": {
+            "title": "Qualified Referrals Count",
+            "type": "integer"
+          },
+          "referral_tickets": {
+            "title": "Referral Tickets",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starts At"
+          },
+          "telegram_linked": {
+            "title": "Telegram Linked",
+            "type": "boolean"
+          },
+          "total_tickets": {
+            "title": "Total Tickets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "slug",
+          "joined",
+          "channel_required",
+          "telegram_linked",
+          "has_active_access",
+          "active_access_status",
+          "eligible",
+          "base_tickets",
+          "payment_qualified",
+          "payment_tickets",
+          "qualified_referrals_count",
+          "referral_tickets",
+          "total_tickets",
+          "min_payment_rub",
+          "min_payment_xtr"
+        ],
+        "title": "GiveawayStatusOut",
         "type": "object"
       },
       "GuideMediaCatalogAppOut": {
@@ -27297,6 +27717,79 @@
         ]
       }
     },
+    "/api/admin/giveaway": {
+      "get": {
+        "operationId": "get_admin_giveaway_overview_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "giveaway": {
+                      "$ref": "#/components/schemas/AdminGiveawayOverviewOut"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "giveaway"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Giveaway Overview",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/giveaway/export.csv": {
+      "get": {
+        "operationId": "get_admin_giveaway_export_route",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "contentMediaType": "text/csv",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Giveaway Export",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/guide-media/galleries": {
       "get": {
         "operationId": "get_admin_guide_media_galleries_route",
@@ -39774,6 +40267,76 @@
         ]
       }
     },
+    "/api/giveaway/join": {
+      "post": {
+        "operationId": "post_giveaway_join_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "giveaway": {
+                      "$ref": "#/components/schemas/GiveawayStatusOut"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "giveaway"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "summary": "Giveaway Join",
+        "tags": [
+          "giveaway"
+        ]
+      }
+    },
+    "/api/giveaway/status": {
+      "get": {
+        "operationId": "get_giveaway_status_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "giveaway": {
+                      "$ref": "#/components/schemas/GiveawayStatusOut"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "giveaway"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "summary": "Giveaway Status",
+        "tags": [
+          "giveaway"
+        ]
+      }
+    },
     "/api/i18n": {
       "get": {
         "operationId": "get_i18n_route",
@@ -40590,6 +41153,9 @@
                           "type": "boolean"
                         },
                         "gifts_enabled": {
+                          "type": "boolean"
+                        },
+                        "giveaway_enabled": {
                           "type": "boolean"
                         },
                         "menu_buttons": {

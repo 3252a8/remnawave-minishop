@@ -14,6 +14,7 @@ import {
   Sliders,
   Sparkles,
   Tag,
+  Ticket,
   UsersRound,
   WalletCards,
 } from "$components/ui/icons.js";
@@ -201,6 +202,19 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
     fallbackSubtitle: "UTM sources and attribution",
     icon: Sparkles,
     loadComponent: () => import("./AdsSection.svelte").then((module) => module.default),
+  },
+  {
+    id: "giveaway",
+    group: "marketing",
+    order: 40,
+    i18nKey: "nav_giveaway",
+    fallbackLabel: "Giveaway",
+    titleI18nKey: "section_giveaway_title",
+    fallbackTitle: "Giveaway",
+    subtitleI18nKey: "section_giveaway_subtitle",
+    fallbackSubtitle: "Participants, ticket counts, and draw exports",
+    icon: Ticket,
+    loadComponent: () => import("./GiveawaySection.svelte").then((module) => module.default),
   },
   {
     id: "broadcast",

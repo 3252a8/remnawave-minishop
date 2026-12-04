@@ -129,6 +129,8 @@ class SettingsValidationMixin:
         "REQUIRED_CHANNEL_LINK",
         "GIVEAWAY_CHANNEL_CHAT_ID",
         "GIVEAWAY_CHANNEL_URL",
+        "GIVEAWAY_STARTS_AT",
+        "GIVEAWAY_ENDS_AT",
         "CRYPT4_REDIRECT_URL",
         "PRIVACY_POLICY_URL",
         "USER_AGREEMENT_URL",

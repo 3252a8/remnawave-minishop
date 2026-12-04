@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -17,10 +18,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from bot.handlers.user.giveaway import giveaway_join_callback
 from bot.keyboards.inline.user_keyboards_menus import get_main_menu_inline_keyboard
 from bot.middlewares.i18n import JsonI18n
+from bot.services.giveaway_service import (
+    get_admin_giveaway_overview,
+    get_user_giveaway_status,
+    record_giveaway_join,
+    render_giveaway_csv,
+)
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
 from db.base import Base
-from db.models import MessageLog, User
+from db.models import MessageLog, Payment, Subscription, User
+from db.partner_models import PartnerClient, PartnerProfile
 
 
 def _settings(**overrides: Any) -> Settings:
@@ -198,7 +206,7 @@ def test_giveaway_join_channel_api_error_does_not_record_entry() -> None:
     asyncio.run(run())
 
 
-def test_giveaway_join_records_entry_once_and_reports_access_status() -> None:
+def test_giveaway_join_records_entry_once_and_reports_tickets() -> None:
     async def run() -> None:
         i18n = JsonI18n(str(Path("locales")), default="ru")
         bot = SimpleNamespace(
@@ -216,7 +224,19 @@ def test_giveaway_join_records_entry_once_and_reports_access_status() -> None:
         )
 
         async with _sqlite_session() as session:
+            now = datetime.now(UTC)
             session.add(User(user_id=13, telegram_id=5001, username="alice", first_name="Alice"))
+            session.add(
+                Subscription(
+                    user_id=13,
+                    panel_user_uuid="p-13",
+                    start_date=now - timedelta(days=1),
+                    end_date=now + timedelta(days=29),
+                    is_active=True,
+                    provider="yookassa",
+                    tariff_key="standard",
+                )
+            )
             await session.commit()
 
             await giveaway_join_callback(
@@ -226,7 +246,7 @@ def test_giveaway_join_records_entry_once_and_reports_access_status() -> None:
                 sub_service,
                 session,
             )
-            # Second tap must be idempotent and not create a duplicate log entry.
+            # Second tap must be idempotent and report current ticket count.
             await giveaway_join_callback(
                 cast(types.CallbackQuery, callback),
                 cfg,
@@ -243,10 +263,24 @@ def test_giveaway_join_records_entry_once_and_reports_access_status() -> None:
             bot.get_chat_member.assert_any_await(-1001234567890, 5001)
             assert callback.answer.await_count == 2
             assert callback.answer.await_args_list[0].args == (
-                i18n.gettext("ru", "giveaway_joined_active"),
+                i18n.gettext(
+                    "ru",
+                    "giveaway_joined_active_tickets",
+                    total=1,
+                    base=1,
+                    payment=0,
+                    referrals=0,
+                ),
             )
             assert callback.answer.await_args_list[1].args == (
-                i18n.gettext("ru", "giveaway_already_joined"),
+                i18n.gettext(
+                    "ru",
+                    "giveaway_already_joined_tickets",
+                    total=1,
+                    base=1,
+                    payment=0,
+                    referrals=0,
+                ),
             )
 
     asyncio.run(run())
@@ -282,5 +316,199 @@ def test_giveaway_join_without_channel_and_without_active_access() -> None:
                 i18n.gettext("en", "giveaway_joined_need_access"),
                 show_alert=True,
             )
+
+    asyncio.run(run())
+
+
+def test_giveaway_service_counts_tickets_for_payments_and_connected_partner_friends() -> None:
+    async def run() -> None:
+        now = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
+        cfg = _settings(
+            GIVEAWAY_ENABLED=True,
+            GIVEAWAY_SLUG="giveaway-ym",
+            GIVEAWAY_STARTS_AT="2026-05-01T00:00:00Z",
+            GIVEAWAY_ENDS_AT="2026-05-15T23:59:59Z",
+            GIVEAWAY_MIN_PAYMENT_RUB=199.0,
+            GIVEAWAY_MIN_PAYMENT_XTR=200,
+        )
+
+        async with _sqlite_session() as session:
+            alice = User(
+                user_id=100,
+                telegram_id=100001,
+                username="alice_vpn",
+                registration_date=datetime(2026, 1, 1, tzinfo=UTC),
+            )
+            friend_connected = User(
+                user_id=101,
+                telegram_id=100002,
+                username="bob_connected",
+                registration_date=datetime(2026, 5, 2, tzinfo=UTC),
+            )
+            friend_no_vpn = User(
+                user_id=102,
+                telegram_id=100003,
+                username="charlie_novpn",
+                registration_date=datetime(2026, 5, 3, tzinfo=UTC),
+            )
+            stars_buyer = User(
+                user_id=103,
+                telegram_id=100004,
+                username=None,
+                registration_date=datetime(2026, 5, 4, tzinfo=UTC),
+            )
+            session.add_all([alice, friend_connected, friend_no_vpn, stars_buyer])
+            await session.flush()
+
+            partner = PartnerProfile(
+                partner_id=1,
+                user_id=100,
+                status="active",
+                commission_bps=1500,
+                partner_code="p_alice",
+                display_label_snapshot="Alice",
+            )
+            session.add(partner)
+            await session.flush()
+
+            session.add_all(
+                [
+                    PartnerClient(
+                        partner_id=1,
+                        client_user_id=101,
+                        public_client_id="cli_101",
+                        public_label_snapshot="Bob",
+                        source="partner_telegram_link",
+                        attributed_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
+                    ),
+                    PartnerClient(
+                        partner_id=1,
+                        client_user_id=102,
+                        public_client_id="cli_102",
+                        public_label_snapshot="Charlie",
+                        source="partner_web_link",
+                        attributed_at=datetime(2026, 5, 3, 10, 0, tzinfo=UTC),
+                    ),
+                    Subscription(
+                        user_id=100,
+                        panel_user_uuid="p-100",
+                        start_date=datetime(2026, 5, 1, 12, 0, tzinfo=UTC),
+                        end_date=datetime(2026, 6, 1, 12, 0, tzinfo=UTC),
+                        is_active=True,
+                        provider="yookassa",
+                        tariff_key="standard",
+                        last_connected_at=datetime(2026, 5, 2, 12, 0, tzinfo=UTC),
+                    ),
+                    Subscription(
+                        user_id=101,
+                        panel_user_uuid="p-101",
+                        start_date=datetime(2026, 5, 2, 10, 5, tzinfo=UTC),
+                        end_date=datetime(2026, 5, 12, 10, 5, tzinfo=UTC),
+                        is_active=True,
+                        provider="trial",
+                        status_from_panel="TRIAL",
+                        last_connected_at=datetime(2026, 5, 2, 11, 0, tzinfo=UTC),
+                    ),
+                    Subscription(
+                        user_id=102,
+                        panel_user_uuid="p-102",
+                        start_date=datetime(2026, 5, 3, 10, 5, tzinfo=UTC),
+                        end_date=datetime(2026, 5, 13, 10, 5, tzinfo=UTC),
+                        is_active=True,
+                        provider="trial",
+                        status_from_panel="TRIAL",
+                    ),
+                    Subscription(
+                        user_id=103,
+                        panel_user_uuid="p-103",
+                        start_date=datetime(2026, 5, 4, 10, 5, tzinfo=UTC),
+                        end_date=datetime(2026, 6, 4, 10, 5, tzinfo=UTC),
+                        is_active=True,
+                        provider="stars",
+                        tariff_key="standard",
+                    ),
+                    # Two qualifying RUB payments for Alice -> +3 ONCE.
+                    Payment(
+                        user_id=100,
+                        provider="yookassa",
+                        amount=199.0,
+                        currency="RUB",
+                        status="succeeded",
+                        sale_mode="subscription@standard|d30",
+                        tariff_key="standard",
+                        created_at=datetime(2026, 5, 2, 12, 0, tzinfo=UTC),
+                    ),
+                    Payment(
+                        user_id=100,
+                        provider="yookassa",
+                        amount=499.0,
+                        currency="RUB",
+                        status="succeeded",
+                        sale_mode="subscription@standard|d90",
+                        tariff_key="standard",
+                        created_at=datetime(2026, 5, 5, 12, 0, tzinfo=UTC),
+                    ),
+                    # Gift & topup for Bob -> 0 payment tickets.
+                    Payment(
+                        user_id=101,
+                        provider="yookassa",
+                        amount=199.0,
+                        currency="RUB",
+                        status="succeeded",
+                        sale_mode="subscription@standard|gift|d30",
+                        tariff_key="standard",
+                        created_at=datetime(2026, 5, 3, 12, 0, tzinfo=UTC),
+                    ),
+                    # Stars payment for user 103 -> +3 tickets.
+                    Payment(
+                        user_id=103,
+                        provider="stars",
+                        amount=200.0,
+                        currency="XTR",
+                        status="succeeded",
+                        sale_mode="subscription@standard|d30",
+                        tariff_key="standard",
+                        created_at=datetime(2026, 5, 4, 12, 0, tzinfo=UTC),
+                    ),
+                ]
+            )
+            await session.commit()
+
+            await record_giveaway_join(
+                session, alice, slug="giveaway-ym", channel_verified="not_configured"
+            )
+            await record_giveaway_join(
+                session, stars_buyer, slug="giveaway-ym", channel_verified="not_configured"
+            )
+            # Align join log timestamps inside the giveaway window.
+            logs = (await session.execute(select(MessageLog))).scalars().all()
+            for idx, log in enumerate(logs):
+                log.timestamp = datetime(2026, 5, 5 + idx, 9, 0, tzinfo=UTC)
+            await session.commit()
+
+            alice_status = await get_user_giveaway_status(session, cfg, alice, now=now)
+            assert alice_status.eligible is True
+            assert alice_status.base_tickets == 1
+            assert alice_status.payment_tickets == 3
+            assert alice_status.qualified_referrals_count == 1
+            assert alice_status.referral_tickets == 2
+            assert alice_status.total_tickets == 6
+
+            overview = await get_admin_giveaway_overview(session, cfg, now=now)
+            assert overview.confirmations_total == 2
+            assert overview.eligible_participants == 2
+            assert overview.total_tickets == 10
+            assert overview.participants[0].ticket_from == 1
+            assert overview.participants[0].ticket_to == 6
+            assert overview.participants[1].ticket_from == 7
+            assert overview.participants[1].ticket_to == 10
+            assert overview.participants[1].masked_participant == "ID ***0004"
+
+            public_csv = render_giveaway_csv(overview, kind="public")
+            internal_csv = render_giveaway_csv(overview, kind="internal")
+            assert "@al***pn" in public_csv
+            assert "ID ***0004" in public_csv
+            assert "alice_vpn" not in public_csv
+            assert "alice_vpn" in internal_csv
 
     asyncio.run(run())

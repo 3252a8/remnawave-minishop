@@ -1319,6 +1319,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/giveaway": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Giveaway Overview */
+    get: operations["get_admin_giveaway_overview_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/giveaway/export.csv": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Giveaway Export */
+    get: operations["get_admin_giveaway_export_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/guide-media/galleries": {
     parameters: {
       query?: never;
@@ -4234,6 +4268,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/giveaway/join": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Giveaway Join */
+    post: operations["post_giveaway_join_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/giveaway/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Giveaway Status */
+    get: operations["get_giveaway_status_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/i18n": {
     parameters: {
       query?: never;
@@ -6953,6 +7021,106 @@ export interface components {
       gifts: components["schemas"]["AdminGiftView"][];
       /** Total */
       total: number;
+    };
+    /** AdminGiveawayOverviewOut */
+    AdminGiveawayOverviewOut: {
+      /** Channel Required */
+      channel_required: boolean;
+      /**
+       * Channel Url
+       * @default null
+       */
+      channel_url: string | null;
+      /** Confirmations Total */
+      confirmations_total: number;
+      /** Disqualified Participants */
+      disqualified_participants: number;
+      /** Eligible Participants */
+      eligible_participants: number;
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Ends At
+       * @default null
+       */
+      ends_at: string | null;
+      /** Min Payment Rub */
+      min_payment_rub: number;
+      /** Min Payment Xtr */
+      min_payment_xtr: number;
+      /** Participants */
+      participants: components["schemas"]["AdminGiveawayParticipantOut"][];
+      /** Payment Bonuses Count */
+      payment_bonuses_count: number;
+      /** Qualified Referrals Total */
+      qualified_referrals_total: number;
+      /** Slug */
+      slug: string;
+      /**
+       * Starts At
+       * @default null
+       */
+      starts_at: string | null;
+      /** Total Tickets */
+      total_tickets: number;
+    };
+    /** AdminGiveawayParticipantOut */
+    AdminGiveawayParticipantOut: {
+      /**
+       * Active Access Status
+       * @enum {string}
+       */
+      active_access_status: "paid" | "trial" | "bonus" | "none";
+      /** Base Tickets */
+      base_tickets: number;
+      /**
+       * Channel Verified
+       * @default null
+       */
+      channel_verified: boolean | null;
+      /** Disqualification Reason */
+      disqualification_reason: string;
+      /** Eligible */
+      eligible: boolean;
+      /**
+       * Joined At
+       * Format: date-time
+       */
+      joined_at: string;
+      /** Masked Participant */
+      masked_participant: string;
+      /** Payment Tickets */
+      payment_tickets: number;
+      /** Qualified Referrals Count */
+      qualified_referrals_count: number;
+      /**
+       * Qualifying Payment Id
+       * @default null
+       */
+      qualifying_payment_id: number | null;
+      /** Referral Tickets */
+      referral_tickets: number;
+      /**
+       * Telegram Id
+       * @default null
+       */
+      telegram_id: number | null;
+      /**
+       * Ticket From
+       * @default null
+       */
+      ticket_from: number | null;
+      /**
+       * Ticket To
+       * @default null
+       */
+      ticket_to: number | null;
+      /** Total Tickets */
+      total_tickets: number;
+      /** User Id */
+      user_id: number;
+      /** Username */
+      username: string;
     };
     /** AdminGuideCatalogAppOut */
     AdminGuideCatalogAppOut: {
@@ -10258,6 +10426,82 @@ export interface components {
        * @default null
        */
       telegram_link: string | null;
+    };
+    /** GiveawayStatusOut */
+    GiveawayStatusOut: {
+      /**
+       * Active Access Status
+       * @enum {string}
+       */
+      active_access_status: "paid" | "trial" | "bonus" | "none";
+      /** Base Tickets */
+      base_tickets: number;
+      /** Channel Required */
+      channel_required: boolean;
+      /**
+       * Channel Url
+       * @default null
+       */
+      channel_url: string | null;
+      /**
+       * Channel Verified
+       * @default null
+       */
+      channel_verified: boolean | null;
+      /** Eligible */
+      eligible: boolean;
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Ends At
+       * @default null
+       */
+      ends_at: string | null;
+      /** Has Active Access */
+      has_active_access: boolean;
+      /**
+       * Join State
+       * @default null
+       */
+      join_state:
+        | (
+            | "joined"
+            | "already_joined"
+            | "channel_required"
+            | "channel_check_failed"
+            | "telegram_required"
+          )
+        | null;
+      /** Joined */
+      joined: boolean;
+      /**
+       * Joined At
+       * @default null
+       */
+      joined_at: string | null;
+      /** Min Payment Rub */
+      min_payment_rub: number;
+      /** Min Payment Xtr */
+      min_payment_xtr: number;
+      /** Payment Qualified */
+      payment_qualified: boolean;
+      /** Payment Tickets */
+      payment_tickets: number;
+      /** Qualified Referrals Count */
+      qualified_referrals_count: number;
+      /** Referral Tickets */
+      referral_tickets: number;
+      /** Slug */
+      slug: string;
+      /**
+       * Starts At
+       * @default null
+       */
+      starts_at: string | null;
+      /** Telegram Linked */
+      telegram_linked: boolean;
+      /** Total Tickets */
+      total_tickets: number;
     };
     /** GuideMediaCatalogAppOut */
     GuideMediaCatalogAppOut: {
@@ -17417,6 +17661,50 @@ export interface operations {
       };
     };
   };
+  get_admin_giveaway_overview_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            giveaway: components["schemas"]["AdminGiveawayOverviewOut"];
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  get_admin_giveaway_export_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": string;
+        };
+      };
+    };
+  };
   get_admin_guide_media_galleries_route: {
     parameters: {
       query?: never;
@@ -23155,6 +23443,54 @@ export interface operations {
       };
     };
   };
+  post_giveaway_join_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            giveaway: components["schemas"]["GiveawayStatusOut"];
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  get_giveaway_status_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            giveaway: components["schemas"]["GiveawayStatusOut"];
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
   get_i18n_route: {
     parameters: {
       query?: never;
@@ -23389,6 +23725,7 @@ export interface operations {
               email_address_change_enabled?: boolean;
               email_auth_enabled?: boolean;
               gifts_enabled?: boolean;
+              giveaway_enabled?: boolean;
               menu_buttons?: {
                 icon: string;
                 id: string;

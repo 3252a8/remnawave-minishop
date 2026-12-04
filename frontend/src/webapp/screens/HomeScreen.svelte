@@ -25,6 +25,7 @@
   import ServerStatusCard from "../ServerStatusCard.svelte";
   import HomeCompactSummaryCard from "../HomeCompactSummaryCard.svelte";
   import HomeBalanceCard from "../HomeBalanceCard.svelte";
+  import HomeGiveawayCard from "../HomeGiveawayCard.svelte";
   import AccountSetupCard from "../AccountSetupCard.svelte";
   import { LinearProgress } from "$components/patterns/webapp/index.js";
   import { formatTrafficGb } from "../../lib/webapp/formatters.js";
@@ -465,6 +466,9 @@
   {/if}
 
   <div class="home-bottom">
+    {#if appSettings?.giveaway_enabled && api}
+      <HomeGiveawayCard {api} {openExternalLink} {t} />
+    {/if}
     {#if compactHomeEnabled}
       <UserExtensionPoint target="user.home.summary">
         <HomeCompactSummaryCard
