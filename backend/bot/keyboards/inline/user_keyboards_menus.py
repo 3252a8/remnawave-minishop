@@ -85,6 +85,15 @@ def get_main_menu_inline_keyboard(
     if show_trial_button and settings.TRIAL_ENABLED:
         builder.row(_trial_activation_button(lang, i18n_instance, settings))
 
+    if settings.GIVEAWAY_ENABLED:
+        builder.row(
+            menu_button(
+                "giveaway_join",
+                text=_(key="menu_giveaway_join_button"),
+                callback_data="giveaway:join",
+            )
+        )
+
     if settings.SUBSCRIPTION_MINI_APP_URL:
         builder.row(
             menu_button(

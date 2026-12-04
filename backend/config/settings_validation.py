@@ -127,6 +127,8 @@ class SettingsValidationMixin:
 
     @field_validator(
         "REQUIRED_CHANNEL_LINK",
+        "GIVEAWAY_CHANNEL_CHAT_ID",
+        "GIVEAWAY_CHANNEL_URL",
         "CRYPT4_REDIRECT_URL",
         "PRIVACY_POLICY_URL",
         "USER_AGREEMENT_URL",

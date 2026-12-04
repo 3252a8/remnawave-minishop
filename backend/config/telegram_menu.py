@@ -32,6 +32,7 @@ class MenuAppearanceEntry:
 
 MENU_APPEARANCE_ENTRIES = (
     MenuAppearanceEntry("trial", "menu_activate_trial_button", ("main", "bot"), "🎁"),
+    MenuAppearanceEntry("giveaway_join", "menu_giveaway_join_button", ("main",), "🎁"),
     MenuAppearanceEntry("personal_account", "menu_personal_account_button", ("main", "bot"), "🔑"),
     MenuAppearanceEntry("bot_interface", "menu_bot_interface_button", ("main",), "🤖"),
     MenuAppearanceEntry("admin_panel", "menu_admin_panel_button", ("main",)),
