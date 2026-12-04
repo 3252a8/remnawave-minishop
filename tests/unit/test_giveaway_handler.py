@@ -512,3 +512,46 @@ def test_giveaway_service_counts_tickets_for_payments_and_connected_partner_frie
             assert "alice_vpn" in internal_csv
 
     asyncio.run(run())
+
+
+def test_giveaway_classifies_referral_and_gift_providers_as_bonus() -> None:
+    async def run() -> None:
+        now = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
+        cfg = _settings(GIVEAWAY_ENABLED=True, GIVEAWAY_SLUG="giveaway-ym")
+
+        async with _sqlite_session() as session:
+            for offset, provider in enumerate(("referral", "admin_gift", "gift"), start=1):
+                uid = 200 + offset
+                user = User(
+                    user_id=uid,
+                    telegram_id=200000 + offset,
+                    username=f"bonus_user_{offset}",
+                    registration_date=now,
+                )
+                session.add(user)
+                await session.flush()
+                session.add(
+                    Subscription(
+                        user_id=uid,
+                        panel_user_uuid=f"p-{uid}",
+                        start_date=now,
+                        end_date=now + timedelta(days=3),
+                        is_active=True,
+                        provider=provider,
+                        status_from_panel="ACTIVE",
+                    )
+                )
+                await record_giveaway_join(
+                    session,
+                    user,
+                    slug="giveaway-ym",
+                    channel_verified="not_configured",
+                    telegram_username=user.username,
+                )
+                status = await get_user_giveaway_status(session, cfg, user, now=now)
+                assert status.eligible is True
+                assert status.active_access_status == "bonus"
+                assert status.base_tickets == 1
+                assert status.total_tickets == 1
+
+    asyncio.run(run())

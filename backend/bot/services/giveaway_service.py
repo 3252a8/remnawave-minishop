@@ -26,7 +26,20 @@ logger = logging.getLogger(__name__)
 
 GIVEAWAY_EVENT_TYPE = "giveaway_join"
 PARTNER_LINK_SOURCES = frozenset({"partner_telegram_link", "partner_web_link"})
-NON_PAID_PROVIDERS = frozenset({"", "trial", "referral_bonus", "bonus", "free", "admin", "promo"})
+NON_PAID_PROVIDERS = frozenset(
+    {
+        "",
+        "trial",
+        "referral",
+        "referral_bonus",
+        "bonus",
+        "free",
+        "admin",
+        "admin_gift",
+        "gift",
+        "promo",
+    }
+)
 AccessStatus = Literal["paid", "trial", "bonus", "none"]
 ChannelVerifiedState = Literal["true", "false", "not_configured"]
 
