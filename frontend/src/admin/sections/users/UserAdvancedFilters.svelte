@@ -18,6 +18,7 @@
     initialFilters,
     activeUsersFilterCount,
     basicFilters,
+    displayOptions,
     activeChips,
     onreset,
     onapply,
@@ -30,6 +31,7 @@
     initialFilters: UsersAdvancedFilters;
     activeUsersFilterCount: number;
     basicFilters: Snippet;
+    displayOptions?: Snippet;
     activeChips: Snippet;
     onreset: () => void;
     onapply: (filters: UsersAdvancedFilters) => void;
@@ -63,6 +65,7 @@
     <div class="admin-users-filter-fields admin-users-filter-fields-sheet">
       {@render basicFilters()}
     </div>
+    {@render displayOptions?.()}
     {#each USER_DATE_RANGES as range (range.title)}
       <fieldset class="advanced-filter-group">
         <legend>{at(range.title)}</legend>

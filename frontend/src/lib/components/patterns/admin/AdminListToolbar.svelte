@@ -13,6 +13,7 @@
     total,
     totalLabel,
     columns = 3,
+    filterBasis,
     mobileColumns,
     mobileFilterMode = "inline",
     onsubmit,
@@ -28,6 +29,7 @@
     total?: number;
     totalLabel?: string;
     columns?: number;
+    filterBasis?: string;
     mobileColumns?: number;
     mobileFilterMode?: "inline" | "dialog";
     onsubmit?: (event: SubmitEvent) => void;
@@ -45,6 +47,7 @@
   class={cn("admin-list-toolbar", className)}
   data-mobile-filters={mobileFilterMode}
   style={`--toolbar-columns: ${columns}; --toolbar-mobile-columns: ${mobileColumns ?? Math.min(2, columns)}`}
+  style:--toolbar-filter-basis={filterBasis}
   onsubmit={(event) => {
     event.preventDefault();
     onsubmit?.(event);
@@ -109,7 +112,7 @@
     display: grid;
     grid-template-columns: repeat(var(--toolbar-columns), minmax(0, 1fr));
     align-items: end;
-    flex: 1 1 min(100%, 680px);
+    flex: 1 1 min(100%, var(--toolbar-filter-basis, 680px));
     gap: 12px;
     min-width: 0;
   }

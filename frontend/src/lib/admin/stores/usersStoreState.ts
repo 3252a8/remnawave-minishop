@@ -6,6 +6,7 @@ import type { UsersAdvancedFilters, UsersExtensionSelections } from "../usersRou
 export const USERS_PAGE_SIZE = 25;
 export const USERS_PAGE_SIZES = [25, 50, 100] as const;
 export const USER_LOGS_PAGE_SIZE = 20;
+export const BLACKLIST_STATUS_EXTENSION = "minishop-blacklist:status";
 
 export type AdminErrorResponse = { ok?: false; error?: string; message?: string; detail?: string };
 export type AdminApi = <Path extends Parameters<ApiClient["api"]>[0]>(

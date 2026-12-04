@@ -135,14 +135,14 @@
       {/if}
       {#if partnerBalanceEnabled}
         <li>
-          <span>{at("users_col_partner_balance", {}, "Partner balance")}</span>
+          <span>{at("users_col_partner_balance", {}, "Partner")}</span>
           <strong>{rowBalance(user, "partner")}</strong>
         </li>
       {/if}
       {#if invitedCount > 0}
         <li>
           <UsersRound size={12} />
-          <span>{at("users_col_invited", {}, "Invited")}</span>
+          <span>{at("users_col_invited", {}, "Refs")}</span>
           <strong>{invitedCount}</strong>
         </li>
       {/if}

@@ -192,6 +192,130 @@ for (const width of [1440, 390]) {
   });
 }
 
+for (const [width, language, theme] of [
+  [1440, "ru", "light"],
+  [1366, "ru", "dark"],
+  [390, "en", "dark"],
+  [320, "ru", "light"],
+] as const) {
+  test(`user toolbar and partner column adapt at ${width}px`, async ({ page }, testInfo) => {
+    const ru = language === "ru";
+    const blacklistLabel = ru ? "Чёрный список" : "Blacklist";
+    const matchLabel = ru ? "Есть совпадение" : "Match found";
+    const partnerLabel = ru ? "Партнерка" : "Partner";
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(
+      ({ language, blacklistLabel, matchLabel }) => {
+        localStorage.setItem("rw_minishop_demo_language", language);
+        type Api = (path: string, options?: RequestInit) => Promise<unknown>;
+        type Bundle = { mount: (target: HTMLElement, props: { api: Api }) => unknown };
+        let bundle: Bundle | undefined;
+        Object.defineProperty(window, "SubscriptionWebAppAdmin", {
+          configurable: true,
+          get: () => bundle,
+          set(value: Bundle) {
+            const mount = value.mount;
+            value.mount = (target, props) =>
+              mount(target, {
+                ...props,
+                api: async (path, options) => {
+                  const response = await props.api(path, options);
+                  if (new URL(path, location.origin).pathname !== "/admin/users") return response;
+                  const data = response as { users: object[] };
+                  const id = "minishop-blacklist:status";
+                  const enabled = new URL(location.href).searchParams.has("test_blacklist");
+                  return {
+                    ...data,
+                    user_balance_enabled: true,
+                    partner_balance_enabled: true,
+                    users: data.users.map((user, index) => ({
+                      ...user,
+                      partner_balance_amount_minor: 1250,
+                      extension_values: enabled ? { [id]: index ? "❎" : "⛔️" } : {},
+                    })),
+                    extension_columns: enabled
+                      ? [{ id, label: language === "ru" ? "ЧС" : "BL" }]
+                      : [],
+                    extension_filters: enabled
+                      ? [
+                          {
+                            id,
+                            label: blacklistLabel,
+                            options: [{ value: "match", label: matchLabel }],
+                          },
+                        ]
+                      : [],
+                  };
+                },
+              });
+            bundle = value;
+          },
+        });
+      },
+      { language, blacklistLabel, matchLabel }
+    );
+
+    const url = `/demo/runtime/admin/users?theme_preview=${theme}`;
+    const toolbar = page.locator(".admin-users-toolbar");
+    const blacklist = toolbar.getByRole("combobox", { name: blacklistLabel, exact: true });
+    const graph = toolbar.locator('[data-admin-action="open-relationships-graph"]');
+    const filters = toolbar.locator(".admin-list-toolbar-filters");
+    const partner =
+      width > 720
+        ? page.getByRole("columnheader", { name: partnerLabel, exact: true })
+        : page.locator(".admin-users-mobile-list").getByText(partnerLabel, { exact: true }).first();
+    const viewport = page.locator("html");
+
+    await page.goto(url);
+    await expect(graph).toBeVisible();
+    await expect(blacklist).toHaveCount(0);
+    await expect(toolbar).not.toHaveAttribute("style", /420px/);
+    await page.goto(`${url}&test_blacklist=1`);
+    await expect(blacklist).toBeVisible();
+    const [buttonBox, graphBox] = await Promise.all([blacklist.boundingBox(), graph.boundingBox()]);
+    expect(buttonBox).toMatchObject({ width: 36, height: 36, y: graphBox!.y });
+    expect(buttonBox!.x).toBeGreaterThan(graphBox!.x + graphBox!.width);
+    await noOverflow(viewport);
+    if (width > 720) {
+      const filterBox = (await filters.boundingBox())!;
+      expect(filterBox.y + filterBox.height).toBeCloseTo(buttonBox!.y + buttonBox!.height);
+      expect(filterBox.x + filterBox.width).toBeLessThan(graphBox!.x);
+      await expect(page.getByRole("columnheader", { name: "Тариф", exact: true })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "Рефы", exact: true })).toBeVisible();
+      await noOverflow(page.locator(".admin-table-wrap:has(table.admin-users-table)"));
+    }
+
+    await blacklist.press("Enter");
+    const match = page.getByRole("option", { name: matchLabel, exact: true });
+    await expect(match).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("blacklist-open.png") });
+    await page.keyboard.press("Escape");
+    await expect(blacklist).toBeFocused();
+    await blacklist.click();
+    await match.click();
+    await expect(page).toHaveURL(/extension_filter=minishop-blacklist%3Astatus%3Dmatch/);
+    await expect(partner).toBeHidden();
+    await toolbar.locator(".admin-users-filter-toggle").click();
+    const dialog = page.getByRole("dialog");
+    const balanceToggle = dialog.getByRole("checkbox", {
+      name: ru ? "Показывать баланс партнёрки" : "Show partner balance",
+    });
+    await expect(balanceToggle).not.toBeChecked();
+    await balanceToggle.click();
+    await page.screenshot({ path: testInfo.outputPath("user-filters.png") });
+    await dialog.getByRole("button", { name: ru ? "Готово" : "Done", exact: true }).click();
+    await expect(partner).toBeVisible();
+    if (width === 1440)
+      await noOverflow(page.locator(".admin-table-wrap:has(table.admin-users-table)"));
+
+    await page.goto(url);
+    await expect(partner).toBeVisible();
+    await expect(blacklist).toHaveCount(0);
+    await expect(toolbar).not.toHaveAttribute("style", /420px/);
+    await page.screenshot({ path: testInfo.outputPath("blacklist-disabled.png") });
+  });
+}
+
 for (const width of [1440, 390]) {
   test(`invitation link prefix can be edited and saved at ${width}px`, async ({
     page,

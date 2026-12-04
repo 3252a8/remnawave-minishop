@@ -10,6 +10,7 @@
   import { TableHandler } from "@vincjo/datatables";
   import UsersView from "./users/UsersView.svelte";
   import type { AdminUser } from "../../lib/admin/stores/usersStore";
+  import { BLACKLIST_STATUS_EXTENSION } from "$lib/admin/stores/usersStoreState";
   import {
     normalizeUsersRouteFilters,
     USERS_ADVANCED_FILTER_KEYS,
@@ -115,6 +116,9 @@
   const usersLoading = $derived(usersState.usersLoading);
   const userBalanceEnabled = $derived(usersState.userBalanceEnabled);
   const partnerBalanceEnabled = $derived(usersState.partnerBalanceEnabled);
+  const partnerBalanceStorageKey = "minishop.admin.users.showPartnerBalance";
+  let showPartnerBalance = $state(false);
+  const partnerBalanceVisible = $derived(partnerBalanceEnabled && showPartnerBalance);
   const balanceCurrency = $derived(usersState.balanceCurrency);
   const balanceCurrencyScale = $derived(usersState.balanceCurrencyScale);
 
@@ -249,59 +253,72 @@
     return trafficOfLabel(pt.used_bytes, pt.limit_bytes);
   }
 
+  function setShowPartnerBalance(visible: boolean): void {
+    showPartnerBalance = visible;
+    try {
+      localStorage.setItem(partnerBalanceStorageKey, String(visible));
+    } catch {
+      // The current view still works when browser storage is unavailable.
+    }
+  }
+
   const userTableColumns: UserTableColumn[] = $derived([
-    { key: "user", label: at("user", {}, "User"), width: "200px", sort: SORT_COLUMNS.user },
-    { key: "tariff", label: at("users_col_tariff", {}, "Tariff / trial"), width: "144px" },
+    { key: "user", label: at("user", {}, "User"), width: "150px", sort: SORT_COLUMNS.user },
+    { key: "tariff", label: at("users_col_tariff", {}, "Tariff"), width: "104px" },
     ...(userBalanceEnabled
-      ? [{ key: "userBalance", label: at("users_col_user_balance", {}, "Balance"), width: "118px" }]
+      ? [{ key: "userBalance", label: at("users_col_user_balance", {}, "Balance"), width: "82px" }]
       : []),
-    ...(partnerBalanceEnabled
+    ...(partnerBalanceVisible
       ? [
           {
             key: "partnerBalance",
-            label: at("users_col_partner_balance", {}, "Partner balance"),
-            width: "136px",
+            label: at("users_col_partner_balance", {}, "Partner"),
+            width: "84px",
           },
         ]
       : []),
     {
       key: "premium",
-      width: "128px",
+      width: "94px",
       label: at("premium_traffic_filter_label", {}, "Premium traffic"),
       sort: SORT_COLUMNS.premium,
     },
     {
       key: "paymentsTotal",
-      width: "112px",
+      width: "82px",
       label: at("users_col_payments_total", {}, "Paid total"),
       sort: SORT_COLUMNS.paymentsTotal,
     },
     {
       key: "paymentsCount",
-      width: "96px",
+      width: "76px",
       label: at("users_col_payments_count", {}, "Payments"),
       sort: SORT_COLUMNS.paymentsCount,
     },
     {
       key: "invited",
-      width: "124px",
-      label: at("users_col_invited", {}, "Invited"),
+      width: "68px",
+      label: at("users_col_invited", {}, "Refs"),
       sort: SORT_COLUMNS.invited,
     },
-    { key: "status", label: at("status", {}, "Status"), width: "132px", sort: SORT_COLUMNS.status },
+    { key: "status", label: at("status", {}, "Status"), width: "94px", sort: SORT_COLUMNS.status },
     {
       key: "subscriptionExpires",
-      width: "112px",
+      width: "90px",
       label: at("users_col_subscription_expires", {}, "Expires"),
       sort: SORT_COLUMNS.subscriptionExpires,
     },
     {
       key: "registration",
-      width: "122px",
+      width: "108px",
       label: at("users_col_registration", {}, "Registered"),
       sort: SORT_COLUMNS.registration,
     },
-    ...usersExtensionColumns.map(({ id, label }) => ({ key: id, label, width: "144px" })),
+    ...usersExtensionColumns.map(({ id, label }) => ({
+      key: id,
+      label,
+      width: id === BLACKLIST_STATUS_EXTENSION ? "40px" : "144px",
+    })),
   ]);
 
   function sortState(column: SortColumn | undefined): "none" | "ascending" | "descending" {
@@ -380,7 +397,7 @@
         },
         usersTariffFilter !== "all" && {
           key: "usersTariffFilter",
-          label: at("users_col_tariff", {}, "Tariff / trial"),
+          label: at("users_filter_tariff", {}, "Tariff / trial"),
           value: optionLabel(USERS_TARIFF_OPTIONS, usersTariffFilter),
         },
         ...USERS_ADVANCED_FILTER_KEYS.map((key) => {
@@ -406,6 +423,11 @@
   const activeUsersFilterCount = $derived(activeUserFilterChips.length);
 
   onMount(() => {
+    try {
+      showPartnerBalance = localStorage.getItem(partnerBalanceStorageKey) === "true";
+    } catch {
+      // The default applies when browser storage is unavailable.
+    }
     usersStore.loadUsers();
     const syncGraphRoute = () => {
       graphRoute = userRelationshipsRoute();
@@ -464,6 +486,8 @@
     {activeUserFilterChips}
     {userBalanceEnabled}
     {partnerBalanceEnabled}
+    {partnerBalanceVisible}
+    {setShowPartnerBalance}
     {updateUsersFilter}
     {updateUsersPanelStatus}
     {updateUsersPremiumTraffic}

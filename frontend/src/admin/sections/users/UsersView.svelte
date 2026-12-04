@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Checkbox, Input } from "$components/ui/index.js";
-  import { Sliders, X, UsersRound } from "$components/ui/icons.js";
+  import { ShieldX, Sliders, X, UsersRound } from "$components/ui/icons.js";
   import { tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { Label } from "$components/ui/primitives.js";
@@ -24,7 +24,7 @@
     BulkSelectionUser,
   } from "$lib/admin/stores/usersStoreState";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
-  import { USERS_PAGE_SIZE } from "$lib/admin/stores/usersStoreState";
+  import { BLACKLIST_STATUS_EXTENSION, USERS_PAGE_SIZE } from "$lib/admin/stores/usersStoreState";
   import type {
     UsersAdvancedFilters,
     UsersExtensionSelections,
@@ -108,6 +108,8 @@
     activeUserFilterChips,
     userBalanceEnabled,
     partnerBalanceEnabled,
+    partnerBalanceVisible,
+    setShowPartnerBalance,
     updateUsersFilter,
     updateUsersPanelStatus,
     updateUsersPremiumTraffic,
@@ -169,6 +171,8 @@
     activeUserFilterChips: FilterChip[];
     userBalanceEnabled: boolean;
     partnerBalanceEnabled: boolean;
+    partnerBalanceVisible: boolean;
+    setShowPartnerBalance: (visible: boolean) => void;
     updateUsersFilter: ComponentCallback;
     updateUsersPanelStatus: ComponentCallback;
     updateUsersPremiumTraffic: ComponentCallback;
@@ -196,7 +200,10 @@
     fmtDateShort: (value: string | null | undefined) => string;
   } = $props();
   const mobile = new MediaQuery("max-width: 720px", false);
-  const columnWidths = $derived(["44px", ...userTableColumns.map((column) => column.width)]);
+  const columnWidths = $derived(["40px", ...userTableColumns.map((column) => column.width)]);
+  const blacklistFilter = $derived(
+    usersExtensionFilterOptions.find(({ id }) => id === BLACKLIST_STATUS_EXTENSION)
+  );
   const selectionScope = $derived(
     JSON.stringify([
       usersAppliedQuery,
@@ -294,24 +301,32 @@
   }
 </script>
 
-{#snippet renderExtensionFilters()}
-  {#each usersExtensionFilterOptions as filter (filter.id)}
-    {@const selected = filter.options.find(
-      ({ value }) => value === usersExtensionFilters[filter.id]
-    )}
+{#snippet blacklistIcon()}
+  <ShieldX size={16} />
+{/snippet}
+
+{#snippet renderExtensionSelect(filter: AdminUserExtensionFilter, compact = false)}
+  {@const selected = filter.options.find(({ value }) => value === usersExtensionFilters[filter.id])}
+  <AdminSelect
+    value={selected?.value ?? ALL_EXTENSION_OPTIONS}
+    items={[
+      { value: ALL_EXTENSION_OPTIONS, label: at("filter_all", {}, "All") },
+      ...filter.options,
+    ]}
+    class={compact && selected ? "admin-users-blacklist-active" : "admin-toolbar-select"}
+    ariaLabel={filter.label}
+    align={compact ? "end" : "start"}
+    triggerIcon={compact ? blacklistIcon : undefined}
+    onValueChange={(value) =>
+      updateUsersExtensionFilter(filter.id, value === ALL_EXTENSION_OPTIONS ? "" : value)}
+  />
+{/snippet}
+
+{#snippet renderExtensionFilters(includeBlacklist: boolean)}
+  {#each usersExtensionFilterOptions.filter(({ id }) => includeBlacklist || id !== BLACKLIST_STATUS_EXTENSION) as filter (filter.id)}
     <Label.Root class="admin-toolbar-field admin-users-filter-field">
       <span class="admin-toolbar-field-label">{filter.label}</span>
-      <AdminSelect
-        value={selected?.value ?? ALL_EXTENSION_OPTIONS}
-        items={[
-          { value: ALL_EXTENSION_OPTIONS, label: at("filter_all", {}, "All") },
-          ...filter.options,
-        ]}
-        class="admin-toolbar-select"
-        ariaLabel={filter.label}
-        onValueChange={(value) =>
-          updateUsersExtensionFilter(filter.id, value === ALL_EXTENSION_OPTIONS ? "" : value)}
-      />
+      {@render renderExtensionSelect(filter)}
     </Label.Root>
   {/each}
 {/snippet}
@@ -352,17 +367,17 @@
       onValueChange={updateUsersPremiumTraffic}
     />
   </Label.Root>
-  {@render renderExtensionFilters()}
+  {@render renderExtensionFilters(true)}
 {/snippet}
 
 {#snippet renderTariffFilter()}
   <Label.Root class="admin-toolbar-field admin-users-filter-field">
-    <span class="admin-toolbar-field-label">{at("users_col_tariff", {}, "Tariff / trial")}</span>
+    <span class="admin-toolbar-field-label">{at("users_filter_tariff", {}, "Tariff / trial")}</span>
     <AdminSelect
       value={usersTariffFilter}
       items={USERS_TARIFF_OPTIONS}
       class="admin-toolbar-select"
-      ariaLabel={at("users_col_tariff", {}, "Tariff / trial")}
+      ariaLabel={at("users_filter_tariff", {}, "Tariff / trial")}
       onValueChange={updateUsersTariffFilter}
     />
   </Label.Root>
@@ -411,6 +426,7 @@
   totalLabel={at("total", {}, "Total")}
   mobileFilterMode="dialog"
   columns={4}
+  filterBasis={blacklistFilter ? "420px" : undefined}
   class="admin-users-toolbar"
 >
   {#snippet search()}
@@ -437,9 +453,14 @@
     {#if mobile.current}{@render filterButton()}{/if}
   {/snippet}
   {#snippet actions()}
-    <AdminButton data-admin-action="open-relationships-graph" onclick={onOpenGraph}>
-      <UsersRound size={15} />{at("relationships_open", {}, "Referral graph")}
-    </AdminButton>
+    <div class="admin-users-graph-actions">
+      <AdminButton data-admin-action="open-relationships-graph" onclick={onOpenGraph}>
+        <UsersRound size={15} />{at("relationships_open", {}, "Referral graph")}
+      </AdminButton>
+      {#if blacklistFilter}
+        {@render renderExtensionSelect(blacklistFilter, true)}
+      {/if}
+    </div>
   {/snippet}
   {#snippet filters()}
     {@render renderTariffFilter()}
@@ -477,7 +498,7 @@
         onValueChange={updateToolbarPremiumTraffic}
       />
     </Label.Root>
-    {@render renderExtensionFilters()}
+    {@render renderExtensionFilters(false)}
   {/snippet}
   {#snippet footer()}
     {@render renderActiveUserFilterChips()}
@@ -507,7 +528,16 @@
         updateAdvancedFilters(filters);
     }}
     onclose={() => (usersFilterSheetOpen = false)}
-  />
+  >
+    {#snippet displayOptions()}
+      {#if partnerBalanceEnabled}
+        <label class="admin-users-display-option">
+          <Checkbox checked={partnerBalanceVisible} onCheckedChange={setShowPartnerBalance} />
+          {at("users_show_partner_balance", {}, "Show partner balance")}
+        </label>
+      {/if}
+    {/snippet}
+  </UserAdvancedFilters>
 {/if}
 
 {#snippet selectPage(id?: string)}
@@ -614,10 +644,7 @@
                 onopen={() => onOpenUserCard(user)}
               />
             </td>
-            <td
-              class="admin-users-cell-tariff"
-              data-label={at("users_col_tariff", {}, "Tariff / trial")}
-            >
+            <td class="admin-users-cell-tariff" data-label={at("users_col_tariff", {}, "Tariff")}>
               <AdminSubscriptionPlan plan={user.subscription_plan} {at} {currentLang} />
             </td>
             {#if userBalanceEnabled}
@@ -628,10 +655,10 @@
                 <span class="admin-user-balance-value">{rowBalance(user, "user")}</span>
               </td>
             {/if}
-            {#if partnerBalanceEnabled}
+            {#if partnerBalanceVisible}
               <td
                 class="admin-users-cell-money"
-                data-label={at("users_col_partner_balance", {}, "Partner balance")}
+                data-label={at("users_col_partner_balance", {}, "Partner")}
               >
                 <span class="admin-user-balance-value">{rowBalance(user, "partner")}</span>
               </td>
@@ -667,10 +694,7 @@
                 <span>{user.payments_count ?? 0}</span>
               </span>
             </td>
-            <td
-              class="admin-users-cell-counter"
-              data-label={at("users_col_invited", {}, "Invited")}
-            >
+            <td class="admin-users-cell-counter" data-label={at("users_col_invited", {}, "Refs")}>
               <span class="admin-user-counter">
                 <UsersRound size={13} />
                 <span>{user.invited_users_count ?? 0}</span>
@@ -721,7 +745,7 @@
           {rowPaymentsTotal}
           {rowBalance}
           {userBalanceEnabled}
-          {partnerBalanceEnabled}
+          partnerBalanceEnabled={partnerBalanceVisible}
           extensionColumns={usersExtensionColumns}
           {fmtDateShort}
         />
@@ -758,6 +782,24 @@
 />
 
 <style>
+  .admin-users-graph-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .admin-users-graph-actions :global(.admin-users-blacklist-active) {
+    --control-border: var(--accent);
+    color: var(--accent);
+  }
+
+  .admin-users-display-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
   .admin-users-tariff-hint {
     margin: 0;
     color: var(--admin-muted);
