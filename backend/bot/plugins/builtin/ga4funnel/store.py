@@ -15,6 +15,12 @@ from sqlalchemy.orm import sessionmaker
 from db.ga4_models import Ga4FunnelBinding, Ga4FunnelEvent, Ga4FunnelMilestone
 from db.models import AccountAlias, Payment, Subscription, User
 
+from .config import (
+    is_within_backdating_window,
+    normalize_session_id,
+    session_matches_event,
+)
+
 BINDING_RETRY_DELAY = timedelta(minutes=15)
 BINDING_MISSING_MAX_AGE = timedelta(hours=24)
 LEASE_DURATION = timedelta(seconds=70)
@@ -35,6 +41,7 @@ class ClaimedEvent:
     id: str
     user_id: int | None
     client_id: str | None
+    session_id: str | None
     name: str
     dedupe_key: str
     params: dict[str, Any]
@@ -43,6 +50,12 @@ class ClaimedEvent:
     attempts: int
     max_attempts: int
     lease_token: str
+
+
+@dataclass(frozen=True)
+class ClientContext:
+    client_id: str
+    session_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +79,7 @@ async def record_event(
     dedupe_key: str,
     user_id: int | None = None,
     client_id: str | None = None,
+    session_id: str | None = None,
     params: dict[str, Any] | None = None,
     occurred_at: datetime | None = None,
     received_at: datetime | None = None,
@@ -80,14 +94,34 @@ async def record_event(
     if existing is not None:
         return False
     now = utc(received_at) or datetime.now(UTC)
+    occurred_utc = utc(occurred_at)
+    resolved_client_id = client_id
+    resolved_session_id = normalize_session_id(session_id)
+    if user_id is not None and resolved_client_id is None:
+        binding = await session.scalar(
+            select(Ga4FunnelBinding)
+            .where(Ga4FunnelBinding.user_id == user_id)
+            .order_by(Ga4FunnelBinding.last_seen_at.desc())
+            .limit(1)
+        )
+        if binding is not None:
+            resolved_client_id = str(binding.client_id)
+            if resolved_session_id is None and binding.session_id:
+                resolved_session_id = session_matches_event(
+                    binding.session_id,
+                    session_seen_at=utc(binding.session_seen_at),
+                    occurred_at=occurred_utc or now,
+                    now=now,
+                )
     row = Ga4FunnelEvent(
         id=uuid.uuid4().hex,
         user_id=user_id,
-        client_id=client_id,
+        client_id=resolved_client_id,
+        session_id=resolved_session_id,
         name=name,
         dedupe_key=dedupe_key[:256],
         params_json=dict(params or {}),
-        occurred_at=utc(occurred_at),
+        occurred_at=occurred_utc,
         received_at=now,
         state=state,
         attempts=0,
@@ -193,14 +227,17 @@ async def record_first_connected(
     *,
     user_id: int,
     occurred_at: datetime,
-) -> None:
+    now: datetime | None = None,
+) -> bool:
     await record_milestone(
         session,
         user_id=user_id,
         name="vpn_first_connected",
         occurred_at=occurred_at,
     )
-    await record_event(
+    if not is_within_backdating_window(occurred_at, now=now):
+        return False
+    return await record_event(
         session,
         name="vpn_first_connected",
         dedupe_key=f"first_connected:user:{user_id}",
@@ -216,10 +253,12 @@ async def resolve_pending_first_connected(
     pending_id: str,
     user_id: int,
     occurred_at: datetime | None,
+    now: datetime | None = None,
 ) -> bool:
     pending = await session.get(Ga4FunnelEvent, pending_id)
     if pending is None:
         return False
+    current = utc(now) or datetime.now(UTC)
     final_key = f"first_connected:user:{user_id}"
     existing = await session.scalar(
         select(Ga4FunnelEvent.id).where(
@@ -227,6 +266,7 @@ async def resolve_pending_first_connected(
             Ga4FunnelEvent.id != pending_id,
         )
     )
+    confirmed_at = utc(pending.occurred_at) or utc(occurred_at) or current
     if existing is not None:
         await session.delete(pending)
     else:
@@ -234,7 +274,11 @@ async def resolve_pending_first_connected(
         pending.dedupe_key = final_key
         if pending.occurred_at is None and occurred_at is not None:
             pending.occurred_at = utc(occurred_at)
-    confirmed_at = utc(pending.occurred_at) or utc(occurred_at) or datetime.now(UTC)
+        if not is_within_backdating_window(confirmed_at, now=current):
+            pending.state = "skipped"
+            pending.error_code = "event_too_old"
+            pending.lease_token = None
+            pending.lease_until = None
     await record_milestone(
         session,
         user_id=user_id,
@@ -249,9 +293,11 @@ async def bind_client(
     *,
     user_id: int,
     client_id: str,
+    session_id: str | None = None,
     now: datetime | None = None,
 ) -> None:
     current = utc(now) or datetime.now(UTC)
+    normalized_session = normalize_session_id(session_id)
     binding = await session.scalar(
         select(Ga4FunnelBinding).where(
             Ga4FunnelBinding.user_id == user_id,
@@ -264,26 +310,63 @@ async def bind_client(
                 id=uuid.uuid4().hex,
                 user_id=user_id,
                 client_id=client_id,
+                session_id=normalized_session,
+                session_seen_at=current if normalized_session is not None else None,
                 created_at=current,
                 last_seen_at=current,
             )
         )
     else:
         binding.last_seen_at = current
-    await session.execute(
-        update(Ga4FunnelEvent)
-        .where(
-            Ga4FunnelEvent.user_id == user_id,
-            Ga4FunnelEvent.client_id.is_(None),
-            Ga4FunnelEvent.state == "queued",
-        )
-        .values(
-            client_id=client_id,
-            next_attempt_at=current,
-            lease_token=None,
-            lease_until=None,
-        )
+        if normalized_session is not None:
+            binding.session_id = normalized_session
+            binding.session_seen_at = current
+
+    candidates = list(
+        (
+            await session.scalars(
+                select(Ga4FunnelEvent).where(
+                    Ga4FunnelEvent.user_id == user_id,
+                    or_(
+                        (Ga4FunnelEvent.state == "queued") & (Ga4FunnelEvent.client_id.is_(None)),
+                        (Ga4FunnelEvent.state == "queued")
+                        & (Ga4FunnelEvent.client_id == client_id)
+                        & (Ga4FunnelEvent.session_id.is_(None)),
+                        (Ga4FunnelEvent.state == "skipped")
+                        & (Ga4FunnelEvent.error_code == "binding_missing")
+                        & (Ga4FunnelEvent.client_id.is_(None))
+                        & (Ga4FunnelEvent.sent_at.is_(None)),
+                    ),
+                )
+            )
+        ).all()
     )
+    for event in candidates:
+        reference_time = utc(event.occurred_at) or utc(event.received_at) or current
+        if event.state == "skipped":
+            if not is_within_backdating_window(reference_time, now=current):
+                continue
+            event.state = "queued"
+            event.error_code = None
+            event.attempts = 0
+            event.client_id = client_id
+            event.next_attempt_at = current
+            event.lease_token = None
+            event.lease_until = None
+        elif event.client_id is None:
+            event.client_id = client_id
+            event.next_attempt_at = current
+            event.lease_token = None
+            event.lease_until = None
+        if event.session_id is None and normalized_session is not None:
+            matched_session = session_matches_event(
+                normalized_session,
+                session_seen_at=current,
+                occurred_at=reference_time,
+                now=current,
+            )
+            if matched_session is not None:
+                event.session_id = matched_session
 
 
 async def move_account(
@@ -294,13 +377,14 @@ async def move_account(
 ) -> None:
     """Move plugin rows to a merged account without violating uniques."""
 
-    target_clients = set(
-        (
+    target_bindings = {
+        str(row.client_id): row
+        for row in (
             await session.scalars(
-                select(Ga4FunnelBinding.client_id).where(Ga4FunnelBinding.user_id == target_user_id)
+                select(Ga4FunnelBinding).where(Ga4FunnelBinding.user_id == target_user_id)
             )
         ).all()
-    )
+    }
     source_bindings = list(
         (
             await session.scalars(
@@ -309,11 +393,27 @@ async def move_account(
         ).all()
     )
     for binding in source_bindings:
-        if binding.client_id in target_clients:
+        existing_target = target_bindings.get(str(binding.client_id))
+        if existing_target is not None:
+            source_seen = utc(binding.last_seen_at)
+            target_seen = utc(existing_target.last_seen_at)
+            if source_seen is not None and (target_seen is None or source_seen > target_seen):
+                existing_target.last_seen_at = source_seen
+            source_session_seen = utc(binding.session_seen_at)
+            target_session_seen = utc(existing_target.session_seen_at)
+            if binding.session_id and (
+                existing_target.session_id is None
+                or (
+                    source_session_seen is not None
+                    and (target_session_seen is None or source_session_seen > target_session_seen)
+                )
+            ):
+                existing_target.session_id = binding.session_id
+                existing_target.session_seen_at = source_session_seen
             await session.delete(binding)
         else:
             binding.user_id = target_user_id
-            target_clients.add(binding.client_id)
+            target_bindings[str(binding.client_id)] = binding
 
     target_event_keys = set(
         (
@@ -368,6 +468,7 @@ def _claimed(row: Ga4FunnelEvent, lease_token: str) -> ClaimedEvent:
         id=str(row.id),
         user_id=int(row.user_id) if row.user_id is not None else None,
         client_id=str(row.client_id) if row.client_id else None,
+        session_id=str(row.session_id) if row.session_id else None,
         name=str(row.name),
         dedupe_key=str(row.dedupe_key),
         params=dict(row.params_json or {}),
@@ -492,6 +593,34 @@ async def latest_client_id(
             .limit(1)
         )
     return str(client_id) if client_id else None
+
+
+async def latest_client_context(
+    session_factory: sessionmaker,
+    user_id: int,
+    *,
+    occurred_at: datetime | None = None,
+    now: datetime | None = None,
+) -> ClientContext | None:
+    async with session_factory() as session:
+        binding = await session.scalar(
+            select(Ga4FunnelBinding)
+            .where(Ga4FunnelBinding.user_id == user_id)
+            .order_by(Ga4FunnelBinding.last_seen_at.desc())
+            .limit(1)
+        )
+    if binding is None:
+        return None
+    matched_session = session_matches_event(
+        binding.session_id,
+        session_seen_at=utc(binding.session_seen_at),
+        occurred_at=occurred_at,
+        now=now,
+    )
+    return ClientContext(
+        client_id=str(binding.client_id),
+        session_id=matched_session,
+    )
 
 
 async def mark_sent(
@@ -740,6 +869,7 @@ __all__ = [
     "MAX_PENDING_EVENTS",
     "MAX_RECONCILE_USERS",
     "ClaimedEvent",
+    "ClientContext",
     "FirstConnectedCandidate",
     "PendingFirstConnected",
     "bind_client",
@@ -749,6 +879,7 @@ __all__ = [
     "expire_unbound",
     "find_user_id",
     "first_connected_candidates",
+    "latest_client_context",
     "latest_client_id",
     "lease_is_owned",
     "mark_failed",

@@ -28,6 +28,8 @@ class Ga4FunnelBinding(Base):
     id = Column(String(32), primary_key=True)
     user_id = Column(BigInteger, nullable=False, index=True)
     client_id = Column(String(64), nullable=False)
+    session_id = Column(String(32), nullable=True)
+    session_seen_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False)
     last_seen_at = Column(DateTime(timezone=True), nullable=False)
 
@@ -46,6 +48,7 @@ class Ga4FunnelEvent(Base):
     id = Column(String(32), primary_key=True)
     user_id = Column(BigInteger, nullable=True)
     client_id = Column(String(64), nullable=True)
+    session_id = Column(String(32), nullable=True)
     name = Column(String(64), nullable=False)
     dedupe_key = Column(String(256), nullable=False)
     params_json = Column(JSON, nullable=False)

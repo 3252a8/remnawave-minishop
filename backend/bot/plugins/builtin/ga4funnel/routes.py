@@ -25,6 +25,7 @@ from .config import (
     CLIENT_ID_PATTERN,
     CONNECT_HOSTS,
     SCRIPT_ORIGINS,
+    SESSION_ID_PATTERN,
     ga4_configured,
     normalize_measurement_id,
 )
@@ -59,6 +60,12 @@ class Ga4ConfigOut(HttpResponseModel):
 
 class Ga4BindBody(HttpBodyModel):
     client_id: str = Field(min_length=3, max_length=41, pattern=CLIENT_ID_PATTERN.pattern)
+    session_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=20,
+        pattern=SESSION_ID_PATTERN.pattern,
+    )
 
 
 @lru_cache(maxsize=1)
@@ -129,6 +136,7 @@ async def ga4funnel_bind_route(request: web.Request) -> web.Response:
             session,
             user_id=user_id,
             client_id=body.client_id,
+            session_id=body.session_id,
         )
         await session.commit()
     return web.json_response({"ok": True})

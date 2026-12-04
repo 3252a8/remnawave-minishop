@@ -73,6 +73,7 @@ async def _resolve_pending(ctx: PluginContext) -> int:
                 pending_id=item.id,
                 user_id=user_id,
                 occurred_at=item.occurred_at,
+                now=datetime.now(UTC),
             )
             await session.commit()
             resolved += 1
@@ -100,6 +101,7 @@ async def _confirm_panel_first_connections(ctx: PluginContext) -> int:
                 session,
                 user_id=candidate.user_id,
                 occurred_at=occurred_at,
+                now=datetime.now(UTC),
             )
             await session.commit()
             confirmed += 1

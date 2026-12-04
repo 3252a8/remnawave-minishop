@@ -19,7 +19,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from sqlalchemy import create_engine as create_sync_engine
-from sqlalchemy import event, inspect, select, update
+from sqlalchemy import event, inspect, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from bot.app.web.context import SESSION_FACTORY, SETTINGS
@@ -224,17 +224,24 @@ class RouteTests(IsolatedAsyncioTestCase):
                     ga4_routes.BIND_PATH,
                     json={"client_id": "not-a-ga-client"},
                 )
+                invalid_session = await client.post(
+                    ga4_routes.BIND_PATH,
+                    json={"client_id": "123456789.987654321", "session_id": "bad-session"},
+                )
                 valid = await client.post(
                     ga4_routes.BIND_PATH,
-                    json={"client_id": "123456789.987654321"},
+                    json={"client_id": "123456789.987654321", "session_id": "1764800000"},
                 )
                 valid_body = await valid.text()
 
         self.assertEqual(invalid.status, 400)
+        self.assertEqual(invalid_session.status, 400)
         self.assertEqual(valid.status, 200)
         self.assertEqual(json.loads(valid_body), {"ok": True})
 
-    async def test_bind_releases_queued_events_without_client_id(self) -> None:
+    async def test_bind_releases_queued_events_and_recovers_recent_binding_missing(self) -> None:
+        now = datetime.now(UTC)
+        active_session_id = str(int((now - timedelta(minutes=2)).timestamp()))
         async with self.factory() as session:
             await ga4_store.record_event(
                 session,
@@ -242,6 +249,33 @@ class RouteTests(IsolatedAsyncioTestCase):
                 dedupe_key="sign_up:user:7",
                 user_id=7,
                 params={},
+                occurred_at=now - timedelta(seconds=30),
+                received_at=now - timedelta(seconds=30),
+            )
+            await ga4_store.record_event(
+                session,
+                name="purchase",
+                dedupe_key="purchase:payment:99",
+                user_id=7,
+                params={"transaction_id": "99", "value": 899.0, "currency": "RUB"},
+                occurred_at=now - timedelta(hours=30),
+                received_at=now - timedelta(hours=30),
+                state="skipped",
+            )
+            await ga4_store.record_event(
+                session,
+                name="trial_started",
+                dedupe_key="trial_started:user:7",
+                user_id=7,
+                params={"days": 3},
+                occurred_at=now - timedelta(hours=80),
+                received_at=now - timedelta(hours=80),
+                state="skipped",
+            )
+            await session.execute(
+                update(Ga4FunnelEvent)
+                .where(Ga4FunnelEvent.state == "skipped")
+                .values(error_code="binding_missing")
             )
             await session.commit()
 
@@ -250,7 +284,7 @@ class RouteTests(IsolatedAsyncioTestCase):
             async with TestClient(TestServer(app)) as client:
                 response = await client.post(
                     ga4_routes.BIND_PATH,
-                    json={"client_id": "111.222"},
+                    json={"client_id": "111.222", "session_id": active_session_id},
                 )
         self.assertEqual(response.status, 200)
 
@@ -258,12 +292,34 @@ class RouteTests(IsolatedAsyncioTestCase):
             binding = await session.scalar(
                 select(Ga4FunnelBinding).where(Ga4FunnelBinding.user_id == 7)
             )
-            queued = await session.scalar(
+            signup = await session.scalar(
                 select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "sign_up:user:7")
             )
-        assert binding is not None and queued is not None
+            recovered = await session.scalar(
+                select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "purchase:payment:99")
+            )
+            too_old = await session.scalar(
+                select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "trial_started:user:7")
+            )
+        assert (
+            binding is not None
+            and signup is not None
+            and recovered is not None
+            and too_old is not None
+        )
         self.assertEqual(binding.client_id, "111.222")
-        self.assertEqual(queued.client_id, "111.222")
+        self.assertEqual(binding.session_id, active_session_id)
+        self.assertEqual(signup.client_id, "111.222")
+        self.assertEqual(signup.session_id, active_session_id)
+        # Delayed purchase within 72h is recovered with client_id without a later session.
+        self.assertEqual(recovered.state, "queued")
+        self.assertIsNone(recovered.error_code)
+        self.assertEqual(recovered.client_id, "111.222")
+        self.assertIsNone(recovered.session_id)
+        # Events older than 72h stay skipped.
+        self.assertEqual(too_old.state, "skipped")
+        self.assertEqual(too_old.error_code, "binding_missing")
+        self.assertIsNone(too_old.client_id)
 
 
 class DatabaseTestCase(IsolatedAsyncioTestCase):
@@ -576,14 +632,17 @@ class CaptureTests(DatabaseTestCase):
     async def test_first_connected_resolves_local_user_and_pending_event(self) -> None:
         await self.add_user(1, panel_user_uuid="panel-1")
         await self.add_user(2, telegram_id=777)
+        await self.add_user(3, panel_user_uuid="panel-historical")
         self.plugin.setup(self.ctx)
+        recent = datetime.now(UTC) - timedelta(hours=2)
+        historical = datetime.now(UTC) - timedelta(days=10)
 
         await events.emit(
             events.PANEL_WEBHOOK_RECEIVED,
             {
                 "event": "user.first_connected",
                 "panel_user_uuid": "panel-1",
-                "occurred_at": "2026-11-01T10:00:00Z",
+                "occurred_at": recent.isoformat(),
             },
         )
         await events.emit(
@@ -592,7 +651,7 @@ class CaptureTests(DatabaseTestCase):
                 "event": "user.first_connected",
                 "panel_user_uuid": "unknown-panel",
                 "telegram_id": 777,
-                "occurred_at": "2026-11-01T11:00:00Z",
+                "occurred_at": (recent + timedelta(minutes=10)).isoformat(),
             },
         )
         await events.emit(
@@ -600,7 +659,15 @@ class CaptureTests(DatabaseTestCase):
             {
                 "event": "user.first_connected",
                 "panel_user_uuid": "pending-panel",
-                "occurred_at": "2026-11-01T12:00:00Z",
+                "occurred_at": (recent + timedelta(minutes=20)).isoformat(),
+            },
+        )
+        await events.emit(
+            events.PANEL_WEBHOOK_RECEIVED,
+            {
+                "event": "user.first_connected",
+                "panel_user_uuid": "panel-historical",
+                "occurred_at": historical.isoformat(),
             },
         )
 
@@ -609,6 +676,76 @@ class CaptureTests(DatabaseTestCase):
         self.assertIn("first_connected:user:1", keys)
         self.assertIn("first_connected:user:2", keys)
         self.assertIn("first_connected:panel:panel_uuid:pending-panel", keys)
+        self.assertNotIn("first_connected:user:3", keys)
+        async with self.factory() as session:
+            historical_milestone = await session.scalar(
+                select(Ga4FunnelMilestone).where(
+                    Ga4FunnelMilestone.user_id == 3,
+                    Ga4FunnelMilestone.name == "vpn_first_connected",
+                )
+            )
+        self.assertIsNotNone(historical_milestone)
+
+    async def test_capture_snapshots_originating_session_and_isolates_account_switch(self) -> None:
+        now = datetime.now(UTC)
+        session_a = str(int((now - timedelta(minutes=10)).timestamp()))
+        session_b = str(int((now - timedelta(minutes=1)).timestamp()))
+        async with self.factory() as session:
+            await ga4_store.bind_client(
+                session,
+                user_id=10,
+                client_id="shared.client",
+                session_id=session_a,
+                now=now - timedelta(minutes=5),
+            )
+            await ga4_store.record_event(
+                session,
+                name="trial_started",
+                dedupe_key="trial_started:user:10",
+                user_id=10,
+                params={"days": 3},
+                occurred_at=now - timedelta(minutes=4),
+                received_at=now - timedelta(minutes=4),
+            )
+            # Account switch on the same browser client_id starts a new session for user 20.
+            await ga4_store.bind_client(
+                session,
+                user_id=20,
+                client_id="shared.client",
+                session_id=session_b,
+                now=now,
+            )
+            # User 10 later starts a new session too; earlier event must keep session_a.
+            await ga4_store.bind_client(
+                session,
+                user_id=10,
+                client_id="shared.client",
+                session_id=session_b,
+                now=now,
+            )
+            await ga4_store.record_event(
+                session,
+                name="sign_up",
+                dedupe_key="sign_up:user:20",
+                user_id=20,
+                params={},
+                occurred_at=now,
+                received_at=now,
+            )
+            await session.commit()
+
+        async with self.factory() as session:
+            event_a = await session.scalar(
+                select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "trial_started:user:10")
+            )
+            event_b = await session.scalar(
+                select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "sign_up:user:20")
+            )
+        assert event_a is not None and event_b is not None
+        self.assertEqual(event_a.client_id, "shared.client")
+        self.assertEqual(event_a.session_id, session_a)
+        self.assertEqual(event_b.client_id, "shared.client")
+        self.assertEqual(event_b.session_id, session_b)
 
 
 class IdentityReconciliationTests(DatabaseTestCase):
@@ -685,12 +822,16 @@ class WorkerTests(DatabaseTestCase):
         self.refresh.stop()
         await super().asyncTearDown()
 
-    async def test_success_marks_sent_and_uses_binding(self) -> None:
+    async def test_success_marks_sent_and_uses_matching_session_binding(self) -> None:
+        now = datetime.now(UTC)
+        session_id = str(int((now - timedelta(minutes=5)).timestamp()))
         await self.add_event(
             event_id="e" * 32,
             name="trial_started",
             dedupe_key="trial_started:user:1",
             user_id=1,
+            occurred_at=now - timedelta(minutes=1),
+            received_at=now - timedelta(minutes=1),
         )
         async with self.factory() as session:
             session.add(
@@ -698,26 +839,50 @@ class WorkerTests(DatabaseTestCase):
                     id="b" * 32,
                     user_id=1,
                     client_id="111.222",
-                    created_at=datetime.now(UTC),
-                    last_seen_at=datetime.now(UTC),
+                    session_id=session_id,
+                    session_seen_at=now - timedelta(minutes=2),
+                    created_at=now - timedelta(minutes=5),
+                    last_seen_at=now - timedelta(minutes=2),
                 )
             )
             await session.commit()
-        seen: list[tuple[str, str]] = []
+        seen: list[tuple[str, str, str | None]] = []
 
         async def sender(_session: Any, **kwargs: Any) -> ga4_client.DeliveryOutcome:
-            seen.append((str(kwargs["name"]), str(kwargs["client_id"])))
+            seen.append((str(kwargs["name"]), str(kwargs["client_id"]), kwargs.get("session_id")))
             return ga4_client.DeliveryOutcome(sent=True, retryable=False, status=204)
 
         worker = Ga4FunnelWorker(self.ctx, sender=sender, http_session=object())
-        self.assertEqual(await worker.tick(), 1)
+        self.assertEqual(await worker.tick(now=now), 1)
 
-        self.assertEqual(seen, [("trial_started", "111.222")])
+        self.assertEqual(seen, [("trial_started", "111.222", session_id)])
         async with self.factory() as session:
             row = await session.get(Ga4FunnelEvent, "e" * 32)
         assert row is not None
         self.assertEqual(row.state, "sent")
         self.assertIsNotNone(row.sent_at)
+
+    async def test_worker_skips_events_older_than_72_hours_without_sending(self) -> None:
+        now = datetime.now(UTC)
+        await self.add_event(
+            event_id="o" * 32,
+            name="vpn_first_connected",
+            dedupe_key="first_connected:user:1",
+            user_id=1,
+            client_id="111.222",
+            occurred_at=now - timedelta(hours=73),
+            received_at=now,
+        )
+        sender = AsyncMock()
+        worker = Ga4FunnelWorker(self.ctx, sender=sender, http_session=object())
+        await worker.tick(now=now)
+
+        sender.assert_not_awaited()
+        async with self.factory() as session:
+            row = await session.get(Ga4FunnelEvent, "o" * 32)
+        assert row is not None
+        self.assertEqual(row.state, "skipped")
+        self.assertEqual(row.error_code, "event_too_old")
 
     async def test_4xx_fails_without_retry_and_5xx_retries(self) -> None:
         await self.add_event(
@@ -868,7 +1033,11 @@ class WorkerTests(DatabaseTestCase):
             return_value=ga4_client.DeliveryOutcome(sent=True, retryable=False, status=204)
         )
 
-        async def reclaim_during_lookup(_factory: Any, user_id: int) -> str | None:
+        async def reclaim_during_lookup(
+            _factory: Any,
+            _user_id: int,
+            **_kwargs: Any,
+        ) -> ga4_store.ClientContext | None:
             async with _factory() as session:
                 await session.execute(
                     update(Ga4FunnelEvent)
@@ -881,10 +1050,10 @@ class WorkerTests(DatabaseTestCase):
                     )
                 )
                 await session.commit()
-            return "1.2"
+            return ga4_store.ClientContext(client_id="1.2", session_id=None)
 
         stale_worker = Ga4FunnelWorker(self.ctx, sender=sender, http_session=object())
-        with patch.object(ga4_store, "latest_client_id", reclaim_during_lookup):
+        with patch.object(ga4_store, "latest_client_context", reclaim_during_lookup):
             await stale_worker._deliver(first[0], now=now)
         self.assertEqual(sender.await_count, 0)
 
@@ -928,15 +1097,19 @@ class WorkerTests(DatabaseTestCase):
 
         AdvancingDateTime.current = now
 
-        async def advance_during_lookup(_factory: Any, _user_id: int) -> str | None:
+        async def advance_during_lookup(
+            _factory: Any,
+            _user_id: int,
+            **_kwargs: Any,
+        ) -> ga4_store.ClientContext | None:
             AdvancingDateTime.current = now + timedelta(minutes=2)
-            return "1.2"
+            return ga4_store.ClientContext(client_id="1.2", session_id=None)
 
         sender = AsyncMock()
         worker = Ga4FunnelWorker(self.ctx, sender=sender, http_session=object())
         with (
             patch.object(ga4_worker, "datetime", AdvancingDateTime),
-            patch.object(ga4_store, "latest_client_id", advance_during_lookup),
+            patch.object(ga4_store, "latest_client_context", advance_during_lookup),
         ):
             await worker._deliver(claimed[0])
         sender.assert_not_awaited()
@@ -1078,13 +1251,34 @@ class MeasurementProtocolTests(TestCase):
         )
         self.assertEqual(sanitize_event_params("vpn_first_connected", {"email": "x"}), {})
 
-    def test_timestamp_micros_only_within_72_hours(self) -> None:
+    def test_timestamp_micros_and_session_id_placement_and_bounds(self) -> None:
         now = datetime(2026, 11, 5, 12, tzinfo=UTC)
+        originating_session = str(int((now - timedelta(hours=2)).timestamp()))
+        later_session = str(int((now - timedelta(minutes=5)).timestamp()))
+        expired_session = str(int((now - timedelta(hours=30)).timestamp()))
+
         fresh = build_event_body(
             client_id="1.2",
             name="trial_started",
             params={"days": 7},
-            occurred_at=now - timedelta(hours=71),
+            occurred_at=now - timedelta(hours=1),
+            session_id=originating_session,
+            now=now,
+        )
+        delayed_with_later_session = build_event_body(
+            client_id="1.2",
+            name="purchase",
+            params={"transaction_id": "10", "value": 299.0, "currency": "RUB"},
+            occurred_at=now - timedelta(hours=2),
+            session_id=later_session,
+            now=now,
+        )
+        with_expired_session = build_event_body(
+            client_id="1.2",
+            name="trial_started",
+            params={"days": 7},
+            occurred_at=now - timedelta(hours=1),
+            session_id=expired_session,
             now=now,
         )
         stale = build_event_body(
@@ -1092,14 +1286,30 @@ class MeasurementProtocolTests(TestCase):
             name="trial_started",
             params={"days": 7},
             occurred_at=now - timedelta(hours=73),
+            session_id=originating_session,
             now=now,
         )
         fresh_params = fresh["events"][0]["params"]
+        delayed_params = delayed_with_later_session["events"][0]["params"]
+        expired_params = with_expired_session["events"][0]["params"]
         stale_params = stale["events"][0]["params"]
-        assert isinstance(fresh_params, dict) and isinstance(stale_params, dict)
-        self.assertIn("timestamp_micros", fresh_params)
+        assert (
+            isinstance(fresh_params, dict)
+            and isinstance(delayed_params, dict)
+            and isinstance(expired_params, dict)
+            and isinstance(stale_params, dict)
+        )
+        # timestamp_micros is a top-level Measurement Protocol field, never inside params.
+        self.assertIn("timestamp_micros", fresh)
+        self.assertNotIn("timestamp_micros", fresh_params)
+        self.assertNotIn("timestamp_micros", stale)
         self.assertNotIn("timestamp_micros", stale_params)
         self.assertEqual(fresh_params["engagement_time_msec"], "1")
+        self.assertEqual(fresh_params["session_id"], originating_session)
+        # Later/expired/stale sessions are never misattributed.
+        self.assertNotIn("session_id", delayed_params)
+        self.assertNotIn("session_id", expired_params)
+        self.assertNotIn("session_id", stale_params)
 
     def test_send_event_classifies_statuses_without_leaking_secret(self) -> None:
         class FakeResponse:
@@ -1266,20 +1476,32 @@ class MergeAndReconcileTests(DatabaseTestCase):
             [(row.user_id, row.name) for row in milestones], [(2, "vpn_first_connected")]
         )
 
-    async def test_reconcile_resolves_pending_and_confirms_panel_connection(self) -> None:
+    async def test_reconcile_resolves_pending_and_separates_historical_connections(self) -> None:
         await self.add_user(1, panel_user_uuid="panel-1")
         await self.add_user(2, panel_user_uuid="panel-2")
         await self.add_user(3, telegram_id=333)
+        await self.add_user(4, panel_user_uuid="panel-old")
         now = datetime.now(UTC)
+        recent_connection = (now - timedelta(hours=3)).isoformat()
+        historical_connection = (now - timedelta(days=14)).isoformat()
         async with self.factory() as session:
-            session.add(
-                Subscription(
-                    user_id=2,
-                    panel_user_uuid="panel-2",
-                    is_active=True,
-                    start_date=now,
-                    end_date=now + timedelta(days=30),
-                )
+            session.add_all(
+                [
+                    Subscription(
+                        user_id=2,
+                        panel_user_uuid="panel-2",
+                        is_active=True,
+                        start_date=now,
+                        end_date=now + timedelta(days=30),
+                    ),
+                    Subscription(
+                        user_id=4,
+                        panel_user_uuid="panel-old",
+                        is_active=True,
+                        start_date=now - timedelta(days=20),
+                        end_date=now + timedelta(days=10),
+                    ),
+                ]
             )
             session.add(
                 Ga4FunnelEvent(
@@ -1298,9 +1520,12 @@ class MergeAndReconcileTests(DatabaseTestCase):
             )
             await session.commit()
 
-        panel_service = SimpleNamespace(
-            get_user_by_uuid=AsyncMock(return_value={"firstConnectedAt": "2026-11-02T10:00:00Z"})
-        )
+        async def lookup_panel_user(panel_uuid: str) -> dict[str, str]:
+            if panel_uuid == "panel-2":
+                return {"firstConnectedAt": recent_connection}
+            return {"firstConnectedAt": historical_connection}
+
+        panel_service = SimpleNamespace(get_user_by_uuid=AsyncMock(side_effect=lookup_panel_user))
         ctx = PluginContext(
             settings=self.settings,
             session_factory=self.factory,
@@ -1309,16 +1534,28 @@ class MergeAndReconcileTests(DatabaseTestCase):
         result = await reconcile(ctx)
 
         self.assertEqual(result["resolved"], 1)
-        self.assertEqual(result["confirmed"], 1)
+        self.assertEqual(result["confirmed"], 2)
         async with self.factory() as session:
             resolved = await session.scalar(
                 select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "first_connected:user:3")
             )
-            confirmed = await session.scalar(
+            recent_event = await session.scalar(
+                select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "first_connected:user:2")
+            )
+            historical_event = await session.scalar(
+                select(Ga4FunnelEvent).where(Ga4FunnelEvent.dedupe_key == "first_connected:user:4")
+            )
+            confirmed_recent = await session.scalar(
                 select(Ga4FunnelMilestone).where(Ga4FunnelMilestone.user_id == 2)
             )
+            confirmed_historical = await session.scalar(
+                select(Ga4FunnelMilestone).where(Ga4FunnelMilestone.user_id == 4)
+            )
         self.assertIsNotNone(resolved)
-        self.assertIsNotNone(confirmed)
+        self.assertIsNotNone(recent_event)
+        self.assertIsNone(historical_event)
+        self.assertIsNotNone(confirmed_recent)
+        self.assertIsNotNone(confirmed_historical)
 
     async def test_reconcile_is_clean_without_panel_service(self) -> None:
         ctx = PluginContext(settings=self.settings, session_factory=self.factory)
@@ -1343,15 +1580,35 @@ class MigrationAndLoaderTests(TestCase):
 
     def test_migration_prefix_and_idempotency(self) -> None:
         self.assertEqual(
-            [migration.id for migration in CHAIN_GA4FUNNEL], ["ga4funnel.0001_initial"]
+            [migration.id for migration in CHAIN_GA4FUNNEL],
+            ["ga4funnel.0001_initial", "ga4funnel.0002_session_attribution"],
         )
         engine = create_sync_engine("sqlite://")
         try:
-            migration = CHAIN_GA4FUNNEL[0]
             with engine.begin() as connection:
-                migration.upgrade(connection)
-                migration.upgrade(connection)
-            tables = set(inspect(engine).get_table_names())
+                # Simulate upgrading from an existing v1 schema without session columns.
+                connection.execute(
+                    text(
+                        "CREATE TABLE ext_ga4funnel_bindings ("
+                        "id VARCHAR(32) PRIMARY KEY, user_id BIGINT NOT NULL, "
+                        "client_id VARCHAR(64) NOT NULL, created_at DATETIME NOT NULL, "
+                        "last_seen_at DATETIME NOT NULL)"
+                    )
+                )
+                connection.execute(
+                    text(
+                        "CREATE TABLE ext_ga4funnel_events ("
+                        "id VARCHAR(32) PRIMARY KEY, user_id BIGINT, client_id VARCHAR(64), "
+                        "name VARCHAR(64) NOT NULL, dedupe_key VARCHAR(256) NOT NULL)"
+                    )
+                )
+                for migration in CHAIN_GA4FUNNEL:
+                    migration.upgrade(connection)
+                    migration.upgrade(connection)
+            inspector = inspect(engine)
+            tables = set(inspector.get_table_names())
+            binding_cols = {col["name"] for col in inspector.get_columns("ext_ga4funnel_bindings")}
+            event_cols = {col["name"] for col in inspector.get_columns("ext_ga4funnel_events")}
         finally:
             engine.dispose()
         self.assertTrue(
@@ -1362,6 +1619,8 @@ class MigrationAndLoaderTests(TestCase):
             }
             <= tables
         )
+        self.assertTrue({"session_id", "session_seen_at"} <= binding_cols)
+        self.assertIn("session_id", event_cols)
 
 
 _NODE = shutil.which("node")
@@ -1605,6 +1864,78 @@ class BrowserAdapterTests(TestCase):
         self.assertEqual(outcome["frameMessages"], [])
         self.assertEqual([item for item in outcome["fetches"] if item["url"].endswith("/bind")], [])
 
+    def test_binds_session_id_from_gs2_cookie_and_frame_context_with_retry(self) -> None:
+        outcome = _run_adapter_scenario(
+            {
+                "config": {
+                    "ok": True,
+                    "enabled": True,
+                    "measurement_id": "G-ABCD1234",
+                    "debug_mode": False,
+                },
+                "cookie": (
+                    "_ga=GA1.1.111.222; _ga_ABCD1234=GS2.1.s1764800111$o1$g1$t1764800120$j0$l0$h0"
+                ),
+                "authenticated": True,
+                "failBindCount": 1,
+                "settleMs": 350,
+                "signals": [
+                    {
+                        "action": "screen_viewed",
+                        "screen": "home",
+                        "surface": "app",
+                        "frameContext": {"client_id": "111.222", "session_id": "1764800999"},
+                    }
+                ],
+            }
+        )
+        binds = [item for item in outcome["fetches"] if item["url"].endswith("/bind")]
+        self.assertGreaterEqual(len(binds), 2)
+        self.assertEqual(
+            binds[-1]["body"],
+            {"client_id": "111.222", "session_id": "1764800999"},
+        )
+
+    def test_binds_from_frame_context_without_ga_cookie_and_supports_gs1(self) -> None:
+        gs1 = _run_adapter_scenario(
+            {
+                "config": {
+                    "ok": True,
+                    "enabled": True,
+                    "measurement_id": "G-ABCD1234",
+                    "debug_mode": False,
+                },
+                "cookie": "_ga=GA1.1.333.444; _ga_ABCD1234=GS1.1.1764800222.1.1.1764800250.0",
+                "authenticated": True,
+                "signals": [],
+            }
+        )
+        gs1_binds = [item for item in gs1["fetches"] if item["url"].endswith("/bind")]
+        self.assertEqual(
+            [item["body"] for item in gs1_binds],
+            [{"client_id": "333.444", "session_id": "1764800222"}],
+        )
+
+        from_frame = _run_adapter_scenario(
+            {
+                "config": {
+                    "ok": True,
+                    "enabled": True,
+                    "measurement_id": "G-ABCD1234",
+                    "debug_mode": False,
+                },
+                "cookie": "",
+                "authenticated": True,
+                "frameContext": {"client_id": "555.666", "session_id": "1764800333"},
+                "signals": [],
+            }
+        )
+        frame_binds = [item for item in from_frame["fetches"] if item["url"].endswith("/bind")]
+        self.assertEqual(
+            [item["body"] for item in frame_binds],
+            [{"client_id": "555.666", "session_id": "1764800333"}],
+        )
+
 
 @pytest.mark.skipif(not _NODE, reason="node is required for the GA4 frame harness")
 class FrameClientTests(TestCase):
@@ -1663,6 +1994,11 @@ class FrameClientTests(TestCase):
         ]
         self.assertEqual(len(ready), 1)
         self.assertEqual(ready[0]["targetOrigin"], "https://app.example.com")
+        # js, set, and config are queued before gtag.js is injected into the DOM.
+        self.assertGreaterEqual(outcome["dataLayerLengthAtInject"], 3)
+        set_call = next(call for call in calls if call[0] == "set")
+        self.assertFalse(set_call[1]["send_page_view"])
+        self.assertEqual(set_call[1]["page_title"], "analytics-frame")
         config_call = next(call for call in calls if call[0] == "config")
         self.assertEqual(config_call[1], "G-ABCD1234")
         self.assertFalse(config_call[2]["send_page_view"])
@@ -1671,6 +2007,7 @@ class FrameClientTests(TestCase):
             "https://app.example.com/__/analytics-frame",
         )
         self.assertEqual(config_call[2]["page_referrer"], "")
+        self.assertEqual(config_call[2]["page_title"], "analytics-frame")
         events = [call for call in calls if call[0] == "event"]
         self.assertEqual([call[1] for call in events], ["page_view"])
         params = events[0][2]
@@ -1678,7 +2015,9 @@ class FrameClientTests(TestCase):
         self.assertEqual(params["page_referrer"], "")
         self.assertEqual(params["page_title"], "install")
         self.assertEqual(params["utm_source"], "tg")
+        self.assertEqual(params["campaign_source"], "tg")
         self.assertNotIn("utm_medium", params)
+        self.assertNotIn("campaign_medium", params)
         self.assertNotIn("email", params)
         rendered = json.dumps(outcome)
         self.assertNotIn("RAW-TOKEN", rendered)
@@ -1686,10 +2025,14 @@ class FrameClientTests(TestCase):
         self.assertNotIn("user@example.com", rendered)
         self.assertNotIn("evil.example", rendered)
 
-    def test_stubbed_gtag_receives_configured_events(self) -> None:
+    def test_stubbed_gtag_receives_configured_events_and_publishes_tag_context(self) -> None:
         outcome = _run_frame_scenario(
             {
                 "gtagStub": True,
+                "tagContext": {
+                    "client_id": "123456.789012",
+                    "session_id": "1764800555",
+                },
                 "messages": [
                     {
                         "data": {
@@ -1718,6 +2061,21 @@ class FrameClientTests(TestCase):
         login = next(call for call in calls if call[0] == "event" and call[1] == "login")
         self.assertEqual(login[2]["page_location"], "https://app.example.com/__/home")
         self.assertEqual(login[2]["page_referrer"], "")
+        self.assertEqual(login[2]["page_title"], "home")
+        contexts = [
+            item["message"]
+            for item in outcome["parentMessages"]
+            if item["message"]["type"] == "ga4_context"
+        ]
+        self.assertTrue(contexts)
+        self.assertEqual(
+            contexts[-1],
+            {
+                "type": "ga4_context",
+                "client_id": "123456.789012",
+                "session_id": "1764800555",
+            },
+        )
 
     def test_invalid_init_and_messages_are_ignored(self) -> None:
         outcome = _run_frame_scenario(

@@ -87,6 +87,10 @@ def test_openapi_artifact_contains_public_and_authenticated_routes() -> None:
     assert frame_script["responses"]["200"]["content"].keys() == {"application/javascript"}
     bind = paths["/api/plugins/ga4funnel/bind"]["post"]
     assert bind["security"] == [{"UserSession": []}, {"UserBearer": []}]
+    bind_schema = spec["components"]["schemas"]["Ga4BindBody"]
+    assert "client_id" in bind_schema["properties"]
+    assert "session_id" in bind_schema["properties"]
+    assert bind_schema["required"] == ["client_id"]
     assert paths["/api/plugins/ga4funnel/signals.mjs"]["get"]["responses"]["200"][
         "content"
     ].keys() == {"application/javascript"}
@@ -102,7 +106,10 @@ def test_plugin_contributes_signal_jobs_and_durable_payment_subscription() -> No
     assert [(item.event, item.job) for item in contributions.events] == [
         ("payment.succeeded", "capture_payment")
     ]
-    assert [migration.id for migration in CHAIN_GA4FUNNEL] == ["ga4funnel.0001_initial"]
+    assert [migration.id for migration in CHAIN_GA4FUNNEL] == [
+        "ga4funnel.0001_initial",
+        "ga4funnel.0002_session_attribution",
+    ]
 
 
 def test_descriptor_never_carries_the_measurement_protocol_secret() -> None:

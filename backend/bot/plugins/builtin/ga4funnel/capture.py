@@ -11,7 +11,14 @@ from bot.plugins.extensions import OperationContext
 from bot.plugins.spec import PluginContext
 
 from . import store
-from .config import PURCHASE, SIGN_UP, TRIAL_STARTED, VPN_FIRST_CONNECTED, ga4_configured
+from .config import (
+    PURCHASE,
+    SIGN_UP,
+    TRIAL_STARTED,
+    VPN_FIRST_CONNECTED,
+    ga4_configured,
+    is_within_backdating_window,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +112,8 @@ async def on_panel_webhook(ctx: PluginContext, payload: dict[str, Any]) -> None:
         return
     panel_user_uuid = str(payload.get("panel_user_uuid") or "").strip() or None
     telegram_id = payload.get("telegram_id")
-    occurred_at = parse_timestamp(payload.get("occurred_at")) or datetime.now(UTC)
+    now = datetime.now(UTC)
+    occurred_at = parse_timestamp(payload.get("occurred_at")) or now
     factory = ctx.session_factory
     if factory is None:
         return
@@ -120,8 +128,9 @@ async def on_panel_webhook(ctx: PluginContext, payload: dict[str, Any]) -> None:
                 session,
                 user_id=user_id,
                 occurred_at=occurred_at,
+                now=now,
             )
-        else:
+        elif is_within_backdating_window(occurred_at, now=now):
             identity: str | None = None
             if panel_user_uuid is not None:
                 identity = f"panel_uuid:{panel_user_uuid}"

@@ -15,6 +15,7 @@ PLUGIN_VERSION = "1.0.0"
 
 MEASUREMENT_ID_PATTERN = re.compile(r"G-[A-Z0-9]{4,20}$")
 CLIENT_ID_PATTERN = re.compile(r"^[0-9]{1,20}\.[0-9]{1,20}$")
+SESSION_ID_PATTERN = re.compile(r"^[0-9]{1,20}$")
 COOKIE_CLIENT_ID_PATTERN = re.compile(r"GA1\.[0-9]+\.[0-9]{1,20}\.[0-9]{1,20}\Z")
 
 MEASUREMENT_HOST = "https://www.google-analytics.com"
@@ -41,13 +42,40 @@ CONNECT_HOSTS = (
     "https://region1.google-analytics.com",
 )
 
-#: Occurrence timestamps older than this are not sent as ``timestamp_micros``.
+#: Occurrence timestamps older than this cannot be backdated via ``timestamp_micros``.
 MAX_EVENT_AGE_SECONDS = 72 * 60 * 60
+#: GA4 Measurement Protocol session attribution requires delivery within 24h of session start.
+SESSION_ATTRIBUTION_MAX_AGE_SECONDS = 24 * 60 * 60
+#: Default GA4 web session inactivity timeout (30 minutes).
+SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60
+#: Small grace window when backend registration occurs just before gtag initializes a session.
+SESSION_START_FUTURE_TOLERANCE_SECONDS = 5 * 60
 
 
 def normalize_measurement_id(value: object) -> str | None:
     text = str(value or "").strip().upper()
     return text if MEASUREMENT_ID_PATTERN.fullmatch(text) else None
+
+
+def normalize_session_id(value: object) -> str | None:
+    text = str(value or "").strip()
+    if not SESSION_ID_PATTERN.fullmatch(text):
+        return None
+    try:
+        numeric = int(text)
+    except ValueError:
+        return None
+    return str(numeric) if numeric > 0 else None
+
+
+def session_start_utc(session_id: object) -> datetime | None:
+    normalized = normalize_session_id(session_id)
+    if normalized is None:
+        return None
+    try:
+        return datetime.fromtimestamp(int(normalized), tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def api_secret(settings: Settings) -> str | None:
@@ -149,12 +177,62 @@ def as_utc(value: datetime | None) -> datetime | None:
     return value.astimezone(UTC)
 
 
+def is_within_backdating_window(
+    occurred_at: datetime | None,
+    *,
+    now: datetime | None = None,
+) -> bool:
+    """Return True unless ``occurred_at`` exceeds GA4's 72-hour backdating window."""
+
+    occurred = as_utc(occurred_at)
+    if occurred is None:
+        return True
+    current = as_utc(now) or datetime.now(UTC)
+    return (current - occurred).total_seconds() <= MAX_EVENT_AGE_SECONDS
+
+
+def session_matches_event(
+    session_id: object,
+    *,
+    session_seen_at: datetime | None = None,
+    occurred_at: datetime | None,
+    now: datetime | None = None,
+) -> str | None:
+    """Return ``session_id`` only if it plausibly originated the event at ``occurred_at``."""
+
+    normalized = normalize_session_id(session_id)
+    if normalized is None:
+        return None
+    session_start = session_start_utc(normalized)
+    if session_start is None:
+        return None
+    current = as_utc(now)
+    occurred = as_utc(occurred_at)
+    reference = occurred or current
+    if reference is None:
+        return None
+    if current is not None:
+        if occurred is not None and (current - occurred).total_seconds() > MAX_EVENT_AGE_SECONDS:
+            return None
+        if (current - session_start).total_seconds() > SESSION_ATTRIBUTION_MAX_AGE_SECONDS:
+            return None
+    if (session_start - reference).total_seconds() > SESSION_START_FUTURE_TOLERANCE_SECONDS:
+        return None
+    if (reference - session_start).total_seconds() > SESSION_ATTRIBUTION_MAX_AGE_SECONDS:
+        return None
+    seen = as_utc(session_seen_at)
+    if seen is not None and (reference - seen).total_seconds() > SESSION_IDLE_TIMEOUT_SECONDS:
+        return None
+    return normalized
+
+
 def build_event_body(
     *,
     client_id: str,
     name: str,
     params: dict[str, Any] | None,
     occurred_at: datetime | None,
+    session_id: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, JsonValue]:
     """Build one Measurement Protocol body without leaking non-allowlisted data."""
@@ -162,15 +240,23 @@ def build_event_body(
     current = as_utc(now) or datetime.now(UTC)
     event_params: dict[str, JsonValue] = sanitize_event_params(name, params)
     event_params["engagement_time_msec"] = "1"
+    matched_session = session_matches_event(
+        session_id,
+        occurred_at=occurred_at,
+        now=current,
+    )
+    if matched_session is not None:
+        event_params["session_id"] = matched_session
+    body: dict[str, JsonValue] = {
+        "client_id": client_id,
+        "events": [{"name": name, "params": event_params}],
+    }
     occurred = as_utc(occurred_at)
     if occurred is not None:
         age_seconds = (current - occurred).total_seconds()
         if 0 <= age_seconds <= MAX_EVENT_AGE_SECONDS:
-            event_params["timestamp_micros"] = int(occurred.timestamp() * 1_000_000)
-    return {
-        "client_id": client_id,
-        "events": [{"name": name, "params": event_params}],
-    }
+            body["timestamp_micros"] = int(occurred.timestamp() * 1_000_000)
+    return body
 
 
 __all__ = [
@@ -187,6 +273,10 @@ __all__ = [
     "PLUGIN_VERSION",
     "PURCHASE",
     "SCRIPT_ORIGINS",
+    "SESSION_ATTRIBUTION_MAX_AGE_SECONDS",
+    "SESSION_IDLE_TIMEOUT_SECONDS",
+    "SESSION_ID_PATTERN",
+    "SESSION_START_FUTURE_TOLERANCE_SECONDS",
     "SIGN_UP",
     "TRIAL_STARTED",
     "VPN_FIRST_CONNECTED",
@@ -194,6 +284,10 @@ __all__ = [
     "as_utc",
     "build_event_body",
     "ga4_configured",
+    "is_within_backdating_window",
     "normalize_measurement_id",
+    "normalize_session_id",
     "sanitize_event_params",
+    "session_matches_event",
+    "session_start_utc",
 ]

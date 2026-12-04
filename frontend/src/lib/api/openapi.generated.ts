@@ -10131,6 +10131,11 @@ export interface components {
     Ga4BindBody: {
       /** Client Id */
       client_id: string;
+      /**
+       * Session Id
+       * @default null
+       */
+      session_id: string | null;
     };
     /** Ga4ConfigOut */
     Ga4ConfigOut: {

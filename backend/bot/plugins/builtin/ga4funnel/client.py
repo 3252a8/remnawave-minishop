@@ -66,6 +66,7 @@ async def send_event(
     name: str,
     params: dict[str, Any] | None,
     occurred_at: datetime | None,
+    session_id: str | None = None,
     now: datetime | None = None,
 ) -> DeliveryOutcome:
     """Deliver one event; never raises and never logs credentials or the URL."""
@@ -80,6 +81,7 @@ async def send_event(
         name=name,
         params=params,
         occurred_at=occurred_at,
+        session_id=session_id,
         now=now,
     )
     response: MeasurementResponse | None = None

@@ -10,6 +10,7 @@ const parentMessages = [];
 const gtagCalls = [];
 const appendedScripts = [];
 const messageListeners = [];
+let dataLayerLengthAtInject = null;
 
 globalThis.window = {
   location: { origin: frameOrigin, href: `${frameOrigin}/api/plugins/ga4funnel/frame` },
@@ -26,16 +27,31 @@ globalThis.location = globalThis.window.location;
 if (scenario.gtagStub !== false) {
   globalThis.window.gtag = (...args) => {
     gtagCalls.push(args);
+    if (
+      args[0] === 'get' &&
+      typeof args[3] === 'function' &&
+      scenario.tagContext &&
+      typeof scenario.tagContext === 'object'
+    ) {
+      const value = scenario.tagContext[args[2]];
+      if (value !== undefined) args[3](value);
+    }
   };
 }
 globalThis.document = {
   head: {
     appendChild: (element) => {
+      dataLayerLengthAtInject = Array.isArray(globalThis.window.dataLayer)
+        ? globalThis.window.dataLayer.length
+        : 0;
       appendedScripts.push(element.src);
     },
   },
   documentElement: {
     appendChild: (element) => {
+      dataLayerLengthAtInject = Array.isArray(globalThis.window.dataLayer)
+        ? globalThis.window.dataLayer.length
+        : 0;
       appendedScripts.push(element.src);
     },
   },
@@ -66,6 +82,7 @@ console.log(
   JSON.stringify({
     appendedScripts,
     dataLayer,
+    dataLayerLengthAtInject,
     gtagCalls,
     gtagInstalled: typeof globalThis.window.gtag === 'function',
     parentMessages,

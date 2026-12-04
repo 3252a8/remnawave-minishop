@@ -12,7 +12,7 @@ import aiohttp
 from bot.plugins.spec import PluginContext
 
 from . import client, store
-from .config import ga4_configured
+from .config import ga4_configured, is_within_backdating_window
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,7 @@ class EventSender(Protocol):
         name: str,
         params: dict[str, Any] | None,
         occurred_at: datetime | None,
+        session_id: str | None = None,
         now: datetime | None = None,
     ) -> client.DeliveryOutcome: ...
 
@@ -114,9 +115,24 @@ class Ga4FunnelWorker:
         if event.attempts > event.max_attempts:
             await store.mark_failed(factory, event=event, error_code="attempts_exhausted")
             return
+        if event.occurred_at is not None and not is_within_backdating_window(
+            event.occurred_at, now=clock()
+        ):
+            await store.mark_skipped(factory, event=event, error_code="event_too_old")
+            return
         client_id = event.client_id
+        session_id = event.session_id
         if client_id is None and event.user_id is not None:
-            client_id = await store.latest_client_id(factory, event.user_id)
+            context = await store.latest_client_context(
+                factory,
+                event.user_id,
+                occurred_at=event.occurred_at or event.received_at,
+                now=clock(),
+            )
+            if context is not None:
+                client_id = context.client_id
+                if session_id is None:
+                    session_id = context.session_id
         if not client_id:
             await store.defer_without_binding(factory, event=event, now=clock())
             return
@@ -132,6 +148,8 @@ class Ga4FunnelWorker:
             name=event.name,
             params=event.params,
             occurred_at=event.occurred_at,
+            session_id=session_id,
+            now=clock(),
         )
         if outcome.sent:
             await store.mark_sent(factory, event=event, now=clock())

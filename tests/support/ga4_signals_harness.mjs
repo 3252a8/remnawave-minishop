@@ -12,6 +12,7 @@ const fetches = [];
 const listeners = [];
 let authenticated = scenario.authenticated !== false;
 let frameElement = null;
+let remainingBindFailures = Number(scenario.failBindCount || 0);
 
 function response(body, status = 200) {
   return {
@@ -96,6 +97,10 @@ globalThis.fetch = async (url, options = {}) => {
     return response(scenario.config || {});
   }
   if (target.endsWith('/api/plugins/ga4funnel/bind')) {
+    if (remainingBindFailures > 0) {
+      remainingBindFailures -= 1;
+      return response({ ok: false }, 503);
+    }
     return response({ ok: true });
   }
   return response({}, 404);
@@ -132,6 +137,9 @@ const sendFrameMessage = (data) => {
 
 if (frameElement && !scenario.failFrame) {
   sendFrameMessage({ type: 'ga4_ready' });
+  if (scenario.frameContext && typeof scenario.frameContext === 'object') {
+    sendFrameMessage({ type: 'ga4_context', ...scenario.frameContext });
+  }
 }
 
 for (const signal of scenario.signals || []) {
@@ -141,13 +149,17 @@ for (const signal of scenario.signals || []) {
   if (typeof signal.authenticated === 'boolean') {
     authenticated = signal.authenticated;
   }
+  if (signal.frameContext && typeof signal.frameContext === 'object' && frameElement) {
+    sendFrameMessage({ type: 'ga4_context', ...signal.frameContext });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
   for (const listener of [...listeners]) {
     listener(signal);
   }
   await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
-await new Promise((resolve) => setTimeout(resolve, 100));
+await new Promise((resolve) => setTimeout(resolve, Number(scenario.settleMs || 100)));
 const mounted = listeners.length > 0;
 adapter.unmount();
 console.log(

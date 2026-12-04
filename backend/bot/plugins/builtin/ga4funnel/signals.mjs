@@ -13,6 +13,7 @@ const BIND_PATH = "/api/plugins/ga4funnel/bind";
 const FRAME_PATH = "/api/plugins/ga4funnel/frame";
 const MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/;
 const CLIENT_ID_PATTERN = /^[0-9]{1,20}\.[0-9]{1,20}$/;
+const SESSION_ID_PATTERN = /^[0-9]{1,20}$/;
 const SCREENS = new Set([
   "login",
   "public_install",
@@ -34,7 +35,7 @@ const SURFACES = new Set(["guest", "public", "app"]);
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
 const SAFE_VALUE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const INSTALL_SCREENS = new Set(["install", "public_install"]);
-const BIND_RETRY_DELAYS_MS = [200, 400, 800, 1600, 3200];
+const BIND_RETRY_DELAYS_MS = [200, 400, 800, 1600, 3200, 6400];
 const MAX_QUEUED_FRAME_EVENTS = 20;
 const FRAME_READY_TIMEOUT_MS = 5000;
 const FRAME_INIT_RETRY_MS = 250;
@@ -128,32 +129,70 @@ function readCookie(name) {
   return "";
 }
 
+function safeClientId(value) {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  const text = String(value).trim();
+  return CLIENT_ID_PATTERN.test(text) ? text : "";
+}
+
+function safeSessionId(value) {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  const text = String(value).trim();
+  if (!SESSION_ID_PATTERN.test(text) || /^0+$/.test(text)) return "";
+  return text;
+}
+
 function readGaClientId() {
   const raw = readCookie("_ga");
   const parts = raw.split(".");
   if (parts.length !== 4 || parts[0] !== "GA1") return "";
-  const clientId = `${parts[2]}.${parts[3]}`;
-  return CLIENT_ID_PATTERN.test(clientId) ? clientId : "";
+  return safeClientId(`${parts[2]}.${parts[3]}`);
 }
 
-async function postBind(clientId) {
+function parseGaSessionCookie(raw) {
+  if (typeof raw !== "string" || !raw) return "";
+  if (raw.startsWith("GS1.")) {
+    const parts = raw.split(".");
+    return parts.length >= 3 ? safeSessionId(parts[2]) : "";
+  }
+  if (raw.startsWith("GS2.")) {
+    const firstDot = raw.indexOf(".");
+    const secondDot = firstDot >= 0 ? raw.indexOf(".", firstDot + 1) : -1;
+    if (secondDot < 0) return "";
+    const payload = raw.slice(secondDot + 1);
+    for (const token of payload.split("$")) {
+      if (token.startsWith("s")) {
+        const parsed = safeSessionId(token.slice(1));
+        if (parsed) return parsed;
+      }
+    }
+  }
+  return "";
+}
+
+function readGaSessionId(measurementId) {
+  if (typeof measurementId !== "string" || !MEASUREMENT_ID_PATTERN.test(measurementId)) {
+    return "";
+  }
+  const suffix = measurementId.slice(2);
+  return parseGaSessionCookie(readCookie(`_ga_${suffix}`));
+}
+
+async function postBind(clientId, sessionId) {
   const headers = { "Content-Type": "application/json" };
   const csrf = readCookie("rw_webapp_csrf");
   if (csrf) headers["X-CSRF-Token"] = csrf;
+  const payload = sessionId
+    ? { client_id: clientId, session_id: sessionId }
+    : { client_id: clientId };
   const response = await fetch(BIND_PATH, {
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
     headers,
-    body: JSON.stringify({ client_id: clientId }),
+    body: JSON.stringify(payload),
   });
   return Boolean(response && response.ok);
-}
-
-function delay(ms) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 function pageLocation(screen) {
@@ -235,9 +274,14 @@ export function mountOnboardingSignals(host) {
   let mounted = true;
   let unsubscribe = null;
   let authEpoch = 0;
-  let boundEpoch = -1;
-  let bindingEpoch = -1;
+  let lastBoundKey = "";
+  let bindInFlight = false;
+  let bindNeedsRecheck = false;
+  let wakeBindWait = null;
   let authenticated = false;
+  let activeMeasurementId = "";
+  let frameClientId = "";
+  let frameSessionId = "";
   let frame = null;
   let frameOrigin = "";
   let frameReady = false;
@@ -266,31 +310,80 @@ export function mountOnboardingSignals(host) {
     return true;
   };
 
+  const resolveBindContext = () => ({
+    clientId: frameClientId || readGaClientId(),
+    sessionId: frameSessionId || readGaSessionId(activeMeasurementId),
+  });
+
+  const bindKeyFor = (epoch, clientId, sessionId) => `${epoch}:${clientId}:${sessionId}`;
+
+  const wakeBind = () => {
+    if (typeof wakeBindWait === "function") {
+      const wake = wakeBindWait;
+      wakeBindWait = null;
+      wake();
+    }
+  };
+
+  const waitBindDelay = (ms) =>
+    new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        if (wakeBindWait === done) wakeBindWait = null;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      wakeBindWait = done;
+    });
+
+  const requestFrameContext = () => {
+    if (frameReady) postToFrame({ type: "ga4_request_context" });
+  };
+
   const bindOnce = async () => {
-    const epoch = authEpoch;
-    if (!mounted || bindingEpoch === epoch || boundEpoch === epoch || !isAuthenticated()) {
+    if (!mounted || !isAuthenticated()) return;
+    if (bindInFlight) {
+      bindNeedsRecheck = true;
+      wakeBind();
       return;
     }
-    bindingEpoch = epoch;
+    bindInFlight = true;
     try {
-      for (const waitMs of BIND_RETRY_DELAYS_MS) {
-        if (!mounted || boundEpoch === epoch || epoch !== authEpoch || !isAuthenticated()) {
-          return;
-        }
-        const clientId = readGaClientId();
-        if (clientId) {
-          const bound = await postBind(clientId);
-          if (bound && epoch === authEpoch && mounted) {
-            boundEpoch = epoch;
+      do {
+        bindNeedsRecheck = false;
+        const epoch = authEpoch;
+        for (const waitMs of BIND_RETRY_DELAYS_MS) {
+          if (!mounted || epoch !== authEpoch || !isAuthenticated()) {
+            break;
           }
-          return;
+          const { clientId, sessionId } = resolveBindContext();
+          if (clientId) {
+            const key = bindKeyFor(epoch, clientId, sessionId);
+            if (key === lastBoundKey) {
+              break;
+            }
+            let bound = false;
+            try {
+              bound = await postBind(clientId, sessionId);
+            } catch {
+              bound = false;
+            }
+            if (bound && epoch === authEpoch && mounted) {
+              lastBoundKey = key;
+              break;
+            }
+          } else {
+            requestFrameContext();
+          }
+          await waitBindDelay(waitMs);
         }
-        await delay(waitMs);
-      }
-    } catch {
-      // Binding is best effort and retried on a later signal.
+      } while (bindNeedsRecheck && mounted && isAuthenticated());
     } finally {
-      if (bindingEpoch === epoch) bindingEpoch = -1;
+      bindInFlight = false;
+      wakeBind();
     }
   };
 
@@ -341,17 +434,33 @@ export function mountOnboardingSignals(host) {
     try {
       if (!event || event.origin !== frameOrigin) return;
       if (event.source !== frame.contentWindow) return;
-      if (!isRecord(event.data) || event.data.type !== "ga4_ready") return;
-      frameReady = true;
-      if (readyTimeout !== null) {
-        clearTimeout(readyTimeout);
-        readyTimeout = null;
+      if (!isRecord(event.data)) return;
+      if (event.data.type === "ga4_ready") {
+        frameReady = true;
+        if (readyTimeout !== null) {
+          clearTimeout(readyTimeout);
+          readyTimeout = null;
+        }
+        if (initRetryTimer !== null) {
+          clearInterval(initRetryTimer);
+          initRetryTimer = null;
+        }
+        flushFrameQueue();
+        if (observeAuth()) {
+          requestFrameContext();
+          void bindOnce();
+        }
+        return;
       }
-      if (initRetryTimer !== null) {
-        clearInterval(initRetryTimer);
-        initRetryTimer = null;
+      if (event.data.type === "ga4_context") {
+        const nextClientId = safeClientId(event.data.client_id);
+        const nextSessionId = safeSessionId(event.data.session_id);
+        if (nextClientId) frameClientId = nextClientId;
+        if (nextSessionId) frameSessionId = nextSessionId;
+        if ((nextClientId || nextSessionId) && observeAuth()) {
+          void bindOnce();
+        }
       }
-      flushFrameQueue();
     } catch {
       // Malformed frame messages are isolated.
     }
@@ -395,9 +504,15 @@ export function mountOnboardingSignals(host) {
       if (authed && signal.action === "auth_completed") {
         // A login can follow another login without any logged-out signal.
         authEpoch += 1;
+        requestFrameContext();
       }
-      if (authed && boundEpoch !== authEpoch) {
-        void bindOnce();
+      if (authed) {
+        const { clientId, sessionId } = resolveBindContext();
+        const key = clientId ? bindKeyFor(authEpoch, clientId, sessionId) : "";
+        if (!clientId || !sessionId) requestFrameContext();
+        if (!key || key !== lastBoundKey) {
+          void bindOnce();
+        }
       }
       const mapped = mapSignal(signal, safeAttribution(host));
       if (!mapped) return;
@@ -410,6 +525,7 @@ export function mountOnboardingSignals(host) {
   const start = async () => {
     const config = await fetchConfig();
     if (!config || !mounted) return;
+    activeMeasurementId = config.measurementId;
     const origin = appOrigin();
     if (!origin) return;
     frameOrigin = origin;
@@ -451,6 +567,7 @@ export function mountOnboardingSignals(host) {
   return {
     unmount() {
       mounted = false;
+      wakeBind();
       try {
         if (typeof unsubscribe === "function") unsubscribe();
       } catch {
