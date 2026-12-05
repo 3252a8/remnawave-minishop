@@ -108,9 +108,10 @@ function save() {
 function available(s: Survey) {
   return (
     !s.closed &&
-    (s.audience_targets
-      ? s.audience_targets.length === 0 || s.audience_targets.includes("active")
-      : s.enrolled || (s.id <= 2 && new URLSearchParams(location.search).has("survey_preview")))
+    (s.enrolled ||
+      (s.audience_targets
+        ? s.audience_targets.length === 0 || s.audience_targets.includes("active")
+        : s.id <= 2 && new URLSearchParams(location.search).has("survey_preview")))
   );
 }
 const appliedRewards = new Set<number>();

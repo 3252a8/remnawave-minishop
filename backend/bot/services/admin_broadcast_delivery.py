@@ -126,14 +126,6 @@ class AdminBroadcastDeliveryService:
                 survey = await session.get(Survey, survey_id, with_for_update={"read": True})
                 if survey is None or survey.closed:
                     raise ValueError("survey_unavailable")
-                if survey.audience_targets:
-                    allowed = set(
-                        await self.audience_service.resolve_targets(survey.audience_targets)
-                    )
-                    user_ids = [uid for uid in user_ids if uid in allowed]
-                    await broadcast_dal.exclude_pending_outside_survey_audience(
-                        session, int(broadcast.broadcast_id), set(user_ids)
-                    )
             languages = await user_dal.get_language_codes_for_broadcast(session, user_ids)
             if "telegram" in channels:
                 for user_id, chat_id in await user_dal.get_telegram_recipients_for_broadcast(

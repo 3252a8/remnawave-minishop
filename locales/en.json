@@ -130,7 +130,6 @@
   "admin_content_audience_visibility": "Who can see it",
   "admin_content_audience_invited": "Set when sending",
   "admin_survey_audience_recipients": "Message recipients",
-  "admin_survey_audience_mismatch": "The recipient is outside the survey audience",
   "admin_content_audience_all": "All users",
   "admin_content_audience_selected": "Selected audiences",
   "admin_content_audience_unavailable": "Unavailable audience",

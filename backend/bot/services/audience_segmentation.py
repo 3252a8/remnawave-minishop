@@ -474,12 +474,7 @@ class AudienceSegmentationService:
             if user_id is not None:
                 stmt = stmt.where(SurveyRecipient.user_id == user_id)
             async with self.session_factory() as session:
-                survey = await session.get(Survey, survey_id)
-                invited = list((await session.scalars(stmt)).all())
-            if survey and survey.audience_targets and invited:
-                allowed = set(await self.resolve_targets(survey.audience_targets))
-                return [uid for uid in invited if uid in allowed]
-            return invited
+                return list((await session.scalars(stmt)).all())
         single_user_id = audience_target_user_id(normalized)
         if single_user_id is not None:
             async with self.session_factory() as session:

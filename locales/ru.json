@@ -130,7 +130,6 @@
   "admin_content_audience_visibility": "Кто видит",
   "admin_content_audience_invited": "Определить при отправке",
   "admin_survey_audience_recipients": "Получатели сообщений",
-  "admin_survey_audience_mismatch": "Получатель не входит в аудиторию опроса",
   "admin_content_audience_all": "Все пользователи",
   "admin_content_audience_selected": "Выбранные аудитории",
   "admin_content_audience_unavailable": "Аудитория недоступна",

@@ -35,12 +35,8 @@ async def append_survey(
         return survey_revision(survey)
 
 
-async def find_previewed_survey(
-    session: AsyncSession, survey_id: int, revision: str
-) -> Survey | None:
+async def survey_matches_preview(session: AsyncSession, survey_id: int, revision: str) -> bool:
     survey = await session.get(
         Survey, survey_id, with_for_update={"read": True}, populate_existing=True
     )
-    if survey and not survey.closed and survey_revision(survey) == revision:
-        return survey
-    return None
+    return bool(survey and not survey.closed and survey_revision(survey) == revision)

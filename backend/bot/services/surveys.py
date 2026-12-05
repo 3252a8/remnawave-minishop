@@ -306,10 +306,10 @@ async def enroll_recipients(session: AsyncSession, survey_id: int, recipients: l
 def visible_to(
     survey: Survey, recipient: SurveyRecipient | None, matched_targets: set[str]
 ) -> bool:
+    if recipient is not None and recipient.invited:
+        return True
     targets = survey.audience_targets
-    if targets is None:
-        return recipient is not None and recipient.invited
-    return not targets or not matched_targets.isdisjoint(targets)
+    return targets is not None and (not targets or not matched_targets.isdisjoint(targets))
 
 
 async def available_surveys(
@@ -322,7 +322,13 @@ async def available_surveys(
 ) -> list[tuple[Survey, SurveyRecipient | None]]:
     rows = await survey_dal.candidates(session, user_id, survey_id, include_closed=include_closed)
     matched = await audience_service.matching_content_targets(
-        user_id, {target for survey, _ in rows for target in survey.audience_targets or []}
+        user_id,
+        {
+            target
+            for survey, recipient in rows
+            if recipient is None or not recipient.invited
+            for target in survey.audience_targets or []
+        },
     )
     return [(s, row) for s, row in rows if visible_to(s, row, matched)][:50]
 
@@ -356,13 +362,15 @@ async def vote(
     user = await user_dal.lock_user_by_id(session, user_id)
     if user is None or user.is_banned:
         raise ValueError("survey_unavailable")
-    matched = (
-        await audience_service.matching_content_targets(user_id, set(survey.audience_targets))
-        if audience_service is not None and survey.audience_targets
-        else set()
-    )
     row = await session.get(
         SurveyRecipient, (survey_id, user_id), with_for_update=True, populate_existing=True
+    )
+    matched = (
+        await audience_service.matching_content_targets(user_id, set(survey.audience_targets))
+        if audience_service is not None
+        and survey.audience_targets
+        and (row is None or not row.invited)
+        else set()
     )
     if not visible_to(survey, row, matched):
         raise ValueError("survey_unavailable")

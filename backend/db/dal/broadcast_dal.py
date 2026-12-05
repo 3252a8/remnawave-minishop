@@ -291,17 +291,6 @@ async def pending_deliveries(
     return list((await session.execute(stmt)).scalars().all())
 
 
-async def exclude_pending_outside_survey_audience(
-    session: AsyncSession, broadcast_id: int, allowed_user_ids: set[int]
-) -> None:
-    now = utc_now()
-    for delivery in await pending_deliveries(session, broadcast_id):
-        if int(delivery.user_id) not in allowed_user_ids:
-            delivery.status = "failed"
-            delivery.error = "survey_audience_mismatch"
-            delivery.finished_at = now
-
-
 async def mark_delivery_queued(session: AsyncSession, delivery_id: int) -> None:
     await session.execute(
         update(AdminBroadcastDelivery)

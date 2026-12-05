@@ -894,13 +894,13 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             final = await vote(session, self.settings, 1, survey_id, 0, step=1)
             assert final.completed and final.answers == [1, 0]
 
-    async def test_recovered_survey_broadcast_drops_recipients_outside_edited_audience(self):
+    async def test_recovered_broadcast_invites_recipients_outside_the_survey_audience(self):
         from uuid import uuid4
 
         from bot.middlewares.i18n import JsonI18n
         from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
         from bot.services.audience_segmentation import AudienceSegmentationService
-        from db.broadcast_models import AdminBroadcastDelivery
+        from bot.services.surveys import available_surveys, vote
         from db.dal import broadcast_dal
         from db.dal.broadcast_audience_dal import set_user_exclusions
         from db.survey_models import Survey
@@ -918,7 +918,9 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
                 benefit={"days": 0, "regular_gb": 0, "premium_gb": 0},
             )
             session.add(survey)
+            session.add(User(user_id=3))
             await session.flush()
+            survey_id = survey.id
             broadcast = await broadcast_dal.create_broadcast(
                 session,
                 actor_id=None,
@@ -945,26 +947,37 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
                 await broadcast_dal.mark_delivery_queued(session, int(delivery.delivery_id))
             assert await broadcast_dal.recover_interrupted_broadcasts(session) == 2
             survey.audience_targets = ["never"]
-            await set_user_exclusions(session, 2, set(), {"never"})
+            for uid in (2, 3):
+                await set_user_exclusions(session, uid, set(), {"never"})
             broadcast.status = "running"
             await session.commit()
 
+        audiences = AudienceSegmentationService(self.sessions)
+        async with self.sessions() as session:
+            assert await available_surveys(session, audiences, 1, survey_id)
+            assert not await available_surveys(session, audiences, 2, survey_id)
+            assert not await available_surveys(session, audiences, 3, survey_id)
+            with self.assertRaisesRegex(ValueError, "survey_unavailable"):
+                await vote(session, self.settings, 2, survey_id, 0, audience_service=audiences)
         service = AdminBroadcastDeliveryService(
             settings=self.settings,
             session_factory=self.sessions,
             i18n=JsonI18n(str(LOCALES_DIR), default="en"),
-            audience_service=AudienceSegmentationService(self.sessions),
+            audience_service=audiences,
             queue_manager=None,
             bot_username=None,
         )
         pending = await service._prepare_deliveries(broadcast, [1, 2], ["telegram"])
-        assert [int(delivery.user_id) for delivery in pending] == [1]
+        assert [int(delivery.user_id) for delivery in pending] == [1, 2]
         async with self.sessions() as session:
-            excluded = await session.scalar(
-                select(AdminBroadcastDelivery).where(AdminBroadcastDelivery.user_id == 2)
-            )
-            assert excluded is not None
-            assert (excluded.status, excluded.error) == ("failed", "survey_audience_mismatch")
+            invited = await available_surveys(session, audiences, 2, survey_id)
+            assert invited
+            recipient = invited[0][1]
+            assert recipient is not None and recipient.invited
+            assert not await available_surveys(session, audiences, 3, survey_id)
+            assert (
+                await vote(session, self.settings, 2, survey_id, 1, audience_service=audiences)
+            ).completed
 
 
 def test_journal_grant_id_reads_only_the_line_prefix():
