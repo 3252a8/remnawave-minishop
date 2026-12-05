@@ -62,7 +62,9 @@ Telegram identity можно свободно привязать к сущест
 
 После свежей авторизации второго аккаунта backend сохраняет подписанное доказательство владения
 на 10 минут. `GET /api/account/merge/status` показывает способы повторного входа в текущий,
-сохраняемый аккаунт. OAuth с `purpose=merge` подтверждает именно его уже привязанную identity;
+сохраняемый аккаунт, а `source_email` называет адрес второго аккаунта, если его владение
+доказано почтой. Привязка Google, чей подтверждённый Google адрес принадлежит другой записи,
+сразу считает текущий аккаунт подтверждённым: тот же вход Google теперь привязан к нему. OAuth с `purpose=merge` подтверждает именно его уже привязанную identity;
 passkey использует `/api/account/merge/passkey/options` и `/api/account/merge/passkey/verify`.
 Внутри Mini App Telegram текущего аккаунта подтверждается подписанным `initData` через
 `POST /api/account/merge/telegram/verify`: переход на oauth.telegram.org и

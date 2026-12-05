@@ -112,6 +112,8 @@ async def account_merge_status_route(request: web.Request) -> web.Response:
             {
                 "ok": True,
                 "provider": proof["provider"],
+                # The proof already shows this person owns the address, so name it.
+                "source_email": str(proof["subject"]) if proof["provider"] == "email" else "",
                 "target_confirmed": bool(proof.get("target_confirmed")),
                 "providers": sorted(set(providers)),
                 "email_available": _email_available(settings, user),

@@ -16030,6 +16030,7 @@ export interface operations {
             ok: true;
             provider: string;
             providers: string[];
+            source_email?: string;
             target_confirmed: boolean;
           };
         };

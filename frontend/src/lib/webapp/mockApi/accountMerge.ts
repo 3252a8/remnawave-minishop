@@ -14,11 +14,14 @@ let sourceProvider = externalStatus.split(":")[0] || "telegram";
 let confirmed =
   externalStatus.endsWith(":account_merge_ready") || telegramStatus === "account_merge_ready";
 
+let sourceEmail = "";
+
 let onMerge: (() => void) | undefined;
-export function beginDemoEmailMerge(complete: () => void) {
+export function beginDemoEmailMerge(complete: () => void, email = "") {
   pending = true;
   confirmed = false;
   sourceProvider = "email";
+  sourceEmail = email;
   onMerge = complete;
 }
 
@@ -57,6 +60,7 @@ export function accountMergeDemoResponse(path: string, options: RequestInit): un
     return {
       ok: true,
       provider: sourceProvider,
+      source_email: sourceProvider === "email" ? sourceEmail : "",
       providers: onMerge
         ? ["telegram", "passkey"]
         : scenario === "future"

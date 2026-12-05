@@ -49,11 +49,13 @@ ACCOUNT_ROUTE_CONTRACTS: dict[str, RouteContract] = {
         response_schema=ok_envelope_with(
             {
                 "provider": STRING_SCHEMA,
+                "source_email": STRING_SCHEMA,
                 "target_confirmed": BOOLEAN_SCHEMA,
                 "providers": {"type": "array", "items": STRING_SCHEMA},
                 "email_available": BOOLEAN_SCHEMA,
                 "email": STRING_SCHEMA,
-            }
+            },
+            required=["provider", "target_confirmed", "providers", "email_available", "email"],
         )
     ),
     "account_merge_request_route": user_contract(response_schema=EMAIL_REQUEST_RESPONSE_SCHEMA),

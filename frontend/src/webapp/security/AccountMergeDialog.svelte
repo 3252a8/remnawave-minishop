@@ -52,6 +52,7 @@
   let openHandled = $state(false);
   let providers = $state<string[]>([]);
   let sourceProvider = $state("");
+  let sourceEmail = $state("");
   let email = $state("");
   let emailAvailable = $state(false);
   let targetConfirmed = $state(false);
@@ -84,6 +85,7 @@
     isError = false;
     providers = [];
     sourceProvider = "";
+    sourceEmail = "";
     email = "";
     emailAvailable = false;
     targetConfirmed = false;
@@ -126,6 +128,7 @@
       if (!open || generation !== requestGeneration) return;
       providers = response.providers;
       sourceProvider = response.provider;
+      sourceEmail = response.source_email || "";
       email = response.email || "";
       emailAvailable = response.email_available;
       targetConfirmed = response.target_confirmed;
@@ -257,7 +260,9 @@
       </div>
     {:else if loaded}
       <p class="account-merge-source">
-        {t("wa_account_merge_source", { provider: authProviderName(sourceProvider, t) })}
+        {sourceEmail
+          ? t("wa_account_merge_source_email", { email: sourceEmail })
+          : t("wa_account_merge_source", { provider: authProviderName(sourceProvider, t) })}
       </p>
       {#if targetConfirmed}
         <StatusMessage>{t("wa_account_merge_confirmed")}</StatusMessage>

@@ -40,7 +40,7 @@ export function checkoutEmailDemo(path: string, options: RequestInit) {
       beginDemoEmailMerge(() => {
         linked = true;
         applyDemoEmailLink(challenged);
-      });
+      }, challenged);
       return { ok: false, error: "account_merge_required" };
     }
     linked = true;

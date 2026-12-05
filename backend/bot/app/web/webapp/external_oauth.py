@@ -385,6 +385,7 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
     created_user = False
     registration_partner_user_id: int | None = None
     identity_link_source: Literal["settings", "provider_verified_email"] | None = None
+    email_merge_source_user_id: int | None = None
     merged_source_user_ids: list[int] = []
     merged_source_panel_uuids: list[str] = []
     registration_event: UserRegisteredPayload | None = None
@@ -454,6 +455,16 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                     )
                     return response
                 user_id = requested_user_id
+                # Google vouches for this address, which proves ownership of the account
+                # registered with it. Offer to merge that account instead of leaving a twin.
+                if (
+                    provider.key == "google"
+                    and _google_email_is_authoritative(profile)
+                    and email_owner is not None
+                    and int(email_owner.user_id) != requested_user_id
+                    and not email_owner.is_banned
+                ):
+                    email_merge_source_user_id = int(email_owner.user_id)
             elif identity:
                 user_id = int(identity.user_id)
             else:
@@ -698,11 +709,24 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
         )
     await _invalidate_webapp_user_caches(settings, int(user_id), include_devices=True)
     token = create_webapp_session_token(settings, int(user_id))
+    status = "account_merge_required" if email_merge_source_user_id else "success"
     response = web.HTTPFound(
-        _redirect(key, purpose, "success", str(state.get("tariff_access_code") or ""))
+        _redirect(key, purpose, status, str(state.get("tariff_access_code") or ""))
     )
     _clear_state_cookie(response)
     _set_webapp_auth_cookies(response, settings, token, secrets.token_hex(32))
+    if email_merge_source_user_id:
+        # This Google sign-in is now a sign-in method of the kept account, the same proof
+        # the merge dialog would ask for, so only the explicit merge choice remains.
+        set_merge_proof(
+            response,
+            settings,
+            user_id=int(user_id),
+            source_user_id=email_merge_source_user_id,
+            provider="email",
+            subject=verified_email,
+            target_confirmed=True,
+        )
     return response
 
 

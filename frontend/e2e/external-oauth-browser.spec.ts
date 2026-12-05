@@ -167,4 +167,45 @@ for (const width of [390, 1440]) {
     );
     expect(opened).toEqual([]);
   });
+
+  test(`Google link names the other account's email and merges in one step at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await configure(page);
+    const confirmations: unknown[] = [];
+    await page.route("**/api/account/merge/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/account/merge/confirm") {
+        confirmations.push(route.request().postDataJSON());
+        return route.fulfill({ json: { ok: true, user_id: 42 } });
+      }
+      if (path !== "/api/account/merge/status") return route.fallback();
+      return route.fulfill({
+        json: {
+          ok: true,
+          providers: ["google", "telegram"],
+          provider: "email",
+          source_email: "owner@gmail.com",
+          email_available: false,
+          email: "",
+          target_confirmed: true,
+        },
+      });
+    });
+    await page.goto(
+      "/settings/security?external_auth=google:account_merge_required&theme_preview=dark"
+    );
+    const dialog = page.locator(".account-merge-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByText(
+        locales.ru.wa_account_merge_source_email.replace("{email}", "owner@gmail.com")
+      )
+    ).toBeVisible();
+    await expect(dialog.getByText(locales.ru.wa_account_merge_confirmed)).toBeVisible();
+    await dialog.getByRole("button", { name: locales.ru.wa_account_merge_confirm }).click();
+    await expect(dialog.getByText(locales.ru.wa_account_merge_done)).toBeVisible();
+    expect(confirmations).toEqual([{}]);
+  });
 }

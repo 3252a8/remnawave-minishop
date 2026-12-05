@@ -27,6 +27,7 @@ def set_merge_proof(
     source_user_id: int,
     provider: str,
     subject: str,
+    target_confirmed: bool = False,
 ) -> None:
     write_merge_proof(
         response,
@@ -39,7 +40,7 @@ def set_merge_proof(
             "subject": subject,
             "challenge": secrets.token_urlsafe(24),
             "expires_at": int(time.time()) + MERGE_TTL,
-            "target_confirmed": False,
+            "target_confirmed": target_confirmed,
         },
     )
 

@@ -24435,6 +24435,9 @@
                       },
                       "type": "array"
                     },
+                    "source_email": {
+                      "type": "string"
+                    },
                     "target_confirmed": {
                       "type": "boolean"
                     }

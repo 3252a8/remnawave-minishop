@@ -1725,6 +1725,7 @@
   "wa_account_merge_required": "Confirm your current account to merge it with the other account.",
   "wa_account_merge_hint": "Your current account will be kept. Subscriptions, payment history and sign-in methods from both accounts will be combined after confirmation.",
   "wa_account_merge_source": "The confirmed {provider} profile belongs to another account.",
+  "wa_account_merge_source_email": "The email {email} belongs to another account.",
   "wa_login_provider": "Continue with {provider}",
   "wa_security_unlink_named_provider": "Unlink {provider}",
   "wa_account_merge_loading": "Checking confirmation methods…",

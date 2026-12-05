@@ -1725,6 +1725,7 @@
   "wa_account_merge_required": "Подтвердите текущий аккаунт, чтобы объединить его с другим аккаунтом.",
   "wa_account_merge_hint": "Текущий аккаунт сохранится. Подписки, история оплат и способы входа обоих аккаунтов будут объединены после подтверждения.",
   "wa_account_merge_source": "Подтверждённый профиль {provider} принадлежит другому аккаунту.",
+  "wa_account_merge_source_email": "Почта {email} принадлежит другому аккаунту.",
   "wa_login_provider": "Войти через {provider}",
   "wa_security_unlink_named_provider": "Отвязать {provider}",
   "wa_account_merge_loading": "Проверяем способы подтверждения…",

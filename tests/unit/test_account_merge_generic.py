@@ -134,6 +134,7 @@ def test_all_provider_pairs_keep_target_and_require_fresh_confirmation(
         ):
             status = json.loads((await routes.account_merge_status_route(request)).text)
             assert status["provider"] == source_provider
+            assert status["source_email"] == ("subject" if source_provider == "email" else "")
             assert status["email_available"] is False
             assert status["providers"] == ([target_provider] if target_provider != "email" else [])
             rejected = await routes.account_merge_confirm_route(request)

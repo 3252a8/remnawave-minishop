@@ -5,8 +5,10 @@ from typing import Literal
 from unittest.mock import ANY, AsyncMock, Mock, call, patch
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from aiohttp import web
 
+from bot.app.web.webapp import account_merge_proof as external_oauth_proofs
 from bot.app.web.webapp import external_identity_unlink, external_oauth, external_oauth_providers
 
 
@@ -575,6 +577,102 @@ async def _authenticated_provider_link_merges_claimed_email_before_linking() -> 
 
 def test_authenticated_provider_link_preserves_unrelated_claimed_email_owner() -> None:
     asyncio.run(_authenticated_provider_link_merges_claimed_email_before_linking())
+
+
+async def _google_link_offers_merge_of_the_account_with_its_email(
+    email: str, hosted_domain: str | None, owner_banned: bool
+) -> dict[str, object] | None:
+    factory = _SessionFactory()
+    request, state = _request(purpose="link", user_id=42)
+    settings = SimpleNamespace(WEBAPP_SESSION_SECRET="session-secret")
+    email_owner = SimpleNamespace(user_id=-41, is_banned=owner_banned)
+    target = SimpleNamespace(
+        user_id=42,
+        is_banned=False,
+        email=None,
+        email_verified_at=None,
+        notification_email=None,
+        first_name="Target",
+    )
+    merge_users = AsyncMock(return_value=target)
+    upsert_address = AsyncMock()
+    emit_model = AsyncMock()
+    profile = _profile(email=email, hosted_domain=hosted_domain)
+
+    with (
+        patch.object(external_oauth, "get_settings", return_value=settings),
+        patch.object(external_oauth, "get_session_factory", return_value=factory),
+        patch.object(external_oauth, "_provider", return_value=_provider()),
+        patch.object(external_oauth, "_read_state", return_value=state),
+        patch.object(external_oauth, "_callback_url", return_value="https://app/callback"),
+        patch.object(external_oauth, "_post_token", AsyncMock(return_value={"id_token": "x"})),
+        patch.object(external_oauth, "_google_profile", AsyncMock(return_value=profile)),
+        patch.object(external_oauth, "_extract_authenticated_user_id", return_value=42),
+        patch.object(
+            external_oauth.user_email_dal,
+            "get_user_by_verified_email_address",
+            AsyncMock(return_value=email_owner),
+        ),
+        patch.object(external_oauth.user_dal, "merge_users", merge_users),
+        patch.object(external_oauth.user_dal, "get_user_by_id", AsyncMock(return_value=target)),
+        patch.object(external_oauth.user_email_dal, "upsert_user_email_address", upsert_address),
+        patch.object(external_oauth, "record_method", AsyncMock()),
+        patch.object(external_oauth, "_sync_panel_identity_for_user", AsyncMock()),
+        patch.object(external_oauth, "_invalidate_webapp_user_caches", AsyncMock()),
+        patch.object(external_oauth.events, "emit_model", emit_model),
+        patch.object(external_oauth, "create_webapp_session_token", return_value="token"),
+        patch.object(external_oauth, "_set_webapp_auth_cookies"),
+    ):
+        response = await external_oauth.external_oauth_callback_route(request)
+
+    # Google is linked to the current account either way; the other account is never merged
+    # without the user's explicit choice in the merge dialog.
+    assert factory.session.add.call_args.args[0].user_id == 42
+    factory.session.commit.assert_awaited_once()
+    emit_model.assert_awaited_once()
+    merge_users.assert_not_awaited()
+    upsert_address.assert_not_awaited()
+    assert target.email is None
+    cookie = response.cookies.get(external_oauth_proofs.MERGE_COOKIE)
+    status = "account_merge_required" if cookie else "success"
+    assert response.headers["Location"] == f"/settings/security?external_auth=google:{status}"
+    if cookie is None:
+        return None
+    reader = SimpleNamespace(app={"settings": settings}, cookies={cookie.key: cookie.value})
+    proof: dict[str, object] | None = external_oauth_proofs.read_merge_proof(reader, 42)
+    return proof
+
+
+@pytest.mark.parametrize(
+    ("email", "hosted_domain"),
+    [("same@gmail.com", None), ("same@company.example", "company.example")],
+)
+def test_google_link_offers_merge_of_the_account_registered_with_its_email(
+    email: str, hosted_domain: str | None
+) -> None:
+    proof = asyncio.run(
+        _google_link_offers_merge_of_the_account_with_its_email(email, hosted_domain, False)
+    )
+    assert proof is not None
+    assert proof["provider"] == "email"
+    assert proof["subject"] == email
+    assert proof["source_user_id"] == -41
+    assert proof["target_confirmed"] is True
+
+
+@pytest.mark.parametrize(
+    ("email", "owner_banned"),
+    [("same@example.com", False), ("same@gmail.com", True)],
+)
+def test_google_link_without_merge_for_unvouched_email_or_banned_owner(
+    email: str, owner_banned: bool
+) -> None:
+    assert (
+        asyncio.run(
+            _google_link_offers_merge_of_the_account_with_its_email(email, None, owner_banned)
+        )
+        is None
+    )
 
 
 async def _provider_link_merges_distinct_identity_and_email_owners() -> None:
