@@ -5,19 +5,23 @@ from aiogram import F, Router, types
 from aiogram.exceptions import TelegramBadRequest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.audience_segmentation import AudienceSegmentationService
 from bot.services.partner_common import currency_scale, minor_to_decimal_string
-from bot.services.surveys import previous_answers, survey_questions, vote
+from bot.services.surveys import available_surveys, previous_answers, survey_questions, vote
 from bot.utils.callback_answer import safe_answer_callback
 from config.settings import Settings
 from db.dal import user_dal
-from db.survey_models import Survey, SurveyRecipient
 
 router = Router(name="user_surveys")
 
 
 @router.callback_query(F.data.startswith("survey:"))
 async def survey_vote_callback(
-    callback: types.CallbackQuery, settings: Settings, i18n_data: dict, session: AsyncSession
+    callback: types.CallbackQuery,
+    settings: Settings,
+    i18n_data: dict,
+    session: AsyncSession,
+    audience_segmentation_service: AudienceSegmentationService,
 ) -> None:
     i18n = i18n_data["i18n_instance"]
     lang = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
@@ -34,12 +38,14 @@ async def survey_vote_callback(
     try:
         if user is None or user.is_banned:
             raise ValueError("survey_unavailable")
-        survey = await session.get(Survey, survey_id)
-        recipient = await session.get(SurveyRecipient, (survey_id, user.user_id))
-        if survey is None or recipient is None:
+        visible = await available_surveys(
+            session, audience_segmentation_service, user.user_id, survey_id, include_closed=True
+        )
+        if not visible:
             raise ValueError("survey_unavailable")
+        survey, recipient = visible[0]
         questions = survey_questions(survey)
-        if starting and recipient.choice is None:
+        if starting and (recipient is None or recipient.choice is None):
             if survey.closed:
                 raise ValueError("survey_unavailable")
             progress = previous_answers(recipient)
@@ -51,6 +57,7 @@ async def survey_vote_callback(
                 survey_id,
                 previous_answers(recipient)[0] if starting else int(match[4]),
                 int(match[3] or 0),
+                audience_service=audience_segmentation_service,
             )
             await session.commit()
             progress = receipt.answers

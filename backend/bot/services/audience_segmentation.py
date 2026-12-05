@@ -6,8 +6,9 @@ from collections import defaultdict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
+from pydantic import Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
@@ -36,6 +37,11 @@ from db.dal import broadcast_audience_dal, user_dal
 from db.models import Subscription, User
 
 logger = logging.getLogger(__name__)
+
+ContentAudienceTargets = Annotated[
+    list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]],
+    Field(max_length=30),
+]
 
 AUDIENCE_ACTIVE_NEVER_CONNECTED = "active_never_connected"
 AUDIENCE_ADMINS = "admins"
@@ -383,6 +389,42 @@ class AudienceSegmentationService:
             for row in await saved_definitions(self.session_factory)
         ]
 
+    async def validate_content_targets(self, targets: Sequence[str]) -> list[str]:
+        """Validate a selection without enumerating its members."""
+        normalized = list(dict.fromkeys(self._normalize_target(target) for target in targets))
+        saved = (
+            {audience.target for audience in await self.saved_audiences()}
+            if any(SAVED_TARGET.fullmatch(target) for target in normalized)
+            else set()
+        )
+        for target in normalized:
+            if (
+                target == "all"
+                or audience_target_user_id(target) is not None
+                or not self.has_target(target)
+                or (SAVED_TARGET.fullmatch(target) and target not in saved)
+            ):
+                raise AudienceNotFoundError(target)
+            if not self.is_target_available(target):
+                raise AudienceUnavailableError(target)
+        return normalized
+
+    async def matching_content_targets(self, user_id: int, targets: set[str]) -> set[str]:
+        if not targets:
+            return set()
+        async with self.session_factory() as session:
+            excluded = await broadcast_audience_dal.user_exclusions(session, user_id)
+        matched = set()
+        for target in targets:
+            if target in excluded or not self.is_target_available(target):
+                continue
+            try:
+                if user_id in await self._matching_user_ids(target, user_id=user_id):
+                    matched.add(target)
+            except (AudienceNotFoundError, AudienceUnavailableError):
+                continue
+        return matched
+
     async def user_audiences(self, user_id: int) -> list[str]:
         candidates = sorted(AUDIENCE_TARGETS | {audience.target for audience in self.audiences()})
         candidates.extend(row.target for row in await self.saved_audiences())
@@ -420,6 +462,7 @@ class AudienceSegmentationService:
                 .join(Survey)
                 .where(
                     SurveyRecipient.survey_id == survey_id,
+                    SurveyRecipient.invited.is_(True),
                     User.is_banned.is_(False),
                     Survey.closed.is_(False),
                 )
@@ -427,7 +470,12 @@ class AudienceSegmentationService:
             if user_id is not None:
                 stmt = stmt.where(SurveyRecipient.user_id == user_id)
             async with self.session_factory() as session:
-                return list((await session.scalars(stmt)).all())
+                survey = await session.get(Survey, survey_id)
+                invited = list((await session.scalars(stmt)).all())
+            if survey and survey.audience_targets and invited:
+                allowed = set(await self.resolve_targets(survey.audience_targets))
+                return [uid for uid in invited if uid in allowed]
+            return invited
         single_user_id = audience_target_user_id(normalized)
         if single_user_id is not None:
             async with self.session_factory() as session:

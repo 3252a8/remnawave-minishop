@@ -11,7 +11,7 @@
     questions: Question[];
     results: number[][];
     votes: number;
-    sent: number;
+    sent: number | null;
     closed: boolean;
     busy: boolean;
     onclose: () => void;
@@ -51,8 +51,10 @@
   portal
   class="admin-dialog survey-results-dialog"
   {title}
-  description={at("survey_participation", { votes, audience: sent }) +
-    (sent ? ` · ${fmtPercent(votes / sent)}` : "")}
+  description={sent === null
+    ? at("survey_answers_count", { count: votes })
+    : at("survey_participation", { votes, audience: sent }) +
+      (sent ? ` · ${fmtPercent(votes / sent)}` : "")}
   closeLabel={at("close")}
   footer={closed ? undefined : finish}
   {onclose}

@@ -14,12 +14,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.http_contracts import HttpBodyModel
+from bot.services.audience_segmentation import AudienceSegmentationService, ContentAudienceTargets
 from bot.services.promo_code_service import PromoCodeService
 from bot.services.promo_effects import PromoEffects, validate_effects
 from bot.services.reward_service import GIB, Reward, RewardBalanceUnavailable, grant_reward
 from config.settings import Settings
 from db.broadcast_models import AdminBroadcast
-from db.dal import broadcast_dal, reward_dal, user_dal
+from db.dal import broadcast_dal, reward_dal, survey_dal, user_dal
 from db.models import User
 from db.survey_models import Survey, SurveyRecipient
 
@@ -48,7 +49,9 @@ def survey_questions(survey: Survey) -> list[dict]:
     return survey.questions or [{"question": survey.question, "options": survey.options}]
 
 
-def previous_answers(row: SurveyRecipient) -> list[int]:
+def previous_answers(row: SurveyRecipient | None) -> list[int]:
+    if row is None:
+        return []
     return list(row.answers or ([row.choice] if row.choice is not None else []))
 
 
@@ -61,6 +64,7 @@ class SurveyBody(HttpBodyModel):
     targets: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
         default_factory=list, max_length=30
     )
+    audience_targets: ContentAudienceTargets | None = None
     mode: Literal["none", "instant", "promo"] = "none"
     days: int = Field(default=0, ge=0, le=36500)
     regular_gb: float = Field(default=0, ge=0, le=1_000_000, multiple_of=0.001)
@@ -71,6 +75,8 @@ class SurveyBody(HttpBodyModel):
 
     @model_validator(mode="after")
     def check_options(self) -> Self:
+        if self.targets and self.audience_targets is not None:
+            raise ValueError("invalid_audience")
         if len({o.casefold() for o in self.options}) != len(self.options):
             raise ValueError("duplicate_survey_options")
         if bool(self.amount_minor) != bool(self.currency) or (
@@ -102,6 +108,12 @@ class SurveyBody(HttpBodyModel):
 class SurveyEditBody(SurveyBody):
     survey_id: int = Field(ge=1)
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class SurveyAudienceBody(HttpBodyModel):
+    survey_id: int = Field(ge=1)
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    audience_targets: ContentAudienceTargets | None
 
 
 def definition(body: SurveyBody, settings: Settings) -> dict:
@@ -142,6 +154,8 @@ def survey_revision(survey: Survey) -> str:
         survey.mode,
         benefit,
     ]
+    if survey.audience_targets is not None:
+        data.append(survey.audience_targets)
     return hashlib.sha256(
         json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -164,6 +178,7 @@ async def edit_survey(session: AsyncSession, settings: Settings, body: SurveyEdi
     if (
         body.targets
         or survey.targets
+        or survey.audience_targets is not None
         or survey.closed
         or await attached_surveys(session, [survey.id])
         or await session.scalar(
@@ -173,12 +188,27 @@ async def edit_survey(session: AsyncSession, settings: Settings, body: SurveyEdi
     ):
         raise ValueError("survey_in_use")
     values = definition(body, settings)
+    values["audience_targets"] = body.audience_targets
     if survey_revision(survey) != body.revision:
         if all(getattr(survey, key) == value for key, value in values.items()):
             return survey
         raise ValueError("survey_changed")
     for key, value in values.items():
         setattr(survey, key, value)
+    await session.flush()
+    return survey
+
+
+async def edit_survey_audience(session: AsyncSession, body: SurveyAudienceBody) -> Survey:
+    survey = await session.get(Survey, body.survey_id, with_for_update=True, populate_existing=True)
+    if survey is None:
+        raise ValueError("survey_unavailable")
+    if (
+        survey_revision(survey) != body.revision
+        and survey.audience_targets != body.audience_targets
+    ):
+        raise ValueError("survey_changed")
+    survey.audience_targets = body.audience_targets
     await session.flush()
     return survey
 
@@ -190,6 +220,7 @@ async def publish(
         **definition(body, settings),
         "request_key": str(body.request_key),
         "targets": body.targets,
+        "audience_targets": body.audience_targets,
     }
     survey = await session.scalar(
         insert(Survey)
@@ -252,17 +283,48 @@ async def enroll_recipients(session: AsyncSession, survey_id: int, recipients: l
     for offset in range(0, len(recipients), 400):
         ids = (
             await session.scalars(
-                select(User.user_id).where(
+                select(User.user_id)
+                .where(
                     User.is_banned.is_(False), User.user_id.in_(recipients[offset : offset + 400])
                 )
+                .order_by(User.user_id)
+                .with_for_update(read=True, key_share=True)
             )
         ).all()
         if ids:
             await session.execute(
                 insert(SurveyRecipient)
-                .values([{"survey_id": survey_id, "user_id": uid} for uid in ids])
-                .on_conflict_do_nothing(index_elements=["survey_id", "user_id"])
+                .values([{"survey_id": survey_id, "user_id": uid, "invited": True} for uid in ids])
+                .on_conflict_do_update(
+                    index_elements=["survey_id", "user_id"],
+                    set_={"invited": True},
+                    where=SurveyRecipient.invited.is_(False),
+                )
             )
+
+
+def visible_to(
+    survey: Survey, recipient: SurveyRecipient | None, matched_targets: set[str]
+) -> bool:
+    targets = survey.audience_targets
+    if targets is None:
+        return recipient is not None and recipient.invited
+    return not targets or not matched_targets.isdisjoint(targets)
+
+
+async def available_surveys(
+    session: AsyncSession,
+    audience_service: AudienceSegmentationService,
+    user_id: int,
+    survey_id: int | None = None,
+    *,
+    include_closed: bool = False,
+) -> list[tuple[Survey, SurveyRecipient | None]]:
+    rows = await survey_dal.candidates(session, user_id, survey_id, include_closed=include_closed)
+    matched = await audience_service.matching_content_targets(
+        user_id, {target for survey, _ in rows for target in survey.audience_targets or []}
+    )
+    return [(s, row) for s, row in rows if visible_to(s, row, matched)][:50]
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,17 +345,29 @@ async def vote(
     survey_id: int,
     choice: int,
     step: int = 0,
+    *,
+    audience_service: AudienceSegmentationService | None = None,
 ) -> VoteReceipt:
+    survey = await session.get(
+        Survey, survey_id, with_for_update={"read": True}, populate_existing=True
+    )
+    if survey is None:
+        raise ValueError("survey_unavailable")
     user = await user_dal.lock_user_by_id(session, user_id)
     if user is None or user.is_banned:
         raise ValueError("survey_unavailable")
+    matched = (
+        await audience_service.matching_content_targets(user_id, set(survey.audience_targets))
+        if audience_service is not None and survey.audience_targets
+        else set()
+    )
     row = await session.get(
         SurveyRecipient, (survey_id, user_id), with_for_update=True, populate_existing=True
     )
-    if row is None:
+    if not visible_to(survey, row, matched):
         raise ValueError("survey_unavailable")
     answers = previous_answers(row)
-    if 0 <= step < len(answers):
+    if row is not None and 0 <= step < len(answers):
         completed = row.choice is not None
         grant = (
             await reward_dal.grant_for_event(session, user_id, "survey", str(survey_id))
@@ -309,10 +383,7 @@ async def vote(
             grant.amount_minor if grant else 0,
             grant.currency if grant else "",
         )
-    survey = await session.get(
-        Survey, survey_id, with_for_update={"read": True}, populate_existing=True
-    )
-    if survey is None or survey.closed:
+    if survey.closed:
         raise ValueError("survey_unavailable")
     questions = survey_questions(survey)
     if (
@@ -321,6 +392,9 @@ async def vote(
         or not 0 <= choice < len(questions[step]["options"])
     ):
         raise ValueError("survey_unavailable")
+    if row is None:
+        row = SurveyRecipient(survey_id=survey_id, user_id=user_id, invited=False)
+        session.add(row)
     answers.append(choice)
     if len(answers) < len(questions):
         row.answers = answers

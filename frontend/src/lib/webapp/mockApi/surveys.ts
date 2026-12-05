@@ -23,6 +23,7 @@ type Survey = {
   answers: number[];
   results: number[][];
   targets: string[];
+  audience_targets?: string[] | null;
   request_key?: string;
   enrolled: boolean;
 };
@@ -107,7 +108,9 @@ function save() {
 function available(s: Survey) {
   return (
     !s.closed &&
-    (s.enrolled || (s.id <= 2 && new URLSearchParams(location.search).has("survey_preview")))
+    (s.audience_targets
+      ? s.audience_targets.length === 0 || s.audience_targets.includes("active")
+      : s.enrolled || (s.id <= 2 && new URLSearchParams(location.search).has("survey_preview")))
   );
 }
 const appliedRewards = new Set<number>();
@@ -157,6 +160,7 @@ export function surveyMock(rawPath: string, options: RequestInit): unknown {
   if (
     ![
       "/admin/surveys/edit",
+      "/admin/surveys/audience",
       "/admin/surveys",
       "/admin/surveys/close",
       "/surveys",
@@ -178,7 +182,15 @@ export function surveyMock(rawPath: string, options: RequestInit): unknown {
           .slice(0, 100)
           .map((s) => ({
             ...s,
-            editable: !s.closed && !s.attached && !s.sent && !s.enrolled,
+            audience_targets: s.audience_targets ?? null,
+            sent: s.audience_targets == null ? s.sent : null,
+            editable:
+              !s.closed &&
+              !s.attached &&
+              !s.sent &&
+              !s.enrolled &&
+              s.audience_targets == null &&
+              !s.progress.length,
             revision: String(s.version || 1).padStart(64, "0"),
           }))
       ),
@@ -217,6 +229,7 @@ export function surveyMock(rawPath: string, options: RequestInit): unknown {
         answers: qs[0].options.map(() => 0),
         results: qs.map((q) => q.options.map(() => 0)),
         targets: d.targets ?? [],
+        audience_targets: d.audience_targets ?? null,
         request_key: d.request_key,
         enrolled: false,
       };
@@ -227,8 +240,23 @@ export function surveyMock(rawPath: string, options: RequestInit): unknown {
   }
   const item = list.find((s) => s.id === d.survey_id);
   if (!item) throw new Error("Survey unavailable");
+  if (path === "/admin/surveys/audience") {
+    if (d.revision !== String(item.version || 1).padStart(64, "0"))
+      return { ok: false, error: "survey_changed" };
+    item.audience_targets = d.audience_targets;
+    item.version = (item.version || 1) + 1;
+    save();
+    return { ok: true, survey_id: item.id };
+  }
   if (path === "/admin/surveys/edit") {
-    if (item.closed || item.sent || item.attached || item.enrolled)
+    if (
+      item.closed ||
+      item.sent ||
+      item.attached ||
+      item.enrolled ||
+      item.audience_targets != null ||
+      item.progress.length
+    )
       return { ok: false, error: "survey_in_use" };
     if (d.revision !== String(item.version || 1).padStart(64, "0"))
       return { ok: false, error: "survey_changed" };
@@ -240,6 +268,7 @@ export function surveyMock(rawPath: string, options: RequestInit): unknown {
       options: qs[0].options,
       questions: qs,
       appearance: { ...appearance, ...d.appearance },
+      audience_targets: d.audience_targets ?? null,
       mode: d.mode,
       days: d.days,
       regular_gb: d.regular_gb,

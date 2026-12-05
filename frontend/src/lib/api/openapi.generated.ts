@@ -2591,6 +2591,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/surveys/audience": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Survey Audience */
+    post: operations["post_admin_survey_audience_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/surveys/close": {
     parameters: {
       query?: never;
@@ -13384,6 +13401,15 @@ export interface components {
        */
       tone: "info" | "success" | "warning" | "danger";
     };
+    /** SurveyAudienceBody */
+    SurveyAudienceBody: {
+      /** Audience Targets */
+      audience_targets: string[] | null;
+      /** Revision */
+      revision: string;
+      /** Survey Id */
+      survey_id: number;
+    };
     /** SurveyBody */
     SurveyBody: {
       /**
@@ -13392,6 +13418,11 @@ export interface components {
        */
       amount_minor: number;
       appearance?: components["schemas"]["SurveyAppearance"];
+      /**
+       * Audience Targets
+       * @default null
+       */
+      audience_targets: string[] | null;
       /**
        * Currency
        * @default
@@ -13451,6 +13482,11 @@ export interface components {
        */
       amount_minor: number;
       appearance?: components["schemas"]["SurveyAppearance"];
+      /**
+       * Audience Targets
+       * @default null
+       */
+      audience_targets: string[] | null;
       /**
        * Currency
        * @default
@@ -13593,6 +13629,8 @@ export interface components {
       /** Answers */
       answers: number[];
       appearance: components["schemas"]["SurveyAppearance"];
+      /** Audience Targets */
+      audience_targets: string[] | null;
       /**
        * Choice
        * @default null
@@ -13635,7 +13673,7 @@ export interface components {
       /** Revision */
       revision: string;
       /** Sent */
-      sent: number;
+      sent: number | null;
       /** Targets */
       targets: string[];
     };
@@ -20294,6 +20332,33 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["SurveyBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["SurveyIdBody"];
+        };
+      };
+    };
+  };
+  post_admin_survey_audience_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SurveyAudienceBody"];
       };
     };
     responses: {

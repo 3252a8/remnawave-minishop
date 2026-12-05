@@ -1,5 +1,6 @@
 from pydantic import Field
 
+from bot.app.web.content_audiences import resolve_audience_service
 from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.request_parsing import parse_body_or_400
@@ -7,11 +8,12 @@ from bot.app.web.route_contracts import ok_envelope_for, register_contract
 from bot.services.surveys import (
     SurveyAppearance,
     SurveyQuestion,
+    available_surveys,
     previous_answers,
     survey_questions,
     vote,
 )
-from db.dal import survey_dal, user_dal
+from db.dal import user_dal
 from db.survey_models import Survey
 
 from .common import _json_error, _require_user_id
@@ -50,10 +52,11 @@ class SurveyItem(HttpResponseModel):
 class SurveyResult(SurveyItem):
     editable: bool
     revision: str
-    sent: int
+    sent: int | None
     answers: list[int]
     results: list[list[int]] = Field(default_factory=list)
     targets: list[str]
+    audience_targets: list[str] | None
 
 
 class SurveyReceipt(HttpResponseModel):
@@ -88,9 +91,19 @@ async def user_surveys_route(request):
         user = await user_dal.get_user_by_id(session, uid)
         if user is None or user.is_banned:
             return _json_error(403, "access_denied", "Access denied")
-        rows = await survey_dal.available(session, uid, int(raw_id) if raw_id is not None else None)
+        rows = await available_surveys(
+            session,
+            resolve_audience_service(request),
+            uid,
+            int(raw_id) if raw_id is not None else None,
+        )
         items = [
-            _item(s, choice=r.choice, promo_code=r.promo_code, progress=previous_answers(r))
+            _item(
+                s,
+                choice=r.choice if r else None,
+                promo_code=r.promo_code if r else None,
+                progress=previous_answers(r),
+            )
             for s, r in rows
         ]
     return json_response({"ok": True, "surveys": items}, headers={"Cache-Control": "no-store"})
@@ -102,7 +115,13 @@ async def user_survey_vote_route(request):
     async with get_session_factory(request)() as session:
         try:
             row = await vote(
-                session, get_settings(request), uid, body.survey_id, body.choice, body.step
+                session,
+                get_settings(request),
+                uid,
+                body.survey_id,
+                body.choice,
+                body.step,
+                audience_service=resolve_audience_service(request),
             )
             receipt = SurveyReceipt(
                 choice=row.choice,

@@ -4,8 +4,10 @@
   import { Send } from "$components/ui/icons.js";
   import MessageButtonsEditor from "$lib/admin/components/MessageButtonsEditor.svelte";
   import MessageComposer from "$lib/admin/components/MessageComposer.svelte";
-  import { getBroadcastStore } from "$lib/admin/context";
+  import MessageSurveyAttachment from "$lib/admin/components/MessageSurveyAttachment.svelte";
+  import { getAdminApi, getBroadcastStore } from "$lib/admin/context";
   import type { BroadcastButtonDraft } from "$lib/admin/stores/broadcastStore.svelte";
+  import { unwrap } from "$lib/webapp/publicApi";
 
   import type { TranslateFn } from "./userDetailTypes";
 
@@ -25,6 +27,7 @@
   // Shortcodes are advertised by the backend and shared with the broadcast
   // screen, so the composer offers the same set in both places.
   const broadcastStore = getBroadcastStore();
+  const api = getAdminApi();
   const shortcodes = $derived(broadcastStore.broadcastShortcodes);
 
   let text = $state("");
@@ -33,6 +36,9 @@
   let telegramEnabled = $state(false);
   let emailEnabled = $state(false);
   let buttons = $state<BroadcastButtonDraft[]>([]);
+  let surveyId = $state<number | null>(null);
+  let surveys = $state<{ id: number; question: string }[]>([]);
+  let catalogError = $state(false);
   let scheduleEnabled = $state(false);
   let scheduledAt = $state("");
   let scheduleNow = $state(Date.now());
@@ -63,7 +69,7 @@
   const canSend = $derived(
     !busy &&
       userId !== null &&
-      Boolean(text.trim() || image) &&
+      Boolean(text.trim() || image || surveyId) &&
       channels.length > 0 &&
       buttonsValid &&
       (!scheduleEnabled || scheduleValid)
@@ -116,6 +122,15 @@
     buttons = next;
   }
 
+  async function loadSurveys() {
+    try {
+      surveys = unwrap(await api("/admin/surveys/options")).surveys;
+      catalogError = false;
+    } catch {
+      catalogError = true;
+    }
+  }
+
   async function send(): Promise<void> {
     if (!canSend || userId === null) return;
     const schedule = scheduleEnabled;
@@ -127,6 +142,7 @@
       channels,
       emailSubject,
       buttons,
+      surveyId,
       image,
       scheduledAt: schedule ? scheduledAt : undefined,
     });
@@ -134,6 +150,7 @@
       text = "";
       emailSubject = "";
       buttons = [];
+      surveyId = null;
       image = null;
       scheduleEnabled = false;
       scheduledAt = "";
@@ -195,6 +212,15 @@
           onRequestPromoOptions={broadcastStore.loadPromoOptions}
         />
       </div>
+      <MessageSurveyAttachment
+        {at}
+        {surveys}
+        error={catalogError}
+        value={surveyId}
+        disabled={busy}
+        onchange={(value) => (surveyId = value)}
+        onload={() => void loadSurveys()}
+      />
     </div>
     <div class="admin-user-message-options">
       <div class="admin-field-label">

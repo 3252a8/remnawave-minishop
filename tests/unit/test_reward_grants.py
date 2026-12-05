@@ -824,6 +824,74 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "survey_unavailable"):
                 await vote(session, self.settings, 2, one.id, 1)
 
+    async def test_survey_audience_edits_control_listing_and_voting_keep_progress(self):
+        from uuid import uuid4
+
+        from bot.services.audience_segmentation import AudienceSegmentationService
+        from bot.services.surveys import (
+            SurveyAudienceBody,
+            SurveyBody,
+            available_surveys,
+            edit_survey_audience,
+            enroll_recipients,
+            publish,
+            survey_revision,
+            vote,
+        )
+        from db.dal.broadcast_audience_dal import set_user_exclusions
+
+        audiences = AudienceSegmentationService(self.sessions)
+        async with self.sessions.begin() as session:
+            await set_user_exclusions(session, 2, set(), {"never"})
+        async with self.sessions() as session:
+            survey = await publish(
+                session,
+                self.settings,
+                1,
+                SurveyBody(
+                    request_key=uuid4(),
+                    question="Experience",
+                    options=["A", "B"],
+                    audience_targets=["never"],
+                    questions=[
+                        {"question": "First?", "options": ["A", "B"]},
+                        {"question": "Next?", "options": ["C", "D"]},
+                    ],
+                ),
+                [],
+            )
+            survey_id = survey.id
+            assert (await available_surveys(session, audiences, 1))[0][0].id == survey_id
+            assert await available_surveys(session, audiences, 2, survey_id) == []
+            with self.assertRaisesRegex(ValueError, "survey_unavailable"):
+                await vote(session, self.settings, 2, survey_id, 0, audience_service=audiences)
+            partial = await vote(
+                session, self.settings, 1, survey_id, 1, audience_service=audiences
+            )
+            assert partial.answers == [1]
+            await session.commit()
+
+            async def change(targets):
+                await edit_survey_audience(
+                    session,
+                    SurveyAudienceBody(
+                        survey_id=survey_id,
+                        revision=survey_revision(survey),
+                        audience_targets=targets,
+                    ),
+                )
+                await session.commit()
+
+            await change([])
+            assert (await available_surveys(session, audiences, 2))[0][0].id == survey_id
+            await change(None)
+            assert await available_surveys(session, audiences, 1) == []
+            with self.assertRaisesRegex(ValueError, "survey_unavailable"):
+                await vote(session, self.settings, 1, survey_id, 0, step=1)
+            await enroll_recipients(session, survey_id, [1])
+            final = await vote(session, self.settings, 1, survey_id, 0, step=1)
+            assert final.completed and final.answers == [1, 0]
+
 
 def test_journal_grant_id_reads_only_the_line_prefix():
     assert journal_grant_id("reward.granted", "#12 · survey · 3 days") == 12

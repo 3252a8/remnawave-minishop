@@ -71,6 +71,7 @@ from .chain_0144_audience_history import CHAIN_0144_AUDIENCE_HISTORY
 from .chain_0145_promo_balance import CHAIN_0145_PROMO_BALANCE
 from .chain_0146_promo_issuance import CHAIN_0146_PROMO_ISSUANCE
 from .chain_0147_support_categories import CHAIN_0147_SUPPORT_CATEGORIES
+from .chain_0148_survey_audiences import CHAIN_0148_SURVEY_AUDIENCES
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -143,4 +144,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0145_PROMO_BALANCE,
     *CHAIN_0146_PROMO_ISSUANCE,
     *CHAIN_0147_SUPPORT_CATEGORIES,
+    *CHAIN_0148_SURVEY_AUDIENCES,
 ]

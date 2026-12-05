@@ -1,5 +1,6 @@
 from sqlalchemy import select
 
+from bot.app.web.content_audiences import resolve_audience_service
 from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.http_contracts import HttpResponseModel
 from bot.app.web.request_parsing import parse_body_or_400
@@ -7,10 +8,12 @@ from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register
 from bot.services.audience_segmentation import AudienceNotFoundError, AudienceUnavailableError
 from bot.services.partner_common import currency_scale
 from bot.services.surveys import (
+    SurveyAudienceBody,
     SurveyBody,
     SurveyEditBody,
     attached_surveys,
     edit_survey,
+    edit_survey_audience,
     publish,
     survey_questions,
     survey_revision,
@@ -22,7 +25,6 @@ from ..webapp.common import _json_error
 from ..webapp.response_helpers import json_response
 from ..webapp.surveys import SurveyIdBody, SurveyResult, _item
 from .auth import _require_admin_user_id
-from .broadcast import _resolve_audience_service
 
 
 class SurveyCatalog(HttpResponseModel):
@@ -72,15 +74,25 @@ async def admin_surveys_route(request):
         results = []
         for survey in surveys:
             counts = await survey_dal.counts(session, survey.id)
+            invited = (
+                await survey_dal.counts(session, survey.id, invitations_only=True)
+                if survey.audience_targets is None
+                else None
+            )
             results.append(
                 _item(
                     survey,
                     editable=not (
-                        survey.closed or survey.targets or counts or survey.id in attached
+                        survey.closed
+                        or survey.targets
+                        or survey.audience_targets is not None
+                        or counts
+                        or survey.id in attached
                     ),
                     revision=survey_revision(survey),
-                    sent=sum(counts.values()),
+                    sent=sum(invited.values()) if invited == counts else None,
                     targets=survey.targets,
+                    audience_targets=survey.audience_targets,
                     results=await survey_dal.question_totals(session, survey),
                     answers=[counts.get(i, 0) for i in range(len(survey.options))],
                 )
@@ -101,8 +113,12 @@ async def admin_survey_publish_route(request):
     actor = _require_admin_user_id(request)
     body = await parse_body_or_400(request, SurveyBody)
     try:
+        if body.audience_targets:
+            body.audience_targets = await resolve_audience_service(
+                request
+            ).validate_content_targets(body.audience_targets)
         ids = (
-            await _resolve_audience_service(request).resolve_targets(body.targets)
+            await resolve_audience_service(request).resolve_targets(body.targets)
             if body.targets
             else []
         )
@@ -120,6 +136,13 @@ async def admin_survey_publish_route(request):
 async def admin_survey_edit_route(request):
     _require_admin_user_id(request)
     body = await parse_body_or_400(request, SurveyEditBody)
+    if body.audience_targets:
+        try:
+            body.audience_targets = await resolve_audience_service(
+                request
+            ).validate_content_targets(body.audience_targets)
+        except (AudienceNotFoundError, AudienceUnavailableError) as exc:
+            return _json_error(400, "invalid_audience", str(exc))
     async with get_session_factory(request)() as session:
         try:
             survey = await edit_survey(session, get_settings(request), body)
@@ -128,6 +151,26 @@ async def admin_survey_edit_route(request):
         except ValueError as exc:
             await session.rollback()
             return _json_error(409, str(exc), str(exc))
+
+
+async def admin_survey_audience_route(request):
+    _require_admin_user_id(request)
+    body = await parse_body_or_400(request, SurveyAudienceBody)
+    if body.audience_targets:
+        try:
+            body.audience_targets = await resolve_audience_service(
+                request
+            ).validate_content_targets(body.audience_targets)
+        except (AudienceNotFoundError, AudienceUnavailableError) as exc:
+            return _json_error(400, "invalid_audience", str(exc))
+    async with get_session_factory(request)() as session:
+        try:
+            survey = await edit_survey_audience(session, body)
+            await session.commit()
+        except ValueError as exc:
+            await session.rollback()
+            return _json_error(409, str(exc), str(exc))
+    return json_response({"ok": True, "survey_id": survey.id})
 
 
 async def admin_survey_close_route(request):
@@ -180,6 +223,15 @@ register_contract(
     "admin_survey_edit_route",
     RouteContract(
         request_model=SurveyEditBody,
+        response_schema=ok_envelope_for(SurveyIdBody),
+        models=(SurveyIdBody,),
+    ),
+)
+
+register_contract(
+    "admin_survey_audience_route",
+    RouteContract(
+        request_model=SurveyAudienceBody,
         response_schema=ok_envelope_for(SurveyIdBody),
         models=(SurveyIdBody,),
     ),

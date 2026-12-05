@@ -17,6 +17,7 @@
   import { Input } from "$components/ui/index.js";
   import { ArrowLeft, Plus, Trash2, Eye, Copy, Pencil } from "$components/ui/icons.js";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
+  import ContentAudienceFields from "$lib/admin/components/ContentAudienceFields.svelte";
   import SurveyPreview from "./SurveyPreview.svelte";
   import SurveyResultsDialog from "./surveys/SurveyResultsDialog.svelte";
   import { currencyDisplay } from "$lib/currency";
@@ -54,6 +55,12 @@
     regular = $state(0),
     premium = $state(0);
   let editing = $state<Item | null>(null);
+  let visibility = $state<"all" | "selected" | "invited">("invited");
+  let targets = $state<string[]>([]);
+  const audienceOnly = $derived(editing !== null && !editing.editable);
+  const audienceTargets = $derived(
+    visibility === "invited" ? null : visibility === "all" ? [] : targets
+  );
   let preview = $state<{
     title: string;
     questions: { question: string; options: string[] }[];
@@ -134,15 +141,17 @@
     return { label: at("survey_status_active"), variant: "success" };
   }
   const valid = $derived(
-    (format === "quick" || (title.trim() && included.length >= 2)) &&
-      included.length &&
-      included.every(
-        (q) =>
-          q.question.trim() &&
-          q.options.every((s) => s.trim()) &&
-          new Set(q.options.map((s) => s.trim().toLowerCase())).size === q.options.length
-      ) &&
-      (mode === "none" || days > 0 || regular > 0 || premium > 0 || amountMinor > 0)
+    (visibility !== "selected" || targets.length > 0) &&
+      (audienceOnly ||
+        ((format === "quick" || (title.trim() && included.length >= 2)) &&
+          included.length &&
+          included.every(
+            (q) =>
+              q.question.trim() &&
+              q.options.every((s) => s.trim()) &&
+              new Set(q.options.map((s) => s.trim().toLowerCase())).size === q.options.length
+          ) &&
+          (mode === "none" || days > 0 || regular > 0 || premium > 0 || amountMinor > 0)))
   );
   let editorHeading = $state<HTMLHeadingElement>();
   $effect(() => {
@@ -167,6 +176,9 @@
     days = regular = premium = 0;
     error = "";
     editing = item && !copy ? item : null;
+    targets = copy ? [] : [...(item?.audience_targets ?? [])];
+    visibility =
+      copy || item?.audience_targets == null ? "invited" : targets.length ? "selected" : "all";
     amount = 0;
     if (item) {
       format = item.questions.length > 1 ? "series" : "quick";
@@ -183,7 +195,7 @@
       premium = item.premium_gb;
       if (item.amount_minor && item.currency === currency && balanceEnabled)
         amount = item.amount_minor / 10 ** scale;
-      else if (item.amount_minor) error = at("survey_balance_reconfigure");
+      else if (item.amount_minor && !audienceOnly) error = at("survey_balance_reconfigure");
     }
     composing = true;
     void tick().then(() => editorHeading?.focus());
@@ -238,33 +250,50 @@
     busy = true;
     error = "";
     try {
-      const entries = included.map((q) => ({
-        question: q.question.trim(),
-        options: q.options.map((s) => s.trim()),
-      }));
-      const payload = {
-        request_key: draftKey,
-        question: format === "series" ? title.trim() : entries[0].question,
-        options: entries[0].options,
-        questions: entries,
-        appearance: { ...appearance },
-        targets: [],
-        amount_minor: amountMinor,
-        currency: amountMinor ? currency : "",
-        mode,
-        days: mode === "none" ? 0 : days,
-        regular_gb: mode === "none" ? 0 : regular,
-        premium_gb: mode === "none" ? 0 : premium,
-      } satisfies Body;
-      if (editing) {
+      if (editing && audienceOnly) {
         unwrap(
-          await api("/admin/surveys/edit", {
+          await api("/admin/surveys/audience", {
             method: "POST",
-            body: JSON.stringify({ ...payload, survey_id: editing.id, revision: editing.revision }),
+            body: JSON.stringify({
+              survey_id: editing.id,
+              revision: editing.revision,
+              audience_targets: audienceTargets,
+            }),
           })
         );
       } else {
-        unwrap(await api("/admin/surveys", { method: "POST", body: JSON.stringify(payload) }));
+        const entries = included.map((q) => ({
+          question: q.question.trim(),
+          options: q.options.map((s) => s.trim()),
+        }));
+        const payload = {
+          request_key: draftKey,
+          question: format === "series" ? title.trim() : entries[0].question,
+          options: entries[0].options,
+          questions: entries,
+          appearance: { ...appearance },
+          audience_targets: audienceTargets,
+          amount_minor: amountMinor,
+          currency: amountMinor ? currency : "",
+          mode,
+          days: mode === "none" ? 0 : days,
+          regular_gb: mode === "none" ? 0 : regular,
+          premium_gb: mode === "none" ? 0 : premium,
+        } satisfies Body;
+        if (editing) {
+          unwrap(
+            await api("/admin/surveys/edit", {
+              method: "POST",
+              body: JSON.stringify({
+                ...payload,
+                survey_id: editing.id,
+                revision: editing.revision,
+              }),
+            })
+          );
+        } else {
+          unwrap(await api("/admin/surveys", { method: "POST", body: JSON.stringify(payload) }));
+        }
       }
       closeComposer();
       await refresh();
@@ -272,11 +301,10 @@
       const code =
         failure && typeof failure === "object" && "error" in failure ? String(failure.error) : "";
       if (code === "survey_in_use" || code === "survey_changed") await refresh();
-      error = at(
-        code === "survey_in_use" || code === "survey_changed"
-          ? "survey_edit_conflict"
-          : "survey_error"
-      );
+      if (code === "invalid_audience") error = at("broadcast_target_unavailable");
+      else if (code === "survey_in_use" || code === "survey_changed")
+        error = at("survey_edit_conflict");
+      else error = at("survey_error");
     } finally {
       busy = false;
     }
@@ -330,12 +358,12 @@
         ><ArrowLeft size={15} />{at("survey_back")}</AdminButton
       >
       <h2 id="survey-editor-title" bind:this={editorHeading} tabindex="-1">
-        {at(editing ? "survey_edit" : "survey_new")}
+        {at(audienceOnly ? "survey_edit_audience" : editing ? "survey_edit" : "survey_new")}
       </h2>
       <div class="survey-actions">
-        <AdminButton type="button" variant="ghost" onclick={() => showPreview()}
-          ><Eye size={15} />{at("survey_preview")}</AdminButton
-        >
+        {#if !audienceOnly}<AdminButton type="button" variant="ghost" onclick={() => showPreview()}
+            ><Eye size={15} />{at("survey_preview")}</AdminButton
+          >{/if}
         <AdminButton type="submit" variant="primary" disabled={busy || !valid}
           >{at("survey_save")}</AdminButton
         >
@@ -344,137 +372,160 @@
     {#if error}<p class="survey-error" role="alert">{error}</p>{/if}
     <Card.Root>
       <Card.Header class="admin-cn-card-header--lead">
-        <Card.Title class="admin-cn-card-title--section">{at("survey_questions")}</Card.Title>
+        <Card.Title class="admin-cn-card-title--section"
+          >{at("broadcast_label_audience")}</Card.Title
+        >
       </Card.Header>
       <Card.Content class="survey-card-body">
-        <AdminFormGrid columns={2}>
-          <AdminField label={at("survey_format")}
-            ><AdminSelect
-              value={format}
-              ariaLabel={at("survey_format")}
-              items={[
-                { value: "quick", label: at("survey_format_quick") },
-                { value: "series", label: at("survey_format_series") },
-              ]}
-              onValueChange={chooseFormat}
-            /></AdminField
-          >
-          {#if format === "series"}<AdminField label={at("survey_title")}
-              ><Input maxlength={400} bind:value={title} required /></AdminField
-            >{/if}
-        </AdminFormGrid>
-        {#each included as q, i (q.id)}
-          <section class="survey-question" aria-label={at("survey_question_number", { n: i + 1 })}>
-            {#if format === "series"}
-              <!-- A single quick question needs no "Question 1" heading over its own field. -->
-              <header>
-                <h3>{at("survey_question_number", { n: i + 1 })}</h3>
-                {#if questions.length > 2}<AdminButton
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onclick={() => questions.splice(i, 1)}
-                    ><Trash2 size={14} />{at("survey_remove_question")}</AdminButton
-                  >{/if}
-              </header>
-            {/if}
-            <AdminField label={at("survey_question")}
-              ><Input maxlength={400} bind:value={q.question} required /></AdminField
+        <ContentAudienceFields
+          {at}
+          mode={visibility}
+          {targets}
+          allowInvitation
+          disabled={busy}
+          onmodechange={(value) => (visibility = value)}
+          ontargetschange={(value) => (targets = value)}
+        />
+      </Card.Content>
+    </Card.Root>
+    {#if !audienceOnly}
+      <Card.Root>
+        <Card.Header class="admin-cn-card-header--lead">
+          <Card.Title class="admin-cn-card-title--section">{at("survey_questions")}</Card.Title>
+        </Card.Header>
+        <Card.Content class="survey-card-body">
+          <AdminFormGrid columns={2}>
+            <AdminField label={at("survey_format")}
+              ><AdminSelect
+                value={format}
+                ariaLabel={at("survey_format")}
+                items={[
+                  { value: "quick", label: at("survey_format_quick") },
+                  { value: "series", label: at("survey_format_series") },
+                ]}
+                onValueChange={chooseFormat}
+              /></AdminField
             >
-            <div class="survey-options">
-              {#each q.options as _, j (j)}
-                <div class="option-edit">
-                  <AdminField label={at("survey_option", { n: j + 1 })}
-                    ><Input maxlength={64} bind:value={q.options[j]} required /></AdminField
-                  >
-                  {#if q.options.length > 2}<AdminButton
+            {#if format === "series"}<AdminField label={at("survey_title")}
+                ><Input maxlength={400} bind:value={title} required /></AdminField
+              >{/if}
+          </AdminFormGrid>
+          {#each included as q, i (q.id)}
+            <section
+              class="survey-question"
+              aria-label={at("survey_question_number", { n: i + 1 })}
+            >
+              {#if format === "series"}
+                <!-- A single quick question needs no "Question 1" heading over its own field. -->
+                <header>
+                  <h3>{at("survey_question_number", { n: i + 1 })}</h3>
+                  {#if questions.length > 2}<AdminButton
                       type="button"
+                      size="sm"
                       variant="ghost"
-                      size="icon"
-                      aria-label={at("survey_remove_n", { n: j + 1 })}
-                      onclick={() => q.options.splice(j, 1)}><Trash2 size={16} /></AdminButton
+                      onclick={() => questions.splice(i, 1)}
+                      ><Trash2 size={14} />{at("survey_remove_question")}</AdminButton
                     >{/if}
-                </div>
-              {/each}
-            </div>
-            {#if q.options.length < 4}<div>
-                <AdminButton type="button" size="sm" onclick={() => q.options.push("")}
-                  ><Plus size={15} />{at("survey_add_option")}</AdminButton
-                >
-              </div>{/if}
-          </section>
-        {/each}
-        {#if format === "series" && questions.length < 20}<div>
-            <AdminButton type="button" onclick={() => questions.push(newQuestion())}
-              ><Plus size={16} />{at("survey_add_question")}</AdminButton
-            >
-          </div>{/if}
-      </Card.Content>
-    </Card.Root>
-    <Card.Root>
-      <Card.Header class="admin-cn-card-header--lead">
-        <Card.Title class="admin-cn-card-title--section">{at("survey_banner")}</Card.Title>
-      </Card.Header>
-      <Card.Content>
-        <BannerAppearanceFields {at} {...appearance} onchange={(v) => (appearance = v)} />
-      </Card.Content>
-    </Card.Root>
-    <Card.Root>
-      <Card.Header class="admin-cn-card-header--lead">
-        <Card.Title class="admin-cn-card-title--section">{at("survey_reward")}</Card.Title>
-      </Card.Header>
-      <Card.Content class="survey-card-body">
-        <AdminFormGrid columns={2}>
-          <AdminField label={at("survey_reward_mode")}
-            ><AdminSelect
-              ariaLabel={at("survey_reward_mode")}
-              value={mode}
-              items={[
-                { value: "none", label: at("survey_mode_none") },
-                { value: "instant", label: at("survey_mode_instant") },
-                { value: "promo", label: at("survey_mode_promo") },
-              ]}
-              onValueChange={(v) =>
-                (mode = v === "promo" ? "promo" : v === "instant" ? "instant" : "none")}
-            /></AdminField
-          >
-        </AdminFormGrid>
-        {#if mode !== "none"}<AdminFormGrid columns={4}>
-            <AdminField label={at("survey_days")}
-              ><Input type="number" min="0" max="36500" bind:value={days} /></AdminField
-            >
-            <AdminField label={at("reward_regular_gb")}
-              ><Input
-                type="number"
-                min="0"
-                max="1000000"
-                step="0.001"
-                bind:value={regular}
-              /></AdminField
-            >
-            <AdminField label={at("reward_premium_gb")}
-              ><Input
-                type="number"
-                min="0"
-                max="1000000"
-                step="0.001"
-                bind:value={premium}
-              /></AdminField
-            >
-            {#if mode === "instant" && balanceEnabled}<AdminField
-                label={at("survey_balance", { currency })}
+                </header>
+              {/if}
+              <AdminField label={at("survey_question")}
+                ><Input maxlength={400} bind:value={q.question} required /></AdminField
               >
-                <Input
+              <div class="survey-options">
+                {#each q.options as _, j (j)}
+                  <div class="option-edit">
+                    <AdminField label={at("survey_option", { n: j + 1 })}
+                      ><Input maxlength={64} bind:value={q.options[j]} required /></AdminField
+                    >
+                    {#if q.options.length > 2}<AdminButton
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={at("survey_remove_n", { n: j + 1 })}
+                        onclick={() => q.options.splice(j, 1)}><Trash2 size={16} /></AdminButton
+                      >{/if}
+                  </div>
+                {/each}
+              </div>
+              {#if q.options.length < 4}<div>
+                  <AdminButton type="button" size="sm" onclick={() => q.options.push("")}
+                    ><Plus size={15} />{at("survey_add_option")}</AdminButton
+                  >
+                </div>{/if}
+            </section>
+          {/each}
+          {#if format === "series" && questions.length < 20}<div>
+              <AdminButton type="button" onclick={() => questions.push(newQuestion())}
+                ><Plus size={16} />{at("survey_add_question")}</AdminButton
+              >
+            </div>{/if}
+        </Card.Content>
+      </Card.Root>
+      <Card.Root>
+        <Card.Header class="admin-cn-card-header--lead">
+          <Card.Title class="admin-cn-card-title--section">{at("survey_banner")}</Card.Title>
+        </Card.Header>
+        <Card.Content>
+          <BannerAppearanceFields {at} {...appearance} onchange={(v) => (appearance = v)} />
+        </Card.Content>
+      </Card.Root>
+      <Card.Root>
+        <Card.Header class="admin-cn-card-header--lead">
+          <Card.Title class="admin-cn-card-title--section">{at("survey_reward")}</Card.Title>
+        </Card.Header>
+        <Card.Content class="survey-card-body">
+          <AdminFormGrid columns={2}>
+            <AdminField label={at("survey_reward_mode")}
+              ><AdminSelect
+                ariaLabel={at("survey_reward_mode")}
+                value={mode}
+                items={[
+                  { value: "none", label: at("survey_mode_none") },
+                  { value: "instant", label: at("survey_mode_instant") },
+                  { value: "promo", label: at("survey_mode_promo") },
+                ]}
+                onValueChange={(v) =>
+                  (mode = v === "promo" ? "promo" : v === "instant" ? "instant" : "none")}
+              /></AdminField
+            >
+          </AdminFormGrid>
+          {#if mode !== "none"}<AdminFormGrid columns={4}>
+              <AdminField label={at("survey_days")}
+                ><Input type="number" min="0" max="36500" bind:value={days} /></AdminField
+              >
+              <AdminField label={at("reward_regular_gb")}
+                ><Input
                   type="number"
                   min="0"
-                  max={10 ** (15 - scale)}
-                  step={10 ** -scale}
-                  bind:value={amount}
-                />
-              </AdminField>{/if}
-          </AdminFormGrid>{/if}
-      </Card.Content>
-    </Card.Root>
+                  max="1000000"
+                  step="0.001"
+                  bind:value={regular}
+                /></AdminField
+              >
+              <AdminField label={at("reward_premium_gb")}
+                ><Input
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="0.001"
+                  bind:value={premium}
+                /></AdminField
+              >
+              {#if mode === "instant" && balanceEnabled}<AdminField
+                  label={at("survey_balance", { currency })}
+                >
+                  <Input
+                    type="number"
+                    min="0"
+                    max={10 ** (15 - scale)}
+                    step={10 ** -scale}
+                    bind:value={amount}
+                  />
+                </AdminField>{/if}
+            </AdminFormGrid>{/if}
+        </Card.Content>
+      </Card.Root>
+    {/if}
   </form>
 {:else}
   <div class="survey-catalog">
@@ -539,6 +590,15 @@
                           ? " · " + at("survey_questions_count", { count: s.questions.length })
                           : ""}</small
                       >
+                      <small
+                        >{at(
+                          s.audience_targets === null
+                            ? "survey_audience_recipients"
+                            : s.audience_targets.length
+                              ? "content_audience_selected"
+                              : "content_audience_all"
+                        )}</small
+                      >
                     </div>
                   </td>
                   <td data-label={headers[1]}>
@@ -547,6 +607,8 @@
                   <td class="survey-number" data-label={headers[2]}>
                     {#if s.editable}
                       <span class="admin-muted">{at("survey_not_sent")}</span>
+                    {:else if s.sent === null}
+                      <span>{votes(s)}</span>
                     {:else}
                       <div class="survey-identity">
                         <span
@@ -586,7 +648,14 @@
                           aria-label={at("survey_edit_named", { name: s.question })}
                           onclick={() => begin(s)}><Pencil size={15} /></AdminButton
                         >
-                      {:else}<AdminButton
+                      {:else}
+                        <AdminButton
+                          size="icon"
+                          variant="ghost"
+                          aria-label={at("survey_edit_audience_named", { name: s.question })}
+                          onclick={() => begin(s)}><Pencil size={15} /></AdminButton
+                        >
+                        <AdminButton
                           size="icon"
                           variant="ghost"
                           aria-label={at("survey_copy_named", { name: s.question })}

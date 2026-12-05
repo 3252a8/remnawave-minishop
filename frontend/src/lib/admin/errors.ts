@@ -111,6 +111,7 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   invalid_backup_parts: "error_invalid_backup_parts",
   bot_username_unavailable: "error_bot_username_unavailable",
   broadcast_schedule_future: "broadcast_schedule_future",
+  survey_audience_mismatch: "survey_audience_mismatch",
   button_kind_invalid: "error_invalid_payload",
   button_label_required: "error_button_label_required",
   button_label_too_long: "error_button_label_too_long",

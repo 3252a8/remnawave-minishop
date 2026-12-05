@@ -588,7 +588,7 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
         image = await prepare_message_image(upload)
     except MessageImageError as exc:
         return _error(400, exc.code, exc.detail)
-    from .broadcast_survey import append_survey, survey_matches_preview
+    from .broadcast_survey import append_survey, find_previewed_survey
 
     revision = await append_survey(request, body)
     if revision is None:
@@ -675,17 +675,23 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
 
     async_session_factory = get_session_factory(request)
     async with async_session_factory() as session:
-        if body.survey_id is not None and not await survey_matches_preview(
-            session, body.survey_id, revision
-        ):
-            return _error(409, "survey_changed")
+        personal_target_id = _personal_broadcast_target_id(target)
+        if body.survey_id is not None:
+            survey = await find_previewed_survey(session, body.survey_id, revision)
+            if survey is None:
+                return _error(409, "survey_changed")
+            if immediate and personal_target_id is not None and survey.audience_targets:
+                matched = await audience_service.matching_content_targets(
+                    personal_target_id, set(survey.audience_targets)
+                )
+                if not matched:
+                    return _error(400, "survey_audience_mismatch")
         promo_error = await _validate_broadcast_promo_codes(
             session, broadcast_promo_codes(resolved_buttons)
         )
         if promo_error is not None:
             return promo_error
         stored_image = await persist_message_image(session, image)
-        personal_target_id = _personal_broadcast_target_id(target)
         if personal_target_id is not None:
             audit_text = text or next(iter(texts.values()), "") or "[image]"
             await message_log_dal.create_message_log_no_commit(

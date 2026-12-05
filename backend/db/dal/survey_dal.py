@@ -1,28 +1,43 @@
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.survey_models import Survey, SurveyRecipient
 
 
-async def available(session: AsyncSession, user_id: int, survey_id: int | None = None):
+async def candidates(
+    session: AsyncSession,
+    user_id: int,
+    survey_id: int | None = None,
+    *,
+    include_closed: bool = False,
+) -> list[tuple[Survey, SurveyRecipient | None]]:
     query = (
         select(Survey, SurveyRecipient)
-        .join(SurveyRecipient)
-        .where(SurveyRecipient.user_id == user_id, Survey.closed.is_(False))
+        .outerjoin(
+            SurveyRecipient,
+            and_(SurveyRecipient.survey_id == Survey.id, SurveyRecipient.user_id == user_id),
+        )
+        .where(or_(Survey.audience_targets.is_not(None), SurveyRecipient.invited.is_(True)))
     )
+    if not include_closed:
+        query = query.where(Survey.closed.is_(False))
     if survey_id is not None:
         query = query.where(Survey.id == survey_id)
     else:
-        query = query.order_by(SurveyRecipient.choice.is_not(None), Survey.id.desc()).limit(50)
-    return (await session.execute(query)).all()
+        query = query.order_by(SurveyRecipient.choice.is_not(None), Survey.id.desc())
+    return [(survey, recipient) for survey, recipient in await session.execute(query)]
 
 
-async def counts(session: AsyncSession, survey_id: int) -> dict[int | None, int]:
-    rows = await session.execute(
-        select(SurveyRecipient.choice, func.count())
-        .where(SurveyRecipient.survey_id == survey_id)
-        .group_by(SurveyRecipient.choice)
+async def counts(
+    session: AsyncSession, survey_id: int, *, invitations_only: bool = False
+) -> dict[int | None, int]:
+    # Keep prior answers in results even if the survey later switches to invitations.
+    query = select(SurveyRecipient.choice, func.count()).where(
+        SurveyRecipient.survey_id == survey_id
     )
+    if invitations_only:
+        query = query.where(SurveyRecipient.invited.is_(True))
+    rows = await session.execute(query.group_by(SurveyRecipient.choice))
     return dict(rows.tuples().all())
 
 
@@ -50,6 +65,7 @@ async def merge_votes(session: AsyncSession, source_id: int, target_id: int) -> 
         if target is None:
             row.user_id = target_id
         else:
+            target.invited = target.invited or row.invited
             if target.choice is None and (
                 row.choice is not None or len(row.answers or []) > len(target.answers or [])
             ):

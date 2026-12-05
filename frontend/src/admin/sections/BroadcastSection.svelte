@@ -1,13 +1,14 @@
 <script lang="ts">
   import { getAdminApi, getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
   import { Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
-  import { Send, Plus, Trash2 } from "$components/ui/icons.js";
+  import { Send } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import { Label } from "$components/ui/primitives.js";
   import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
   import MessageButtonsEditor from "$lib/admin/components/MessageButtonsEditor.svelte";
   import MessageComposer from "$lib/admin/components/MessageComposer.svelte";
   import MessageLocaleTabs from "$lib/admin/components/MessageLocaleTabs.svelte";
+  import MessageSurveyAttachment from "$lib/admin/components/MessageSurveyAttachment.svelte";
   import { escapeHtml } from "$lib/richtext/escape";
   import { previewHtmlFromWire } from "$lib/richtext/telegramHtml";
   import { unwrap, type GetResponse } from "$lib/webapp/publicApi";
@@ -18,7 +19,6 @@
   let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
   const api = getAdminApi();
   type Survey = Extract<GetResponse<"/api/admin/surveys/options">, { ok: true }>["surveys"][number];
-  let choosingSurvey = $state(false);
   let surveys = $state<Survey[]>([]);
   let catalogError = $state(false);
   async function loadSurveys() {
@@ -478,42 +478,14 @@
             onRequestPromoOptions={broadcastStore.loadPromoOptions}
           />
         </div>
-        <div class="admin-field-label">
-          {#if choosingSurvey || broadcastStore.broadcastSurveyId}
-            <div class="survey-attachment"
-              ><span>{at("survey_attach")}</span><AdminButton
-                size="icon"
-                variant="ghost"
-                aria-label={at("survey_detach")}
-                onclick={() => {
-                  broadcastStore.updateField({ broadcastSurveyId: null });
-                  choosingSurvey = false;
-                }}><Trash2 size={16} /></AdminButton
-              ></div
-            >
-            <AdminSelect
-              value={String(broadcastStore.broadcastSurveyId ?? "")}
-              items={[
-                { value: "", label: at("survey_no_attachment") },
-                ...surveys.map((s) => ({ value: String(s.id), label: s.question })),
-              ]}
-              ariaLabel={at("survey_attach")}
-              onOpen={() => void loadSurveys()}
-              onValueChange={(v) =>
-                broadcastStore.updateField({ broadcastSurveyId: Number(v) || null })}
-            />
-          {:else}<div
-              ><AdminButton
-                variant="ghost"
-                controlSize="md"
-                onclick={() => {
-                  choosingSurvey = true;
-                  void loadSurveys();
-                }}><Plus size={16} />{at("survey_attach")}</AdminButton
-              ></div
-            >{/if}
-          {#if catalogError}<small role="alert">{at("survey_error")}</small>{/if}
-        </div>
+        <MessageSurveyAttachment
+          {at}
+          {surveys}
+          error={catalogError}
+          value={broadcastStore.broadcastSurveyId}
+          onchange={(value) => broadcastStore.updateField({ broadcastSurveyId: value })}
+          onload={() => void loadSurveys()}
+        />
       </section>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <AdminButton
@@ -545,12 +517,6 @@
   .broadcast-extras h4 {
     margin: 0;
   }
-  .survey-attachment {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
   .survey-buttons {
     display: grid;
     gap: 0.3rem;

@@ -18541,6 +18541,44 @@
         "title": "SurveyAppearance",
         "type": "object"
       },
+      "SurveyAudienceBody": {
+        "properties": {
+          "audience_targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Targets"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "survey_id": {
+            "minimum": 1,
+            "title": "Survey Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survey_id",
+          "revision",
+          "audience_targets"
+        ],
+        "title": "SurveyAudienceBody",
+        "type": "object"
+      },
       "SurveyBody": {
         "properties": {
           "amount_minor": {
@@ -18552,6 +18590,24 @@
           },
           "appearance": {
             "$ref": "#/components/schemas/SurveyAppearance"
+          },
+          "audience_targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Audience Targets"
           },
           "currency": {
             "default": "",
@@ -18683,6 +18739,24 @@
           },
           "appearance": {
             "$ref": "#/components/schemas/SurveyAppearance"
+          },
+          "audience_targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Audience Targets"
           },
           "currency": {
             "default": "",
@@ -19025,6 +19099,20 @@
           "appearance": {
             "$ref": "#/components/schemas/SurveyAppearance"
           },
+          "audience_targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Targets"
+          },
           "choice": {
             "anyOf": [
               {
@@ -19122,8 +19210,15 @@
             "type": "string"
           },
           "sent": {
-            "title": "Sent",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent"
           },
           "targets": {
             "items": {
@@ -19148,7 +19243,8 @@
           "revision",
           "sent",
           "answers",
-          "targets"
+          "targets",
+          "audience_targets"
         ],
         "title": "SurveyResult",
         "type": "object"
@@ -33465,6 +33561,62 @@
           }
         ],
         "summary": "Admin Survey Publish",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/surveys/audience": {
+      "post": {
+        "operationId": "post_admin_survey_audience_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyAudienceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SurveyIdBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Survey Audience",
         "tags": [
           "admin"
         ]

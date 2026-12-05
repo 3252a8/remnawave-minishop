@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Index, String, func
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Index, String, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
@@ -15,6 +15,8 @@ class Survey(Base):
     questions: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     appearance: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     targets: Mapped[list[str]] = mapped_column(JSON)
+    # SQL NULL preserves invitation-only surveys. An empty list means everyone.
+    audience_targets: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
     mode: Mapped[str] = mapped_column(String(8))
     benefit: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -30,6 +32,7 @@ class SurveyRecipient(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
     )
+    invited: Mapped[bool] = mapped_column(server_default=true())
     choice: Mapped[int | None]
     answers: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
     voted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

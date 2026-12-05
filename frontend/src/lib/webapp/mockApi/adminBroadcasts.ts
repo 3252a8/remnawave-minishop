@@ -466,6 +466,7 @@ export function adminBroadcastDemoResponse({
       const currentId = String(DATASET.currentUser?.user_id);
       const included =
         targets.includes("all") ||
+        targets.includes(`user:${currentId}`) ||
         targets.some((t) => targetMembers(t).some((u) => String(u.user_id) === currentId));
       attachDemoSurvey(
         Number(body.survey_id),

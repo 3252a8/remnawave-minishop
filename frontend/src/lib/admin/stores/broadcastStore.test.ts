@@ -218,11 +218,13 @@ describe("broadcastStore", () => {
         channels: ["email"],
         emailSubject: "News",
         buttons: [],
+        surveyId: 7,
       })
     ).toBeNull();
 
     const payload = JSON.parse(api.mock.calls[0][1].body);
     expect(payload.target).toBe("user:-1351969585506524");
+    expect(payload.survey_id).toBe(7);
     expect(payload.channels).toEqual(["email"]);
     expect(payload.scheduled_at).toBeNull();
   });

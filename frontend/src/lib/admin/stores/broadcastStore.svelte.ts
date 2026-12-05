@@ -72,6 +72,7 @@ export type SingleUserMessage = {
   channels: string[];
   emailSubject: string;
   buttons: BroadcastButtonDraft[];
+  surveyId?: number | null;
   image?: File | null;
   scheduledAt?: string;
 };
@@ -527,7 +528,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
     try {
       const body = {
-        survey_id: null,
+        survey_id: input.surveyId ?? null,
         target: `user:${Math.trunc(input.userId)}`,
         text: input.text.trim(),
         channels: input.channels,
