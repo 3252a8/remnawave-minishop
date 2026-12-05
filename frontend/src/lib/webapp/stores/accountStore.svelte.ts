@@ -91,6 +91,8 @@ export type AccountStore = AccountState & {
   confirmSetPassword(): Promise<void>;
   linkTelegramAccount(getTelegramMiniAppInitData?: () => string): Promise<void>;
   linkTelegramFromSettings(): Promise<void>;
+  /** Signed Mini App launch data, or "" outside Telegram; read after the SDK is ready. */
+  readTelegramMiniAppInitData(): Promise<string>;
   openTelegramMergeDialog(forCheckout?: boolean): void;
   closeTelegramMergeDialog(): void;
   completeTelegramMerge(response: unknown): Promise<void>;
@@ -184,6 +186,7 @@ export function createAccountStore({
     confirmSetPassword,
     linkTelegramAccount,
     linkTelegramFromSettings,
+    readTelegramMiniAppInitData,
     openTelegramMergeDialog,
     closeTelegramMergeDialog,
     completeTelegramMerge,
@@ -627,6 +630,15 @@ export function createAccountStore({
       }
     } finally {
       updateState((s) => ({ ...s, linkTelegramBusy: false }));
+    }
+  }
+
+  async function readTelegramMiniAppInitData(): Promise<string> {
+    try {
+      if (telegramSdk.hasLaunchParams()) await telegramSdk.ensureForAction();
+      return getTelegramMiniAppInitData() || "";
+    } catch {
+      return "";
     }
   }
 

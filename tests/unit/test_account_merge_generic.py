@@ -17,7 +17,11 @@ from bot.app.web.webapp import account_merge_generic as routes
 from bot.app.web.webapp import account_merge_proof as proofs
 from bot.app.web.webapp import external_oauth, passkeys
 from bot.app.web.webapp.external_oauth_providers import ExternalProvider, ExternalProviderKey
-from bot.app.web.webapp.payloads import WebAppAccountMergePayload, WebAppExternalIdentityPayload
+from bot.app.web.webapp.payloads import (
+    WebAppAccountMergePayload,
+    WebAppExternalIdentityPayload,
+    WebAppTelegramAuthPayload,
+)
 from db.models import WebAuthnChallenge
 
 PROVIDERS = ("telegram", "google", "yandex", "discord", "future_provider", "email")
@@ -353,5 +357,60 @@ def test_passkey_from_another_merge_attempt_is_rejected_before_consumption() -> 
         assert response.status == 400
         api.assert_not_called()
         assert proofs.MERGE_COOKIE not in response.cookies
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("signed_telegram_id", "target_telegram_id", "expected_status"),
+    [(99, 99, 200), (77, 99, 409), (None, 99, 401), (99, None, 409)],
+)
+def test_signed_telegram_data_confirms_only_the_kept_accounts_telegram(
+    signed_telegram_id: int | None, target_telegram_id: int | None, expected_status: int
+) -> None:
+    """Mini App initData confirms the kept account without the browser OAuth redirect."""
+
+    async def scenario() -> None:
+        request = _request("email")
+        target = SimpleNamespace(user_id=101, telegram_id=target_telegram_id, is_banned=False)
+        signed = {"id": signed_telegram_id} if signed_telegram_id is not None else None
+        validate = AsyncMock(return_value=signed)
+        with (
+            patch.object(routes, "_require_user_id", return_value=101),
+            patch.object(routes, "get_session_factory", return_value=_Factory()),
+            patch.object(routes.user_dal, "get_user_by_id", AsyncMock(return_value=target)),
+            patch.object(
+                routes,
+                "_parse_model_payload",
+                AsyncMock(return_value=WebAppTelegramAuthPayload(init_data="signed")),
+            ),
+            patch.object(routes, "_validate_telegram_auth_payload", validate),
+        ):
+            response = await routes.account_merge_telegram_verify_route(request)
+        assert response.status == expected_status
+        assert validate.await_args is not None
+        assert validate.await_args.args[1] == {"init_data": "signed", "id_token": "", "nonce": ""}
+        assert "rw_webapp_session" not in response.cookies
+        if expected_status == 200:
+            request.cookies[proofs.MERGE_COOKIE] = response.cookies[proofs.MERGE_COOKIE].value
+            proof = proofs.read_merge_proof(request, 101)
+            assert proof and proof["target_confirmed"]
+        else:
+            assert proofs.MERGE_COOKIE not in response.cookies
+
+    asyncio.run(scenario())
+
+
+def test_signed_telegram_confirmation_requires_a_pending_merge() -> None:
+    async def scenario() -> None:
+        request = SimpleNamespace(app={"settings": _settings()}, cookies={})
+        validate = AsyncMock()
+        with (
+            patch.object(routes, "_require_user_id", return_value=101),
+            patch.object(routes, "_validate_telegram_auth_payload", validate),
+        ):
+            response = await routes.account_merge_telegram_verify_route(request)
+        assert response.status == 410
+        validate.assert_not_awaited()
 
     asyncio.run(scenario())

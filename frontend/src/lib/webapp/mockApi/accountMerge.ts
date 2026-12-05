@@ -48,6 +48,11 @@ export function accountMergeDemoResponse(path: string, options: RequestInit): un
     confirmed = true;
     return { ok: true };
   }
+  if (path === "/account/merge/telegram/verify" && method === "POST") {
+    if (!jsonBody(options).init_data) return { ok: false, error: "invalid_auth" };
+    confirmed = true;
+    return { ok: true };
+  }
   if (path === "/account/merge/status" && method === "GET") {
     return {
       ok: true,

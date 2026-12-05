@@ -16,9 +16,10 @@ from db.dal import user_dal, user_email_dal
 from db.dal.user_dal import UserMergeConflictError
 from db.models import User, UserExternalIdentity, UserPasskeyCredential
 
-from .account_merge_proof import clear_merge_proof, read_merge_proof
+from .account_merge_proof import clear_merge_proof, confirm_merge_target, read_merge_proof
 from .auth_common import _build_webapp_auth_response
 from .auth_email import _request_email_code
+from .auth_oauth import _validate_telegram_auth_payload
 from .auth_panel import (
     _build_account_merge_notice,
     _merge_users_for_web,
@@ -31,7 +32,7 @@ from .common import (
     _parse_model_payload,
     _require_user_id,
 )
-from .payloads import WebAppAccountMergePayload
+from .payloads import WebAppAccountMergePayload, WebAppTelegramAuthPayload
 from .response_helpers import json_response
 
 logger = logging.getLogger(__name__)
@@ -142,6 +143,36 @@ async def account_merge_request_route(request: web.Request) -> web.Response:
         language_code=language,
         target_user_id=user_id,
     )
+
+
+async def account_merge_telegram_verify_route(request: web.Request) -> web.Response:
+    """Confirm the kept account with fresh signed Telegram data, such as Mini App initData.
+
+    A Mini App cannot complete the browser OAuth redirect, and that redirect is unavailable
+    without a Telegram OAuth secret. The signed payload proves the same Telegram identity.
+    """
+    user_id = _require_user_id(request)
+    proof = read_merge_proof(request, user_id)
+    if not proof:
+        return _json_error(410, "account_merge_proof_expired", "Repeat account linking")
+    payload = await _parse_model_payload(request, WebAppTelegramAuthPayload)
+    telegram_user = await _validate_telegram_auth_payload(
+        request, payload.model_dump(mode="json", exclude_none=True)
+    )
+    if not telegram_user:
+        return _json_error(401, "invalid_auth", "Invalid Telegram auth data")
+    async with get_session_factory(request)() as session:
+        user = await user_dal.get_user_by_id(session, user_id)
+    if not user or user.is_banned:
+        return _json_error(403, "access_denied", "Access denied")
+    if not user.telegram_id or int(user.telegram_id) != int(telegram_user["id"]):
+        return _json_error(409, "account_merge_confirmation_required", "Confirm account login")
+    response = json_response({"ok": True})
+    if not confirm_merge_target(
+        request, response, user_id=user_id, challenge=str(proof["challenge"])
+    ):
+        return _json_error(410, "account_merge_proof_expired", "Repeat account linking")
+    return response
 
 
 async def account_merge_cancel_route(request: web.Request) -> web.Response:

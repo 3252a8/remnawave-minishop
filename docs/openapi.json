@@ -24468,6 +24468,55 @@
         ]
       }
     },
+    "/api/account/merge/telegram/verify": {
+      "post": {
+        "operationId": "post_account_merge_telegram_verify_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAppTelegramAuthPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Account Merge Telegram Verify",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/notification-preferences": {
       "post": {
         "operationId": "post_account_notification_preferences_route",

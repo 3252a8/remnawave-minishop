@@ -41,6 +41,10 @@ ACCOUNT_ROUTE_CONTRACTS: dict[str, RouteContract] = {
         request_model=WebAppPasskeyCredentialPayload,
         response_schema=ok_envelope_with(),
     ),
+    "account_merge_telegram_verify_route": user_contract(
+        request_model=WebAppTelegramAuthPayload,
+        response_schema=ok_envelope_with(),
+    ),
     "account_merge_status_route": user_contract(
         response_schema=ok_envelope_with(
             {

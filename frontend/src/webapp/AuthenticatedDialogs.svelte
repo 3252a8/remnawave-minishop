@@ -167,6 +167,7 @@
   open={accountStore.telegramMergeOpen}
   onclose={accountStore.closeTelegramMergeDialog}
   onmerged={accountStore.completeTelegramMerge}
+  readTelegramInitData={accountStore.readTelegramMiniAppInitData}
   {t}
 />
 

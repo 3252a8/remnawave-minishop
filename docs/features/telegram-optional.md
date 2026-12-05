@@ -64,6 +64,11 @@ Telegram identity можно свободно привязать к сущест
 на 10 минут. `GET /api/account/merge/status` показывает способы повторного входа в текущий,
 сохраняемый аккаунт. OAuth с `purpose=merge` подтверждает именно его уже привязанную identity;
 passkey использует `/api/account/merge/passkey/options` и `/api/account/merge/passkey/verify`.
+Внутри Mini App Telegram текущего аккаунта подтверждается подписанным `initData` через
+`POST /api/account/merge/telegram/verify`: переход на oauth.telegram.org и
+`TELEGRAM_OAUTH_CLIENT_SECRET` не нужны. Данные проверяются с тем же ограничением возраста
+`WEBAPP_AUTH_MAX_AGE_SECONDS` и должны принадлежать Telegram, уже привязанному к сохраняемому
+аккаунту.
 При доступном email-входе можно вместо этого запросить код через
 `POST /api/account/merge/request`. Включённый SMTP и подтверждённый email не обязательны,
 если аккаунт подтверждается провайдером или passkey.

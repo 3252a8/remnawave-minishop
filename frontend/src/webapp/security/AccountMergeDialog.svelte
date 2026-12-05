@@ -26,6 +26,8 @@
     onclose: VoidAction;
     onmerged: (response: unknown) => Promise<void>;
     beforeExternalReauth?: VoidAction;
+    /** Mini App launch data; when present, Telegram confirms without the OAuth redirect. */
+    readTelegramInitData?: () => Promise<string>;
     t: Translate;
   };
 
@@ -36,6 +38,7 @@
     onclose,
     onmerged,
     beforeExternalReauth,
+    readTelegramInitData,
     t,
   }: Props = $props();
   let code = $state("");
@@ -173,20 +176,31 @@
 
   async function reauthenticate(provider: string): Promise<void> {
     if (busy || externalOAuthNeedsBrowser(provider)) return;
-    if (provider !== "passkey") {
-      busy = true;
+    busy = true;
+    status = "";
+    isError = false;
+    // Inside Telegram the signed launch data already proves this account's Telegram.
+    const initData = provider === "telegram" ? ((await readTelegramInitData?.()) ?? "") : "";
+    if (provider !== "passkey" && !initData) {
       beforeExternalReauth?.();
       window.location.assign(buildExternalOAuthStartUrl(provider, "merge", currentLang));
       return;
     }
-    busy = true;
-    status = "";
-    isError = false;
     try {
-      await confirmAccountMergeWithPasskey(api);
+      if (initData)
+        unwrap(
+          await api("/account/merge/telegram/verify", {
+            method: "POST",
+            body: JSON.stringify({ init_data: initData }),
+          })
+        );
+      else await confirmAccountMergeWithPasskey(api);
       await loadStatus();
     } catch (error) {
-      status = errorMessage(error, t("wa_security_passkey_failed"));
+      status = errorMessage(
+        error,
+        t(initData ? "wa_auth_telegram_not_confirmed" : "wa_security_passkey_failed")
+      );
       isError = true;
     } finally {
       busy = false;

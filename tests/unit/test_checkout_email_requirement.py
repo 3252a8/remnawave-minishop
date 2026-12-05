@@ -94,6 +94,34 @@ class CheckoutEmailRequirementTests(IsolatedAsyncioTestCase):
                 target_user_id=17,
             )
 
+    async def test_confirmed_merge_refreshes_both_cabinet_profiles(self):
+        user = SimpleNamespace(user_id=17, is_banned=False, panel_user_uuid=None)
+        source = SimpleNamespace(user_id=18, is_banned=False, panel_user_uuid=None)
+        state = AsyncMock()
+        state.get_data.return_value = {
+            "checkout_account": 17,
+            "checkout_source": 18,
+            "checkout_until": datetime.now(UTC).timestamp() + 60,
+            "checkout_address": "buyer@example.test",
+        }
+        callback = MagicMock(from_user=SimpleNamespace(id=17))
+        callback.answer = AsyncMock()
+        settings = SimpleNamespace()
+        subscriptions = AsyncMock()
+        with (
+            patch.object(bot.user_dal, "get_user_by_telegram_id", AsyncMock(return_value=user)),
+            patch.object(bot, "owner", AsyncMock(return_value=source)),
+            patch.object(bot, "callback_message", return_value=AsyncMock()),
+            patch.object(bot, "merge_confirmed_accounts", AsyncMock(return_value=user)) as merge,
+            patch.object(bot, "invalidate_webapp_user_caches", AsyncMock()) as invalidate,
+            patch.object(bot, "finish", AsyncMock()) as finish,
+        ):
+            await bot.merge(callback, state, {}, AsyncMock(), settings, subscriptions)
+        self.assertEqual(merge.await_args.kwargs["source_user_id"], 18)
+        self.assertEqual(merge.await_args.kwargs["target_user_id"], 17)
+        invalidate.assert_awaited_once_with(settings, 17, 18, include_devices=True)
+        finish.assert_awaited_once()
+
 
 def _strings():
     strings = {"i18n_instance": MagicMock(), "current_language": "en"}

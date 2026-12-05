@@ -135,6 +135,31 @@ describe("accountStore", () => {
     expect(deps.showToast).not.toHaveBeenCalled();
   });
 
+  it("reads Mini App launch data for merge confirmation after the SDK is ready", async () => {
+    const order: string[] = [];
+    const { store } = makeAccountStore({
+      telegramSdk: {
+        hasLaunchParams: vi.fn(() => true),
+        ensureForAction: vi.fn(async () => void order.push("sdk")),
+      },
+      getTelegramMiniAppInitData: vi.fn(() => {
+        order.push("read");
+        return "signed-launch-data";
+      }),
+    });
+
+    await expect(store.readTelegramMiniAppInitData()).resolves.toBe("signed-launch-data");
+    expect(order).toEqual(["sdk", "read"]);
+
+    const { store: browserStore } = makeAccountStore({
+      telegramSdk: {
+        hasLaunchParams: vi.fn(() => false),
+        ensureForAction: vi.fn().mockRejectedValue(new Error("no sdk")),
+      },
+    });
+    await expect(browserStore.readTelegramMiniAppInitData()).resolves.toBe("");
+  });
+
   it("refreshes the retained email account after explicit merge", async () => {
     const { store, deps } = makeAccountStore();
 

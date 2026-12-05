@@ -28,6 +28,7 @@ from .account_merge_generic import (
     account_merge_confirm_route,
     account_merge_request_route,
     account_merge_status_route,
+    account_merge_telegram_verify_route,
 )
 from .asset_paths import (
     WEBAPP_DEFAULT_LOGO_PATH,
@@ -422,6 +423,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_post("/api/account/telegram/merge/confirm", account_telegram_merge_confirm_route)
     app.router.add_post("/api/account/merge/passkey/options", account_merge_passkey_options_route)
     app.router.add_post("/api/account/merge/passkey/verify", account_merge_passkey_verify_route)
+    app.router.add_post("/api/account/merge/telegram/verify", account_merge_telegram_verify_route)
     app.router.add_get("/api/account/merge/status", account_merge_status_route)
     app.router.add_post("/api/account/merge/request", account_merge_request_route)
     app.router.add_post("/api/account/merge/confirm", account_merge_confirm_route)

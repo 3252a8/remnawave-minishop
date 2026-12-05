@@ -129,4 +129,42 @@ for (const width of [390, 1440]) {
     await expect(dialog.locator(".account-merge-form input")).toHaveValue("123456");
     await expect(dialog.locator("[data-external-oauth-browser-hint]")).toBeVisible();
   });
+
+  test(`Mini App merge confirms Telegram with launch data at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await configure(page);
+    let confirmed = false;
+    const verified: unknown[] = [];
+    await page.route("**/api/account/merge/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/account/merge/telegram/verify") {
+        verified.push(route.request().postDataJSON());
+        confirmed = true;
+        return route.fulfill({ json: { ok: true } });
+      }
+      if (path !== "/api/account/merge/status") return route.fallback();
+      return route.fulfill({
+        json: {
+          ok: true,
+          providers: ["telegram"],
+          provider: "email",
+          email_available: false,
+          email: "",
+          target_confirmed: confirmed,
+        },
+      });
+    });
+    await page.goto("/settings/security?telegram_auth=account_merge_required&theme_preview=dark");
+    const dialog = page.locator(".account-merge-dialog");
+    await expect(dialog).toBeVisible();
+    const miniAppUrl = page.url();
+    await dialog.getByRole("button", { name: "Подтвердить через Telegram", exact: true }).click();
+    await expect(dialog.getByText(locales.ru.wa_account_merge_confirmed)).toBeVisible();
+    expect(verified).toEqual([{ init_data: "signed-test-data" }]);
+    expect(page.url()).toBe(miniAppUrl);
+    const opened = await page.evaluate(
+      () => (window as Window & { oauthOpenedUrls?: string[] }).oauthOpenedUrls
+    );
+    expect(opened).toEqual([]);
+  });
 }

@@ -11,6 +11,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.infra.event_payloads import AccountEmailLinkedPayload
 from bot.services.account_checkout_merge import merge_confirmed_accounts
 from bot.services.checkout_email import checkout_email_enabled, checkout_email_missing
@@ -307,12 +308,13 @@ async def merge(
         await callback.answer(tr(i18n_data, "error"), show_alert=True)
         return
     source_uuid = other.panel_user_uuid
+    source_user_id, target_user_id = int(other.user_id), int(user.user_id)
     try:
         merged = await merge_confirmed_accounts(
             subscription_service,
             session,
-            source_user_id=int(other.user_id),
-            target_user_id=int(user.user_id),
+            source_user_id=source_user_id,
+            target_user_id=target_user_id,
             reason="explicit_email_merge",
             send_user_email=True,
         )
@@ -333,6 +335,10 @@ async def merge(
     except Exception:
         await session.rollback()
         logger.exception("Panel reconciliation pending after bot checkout account merge")
+    # The cabinet must not show either account's pre-merge profile from its cache.
+    await invalidate_webapp_user_caches(
+        settings, target_user_id, source_user_id, include_devices=True
+    )
     await finish(message, state, i18n_data)
     await callback.answer()
 
