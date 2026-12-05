@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from bot.app.web.admin_api_impl.auth import _require_admin_user_id
 from bot.app.web.admin_api_impl.common import _error, _ok
 from bot.app.web.banner_appearance import banner_emoji_route
+from bot.app.web.content_audiences import resolve_audience_service
 from bot.app.web.context import get_i18n, get_session_factory
 from bot.app.web.http_contracts import HttpBodyModel
 from bot.app.web.request_parsing import parse_body_or_400
@@ -21,6 +22,11 @@ from bot.app.web.route_contracts import (
     register_contract,
 )
 from bot.app.web.webapp.common import _require_user_id
+from bot.services.audience_segmentation import (
+    AudienceNotFoundError,
+    AudienceUnavailableError,
+    ContentAudienceTargets,
+)
 from bot.services.banner_appearance import BannerAppearance, Tone
 from db.home_banner_model import HomeBanner
 
@@ -47,11 +53,13 @@ class BannerContent(BannerAppearance):
 class BannerWrite(BannerContent, HttpBodyModel):
     id: int | None = Field(default=None, gt=0)
     revision: int = Field(default=0, ge=0)
+    audience_targets: ContentAudienceTargets | None = None
 
 
 class BannerAdminItem(BannerContent):
     id: int
     revision: int
+    audience_targets: list[str]
 
 
 class BannerAdminList(BaseModel):
@@ -85,6 +93,7 @@ def _admin_item(row: HomeBanner) -> BannerAdminItem:
             "icon": row.icon,
             "icon_custom_emoji_id": row.icon_custom_emoji_id,
             "texts": row.texts,
+            "audience_targets": row.audience_targets,
             "starts_at": utc(row.starts_at),
             "ends_at": utc(row.ends_at),
         }
@@ -92,7 +101,7 @@ def _admin_item(row: HomeBanner) -> BannerAdminItem:
 
 
 async def home_banners_route(request: web.Request) -> web.Response:
-    _require_user_id(request)
+    user_id = _require_user_id(request)
     now = datetime.now(UTC)
     async with get_session_factory(request)() as session:
         rows = (
@@ -100,11 +109,18 @@ async def home_banners_route(request: web.Request) -> web.Response:
                 select(HomeBanner).where(HomeBanner.enabled.is_(True)).order_by(HomeBanner.id)
             )
         ).all()
+    windows = [(row, utc(row.starts_at), utc(row.ends_at)) for row in rows]
+    upcoming = [(row, start, end) for row, start, end in windows if end is None or end > now]
+    targets = {target for row, _, _ in upcoming for target in row.audience_targets}
+    matched = (
+        await resolve_audience_service(request).matching_content_targets(user_id, targets)
+        if targets
+        else set()
+    )
     visible = []
     boundaries = []
-    for row in rows:
-        start, end = utc(row.starts_at), utc(row.ends_at)
-        if end and end <= now:
+    for row, start, end in upcoming:
+        if row.audience_targets and matched.isdisjoint(row.audience_targets):
             continue
         if start and start > now:
             boundaries.append(start)
@@ -141,7 +157,18 @@ async def admin_home_banners_route(request: web.Request) -> web.Response:
 async def admin_home_banner_save_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     body = await parse_body_or_400(request, BannerWrite)
-    values = body.model_dump(exclude={"id", "revision"})
+    values = body.model_dump(exclude={"id", "revision", "audience_targets"})
+    if body.audience_targets is not None:
+        try:
+            values["audience_targets"] = (
+                await resolve_audience_service(request).validate_content_targets(
+                    body.audience_targets
+                )
+                if body.audience_targets
+                else []
+            )
+        except (AudienceNotFoundError, AudienceUnavailableError) as exc:
+            return _error(400, "invalid_audience", str(exc))
     async with get_session_factory(request)() as session:
         if body.id is None:
             row = HomeBanner(**values)

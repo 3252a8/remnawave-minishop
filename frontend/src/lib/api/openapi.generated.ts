@@ -9783,6 +9783,8 @@ export interface components {
     };
     /** BannerAdminItem */
     BannerAdminItem: {
+      /** Audience Targets */
+      audience_targets: string[];
       /**
        * Color
        * @default null
@@ -9883,6 +9885,11 @@ export interface components {
     };
     /** BannerWrite */
     BannerWrite: {
+      /**
+       * Audience Targets
+       * @default null
+       */
+      audience_targets: string[] | null;
       /**
        * Color
        * @default null

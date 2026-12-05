@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { AdminField, AdminFormGrid, AdminSelect } from "$components/patterns/admin/index.js";
   import type { TranslateFn } from "$components/patterns/admin/types";
   import { getBroadcastStore } from "$lib/admin/context";
@@ -23,19 +24,36 @@
     ontargetschange,
   }: Props = $props();
   const broadcast = getBroadcastStore();
+  onMount(() => {
+    if (mode === "selected") void broadcast.loadCounts({ forSelection: true });
+  });
   const modes = $derived([
     ...(allowInvitation ? [{ value: "invited", label: at("content_audience_invited") }] : []),
     { value: "all", label: at("content_audience_all") },
     { value: "selected", label: at("content_audience_selected") },
   ]);
   const audiences = $derived.by(() => {
-    const options = broadcast.BROADCAST_TARGET_OPTIONS.filter((option) => option.value !== "all");
+    const options = broadcast.BROADCAST_TARGET_OPTIONS.filter(
+      (option) => option.value !== "all"
+    ).map((option) =>
+      option.disabled && targets.includes(option.value)
+        ? {
+            ...option,
+            disabled: false,
+            locked: false,
+            label: `${option.label} · ${at("content_audience_unavailable")}`,
+          }
+        : option
+    );
     const known = new Set(options.map((option) => option.value));
     return [
       ...options,
       ...targets
         .filter((target) => !known.has(target))
-        .map((value) => ({ value, label: at("content_audience_unavailable") })),
+        .map((value) => ({
+          value,
+          label: at(broadcast.broadcastCountsLoading ? "loading" : "content_audience_unavailable"),
+        })),
     ];
   });
 </script>

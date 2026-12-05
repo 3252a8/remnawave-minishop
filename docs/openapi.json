@@ -10194,6 +10194,13 @@
       },
       "BannerAdminItem": {
         "properties": {
+          "audience_targets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Audience Targets",
+            "type": "array"
+          },
           "color": {
             "anyOf": [
               {
@@ -10301,7 +10308,8 @@
           "tone",
           "texts",
           "id",
-          "revision"
+          "revision",
+          "audience_targets"
         ],
         "title": "BannerAdminItem",
         "type": "object"
@@ -10456,6 +10464,24 @@
       },
       "BannerWrite": {
         "properties": {
+          "audience_targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Audience Targets"
+          },
           "color": {
             "anyOf": [
               {

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pydantic import ValidationError
@@ -35,16 +35,37 @@ class HomeBannerRouteTests(IsolatedAsyncioTestCase):
                             ends_at=end,
                         )
                     )
+                session.add(
+                    HomeBanner(
+                        tone="info",
+                        enabled=True,
+                        texts={"en": {"title": "subscriber notice"}},
+                        ends_at=now + timedelta(hours=1),
+                        audience_targets=["active", "admins"],
+                    )
+                )
+            matching = AsyncMock(side_effect=[set(), {"active"}])
             with (
                 patch.object(banners, "get_session_factory", return_value=factory),
-                patch.object(banners, "_require_user_id", return_value=1),
+                patch.object(banners, "_require_user_id", side_effect=[1, 2]),
+                patch.object(banners, "resolve_audience_service") as audience_service,
             ):
+                audience_service.return_value.matching_content_targets = matching
                 response = await banners.home_banners_route(MagicMock())
+                member_response = await banners.home_banners_route(MagicMock())
             import json
 
             payload = json.loads(response.body)
             assert [row["texts"]["en"]["title"] for row in payload["banners"]] == ["today"]
             assert datetime.fromisoformat(payload["next_change_at"]) == future
+            member = json.loads(member_response.body)
+            assert [row["texts"]["en"]["title"] for row in member["banners"]] == [
+                "today",
+                "subscriber notice",
+            ]
+            assert "audience_targets" not in member["banners"][1]
+            assert datetime.fromisoformat(member["next_change_at"]) == now + timedelta(hours=1)
+            matching.assert_awaited_with(2, {"active", "admins"})
         finally:
             await engine.dispose()
 
@@ -52,6 +73,7 @@ class HomeBannerRouteTests(IsolatedAsyncioTestCase):
 def test_banner_appearance_validation_and_upgrade_defaults():
     base = {"enabled": True, "tone": "info", "texts": {"en": {"title": "News"}}}
     assert banners.BannerWrite.model_validate(base).color is None
+    assert banners.BannerWrite.model_validate(base).audience_targets is None
     icon = {"color": "#116677", "icon": "🛠️", "icon_custom_emoji_id": "5368651601797984900"}
     assert (
         banners.BannerWrite.model_validate({**base, **icon}).model_dump(include=set(icon)) == icon

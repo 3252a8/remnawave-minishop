@@ -72,6 +72,7 @@ from .chain_0145_promo_balance import CHAIN_0145_PROMO_BALANCE
 from .chain_0146_promo_issuance import CHAIN_0146_PROMO_ISSUANCE
 from .chain_0147_support_categories import CHAIN_0147_SUPPORT_CATEGORIES
 from .chain_0148_survey_audiences import CHAIN_0148_SURVEY_AUDIENCES
+from .chain_0149_home_banner_audiences import CHAIN_0149_HOME_BANNER_AUDIENCES
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -145,4 +146,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0146_PROMO_ISSUANCE,
     *CHAIN_0147_SUPPORT_CATEGORIES,
     *CHAIN_0148_SURVEY_AUDIENCES,
+    *CHAIN_0149_HOME_BANNER_AUDIENCES,
 ]

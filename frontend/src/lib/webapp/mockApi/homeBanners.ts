@@ -32,27 +32,42 @@ const demo: Item[] = [
     starts_at: null,
     ends_at: null,
     texts: templates.maintenance,
+    audience_targets: [],
   },
 ];
 
 export function homeBannersResponse(path: string, options: RequestInit): unknown {
   if (path !== "/home/banners" && path !== "/admin/home/banners") return undefined;
   const stored = localStorage.getItem(key);
-  const rows: Item[] = stored ? JSON.parse(stored) : demo;
+  const storedRows: Item[] = stored ? JSON.parse(stored) : demo;
+  const rows = storedRows.map((row) => ({ ...row, audience_targets: row.audience_targets ?? [] }));
   if (path === "/home/banners") {
-    const now = Date.now();
-    const active = rows.filter(
+    const visibleToDemo = rows.filter(
       (row) =>
-        row.enabled &&
+        row.enabled && (!row.audience_targets.length || row.audience_targets.includes("active"))
+    );
+    const now = Date.now();
+    const active = visibleToDemo.filter(
+      (row) =>
         (!row.starts_at || Date.parse(row.starts_at) <= now) &&
         (!row.ends_at || Date.parse(row.ends_at) > now)
     );
-    const upcoming = rows
-      .filter((row) => row.enabled)
+    const upcoming = visibleToDemo
       .flatMap((row) => [row.starts_at, row.ends_at])
       .filter((v): v is string => !!v && Date.parse(v) > now)
       .sort();
-    return { ok: true, banners: active, next_change_at: upcoming[0] || null };
+    return {
+      ok: true,
+      banners: active.map(({ id, tone, texts, color, icon, icon_custom_emoji_id }) => ({
+        id,
+        tone,
+        texts,
+        color,
+        icon,
+        icon_custom_emoji_id,
+      })),
+      next_change_at: upcoming[0] || null,
+    };
   }
   if (options.method !== "POST") return { ok: true, banners: rows, templates };
   const body = jsonBody(options);
@@ -63,6 +78,7 @@ export function homeBannersResponse(path: string, options: RequestInit): unknown
     ...body,
     id: existing?.id || Math.max(0, ...rows.map((row) => row.id)) + 1,
     revision: (existing?.revision || 0) + 1,
+    audience_targets: body.audience_targets ?? existing?.audience_targets ?? [],
   };
   localStorage.setItem(key, JSON.stringify([saved, ...rows.filter((row) => row.id !== saved.id)]));
   return { ok: true, ...saved };

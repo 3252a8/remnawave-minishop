@@ -19,5 +19,6 @@ class HomeBanner(Base):
     icon: Mapped[str | None] = mapped_column(String(64))
     icon_custom_emoji_id: Mapped[str | None] = mapped_column(String(20))
     texts: Mapped[dict[str, dict[str, str]]] = mapped_column(JSON)
+    audience_targets: Mapped[list[str]] = mapped_column(JSON, server_default="[]")
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

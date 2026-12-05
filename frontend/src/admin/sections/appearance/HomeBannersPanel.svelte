@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { getAdminApi } from "$lib/admin/context";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
+  import ContentAudienceFields from "$lib/admin/components/ContentAudienceFields.svelte";
   import { openBannerPreview } from "$lib/webapp/bannerPreview";
   import { unwrap } from "$lib/webapp/publicApi";
   import type { components } from "$lib/api/openapi.generated";
@@ -37,6 +38,9 @@
   let editing = $state<Item | null>(null),
     enabled = $state(false),
     tone = $state<Item["tone"]>("info");
+  let visibility = $state<"all" | "selected">("all");
+  let targets = $state<string[]>([]);
+  const audienceValid = $derived(visibility === "all" || targets.length > 0);
   let start = $state(""),
     end = $state(""),
     language = $state<Language>("ru");
@@ -93,6 +97,8 @@
   function show(row: Item | null) {
     editing = row;
     enabled = row?.enabled ?? false;
+    targets = [...(row?.audience_targets ?? [])];
+    visibility = targets.length ? "selected" : "all";
     tone = row?.tone ?? "info";
     color = row?.color || "";
     icon = row?.icon || "";
@@ -110,7 +116,7 @@
     tone = name === "holiday" ? "success" : name === "incident" ? "danger" : "warning";
   }
   async function save() {
-    if (busy) return;
+    if (busy || !audienceValid) return;
     if (!texts.ru.title.trim() && !texts.en.title.trim()) {
       error = "banners_text_required";
       return;
@@ -129,6 +135,7 @@
       icon: icon || null,
       icon_custom_emoji_id: customEmojiId || null,
       enabled,
+      audience_targets: visibility === "all" ? [] : targets,
       texts: Object.fromEntries(Object.entries(texts).filter(([, copy]) => copy.title.trim())),
       starts_at: start ? new Date(start).toISOString() : null,
       ends_at: end ? new Date(end).toISOString() : null,
@@ -142,12 +149,16 @@
       );
       open = false;
     } catch (cause) {
+      const code = cause && typeof cause === "object" && "error" in cause ? cause.error : undefined;
       const conflict =
         typeof cause === "object" &&
         cause !== null &&
-        (("error" in cause && cause.error === "banner_changed") ||
-          ("status" in cause && cause.status === 409));
-      error = conflict ? "banners_conflict" : "banners_save_error";
+        (code === "banner_changed" || ("status" in cause && cause.status === 409));
+      error = conflict
+        ? "banners_conflict"
+        : code === "invalid_audience"
+          ? "broadcast_target_unavailable"
+          : "banners_save_error";
       if (conflict) await load();
     } finally {
       busy = false;
@@ -177,7 +188,10 @@
               ><strong
                 >{(row.texts[currentLang === "en" ? "en" : "ru"] || row.texts.en || row.texts.ru)
                   ?.title}</strong
-              ><small>{toneLabels[row.tone]} · {at(row.enabled ? "enabled" : "disabled")}</small
+              ><small
+                >{toneLabels[row.tone]} · {at(row.enabled ? "enabled" : "disabled")} · {at(
+                  row.audience_targets.length ? "content_audience_selected" : "content_audience_all"
+                )}</small
               ></div
             ><AdminButton variant="ghost" onclick={() => show(row)}
               ><Pencil size={14} />{at("banners_edit")}</AdminButton
@@ -275,6 +289,16 @@
       >
     </AdminFormGrid>
     <small>{at("banner_timezone", { zone })}</small>
+    <ContentAudienceFields
+      {at}
+      mode={visibility}
+      {targets}
+      disabled={busy}
+      onmodechange={(value) => {
+        if (value !== "invited") visibility = value;
+      }}
+      ontargetschange={(value) => (targets = value)}
+    />
     <label class="enabled"><Checkbox bind:checked={enabled} />{at("banners_enable")}</label>
     {#if error}<p role="alert">{at(error)}</p>{/if}
   </div>
@@ -282,7 +306,8 @@
       >{at("banner_preview_home")}</AdminButton
     ><AdminButton variant="ghost" disabled={busy} onclick={() => (open = false)}
       >{at("cancel")}</AdminButton
-    ><AdminButton variant="primary" disabled={busy} onclick={save}>{at("save")}</AdminButton
+    ><AdminButton variant="primary" disabled={busy || !audienceValid} onclick={save}
+      >{at("save")}</AdminButton
     >{/snippet}
 </Dialog>
 
