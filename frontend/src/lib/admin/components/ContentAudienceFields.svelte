@@ -25,7 +25,7 @@
   }: Props = $props();
   const broadcast = getBroadcastStore();
   onMount(() => {
-    if (mode === "selected") void broadcast.loadCounts({ forSelection: true });
+    if (mode === "selected") void broadcast.loadCounts();
   });
   const modes = $derived([
     ...(allowInvitation ? [{ value: "invited", label: at("content_audience_invited") }] : []),
@@ -67,7 +67,7 @@
       {disabled}
       onValueChange={(value) => {
         if (value === "all" || value === "selected" || value === "invited") onmodechange(value);
-        if (value === "selected") void broadcast.loadCounts({ forSelection: true });
+        if (value === "selected") void broadcast.loadCounts();
       }}
     />
   </AdminField>
@@ -79,7 +79,7 @@
         ariaLabel={at("broadcast_label_audience")}
         placeholder={at("broadcast_select_audiences")}
         {disabled}
-        onOpen={() => void broadcast.loadCounts({ forSelection: true })}
+        onOpen={() => void broadcast.loadCounts()}
         onMultipleValuesChange={(values) => {
           if (values.length <= 30) ontargetschange(values);
         }}

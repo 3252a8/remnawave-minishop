@@ -33,6 +33,8 @@ from db.models import (
 from db.reward_models import RewardGrant
 from tests.support.settings_stub import settings_stub
 
+LOCALES_DIR = Path(__file__).resolve().parents[2] / "locales"
+
 
 class RewardGrantTests(IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -891,6 +893,78 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             await enroll_recipients(session, survey_id, [1])
             final = await vote(session, self.settings, 1, survey_id, 0, step=1)
             assert final.completed and final.answers == [1, 0]
+
+    async def test_recovered_survey_broadcast_drops_recipients_outside_edited_audience(self):
+        from uuid import uuid4
+
+        from bot.middlewares.i18n import JsonI18n
+        from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
+        from bot.services.audience_segmentation import AudienceSegmentationService
+        from db.broadcast_models import AdminBroadcastDelivery
+        from db.dal import broadcast_dal
+        from db.dal.broadcast_audience_dal import set_user_exclusions
+        from db.survey_models import Survey
+
+        async with self.sessions() as session:
+            for user in await session.scalars(select(User)):
+                user.telegram_id = 100 + user.user_id
+            survey = Survey(
+                request_key=str(uuid4()),
+                question="Experience",
+                options=["A", "B"],
+                targets=[],
+                audience_targets=[],
+                mode="none",
+                benefit={"days": 0, "regular_gb": 0, "premium_gb": 0},
+            )
+            session.add(survey)
+            await session.flush()
+            broadcast = await broadcast_dal.create_broadcast(
+                session,
+                actor_id=None,
+                target="all",
+                user_ids=[1, 2],
+                channels=["telegram"],
+                exclude_blocked_telegram=False,
+                texts={"en": "Survey"},
+                email_subjects={},
+                buttons=[],
+                survey_id=survey.id,
+                scheduled_at=datetime.now(UTC),
+            )
+            broadcast.status = "running"
+            deliveries = await broadcast_dal.add_deliveries(
+                session,
+                broadcast,
+                [
+                    {"user_id": uid, "channel": "telegram", "destination": str(100 + uid)}
+                    for uid in (1, 2)
+                ],
+            )
+            for delivery in deliveries:
+                await broadcast_dal.mark_delivery_queued(session, int(delivery.delivery_id))
+            assert await broadcast_dal.recover_interrupted_broadcasts(session) == 2
+            survey.audience_targets = ["never"]
+            await set_user_exclusions(session, 2, set(), {"never"})
+            broadcast.status = "running"
+            await session.commit()
+
+        service = AdminBroadcastDeliveryService(
+            settings=self.settings,
+            session_factory=self.sessions,
+            i18n=JsonI18n(str(LOCALES_DIR), default="en"),
+            audience_service=AudienceSegmentationService(self.sessions),
+            queue_manager=None,
+            bot_username=None,
+        )
+        pending = await service._prepare_deliveries(broadcast, [1, 2], ["telegram"])
+        assert [int(delivery.user_id) for delivery in pending] == [1]
+        async with self.sessions() as session:
+            excluded = await session.scalar(
+                select(AdminBroadcastDelivery).where(AdminBroadcastDelivery.user_id == 2)
+            )
+            assert excluded is not None
+            assert (excluded.status, excluded.error) == ("failed", "survey_audience_mismatch")
 
 
 def test_journal_grant_id_reads_only_the_line_prefix():

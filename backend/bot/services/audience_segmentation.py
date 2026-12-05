@@ -89,6 +89,11 @@ def audience_target_user_id(target: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def audience_target_survey_id(target: str) -> int | None:
+    match = re.fullmatch(r"survey:([1-9][0-9]{0,9})", target)
+    return int(match.group(1)) if match else None
+
+
 class AudienceNotFoundError(ValueError):
     """Raised when a broadcast target is not registered."""
 
@@ -452,10 +457,9 @@ class AudienceSegmentationService:
                 )
             except DeviceInventoryUnavailable as exc:
                 raise AudienceUnavailableError(normalized) from exc
-        if re.fullmatch(r"survey:[1-9][0-9]{0,9}", normalized):
+        if survey_id := audience_target_survey_id(normalized):
             from db.survey_models import Survey, SurveyRecipient
 
-            survey_id = int(normalized.split(":")[1])
             stmt = (
                 select(SurveyRecipient.user_id)
                 .join(User, User.user_id == SurveyRecipient.user_id)
