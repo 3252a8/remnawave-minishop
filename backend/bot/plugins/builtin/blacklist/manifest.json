@@ -4,6 +4,7 @@
   "description": "Пометки в админке Minishop и уведомления о совпадениях с внешними чёрными списками. Автор исходного плагина — deadcxap.",
   "frontend": {
     "entry": "admin/index.js",
+    "preview": "blacklist-preview.webp",
     "styles": [
       "admin/index.css"
     ],

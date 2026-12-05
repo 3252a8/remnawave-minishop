@@ -25,6 +25,11 @@ for (const artifact of result.outputFiles) {
 }
 
 const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+const preview = await readFile(new URL(manifest.frontend.preview, root));
+const previewPath = `frontend/${manifest.frontend.preview}`;
+files[previewPath] = sha256(preview);
+await writeFile(new URL(previewPath, output), preview);
+
 const sources = (await readdir(root)).filter((name) => name.endsWith(".py"));
 for (const name of [...sources.sort(), "locales/en.json", "locales/ru.json", "LICENSE"]) {
   // Include Python and translations in the generation identity, even for backend-only updates.

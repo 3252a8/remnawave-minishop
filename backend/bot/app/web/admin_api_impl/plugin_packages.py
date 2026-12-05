@@ -380,7 +380,7 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
     relative = request.match_info["path"]
     state = await asyncio.to_thread(read_state, package_root())
     installation = state["installations"].get(plugin_id)
-    if not installation or not installation["enabled"] or installation["digest"] != digest:
+    if not installation or installation["digest"] != digest:
         raise PluginPackageError("plugin_asset_unavailable", status=404)
     if (
         not relative
@@ -388,16 +388,24 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
         or "\\" in relative
     ):
         raise PluginPackageError("plugin_asset_unavailable", status=404)
-    target = release_directory(package_root(), plugin_id, digest) / "frontend" / relative
-    manifest_path = release_directory(package_root(), plugin_id, digest) / "plugin.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    release = release_directory(package_root(), plugin_id, digest)
+    target = release / "frontend" / relative
+    manifest = json.loads((release / "plugin.json").read_text(encoding="utf-8"))
+    frontend = manifest.get("frontend")
+    content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
+    is_raster_preview = (
+        isinstance(frontend, dict)
+        and frontend.get("preview") == relative
+        and content_type in {"image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"}
+    )
+    if not installation["enabled"] and not is_raster_preview:
+        raise PluginPackageError("plugin_asset_unavailable", status=404)
     if f"frontend/{relative}" not in manifest["files"] or not target.is_file():
         raise PluginPackageError("plugin_asset_unavailable", status=404)
     data = await asyncio.to_thread(target.read_bytes)
     expected_digest = manifest["files"][f"frontend/{relative}"]
     if hashlib.sha256(data).hexdigest() != expected_digest:
         raise PluginPackageError("plugin_asset_corrupt", status=503)
-    content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
     cache_control = "private, immutable, max-age=31536000"
     etag = f'"{expected_digest}"'
     if _request_etag_matches(request, etag):
