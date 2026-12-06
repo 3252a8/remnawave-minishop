@@ -76,6 +76,14 @@ async def reserve_method(session: AsyncSession, user_id: int, method: str, subje
     return bool(first_subject and first_method)
 
 
+async def used_methods(session: AsyncSession, user_id: int) -> set[str]:
+    return set(
+        await session.scalars(
+            select(LoginRewardMethod.method).where(LoginRewardMethod.user_id == user_id)
+        )
+    )
+
+
 async def merge_link_history(session: AsyncSession, source_id: int, target_id: int) -> None:
     methods = (
         await session.execute(

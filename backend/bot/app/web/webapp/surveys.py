@@ -5,6 +5,7 @@ from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import ok_envelope_for, register_contract
+from bot.services.reward_service import RewardDeliveryStatus
 from bot.services.surveys import (
     SurveyAppearance,
     SurveyQuestion,
@@ -62,6 +63,7 @@ class SurveyResult(SurveyItem):
 class SurveyReceipt(HttpResponseModel):
     amount_minor: int = 0
     currency: str = ""
+    reward_status: RewardDeliveryStatus | None = None
     completed: bool
     progress: list[int]
     choice: int
@@ -130,6 +132,7 @@ async def user_survey_vote_route(request):
                 progress=row.answers,
                 amount_minor=row.amount_minor,
                 currency=row.currency,
+                reward_status=row.reward_status,
             )
             await session.commit()
         except ValueError as exc:

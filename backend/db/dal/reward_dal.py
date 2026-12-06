@@ -40,6 +40,20 @@ async def awaiting_login_rewards(session: AsyncSession, user_id: int) -> list[Re
     return list(grants)
 
 
+async def login_method_grants(
+    session: AsyncSession, user_id: int, methods: frozenset[str]
+) -> list[RewardGrant]:
+    grants = await session.scalars(
+        select(RewardGrant).where(
+            RewardGrant.user_id == user_id,
+            RewardGrant.source == "login_method",
+            RewardGrant.event_key.in_(methods),
+            RewardGrant.status.in_((AWAITING_PAYMENT, "pending", "applied", "failed")),
+        )
+    )
+    return list(grants)
+
+
 async def permanent_traffic(session: AsyncSession, user_id: int) -> tuple[int, int]:
     statement = (
         select(func.sum(RewardGrant.regular_bytes), func.sum(RewardGrant.premium_bytes))

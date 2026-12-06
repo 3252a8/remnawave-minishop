@@ -465,7 +465,11 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             self.assertEqual([(r.days, r.regular_bytes) for r in rows], [(2, GIB)])
 
     async def test_link_rewards_wait_for_paid_activation_and_keep_original_terms(self):
-        from bot.services.login_method_rewards import record_method, release_after_purchase
+        from bot.services.login_method_rewards import (
+            record_method,
+            release_after_purchase,
+            reward_views,
+        )
 
         settings = settings_stub(
             USER_BALANCE_ENABLED=True,
@@ -480,8 +484,13 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             LINK_REWARD_PASSKEY_REGULAR_GB=0,
             LINK_REWARD_PASSKEY_PREMIUM_GB=0,
             LINK_REWARD_PASSKEY_BALANCE_MINOR=2500,
+            webapp_auth_providers=["passkey"],
         )
         async with self.sessions.begin() as session:
+            offer = (await reward_views(session, settings, 1, set()))[0]
+            self.assertEqual((offer["method"], offer["status"]), ("passkey", "available"))
+            self.assertTrue(offer["requires_purchase"])
+            self.assertEqual(await reward_views(session, settings, 1, {"passkey"}), [])
             session.add(
                 Subscription(
                     user_id=1,
@@ -506,10 +515,17 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             )
             self.assertIsNone(await session.scalar(select(UserBalanceLedgerEntry)))
             settings.LINK_REWARD_GOOGLE_BALANCE_MINOR = 9000
+            receipts = await reward_views(session, settings, 1, {"google", "passkey"})
+            self.assertEqual(
+                [(r["method"], r["status"], r["amount_minor"]) for r in receipts],
+                [("google", "awaiting_payment", 1250), ("passkey", "awaiting_payment", 2500)],
+            )
             await release_after_purchase(session, settings, 1, mode="subscription", amount=100)
             await release_after_purchase(session, settings, 1, mode="subscription", amount=100)
 
         async with self.sessions() as session:
+            receipts = await reward_views(session, settings, 1, {"google", "passkey"})
+            self.assertEqual([r["status"] for r in receipts], ["pending", "applied"])
             rows = (await session.scalars(select(RewardGrant).order_by(RewardGrant.id))).all()
             self.assertEqual(
                 [(row.event_key, row.status, row.amount_minor) for row in rows],

@@ -5,21 +5,23 @@
     CheckCircle2,
     Circle,
     Fingerprint,
+    Gift,
     Key,
     Mail,
     Shield,
     Trash2,
   } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
+  import Badge from "$components/ui/badge.svelte";
   import Card from "$components/ui/card.svelte";
   import { AttentionDot } from "$components/ui/index.js";
-  import {
-    authProviderName,
-    buildExternalOAuthStartUrl,
-    orderAuthProviders,
-  } from "$lib/webapp/authHelpers.js";
+  import { authProviderName, orderAuthProviders } from "$lib/webapp/authHelpers.js";
   import type { ApiClient } from "$lib/webapp/publicApi.js";
-  import { passkeyRegistrationBlockReason, registerPasskey } from "$lib/webapp/passkeys.js";
+  import {
+    loginMethodRewardText,
+    type LoginMethodLink,
+    type LoginMethodReward,
+  } from "$lib/webapp/rewardPresentation";
   import type { Translate, UserProfile, VoidAction } from "$lib/webapp/types.js";
   import ProviderLogo from "../auth/ProviderLogo.svelte";
   import ExternalOAuthBrowserHint from "../auth/ExternalOAuthBrowserHint.svelte";
@@ -52,13 +54,12 @@
   type Props = {
     api: ApiClient["api"];
     authProviders?: string[];
-    brandTitle?: string;
     currentLang?: string;
     emailAuthEnabled?: boolean;
     emailChangeEnabled?: boolean;
     goSettings: VoidAction;
-    linkTelegramAccount: VoidAction;
-    openLinkEmailDialog: VoidAction;
+    loginMethodLink: LoginMethodLink;
+    onrewardreceipt: (reward: LoginMethodReward) => void;
     openSetPasswordDialog: VoidAction;
     openSubscriptionReissueDialog?: VoidAction;
     subscriptionReissueBusy?: boolean;
@@ -71,13 +72,12 @@
   let {
     api,
     authProviders = [],
-    brandTitle = "",
     currentLang = "ru",
     emailAuthEnabled = true,
     emailChangeEnabled = true,
     goSettings,
-    linkTelegramAccount,
-    openLinkEmailDialog,
+    loginMethodLink,
+    onrewardreceipt,
     openSetPasswordDialog,
     openSubscriptionReissueDialog = () => {},
     subscriptionReissueBusy = false,
@@ -107,6 +107,21 @@
     emailAuthEnabled && (authProviders.includes("email") || Boolean(user.email))
   );
   const telegramEnabled = $derived(authProviders.includes("telegram"));
+  const rewards = $derived(user.login_method_rewards ?? []);
+  const offers = $derived(
+    new Map(
+      rewards
+        .filter((reward) => reward.status === "available")
+        .map((reward) => [reward.method, reward])
+    )
+  );
+  const receipts = $derived(rewards.filter((reward) => reward.status !== "available"));
+  const rewardStatus = {
+    awaiting_payment: "wa_reward_awaiting_payment",
+    pending: "wa_reward_pending",
+    applied: "wa_survey_bonus_credited",
+    failed: "wa_reward_delivery_failed",
+  } as const;
   let busy = $state(false);
   let status = $state("");
   let emailChangeOpen = $state(false);
@@ -146,11 +161,6 @@
       return "";
     });
     return [...new Set(labels.filter(Boolean))].join(" · ");
-  }
-
-  function linkExternal(provider: string): void {
-    if (externalOAuthNeedsBrowser(provider, telegramMiniAppContext)) return;
-    window.location.assign(buildExternalOAuthStartUrl(provider, "link", currentLang));
   }
 
   function emailAddressSources(address: AccountEmailAddress): string {
@@ -205,37 +215,6 @@
     }
   }
 
-  async function addPasskey(): Promise<void> {
-    const blocked = passkeyRegistrationBlockReason(telegramMiniAppContext);
-    if (blocked) {
-      status =
-        blocked === "telegram_mini_app"
-          ? t(
-              "wa_security_passkey_browser_required",
-              {},
-              "Add passkeys from this site in a regular browser, not inside Telegram"
-            )
-          : t("wa_security_passkey_unsupported", {}, "Passkeys are not supported on this device");
-      return;
-    }
-    busy = true;
-    status = "";
-    try {
-      await registerPasskey(
-        api,
-        brandTitle || t("wa_security_passkey_default_name", {}, "Passkey")
-      );
-      window.location.reload();
-    } catch (error) {
-      status =
-        error instanceof Error && error.message === "passkey_unsupported"
-          ? t("wa_security_passkey_unsupported", {}, "Passkeys are not supported on this device")
-          : t("wa_security_passkey_failed", {}, "Could not add the passkey");
-    } finally {
-      busy = false;
-    }
-  }
-
   async function removePasskey(credentialId: string): Promise<void> {
     busy = true;
     status = "";
@@ -271,6 +250,24 @@
   });
 </script>
 
+{#snippet methodDetails(method: string, label: string, primary = false)}
+  {@const reward = offers.get(method)}
+  {#if label || reward}
+    <span class="security-method-details">
+      {#if primary}
+        <strong>{label}</strong>
+      {:else if label}
+        <small>{label}</small>
+      {/if}
+      {#if reward}
+        <Badge variant="success" wrap class="security-reward-badge">
+          {loginMethodRewardText(reward, t, currentLang)}
+        </Badge>
+      {/if}
+    </span>
+  {/if}
+{/snippet}
+
 <main class="content with-nav security-screen">
   <Card class="security-overview-card">
     <ScreenHeading
@@ -282,7 +279,25 @@
     </ScreenHeading>
   </Card>
 
-  <DeviceCleanupPreference {api} {t} />
+  {#if receipts.length}
+    <Card class="security-card">
+      <h2>{t("wa_login_reward_receipts_title")}</h2>
+      <div class="settings-list">
+        {#each receipts as reward (reward.method)}
+          {#if reward.status !== "available"}
+            <button type="button" class="settings-row" onclick={() => onrewardreceipt(reward)}>
+              <Gift size={21} />
+              <span>
+                <strong>{authProviderName(reward.method, t)}</strong>
+                <small>{t(rewardStatus[reward.status])}</small>
+              </span>
+              <ArrowRight size={17} />
+            </button>
+          {/if}
+        {/each}
+      </div>
+    </Card>
+  {/if}
 
   {#if subscriptionReissueVisible}
     <Card class="security-card">
@@ -308,22 +323,25 @@
 
   <Card class="security-card">
     <h2>{t("wa_security_login_methods", {}, "Login methods")}</h2>
+    {#if [...offers.values()].some((reward) => reward.requires_purchase)}
+      <p class="security-reward-conditions">{t("wa_login_reward_offer_after_purchase")}</p>
+    {/if}
     <div class="settings-list security-methods">
       {#if telegramEnabled}
         <button
           class="settings-row attention-wrap"
           type="button"
-          onclick={user.telegram_linked ? undefined : linkTelegramAccount}
+          onclick={user.telegram_linked ? undefined : () => loginMethodLink.start("telegram")}
+          disabled={loginMethodLink.busy}
         >
           {#if !user.telegram_linked}<AttentionDot />{/if}
           <ProviderLogo provider="telegram" size={21} />
           <span>
             <strong>Telegram</strong>
-            <small
-              >{user.telegram_linked
-                ? t("wa_settings_linked")
-                : t("wa_settings_link_telegram_action")}</small
-            >
+            {@render methodDetails(
+              "telegram",
+              t(user.telegram_linked ? "wa_settings_linked" : "wa_settings_link_telegram_action")
+            )}
           </span>
           {#if user.telegram_linked}<CheckCircle2 size={18} />{:else}<ArrowRight size={17} />{/if}
         </button>
@@ -341,14 +359,16 @@
           <button
             class="settings-row attention-wrap"
             type="button"
-            onclick={user.email ? () => (emailChangeOpen = true) : openLinkEmailDialog}
-            disabled={busy}
+            onclick={user.email
+              ? () => (emailChangeOpen = true)
+              : () => loginMethodLink.start("email")}
+            disabled={busy || loginMethodLink.busy}
           >
             {#if !user.email}<AttentionDot />{/if}
             <Mail size={21} />
             <span>
               <strong>{user.email || t("wa_settings_link_email_action")}</strong>
-              <small>{user.email ? t("wa_security_change_email", {}, "Change email") : ""}</small>
+              {@render methodDetails("email", user.email ? t("wa_security_change_email") : "")}
             </span>
             <ArrowRight size={17} />
           </button>
@@ -387,19 +407,26 @@
           </div>
         {:else}
           <button
-            class="settings-row"
+            class="settings-row attention-wrap"
             type="button"
-            onclick={() => linkExternal(provider)}
-            disabled={busy || externalOAuthNeedsBrowser(provider, telegramMiniAppContext)}
+            onclick={() => loginMethodLink.start(provider)}
+            disabled={busy ||
+              loginMethodLink.busy ||
+              externalOAuthNeedsBrowser(provider, telegramMiniAppContext)}
           >
+            {#if offers.has(provider)}<AttentionDot />{/if}
             <ProviderLogo {provider} size={21} />
-            <span
-              ><strong>{label}</strong><small
-                >{externalOAuthNeedsBrowser(provider, telegramMiniAppContext)
-                  ? t("wa_external_oauth_link_in_browser")
-                  : t("wa_security_link_provider", {}, "Link account")}</small
-              ></span
-            >
+            <span>
+              <strong>{label}</strong>
+              {@render methodDetails(
+                provider,
+                t(
+                  externalOAuthNeedsBrowser(provider, telegramMiniAppContext)
+                    ? "wa_external_oauth_link_in_browser"
+                    : "wa_security_link_provider"
+                )
+              )}
+            </span>
             <ArrowRight size={17} />
           </button>
         {/if}
@@ -461,10 +488,39 @@
           <h2>{t("wa_security_passkeys", {}, "Passkeys")}</h2>
           <p>{t("wa_security_passkeys_hint", {}, "Sign in with biometrics or your device PIN")}</p>
         </div>
-        {#if passkeyEnabled}<Button size="sm" onclick={addPasskey} disabled={busy}
-            ><Fingerprint size={16} />{t("wa_add")}</Button
-          >{/if}
+        {#if passkeyEnabled && !offers.has("passkey")}
+          <Button
+            size="sm"
+            onclick={() => loginMethodLink.start("passkey")}
+            disabled={busy || loginMethodLink.busy}
+          >
+            <Fingerprint size={16} />{t(
+              loginMethodLink.needsBrowser("passkey") ? "wa_external_oauth_open_browser" : "wa_add"
+            )}
+          </Button>
+        {/if}
       </div>
+      {#if passkeyEnabled && offers.has("passkey")}
+        <button
+          class="settings-row attention-wrap"
+          type="button"
+          onclick={() => loginMethodLink.start("passkey")}
+          disabled={busy || loginMethodLink.busy}
+        >
+          <AttentionDot />
+          <Fingerprint size={21} />
+          {@render methodDetails(
+            "passkey",
+            t(
+              loginMethodLink.needsBrowser("passkey")
+                ? "wa_external_oauth_open_browser"
+                : "wa_login_reward_add_passkey"
+            ),
+            true
+          )}
+          <ArrowRight size={17} />
+        </button>
+      {/if}
       {#if passkeys.length}
         <div class="security-passkey-list">
           {#each passkeys as passkey (passkey.credential_id)}
@@ -509,12 +565,15 @@
             </div>
           {/each}
         </div>
-      {:else}
+      {:else if !offers.has("passkey")}
         <p class="security-empty">{t("wa_security_no_passkeys", {}, "No passkeys added yet")}</p>
       {/if}
     </Card>
   {/if}
-  {#if status}<p class="security-status" role="status">{status}</p>{/if}
+  {#if status || loginMethodLink.status}
+    <p class="security-status" role="status">{status || loginMethodLink.status}</p>
+  {/if}
+  <DeviceCleanupPreference {api} {t} />
 </main>
 
 {#if emailAuthEnabled && user.email}
@@ -526,3 +585,28 @@
     {t}
   />
 {/if}
+
+<style>
+  .settings-row .security-method-details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px 8px;
+  }
+  @media (min-width: 720px) {
+    .settings-row .security-method-details {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  }
+  :global(.security-screen .security-reward-badge) {
+    display: inline-flex;
+    border-radius: 1em;
+    line-height: 1.3;
+  }
+  .security-reward-conditions {
+    margin: 0;
+    color: var(--muted);
+  }
+</style>

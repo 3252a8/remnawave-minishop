@@ -17,7 +17,14 @@ from bot.app.web.http_contracts import HttpBodyModel
 from bot.services.audience_segmentation import AudienceSegmentationService, ContentAudienceTargets
 from bot.services.promo_code_service import PromoCodeService
 from bot.services.promo_effects import PromoEffects, validate_effects
-from bot.services.reward_service import GIB, Reward, RewardBalanceUnavailable, grant_reward
+from bot.services.reward_service import (
+    GIB,
+    Reward,
+    RewardBalanceUnavailable,
+    RewardDeliveryStatus,
+    delivery_status,
+    grant_reward,
+)
 from config.settings import Settings
 from db.broadcast_models import AdminBroadcast
 from db.dal import broadcast_dal, reward_dal, survey_dal, user_dal
@@ -342,6 +349,7 @@ class VoteReceipt:
     completed: bool
     amount_minor: int = 0
     currency: str = ""
+    reward_status: RewardDeliveryStatus | None = None
 
 
 async def vote(
@@ -390,6 +398,7 @@ async def vote(
             completed,
             grant.amount_minor if grant else 0,
             grant.currency if grant else "",
+            delivery_status(grant) if grant else None,
         )
     if survey.closed:
         raise ValueError("survey_unavailable")
@@ -410,6 +419,7 @@ async def vote(
         return VoteReceipt(choice, None, True, answers, False)
     benefit = survey.benefit
     amount_minor, currency = 0, ""
+    reward_status: RewardDeliveryStatus | None = None
     if survey.mode == "instant":
         try:
             grant = await grant_reward(
@@ -429,6 +439,7 @@ async def vote(
         except RewardBalanceUnavailable as exc:
             raise ValueError("survey_balance_unavailable") from exc
         amount_minor, currency = grant.amount_minor, grant.currency
+        reward_status = delivery_status(grant)
     elif survey.mode == "promo":
         promo = await PromoCodeService.issue_code(
             session,
@@ -452,4 +463,6 @@ async def vote(
     row.answers = answers
     row.choice, row.voted_at = answers[0], datetime.now(UTC)
     await session.flush()
-    return VoteReceipt(choice, row.promo_code, True, answers, True, amount_minor, currency)
+    return VoteReceipt(
+        choice, row.promo_code, True, answers, True, amount_minor, currency, reward_status
+    )

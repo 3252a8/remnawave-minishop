@@ -84,7 +84,10 @@ for (const width of [390, 1440]) {
     await expect(page.getByText("Вопрос 2 из 2")).toBeVisible();
     await page.getByRole("radio", { name: "Установку" }).check();
     await page.getByRole("button", { name: "Завершить опрос" }).click();
-    await expect(completion.getByRole("heading", { name: "Выдан промокод" })).toBeVisible();
+    const promoHeading = completion.getByRole("heading", {
+      name: "Выдан промокод: +7 дней подписки",
+    });
+    await expect(promoHeading.locator('[data-slot="badge"]')).toHaveClass(/admin-cn-badge-success/);
     await expect(completion.getByRole("textbox", { name: "Промокод" })).toHaveValue(
       "DEMO-SURVEY-2"
     );

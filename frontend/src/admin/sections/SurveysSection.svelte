@@ -78,6 +78,7 @@
   const amountMinor = $derived(
     mode === "instant" && balanceEnabled ? Math.round((amount || 0) * 10 ** scale) : 0
   );
+  const draftBenefit = $derived(benefit(mode, days, regular, premium, amountMinor, currency));
   const tableLayout = { columnWidths: ["34%", "13%", "16%", "17%", "20%"], minWidth: "0" };
   // Without a choice the list keeps the server order: newest first, older pages appended.
   let sort = $state("");
@@ -541,7 +542,16 @@
                         bind:value={amount}
                       />
                     </AdminField>{/if}
-                </AdminFormGrid>{/if}
+                </AdminFormGrid>
+                <div class="survey-reward-summary">
+                  <AdminBadge variant={draftBenefit ? "success" : "muted"}>
+                    {draftBenefit
+                      ? at("survey_reward_after_final_answer")
+                      : at("survey_reward_add_terms")}
+                  </AdminBadge>
+                  {#if draftBenefit}<strong>{draftBenefit}</strong>{/if}
+                </div>
+              {/if}
             </Card.Content>
           </Card.Root>
           <Card.Root>
@@ -708,6 +718,13 @@
 {/if}
 
 <style>
+  .survey-reward-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    overflow-wrap: anywhere;
+  }
   .survey-catalog,
   .survey-editor,
   .survey-editor-layout,

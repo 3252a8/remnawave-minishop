@@ -2,7 +2,7 @@
 
 import re
 from datetime import UTC, datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.dialects.postgresql import insert
@@ -20,12 +20,21 @@ from db.transaction_events import defer_event_until_commit
 GIB = 1024**3
 MAX_BYTES = int(PROMO_TRAFFIC_GRANT_MAX_GB * GIB)
 PROMO_CODE_REWARD_SOURCE = "promo_code"
+RewardDeliveryStatus = Literal["pending", "applied", "failed"]
 # complete_grant starts every journal line with the grant id, so readers can find its terms.
 _JOURNAL_GRANT_ID = re.compile(r"#(\d+) · ")
 
 
 class RewardBalanceUnavailable(ValueError):
     """The configured ledger cannot accept this monetary reward."""
+
+
+def delivery_status(grant: RewardGrant) -> RewardDeliveryStatus:
+    if grant.status == "applied":
+        return "applied"
+    if grant.status == "failed":
+        return "failed"
+    return "pending"
 
 
 class Reward(BaseModel):

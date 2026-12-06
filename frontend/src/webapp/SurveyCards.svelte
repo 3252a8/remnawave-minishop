@@ -17,8 +17,9 @@
   let {
     api,
     t,
+    language,
     routePrefix = "",
-  }: { api: ApiClient["api"]; t: Translate; routePrefix?: string } = $props();
+  }: { api: ApiClient["api"]; t: Translate; language: string; routePrefix?: string } = $props();
   let items = $state<UserSurvey[]>([]);
   let busy = $state<number | null>(null);
   let failed = $state<number | null>(null);
@@ -109,7 +110,7 @@
 {/each}
 
 {#if completed}
-  <SurveyCompletionDialog survey={completed} {t} onclose={closeCompletion} />
+  <SurveyCompletionDialog survey={completed} {t} {language} onclose={closeCompletion} />
 {/if}
 
 <style>

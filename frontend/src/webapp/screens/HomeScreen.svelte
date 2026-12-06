@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { ApiClient } from "$lib/webapp/publicApi";
   import SurveyCards from "../SurveyCards.svelte";
+  import HomeLoginRewards from "../HomeLoginRewards.svelte";
+  import type { LoginMethodLink, LoginMethodReward } from "$lib/webapp/rewardPresentation";
   import ThemeEffectSurface from "../ThemeEffectSurface.svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import { onMount } from "svelte";
@@ -83,6 +85,8 @@
     api,
     language = "ru",
     surveyApi,
+    loginMethodRewards,
+    loginMethodLink,
     routePrefix = "",
     appSettings = {},
     balance = {} as BalanceView,
@@ -133,6 +137,8 @@
     balance?: BalanceView;
     brand?: BrandConfig;
     surveyApi?: ApiClient["api"];
+    loginMethodRewards?: LoginMethodReward[];
+    loginMethodLink: LoginMethodLink;
     routePrefix?: string;
     brandTitle?: string;
     canChangeTariff?: boolean;
@@ -507,7 +513,20 @@
         {...style}
       />
     {/if}
-    {#if surveyApi}<SurveyCards api={surveyApi} {t} {routePrefix} />{/if}
+    <HomeLoginRewards
+      rewards={loginMethodRewards}
+      link={loginMethodLink}
+      {language}
+      referral={!subscription.active && referralWelcomeRequiresTelegram
+        ? {
+            days: Number(referral.welcome_bonus_days || 0),
+            busy: linkTelegramBusy,
+            claim: linkTelegramAndClaimReferralWelcome,
+          }
+        : undefined}
+      {t}
+    />
+    {#if surveyApi}<SurveyCards api={surveyApi} {t} {routePrefix} {language} />{/if}
     {#if compactHomeEnabled}
       <UserExtensionPoint target="user.home.summary">
         <HomeCompactSummaryCard
@@ -788,41 +807,6 @@
         </UserExtensionPoint>
       {/if}
     {:else}
-      {#if referralWelcomeRequiresTelegram}
-        <Card class="trial-card trial-offer-card">
-          <div class="trial-card-head">
-            <Gift size={22} />
-            <span>
-              <strong>
-                {t(
-                  "wa_referral_welcome_telegram_required_title",
-                  {},
-                  "Your bonus is waiting for Telegram"
-                )}
-              </strong>
-              <small>{t("wa_referral_program_title", {}, "Referral program")}</small>
-            </span>
-          </div>
-          <p class="trial-card-description">
-            {t(
-              "wa_referral_welcome_telegram_required_description",
-              { days: Number(referral?.welcome_bonus_days || 0) },
-              "Link Telegram to claim {days} bonus days for registering via an invite."
-            )}
-          </p>
-          <Button
-            class="wide trial-card-action settings-telegram-link-btn attention-wrap"
-            variant="telegram"
-            onclick={linkTelegramAndClaimReferralWelcome}
-            disabled={linkTelegramBusy}
-          >
-            <AttentionDot />
-            <Send size={18} />
-            {t("wa_referral_link_telegram_and_claim", {}, "Link and claim bonus")}
-          </Button>
-        </Card>
-      {/if}
-
       {#if trialOfferAvailable}
         <Card class="trial-card trial-offer-card">
           <div class="trial-card-head">

@@ -30,6 +30,7 @@ from bot.infra.promo_policies import (
 from bot.services.checkout_email import checkout_email_enabled
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
+from bot.services.login_method_rewards import reward_views
 from bot.services.partner_checkout_promos import partner_promo_exhausted
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
@@ -403,6 +404,15 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             .scalars()
             .all()
         )
+        linked_methods = {identity.provider for identity in external_identities}
+        if db_user.email:
+            linked_methods.add("email")
+        if _user_has_linked_telegram(db_user):
+            linked_methods.add("telegram")
+        if passkey_credentials:
+            linked_methods.add("passkey")
+        login_method_rewards = await reward_views(session, settings, user_id, linked_methods)
+
         from bot.services.account_roles import is_admin as account_is_admin
 
         is_admin = await account_is_admin(session, user_id)
@@ -467,6 +477,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "first_name": db_user.first_name,
             "language_code": lang,
             "is_admin": is_admin,
+            "login_method_rewards": login_method_rewards,
             "external_identities": [
                 {
                     "provider": str(identity.provider),

@@ -13,6 +13,14 @@
   import { installTargetSearch } from "$lib/webapp/installTargets.js";
   import { withRoutePrefix } from "../lib/webapp/routes.js";
   import { resolveProgramEntryPlacement } from "../lib/webapp/programEntryPolicy.js";
+  import { authProviderName, buildExternalOAuthStartUrl } from "$lib/webapp/authHelpers";
+  import {
+    externalOAuthNeedsBrowser,
+    openOAuthCabinetInBrowser,
+  } from "$lib/webapp/externalOAuthBrowser";
+  import { passkeyRegistrationBlockReason, registerPasskey } from "$lib/webapp/passkeys";
+  import { rewardTerms, type LoginMethodReward } from "$lib/webapp/rewardPresentation";
+  import RewardReceiptDialog from "$components/patterns/webapp/RewardReceiptDialog.svelte";
   import {
     DEFAULT_HOME_ELEMENT_VISIBILITY,
     type HomeElementVisibility,
@@ -367,6 +375,93 @@
     )
   );
   let balanceTopupOpen = $state(false);
+  let loginMethodBusy = $state(false);
+  let loginMethodStatus = $state("");
+  let openedLoginReward = $state<LoginMethodReward | null>(null);
+  const rewardAttemptKey = $derived(
+    user.account_id || user.id ? `minishop:link-reward:${user.account_id || user.id}` : ""
+  );
+
+  function rememberLoginReward(method: string) {
+    if (
+      !rewardAttemptKey ||
+      !user.login_method_rewards?.some(
+        (reward) => reward.method === method && reward.status === "available"
+      )
+    )
+      return;
+    try {
+      sessionStorage.setItem(rewardAttemptKey, method);
+    } catch {
+      // Receipts remain available in Security when browser storage is unavailable.
+    }
+  }
+
+  $effect(() => {
+    const rewards = user.login_method_rewards;
+    if (!rewardAttemptKey || !rewards?.length) return;
+    try {
+      const method = sessionStorage.getItem(rewardAttemptKey);
+      const receipt = rewards.find(
+        (reward) => reward.method === method && reward.status !== "available"
+      );
+      if (receipt) {
+        sessionStorage.removeItem(rewardAttemptKey);
+        openedLoginReward = receipt;
+      }
+    } catch {
+      // Receipts remain available in Security when browser storage is unavailable.
+    }
+  });
+
+  function loginMethodNeedsBrowser(method: string): boolean {
+    return method === "passkey"
+      ? passkeyRegistrationBlockReason(telegramMiniAppContext) === "telegram_mini_app"
+      : externalOAuthNeedsBrowser(method, telegramMiniAppContext);
+  }
+
+  async function linkLoginMethod(method: string) {
+    if (loginMethodBusy) return;
+    loginMethodStatus = "";
+    if (loginMethodNeedsBrowser(method)) {
+      openOAuthCabinetInBrowser(withRoutePrefix("/settings/security", routePrefix));
+      return;
+    }
+    rememberLoginReward(method);
+    if (method === "telegram") {
+      await accountStore.linkTelegramFromSettings();
+    } else if (method === "email") {
+      openLinkEmailDialog();
+    } else if (method === "passkey") {
+      loginMethodBusy = true;
+      try {
+        await registerPasskey(api, brandTitle || t("wa_security_passkey_default_name"));
+        window.location.reload();
+      } catch (error) {
+        loginMethodStatus = t(
+          error instanceof Error && error.message === "passkey_unsupported"
+            ? "wa_security_passkey_unsupported"
+            : "wa_security_passkey_failed"
+        );
+      } finally {
+        loginMethodBusy = false;
+      }
+    } else {
+      window.location.assign(buildExternalOAuthStartUrl(method, "link", currentLang));
+    }
+  }
+
+  function claimReferralWelcome() {
+    rememberLoginReward("telegram");
+    linkTelegramAndClaimReferralWelcome();
+  }
+
+  const loginMethodLink = $derived({
+    start: linkLoginMethod,
+    needsBrowser: loginMethodNeedsBrowser,
+    busy: loginMethodBusy || linkTelegramBusy,
+    status: loginMethodStatus,
+  });
 
   function openMenuButton(button: MenuButtonView): void {
     if (button.kind === "page") {
@@ -471,6 +566,8 @@
         api={apiClient?.api}
         language={currentLang}
         surveyApi={api}
+        loginMethodRewards={user.login_method_rewards}
+        {loginMethodLink}
         {routePrefix}
         {appSettings}
         {balance}
@@ -497,7 +594,7 @@
         {activateTrial}
         {toggleAutoRenew}
         {linkTelegramAndActivateTrial}
-        {linkTelegramAndClaimReferralWelcome}
+        linkTelegramAndClaimReferralWelcome={claimReferralWelcome}
         {openTelegramNotificationsBot}
         openConnectLink={openInstallOrConnect}
         {openPaymentModal}
@@ -718,13 +815,12 @@
       <SecurityScreen
         {api}
         authProviders={(appSettings.auth_providers || appSettings.authProviders || []) as string[]}
-        {brandTitle}
         {currentLang}
         {emailAuthEnabled}
         emailChangeEnabled={Boolean(appSettings.email_address_change_enabled ?? true)}
         {goSettings}
-        linkTelegramAccount={accountStore.linkTelegramFromSettings}
-        {openLinkEmailDialog}
+        {loginMethodLink}
+        onrewardreceipt={(reward) => (openedLoginReward = reward)}
         {openSetPasswordDialog}
         {subscriptionReissueBusy}
         subscriptionReissueVisible={subscriptionReissueEnabled && Boolean(subscription?.active)}
@@ -736,7 +832,7 @@
     {:else if screen === "surveys"}
       {#if surveyScreen.component}
         {@const Screen = surveyScreen.component}
-        <Screen {api} {t} {goHome} />
+        <Screen {api} {t} {goHome} language={currentLang} />
       {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
     {:else if screen === "status"}
       {#if statusScreen.component}
@@ -753,6 +849,17 @@
       {/if}
     {/if}
   </UserExtensions>
+  {#if openedLoginReward && openedLoginReward.status !== "available"}
+    <RewardReceiptDialog
+      title={t("wa_login_reward_receipt_title", {
+        method: authProviderName(openedLoginReward.method, t),
+      })}
+      status={openedLoginReward.status}
+      rewards={rewardTerms(openedLoginReward, t, { language: currentLang })}
+      {t}
+      onclose={() => (openedLoginReward = null)}
+    />
+  {/if}
   {#if balance.enabled}
     <BalanceTopupDialog
       {api}

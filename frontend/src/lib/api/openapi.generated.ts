@@ -13642,6 +13642,11 @@ export interface components {
       progress: number[];
       /** Promo Code */
       promo_code: string | null;
+      /**
+       * Reward Status
+       * @default null
+       */
+      reward_status: ("pending" | "applied" | "failed") | null;
     };
     /** SurveyResult */
     SurveyResult: {
@@ -24593,6 +24598,17 @@ export interface operations {
               id?: number;
               is_admin?: boolean;
               language_code?: string;
+              login_method_rewards?: {
+                amount_minor: number;
+                currency: string;
+                days: number;
+                method: string;
+                premium_gb: number;
+                regular_gb: number;
+                requires_purchase: boolean;
+                /** @enum {string} */
+                status: "available" | "awaiting_payment" | "pending" | "applied" | "failed";
+              }[];
               notification_email?: string | null;
               notification_preferences?: {
                 marketing_email: boolean;

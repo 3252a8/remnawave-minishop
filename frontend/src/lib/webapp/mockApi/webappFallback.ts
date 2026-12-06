@@ -27,6 +27,11 @@ import {
   nextDemoPaymentId,
 } from "./state";
 import { issueReviewReferral } from "./issueReview";
+import {
+  completeDemoRewardEmailLink,
+  demoLoginRewardEmailUnlinked,
+  demoLoginRewards,
+} from "./loginRewards";
 
 let demoBalanceCodeUsed = false;
 
@@ -261,6 +266,15 @@ export function webappFallbackResponse(
       user: {
         ...user,
         id: user.id ?? legacyUserId,
+        login_method_rewards: demoLoginRewards(Boolean(user.telegram_linked)),
+        ...(demoLoginRewardEmailUnlinked()
+          ? {
+              email: null,
+              email_verified: false,
+              email_addresses: [],
+              notification_email: null,
+            }
+          : {}),
         ...(botRole === "user" || botRole === "admin" || botRole === "owner"
           ? { is_admin: botRole !== "user", is_owner: botRole === "owner" }
           : {}),
@@ -607,6 +621,7 @@ export function webappFallbackResponse(
   }
   if (path === "/account/email/verify" && String(options.method || "").toUpperCase() === "POST") {
     applyDemoEmailLink(demoAuthConfig().email);
+    completeDemoRewardEmailLink();
     return { ok: true, csrf_token: "local-preview-csrf" };
   }
   if (

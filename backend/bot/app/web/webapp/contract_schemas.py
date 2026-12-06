@@ -596,6 +596,36 @@ WEBAPP_USER_SCHEMA: dict[str, Any] = {
         "first_name": NULLABLE_STRING_SCHEMA,
         "language_code": STRING_SCHEMA,
         "is_admin": BOOLEAN_SCHEMA,
+        "login_method_rewards": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "method",
+                    "status",
+                    "requires_purchase",
+                    "days",
+                    "regular_gb",
+                    "premium_gb",
+                    "amount_minor",
+                    "currency",
+                ],
+                "properties": {
+                    "method": STRING_SCHEMA,
+                    "status": {
+                        "type": "string",
+                        "enum": ["available", "awaiting_payment", "pending", "applied", "failed"],
+                    },
+                    "requires_purchase": BOOLEAN_SCHEMA,
+                    "days": INTEGER_SCHEMA,
+                    "regular_gb": NUMBER_SCHEMA,
+                    "premium_gb": NUMBER_SCHEMA,
+                    "amount_minor": INTEGER_SCHEMA,
+                    "currency": STRING_SCHEMA,
+                },
+            },
+        },
         "external_identities": {
             "type": "array",
             "items": {

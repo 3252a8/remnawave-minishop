@@ -669,6 +669,13 @@ function semanticFieldGroup(
   group: SettingsSubsection,
   field: AdminSettingField
 ): Omit<SemanticFieldGroup, "fields"> | null {
+  if (field.key === "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION") {
+    return fieldGroupMeta(
+      "link_reward_timing",
+      "settings_group_link_reward_timing",
+      "Reward timing for all sign-in methods"
+    );
+  }
   if (
     section.id === "login_methods" &&
     field.key.startsWith(`LINK_REWARD_${group.id.toUpperCase()}_`)

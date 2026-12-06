@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectSubscriptionAlignment } from "./fixtures/home-announcement";
 
 test("maintenance uses the appearance saved in server status settings", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2030-01-03T12:00:00Z"));
   await page.goto("/demo/runtime/admin/settings/system/server_status");
   const provider = page.locator('[data-settings-anchor="settings-field:SERVER_STATUS_PROVIDER"]');
   await provider.getByRole("combobox").click();

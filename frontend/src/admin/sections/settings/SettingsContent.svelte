@@ -17,6 +17,7 @@
   import PanelSquadField from "./PanelSquadField.svelte";
   import MaintenanceAppearanceField from "$lib/admin/components/MaintenanceAppearanceField.svelte";
   import LoginMethodHints from "./LoginMethodHints.svelte";
+  import LoginRewardStatus from "./LoginRewardStatus.svelte";
   import SettingsLoadStatus from "./SettingsLoadStatus.svelte";
   import SettingsDisclosureTrigger from "./SettingsDisclosureTrigger.svelte";
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
@@ -468,6 +469,14 @@
           {#if fieldGroup.titleKey}
             <header class="admin-settings-field-group-head">
               <strong>{fieldGroupTitle(fieldGroup)}</strong>
+              {#if fieldGroup.id === "link_reward"}
+                <LoginRewardStatus
+                  {at}
+                  fields={fieldGroup.fields}
+                  {valueFor}
+                  balanceEnabled={configuredValue("USER_BALANCE_ENABLED")}
+                />
+              {/if}
               {#if fieldGroupDescription(fieldGroup)}
                 <small>{fieldGroupDescription(fieldGroup)}</small>
               {/if}

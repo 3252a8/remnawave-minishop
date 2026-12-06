@@ -19097,6 +19097,23 @@
               }
             ],
             "title": "Promo Code"
+          },
+          "reward_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "applied",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reward Status"
           }
         },
         "required": [
@@ -44068,6 +44085,56 @@
                         },
                         "language_code": {
                           "type": "string"
+                        },
+                        "login_method_rewards": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "amount_minor": {
+                                "type": "integer"
+                              },
+                              "currency": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "type": "integer"
+                              },
+                              "method": {
+                                "type": "string"
+                              },
+                              "premium_gb": {
+                                "type": "number"
+                              },
+                              "regular_gb": {
+                                "type": "number"
+                              },
+                              "requires_purchase": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "enum": [
+                                  "available",
+                                  "awaiting_payment",
+                                  "pending",
+                                  "applied",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "method",
+                              "status",
+                              "requires_purchase",
+                              "days",
+                              "regular_gb",
+                              "premium_gb",
+                              "amount_minor",
+                              "currency"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
                         },
                         "notification_email": {
                           "type": [

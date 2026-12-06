@@ -17,7 +17,12 @@
   } from "$lib/webapp/userSurvey";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
   import type { Translate, VoidAction } from "$lib/webapp/types";
-  let { api, t, goHome }: { api: ApiClient["api"]; t: Translate; goHome: VoidAction } = $props();
+  let {
+    api,
+    t,
+    language,
+    goHome,
+  }: { api: ApiClient["api"]; t: Translate; language: string; goHome: VoidAction } = $props();
   let survey = $state<UserSurvey | null>(null);
   let loading = $state(true),
     busy = $state(false),
@@ -152,7 +157,7 @@
 </main>
 
 {#if completionOpen && survey}
-  <SurveyCompletionDialog {survey} {t} onclose={closeCompletion} />
+  <SurveyCompletionDialog {survey} {t} {language} onclose={closeCompletion} />
 {/if}
 
 <style>

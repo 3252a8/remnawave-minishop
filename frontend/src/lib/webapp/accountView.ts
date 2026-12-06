@@ -14,6 +14,7 @@ type UserProfile = WebappRecord & {
   telegram_notifications_status?: string;
   external_identities?: Array<{ provider?: string }>;
   passkeys?: Array<{ credential_id?: string }>;
+  login_method_rewards?: Array<{ status: string }>;
 };
 
 export interface AccountView {
@@ -74,6 +75,7 @@ export function computeAccountView({
     (providersRequiringAttention.includes("yandex") && !linkedExternalProviders.has("yandex")) ||
     (providersRequiringAttention.includes("discord") && !linkedExternalProviders.has("discord")) ||
     (providersRequiringAttention.includes("passkey") && !(user.passkeys || []).length) ||
+    user.login_method_rewards?.some((reward) => reward.status === "available") ||
     telegramNotificationsNeedPrompt
   );
   const telegramProfileName = telegramName(user);
