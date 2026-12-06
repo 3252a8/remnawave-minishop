@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { repositoryRoot, run } from "./test_runtime.mjs";
 
 const trivyImage =
-  "docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb";
+  "docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36";
 const trivyOptions = [
   "--cache-dir", "/scan/cache",
   "--db-repository", "ghcr.io/aquasecurity/trivy-db:2",
@@ -39,7 +39,7 @@ async function main() {
   try {
     await mkdir(source);
     await run("git", ["archive", "--format=tar", "--output", archive, tree]);
-    await run("tar", ["-xf", archive, "-C", source]);
+    await run("tar", ["-xf", "-"], { cwd: source, inputPath: archive });
     await unlink(archive);
     await scan("fs", "/scan/source");
 

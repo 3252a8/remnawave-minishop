@@ -149,7 +149,7 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 | demo settings manifest | `python scripts/export_settings_manifest.py` (+ prettier) | `tests/contracts/test_settings_manifest_demo_sync.py` |
 | `docs/remnawave-minishop.webp` | `npm run generate:readme-screenshot` | визуальная проверка README |
 | `backend/requirements.txt` | `python -m piptools compile --resolver=backtracking --no-emit-index-url --no-emit-trusted-host -o backend/requirements.txt backend/requirements.in` (Python 3.12) | CI install + `pip-audit` |
-| `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npx --yes npm@10.9.10 install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
+| `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
 
 `@expressive-code/core` использует `postcss-nested@7`, поэтому отдельный override
 для `postcss-selector-parser` больше не нужен. При обновлении lockfile проверяй,
@@ -157,11 +157,9 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf),
 а аудит и сборка документации проходят без переопределения.
 
-Frontend закрепляет `minimatch@11.0.8` через override: ESLint пока требует
-уязвимую ветку 10.x ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)).
-Версия 11 поддерживает используемый API и Node 26; совместимость проверяется
-полным lint/frontend gate. Удали override, когда ESLint и остальные потребители
-перейдут на исправленные версии.
+ESLint и остальные потребители допускают штатное разрешение `minimatch` 11.x.
+При регенерации lock-файла сохраняй `minimatch` не ниже 11.0.10
+([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).
 
 Проверки типов приложения, модульных тестов, Playwright и исходников сайта
 документации запускают стабильный TypeScript 7. В обоих npm-проектах
