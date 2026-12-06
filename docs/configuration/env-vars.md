@@ -335,7 +335,10 @@ Trust-all вариант записывается как
 | `USER_HWID_DEVICE_LIMIT` | Legacy-лимит HWID-устройств по умолчанию. |
 
 Для панели в общей Docker-сети можно задать `PANEL_API_URL=http://remnawave:3000/api`
-и `PANEL_PUBLIC_URL=https://panel.example.com`. Контейнеры backend и worker должны иметь
+и `PANEL_PUBLIC_URL=https://panel.example.com`. При выборе общей сети в
+[мастере установки](../getting-started/deployment.md#что-спрашивает-install-wizard)
+`PANEL_DOCKER_NETWORK` хранит имя внешней сети для `docker-compose.panel-network.yml`.
+Контейнеры backend и worker должны иметь
 доступ к внутреннему адресу. Публичный URL не меняет API-ключи, Cookie, вебхуки или
 адрес подписки, полученный от панели; параметры доступа eGames остаются в `PANEL_API_COOKIE`.
 

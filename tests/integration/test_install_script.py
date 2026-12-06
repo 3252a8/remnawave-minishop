@@ -852,6 +852,7 @@ server {
 
     config_path = shlex.quote(nginx_config.as_posix())
     shell_body = f"""
+container_certificate_files_readable() {{ return 0; }}
 container_certificate_covers_host() {{
     [ "$2" = /tls/services.pem ] && [ "$3" = events.example.test ]
 }}
@@ -926,15 +927,12 @@ fi
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_shell_installer_rejects_legacy_openssl_zero_exit_hostname_mismatch(tmp_path: Path):
+def test_shell_installer_rejects_hostname_missing_from_certificate_san(tmp_path: Path):
     if not shutil.which("sh"):
         pytest.skip("sh is not available on this platform")
 
     shell_body = """
 docker() {
-    if [ "$1" = exec ] && [ "$3" = sh ]; then
-        return 127
-    fi
     if [ "$1" = exec ] && [ "$3" = cat ] && [ "$4" = /tls/certificate.pem ]; then
         printf '%s\n' certificate
         return 0
@@ -942,12 +940,7 @@ docker() {
     return 1
 }
 openssl() {
-    if [ "$4" = services.example.test ]; then
-        printf '%s\n' "Hostname services.example.test does match certificate"
-    else
-        printf '%s\n' "Hostname $4 does NOT match certificate"
-    fi
-    return 0
+    printf '%s\n' 'X509v3 Subject Alternative Name:' '    DNS:services.example.test'
 }
 container_certificate_covers_host edge-nginx /tls/certificate.pem services.example.test || exit 47
 if container_certificate_covers_host edge-nginx /tls/certificate.pem control.example.test; then
@@ -1094,6 +1087,52 @@ fi
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert nginx_config.read_text(encoding="utf-8") == original_config
+    assert "events.example.test" in result.stdout + result.stderr
+
+
+def test_egames_installer_checks_dns_san_on_unreferenced_mounted_certificate(tmp_path: Path):
+    if not shutil.which("sh") or not shutil.which("openssl"):
+        pytest.skip("sh and openssl are required")
+
+    conf = tmp_path / "nginx.conf"
+    conf.write_text("server {\n    listen 443 ssl;\n}\n", encoding="utf-8")
+    result = _run_installer_function(
+        tmp_path,
+        f"""
+cd {shlex.quote(tmp_path.as_posix())} || exit 10
+export MSYS2_ARG_CONV_EXCL='*'
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=deep.app.example.test \
+    -addext 'subjectAltName=DNS:*.example.test' -out fullchain.pem -keyout privkey.pem \
+    2>/dev/null || exit 11
+openssl req -x509 -new -key privkey.pem -days 1 -subj /CN=app.example.test \
+    -out cn-only.pem 2>/dev/null || exit 12
+docker() {{
+    [ "$1:$2" = exec:edge-nginx ] || return 1
+    shift 2
+    case "$1" in
+        sh)
+            if [ "$#" = 3 ]; then
+                cert=/etc/nginx/ssl/example.test-0001/fullchain.pem
+                key=/etc/nginx/ssl/example.test-0001/privkey.pem
+                printf '%s|%s|%s\n' "$cert" "$key" "$cert"
+            else
+                [ -r "${{5##*/}}" ] && [ -r "${{6##*/}}" ] && [ -r "${{7##*/}}" ]
+            fi
+            ;;
+        openssl) return 127 ;;
+        cat) cat "${{2##*/}}" ;;
+    esac
+}}
+nginx_conf={shlex.quote(conf.as_posix())}
+resolve_egames_certificate_pair edge-nginx "$nginx_conf" app.example.test || exit 20
+[ "$EGAMES_CERT_PATH" = /etc/nginx/ssl/example.test-0001/fullchain.pem ] || exit 21
+[ "$EGAMES_KEY_PATH" = /etc/nginx/ssl/example.test-0001/privkey.pem ] || exit 22
+if egames_certificate_pair_for_host edge-nginx "$nginx_conf" deep.app.example.test; then exit 23; fi
+if container_certificate_covers_host edge-nginx cn-only.pem app.example.test; then exit 24; fi
+""",
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_shell_installer_requires_an_explicit_choice_for_unverified_panel_settings():
@@ -1241,7 +1280,7 @@ detected_panel_api_cookie=
 detected_panel_api_cookie_prefilled=0
 choose() { CHOICE_VALUE=2; }
 prompt_value() { PROMPT_VALUE=https://panel.remote.invalid/auth/login?access_key=access_value; }
-prompt_panel_access_cookie || exit 20
+prompt_panel_access_mode 2 || exit 20
 [ "$PANEL_API_COOKIE_VALUE" = access_key=access_value ] || exit 21
 """,
     )
@@ -1260,13 +1299,95 @@ detected_panel_api_cookie=access_key=stale_value
 detected_panel_api_cookie_prefilled=1
 PANEL_API_COOKIE_VALUE=access_key=stale_value
 choose() { CHOICE_VALUE=1; }
-prompt_panel_access_cookie || exit 20
+prompt_panel_access_mode 1 || exit 20
 [ -z "$PANEL_API_COOKIE_VALUE" ] || exit 21
 [ -z "$detected_panel_api_cookie" ] || exit 22
 """,
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_egames_installer_probes_local_panel_and_persists_compose_network(tmp_path: Path):
+    if not shutil.which("sh"):
+        pytest.skip("sh is not available on this platform")
+
+    result = _run_installer_function(
+        tmp_path,
+        f"""
+TARGET_DIR={shlex.quote(tmp_path.as_posix())}
+ENV_PATH="$TARGET_DIR/.env"
+PROFILE_KEY=egames
+touch "$TARGET_DIR/docker-compose.yml"
+printf 'APP_PORT=3100\nFRONT_END_DOMAIN=panel.example.test\n' > "$TARGET_DIR/panel.env"
+printf 'COMPOSE_FILE=docker-compose.yml:operator.yml\n' > "$ENV_PATH"
+detect_egames_panel_env() {{ printf '%s' "$TARGET_DIR/panel.env"; }}
+detect_panel_api_cookie() {{ printf '%s' stale_cookie=secret; }}
+detect_panel_api_key() {{ printf '%s' panel-token; }}
+choose() {{
+    case "$1:$2" in
+        "Интеграция с Remnawave Panel:1"|"Способ доступа к Remnawave Panel:3") CHOICE_VALUE="$2" ;;
+        *) return 1 ;;
+    esac
+}}
+prompt_value() {{
+    case "$1" in
+        "Имя существующей Docker-сети"*) PROMPT_VALUE=local-panel ;;
+        "Внутренний URL"*)
+            [ "$2" = http://remnawave:3100/api ] || return 1
+            PROMPT_VALUE=http://remnawave:3100
+            ;;
+        "URL Remnawave Panel для браузера")
+            [ "$2:$3" = https://panel.example.test:1 ] || return 1
+            PROMPT_VALUE="$2"
+            ;;
+        "API-ключ"*) PROMPT_VALUE="$2" ;;
+        *) return 1 ;;
+    esac
+}}
+prompt_panel_webhook_secret() {{ return 0; }}
+docker() {{
+    case "$1:$2" in
+        network:ls) printf '%s\n' 'local-panel (bridge)' ;;
+        network:inspect) printf '%s\n' "$5" ;;
+        run:--rm)
+            [ "$3:$4:$5" = -i:--network:local-panel ] || return 30
+            expected_headers='Authorization: Bearer panel-token
+Accept: application/json
+X-Forwarded-Proto: https
+X-Forwarded-For: 127.0.0.1
+X-Real-IP: 127.0.0.1'
+            [ "$(cat)" = "$expected_headers" ] || return 31
+            [ "$7:$8" = '--noproxy:*' ] || return 32
+            for last do :; done
+            [ "$last" = http://remnawave:3100/api/system/stats ] || return 33
+            printf '{{"response":{{}}}}\n200\ncontent-type=application/json'
+            ;;
+        *) return 1 ;;
+    esac
+}}
+configure_panel_integration || exit 20
+[ "$PANEL_API_URL_VALUE" = http://remnawave:3100/api ] || exit 21
+[ "$PANEL_PUBLIC_URL_VALUE" = https://panel.example.test ] || exit 21
+render_env_file "$TARGET_DIR/new.env" || exit 22
+write_panel_network_compose_file || exit 23
+mv "$TARGET_DIR/new.env" "$ENV_PATH"
+validate_panel_configuration_from_env || exit 24
+expected_files=docker-compose.yml:operator.yml:docker-compose.panel-network.yml
+[ "$(panel_network_compose_files)" = "$expected_files" ] || exit 25
+clear_panel_configuration
+[ "$(panel_network_compose_files)" = docker-compose.yml:operator.yml ] || exit 26
+""",
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    env = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert "PANEL_DOCKER_NETWORK=local-panel\n" in env
+    assert "PANEL_API_COOKIE=" not in env
+    compose = (tmp_path / "docker-compose.panel-network.yml").read_text(encoding="utf-8")
+    assert "  backend:\n    networks:\n      - panel-api\n" in compose
+    assert "  worker:\n    networks:\n      - panel-api\n" in compose
+    assert "    external: true\n" in compose
 
 
 def test_shell_installer_attaches_to_existing_nginx_or_caddy_containers():

@@ -20,6 +20,9 @@ KNOWN_LEGACY_CONTAINERS="remnawave-tg-shop remnawave-tg-shop-db remnawave-tg-sho
 REMNASHOP_RUNTIME_CONTAINERS="remnashop remnashop-taskiq-worker remnashop-taskiq-scheduler remnashop-db remnashop-redis"
 BEDOLAGA_RUNTIME_CONTAINERS="remnawave_bot remnawave_bot_db remnawave_bot_redis bedolaga bedolaga-db bedolaga-redis"
 PANGOLIN_COMPOSE_FILE="docker-compose.pangolin.yml"
+PANEL_NETWORK_COMPOSE_FILE="docker-compose.panel-network.yml"
+PANEL_NETWORK_DEFAULT="remnawave-network"
+PANEL_NETWORK_CURL_IMAGE="curlimages/curl:8.23.0"
 MIN_DOCKER_ENGINE_VERSION="25.0.0"
 MIN_DOCKER_COMPOSE_VERSION="2.20.2"
 DOCKER_INSTALL_URL="https://get.docker.com"
@@ -122,6 +125,7 @@ PANEL_API_URL_VALUE=""
 PANEL_PUBLIC_URL_VALUE=""
 PANEL_API_KEY_VALUE=""
 PANEL_API_COOKIE_VALUE=""
+PANEL_DOCKER_NETWORK_VALUE=""
 PANEL_WEBHOOK_SECRET_VALUE=""
 TELEGRAM_OAUTH_CLIENT_ID_VALUE=""
 TELEGRAM_OAUTH_CLIENT_SECRET_VALUE=""
@@ -574,6 +578,9 @@ env_get() {
 }
 
 known_env_key() {
+    case "$1" in
+        PANEL_DOCKER_NETWORK) return 0 ;;
+    esac
     case " $KNOWN_ENV_KEYS " in
         *" $1 "*)
             return 0
@@ -1065,8 +1072,12 @@ prompt_panel_public_url() {
     public_url_prefilled=0
     [ -z "$detected_panel_public_url" ] || public_url_prefilled=1
     info "URL API используется backend и worker; URL панели для браузера задаётся отдельно."
-    info "Если API имеет внутренний адрес, укажите доступный из браузера URL панели. Пустое значение использует URL API."
-    prompt_value "URL Remnawave Panel для браузера (необязательно)" "$detected_panel_public_url" 0 0 url "$public_url_prefilled" || return 1
+    if [ -n "$PANEL_DOCKER_NETWORK_VALUE" ]; then
+        prompt_value "URL Remnawave Panel для браузера" "$detected_panel_public_url" 1 0 url "$public_url_prefilled" || return 1
+    else
+        info "Если API имеет внутренний адрес, укажите доступный из браузера URL панели. Пустое значение использует URL API."
+        prompt_value "URL Remnawave Panel для браузера (необязательно)" "$detected_panel_public_url" 0 0 url "$public_url_prefilled" || return 1
+    fi
     PANEL_PUBLIC_URL_VALUE="$PROMPT_VALUE"
 }
 
@@ -1198,20 +1209,44 @@ normalize_panel_api_cookie() {
     printf '%s' "$panel_cookie_input"
 }
 
-prompt_panel_access_cookie() {
-    panel_access_default=1
-    if [ -n "$detected_panel_api_cookie" ]; then
-        panel_access_default=2
-    fi
-    choose "Способ доступа к Remnawave Panel" "$panel_access_default" "1|2" \
+panel_docker_network_exists() {
+    case "$1" in
+        ""|bridge|host|none|[!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) return 1 ;;
+    esac
+    [ "$(docker network inspect --format '{{.Name}}' "$1" 2>/dev/null)" = "$1" ]
+}
+
+prompt_panel_docker_network() {
+    docker network ls --format '  {{.Name}} ({{.Driver}})' >&2
+    while :; do
+        prompt_value "Имя существующей Docker-сети Remnawave Panel" "$1" 1 0 "" || return 1
+        if panel_docker_network_exists "$PROMPT_VALUE"; then
+            PANEL_DOCKER_NETWORK_VALUE="$PROMPT_VALUE"
+            return 0
+        fi
+        warn "Пользовательская Docker-сеть $PROMPT_VALUE не найдена. Укажите имя сети панели."
+    done
+}
+
+prompt_panel_access_mode() {
+    choose "Способ доступа к Remnawave Panel" "${1:-1}" "1|2|3" \
         "1. Прямой доступ к Panel API без дополнительной cookie-защиты." \
-        "2. Удалённая Panel за eGames reverse proxy (нужен access-cookie)." || return 1
-    if [ "$CHOICE_VALUE" = "1" ]; then
-        PANEL_API_COOKIE_VALUE=""
-        detected_panel_api_cookie=""
-        detected_panel_api_cookie_prefilled=0
-        return 0
-    fi
+        "2. Удалённая Panel за eGames reverse proxy (нужен access-cookie)." \
+        "3. Локальная Panel в общей Docker-сети." || return 1
+    PANEL_ACCESS_MODE="$CHOICE_VALUE"
+    PANEL_DOCKER_NETWORK_VALUE=""
+    PANEL_API_COOKIE_VALUE=""
+    case "$PANEL_ACCESS_MODE" in
+        1)
+            detected_panel_api_cookie=""
+            detected_panel_api_cookie_prefilled=0
+            return 0
+            ;;
+        3)
+            prompt_panel_docker_network "${2:-$PANEL_NETWORK_DEFAULT}"
+            return $?
+            ;;
+    esac
 
     info "Access-cookie eGames только открывает reverse proxy и не заменяет API-ключ Remnawave Panel."
     info "Можно вставить name=value, строку Cookie:/Set-Cookie: или полный eGames access URL с одной парой ?name=value."
@@ -1234,6 +1269,7 @@ clear_panel_configuration() {
     PANEL_PUBLIC_URL_VALUE=""
     PANEL_API_KEY_VALUE=""
     PANEL_API_COOKIE_VALUE=""
+    PANEL_DOCKER_NETWORK_VALUE=""
     PANEL_WEBHOOK_SECRET_VALUE=""
 }
 
@@ -1275,52 +1311,60 @@ panel_configuration_shape_ready() {
     [ "$panel_shape_valid" = "1" ]
 }
 
+panel_probe_curl() {
+    if [ -n "$PANEL_DOCKER_NETWORK_VALUE" ]; then
+        docker run --rm -i --network "$PANEL_DOCKER_NETWORK_VALUE" "$PANEL_NETWORK_CURL_IMAGE" --noproxy '*' "$@"
+    else
+        curl "$@"
+    fi
+}
+
 probe_panel_api_configuration() {
-    if ! command -v curl >/dev/null 2>&1; then
+    if [ -z "$PANEL_DOCKER_NETWORK_VALUE" ] && ! command -v curl >/dev/null 2>&1; then
         warn "curl не найден, поэтому wizard не может проверить Panel API автоматически."
         return 1
     fi
 
-    panel_probe_dir="$TARGET_DIR/$INSTALL_STATE_DIR"
-    mkdir -p "$panel_probe_dir" || return 1
-    panel_probe_body="$panel_probe_dir/panel-probe-body.$$"
-    panel_probe_error="$panel_probe_dir/panel-probe-error.$$"
     panel_probe_url="${PANEL_API_URL_VALUE%/}/system/stats"
 
-    panel_probe_meta=$({
+    if ! panel_probe_reply=$({
         printf 'Authorization: Bearer %s\n' "$PANEL_API_KEY_VALUE"
+        if [ -n "$PANEL_DOCKER_NETWORK_VALUE" ]; then
+            # Match the Panel API client when Remnawave is reached over internal HTTP.
+            printf '%s\n' 'Accept: application/json' 'X-Forwarded-Proto: https' \
+                'X-Forwarded-For: 127.0.0.1' 'X-Real-IP: 127.0.0.1'
+        fi
         if [ -n "$PANEL_API_COOKIE_VALUE" ]; then
             printf 'Cookie: %s\n' "$PANEL_API_COOKIE_VALUE"
         fi
-    } | curl --silent --show-error --max-time 15 \
-            --output "$panel_probe_body" \
-            --write-out '%{http_code}\n%{content_type}' \
+    } | panel_probe_curl --silent --max-time 15 \
+            --write-out '\n%{http_code}\ncontent-type=%{content_type}' \
             --header @- \
-            "$panel_probe_url" 2>"$panel_probe_error")
-    panel_probe_exit=$?
-    rm -f "$panel_probe_error"
-
-    if [ "$panel_probe_exit" -ne 0 ]; then
-        rm -f "$panel_probe_body"
-        warn "Не удалось подключиться к Panel API за 15 секунд."
-        info "Проверьте DNS, TLS, firewall и доступность адреса из этого сервера."
+            "$panel_probe_url"); then
+        if [ -n "$PANEL_DOCKER_NETWORK_VALUE" ]; then
+            warn "Не удалось проверить Panel API из Docker-сети $PANEL_DOCKER_NETWORK_VALUE."
+            info "Проверьте, что панель запущена в этой сети, а внутреннее имя и порт API верны."
+        else
+            warn "Не удалось подключиться к Panel API за 15 секунд."
+            info "Проверьте DNS, TLS, firewall и доступность адреса из этого сервера."
+        fi
         return 1
     fi
 
-    panel_probe_status=$(printf '%s\n' "$panel_probe_meta" | sed -n '1p')
-    panel_probe_content_type=$(printf '%s\n' "$panel_probe_meta" | sed -n '2p' | tr '[:upper:]' '[:lower:]')
+    panel_probe_status=$(printf '%s\n' "$panel_probe_reply" | tail -n 2 | head -n 1)
+    panel_probe_content_type=$(printf '%s\n' "$panel_probe_reply" | tail -n 1 | cut -d= -f2- | tr '[:upper:]' '[:lower:]')
     case "$panel_probe_status" in
         401|403)
-            rm -f "$panel_probe_body"
             warn "Panel API отклонил авторизацию (HTTP $panel_probe_status)."
             info "Проверьте PANEL_API_KEY и, если панель защищена reverse proxy, PANEL_API_COOKIE."
             return 1
             ;;
         2??) ;;
         404)
-            rm -f "$panel_probe_body"
             warn "Panel API вернул HTTP 404."
-            if [ -n "$PANEL_API_COOKIE_VALUE" ]; then
+            if [ -n "$PANEL_DOCKER_NETWORK_VALUE" ]; then
+                info "Проверьте внутренний PANEL_API_URL и путь /api."
+            elif [ -n "$PANEL_API_COOKIE_VALUE" ]; then
                 info "Проверьте access-cookie/access URL eGames и PANEL_API_URL: cookie могла не пройти защиту reverse proxy."
             else
                 info "Если удалённая Panel скрыта eGames reverse proxy, выберите доступ с access-cookie в wizard."
@@ -1328,7 +1372,6 @@ probe_panel_api_configuration() {
             return 1
             ;;
         *)
-            rm -f "$panel_probe_body"
             warn "Panel API вернул неожиданный HTTP-статус: ${panel_probe_status:-неизвестно}."
             return 1
             ;;
@@ -1337,19 +1380,16 @@ probe_panel_api_configuration() {
     case "$panel_probe_content_type" in
         *application/json*) ;;
         *)
-            rm -f "$panel_probe_body"
             warn "Panel API вернул HTTP $panel_probe_status, но Content-Type не JSON: ${panel_probe_content_type:-не указан}."
             info "Обычно это HTML-страница reverse proxy, авторизации или неверный PANEL_API_URL."
             return 1
             ;;
     esac
 
-    if ! grep -Eq '"response"[[:space:]]*:' "$panel_probe_body" 2>/dev/null; then
-        rm -f "$panel_probe_body"
+    if ! printf '%s\n' "$panel_probe_reply" | sed '$d' | sed '$d' | grep -Eq '"response"[[:space:]]*:'; then
         warn "Panel API вернул JSON, но без ожидаемого поля response."
         return 1
     fi
-    rm -f "$panel_probe_body"
     ok "Panel API доступен, авторизация принята, ответ имеет ожидаемый JSON-формат."
     return 0
 }
@@ -1388,7 +1428,9 @@ prompt_panel_webhook_secret() {
 }
 
 configure_panel_integration() {
-    detected_panel_api_url=$(env_get PANEL_API_URL "")
+    saved_panel_api_url=$(env_get PANEL_API_URL "")
+    detected_panel_api_url="$saved_panel_api_url"
+    panel_network_default=$(env_get PANEL_DOCKER_NETWORK "")
     detected_panel_api_url_prefilled=0
     if [ -n "$detected_panel_api_url" ]; then
         detected_panel_api_url_prefilled=1
@@ -1420,11 +1462,32 @@ configure_panel_integration() {
         [ -n "$detected_panel_api_cookie" ] && detected_panel_api_cookie_prefilled=1
     fi
     if [ -n "$detected_panel_api_cookie" ]; then
-        info "Нашел заголовок Cookie обратного прокси eGames и подставил его по умолчанию."
+        info "Нашел заголовок Cookie обратного прокси eGames. Он доступен в режиме удалённой панели."
+    fi
+
+    panel_access_default=1
+    detected_local_panel_api_url=""
+    if [ -n "$panel_network_default" ]; then
+        panel_access_default=3
+        detected_local_panel_api_url="$saved_panel_api_url"
+        detected_panel_api_url=$(detect_panel_public_url || true)
+        detected_panel_api_url=$(normalize_panel_api_url "$detected_panel_api_url" || printf 'https://panel.example.com/api')
+    elif [ -z "$saved_panel_api_url" ] && is_egames_profile && panel_docker_network_exists "$PANEL_NETWORK_DEFAULT"; then
+        panel_access_default=3
+    elif [ -n "$detected_panel_api_cookie" ]; then
+        panel_access_default=2
+    fi
+    panel_network_default="${panel_network_default:-$PANEL_NETWORK_DEFAULT}"
+    if [ -z "$detected_local_panel_api_url" ]; then
+        local_panel_port=$(env_file_get APP_PORT "$(detect_egames_panel_env || true)")
+        is_port_number "$local_panel_port" || local_panel_port=3000
+        detected_local_panel_api_url="http://remnawave:$local_panel_port/api"
     fi
 
     panel_setup_default=2
-    if panel_configuration_looks_configured "$detected_panel_api_url" "$detected_panel_api_key"; then
+    panel_setup_url="$detected_panel_api_url"
+    [ "$panel_access_default" != "3" ] || panel_setup_url="$detected_local_panel_api_url"
+    if panel_configuration_looks_configured "$panel_setup_url" "$detected_panel_api_key"; then
         panel_setup_default=1
         info "Нашел параметры Remnawave Panel; wizard предложит проверить их."
     else
@@ -1442,21 +1505,20 @@ configure_panel_integration() {
     fi
 
     while :; do
-        if [ "$detected_panel_api_url" != "https://panel.example.com/api" ]; then
-            info "Использую найденный URL API Remnawave Panel как значение по умолчанию."
+        prompt_panel_access_mode "$panel_access_default" "$panel_network_default" || return 1
+        if [ "$PANEL_ACCESS_MODE" = "3" ]; then
+            prompt_value "Внутренний URL API Remnawave Panel" "$detected_local_panel_api_url" 1 0 url || return 1
+            PANEL_API_URL_VALUE=$(normalize_panel_api_url "$PROMPT_VALUE")
+        else
+            prompt_value "URL API Remnawave Panel" "$detected_panel_api_url" 0 0 "" "$detected_panel_api_url_prefilled" || return 1
+            PANEL_API_URL_VALUE="$PROMPT_VALUE"
         fi
-        prompt_value "URL API Remnawave Panel" "$detected_panel_api_url" 0 0 "" "$detected_panel_api_url_prefilled"
-        PANEL_API_URL_VALUE="$PROMPT_VALUE"
         prompt_panel_public_url || return 1
         if [ "$detected_panel_api_key" != "change_me" ]; then
             info "Использую найденный API-ключ Remnawave Panel как значение по умолчанию."
         fi
-        prompt_value "API-ключ Remnawave Panel" "$detected_panel_api_key" 0 1 "" "$detected_panel_api_key_prefilled"
+        prompt_value "API-ключ Remnawave Panel" "$detected_panel_api_key" 0 1 "" "$detected_panel_api_key_prefilled" || return 1
         PANEL_API_KEY_VALUE="$PROMPT_VALUE"
-        if [ -n "$detected_panel_api_cookie" ]; then
-            info "Использую найденный Cookie header reverse proxy как значение по умолчанию."
-        fi
-        prompt_panel_access_cookie || return 1
 
         if panel_configuration_shape_ready && probe_panel_api_configuration; then
             prompt_panel_webhook_secret || return 1
@@ -1469,12 +1531,20 @@ configure_panel_integration() {
             "3. Сохранить непроверенные параметры и продолжить на свой риск." || return 1
         case "$CHOICE_VALUE" in
             1)
-                detected_panel_api_url="$PANEL_API_URL_VALUE"
+                panel_access_default="$PANEL_ACCESS_MODE"
+                if [ "$PANEL_ACCESS_MODE" = "3" ]; then
+                    panel_network_default="$PANEL_DOCKER_NETWORK_VALUE"
+                    detected_local_panel_api_url="$PANEL_API_URL_VALUE"
+                else
+                    detected_panel_api_url="$PANEL_API_URL_VALUE"
+                    detected_panel_api_url_prefilled=1
+                fi
                 detected_panel_api_key="$PANEL_API_KEY_VALUE"
-                detected_panel_api_cookie="$PANEL_API_COOKIE_VALUE"
-                detected_panel_api_url_prefilled=1
                 detected_panel_api_key_prefilled=1
-                detected_panel_api_cookie_prefilled=1
+                if [ "$PANEL_ACCESS_MODE" = "2" ]; then
+                    detected_panel_api_cookie="$PANEL_API_COOKIE_VALUE"
+                    detected_panel_api_cookie_prefilled=1
+                fi
                 ;;
             2)
                 clear_panel_configuration
@@ -1495,6 +1565,7 @@ validate_panel_configuration_from_env() {
     PANEL_API_URL_VALUE=$(env_get PANEL_API_URL "")
     PANEL_API_KEY_VALUE=$(env_get PANEL_API_KEY "")
     PANEL_API_COOKIE_VALUE=$(env_get PANEL_API_COOKIE "")
+    PANEL_DOCKER_NETWORK_VALUE=$(env_get PANEL_DOCKER_NETWORK "")
     if [ -z "$PANEL_API_URL_VALUE" ] && [ -z "$PANEL_API_KEY_VALUE" ]; then
         info "Panel API явно пропущен: проверять подключение не нужно."
         return 0
@@ -2117,6 +2188,7 @@ display_env_summary() {
     show_env_value PANEL_PUBLIC_URL "$PANEL_PUBLIC_URL_VALUE"
     show_env_value PANEL_API_KEY "$PANEL_API_KEY_VALUE"
     show_env_value PANEL_API_COOKIE "$PANEL_API_COOKIE_VALUE"
+    show_env_value PANEL_DOCKER_NETWORK "$PANEL_DOCKER_NETWORK_VALUE"
     show_env_value PANEL_WEBHOOK_SECRET "$PANEL_WEBHOOK_SECRET_VALUE"
     show_env_value TELEGRAM_OAUTH_CLIENT_ID "$TELEGRAM_OAUTH_CLIENT_ID_VALUE"
     show_env_value TELEGRAM_OAUTH_CLIENT_SECRET "$TELEGRAM_OAUTH_CLIENT_SECRET_VALUE"
@@ -2125,6 +2197,7 @@ display_env_summary() {
 
 append_preserved_env() {
     output="$1"
+    rewritten_env_key="${2:-}"
     [ -f "$ENV_PATH" ] || return 0
     wrote_header=0
     while IFS= read -r line || [ -n "$line" ]; do
@@ -2134,7 +2207,7 @@ append_preserved_env() {
                 ;;
             *=*)
                 key=${line%%=*}
-                if known_env_key "$key"; then
+                if [ "$key" = "$rewritten_env_key" ] || known_env_key "$key"; then
                     continue
                 fi
                 if [ "$wrote_header" = "0" ]; then
@@ -2149,9 +2222,15 @@ append_preserved_env() {
 
 render_env_file() {
     output="$1"
+    compose_files=$(panel_network_compose_files) || return 1
+    rewritten_env_key=""
     : > "$output"
     printf '# Deployment\n' >> "$output"
     env_line COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME_VALUE" "$output"
+    if [ "$compose_files" != "$(env_get COMPOSE_FILE '')" ]; then
+        rewritten_env_key=COMPOSE_FILE
+        env_line COMPOSE_FILE "$compose_files" "$output"
+    fi
     env_line DEPLOYMENT_PROFILE "$DEPLOYMENT_PROFILE_VALUE" "$output"
     env_line IMAGE_TAG "$IMAGE_TAG_VALUE" "$output"
     env_line WEBHOOK_HOST "$WEBHOOK_HOST_VALUE" "$output"
@@ -2180,7 +2259,7 @@ render_env_file() {
     env_line NEWT_SECRET "$NEWT_SECRET_VALUE" "$output"
 
     if [ "$INSTALL_NODE_ROLE_VALUE" = "frontend-node" ]; then
-        append_preserved_env "$output"
+        append_preserved_env "$output" "$rewritten_env_key"
         return 0
     fi
 
@@ -2219,6 +2298,7 @@ render_env_file() {
     env_line PANEL_PUBLIC_URL "$PANEL_PUBLIC_URL_VALUE" "$output"
     env_line PANEL_API_KEY "$PANEL_API_KEY_VALUE" "$output"
     env_line PANEL_API_COOKIE "$PANEL_API_COOKIE_VALUE" "$output"
+    env_line PANEL_DOCKER_NETWORK "$PANEL_DOCKER_NETWORK_VALUE" "$output"
     env_line PANEL_WEBHOOK_SECRET "$PANEL_WEBHOOK_SECRET_VALUE" "$output"
 
     printf '\n# Telegram OAuth / OpenID Connect\n' >> "$output"
@@ -2226,7 +2306,7 @@ render_env_file() {
     env_line TELEGRAM_OAUTH_CLIENT_SECRET "$TELEGRAM_OAUTH_CLIENT_SECRET_VALUE" "$output"
     env_line TELEGRAM_OAUTH_REQUEST_ACCESS "$TELEGRAM_OAUTH_REQUEST_ACCESS_VALUE" "$output"
 
-    append_preserved_env "$output"
+    append_preserved_env "$output" "$rewritten_env_key"
 }
 
 write_env_file() {
@@ -2237,13 +2317,19 @@ write_env_file() {
         return 0
     fi
     tmp="$TARGET_DIR/.env.tmp.$$"
-    render_env_file "$tmp"
+    if ! render_env_file "$tmp" || ! write_panel_network_compose_file; then
+        rm -f "$tmp"
+        return 1
+    fi
     if [ -e "$ENV_PATH" ]; then
         backup=$(backup_path "$ENV_PATH")
-        cp "$ENV_PATH" "$backup"
+        if ! cp "$ENV_PATH" "$backup"; then
+            rm -f "$tmp"
+            return 1
+        fi
         info "Бэкап $ENV_PATH сохранен как $(basename "$backup")"
     fi
-    mv "$tmp" "$ENV_PATH"
+    mv "$tmp" "$ENV_PATH" || return 1
     ok "Файл $ENV_PATH записан."
 }
 
@@ -3551,6 +3637,7 @@ sync_bedolaga_bootstrap_env() {
     mkdir -p "$TARGET_DIR/$INSTALL_STATE_DIR"
     : > "$plan_file"
     chmod 600 "$plan_file" 2>/dev/null || true
+    configured_panel_network=$(env_get PANEL_DOCKER_NETWORK "")
     for target_key in \
         BOT_TOKEN ADMIN_IDS WEBHOOK_SECRET_TOKEN \
         PANEL_API_URL PANEL_PUBLIC_URL PANEL_API_KEY \
@@ -3560,6 +3647,11 @@ sync_bedolaga_bootstrap_env() {
         SMTP_STARTTLS SMTP_USE_SSL \
         DEFAULT_LANGUAGE LOG_LEVEL TZ BACKUP_ENABLED BACKUP_INTERVAL_SECONDS BACKUP_LOCAL_RETENTION \
         WEBHOOK_HOST WEBHOOK_PUBLIC_URL MINIAPP_HOST MINIAPP_PUBLIC_URL; do
+        if [ -n "$configured_panel_network" ]; then
+            case "$target_key" in
+                PANEL_API_URL|PANEL_API_KEY) continue ;;
+            esac
+        fi
         source_value=$(bedolaga_env_mapping_value "$target_key" || true)
         [ -n "$source_value" ] || continue
         current_value=$(env_file_get "$target_key" "$ENV_PATH")
@@ -4006,31 +4098,59 @@ nginx_certificate_pairs() {
 }
 
 container_certificate_covers_host() {
-    container="$1"
-    certificate="$2"
-    host="$3"
-    if docker exec "$container" sh -c '
-        command -v openssl >/dev/null 2>&1 || exit 127
-        openssl x509 -in "$1" -noout -checkhost "$2" |
-            grep -F "does match certificate" >/dev/null
-    ' sh "$certificate" "$host" >/dev/null 2>&1; then
-        return 0
-    fi
-    command -v openssl >/dev/null 2>&1 || return 1
-    docker exec "$container" cat "$certificate" 2>/dev/null |
-        openssl x509 -noout -checkhost "$host" 2>/dev/null |
-        grep -F "does match certificate" >/dev/null
+    certificate_san=$(docker exec "$1" openssl x509 -in "$2" -noout -ext subjectAltName 2>/dev/null) ||
+        certificate_san=$(docker exec "$1" cat "$2" 2>/dev/null |
+            openssl x509 -noout -ext subjectAltName 2>/dev/null) || return 1
+    printf '%s\n' "$certificate_san" | awk -v host="$3" '
+        BEGIN {
+            FS = "[,[:space:]]+"
+            host = tolower(host)
+            sub(/\.$/, "", host)
+            suffix = host
+            sub(/^[^.]+\./, "", suffix)
+        }
+        {
+            for (i = 1; i <= NF; i++) {
+                if ($i !~ /^DNS:/) continue
+                name = tolower(substr($i, 5))
+                if (name == host || (suffix != host && name == "*." suffix)) matched = 1
+            }
+        }
+        END { exit !matched }
+    '
+}
+
+container_certificate_files_readable() {
+    docker exec "$1" sh -c '
+        for path do
+            [ -f "$path" ] && [ -r "$path" ] || exit 1
+        done
+    ' sh "$2" "$3" "$4" >/dev/null 2>&1
+}
+
+egames_mounted_certificate_pairs() {
+    docker exec "$1" sh -c '
+        for cert in /etc/nginx/ssl/*/fullchain.pem /etc/letsencrypt/live/*/fullchain.pem; do
+            key="${cert%/*}/privkey.pem"
+            [ -f "$cert" ] && [ -f "$key" ] || continue
+            printf "%s|%s|%s\n" "$cert" "$key" "$cert"
+        done
+    ' 2>/dev/null
 }
 
 egames_certificate_pair_for_host() {
     container="$1"
     nginx_conf="$2"
     host="$3"
-    pairs=$(nginx_certificate_pairs "$nginx_conf")
+    pairs=$(
+        nginx_certificate_pairs "$nginx_conf"
+        egames_mounted_certificate_pairs "$container"
+    )
     while IFS='|' read -r certificate certificate_key trusted_certificate; do
         [ -n "$certificate" ] && [ -n "$certificate_key" ] || continue
-        if container_certificate_covers_host "$container" "$certificate" "$host"; then
-            printf '%s|%s|%s\n' "$certificate" "$certificate_key" "${trusted_certificate:-$certificate}"
+        if container_certificate_files_readable "$container" "$certificate" "$certificate_key" "$trusted_certificate" &&
+            container_certificate_covers_host "$container" "$certificate" "$host"; then
+            printf '%s|%s|%s\n' "$certificate" "$certificate_key" "$trusted_certificate"
             return 0
         fi
     done <<EOF
@@ -4053,22 +4173,20 @@ resolve_egames_certificate_pair() {
         return 0
     fi
 
-    warn "Ни один сертификат из $nginx_conf не подтвержден для $host."
-    prompt_value "Путь к fullchain.pem для $host внутри контейнера $container (пусто = остановить)" "" 0 0 ""
+    warn "В конфигурации и смонтированных файлах Nginx не найден сертификат с SAN для $host."
+    prompt_value "Путь к fullchain.pem для $host внутри контейнера $container (пусто = остановить)" "" 0 0 "" || return 1
     EGAMES_CERT_PATH="$PROMPT_VALUE"
     if [ -z "$EGAMES_CERT_PATH" ]; then
         fail "Настройка остановлена: нужен сертификат, SAN которого покрывает $host."
         info "Сначала выпустите и смонтируйте сертификат в $container, затем повторите настройку reverse proxy."
         return 1
     fi
-    prompt_value "Путь к privkey.pem для $host внутри контейнера $container" "" 1 0 ""
+    prompt_value "Путь к privkey.pem для $host внутри контейнера $container" "" 1 0 "" || return 1
     EGAMES_KEY_PATH="$PROMPT_VALUE"
-    prompt_value "Путь к trusted/fullchain.pem для $host внутри контейнера $container" "$EGAMES_CERT_PATH" 1 0 ""
+    prompt_value "Путь к trusted/fullchain.pem для $host внутри контейнера $container" "$EGAMES_CERT_PATH" 1 0 "" || return 1
     EGAMES_TRUSTED_PATH="$PROMPT_VALUE"
 
-    if ! docker exec "$container" sh -c '
-        [ -r "$1" ] && [ -r "$2" ] && [ -r "$3" ]
-    ' sh "$EGAMES_CERT_PATH" "$EGAMES_KEY_PATH" "$EGAMES_TRUSTED_PATH" >/dev/null 2>&1; then
+    if ! container_certificate_files_readable "$container" "$EGAMES_CERT_PATH" "$EGAMES_KEY_PATH" "$EGAMES_TRUSTED_PATH"; then
         fail "Указанные файлы сертификата для $host недоступны внутри контейнера $container."
         return 1
     fi
@@ -6757,6 +6875,63 @@ base_compose_file_name() {
         printf 'compose.yml'
         return 0
     fi
+    return 1
+}
+
+panel_network_compose_files() {
+    current_compose_files=$(env_get COMPOSE_FILE "")
+    case ":$current_compose_files:" in
+        *":$PANEL_NETWORK_COMPOSE_FILE:"*)
+            current_compose_files=$(printf '%s\n' "$current_compose_files" | awk -F: -v skip="$PANEL_NETWORK_COMPOSE_FILE" '
+                {
+                    for (i = 1; i <= NF; i++) {
+                        if ($i == "" || $i == skip) continue
+                        out = out (out == "" ? "" : ":") $i
+                    }
+                    print out
+                }
+            ')
+            if [ "$current_compose_files" = "$(base_compose_file_name)" ]; then
+                current_compose_files=""
+            fi
+            ;;
+    esac
+    if [ -n "$PANEL_DOCKER_NETWORK_VALUE" ]; then
+        if [ -z "$current_compose_files" ]; then
+            current_compose_files=$(base_compose_file_name) || return 1
+        fi
+        current_compose_files="$current_compose_files:$PANEL_NETWORK_COMPOSE_FILE"
+    fi
+    printf '%s' "$current_compose_files"
+}
+
+write_panel_network_compose_file() {
+    [ -n "$PANEL_DOCKER_NETWORK_VALUE" ] || return 0
+    if ! panel_docker_network_exists "$PANEL_DOCKER_NETWORK_VALUE"; then
+        fail "Docker-сеть $PANEL_DOCKER_NETWORK_VALUE больше недоступна."
+        return 1
+    fi
+    panel_compose_output="$TARGET_DIR/$PANEL_NETWORK_COMPOSE_FILE"
+    panel_compose_tmp="$panel_compose_output.tmp.$$"
+    if cat > "$panel_compose_tmp" <<'EOF'
+# Дополнение установщика для доступа к Remnawave Panel через общую сеть.
+services:
+  backend:
+    networks:
+      - panel-api
+  worker:
+    networks:
+      - panel-api
+
+networks:
+  panel-api:
+    name: ${PANEL_DOCKER_NETWORK:?set PANEL_DOCKER_NETWORK in .env}
+    external: true
+EOF
+    then
+        mv "$panel_compose_tmp" "$panel_compose_output" && return 0
+    fi
+    rm -f "$panel_compose_tmp"
     return 1
 }
 
