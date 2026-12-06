@@ -13,6 +13,7 @@
     customEmojiId?: string | null;
     alignWithSubscription?: boolean;
     children?: Snippet;
+    below?: Snippet;
   };
   let {
     title,
@@ -23,6 +24,7 @@
     icon,
     customEmojiId,
     children,
+    below,
     alignWithSubscription = false,
   }: Props = $props();
   const loadCustomEmojiMedia = getBannerMedia();
@@ -55,6 +57,7 @@
     {#if period}<small>{period}</small>{/if}
     {@render children?.()}
   </div>
+  {#if below}<div class="announcement-below">{@render below()}</div>{/if}
 </article>
 
 <style>
@@ -106,6 +109,10 @@
   .copy {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .announcement-below {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
   /* Title matches the subscription card title (15px); body 14px, period 12px. */
   strong {

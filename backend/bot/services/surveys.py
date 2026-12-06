@@ -22,7 +22,7 @@ from config.settings import Settings
 from db.broadcast_models import AdminBroadcast
 from db.dal import broadcast_dal, reward_dal, survey_dal, user_dal
 from db.models import User
-from db.survey_models import Survey, SurveyRecipient
+from db.survey_models import Survey, SurveyPromoDelivery, SurveyRecipient
 
 Option = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 
@@ -445,6 +445,10 @@ async def vote(
             user_id=user_id,
         )
         row.promo_code = promo.code
+        session.add_all(
+            SurveyPromoDelivery(promo_code_id=promo.promo_code_id, channel=channel)
+            for channel in ("telegram", "email")
+        )
     row.answers = answers
     row.choice, row.voted_at = answers[0], datetime.now(UTC)
     await session.flush()

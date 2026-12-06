@@ -592,6 +592,77 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             self.assertEqual(await counts(session, survey.id), {1: 1})
             self.assertEqual(await session.scalar(select(func.count()).select_from(RewardGrant)), 1)
 
+    async def test_survey_promo_is_issued_once_and_channels_retry_independently(self):
+        from aiogram import Bot
+
+        from bot.middlewares.i18n import JsonI18n
+        from bot.services.survey_promo_delivery import deliver_next_survey_promo
+        from bot.services.surveys import vote
+        from db.survey_models import Survey, SurveyPromoDelivery, SurveyRecipient
+
+        settings = settings_stub(
+            smtp_delivery_configured=True,
+            TELEGRAM_ENABLED=True,
+            USER_NOTIFICATION_MARKETING_EMAIL_ENABLED=True,
+            USER_NOTIFICATION_MARKETING_TELEGRAM_ENABLED=True,
+            SUBSCRIPTION_MINI_APP_URL="https://shop.example.test",
+        )
+        i18n = JsonI18n(str(LOCALES_DIR))
+        async with self.sessions.begin() as session:
+            user = await session.get(User, 1)
+            assert user is not None
+            user.telegram_id = 1234567
+            user.notification_email = "reader@example.test"
+            survey = Survey(
+                request_key="synthetic-promo",
+                question="Feedback?",
+                options=["Yes", "No"],
+                targets=["all"],
+                mode="promo",
+                benefit={"days": 3, "regular_gb": 0, "premium_gb": 0},
+            )
+            session.add(survey)
+            await session.flush()
+            session.add(SurveyRecipient(survey_id=survey.id, user_id=1))
+            await session.flush()
+            receipt = await vote(session, settings, 1, survey.id, 0)
+            replay = await vote(session, settings, 1, survey.id, 1)
+            code = receipt.promo_code
+            assert code is not None
+            self.assertEqual(replay.promo_code, code)
+            self.assertFalse(replay.first_vote)
+            self.assertEqual(
+                await session.scalar(select(func.count()).select_from(SurveyPromoDelivery)), 2
+            )
+
+        bot = AsyncMock(spec=Bot)
+        bot.send_message.side_effect = [RuntimeError("temporary network error"), None]
+        with patch(
+            "bot.services.survey_promo_delivery.send_user_notification_email",
+            AsyncMock(return_value=True),
+        ) as send_email:
+            for _ in range(2):
+                async with self.sessions.begin() as session:
+                    self.assertTrue(await deliver_next_survey_promo(session, settings, i18n, bot))
+            async with self.sessions.begin() as session:
+                self.assertFalse(await deliver_next_survey_promo(session, settings, i18n, bot))
+                retry = await session.scalar(
+                    select(SurveyPromoDelivery).where(SurveyPromoDelivery.channel == "telegram")
+                )
+                assert retry is not None
+                self.assertIsNone(retry.sent_at)
+                retry.next_attempt_at = datetime.now(UTC) - timedelta(seconds=1)
+            async with self.sessions.begin() as session:
+                self.assertTrue(await deliver_next_survey_promo(session, settings, i18n, bot))
+            async with self.sessions.begin() as session:
+                self.assertFalse(await deliver_next_survey_promo(session, settings, i18n, bot))
+
+            send_email.assert_awaited_once()
+            self.assertIn(code, send_email.await_args.kwargs["message_text"])
+            self.assertIn(code, send_email.await_args.kwargs["dashboard_url"])
+            self.assertEqual(bot.send_message.await_count, 2)
+            self.assertIn(code, bot.send_message.await_args.args[1])
+
     async def test_questionnaire_starts_at_dispatch_and_rewards_only_completion(self):
         from uuid import uuid4
 

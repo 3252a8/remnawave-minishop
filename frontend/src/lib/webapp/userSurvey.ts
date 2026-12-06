@@ -4,6 +4,11 @@ import type { Translate } from "./types";
 import { withRoutePrefix } from "./routes";
 
 export type UserSurvey = Extract<GetResponse<"/api/surveys">, { ok: true }>["surveys"][number];
+type SurveyReward = Pick<
+  UserSurvey,
+  "mode" | "days" | "regular_gb" | "premium_gb" | "amount_minor" | "currency"
+>;
+type SurveyRewardLine = { id: "days" | "regular" | "premium" | "balance"; text: string };
 
 export function surveyLink(routePrefix: string, id: number): string {
   const url = new URL(window.location.href);
@@ -13,17 +18,39 @@ export function surveyLink(routePrefix: string, id: number): string {
   return url.pathname + url.search;
 }
 
-export function surveyReward(item: UserSurvey, t: Translate): string {
+function subscriptionBonusParts(item: SurveyReward, t: Translate): SurveyRewardLine[] {
+  const parts: SurveyRewardLine[] = [];
+  if (item.days) parts.push({ id: "days", text: t("wa_survey_days", { days: item.days }) });
+  if (item.regular_gb)
+    parts.push({ id: "regular", text: t("wa_reward_regular_traffic", { gb: item.regular_gb }) });
+  if (item.premium_gb)
+    parts.push({ id: "premium", text: t("wa_reward_premium_traffic", { gb: item.premium_gb }) });
+  return parts;
+}
+
+export function surveyReward(item: SurveyReward, t: Translate): string {
   if (item.mode === "none") return "";
-  const parts: string[] = [];
-  if (item.days) parts.push(t("wa_survey_days", { days: item.days }));
-  if (item.regular_gb) parts.push(t("wa_reward_regular_traffic", { gb: item.regular_gb }));
-  if (item.premium_gb) parts.push(t("wa_reward_premium_traffic", { gb: item.premium_gb }));
+  const parts = subscriptionBonusParts(item, t).map(({ text }) => text);
   if (item.amount_minor && item.currency)
     parts.push(formatMinorMoney(item.amount_minor, item.currency));
+  if (!parts.length) return "";
   return t(item.mode === "promo" ? "wa_survey_reward_promo" : "wa_survey_reward", {
     benefit: parts.join(", "),
   });
+}
+
+export function creditedSurveyRewards(item: UserSurvey, t: Translate): SurveyRewardLine[] {
+  if (item.choice == null || item.mode !== "instant") return [];
+  const parts = subscriptionBonusParts(item, t);
+  if (item.amount_minor && item.currency) {
+    parts.push({
+      id: "balance",
+      text: t("wa_survey_reward_balance_amount", {
+        amount: formatMinorMoney(item.amount_minor, item.currency),
+      }),
+    });
+  }
+  return parts;
 }
 
 export function creditedSurveyBalance(item: UserSurvey, t: Translate): string {

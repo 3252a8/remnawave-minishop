@@ -161,6 +161,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0147_support_categories",
     "0148_survey_audiences",
     "0149_home_banner_audiences",
+    "0150_survey_promo_deliveries",
 ]
 
 

@@ -9,6 +9,7 @@
     at: TranslateFn;
     mode: Mode;
     targets: string[];
+    columns?: 1 | 2;
     allowInvitation?: boolean;
     disabled?: boolean;
     onmodechange: (mode: Mode) => void;
@@ -18,6 +19,7 @@
     at,
     mode,
     targets,
+    columns = 2,
     allowInvitation = false,
     disabled = false,
     onmodechange,
@@ -58,7 +60,7 @@
   });
 </script>
 
-<AdminFormGrid>
+<AdminFormGrid {columns}>
   <AdminField label={at("content_audience_visibility")}>
     <AdminSelect
       value={mode}

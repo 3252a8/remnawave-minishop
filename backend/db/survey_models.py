@@ -37,3 +37,17 @@ class SurveyRecipient(Base):
     answers: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
     voted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     promo_code: Mapped[str | None] = mapped_column(String(64))
+
+
+class SurveyPromoDelivery(Base):
+    __tablename__ = "survey_promo_deliveries"
+    __table_args__ = (Index("ix_survey_promo_deliveries_pending", "next_attempt_at"),)
+    promo_code_id: Mapped[int] = mapped_column(
+        ForeignKey("promo_codes.promo_code_id", ondelete="CASCADE"), primary_key=True
+    )
+    channel: Mapped[str] = mapped_column(String(8), primary_key=True)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

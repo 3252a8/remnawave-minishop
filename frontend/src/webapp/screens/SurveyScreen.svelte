@@ -5,6 +5,8 @@
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import ScreenBackLink from "$components/patterns/webapp/ScreenBackLink.svelte";
+  import SurveyCompletionDialog from "../SurveyCompletionDialog.svelte";
+  import SurveyRewardBadge from "../SurveyRewardBadge.svelte";
   import { CheckCircle2 } from "$components/ui/icons.js";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
@@ -21,6 +23,7 @@
     busy = $state(false),
     failed = $state(false);
   let choice = $state("");
+  let completionOpen = $state(false);
   let questionTitle: HTMLElement | undefined = $state();
   const step = $derived(survey?.progress?.length ?? 0);
   const question = $derived(survey?.questions[step]);
@@ -48,16 +51,24 @@
     failed = false;
     try {
       const updated = await answerSurvey(api, survey, Number(choice));
-      await refreshSurveyBalance(api, updated);
       survey = updated;
       choice = "";
-      await tick();
-      questionTitle?.focus();
+      if (updated.choice != null) completionOpen = true;
+      else {
+        await tick();
+        questionTitle?.focus();
+      }
+      await refreshSurveyBalance(api, updated);
     } catch {
       failed = true;
     } finally {
       busy = false;
     }
+  }
+  async function closeCompletion() {
+    completionOpen = false;
+    await tick();
+    questionTitle?.focus({ preventScroll: true });
   }
 </script>
 
@@ -72,12 +83,12 @@
       ></Card
     >
   {:else}
-    <header
-      ><h1>{survey.question}</h1
-      >{#if !survey.closed && survey.choice == null && survey.mode !== "none"}<p
-          >{surveyReward(survey, t)}</p
-        >{/if}</header
-    >
+    <header>
+      <h1>{survey.question}</h1>
+      {#if !survey.closed && survey.choice == null}
+        <SurveyRewardBadge reward={surveyReward(survey, t)} />
+      {/if}
+    </header>
     <Card class="survey-body">
       {#if survey.choice != null}
         <div class="completed"
@@ -140,6 +151,10 @@
   {/if}
 </main>
 
+{#if completionOpen && survey}
+  <SurveyCompletionDialog {survey} {t} onclose={closeCompletion} />
+{/if}
+
 <style>
   .survey-page {
     width: min(100%, 44rem);
@@ -170,7 +185,6 @@
   h2 {
     font-size: 1.18rem;
   }
-  header p,
   .step {
     color: var(--muted);
     font-size: 0.9rem;
@@ -198,6 +212,10 @@
   .answer:has(:global([data-state="checked"])) {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  }
+  .answer span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   progress {
     width: 100%;

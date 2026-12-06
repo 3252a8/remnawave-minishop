@@ -528,6 +528,14 @@ async def _gift_delivery_task(ctx: PluginContext) -> None:
     await run_gift_delivery_worker(ctx.settings, ctx.require_session_factory(), ctx.require_i18n())
 
 
+async def _survey_promo_delivery_task(ctx: PluginContext) -> None:
+    from bot.services.survey_promo_delivery import run_survey_promo_delivery_worker
+
+    await run_survey_promo_delivery_worker(
+        ctx.settings, ctx.require_session_factory(), ctx.require_i18n(), ctx.bot
+    )
+
+
 async def _birthday_activation_task(ctx: PluginContext) -> None:
     from bot.services.birthday_activation_worker import BirthdayActivationWorker
 
@@ -586,6 +594,7 @@ def _core_worker_tasks() -> list[WorkerTaskSpec]:
         WorkerTaskSpec(name="OutboundSettingsRefresh", factory=_outbound_settings_refresh_task),
         WorkerTaskSpec(name="GiftActivationWorker", factory=_gift_activation_task),
         WorkerTaskSpec(name="BirthdayActivationWorker", factory=_birthday_activation_task),
+        WorkerTaskSpec(name="SurveyPromoDeliveryWorker", factory=_survey_promo_delivery_task),
         WorkerTaskSpec(name="RewardWorker", factory=_reward_task),
         WorkerTaskSpec(name="ReferralAccrualWorker", factory=_referral_accrual_task),
         WorkerTaskSpec(
