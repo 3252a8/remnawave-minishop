@@ -240,8 +240,7 @@
 
 <div class="admin-card">
   <header class="admin-card-head">
-    <h3>{at("broadcast_title", {}, "Broadcast")}</h3>
-    <small>{at("broadcast_subtitle", {}, "Delivery via message queue")}</small>
+    <h3>{at("broadcast_title", {}, "New message")}</h3>
   </header>
   <div class="admin-card-body">
     <div class="admin-form">

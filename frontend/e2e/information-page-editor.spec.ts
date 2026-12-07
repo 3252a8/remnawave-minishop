@@ -320,7 +320,7 @@ for (const [scenario, device, viewport, telegram] of [
     await expect(page.locator(".admin-header h2", { hasText: "Документы" })).toHaveCount(1);
     await expect(
       page.locator(".admin-header small", {
-        hasText: "Публичные Markdown-страницы, видимость и юридические роли",
+        hasText: "Публикуйте справочные и юридические страницы",
       })
     ).toHaveCount(1);
     await expect(documents.locator(".documents-toolbar")).toHaveCount(0);

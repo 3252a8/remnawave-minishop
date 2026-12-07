@@ -4,7 +4,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { observeVisualViewport } from "$lib/visualViewport";
   import { fade } from "svelte/transition";
-  import { ArrowLeft, ChevronRight, LifeBuoy, MessageSquarePlus } from "$components/ui/icons.js";
+  import { ArrowLeft, LifeBuoy, MessageSquarePlus } from "$components/ui/icons.js";
   import Card from "$components/ui/card.svelte";
   import { Button, Input, ScrollArea, Skeleton } from "$components/ui/index.js";
   import { isSupportCreatePath, withRoutePrefix } from "$lib/webapp/routes.js";
@@ -58,9 +58,6 @@
   } = $props();
 
   const supportStore = getSupportStore();
-  // Stagger the ticket entrance, but cap it: a long list must not take a second to finish arriving.
-  const CARD_STAGGER_MS = 42;
-  const MAX_STAGGER_STEPS = 6;
   let subject = $state("");
   let category = $state<DraftPayload["category"]>("other");
   let paymentId = $state("");
@@ -252,10 +249,6 @@
     }
   }
 
-  function ticketMotionStyle(index: number) {
-    return `--motion-delay:${Math.min(Math.max(0, index), MAX_STAGGER_STEPS) * CARD_STAGGER_MS}ms;`;
-  }
-
   function loadCreateDraft(scope: string) {
     const draft = readSupportDraft("new", scope);
     subject = typeof draft?.subject === "string" ? draft.subject.slice(0, maxSubjectLength) : "";
@@ -306,20 +299,15 @@
         <h1 bind:this={createHeading} tabindex="-1">{t("wa_support_new_ticket")}</h1>
       </header>
     {:else}
-      <ScreenHeading title={t("wa_support_title")} subtitle={t("wa_support_subtitle")}>
+      <ScreenHeading title={t("wa_support_title")} stackActions>
         {#snippet icon()}<LifeBuoy />{/snippet}
+        {#snippet actions()}
+          <Button class="support-new-ticket-button" onclick={openCreatePage}>
+            <MessageSquarePlus size={16} aria-hidden="true" />
+            {t("wa_support_new_ticket")}
+          </Button>
+        {/snippet}
       </ScreenHeading>
-
-      <button class="support-new-ticket-button" type="button" onclick={openCreatePage}>
-        <span class="support-new-ticket-icon">
-          <MessageSquarePlus size={20} />
-        </span>
-        <span>
-          <strong>{t("wa_support_new_ticket")}</strong>
-          <small>{t("wa_support_contact_support")}</small>
-        </span>
-        <ChevronRight size={18} />
-      </button>
     {/if}
 
     {#if createOpen}
@@ -410,15 +398,13 @@
       {:else if visibleTickets.length}
         <ScrollArea class="support-ticket-list-scroll" maxHeight="none">
           <div class="ticket-list">
-            {#each visibleTickets as ticket, index (ticket.ticket_id)}
-              <div class="ticket-list-item motion-enter-card" style={ticketMotionStyle(index)}>
-                <TicketCard
-                  {ticket}
-                  {locale}
-                  {t}
-                  onOpen={(item: TicketRecord) => supportStore.openTicket(item.ticket_id || 0)}
-                />
-              </div>
+            {#each visibleTickets as ticket (ticket.ticket_id)}
+              <TicketCard
+                {ticket}
+                {locale}
+                {t}
+                onOpen={(item: TicketRecord) => supportStore.openTicket(item.ticket_id || 0)}
+              />
             {/each}
           </div>
         </ScrollArea>
