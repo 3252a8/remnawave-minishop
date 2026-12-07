@@ -32,7 +32,7 @@ async function installViewerFixture(
     isAdmin: boolean;
     enabled: boolean;
     language?: "ru" | "en";
-    userToggleEnabled?: boolean;
+    legacyUserToggleEnabled?: boolean;
   }
 ) {
   const state = {
@@ -53,7 +53,7 @@ async function installViewerFixture(
     const config = {
       title: "Theme effects fixture",
       adminThemeEffectsEnabled: viewer.enabled,
-      userThemeEffectsToggleEnabled: viewer.userToggleEnabled,
+      userThemeEffectsToggleEnabled: viewer.legacyUserToggleEnabled,
       authProviders: ["telegram", "email", "google", "yandex", "passkey"],
     };
     const body = (await response.text()).replace(
@@ -182,50 +182,44 @@ for (const viewer of [
   });
 }
 
-test("effects stay on by default even with a saved user preference", async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await installViewerFixture(page, { isAdmin: false, enabled: false });
-  await page.addInitScript(() => localStorage.setItem("minishop-theme-effects-disabled:dark", "1"));
-  await page.goto("/demo/runtime/settings?theme_effects_disabled=dark");
-  await expect(page.locator("html")).toHaveAttribute("data-theme-viewer-effect", "mounted");
-  await expect(page.locator(".settings-list")).toBeVisible();
-  await expect(page.locator(".settings-row-effects")).toHaveCount(0);
-  await page.screenshot({
-    path: testInfo.outputPath("theme-effects-default-390.png"),
-    animations: "disabled",
-  });
-});
-
 for (const [width, colorScheme, language] of [
-  [1280, "dark", "en"],
-  [1280, "light", "en"],
+  [1440, "dark", "en"],
+  [1440, "light", "en"],
   [390, "dark", "ru"],
   [390, "light", "ru"],
 ] as const) {
-  test(`theme effects settings at ${width}px in ${colorScheme} mode`, async ({
+  test(`theme effects have no user controls at ${width}px in ${colorScheme} mode`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme });
-    await page.addInitScript(() => localStorage.setItem("minishop-theme-effects-disabled", "1"));
-    const state = await installViewerFixture(page, {
+    await page.addInitScript(() =>
+      localStorage.setItem("minishop-theme-effects-disabled:dark", "1")
+    );
+    await installViewerFixture(page, {
       isAdmin: false,
       enabled: false,
       language,
-      userToggleEnabled: true,
+      legacyUserToggleEnabled: true,
     });
     const copy = language === "ru" ? ru : en;
     const html = page.locator("html");
-    const row = page.locator(".settings-row-effects");
-    const toggle = page.getByRole("switch", { name: copy.wa_theme_effects_title });
-    await page.goto("/demo/runtime/home");
+    await page.goto("/demo/runtime/settings?theme_effects_disabled=dark");
     await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
-    await expect(row).toHaveCount(0);
-    await expect(page.locator(".theme-effects-control")).toHaveCount(0);
-    await page.goto("/demo/runtime/settings");
-    await expect(toggle).toBeChecked();
+    await expect(page.locator(".settings-row-effects, .theme-effects-control")).toHaveCount(0);
+    if (width === 390) {
+      await page.evaluate(() => {
+        const style = document.documentElement.style;
+        style.setProperty("--telegram-fullscreen-fallback-top", "96px");
+        style.setProperty("--tg-content-safe-area-inset-bottom", "30px");
+      });
+    }
     const themeMenu = page.getByRole("combobox", { name: copy.wa_settings_theme });
     await themeMenu.click();
+    await page.screenshot({
+      path: testInfo.outputPath(`theme-menu-${colorScheme}-${width}.png`),
+      animations: "disabled",
+    });
     await page
       .getByRole("option", {
         name: colorScheme === "light" ? copy.wa_settings_theme_light : copy.wa_settings_theme_dark,
@@ -234,23 +228,12 @@ for (const [width, colorScheme, language] of [
       .click();
     await expect(page.locator(`.app-shell.theme-${colorScheme}`)).toBeVisible();
     await expect(page.locator(".theme-select-content")).toBeHidden();
-    await row.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: testInfo.outputPath(`theme-effects-settings-${colorScheme}-${width}.png`),
+      animations: "disabled",
     });
-
-    await toggle.press("Space");
-    await expect(toggle).not.toBeChecked();
-    await page.reload();
-    await expect(toggle).not.toBeChecked();
-    await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
-    expect(
-      await page.evaluate(() => localStorage.getItem("minishop-theme-effects-disabled:dark"))
-    ).toBe("1");
-    await expect(page).not.toHaveURL(/theme_effects=off/);
-    state.themeKey = "other";
-    await page.reload();
-    await expect(toggle).toBeChecked();
+    await page.locator(".bottom-nav").getByRole("button", { name: copy.wa_nav_home }).click();
+    await expect(page.locator(".settings-list")).toHaveCount(0);
     await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
   });
 }
@@ -271,43 +254,37 @@ test("an updated effect replaces the running version and revocation stops it", a
   await expect(page.locator(".settings-row-effects")).toHaveCount(0);
 });
 
-test("a failed effect can be retried and respects reduced motion and safe mode", async ({
+test("a failed effect stays paused for its version and respects reduced motion and safe mode", async ({
   page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+}) => {
   const state = await installViewerFixture(page, {
     isAdmin: false,
     enabled: false,
-    userToggleEnabled: true,
   });
   state.failMount = true;
-  const toggle = page.getByRole("switch", { name: ru.wa_theme_effects_title });
-  const row = page.locator(".settings-row-effects");
   const html = page.locator("html");
+  const failedDigest = state.digest;
   await page.goto("/demo/runtime/settings");
-  await expect(row).toContainText(ru.wa_theme_effects_failed);
-  await expect(toggle).not.toBeChecked();
-  await expect(page).not.toHaveURL(/theme_effects=off/);
-  expect(
-    await page.evaluate(() => localStorage.getItem("minishop-theme-effects-disabled:dark"))
-  ).toBeNull();
-  await row.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("theme-effects-failed-390.png") });
-  state.failMount = false;
-  await toggle.click();
-  await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
-  await expect(toggle).toBeChecked();
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(row).toContainText(ru.wa_theme_effects_reduced_motion);
-  await expect(toggle).toBeDisabled();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("minishop-theme-effects-failed:dark")))
+    .toBe(failedDigest);
+  await expect(page.locator(".settings-list")).toBeVisible();
   await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
-  await page.goto("/demo/runtime/settings?theme_effects=off");
-  await expect(row).toContainText(ru.wa_theme_effects_safe_mode);
-  await expect(toggle).not.toBeChecked();
+  state.failMount = false;
+  await page.reload();
+  await expect(page.locator(".settings-list")).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  state.digest = "d".repeat(64);
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", state.digest);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await toggle.click();
-  await expect(page).not.toHaveURL(/theme_effects=off/);
+  await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
+  await page.goto("/demo/runtime/settings?theme_effects=off");
+  await expect(page.locator(".settings-list")).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  await page.goto("/demo/runtime/settings");
   await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
 });
 

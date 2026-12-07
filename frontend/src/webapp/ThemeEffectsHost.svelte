@@ -2,12 +2,7 @@
   import { onMount, untrack } from "svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
   import { buildThemeEffectsPath, unwrap } from "$lib/webapp/publicApi";
-  import {
-    setThemeEffectsDisabled,
-    setThemeEffectsFailure,
-    themeEffectsStatus,
-    type ThemeEffectsSettings,
-  } from "$lib/webapp/themeEffectsPreference";
+  import { canRunThemeEffects, markThemeEffectsFailed } from "$lib/webapp/themeEffectsRecovery";
   import {
     createThemeEffectsRuntime,
     type ThemeEffectDescriptor,
@@ -17,21 +12,17 @@
   let {
     client,
     enabled,
-    userToggleEnabled,
     identity,
     themeKey,
     previewKey,
     context,
-    onSettingsChange,
   }: {
     client: ApiClient;
     enabled: boolean;
-    userToggleEnabled: boolean;
     identity: string;
     themeKey: string;
     previewKey: string;
     context: ThemeEffectContext;
-    onSettingsChange: (settings: ThemeEffectsSettings | null) => void;
   } = $props();
 
   const runtime = createThemeEffectsRuntime();
@@ -54,30 +45,6 @@
     }
   }
 
-  function publishSettings(descriptor: ThemeEffectDescriptor) {
-    const status = themeEffectsStatus(
-      descriptor.key,
-      descriptor.digest,
-      reducedMotion,
-      userToggleEnabled
-    );
-    onSettingsChange(userToggleEnabled ? { status, setEnabled } : null);
-    return status;
-  }
-
-  function preferenceChanged() {
-    if (leaving || !activeDescriptor) return;
-    if (publishSettings(activeDescriptor) === "enabled") void refresh();
-    else if (request || runtime.executed) stop(true);
-  }
-
-  function setEnabled(next: boolean) {
-    if (!userToggleEnabled || !activeDescriptor || leaving) return;
-    setThemeEffectsDisabled(activeDescriptor.key, !next);
-    if (next) setThemeEffectsFailure(activeDescriptor.key, null);
-    preferenceChanged();
-  }
-
   function fail(descriptor: ThemeEffectDescriptor) {
     if (
       leaving ||
@@ -85,8 +52,7 @@
       activeDescriptor.digest !== descriptor.digest
     )
       return;
-    setThemeEffectsFailure(descriptor.key, descriptor.digest);
-    publishSettings(descriptor);
+    markThemeEffectsFailed(descriptor.key, descriptor.digest);
     stop(true);
   }
 
@@ -113,7 +79,6 @@
       if (request !== controller || !enabled || document.hidden) return;
       if (!descriptor || descriptor.key !== themeKey) {
         activeDescriptor = null;
-        onSettingsChange(null);
         if (runtime.executed) stop(true);
         return;
       }
@@ -122,7 +87,7 @@
         return;
       }
       activeDescriptor = descriptor;
-      if (publishSettings(descriptor) !== "enabled" || mounted) return;
+      if (mounted || !canRunThemeEffects(descriptor.key, descriptor.digest, reducedMotion)) return;
       try {
         await runtime.start(descriptor, context);
         if (request !== controller) return;
@@ -143,7 +108,6 @@
     void previewKey;
     untrack(() => {
       activeDescriptor = null;
-      onSettingsChange(null);
       stop(true);
       void refresh();
     });
@@ -166,11 +130,11 @@
     };
     const motion = () => {
       reducedMotion = media.matches;
-      preferenceChanged();
+      if (!reducedMotion) void refresh();
+      else if (request || runtime.executed) stop(true);
     };
     document.addEventListener("visibilitychange", visibility);
     media.addEventListener("change", motion);
-    window.addEventListener("storage", preferenceChanged);
     const interval = setInterval(() => void refresh(), 30_000);
     void refresh();
     return () => {
@@ -178,7 +142,6 @@
       clearInterval(interval);
       document.removeEventListener("visibilitychange", visibility);
       media.removeEventListener("change", motion);
-      window.removeEventListener("storage", preferenceChanged);
       stop(false);
     };
   });
