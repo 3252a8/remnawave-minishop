@@ -23,18 +23,12 @@ export function subscriptionRewardDays(days: number, t: Translate, language: str
   return t(`wa_reward_subscription_days_${unitPluralBucket(days, language)}`, { days });
 }
 
-export function rewardTerms(
-  item: RewardTerms,
-  t: Translate,
-  { includeBalance = true, language }: { includeBalance?: boolean; language?: string } = {}
-): RewardLine[] {
+export function rewardTerms(item: RewardTerms, t: Translate, language: string): RewardLine[] {
   const parts: RewardLine[] = [];
   if (item.days)
     parts.push({
       id: "days",
-      text: language
-        ? subscriptionRewardDays(item.days, t, language)
-        : t("wa_survey_days", { days: item.days }),
+      text: subscriptionRewardDays(item.days, t, language),
     });
   if (item.regular_gb)
     parts.push({
@@ -46,7 +40,7 @@ export function rewardTerms(
       id: "premium",
       text: t("wa_reward_premium_traffic", { gb: Number(item.premium_gb.toFixed(3)) }),
     });
-  if (includeBalance && item.amount_minor && item.currency)
+  if (item.amount_minor && item.currency)
     parts.push({
       id: "balance",
       text: t("wa_survey_reward_balance_amount", {
@@ -61,7 +55,7 @@ export function loginMethodRewardText(
   t: Translate,
   language: string
 ): string {
-  return rewardTerms(reward, t, { language })
+  return rewardTerms(reward, t, language)
     .map(({ text }) => text)
     .join(" · ");
 }

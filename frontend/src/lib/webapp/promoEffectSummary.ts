@@ -84,7 +84,7 @@ export function formatPromoEffectSummary(
           value: formatCompactNumber(bonusDays),
           unit: termUnitLabel(bonusDays, "day"),
         },
-        "+{value} {unit}"
+        "+{value} {unit} of subscription time"
       )
     );
   }

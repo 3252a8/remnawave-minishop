@@ -10,8 +10,8 @@
   import { CheckCircle2 } from "$components/ui/icons.js";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
-    creditedSurveyBalance,
     answerSurvey,
+    completedSurveyReward,
     isSurveyClosed,
     surveyReward,
     type UserSurvey,
@@ -105,17 +105,18 @@
     <header>
       <h1>{survey.question}</h1>
       {#if !survey.closed && survey.choice == null}
-        <SurveyRewardBadge reward={surveyReward(survey, t)} />
+        <SurveyRewardBadge reward={surveyReward(survey, t, language)} />
       {/if}
     </header>
     <Card class="survey-body">
       {#if survey.choice != null}
+        {@const reward = completedSurveyReward(survey, t, language)}
         <div class="completed"
           ><CheckCircle2 size={32} /><h2 tabindex="-1" bind:this={questionTitle}
             >{t("wa_survey_completed")}</h2
           ></div
         >
-        {#if creditedSurveyBalance(survey, t)}<p>{creditedSurveyBalance(survey, t)}</p>{/if}
+        {#if reward}<SurveyRewardBadge reward={reward.text} variant={reward.variant} />{/if}
         {#if survey.promo_code}<p class="promo"
             >{t("wa_survey_promo", { code: survey.promo_code })}</p
           >{/if}

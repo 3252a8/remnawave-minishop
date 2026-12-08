@@ -97,7 +97,9 @@
       {...item.appearance}
       action={item.appearance.tone !== "danger" ? dismissAction : undefined}
     >
-      {#if long && item.choice == null}<SurveyRewardBadge reward={surveyReward(item, t)} />{/if}
+      {#if long && item.choice == null}<SurveyRewardBadge
+          reward={surveyReward(item, t, language)}
+        />{/if}
       {#snippet below()}
         {#if item.choice == null && long}
           <div class="long-action">
@@ -125,10 +127,10 @@
                 onclick={() => answer(item, index)}>{option}</Button
               >
             {/each}
-            <SurveyRewardBadge reward={surveyReward(item, t)} fullWidth />
+            <SurveyRewardBadge reward={surveyReward(item, t, language)} fullWidth />
           </div>
         {:else}
-          {@const reward = completedSurveyReward(item, t)}
+          {@const reward = completedSurveyReward(item, t, language)}
           <div class="survey-result" role="status" tabindex="-1">
             <p>{t("wa_survey_completed")}</p>
             {#if reward}<SurveyRewardBadge

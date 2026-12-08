@@ -2,6 +2,7 @@
   import ReferralRewardDialog from "$components/patterns/ReferralRewardDialog.svelte";
   import { Settings } from "$components/ui/icons.js";
   import { formatMinorMoney } from "$lib/webapp/formatters.js";
+  import { subscriptionRewardDays } from "$lib/webapp/rewardPresentation";
   import Button from "$components/ui/button.svelte";
   import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
@@ -38,6 +39,7 @@
     promoIsError?: boolean;
     promoStatus?: string;
     referral?: ReferralState;
+    language: string;
     referralProgramEnabled?: boolean;
     referralBonusDetails?: ReferralBonusDetail[];
     referralBonusListMode?: ReferralBonusListMode;
@@ -51,6 +53,7 @@
 
   let {
     referral = {},
+    language,
     referralProgramEnabled = true,
     referralBonusDetails = [],
     referralBonusListMode = "plain",
@@ -148,10 +151,7 @@
       const lines: RewardLine[] = [
         {
           id: `${role}:days`,
-          text: t(
-            role === "inviter" ? "wa_referral_bonus_you_days" : "wa_referral_bonus_friend_days",
-            { days }
-          ),
+          text: roleLine(role, subscriptionRewardDays(days, t, language)),
         },
       ];
       const traffic = trafficText(bonus.traffic, role);
@@ -349,7 +349,7 @@
                         })
                       : t("wa_referral_stats_received")}
                   </dt>
-                  <dd>{t("wa_referral_stats_received_days", { days: stats.received.days })}</dd>
+                  <dd>{subscriptionRewardDays(stats.received.days, t, language)}</dd>
                 </div>
               {/if}
             </dl>
@@ -390,9 +390,10 @@
                   <div class="referral-bonus-row">
                     <strong>{t("wa_referral_bonus_registration_title")}</strong>
                     <small
-                      >{t("wa_referral_bonus_friend_days", {
-                        days: referralWelcomeBonusDays,
-                      })}</small
+                      >{roleLine(
+                        "referee",
+                        subscriptionRewardDays(referralWelcomeBonusDays, t, language)
+                      )}</small
                     >
                   </div>
                 {/if}

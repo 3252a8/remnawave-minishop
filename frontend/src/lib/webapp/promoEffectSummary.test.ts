@@ -7,7 +7,7 @@ const i18n = createI18n({
   defaultLang: "ru",
   messages: {
     ru: {
-      wa_promo_effect_bonus_days: "+{value} {unit}",
+      wa_promo_effect_bonus_days: "+{value} {unit} подписки",
       wa_promo_effect_regular_traffic: "+{value} ГБ обычного трафика",
       wa_promo_effect_premium_traffic: "+{value} ГБ премиум-трафика",
       wa_promo_effect_discount: "Скидка {value}%",
@@ -24,12 +24,13 @@ const i18n = createI18n({
 
 describe("formatPromoEffectSummary", () => {
   it.each([
-    [1, "+1 день"],
-    [2, "+2 дня"],
-    [3, "+3 дня"],
-    [5, "+5 дней"],
-    [11, "+11 дней"],
-    [21, "+21 день"],
+    [1, "+1 день подписки"],
+    [2, "+2 дня подписки"],
+    [3, "+3 дня подписки"],
+    [5, "+5 дней подписки"],
+    [11, "+11 дней подписки"],
+    [21, "+21 день подписки"],
+    [50, "+50 дней подписки"],
   ])("localizes a %i-day bonus", (bonusDays, expected) => {
     expect(
       formatPromoEffectSummary(
@@ -50,7 +51,7 @@ describe("formatPromoEffectSummary", () => {
         },
         i18n
       )
-    ).toBe("+3 дня, +5.5 ГБ обычного трафика, +2 ГБ премиум-трафика");
+    ).toBe("+3 дня подписки, +5.5 ГБ обычного трафика, +2 ГБ премиум-трафика");
   });
 
   it("keeps the backend summary when structured effect fields are unavailable", () => {

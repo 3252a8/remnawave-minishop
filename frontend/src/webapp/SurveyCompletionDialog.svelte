@@ -8,11 +8,7 @@
   type Props = { survey: UserSurvey; t: Translate; language: string; onclose: VoidAction };
   let { survey, t, language, onclose }: Props = $props();
   const actions = getActionsStore();
-  const rewards = $derived(
-    survey.mode === "none"
-      ? []
-      : rewardTerms(survey, t, { language: survey.promo_code ? language : undefined })
-  );
+  const rewards = $derived(survey.mode === "none" ? [] : rewardTerms(survey, t, language));
   const answer = $derived(
     survey.questions.length === 1 && survey.choice != null ? survey.options[survey.choice] : ""
   );

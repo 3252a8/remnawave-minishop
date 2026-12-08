@@ -49,6 +49,14 @@ test("admin can manage completed banners and close an active survey", async ({ p
   const setting = page.getByRole("switch", { name: "Скрывать баннер после ответа" });
   await expect(setting).toBeChecked();
   await page.goto("/demo/runtime/admin/surveys" + query);
+  const previewButton = page.getByRole("button", {
+    name: "Предпросмотр «Как удобнее узнавать об обновлениях?»",
+  });
+  await previewButton.click();
+  const preview = page.getByRole("dialog", { name: "Предпросмотр" });
+  await expect(preview.getByText("Награда за ответ: +3 дня подписки")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
   const survey = page.getByRole("row", { name: /Ваш опыт использования сервиса/ });
   const response = survey.getByRole("button", { name: /^Результаты/ });
   await expect(response).toHaveText("23/75");
@@ -116,9 +124,9 @@ test("cash survey answers update the home wallet once, including after a multi-s
       amount_minor: steps === 1 ? 12550 : 1025,
       currency: "RUB",
       mode: "instant",
-      days: 0,
-      regular_gb: 0,
-      premium_gb: 0,
+      days: steps === 1 ? 50 : 0,
+      regular_gb: steps === 1 ? 1.25 : 0,
+      premium_gb: steps === 1 ? 2 : 0,
       closed: false,
       hide_answered_banner: steps === 2,
       choice: null,
@@ -137,10 +145,20 @@ test("cash survey answers update the home wallet once, including after a multi-s
   const completion = page.getByRole("dialog", { name: "Спасибо за участие в опросе" });
   await expect(balance).toHaveText(/1\s?284[.,]50/);
   const quick = page.locator('[data-survey-id="1"]');
+  await expect(quick.locator('[data-slot="badge"]')).toHaveText(
+    /Награда за ответ: \+50 дней подписки.*\+1\.25 ГБ обычного трафика.*\+2 ГБ премиум-трафика.*\+125[.,]50.*на баланс/
+  );
   await quick.getByRole("button", { name: "В браузере" }).click();
-  await expect(completion.getByRole("listitem")).toHaveText(/125[.,]50.*на баланс/);
+  await expect(completion.getByRole("listitem")).toHaveText([
+    "+50 дней подписки",
+    "+1.25 ГБ обычного трафика",
+    "+2 ГБ премиум-трафика",
+    /\+125[.,]50.*на баланс/,
+  ]);
   await completion.getByRole("button", { name: "ОК", exact: true }).click();
-  await expect(quick).toContainText(/125[.,]50/);
+  await expect(quick.locator('[data-slot="badge"]')).toHaveText(
+    /^\+50 дней подписки.*\+1\.25 ГБ обычного трафика.*\+2 ГБ премиум-трафика.*\+125[.,]50.*на баланс$/
+  );
   await expect(quick.locator('[data-slot="badge"]')).toHaveClass(/admin-cn-badge-success/);
   await expect(quick).not.toContainText("В браузере");
   await quick.getByRole("button", { name: "Скрыть баннер опроса" }).click();
@@ -154,7 +172,7 @@ test("cash survey answers update the home wallet once, including after a multi-s
   await page.getByRole("button", { name: "Завершить опрос" }).click();
   await expect(completion.getByRole("listitem")).toHaveText(/10[.,]25.*на баланс/);
   await completion.getByRole("button", { name: "ОК", exact: true }).click();
-  await expect(page.getByText(/На ваш баланс начислено.*10[.,]25/)).toBeVisible();
+  await expect(page.getByText(/\+10[.,]25.*на баланс/)).toBeVisible();
   await page.getByRole("button", { name: "На главную", exact: true }).last().click();
   await expect(balance).toHaveText(/1\s?420[.,]25/);
   await page.reload();
@@ -171,9 +189,9 @@ for (const width of [390, 1440]) {
     const completion = page.getByRole("dialog", { name: "Спасибо за участие в опросе" });
     await quick.getByRole("button", { name: "В Telegram", exact: true }).click();
     await expect(completion.getByRole("heading", { name: "Бонус начислен" })).toBeVisible();
-    await expect(completion.getByRole("listitem")).toHaveText("3 дн.");
+    await expect(completion.getByRole("listitem")).toHaveText("+3 дня подписки");
     await completion.getByRole("button", { name: "ОК", exact: true }).click();
-    await expect(quick.getByRole("status")).toContainText("Получено: 3 дн.");
+    await expect(quick.getByRole("status")).toContainText("+3 дня подписки");
     const invitation = page.locator('[data-survey-id="2"]');
     await invitation.getByRole("button", { name: "Начать опрос" }).click();
     await expect(page).toHaveURL(/\/surveys\/?\?/);
@@ -187,7 +205,7 @@ for (const width of [390, 1440]) {
     await page.getByRole("radio", { name: "Установку" }).check();
     await page.getByRole("button", { name: "Завершить опрос" }).click();
     const promoHeading = completion.getByRole("heading", {
-      name: "Выдан промокод: +7 дней подписки",
+      name: "После активации промокода: +7 дней подписки",
     });
     await expect(promoHeading.locator('[data-slot="badge"]')).toHaveClass(/admin-cn-badge-success/);
     await expect(completion.getByRole("textbox", { name: "Промокод" })).toHaveValue(
@@ -207,6 +225,7 @@ for (const width of [390, 1440]) {
     await page.reload();
     await expect(completion).toBeHidden();
     await expect(page.getByText("Ваш промокод — DEMO-SURVEY-2")).toBeVisible();
+    await expect(page.getByText("После активации промокода: +7 дней подписки")).toBeVisible();
     await page.getByRole("button", { name: "На главную", exact: true }).last().click();
     await expect(invitation.getByRole("status")).toContainText("Спасибо за участие");
   });

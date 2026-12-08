@@ -159,7 +159,7 @@ describe("actionsStore", () => {
       promoDeeplinkOpen: true,
       promoDeeplinkStatus: "activated",
       promoDeeplinkCode: "GIFT7",
-      promoDeeplinkEffectSummary: "+7 days",
+      promoDeeplinkEffectSummary: "+7 days of subscription time",
     });
     expect(deps.loadData).toHaveBeenCalledWith({ fresh: true });
     expect(deps.startCheckoutPromo).not.toHaveBeenCalled();
@@ -179,7 +179,7 @@ describe("actionsStore", () => {
       })
       .mockResolvedValueOnce({ ok: true });
     const translations: Record<string, string> = {
-      wa_promo_effect_bonus_days: "+{value} {unit}",
+      wa_promo_effect_bonus_days: "+{value} {unit} подписки",
       wa_promo_effect_regular_traffic: "+{value} ГБ обычного трафика",
       wa_promo_effect_premium_traffic: "+{value} ГБ премиум-трафика",
     };
@@ -192,7 +192,7 @@ describe("actionsStore", () => {
     await store.handlePromoDeeplink("gift3");
 
     expect(store.promoDeeplinkEffectSummary).toBe(
-      "+3 дня, +5.5 ГБ обычного трафика, +2 ГБ премиум-трафика"
+      "+3 дня подписки, +5.5 ГБ обычного трафика, +2 ГБ премиум-трафика"
     );
   });
 

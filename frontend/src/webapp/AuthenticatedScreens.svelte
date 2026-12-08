@@ -666,6 +666,7 @@
         {@const Screen = inviteScreen.component}
         <Screen
           {referral}
+          language={currentLang}
           {routePrefix}
           {referralProgramEnabled}
           {referralBonusDetails}
@@ -875,7 +876,7 @@
         method: authProviderName(openedLoginReward.method, t),
       })}
       status={openedLoginReward.status}
-      rewards={rewardTerms(openedLoginReward, t, { language: currentLang })}
+      rewards={rewardTerms(openedLoginReward, t, currentLang)}
       {t}
       onclose={() => (openedLoginReward = null)}
     />

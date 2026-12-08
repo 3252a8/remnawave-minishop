@@ -37,7 +37,11 @@
   };
   const appearanceDefaults: Appearance = { tone: "info", color: "", icon: "", customEmojiId: "" };
   const newQuestion = () => ({ id: crypto.randomUUID(), question: "", options: ["", ""] });
-  let { at, t }: { at: TranslateFn; t: TranslateFn } = $props();
+  let {
+    at,
+    t,
+    currentLang = "en",
+  }: { at: TranslateFn; t: TranslateFn; currentLang?: string } = $props();
   const api = getAdminApi();
   let surveys = $state<Item[]>([]),
     ready = $state(false),
@@ -231,7 +235,7 @@
           title: item.question,
           questions: item.questions,
           appearance: { ...appearanceDefaults, ...item.appearance },
-          reward: surveyReward(item, t),
+          reward: surveyReward(item, t, currentLang),
         }
       : {
           title: (format === "series" ? title : included[0]?.question) || at("survey_question"),
@@ -246,7 +250,8 @@
               amount_minor: amountMinor,
               currency,
             },
-            t
+            t,
+            currentLang
           ),
         };
   }
