@@ -21,6 +21,8 @@
   import { passkeyRegistrationBlockReason, registerPasskey } from "$lib/webapp/passkeys";
   import { rewardTerms, type LoginMethodReward } from "$lib/webapp/rewardPresentation";
   import RewardReceiptDialog from "$components/patterns/webapp/RewardReceiptDialog.svelte";
+  import Button from "$components/ui/button.svelte";
+  import Dialog from "$components/ui/dialog.svelte";
   import {
     DEFAULT_HOME_ELEMENT_VISIBILITY,
     type HomeElementVisibility,
@@ -341,6 +343,12 @@
   const supportTicketScreen = lazyScreen(() => import("./screens/SupportTicketScreen.svelte"));
   const surveyScreen = lazyScreen(() => import("./screens/SurveyScreen.svelte"));
   const statusScreen = lazyScreen(() => import("./screens/StatusScreen.svelte"));
+  let surveyClosedOpen = $state(false);
+
+  function showSurveyClosed() {
+    if (screen === "surveys") goHome();
+    surveyClosedOpen = true;
+  }
 
   $effect(() => {
     if (screen === "install") installGuideScreen.load();
@@ -566,6 +574,7 @@
         api={apiClient?.api}
         language={currentLang}
         surveyApi={api}
+        onSurveyClosed={showSurveyClosed}
         loginMethodRewards={user.login_method_rewards}
         {loginMethodLink}
         {routePrefix}
@@ -832,7 +841,7 @@
     {:else if screen === "surveys"}
       {#if surveyScreen.component}
         {@const Screen = surveyScreen.component}
-        <Screen {api} {t} {goHome} language={currentLang} />
+        <Screen {api} {t} {goHome} language={currentLang} onclosed={showSurveyClosed} />
       {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
     {:else if screen === "status"}
       {#if statusScreen.component}
@@ -849,6 +858,17 @@
       {/if}
     {/if}
   </UserExtensions>
+  {#if surveyClosedOpen}
+    <Dialog
+      open
+      portal
+      title={t("wa_survey_closed")}
+      closeLabel={t("wa_close")}
+      onclose={() => (surveyClosedOpen = false)}
+    >
+      <Button class="wide" onclick={() => (surveyClosedOpen = false)}>{t("wa_ok")}</Button>
+    </Dialog>
+  {/if}
   {#if openedLoginReward && openedLoginReward.status !== "available"}
     <RewardReceiptDialog
       title={t("wa_login_reward_receipt_title", {

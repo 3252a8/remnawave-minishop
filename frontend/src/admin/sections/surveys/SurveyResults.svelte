@@ -1,24 +1,21 @@
 <script lang="ts">
-  import { AdminButton } from "$components/patterns/admin/index.js";
+  import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
   import type { TranslateFn } from "$components/patterns/admin/types";
-  import Dialog from "$components/ui/dialog.svelte";
+  import * as Card from "$components/ui/card/index.js";
   import { fmtPercent } from "$lib/admin/format.js";
 
   type Question = { question: string; options: string[] };
   type Props = {
     at: TranslateFn;
-    title: string;
     questions: Question[];
     results: number[][];
     votes: number;
     sent: number | null;
     closed: boolean;
     busy: boolean;
-    onclose: () => void;
     onclosesurvey: () => void;
   };
-  let { at, title, questions, results, votes, sent, closed, busy, onclose, onclosesurvey }: Props =
-    $props();
+  let { at, questions, results, votes, sent, closed, busy, onclosesurvey }: Props = $props();
 
   const rows = $derived(
     questions.map((question, index) => {
@@ -37,55 +34,66 @@
   );
 </script>
 
-{#snippet finish()}
-  <div class="survey-results-actions">
-    <AdminButton variant="dangerSoft" disabled={busy} onclick={onclosesurvey}
-      >{at("survey_close")}</AdminButton
-    >
-  </div>
-{/snippet}
-
-<!-- A closed survey has nothing left to do, so the dialog has no footer then. -->
-<Dialog
-  open
-  portal
-  class="admin-dialog survey-results-dialog"
-  {title}
-  description={sent === null
-    ? at("survey_answers_count", { count: votes })
-    : at("survey_participation", { votes, audience: sent }) +
-      (sent ? ` · ${fmtPercent(votes / sent)}` : "")}
-  closeLabel={at("close")}
-  footer={closed ? undefined : finish}
-  {onclose}
->
-  <div class="survey-results">
-    {#each rows as row, index (index)}
-      <section class="survey-results-question">
-        {#if rows.length > 1}
-          <!-- A single question is already the dialog title. -->
-          <header>
-            <strong>{row.question}</strong>
-            <span>{at("survey_answers_count", { count: row.total })}</span>
-          </header>
-        {/if}
-        {#each row.options as option, optionIndex (optionIndex)}
-          <div class="survey-results-option">
-            <span class="survey-results-label">{option.label}</span>
-            <span class="survey-results-number"
-              ><strong>{option.count}</strong><span>{fmtPercent(option.share)}</span></span
-            >
-            <span class="survey-results-track" aria-hidden="true"
-              ><span style:width={`${option.share * 100}%`}></span></span
-            >
-          </div>
-        {/each}
-      </section>
-    {/each}
-  </div>
-</Dialog>
+<Card.Root>
+  <Card.Header class="admin-cn-card-header--lead">
+    <Card.Title class="admin-cn-card-title--section">{at("survey_results")}</Card.Title>
+    <Card.Description>
+      {sent === null
+        ? at("survey_answers_count", { count: votes })
+        : at("survey_participation", { votes, audience: sent }) +
+          (sent ? ` · ${fmtPercent(votes / sent)}` : "")}
+    </Card.Description>
+    <Card.Action class={closed ? "" : "survey-results-close-action"}>
+      {#if closed}
+        <AdminBadge>{at("survey_status_closed")}</AdminBadge>
+      {:else}
+        <AdminButton type="button" variant="dangerSoft" disabled={busy} onclick={onclosesurvey}
+          >{at("survey_close")}</AdminButton
+        >
+      {/if}
+    </Card.Action>
+  </Card.Header>
+  <Card.Content>
+    <div class="survey-results">
+      {#each rows as row, index (index)}
+        <section class="survey-results-question">
+          {#if rows.length > 1}
+            <header>
+              <strong>{row.question}</strong>
+              <span>{at("survey_answers_count", { count: row.total })}</span>
+            </header>
+          {/if}
+          {#each row.options as option, optionIndex (optionIndex)}
+            <div class="survey-results-option">
+              <span class="survey-results-label">{option.label}</span>
+              <span class="survey-results-number"
+                ><strong>{option.count}</strong><span>{fmtPercent(option.share)}</span></span
+              >
+              <span class="survey-results-track" aria-hidden="true"
+                ><span style:width={`${option.share * 100}%`}></span></span
+              >
+            </div>
+          {/each}
+        </section>
+      {/each}
+    </div>
+  </Card.Content>
+</Card.Root>
 
 <style>
+  @media (max-width: 720px) {
+    :global(.admin-cn-card-header > .survey-results-close-action[data-slot="card-action"]) {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      justify-self: stretch;
+      margin-block-start: 4px;
+    }
+
+    :global(.survey-results-close-action > .admin-btn) {
+      width: 100%;
+    }
+  }
+
   .survey-results {
     display: grid;
     gap: 16px;
@@ -159,11 +167,5 @@
     height: 100%;
     border-radius: inherit;
     background: var(--accent);
-  }
-  .survey-results-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
   }
 </style>

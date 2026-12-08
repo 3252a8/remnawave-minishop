@@ -4,9 +4,7 @@ import type { Translate } from "./types";
 import { withRoutePrefix } from "./routes";
 import { rewardTerms } from "./rewardPresentation";
 
-export type UserSurvey = Extract<GetResponse<"/api/surveys">, { ok: true }>["surveys"][number] & {
-  reward_status?: "pending" | "applied" | "failed" | null;
-};
+export type UserSurvey = Extract<GetResponse<"/api/surveys">, { ok: true }>["surveys"][number];
 type SurveyReward = Pick<
   UserSurvey,
   "mode" | "days" | "regular_gb" | "premium_gb" | "amount_minor" | "currency"
@@ -36,6 +34,28 @@ export function creditedSurveyBalance(item: UserSurvey, t: Translate): string {
         amount: formatMinorMoney(item.amount_minor, item.currency),
       })
     : "";
+}
+
+export function completedSurveyReward(item: UserSurvey, t: Translate) {
+  const terms = rewardTerms(item, t)
+    .map(({ text }) => text)
+    .join(", ");
+  if (!terms || item.mode === "none") return null;
+  if (item.promo_code)
+    return { text: t("wa_survey_promo_issued_with_terms", { terms }), variant: "success" } as const;
+  if (item.reward_status === "applied")
+    return { text: t("wa_survey_reward_received", { terms }), variant: "success" } as const;
+  if (item.reward_status === "pending")
+    return { text: t("wa_survey_reward_pending_terms", { terms }), variant: "warning" } as const;
+  if (item.reward_status === "failed")
+    return { text: t("wa_survey_reward_failed_terms", { terms }), variant: "warning" } as const;
+  return null;
+}
+
+export function isSurveyClosed(error: unknown): boolean {
+  return (
+    !!error && typeof error === "object" && "error" in error && error.error === "survey_closed"
+  );
 }
 
 export async function answerSurvey(

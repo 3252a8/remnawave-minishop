@@ -1,9 +1,17 @@
 <script lang="ts">
   import type { ServerStatusData } from "$lib/webapp/stores/serverStatusStore.svelte";
   import { parseMaintenanceAppearance } from "$lib/webapp/bannerAppearance";
+  import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
+  import type { Translate } from "$lib/webapp/types";
   import HomeAnnouncement from "./HomeAnnouncement.svelte";
-  type Props = { status: ServerStatusData | null; language: string };
-  let { status, language }: Props = $props();
+  import HomeBannerClose from "./HomeBannerClose.svelte";
+  type Props = {
+    status: ServerStatusData | null;
+    language: string;
+    dismissals: HomeBannerDismissals;
+    t: Translate;
+  };
+  let { status, language, dismissals, t }: Props = $props();
   const appearance = $derived(parseMaintenanceAppearance(status?.maintenance_appearance));
   let now = $state(Date.now());
   const active = $derived(
@@ -46,11 +54,19 @@
 </script>
 
 {#each active as item (item.id)}
-  <HomeAnnouncement
-    alignWithSubscription
-    title={item.title}
-    body={item.content}
-    period={period(item, language)}
-    {...appearance}
-  />
+  {@const dismissible = appearance.tone !== "danger"}
+  {@const bannerKey = `maintenance:${encodeURIComponent(item.id)}`}
+  {#if !dismissible || dismissals.isVisible(bannerKey)}
+    {#snippet dismissAction()}
+      <HomeBannerClose {dismissals} {bannerKey} {t} />
+    {/snippet}
+    <HomeAnnouncement
+      alignWithSubscription
+      title={item.title}
+      body={item.content}
+      period={period(item, language)}
+      {...appearance}
+      action={dismissible ? dismissAction : undefined}
+    />
+  {/if}
 {/each}

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
@@ -22,3 +22,12 @@ class HomeBanner(Base):
     audience_targets: Mapped[list[str]] = mapped_column(JSON, server_default="[]")
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class HomeBannerDismissal(Base):
+    __tablename__ = "home_banner_dismissals"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    banner_key: Mapped[str] = mapped_column(String(120), primary_key=True)

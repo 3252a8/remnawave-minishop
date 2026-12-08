@@ -44,10 +44,10 @@ async def survey_vote_callback(
         if not visible:
             raise ValueError("survey_unavailable")
         survey, recipient = visible[0]
+        if survey.closed:
+            raise ValueError("survey_closed")
         questions = survey_questions(survey)
         if starting and (recipient is None or recipient.choice is None):
-            if survey.closed:
-                raise ValueError("survey_unavailable")
             progress = previous_answers(recipient)
         else:
             receipt = await vote(
@@ -100,11 +100,10 @@ async def survey_vote_callback(
             await message.answer(text, reply_markup=keyboard, parse_mode="HTML")
         else:
             await message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
-    except ValueError:
+    except ValueError as exc:
         await session.rollback()
-        await safe_answer_callback(
-            callback, i18n.gettext(lang, "survey_callback_unavailable"), show_alert=True
-        )
+        key = "wa_survey_closed" if str(exc) == "survey_closed" else "survey_callback_unavailable"
+        await safe_answer_callback(callback, i18n.gettext(lang, key), show_alert=True)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc).lower():
             raise

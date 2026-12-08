@@ -12,6 +12,7 @@
   import {
     creditedSurveyBalance,
     answerSurvey,
+    isSurveyClosed,
     surveyReward,
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
@@ -22,7 +23,14 @@
     t,
     language,
     goHome,
-  }: { api: ApiClient["api"]; t: Translate; language: string; goHome: VoidAction } = $props();
+    onclosed,
+  }: {
+    api: ApiClient["api"];
+    t: Translate;
+    language: string;
+    goHome: VoidAction;
+    onclosed: VoidAction;
+  } = $props();
   let survey = $state<UserSurvey | null>(null);
   let loading = $state(true),
     busy = $state(false),
@@ -39,8 +47,11 @@
       const id = Number(new URLSearchParams(window.location.search).get("survey"));
       const reply = unwrap(await api(`/surveys?id=${id}`, { signal }));
       if (!signal?.aborted) survey = reply.surveys.find((s) => s.id === id) ?? null;
-    } catch {
-      if (!signal?.aborted) failed = true;
+    } catch (error) {
+      if (!signal?.aborted) {
+        survey = null;
+        if (isSurveyClosed(error)) onclosed();
+      }
     } finally {
       if (!signal?.aborted) loading = false;
     }
@@ -64,8 +75,11 @@
         questionTitle?.focus();
       }
       await refreshSurveyBalance(api, updated);
-    } catch {
-      failed = true;
+    } catch (error) {
+      if (isSurveyClosed(error)) {
+        survey = null;
+        onclosed();
+      } else failed = true;
     } finally {
       busy = false;
     }

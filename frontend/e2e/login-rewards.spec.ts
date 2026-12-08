@@ -16,7 +16,8 @@ test("the home banner offers one method and Security shows rewards and receipts"
   const offer = page.locator(".home-login-reward-card");
   const action = offer.getByRole("button", { name: "Привязать Google" });
   await expect(action).toBeVisible();
-  await expect(offer.getByRole("button")).toHaveCount(1);
+  await expect(offer.locator(".reward-link-action")).toHaveCount(1);
+  await expect(offer.getByRole("button", { name: "Скрыть баннер" })).toBeVisible();
   const logo = action.locator('[data-provider-logo="google"]');
   await expect(logo.locator('path[fill="#ffc107"]')).toHaveCount(1);
   await expect(action).toHaveCSS("background-image", "none");
@@ -80,7 +81,7 @@ test("the next eligible home offer follows a confirmed email link", async ({ pag
   await expect(receipt).toBeHidden();
   await expect(page).toHaveURL(/\/home/);
   await expect(offer.getByRole("button", { name: "Привязать Google" })).toBeVisible();
-  await expect(offer.getByRole("button")).toHaveCount(1);
+  await expect(offer.locator(".reward-link-action")).toHaveCount(1);
   await expect(offer).not.toContainText("после покупки");
 });
 
@@ -107,7 +108,7 @@ test("referral and first-link rewards fit in one home banner", async ({ page }) 
     await expect(logo).toHaveAttribute("width", "26");
     await expect(logo.locator('path[fill="#2aabee"]')).toBeVisible();
     await expect(logo.locator("circle")).toHaveCount(0);
-    await expect(banner.getByRole("button")).toHaveCount(1);
+    await expect(banner.locator(".reward-link-action")).toHaveCount(1);
     await expect(banner.locator('[data-slot="badge"]').first()).toContainText("+3 дня подписки");
     expect((await heading.boundingBox())?.width).toBeGreaterThan(200);
   }

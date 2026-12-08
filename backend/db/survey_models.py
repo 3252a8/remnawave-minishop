@@ -21,6 +21,7 @@ class Survey(Base):
     benefit: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     closed: Mapped[bool] = mapped_column(default=False)
+    hide_answered_banner: Mapped[bool] = mapped_column(server_default=true())
 
 
 class SurveyRecipient(Base):

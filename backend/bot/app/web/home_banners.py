@@ -28,6 +28,7 @@ from bot.services.audience_segmentation import (
     ContentAudienceTargets,
 )
 from bot.services.banner_appearance import BannerAppearance, Tone
+from db.dal import home_banner_dal
 from db.home_banner_model import HomeBanner
 
 
@@ -76,6 +77,17 @@ class BannerVisibleItem(BannerAppearance):
 class BannerVisibleList(BaseModel):
     banners: list[BannerVisibleItem]
     next_change_at: datetime | None
+
+
+class BannerDismissalBody(HttpBodyModel):
+    banner_key: str = Field(
+        max_length=120,
+        pattern=r"^(?:survey|announcement|maintenance|reward|notice):[A-Za-z0-9._%:-]+$",
+    )
+
+
+class BannerDismissalList(BaseModel):
+    dismissed: list[str]
 
 
 def utc(value: datetime | None) -> datetime | None:
@@ -132,6 +144,24 @@ async def home_banners_route(request: web.Request) -> web.Response:
     response = _ok(result.model_dump(mode="json"))
     response.headers["Cache-Control"] = "private, no-store"
     return response
+
+
+async def home_banner_dismissals_route(request: web.Request) -> web.Response:
+    user_id = _require_user_id(request)
+    async with get_session_factory(request)() as session:
+        keys = await home_banner_dal.dismissed_banners(session, user_id)
+    response = _ok({"dismissed": keys})
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+async def home_banner_dismiss_route(request: web.Request) -> web.Response:
+    user_id = _require_user_id(request)
+    body = await parse_body_or_400(request, BannerDismissalBody)
+    async with get_session_factory(request)() as session:
+        await home_banner_dal.dismiss_banner(session, user_id, body.banner_key)
+        await session.commit()
+    return _ok(body.model_dump())
 
 
 async def admin_home_banners_route(request: web.Request) -> web.Response:
@@ -199,6 +229,8 @@ def setup_banner_routes(router: web.UrlDispatcher) -> None:
         ),
     )
     router.add_get("/api/home/banners", home_banners_route)
+    router.add_get("/api/home/banner-dismissals", home_banner_dismissals_route)
+    router.add_post("/api/home/banner-dismissals", home_banner_dismiss_route)
     router.add_get("/api/admin/home/banners", admin_home_banners_route)
     router.add_post("/api/admin/home/banners", admin_home_banner_save_route)
     register_contract(
@@ -212,6 +244,23 @@ def setup_banner_routes(router: web.UrlDispatcher) -> None:
     register_contract(
         "admin_home_banners_route",
         RouteContract(response_schema=ok_envelope_for(BannerAdminList), models=(BannerAdminList,)),
+    )
+    register_contract(
+        "home_banner_dismissals_route",
+        RouteContract(
+            response_schema=ok_envelope_for(BannerDismissalList),
+            models=(BannerDismissalList,),
+            security=USER_SECURITY,
+        ),
+    )
+    register_contract(
+        "home_banner_dismiss_route",
+        RouteContract(
+            request_model=BannerDismissalBody,
+            response_schema=ok_envelope_for(BannerDismissalBody),
+            models=(BannerDismissalBody,),
+            security=USER_SECURITY,
+        ),
     )
     register_contract(
         "admin_home_banner_save_route",

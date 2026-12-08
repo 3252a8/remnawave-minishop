@@ -1021,7 +1021,7 @@ a {
 
 .action-stack {
   display: grid;
-  gap: 8px;
+  gap: var(--home-block-gap, 8px);
 }
 
 .bottom-action {
@@ -3172,10 +3172,6 @@ a {
   background: var(--warning-soft);
 }
 
-.home-layout > .telegram-notifications-card {
-  align-self: end;
-}
-
 .telegram-notifications-dot {
   top: 9px;
   right: 9px;
@@ -3486,8 +3482,9 @@ a {
 }
 
 .home-bottom {
+  --home-block-gap: 10px;
   display: grid;
-  gap: 10px;
+  gap: var(--home-block-gap);
   align-self: end;
   --home-status-inset: 11px;
   --home-status-icon-size: 23px;
@@ -4447,7 +4444,7 @@ a {
     align-self: end;
     width: min(100%, 560px);
     justify-self: center;
-    gap: 12px;
+    --home-block-gap: 12px;
   }
 
   /* Top header (brand on settings/invite/devices) becomes a flat strip. */

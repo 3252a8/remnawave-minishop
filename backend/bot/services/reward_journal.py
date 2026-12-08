@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.partner_common import currency_scale
 from bot.services.reward_service import GIB, journal_grant_id
+from bot.utils.plurals import integer_plural_form
 from db.dal import reward_dal
 from db.reward_models import RewardGrant
 
@@ -21,7 +22,6 @@ from db.reward_models import RewardGrant
 NBSP = "\u00a0"
 # ``translate(key, **params)`` in the reader's language; an unknown key comes back as is.
 Translate = Callable[..., str]
-_SLAVIC_PLURALS = {"ru", "uk", "be"}
 
 
 async def journal_rewards(session: AsyncSession, entries: Iterable[Any]) -> dict[int, RewardGrant]:
@@ -57,7 +57,7 @@ def reward_journal_text(grant: RewardGrant, translate: Translate) -> str:
     parts = [f"#{grant.id}", grant.source if source == source_key else source]
     days = int(grant.days or 0)
     if days > 0:
-        form = _plural_form(days, translate("admin_period_plural_locale"))
+        form = integer_plural_form(days, translate("admin_period_plural_locale"))
         parts.append(translate(f"admin_reward_log_days_{form}", count=days))
     regular, premium = int(grant.regular_bytes or 0), int(grant.premium_bytes or 0)
     mode = "permanent" if grant.permanent else "carry"
@@ -73,17 +73,6 @@ def reward_journal_text(grant: RewardGrant, translate: Translate) -> str:
     if amount_minor > 0:
         parts.append(_admin_money(amount_minor, str(grant.currency or "")))
     return " · ".join(parts)
-
-
-def _plural_form(count: int, plural_locale: str) -> str:
-    """The ``_one|_few|_many`` key suffix, as the panel picks it with ``Intl.PluralRules``."""
-    if plural_locale.split("-", 1)[0].lower() in _SLAVIC_PLURALS:
-        if count % 10 == 1 and count % 100 != 11:
-            return "one"
-        if count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14):
-            return "few"
-        return "many"
-    return "one" if count == 1 else "many"
 
 
 def _gigabytes(byte_count: int) -> str:

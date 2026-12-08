@@ -27,6 +27,21 @@ async def grants_by_ids(session: AsyncSession, ids: set[int]) -> dict[int, Rewar
     return {grant.id: grant for grant in grants}
 
 
+async def grants_for_events(
+    session: AsyncSession, user_id: int, source: str, event_keys: set[str]
+) -> dict[str, RewardGrant]:
+    if not event_keys:
+        return {}
+    grants = await session.scalars(
+        select(RewardGrant).where(
+            RewardGrant.user_id == user_id,
+            RewardGrant.source == source,
+            RewardGrant.event_key.in_(event_keys),
+        )
+    )
+    return {grant.event_key: grant for grant in grants}
+
+
 async def awaiting_login_rewards(session: AsyncSession, user_id: int) -> list[RewardGrant]:
     grants = await session.scalars(
         select(RewardGrant)

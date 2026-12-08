@@ -5,6 +5,11 @@ import { jsonBody } from "../demoMockRuntime";
 
 type Item = components["schemas"]["BannerAdminItem"];
 const key = "minishop-demo-home-banners-v1";
+const dismissalsKey = "minishop-demo-home-banner-dismissals";
+
+export function demoDismissedHomeBanners(): string[] {
+  return JSON.parse(sessionStorage.getItem(dismissalsKey) || "[]") as string[];
+}
 const presets = ["maintenance", "incident", "holiday"] as const;
 const templates = Object.fromEntries(
   presets.map((name) => [
@@ -37,6 +42,16 @@ const demo: Item[] = [
 ];
 
 export function homeBannersResponse(path: string, options: RequestInit): unknown {
+  if (path === "/home/banner-dismissals") {
+    const dismissed = demoDismissedHomeBanners();
+    if (options.method !== "POST") return { ok: true, dismissed };
+    const { banner_key } = jsonBody(options);
+    if (typeof banner_key !== "string") return { ok: false, error: "invalid_banner_key" };
+    if (!dismissed.includes(banner_key)) {
+      sessionStorage.setItem(dismissalsKey, JSON.stringify([...dismissed, banner_key]));
+    }
+    return { ok: true, banner_key };
+  }
   if (path !== "/home/banners" && path !== "/admin/home/banners") return undefined;
   const stored = localStorage.getItem(key);
   const storedRows: Item[] = stored ? JSON.parse(stored) : demo;

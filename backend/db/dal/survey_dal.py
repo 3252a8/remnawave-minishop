@@ -1,6 +1,7 @@
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.home_banner_model import HomeBannerDismissal
 from db.survey_models import Survey, SurveyRecipient
 
 
@@ -10,6 +11,7 @@ async def candidates(
     survey_id: int | None = None,
     *,
     include_closed: bool = False,
+    banners_only: bool = False,
 ) -> list[tuple[Survey, SurveyRecipient | None]]:
     query = (
         select(Survey, SurveyRecipient)
@@ -21,6 +23,19 @@ async def candidates(
     )
     if not include_closed:
         query = query.where(Survey.closed.is_(False))
+    if banners_only:
+        dismissed = (
+            select(HomeBannerDismissal.user_id)
+            .where(
+                HomeBannerDismissal.user_id == user_id,
+                HomeBannerDismissal.banner_key == ("survey:" + cast(Survey.id, String)),
+            )
+            .exists()
+        )
+        query = query.where(
+            or_(SurveyRecipient.choice.is_(None), Survey.hide_answered_banner.is_(False)),
+            or_(~dismissed, Survey.appearance["tone"].as_string() == "danger"),
+        )
     if survey_id is not None:
         query = query.where(Survey.id == survey_id)
     else:

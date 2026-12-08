@@ -579,7 +579,8 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
 
     async def test_survey_cross_channel_replay_eligibility_and_locked_results(self):
         from bot.services.surveys import vote
-        from db.dal.survey_dal import counts, merge_votes
+        from db.dal.home_banner_dal import dismiss_banner, dismissed_banners, merge_dismissals
+        from db.dal.survey_dal import candidates, counts, merge_votes
         from db.survey_models import Survey, SurveyRecipient
 
         async with self.sessions.begin() as session:
@@ -589,6 +590,7 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
                 options=["Yes", "No"],
                 targets=["all"],
                 mode="instant",
+                hide_answered_banner=False,
                 benefit={"days": 3, "regular_gb": 0, "premium_gb": 0},
             )
             session.add(survey)
@@ -602,11 +604,123 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             self.assertEqual((row.choice, replay.choice), (1, 1))
             self.assertTrue(row.first_vote)
             self.assertFalse(replay.first_vote)
+            self.assertTrue(await candidates(session, 1, banners_only=True))
+            key = f"survey:{survey.id}"
+            await dismiss_banner(session, 2, "announcement:1")
+            self.assertTrue(await candidates(session, 1, banners_only=True))
+            await dismiss_banner(session, 1, key)
+            await dismiss_banner(session, 1, key)
+            self.assertFalse(await candidates(session, 1, banners_only=True))
+            self.assertTrue(await candidates(session, 1, survey.id))
             await merge_votes(session, 1, 2)
+            await merge_dismissals(session, 1, 2)
+            self.assertEqual(await dismissed_banners(session, 2), ["announcement:1", key])
             await merge_grants(session, 1, 2)
             self.assertEqual((await vote(session, self.settings, 2, survey.id, 0)).choice, 1)
             self.assertEqual(await counts(session, survey.id), {1: 1})
             self.assertEqual(await session.scalar(select(func.count()).select_from(RewardGrant)), 1)
+            self.assertFalse(await candidates(session, 2, banners_only=True))
+            survey.appearance = {"tone": "danger"}
+            self.assertTrue(await candidates(session, 2, banners_only=True))
+            survey.closed = True
+            with self.assertRaisesRegex(ValueError, "survey_closed"):
+                await vote(session, self.settings, 2, survey.id, 0)
+
+    async def test_reward_notifications_explain_the_source_and_credited_components(self):
+        from aiogram import Bot
+
+        from bot.middlewares.i18n import JsonI18n
+        from bot.plugins import PluginContext
+        from bot.services.event_reactions import CoreEventReactions
+        from db.survey_models import Survey
+
+        settings = settings_stub(
+            smtp_delivery_configured=True,
+            TELEGRAM_ENABLED=True,
+            USER_NOTIFICATION_REFERRALS_TELEGRAM_ENABLED=True,
+            USER_NOTIFICATION_REFERRALS_EMAIL_ENABLED=True,
+            USER_BALANCE_ENABLED=True,
+        )
+        bot = AsyncMock(spec=Bot)
+        async with self.sessions.begin() as session:
+            user = await session.get(User, 1)
+            assert user is not None
+            user.telegram_id = 1234567
+            user.notification_email = "reader@example.test"
+            user.language_code = "ru"
+            survey = Survey(
+                request_key="synthetic-reward-notice",
+                question="Планы <на лето>?",
+                options=["Да", "Нет"],
+                targets=["all"],
+                mode="instant",
+                benefit={"days": 50, "regular_gb": 2.5, "premium_gb": 1},
+            )
+            session.add(survey)
+            await session.flush()
+            grant = await grant_reward(
+                session,
+                settings,
+                user_id=1,
+                source="survey",
+                event_key=str(survey.id),
+                reward=Reward(days=50, regular_bytes=round(2.5 * GIB), premium_bytes=GIB),
+            )
+        reactions = CoreEventReactions(
+            PluginContext(
+                settings=settings,
+                session_factory=self.sessions,
+                bot=bot,
+                i18n=JsonI18n(str(LOCALES_DIR)),
+            )
+        )
+        payload = {
+            "user_id": 1,
+            "grant_id": grant.id,
+            "source": "survey",
+            "days": 50,
+            "regular_bytes": round(2.5 * GIB),
+            "premium_bytes": GIB,
+            "amount_minor": 0,
+            "currency": "",
+            "permanent": False,
+        }
+        with patch(
+            "bot.services.event_reactions.send_user_notification_email", AsyncMock()
+        ) as email:
+            await reactions.on_reward_granted("reward.granted", payload)
+            message = (
+                "🎁 Награда за участие в опросе «Планы <на лето>?»\n\n"
+                "• +50 дней к длительности подписки\n"
+                "• +2.5 ГБ обычного трафика\n"
+                "• +1 ГБ премиум-трафика"
+            )
+            bot.send_message.assert_awaited_once_with(1234567, message, parse_mode=None)
+            self.assertIn("Планы &lt;на лето&gt;?", email.await_args.kwargs["message_text"])
+            for source, reason in (
+                ("login_method", "за привязку способа входа"),
+                ("referral_inviter", "за покупку подписки приглашённым другом"),
+                ("referral_referee", "за покупку подписки по приглашению"),
+                ("referral_welcome", "за регистрацию по приглашению"),
+                ("plugin", "Вам начислена награда"),
+            ):
+                with self.subTest(source=source):
+                    await reactions.on_reward_granted(
+                        "reward.granted",
+                        {
+                            **payload,
+                            "source": source,
+                            "days": 0,
+                            "regular_bytes": 0,
+                            "amount_minor": 15000,
+                            "currency": "RUB",
+                            "permanent": True,
+                        },
+                    )
+                    actual = bot.send_message.await_args.args[1]
+                    self.assertIn(reason, actual)
+                    self.assertIn("+150.00 ₽ на личный баланс", actual)
+                    self.assertIn("+1 ГБ премиум-трафика (не сгорает при сбросе)", actual)
 
     async def test_survey_promo_is_issued_once_and_channels_retry_independently(self):
         from aiogram import Bot
@@ -629,6 +743,7 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             assert user is not None
             user.telegram_id = 1234567
             user.notification_email = "reader@example.test"
+            user.language_code = "en"
             survey = Survey(
                 request_key="synthetic-promo",
                 question="Feedback?",
@@ -678,6 +793,11 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             self.assertIn(code, send_email.await_args.kwargs["dashboard_url"])
             self.assertEqual(bot.send_message.await_count, 2)
             self.assertIn(code, bot.send_message.await_args.args[1])
+            self.assertIn(
+                "Personal promo code for completing the survey", bot.send_message.await_args.args[1]
+            )
+            self.assertIn("Feedback?", bot.send_message.await_args.args[1])
+            self.assertIn("+3 days added to your subscription", bot.send_message.await_args.args[1])
 
     async def test_questionnaire_starts_at_dispatch_and_rewards_only_completion(self):
         from uuid import uuid4
@@ -910,7 +1030,7 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             survey = await session.get(Survey, one.id)
             survey.closed = True
             await session.flush()
-            with self.assertRaisesRegex(ValueError, "survey_unavailable"):
+            with self.assertRaisesRegex(ValueError, "survey_closed"):
                 await vote(session, self.settings, 2, one.id, 1)
 
     async def test_survey_audience_edits_control_listing_and_voting_keep_progress(self):
@@ -980,6 +1100,8 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             await enroll_recipients(session, survey_id, [1])
             final = await vote(session, self.settings, 1, survey_id, 0, step=1)
             assert final.completed and final.answers == [1, 0]
+            assert not await available_surveys(session, audiences, 1, banners_only=True)
+            assert await available_surveys(session, audiences, 1, survey_id)
 
     async def test_recovered_broadcast_invites_recipients_outside_the_survey_audience(self):
         from uuid import uuid4

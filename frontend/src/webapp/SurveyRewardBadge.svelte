@@ -1,13 +1,18 @@
 <script lang="ts">
   import Badge from "$components/ui/badge.svelte";
 
-  type Props = { reward: string; fullWidth?: boolean };
-  let { reward, fullWidth = false }: Props = $props();
+  type Props = {
+    reward: string;
+    fullWidth?: boolean;
+    inline?: boolean;
+    variant?: "default" | "success" | "warning";
+  };
+  let { reward, fullWidth = false, inline = false, variant = "default" }: Props = $props();
 </script>
 
 {#if reward}
-  <div class="survey-reward" class:reward-full-width={fullWidth}>
-    <Badge wrap>{reward}</Badge>
+  <div class="survey-reward" class:reward-full-width={fullWidth} class:reward-inline={inline}>
+    <Badge wrap {variant}>{reward}</Badge>
   </div>
 {/if}
 
@@ -19,7 +24,8 @@
   .survey-reward :global([data-slot="badge"]) {
     line-height: 1.4;
   }
-  .reward-full-width {
+  .reward-full-width,
+  .reward-inline {
     margin-block-start: 0;
   }
   .reward-full-width :global([data-slot="badge"]) {

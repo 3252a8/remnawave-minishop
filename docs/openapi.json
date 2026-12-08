@@ -10341,6 +10341,37 @@
         "title": "BannerAdminList",
         "type": "object"
       },
+      "BannerDismissalBody": {
+        "properties": {
+          "banner_key": {
+            "maxLength": 120,
+            "pattern": "^(?:survey|announcement|maintenance|reward|notice):[A-Za-z0-9._%:-]+$",
+            "title": "Banner Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "banner_key"
+        ],
+        "title": "BannerDismissalBody",
+        "type": "object"
+      },
+      "BannerDismissalList": {
+        "properties": {
+          "dismissed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dismissed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dismissed"
+        ],
+        "title": "BannerDismissalList",
+        "type": "object"
+      },
       "BannerText": {
         "properties": {
           "body": {
@@ -18586,6 +18617,18 @@
             ],
             "title": "Audience Targets"
           },
+          "hide_answered_banner": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hide Answered Banner"
+          },
           "revision": {
             "pattern": "^[a-f0-9]{64}$",
             "title": "Revision",
@@ -18647,6 +18690,11 @@
             "minimum": 0,
             "title": "Days",
             "type": "integer"
+          },
+          "hide_answered_banner": {
+            "default": true,
+            "title": "Hide Answered Banner",
+            "type": "boolean"
           },
           "mode": {
             "default": "none",
@@ -18797,6 +18845,11 @@
             "title": "Days",
             "type": "integer"
           },
+          "hide_answered_banner": {
+            "default": true,
+            "title": "Hide Answered Banner",
+            "type": "boolean"
+          },
           "mode": {
             "default": "none",
             "enum": [
@@ -18933,6 +18986,10 @@
             "title": "Days",
             "type": "integer"
           },
+          "hide_answered_banner": {
+            "title": "Hide Answered Banner",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -18985,6 +19042,23 @@
           "regular_gb": {
             "title": "Regular Gb",
             "type": "number"
+          },
+          "reward_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "applied",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reward Status"
           }
         },
         "required": [
@@ -18997,7 +19071,8 @@
           "days",
           "regular_gb",
           "premium_gb",
-          "closed"
+          "closed",
+          "hide_answered_banner"
         ],
         "title": "SurveyItem",
         "type": "object"
@@ -19185,6 +19260,10 @@
             "title": "Editable",
             "type": "boolean"
           },
+          "hide_answered_banner": {
+            "title": "Hide Answered Banner",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -19252,6 +19331,23 @@
             "title": "Revision",
             "type": "string"
           },
+          "reward_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "applied",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reward Status"
+          },
           "sent": {
             "anyOf": [
               {
@@ -19282,6 +19378,7 @@
           "regular_gb",
           "premium_gb",
           "closed",
+          "hide_answered_banner",
           "editable",
           "revision",
           "sent",
@@ -42108,6 +42205,106 @@
         "summary": "Gift Preview",
         "tags": [
           "gifts"
+        ]
+      }
+    },
+    "/api/home/banner-dismissals": {
+      "get": {
+        "operationId": "get_home_banner_dismissals_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BannerDismissalList"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Home Banner Dismissals",
+        "tags": [
+          "home"
+        ]
+      },
+      "post": {
+        "operationId": "post_home_banner_dismiss_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerDismissalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BannerDismissalBody"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Home Banner Dismiss",
+        "tags": [
+          "home"
         ]
       }
     },

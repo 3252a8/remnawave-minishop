@@ -14,6 +14,7 @@
     alignWithSubscription?: boolean;
     children?: Snippet;
     below?: Snippet;
+    action?: Snippet;
   };
   let {
     title,
@@ -25,6 +26,7 @@
     customEmojiId,
     children,
     below,
+    action,
     alignWithSubscription = false,
   }: Props = $props();
   const loadCustomEmojiMedia = getBannerMedia();
@@ -38,6 +40,7 @@
 <article
   class="announcement"
   class:subscription-aligned={alignWithSubscription}
+  class:with-action={!!action}
   data-tone={tone}
   style:--banner-accent={accent}
 >
@@ -57,6 +60,7 @@
     {#if period}<small>{period}</small>{/if}
     {@render children?.()}
   </div>
+  {@render action?.()}
   {#if below}<div class="announcement-below">{@render below()}</div>{/if}
 </article>
 
@@ -65,7 +69,7 @@
     --tone: var(--info);
     --mark: var(--banner-accent, var(--tone));
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: var(--announcement-icon-column, auto) minmax(0, 1fr);
     align-items: start;
     gap: 12px;
     padding: 14px 16px;
@@ -75,7 +79,7 @@
     color: var(--text);
   }
   .subscription-aligned {
-    grid-template-columns: var(--home-status-icon-column) minmax(0, 1fr);
+    --announcement-icon-column: var(--home-status-icon-column);
     column-gap: calc(var(--home-status-gap) + 8px);
     padding-inline-start: var(--home-status-inset);
   }
@@ -113,6 +117,12 @@
   .announcement-below {
     grid-column: 1 / -1;
     min-width: 0;
+  }
+  .with-action {
+    position: relative;
+  }
+  .with-action .copy {
+    padding-inline-end: 30px;
   }
   /* Title matches the subscription card title (15px); body 14px, period 12px. */
   strong {

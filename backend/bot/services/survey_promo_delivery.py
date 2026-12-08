@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from html import escape
 
 from aiogram import Bot, types
 from aiogram.exceptions import TelegramRetryAfter
@@ -10,7 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.middlewares.i18n import JsonI18n
+from bot.payment_providers.shared.common import make_translator
 from bot.services.message_composition import promo_webapp_link
+from bot.services.promo_effects import PromoEffects
+from bot.services.reward_notifications import reward_lines, survey_promo_message, survey_promo_title
 from bot.services.telegram_notifications import telegram_notification_status_from_error
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
@@ -58,12 +62,20 @@ async def deliver_next_survey_promo(
         telegram_available=bot is not None and chat_id is not None,
     )
     lang = user.language_code or settings.DEFAULT_LANGUAGE
+    tr = make_translator(i18n, lang)
     code = str(promo.code)
-    message = (
-        i18n.gettext(lang, "wa_survey_thanks")
-        + "\n\n"
-        + i18n.gettext(lang, "wa_survey_promo", code=code)
+    effects = PromoEffects.from_model(promo)
+    parts = reward_lines(
+        tr,
+        lang,
+        days=effects.bonus_days,
+        regular_gb=effects.regular_traffic_gb,
+        premium_gb=effects.premium_traffic_gb,
+        amount_minor=effects.balance_amount_minor,
+        currency=effects.balance_currency or "",
     )
+    survey = await survey_promo_title(session, str(promo.origin or ""))
+    message = survey_promo_message(tr, code, parts, survey)
     url = promo_webapp_link(settings.SUBSCRIPTION_MINI_APP_URL, code)
     try:
         if delivery.channel == "telegram" and plan.telegram and bot and chat_id:
@@ -90,7 +102,7 @@ async def deliver_next_survey_promo(
                 i18n=i18n,
                 user=user,
                 subject_key="wa_survey_promo_issued",
-                message_text=message,
+                message_text=escape(message),
                 dashboard_url=url,
                 cta_label_key="wa_activate_promo_title",
                 session=session,

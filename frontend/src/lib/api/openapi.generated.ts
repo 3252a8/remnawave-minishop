@@ -4407,6 +4407,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/home/banner-dismissals": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Home Banner Dismissals */
+    get: operations["get_home_banner_dismissals_route"];
+    put?: never;
+    /** Home Banner Dismiss */
+    post: operations["post_home_banner_dismiss_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/home/banner-emoji/{emoji_id}": {
     parameters: {
       query?: never;
@@ -9854,6 +9872,16 @@ export interface components {
         };
       };
     };
+    /** BannerDismissalBody */
+    BannerDismissalBody: {
+      /** Banner Key */
+      banner_key: string;
+    };
+    /** BannerDismissalList */
+    BannerDismissalList: {
+      /** Dismissed */
+      dismissed: string[];
+    };
     /** BannerText */
     BannerText: {
       /**
@@ -13429,6 +13457,11 @@ export interface components {
     SurveyAudienceBody: {
       /** Audience Targets */
       audience_targets: string[] | null;
+      /**
+       * Hide Answered Banner
+       * @default null
+       */
+      hide_answered_banner: boolean | null;
       /** Revision */
       revision: string;
       /** Survey Id */
@@ -13457,6 +13490,11 @@ export interface components {
        * @default 0
        */
       days: number;
+      /**
+       * Hide Answered Banner
+       * @default true
+       */
+      hide_answered_banner: boolean;
       /**
        * Mode
        * @default none
@@ -13522,6 +13560,11 @@ export interface components {
        */
       days: number;
       /**
+       * Hide Answered Banner
+       * @default true
+       */
+      hide_answered_banner: boolean;
+      /**
        * Mode
        * @default none
        * @enum {string}
@@ -13582,6 +13625,8 @@ export interface components {
       currency: string;
       /** Days */
       days: number;
+      /** Hide Answered Banner */
+      hide_answered_banner: boolean;
       /** Id */
       id: number;
       /** Mode */
@@ -13603,6 +13648,11 @@ export interface components {
       questions: components["schemas"]["SurveyQuestion"][];
       /** Regular Gb */
       regular_gb: number;
+      /**
+       * Reward Status
+       * @default null
+       */
+      reward_status: ("pending" | "applied" | "failed") | null;
     };
     /** SurveyOption */
     SurveyOption: {
@@ -13676,6 +13726,8 @@ export interface components {
       days: number;
       /** Editable */
       editable: boolean;
+      /** Hide Answered Banner */
+      hide_answered_banner: boolean;
       /** Id */
       id: number;
       /** Mode */
@@ -13701,6 +13753,11 @@ export interface components {
       results?: number[][];
       /** Revision */
       revision: string;
+      /**
+       * Reward Status
+       * @default null
+       */
+      reward_status: ("pending" | "applied" | "failed") | null;
       /** Sent */
       sent: number | null;
       /** Targets */
@@ -24048,6 +24105,56 @@ export interface operations {
             /** @constant */
             ok: true;
           };
+        };
+      };
+    };
+  };
+  get_home_banner_dismissals_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BannerDismissalList"];
+        };
+      };
+    };
+  };
+  post_home_banner_dismiss_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BannerDismissalBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BannerDismissalBody"];
         };
       };
     };

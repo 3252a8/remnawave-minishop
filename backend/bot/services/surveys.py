@@ -79,6 +79,7 @@ class SurveyBody(HttpBodyModel):
 
     amount_minor: int = Field(default=0, ge=0, le=10**15)
     currency: str = Field(default="", pattern=r"^(?:[A-Z]{3})?$")
+    hide_answered_banner: bool = True
 
     @model_validator(mode="after")
     def check_options(self) -> Self:
@@ -121,6 +122,7 @@ class SurveyAudienceBody(HttpBodyModel):
     survey_id: int = Field(ge=1)
     revision: str = Field(pattern=r"^[a-f0-9]{64}$")
     audience_targets: ContentAudienceTargets | None
+    hide_answered_banner: bool | None = None
 
 
 def definition(body: SurveyBody, settings: Settings) -> dict:
@@ -147,7 +149,7 @@ def definition(body: SurveyBody, settings: Settings) -> dict:
     }
 
 
-def survey_revision(survey: Survey) -> str:
+def survey_revision(survey: Survey, *, include_banner: bool = True) -> str:
     # JSON numbers with equal values may reload as integers after a no-op ORM update.
     benefit = {
         **survey.benefit,
@@ -163,6 +165,8 @@ def survey_revision(survey: Survey) -> str:
     ]
     if survey.audience_targets is not None:
         data.append(survey.audience_targets)
+    if include_banner and survey.hide_answered_banner:
+        data.append({"hide_answered_banner": True})
     return hashlib.sha256(
         json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -196,6 +200,8 @@ async def edit_survey(session: AsyncSession, settings: Settings, body: SurveyEdi
         raise ValueError("survey_in_use")
     values = definition(body, settings)
     values["audience_targets"] = body.audience_targets
+    if "hide_answered_banner" in body.model_fields_set:
+        values["hide_answered_banner"] = body.hide_answered_banner
     if survey_revision(survey) != body.revision:
         if all(getattr(survey, key) == value for key, value in values.items()):
             return survey
@@ -210,12 +216,17 @@ async def edit_survey_audience(session: AsyncSession, body: SurveyAudienceBody) 
     survey = await session.get(Survey, body.survey_id, with_for_update=True, populate_existing=True)
     if survey is None:
         raise ValueError("survey_unavailable")
-    if (
-        survey_revision(survey) != body.revision
-        and survey.audience_targets != body.audience_targets
+    banner_changed = (
+        body.hide_answered_banner is not None
+        and survey.hide_answered_banner != body.hide_answered_banner
+    )
+    if survey_revision(survey) != body.revision and (
+        survey.audience_targets != body.audience_targets or banner_changed
     ):
         raise ValueError("survey_changed")
     survey.audience_targets = body.audience_targets
+    if body.hide_answered_banner is not None:
+        survey.hide_answered_banner = body.hide_answered_banner
     await session.flush()
     return survey
 
@@ -228,6 +239,7 @@ async def publish(
         "request_key": str(body.request_key),
         "targets": body.targets,
         "audience_targets": body.audience_targets,
+        "hide_answered_banner": body.hide_answered_banner,
     }
     survey = await session.scalar(
         insert(Survey)
@@ -246,6 +258,9 @@ async def publish(
             questions=survey_questions(existing),
             appearance=existing.appearance or SurveyAppearance().model_dump(),
         )
+        if "hide_answered_banner" not in body.model_fields_set:
+            previous.pop("hide_answered_banner")
+            values.pop("hide_answered_banner")
         if previous != values:
             raise ValueError("survey_request_conflict")
         return existing
@@ -326,8 +341,11 @@ async def available_surveys(
     survey_id: int | None = None,
     *,
     include_closed: bool = False,
+    banners_only: bool = False,
 ) -> list[tuple[Survey, SurveyRecipient | None]]:
-    rows = await survey_dal.candidates(session, user_id, survey_id, include_closed=include_closed)
+    rows = await survey_dal.candidates(
+        session, user_id, survey_id, include_closed=include_closed, banners_only=banners_only
+    )
     matched = await audience_service.matching_content_targets(
         user_id,
         {
@@ -382,6 +400,8 @@ async def vote(
     )
     if not visible_to(survey, row, matched):
         raise ValueError("survey_unavailable")
+    if survey.closed:
+        raise ValueError("survey_closed")
     answers = previous_answers(row)
     if row is not None and 0 <= step < len(answers):
         completed = row.choice is not None
@@ -400,8 +420,6 @@ async def vote(
             grant.currency if grant else "",
             delivery_status(grant) if grant else None,
         )
-    if survey.closed:
-        raise ValueError("survey_unavailable")
     questions = survey_questions(survey)
     if (
         step != len(answers)

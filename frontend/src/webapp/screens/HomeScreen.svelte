@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ApiClient } from "$lib/webapp/publicApi";
+  import { createHomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
   import SurveyCards from "../SurveyCards.svelte";
   import HomeLoginRewards from "../HomeLoginRewards.svelte";
   import type { LoginMethodLink, LoginMethodReward } from "$lib/webapp/rewardPresentation";
@@ -85,6 +86,7 @@
     api,
     language = "ru",
     surveyApi,
+    onSurveyClosed = () => {},
     loginMethodRewards,
     loginMethodLink,
     routePrefix = "",
@@ -137,6 +139,7 @@
     balance?: BalanceView;
     brand?: BrandConfig;
     surveyApi?: ApiClient["api"];
+    onSurveyClosed?: VoidAction;
     loginMethodRewards?: LoginMethodReward[];
     loginMethodLink: LoginMethodLink;
     routePrefix?: string;
@@ -465,6 +468,8 @@
     return () => window.clearTimeout(countdownTimer);
   });
 
+  const dismissals = createHomeBannerDismissals(() => surveyApi ?? api);
+
   onMount(() => {
     const onVisibilityChange = () => {
       pageVisible = document.visibilityState !== "hidden";
@@ -485,20 +490,22 @@
     <h1>{brandTitle}</h1>
   </div>
 
-  {#if telegramNotificationsNeedPrompt}
-    <TelegramNotificationsBanner
-      startLink={telegramNotificationsStartLink}
-      status={telegramNotificationsStatus}
-      onOpenBot={openTelegramNotificationsBot}
-      {t}
-    />
-  {/if}
-
   <div class="home-bottom" class:compact-home={compactHomeEnabled}>
-    <HomeAnnouncements {api} {language} />
+    {#if telegramNotificationsNeedPrompt}
+      <TelegramNotificationsBanner
+        {dismissals}
+        startLink={telegramNotificationsStartLink}
+        status={telegramNotificationsStatus}
+        onOpenBot={openTelegramNotificationsBot}
+        {t}
+      />
+    {/if}
+    <HomeAnnouncements {api} {language} {dismissals} {t} />
     {#if serverStatusShowOnHome}<MaintenanceAnnouncements
         status={statusStore.data}
         {language}
+        {dismissals}
+        {t}
       />{/if}
     {#if subscription.grace_until}
       {@const style = parseMaintenanceAppearance(subscription.grace_banner_appearance)}
@@ -517,6 +524,7 @@
       rewards={loginMethodRewards}
       link={loginMethodLink}
       {language}
+      {dismissals}
       referral={!subscription.active && referralWelcomeRequiresTelegram
         ? {
             days: Number(referral.welcome_bonus_days || 0),
@@ -526,7 +534,14 @@
         : undefined}
       {t}
     />
-    {#if surveyApi}<SurveyCards api={surveyApi} {t} {routePrefix} {language} />{/if}
+    {#if surveyApi}<SurveyCards
+        api={surveyApi}
+        {t}
+        {routePrefix}
+        {language}
+        {dismissals}
+        onclosed={onSurveyClosed}
+      />{/if}
     {#if compactHomeEnabled}
       <UserExtensionPoint target="user.home.summary">
         <HomeCompactSummaryCard

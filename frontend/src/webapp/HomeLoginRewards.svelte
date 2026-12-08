@@ -13,6 +13,8 @@
     type LoginMethodReward,
   } from "$lib/webapp/rewardPresentation";
   import type { Translate, VoidAction } from "$lib/webapp/types";
+  import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
+  import HomeBannerClose from "./HomeBannerClose.svelte";
 
   type Props = {
     rewards?: LoginMethodReward[];
@@ -20,14 +22,16 @@
     link: LoginMethodLink;
     language: string;
     t: Translate;
+    dismissals: HomeBannerDismissals;
   };
-  let { rewards = [], referral, link, language, t }: Props = $props();
+  let { rewards = [], referral, link, language, t, dismissals }: Props = $props();
   const first = $derived(
     rewards.find(
       (reward) => reward.status === "available" && (!referral || reward.method === "telegram")
     )
   );
   const needsBrowser = $derived(first ? link.needsBrowser(first.method) : false);
+  const bannerKey = $derived(`reward:${referral ? "referral" : (first?.method ?? "login")}`);
   const linkLabel = $derived.by(() => {
     if (!first) return "";
     if (needsBrowser) return t("wa_external_oauth_open_browser");
@@ -49,7 +53,7 @@
   {/if}
 {/snippet}
 
-{#if first || referral}
+{#if (first || referral) && dismissals.isVisible(bannerKey)}
   <Card compact class="home-login-reward-card trial-card">
     <div class="reward-offer">
       <div class="trial-card-head">
@@ -60,6 +64,7 @@
           )}
         </h2>
       </div>
+      <HomeBannerClose {dismissals} {bannerKey} {t} />
       <div class="reward-benefits">
         {#if referral}
           <div>
@@ -110,6 +115,12 @@
 {/if}
 
 <style>
+  :global(.home-login-reward-card) {
+    position: relative;
+  }
+  .reward-offer .trial-card-head {
+    padding-inline-end: 30px;
+  }
   .reward-offer,
   .reward-benefits > div {
     display: grid;

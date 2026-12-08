@@ -5,7 +5,7 @@ from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import ok_envelope_for, register_contract
-from bot.services.reward_service import RewardDeliveryStatus
+from bot.services.reward_service import GIB, RewardDeliveryStatus, delivery_status
 from bot.services.surveys import (
     SurveyAppearance,
     SurveyQuestion,
@@ -14,7 +14,7 @@ from bot.services.surveys import (
     survey_questions,
     vote,
 )
-from db.dal import user_dal
+from db.dal import reward_dal, user_dal
 from db.survey_models import Survey
 
 from .common import _json_error, _require_user_id
@@ -46,6 +46,8 @@ class SurveyItem(HttpResponseModel):
     amount_minor: int = 0
     currency: str = ""
     closed: bool
+    hide_answered_banner: bool
+    reward_status: RewardDeliveryStatus | None = None
     choice: int | None = None
     promo_code: str | None = None
 
@@ -79,8 +81,8 @@ def _item(survey: Survey, **kwargs):
         appearance=survey.appearance or {},
         mode=survey.mode,
         closed=survey.closed,
-        **survey.benefit,
-        **kwargs,
+        hide_answered_banner=survey.hide_answered_banner,
+        **{**survey.benefit, **kwargs},
     )
 
 
@@ -98,16 +100,35 @@ async def user_surveys_route(request):
             resolve_audience_service(request),
             uid,
             int(raw_id) if raw_id is not None else None,
+            include_closed=raw_id is not None,
+            banners_only=raw_id is None,
         )
-        items = [
-            _item(
-                s,
-                choice=r.choice if r else None,
-                promo_code=r.promo_code if r else None,
-                progress=previous_answers(r),
+        if rows and rows[0][0].closed:
+            return _json_error(409, "survey_closed", "This survey has ended")
+        grants = await reward_dal.grants_for_events(
+            session,
+            uid,
+            "survey",
+            {str(s.id) for s, r in rows if s.mode == "instant" and r and r.choice is not None},
+        )
+        items = []
+        for survey, recipient in rows:
+            item = _item(
+                survey,
+                choice=recipient.choice if recipient else None,
+                promo_code=recipient.promo_code if recipient else None,
+                progress=previous_answers(recipient),
             )
-            for s, r in rows
-        ]
+            if grant := grants.get(str(survey.id)):
+                item.update(
+                    days=grant.days,
+                    regular_gb=grant.regular_bytes / GIB,
+                    premium_gb=grant.premium_bytes / GIB,
+                    amount_minor=grant.amount_minor,
+                    currency=grant.currency,
+                    reward_status=delivery_status(grant),
+                )
+            items.append(item)
     return json_response({"ok": True, "surveys": items}, headers={"Cache-Control": "no-store"})
 
 
@@ -137,11 +158,9 @@ async def user_survey_vote_route(request):
             await session.commit()
         except ValueError as exc:
             await session.rollback()
-            code = (
-                "survey_balance_unavailable"
-                if str(exc) == "survey_balance_unavailable"
-                else "survey_unavailable"
-            )
+            code = str(exc)
+            if code not in ("survey_balance_unavailable", "survey_closed"):
+                code = "survey_unavailable"
             return _json_error(409, code, str(exc))
     return json_response({"ok": True, **receipt.model_dump()})
 

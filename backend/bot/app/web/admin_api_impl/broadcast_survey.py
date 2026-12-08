@@ -32,11 +32,13 @@ async def append_survey(
             AdminBroadcastButtonBody.model_validate(value)
             for value in survey_buttons(survey, start_labels)
         )
-        return survey_revision(survey)
+        return survey_revision(survey, include_banner=False)
 
 
 async def survey_matches_preview(session: AsyncSession, survey_id: int, revision: str) -> bool:
     survey = await session.get(
         Survey, survey_id, with_for_update={"read": True}, populate_existing=True
     )
-    return bool(survey and not survey.closed and survey_revision(survey) == revision)
+    return bool(
+        survey and not survey.closed and survey_revision(survey, include_banner=False) == revision
+    )

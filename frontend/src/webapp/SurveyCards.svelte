@@ -1,34 +1,51 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import Button from "$components/ui/button.svelte";
+  import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
   import HomeAnnouncement from "./HomeAnnouncement.svelte";
+  import HomeBannerClose from "./HomeBannerClose.svelte";
   import SurveyCompletionDialog from "./SurveyCompletionDialog.svelte";
   import SurveyRewardBadge from "./SurveyRewardBadge.svelte";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
-    creditedSurveyBalance,
     answerSurvey,
+    completedSurveyReward,
+    isSurveyClosed,
     surveyLink,
     surveyReward,
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
-  import type { Translate } from "$lib/webapp/types";
+  import type { Translate, VoidAction } from "$lib/webapp/types";
   let {
     api,
     t,
     language,
     routePrefix = "",
-  }: { api: ApiClient["api"]; t: Translate; language: string; routePrefix?: string } = $props();
+    dismissals,
+    onclosed,
+  }: {
+    api: ApiClient["api"];
+    t: Translate;
+    language: string;
+    routePrefix?: string;
+    dismissals: HomeBannerDismissals;
+    onclosed: VoidAction;
+  } = $props();
   let items = $state<UserSurvey[]>([]);
   let busy = $state<number | null>(null);
   let failed = $state<number | null>(null);
   let completed = $state<UserSurvey | null>(null);
+  const visible = $derived(
+    items.filter(
+      (item) => item.appearance.tone === "danger" || dismissals.isVisible(`survey:${item.id}`)
+    )
+  );
   onMount(() => {
     const abort = new AbortController();
     void api("/surveys", { signal: abort.signal })
       .then((reply) => {
-        if (!abort.signal.aborted) items = unwrap(reply).surveys;
+        if (!abort.signal.aborted) items = unwrap(reply).surveys ?? [];
       })
       .catch(() => {});
     return () => abort.abort();
@@ -40,10 +57,15 @@
     try {
       const updated = await answerSurvey(api, item, choice);
       items = items.map((row) => (row.id === item.id ? updated : row));
+      if (updated.hide_answered_banner && updated.choice != null)
+        items = items.filter((row) => row.id !== item.id);
       if (updated.choice != null) completed = updated;
       await refreshSurveyBalance(api, updated);
-    } catch {
-      failed = item.id;
+    } catch (error) {
+      if (isSurveyClosed(error)) {
+        items = items.filter((row) => row.id !== item.id);
+        onclosed();
+      } else failed = item.id;
     } finally {
       busy = null;
     }
@@ -58,10 +80,23 @@
   }
 </script>
 
-{#each items as item (item.id)}
+{#each visible as item (item.id)}
   {@const long = item.questions.length > 1}
   <div class="survey-card" data-survey-id={item.id}>
-    <HomeAnnouncement title={item.question} {...item.appearance}>
+    {#snippet dismissAction()}
+      <HomeBannerClose
+        {dismissals}
+        bannerKey={`survey:${item.id}`}
+        {t}
+        label={t("wa_survey_dismiss")}
+        disabled={busy !== null}
+      />
+    {/snippet}
+    <HomeAnnouncement
+      title={item.question}
+      {...item.appearance}
+      action={item.appearance.tone !== "danger" ? dismissAction : undefined}
+    >
       {#if long && item.choice == null}<SurveyRewardBadge reward={surveyReward(item, t)} />{/if}
       {#snippet below()}
         {#if item.choice == null && long}
@@ -93,13 +128,15 @@
             <SurveyRewardBadge reward={surveyReward(item, t)} fullWidth />
           </div>
         {:else}
-          {@const balance = creditedSurveyBalance(item, t)}
-          <p role="status" tabindex="-1"
-            >{long
-              ? t("wa_survey_completed")
-              : t("wa_survey_answered", { answer: item.options[item.choice] })}</p
-          >
-          {#if balance}<p>{balance}</p>{/if}
+          {@const reward = completedSurveyReward(item, t)}
+          <div class="survey-result" role="status" tabindex="-1">
+            <p>{t("wa_survey_completed")}</p>
+            {#if reward}<SurveyRewardBadge
+                reward={reward.text}
+                variant={reward.variant}
+                inline
+              />{/if}
+          </div>
           {#if item.promo_code}<strong>{t("wa_survey_promo", { code: item.promo_code })}</strong
             >{/if}
         {/if}
@@ -114,9 +151,6 @@
 {/if}
 
 <style>
-  .survey-card {
-    margin-block-end: 0.75rem;
-  }
   .survey-answers {
     display: grid;
     gap: 8px;
@@ -141,11 +175,16 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  p + p,
   p[role="alert"] {
     margin: 0.5rem 0 0;
   }
-  p[role="status"] {
+  .survey-result {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .survey-result p {
     margin: 0;
   }
 </style>
