@@ -159,5 +159,5 @@ wrapt==2.5.2
     # via deprecated
 yarl==1.25.1
     # via aiohttp
-yookassa==3.13.0
+yookassa==3.14.0
     # via -r backend/requirements.in

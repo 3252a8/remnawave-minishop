@@ -42,7 +42,7 @@ publish-docs:
       apt-get -o Acquire::Retries=5 install --yes --no-install-recommends python3 git ca-certificates
     - test -n "$CLOUDFLARE_API_TOKEN" || (echo "CLOUDFLARE_API_TOKEN is required for the documentation environment" >&2; exit 1)
     - test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "CLOUDFLARE_ACCOUNT_ID is required" >&2; exit 1)
-    - npm install --prefix /tmp/pages-cli --no-save --package-lock=false --no-audit --no-fund wrangler@4.171.0
+    - npm install --prefix /tmp/pages-cli --no-save --package-lock=false --no-audit --no-fund wrangler@4.171.1
     - export PATH="/tmp/pages-cli/node_modules/.bin:$PATH"
   script:
     - python3 scripts/publish_docs.py
