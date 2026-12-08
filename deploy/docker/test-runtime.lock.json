@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "fingerprint": "b2d00728f16453a55cd13c72bad9b1baf94666e03ce1986aec7652bad7b9f3f9",
+  "fingerprint": "9a9a41d782c73e514da98d850a264581f6edb9c9eb7d60c022b11fb80950ce53",
   "platform": "linux/amd64",
-  "image": "docker.io/3252a8/remnawave-minishop-test-runtime@sha256:12da52a0aed134492291079224aae33f6e94ad034e550c316e9344859f948d54",
-  "tag": "docker.io/3252a8/remnawave-minishop-test-runtime:amd64-b2d00728f16453a55cd13c72bad9b1ba-12da52a0aed134492291079224aae33f6e94ad034e550c316e9344859f948d54",
-  "built_at": "2026-12-06T22:23:53.835Z"
+  "image": "docker.io/3252a8/remnawave-minishop-test-runtime@sha256:7e9c4cbbf3ef510794d33346ab5323fe1a6b48ee895d70801d6d272de98fef17",
+  "tag": "docker.io/3252a8/remnawave-minishop-test-runtime:amd64-9a9a41d782c73e514da98d850a264581-7e9c4cbbf3ef510794d33346ab5323fe1a6b48ee895d70801d6d272de98fef17",
+  "built_at": "2026-12-08T13:45:32.095Z"
 }
