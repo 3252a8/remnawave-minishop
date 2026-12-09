@@ -7,11 +7,48 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.auto_renew import managed_recurring_service_for, stop_provider_managed_recurrence
 from bot.payment_providers.shared import service_manages_recurrence
+from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_service_impl.core import SubscriptionService
 from db.dal import subscription_dal, user_dal
 from db.models import User
 
 logger = logging.getLogger(__name__)
+
+
+async def delete_merged_source_panel_user(
+    panel_service: PanelApiService | None,
+    *,
+    source_panel_uuid: str | None,
+    final_panel_uuid: str | None,
+) -> bool:
+    """Remove the merged-away panel user only once the surviving one is confirmed.
+
+    The source panel user may be the only working VPN access. Deleting it before
+    the surviving panel user is known to exist could leave the customer without one.
+    """
+    if not source_panel_uuid or not final_panel_uuid or source_panel_uuid == final_panel_uuid:
+        return True
+    if panel_service is None:
+        return False
+    try:
+        surviving = await panel_service.get_user_by_uuid(final_panel_uuid, use_cache=False)
+        if not isinstance(surviving, dict):
+            logger.warning(
+                "Merged panel user %s could not be confirmed; keeping source panel user %s",
+                final_panel_uuid,
+                source_panel_uuid,
+            )
+            return False
+        return bool(
+            await panel_service.delete_user_from_panel(source_panel_uuid, log_response=False)
+        )
+    except Exception as exc:
+        logger.warning(
+            "Failed to delete merged source panel user %s: %s",
+            source_panel_uuid,
+            exc,
+        )
+        return False
 
 
 async def merge_confirmed_accounts(

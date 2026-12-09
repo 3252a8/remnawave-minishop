@@ -13,7 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.infra.event_payloads import AccountEmailLinkedPayload
-from bot.services.account_checkout_merge import merge_confirmed_accounts
+from bot.services.account_checkout_merge import (
+    delete_merged_source_panel_user,
+    merge_confirmed_accounts,
+)
 from bot.services.checkout_email import checkout_email_enabled, checkout_email_missing
 from bot.services.email_auth_service import (
     EmailAuthService,
@@ -326,10 +329,11 @@ async def merge(
         await callback.answer()
         return
     try:
-        if source_uuid and merged.panel_user_uuid and source_uuid != merged.panel_user_uuid:
-            await subscription_service.panel_service.delete_user_from_panel(
-                source_uuid, log_response=False
-            )
+        await delete_merged_source_panel_user(
+            subscription_service.panel_service,
+            source_panel_uuid=source_uuid,
+            final_panel_uuid=merged.panel_user_uuid,
+        )
         await subscription_service.sync_main_traffic_limit_to_panel(session, int(merged.user_id))
         await session.commit()
     except Exception:

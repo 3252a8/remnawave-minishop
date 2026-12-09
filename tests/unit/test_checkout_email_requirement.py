@@ -122,6 +122,53 @@ class CheckoutEmailRequirementTests(IsolatedAsyncioTestCase):
         invalidate.assert_awaited_once_with(settings, 17, 18, include_devices=True)
         finish.assert_awaited_once()
 
+    async def test_confirmed_merge_removes_source_panel_user_only_after_target_exists(self):
+        for target_exists in (False, True):
+            with self.subTest(target_exists=target_exists):
+                user = SimpleNamespace(user_id=17, is_banned=False, panel_user_uuid="panel-target")
+                source = SimpleNamespace(
+                    user_id=18, is_banned=False, panel_user_uuid="panel-source"
+                )
+                state = AsyncMock()
+                state.get_data.return_value = {
+                    "checkout_account": 17,
+                    "checkout_source": 18,
+                    "checkout_until": datetime.now(UTC).timestamp() + 60,
+                    "checkout_address": "buyer@example.test",
+                }
+                callback = MagicMock(from_user=SimpleNamespace(id=17))
+                callback.answer = AsyncMock()
+                panel = SimpleNamespace(
+                    get_user_by_uuid=AsyncMock(
+                        return_value={"uuid": "panel-target"} if target_exists else None
+                    ),
+                    delete_user_from_panel=AsyncMock(return_value=True),
+                )
+                subscriptions = SimpleNamespace(
+                    panel_service=panel, sync_main_traffic_limit_to_panel=AsyncMock()
+                )
+                with (
+                    patch.object(
+                        bot.user_dal, "get_user_by_telegram_id", AsyncMock(return_value=user)
+                    ),
+                    patch.object(bot, "owner", AsyncMock(return_value=source)),
+                    patch.object(bot, "callback_message", return_value=AsyncMock()),
+                    patch.object(bot, "merge_confirmed_accounts", AsyncMock(return_value=user)),
+                    patch.object(bot, "invalidate_webapp_user_caches", AsyncMock()),
+                    patch.object(bot, "finish", AsyncMock()),
+                ):
+                    await bot.merge(
+                        callback, state, {}, AsyncMock(), SimpleNamespace(), subscriptions
+                    )
+                if target_exists:
+                    panel.delete_user_from_panel.assert_awaited_once_with(
+                        "panel-source", log_response=False
+                    )
+                else:
+                    panel.delete_user_from_panel.assert_not_awaited()
+                panel.get_user_by_uuid.assert_awaited_once_with("panel-target", use_cache=False)
+                subscriptions.sync_main_traffic_limit_to_panel.assert_awaited_once()
+
 
 def _strings():
     strings = {"i18n_instance": MagicMock(), "current_language": "en"}

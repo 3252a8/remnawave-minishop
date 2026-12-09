@@ -191,6 +191,10 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
     async def test_merged_panel_identity_deletes_source_before_updating_target(self):
         calls = []
 
+        async def verify_target(*args, **kwargs):
+            calls.append("verify")
+            return {"uuid": "panel-target"}
+
         async def delete_source(*args, **kwargs):
             calls.append("delete")
             return True
@@ -200,6 +204,7 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
             return {"uuid": "panel-target"}
 
         panel_service = SimpleNamespace(
+            get_user_by_uuid=AsyncMock(side_effect=verify_target),
             delete_user_from_panel=AsyncMock(side_effect=delete_source),
             update_user_details_on_panel=AsyncMock(side_effect=update_target),
         )
@@ -224,7 +229,8 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertTrue(result)
-        self.assertEqual(calls, ["delete", "update"])
+        self.assertEqual(calls, ["verify", "delete", "update"])
+        panel_service.get_user_by_uuid.assert_awaited_once_with("panel-target", use_cache=False)
         panel_service.delete_user_from_panel.assert_awaited_once_with(
             "panel-source",
             log_response=False,
@@ -265,6 +271,39 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
             log_response=False,
         )
 
+    async def test_merged_panel_identity_keeps_source_until_surviving_user_is_confirmed(self):
+        for lookup in (
+            AsyncMock(return_value=None),
+            AsyncMock(side_effect=TimeoutError("panel unavailable")),
+        ):
+            with self.subTest(lookup=lookup):
+                panel_service = SimpleNamespace(
+                    get_user_by_uuid=lookup,
+                    delete_user_from_panel=AsyncMock(return_value=True),
+                    update_user_details_on_panel=AsyncMock(return_value=None),
+                )
+                request = SimpleNamespace(
+                    app={"subscription_service": SimpleNamespace(panel_service=panel_service)}
+                )
+                user = SimpleNamespace(
+                    user_id=42,
+                    panel_user_uuid="panel-target",
+                    telegram_id=42,
+                    email="linked@example.com",
+                )
+
+                result = await _sync_merged_panel_identity_for_user(
+                    request,
+                    user,
+                    source_panel_uuid="panel-source",
+                    final_panel_uuid="panel-target",
+                )
+
+                # The working source panel user keeps the customer's VPN access.
+                panel_service.delete_user_from_panel.assert_not_awaited()
+                self.assertFalse(result)
+                lookup.assert_awaited_once_with("panel-target", use_cache=False)
+
     async def test_merge_notice_does_not_report_shared_panel_user_as_removed(self):
         merged_user = SimpleNamespace(
             user_id=42,
@@ -292,6 +331,7 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
     async def test_merged_panel_identity_reactivates_expired_target_with_transferred_time(self):
         expire_at = datetime.now(UTC) + timedelta(days=30)
         panel_service = SimpleNamespace(
+            get_user_by_uuid=AsyncMock(return_value={"uuid": "panel-target"}),
             delete_user_from_panel=AsyncMock(return_value=True),
             update_user_details_on_panel=AsyncMock(return_value={"uuid": "panel-target"}),
         )
@@ -327,7 +367,10 @@ class AccountLinkingPanelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["status"], "ACTIVE")
 
     async def test_merged_panel_identity_recomputes_entitlements_after_cleanup(self):
-        panel_service = SimpleNamespace(delete_user_from_panel=AsyncMock(return_value=True))
+        panel_service = SimpleNamespace(
+            get_user_by_uuid=AsyncMock(return_value={"uuid": "panel-target"}),
+            delete_user_from_panel=AsyncMock(return_value=True),
+        )
         sync_entitlements = AsyncMock(return_value=True)
         request = SimpleNamespace(
             app={
