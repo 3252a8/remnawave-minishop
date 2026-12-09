@@ -52,4 +52,13 @@
     min-width: 0;
     margin-block: 1rem;
   }
+  /* A view that has drawn nothing yet, or only hidden elements, takes no room:
+     its margins used to leave a 2rem gap and a jump when the view filled in.
+     Text drawn straight into the host keeps the slot (:empty sees text). */
+  .extension-content:not(:has(> :global(:not(.plugin-host)))):has(> :global(.plugin-host:empty)),
+  .extension-content:not(:has(> :global(:not(.plugin-host)))):has(
+      > :global(.plugin-host) > :global([hidden])
+    ):not(:has(> :global(.plugin-host) > :global(:not([hidden])))) {
+    display: none;
+  }
 </style>

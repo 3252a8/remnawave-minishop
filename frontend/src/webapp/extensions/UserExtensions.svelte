@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, setContext, type Snippet } from "svelte";
+  import { onMount, setContext, untrack, type Snippet } from "svelte";
   import { Button } from "$components/ui/index.js";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
@@ -8,6 +8,7 @@
     type UserExtensionPlugin,
     type UserNavigationItem,
   } from "$lib/webapp/extensionHost";
+  import { pruneExtensionStyles } from "$lib/webapp/extensionStyles";
   import { stripRoutePrefix } from "$lib/webapp/routes";
   import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
   import UserExtensionPoint from "./UserExtensionPoint.svelte";
@@ -125,39 +126,81 @@
         icon: view.icon || "star",
       }));
   });
-  $effect(() => {
-    const requestKey = `${screen}:${language}`;
-    void requestKey;
+  // The plugin list belongs to the account and the language, not to the open
+  // section. Dropping it on every section change unmounted every plugin block
+  // and brought it back one request later. It is kept and revalidated in the
+  // background instead; the views only remount when the list really changes.
+  const REVALIDATE_AFTER_MS = 30_000;
+  let listKey = "";
+  let pendingKey = "";
+  let listClient: ApiClient | undefined;
+  let fetchedAt = 0;
+  let request: AbortController | null = null;
+  function loadRuntime(key: string, reset: boolean) {
+    request?.abort();
     const token = ++revision;
-    const controller = new AbortController();
-    loading = true;
-    plugins = [];
+    if (reset) {
+      loading = true;
+      plugins = [];
+    }
     if (!client) {
       loading = false;
       return;
     }
+    const controller = new AbortController();
+    request = controller;
+    pendingKey = key;
+    const requestClient = client;
     void client
       .api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
         signal: controller.signal,
       })
       .then((response) => {
-        if (revision === token) plugins = unwrap(response).plugins;
+        if (revision !== token) return;
+        const next = unwrap(response).plugins;
+        listKey = key;
+        listClient = requestClient;
+        fetchedAt = Date.now();
+        if (JSON.stringify(next) !== JSON.stringify(plugins)) plugins = next;
+        pruneExtensionStyles(next.flatMap((plugin) => plugin.styles || []));
       })
       .catch(() => {
-        if (revision === token) plugins = [];
+        if (revision === token && reset) plugins = [];
       })
       .finally(() => {
-        if (revision === token) loading = false;
+        if (revision !== token) return;
+        loading = false;
+        request = null;
+        pendingKey = "";
       });
-    return () => controller.abort();
+  }
+  function revalidate() {
+    if (!request && listKey && Date.now() - fetchedAt > REVALIDATE_AFTER_MS)
+      loadRuntime(listKey, false);
+  }
+  $effect(() => {
+    const key = language;
+    const currentClient = client;
+    void screen;
+    untrack(() => {
+      const known = key === listKey && currentClient === listClient;
+      if (!known && !(key === pendingKey && request)) loadRuntime(key, true);
+      else if (known) revalidate();
+    });
   });
   onMount(() => {
     const update = () => {
       pathname = window.location.pathname;
     };
+    const resume = () => {
+      if (!document.hidden) revalidate();
+    };
     window.addEventListener("popstate", update);
+    document.addEventListener("visibilitychange", resume);
     return () => {
       window.removeEventListener("popstate", update);
+      document.removeEventListener("visibilitychange", resume);
+      request?.abort();
       revision++;
       navigation = [];
     };
