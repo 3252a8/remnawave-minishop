@@ -15,6 +15,7 @@ import {
   buildAuthLogoutPath,
   unwrap,
 } from "../publicApi";
+import { failedRequestEnvelope, requestErrorMessage } from "../requestErrors";
 
 const TELEGRAM_LINK_PENDING_ACTION_STORAGE_KEY = "rw_webapp_telegram_link_pending_action_v1";
 const TELEGRAM_LINK_PENDING_TTL_MS = 10 * 60 * 1000;
@@ -214,11 +215,17 @@ export function createAccountStore({
   }
 
   function accountLinkError(error: unknown, fallback: string): string {
-    const errorCode = stringField(asRecord(error).error);
+    // 5xx and 429 replies (the rate limit) keep their envelope inside the thrown error.
+    const failure = failedRequestEnvelope(error);
+    const errorCode = stringField(failure.error);
     if (errorCode === "provider_conflict" || errorCode.startsWith("account_merge_")) {
       return accountMergeErrorMessage(errorCode, t);
     }
-    return emailError(error, fallback, t);
+    return emailError(failure, fallback, t);
+  }
+
+  function telegramLinkFailureMessage(error: unknown): string {
+    return requestErrorMessage(error, t, { fallbackKey: "wa_auth_telegram_not_confirmed" });
   }
 
   function clearCooldownTimer() {
@@ -621,12 +628,7 @@ export function createAccountStore({
       if (stringField(asRecord(error).error) === "account_merge_required") {
         openTelegramMergeDialog();
       } else {
-        showToast(
-          accountLinkError(
-            error,
-            stringField(asRecord(error).message) || t("wa_auth_telegram_not_confirmed")
-          )
-        );
+        showToast(accountLinkError(error, telegramLinkFailureMessage(error)));
       }
     } finally {
       updateState((s) => ({ ...s, linkTelegramBusy: false }));
@@ -688,12 +690,7 @@ export function createAccountStore({
       if (stringField(asRecord(error).error) === "account_merge_required") {
         openTelegramMergeDialog();
       } else {
-        showToast(
-          accountLinkError(
-            error,
-            stringField(asRecord(error).message) || t("wa_auth_telegram_not_confirmed")
-          )
-        );
+        showToast(accountLinkError(error, telegramLinkFailureMessage(error)));
       }
     } finally {
       updateState((s) => ({ ...s, linkTelegramBusy: false }));
@@ -737,12 +734,7 @@ export function createAccountStore({
         openTelegramMergeDialog();
       } else {
         clearTelegramLinkPendingAction();
-        showToast(
-          accountLinkError(
-            error,
-            stringField(asRecord(error).message) || t("wa_auth_telegram_not_confirmed")
-          )
-        );
+        showToast(accountLinkError(error, telegramLinkFailureMessage(error)));
       }
     } finally {
       updateState((s) => ({ ...s, linkTelegramBusy: false }));

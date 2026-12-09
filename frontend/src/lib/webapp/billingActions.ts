@@ -13,13 +13,13 @@ import {
   buildTariffChangePaymentPath,
   buildTariffTopupOptionsPath,
 } from "./publicApi";
-import {
-  recordField,
-  type WebappBillingAction,
-  type WebappBillingPlan,
-  type WebappBillingTarget,
-  type WebappRecord,
+import type {
+  WebappBillingAction,
+  WebappBillingPlan,
+  WebappBillingTarget,
+  WebappRecord,
 } from "./domainTypes";
+import { failedRequestEnvelope, isNetworkFailure } from "./requestErrors";
 import type {
   ApiClient,
   DeviceTopupOptionsResponse,
@@ -53,10 +53,8 @@ export function billingErrorMessage(
   // A rejected 4xx envelope is thrown as is; 5xx and 429 replies arrive as an Error that keeps
   // the envelope in `payload`. Transport failures ("Failed to fetch", "api_request_timeout")
   // have no envelope, so their technical text never reaches the user.
-  const failure: WebappRecord =
-    error instanceof Error
-      ? recordField((error as Error & { payload?: unknown }).payload)
-      : recordField(error);
+  if (isNetworkFailure(error)) return t("wa_network_error");
+  const failure: WebappRecord = failedRequestEnvelope(error);
   if (failure.error === "checkout_email_required") return t("wa_checkout_email_prompt");
   if (failure.error === "subscription_suspended") return t("wa_subscription_suspended");
   if (failure.error === "tariff_switch_required") return t("wa_tariff_switch_required");

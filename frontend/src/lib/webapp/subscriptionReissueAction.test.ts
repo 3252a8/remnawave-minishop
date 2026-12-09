@@ -88,18 +88,31 @@ describe("createSubscriptionReissueAction", () => {
     expect(harness.showToast).toHaveBeenCalledWith("wa_subscription_reissue_requires_subscription");
   });
 
-  it("falls back to the server message, then the generic failure toast", async () => {
+  it("translates an unknown refusal or a server failure instead of the server text", async () => {
     const withMessage = createHarness({ ok: false, error: "boom", message: "Panel exploded" });
     await withMessage.action.confirmSubscriptionReissue();
-    expect(withMessage.showToast).toHaveBeenCalledWith("Panel exploded");
+    expect(withMessage.showToast).toHaveBeenCalledWith("wa_subscription_reissue_failed");
 
-    const thrown = createHarness(new Error("network"), { reject: true });
+    const serverFailure = Object.assign(new Error("service_unavailable"), {
+      status: 502,
+      payload: { ok: false, error: "subscription_reissue_failed", message: "Failed" },
+    });
+    const thrown = createHarness(serverFailure, { reject: true });
     await thrown.action.confirmSubscriptionReissue();
-    expect(thrown.showToast).toHaveBeenCalledWith("network");
+    expect(thrown.showToast).toHaveBeenCalledWith("wa_subscription_reissue_failed");
 
     const opaque = createHarness({ ok: false }, {});
     await opaque.action.confirmSubscriptionReissue();
     expect(opaque.showToast).toHaveBeenCalledWith("wa_subscription_reissue_failed");
+  });
+
+  it("shows the common text when the reissue cannot reach the server", async () => {
+    const harness = createHarness(new TypeError("Failed to fetch"), { reject: true });
+
+    await harness.action.confirmSubscriptionReissue();
+
+    expect(harness.showToast).toHaveBeenCalledWith("wa_network_error");
+    expect(harness.getDialogOpen()).toBe(true);
   });
 
   it("ignores confirm and close while busy, and open while busy", async () => {

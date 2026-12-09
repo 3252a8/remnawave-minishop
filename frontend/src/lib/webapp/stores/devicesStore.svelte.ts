@@ -7,6 +7,7 @@ import {
 } from "../publicApi";
 import type { DeviceView } from "../types";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
+import { failedRequestCode, requestErrorMessage } from "../requestErrors";
 
 export { DEVICE_NAME_MAX_LENGTH } from "../deviceNames";
 
@@ -39,10 +40,6 @@ export type DevicesStore = DevicesState & {
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
-
-function stringField(value: unknown): string {
-  return typeof value === "string" ? value : "";
 }
 
 export function createDevicesStore({
@@ -83,10 +80,11 @@ export function createDevicesStore({
         store.devicesLoaded = true;
         store.devicesErrorCode = "";
       } catch (error: unknown) {
-        const errorRecord = asRecord(error);
-        store.devicesStatus = stringField(errorRecord.message) || t("wa_devices_load_failed");
+        store.devicesStatus = requestErrorMessage(error, t, {
+          fallbackKey: "wa_devices_load_failed",
+        });
         store.devicesIsError = true;
-        store.devicesErrorCode = String(errorRecord.error || "");
+        store.devicesErrorCode = failedRequestCode(error);
         store.devicesLoaded = true;
       } finally {
         store.devicesBusy = false;
@@ -118,7 +116,7 @@ export function createDevicesStore({
         store.devicesLoaded = false;
         await store.loadDevices(devicesEnabled, true);
       } catch (error: unknown) {
-        showToast(stringField(asRecord(error).message) || t("wa_device_disconnect_failed"));
+        showToast(requestErrorMessage(error, t, { fallbackKey: "wa_device_disconnect_failed" }));
       } finally {
         store.deviceDisconnectBusy = false;
       }
