@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.dialects import postgresql
 
 from bot.infra import events
 from bot.services import subscription_notification_worker as worker_module
@@ -373,3 +374,24 @@ def test_trial_traffic_tick_commits_each_depleted_notice(monkeypatch):
         asyncio.run(worker.trial_traffic_tick(_PassSession(subs, log)))
 
     assert log == [("mark", 1, "trial_traffic_depleted:telegram"), "commit", "lock"]
+
+
+def test_trial_traffic_check_leaves_tariff_subscriptions_to_the_tariff_worker(monkeypatch):
+    # A bonus with a tariff matches the trial check (duration_months == 0), while
+    # the tariff worker already warns every subscription with a tariff.
+    worker = _worker()
+    session = _PassSession([], [])
+
+    async def no_panel_users(*args, **kwargs):
+        return SimpleNamespace(users_by_reference={})
+
+    monkeypatch.setattr(worker_module, "load_panel_users_by_reference", no_panel_users)
+
+    asyncio.run(worker.trial_traffic_tick(session))
+
+    (statement,) = session.statements
+    criteria = {
+        str(clause.compile(dialect=postgresql.dialect()))
+        for clause in statement.whereclause.clauses
+    }
+    assert "subscriptions.tariff_key IS NULL" in criteria

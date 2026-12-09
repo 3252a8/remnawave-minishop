@@ -390,6 +390,9 @@ class SubscriptionNotificationWorker:
                 Subscription.end_date > now,
                 Subscription.traffic_limit_bytes.is_not(None),
                 Subscription.traffic_limit_bytes > 0,
+                # The tariff worker warns subscriptions with a tariff about their
+                # traffic; a bonus with a tariff would otherwise get both notices.
+                Subscription.tariff_key.is_(None),
                 or_(
                     Subscription.provider == "trial",
                     Subscription.status_from_panel == "TRIAL",
