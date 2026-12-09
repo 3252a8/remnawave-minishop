@@ -44,6 +44,7 @@ from config.settings_models import (
     PartnerWithdrawalMethod,
     PartnerWithdrawalNetwork,
 )
+from db.dal import partner_dal as partner_dal_module
 from db.dal.partner_withdrawal_dal import purge_expired_partner_data
 from db.models import Payment
 from db.partner_models import PartnerProfile, PartnerWithdrawal
@@ -170,6 +171,56 @@ def test_partner_requisites_are_normalized_and_masked() -> None:
     assert phone_mask == "+79••••4567"
     assert crypto_values["network"] == "tron"
     assert crypto_mask == "TRON · ••••23456789"
+
+
+def test_withdrawal_refuses_a_method_whose_scale_differs_from_the_ledger(monkeypatch) -> None:
+    whole_rubles = PartnerWithdrawalMethod(
+        id="card",
+        type="bank_card",
+        label="Card",
+        debit_currency="RUB",
+        currency_scale=0,
+        min_amount_minor=100,
+        fields=[PartnerWithdrawalField(id="card_number")],
+    )
+    settings = SimpleNamespace(
+        PARTNER_REQUISITES_ENCRYPTION_KEY=SecretStr(secrets.token_urlsafe(32)),
+        PARTNER_REQUISITES_KEY_ID="v1",
+        partner_settings=PartnerSettings(
+            enabled=True,
+            withdrawals_enabled=True,
+            withdrawal_methods=[whole_rubles],
+        ),
+    )
+    service = PartnerWithdrawalService(cast(Settings, settings))
+    monkeypatch.setattr(
+        partner_dal_module, "get_withdrawal_by_idempotency_key", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        partner_dal_module,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=SimpleNamespace(partner_id=8, status="active")),
+    )
+    monkeypatch.setattr(
+        partner_dal_module, "latest_withdrawal_for_partner", AsyncMock(return_value=None)
+    )
+    create = AsyncMock()
+    monkeypatch.setattr(partner_dal_module, "create_withdrawal", create)
+
+    with pytest.raises(PartnerError, match="withdrawal_method_misconfigured"):
+        asyncio.run(
+            service.create_request(
+                cast(AsyncSession, AsyncMock()),
+                user_id=42,
+                method_id="card",
+                amount_minor=1000,
+                currency="RUB",
+                requisites={"card_number": "4111 1111 1111 1111"},
+                network=None,
+                idempotency_key="scale-test",
+            )
+        )
+    create.assert_not_awaited()
 
 
 def test_legacy_crypto_withdrawal_mask_uses_snapshot_network_label_once() -> None:

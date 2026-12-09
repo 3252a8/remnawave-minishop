@@ -621,7 +621,8 @@ async def list_refunded_payments_with_active_commission(
         select(Payment)
         .join(PartnerCommission, PartnerCommission.payment_id == Payment.payment_id)
         .where(
-            Payment.status == "refunded",
+            # A chargeback lands as "reversed"; it must lose its commission like a refund does.
+            Payment.status.in_(("refunded", "reversed")),
             PartnerCommission.status.in_(("pending", "available")),
         )
         .order_by(Payment.payment_id)

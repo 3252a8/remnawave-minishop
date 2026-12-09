@@ -20,7 +20,7 @@ from bot.infra.event_payloads import (
     PartnerWithdrawalRequestedPayload,
     PartnerWithdrawalStatusChangedPayload,
 )
-from bot.services.partner_common import PartnerError, as_utc, compact_json
+from bot.services.partner_common import PartnerError, as_utc, compact_json, currency_scale
 from config.settings import Settings
 from config.settings_models import PartnerWithdrawalMethod
 from db.dal import partner_dal
@@ -272,6 +272,10 @@ class PartnerWithdrawalService:
         normalized_currency = currency.strip().upper()
         if normalized_currency != method.debit_currency:
             raise PartnerError("withdrawal_currency_mismatch", 400)
+        if method.currency_scale != currency_scale(normalized_currency):
+            # The ledger counts this currency in its own minor units; another scale would
+            # reserve 100 times less (or more) than the partner asked for.
+            raise PartnerError("withdrawal_method_misconfigured", 409)
         if amount_minor < method.min_amount_minor:
             raise PartnerError("withdrawal_below_minimum", 400)
         if method.max_amount_minor is not None and amount_minor > method.max_amount_minor:

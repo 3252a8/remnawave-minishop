@@ -402,10 +402,10 @@ class RollyPaySubscriptionMixin(RollyPaySubscriptionRuntime):
                             local_status,
                         )
                     elif existing is not None:
-                        await payment_dal.update_provider_payment_and_status(
+                        # The status path also takes back the partner commission.
+                        await payment_dal.update_payment_status_by_db_id(
                             session,
                             int(existing.payment_id),
-                            payment_id,
                             local_status,
                         )
                     if status == "chargeback":

@@ -469,3 +469,60 @@ def test_fixed_day_plan_selection_rejects_calendar_and_wrong_amount_plans() -> N
         api_request.assert_awaited_once()
 
     asyncio.run(scenario())
+
+
+class _SessionContext:
+    def __init__(self, session: object) -> None:
+        self.session = session
+
+    async def __aenter__(self) -> object:
+        return self.session
+
+    async def __aexit__(self, *_exc: object) -> None:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("remote_status", "local_status"),
+    [("refunded", "refunded"), ("chargeback", "reversed")],
+)
+def test_one_off_reversal_goes_through_the_status_path(
+    remote_status: str, local_status: str
+) -> None:
+    service = _service()
+    session = AsyncMock()
+    payment = SimpleNamespace(
+        payment_id=7,
+        provider="rollypay",
+        provider_payment_id="pay-7",
+        user_id=42,
+        amount=100,
+        currency="RUB",
+    )
+    update_status = AsyncMock()
+    provider_update = AsyncMock()
+    with (
+        patch.object(service, "async_session_factory", lambda: _SessionContext(session)),
+        patch.object(
+            rollypay_service.payment_dal, "get_payment_by_db_id", AsyncMock(return_value=payment)
+        ),
+        patch.object(rollypay_service.payment_dal, "update_payment_status_by_db_id", update_status),
+        patch.object(
+            rollypay_service.payment_dal, "update_provider_payment_and_status", provider_update
+        ),
+    ):
+        response = asyncio.run(
+            service._handle_one_off_payment(
+                {
+                    "payment_id": "pay-7",
+                    "order_id": "minishop-7",
+                    "status": remote_status,
+                    "amount": "100.00",
+                    "currency": "RUB",
+                }
+            )
+        )
+
+    assert response.status == 200
+    update_status.assert_awaited_once_with(session, 7, local_status)
+    provider_update.assert_not_awaited()
