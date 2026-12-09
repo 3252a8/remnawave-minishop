@@ -388,6 +388,11 @@ class Payment(Base):
     reversed_by_admin_id = Column(BigInteger, nullable=True)
     reversal_note = Column(String(500), nullable=True)
     promo_usage_restored = Column(Boolean, nullable=False, default=False)
+    # Income registered in LKNPD: "sending" is claimed before the call, so a
+    # repeated delivery never registers the same income twice.
+    lknpd_receipt_status = Column(String(16), nullable=True)
+    lknpd_receipt_uuid = Column(String(64), nullable=True)
+    lknpd_receipt_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
     user = relationship("User", back_populates="payments")
