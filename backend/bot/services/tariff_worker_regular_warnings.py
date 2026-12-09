@@ -37,7 +37,7 @@ class TariffWorkerRegularWarningMixin:
         def _traffic_next_reset_note(self, *args: Any, **kwargs: Any) -> str: ...
         def _period_tariff_traffic_strategy(self, *args: Any, **kwargs: Any) -> str: ...
         def _traffic_topup_markup(self, *args: Any, **kwargs: Any) -> Any: ...
-        async def _send_traffic_warning_email(self, *args: Any, **kwargs: Any) -> None: ...
+        async def _send_traffic_warning_email(self, *args: Any, **kwargs: Any) -> bool: ...
 
     async def _maybe_warn_or_throttle(
         self,
@@ -74,13 +74,6 @@ class TariffWorkerRegularWarningMixin:
             )
             if warning:
                 continue
-            await tariff_dal.create_warning(
-                session,
-                subscription_id=sub.subscription_id,
-                period_start_at=warning_period_start if tariff.billing_model == "period" else None,
-                level=level,
-                traffic_limit_bytes=limit_val if tariff.billing_model == "traffic" else None,
-            )
             user_lang = await self._user_lang(session, sub.user_id)
             _ = (
                 (lambda k, _user_lang=user_lang, **kw: self.i18n.gettext(_user_lang, k, **kw))
@@ -128,7 +121,7 @@ class TariffWorkerRegularWarningMixin:
                 f"used_bytes={used_val} limit_bytes={limit_val}"
             )
             markup = self._traffic_topup_markup(user_lang, "regular") if self.bot else None
-            await deliver_traffic_warning(
+            if await deliver_traffic_warning(
                 session,
                 settings=self.settings,
                 user_id=sub.user_id,
@@ -143,7 +136,16 @@ class TariffWorkerRegularWarningMixin:
                 warning_key=warning_key,
                 logger=logger,
                 telegram_failure_message="Failed to send traffic warning to user %s",
-            )
+            ):
+                await tariff_dal.create_warning(
+                    session,
+                    subscription_id=sub.subscription_id,
+                    period_start_at=(
+                        warning_period_start if tariff.billing_model == "period" else None
+                    ),
+                    level=level,
+                    traffic_limit_bytes=limit_val if tariff.billing_model == "traffic" else None,
+                )
         if ratio >= 1.0 and not sub.is_throttled:
             logger.info(
                 "Tariff traffic limit reached for user %s subscription %s. "

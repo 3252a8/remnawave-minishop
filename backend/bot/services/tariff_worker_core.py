@@ -430,15 +430,15 @@ class TariffWorkerCoreMixin:
         kind: str,
         warning_key: str,
         audit_content: str,
-    ) -> None:
+    ) -> bool:
         try:
             user = await user_dal.get_user_by_id(session, user_id)
         except Exception:
             logger.exception("TariffTrafficWorker: failed to load user %s for email", user_id)
-            return
+            return False
         if not user:
-            return
-        await send_user_notification_email(
+            return False
+        return await send_user_notification_email(
             settings=self.settings,
             i18n=self.i18n,
             user=user,

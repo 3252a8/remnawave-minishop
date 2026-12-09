@@ -43,7 +43,7 @@ class TariffWorkerPremiumWarningMixin:
         def _traffic_next_reset_note(self, *args: Any, **kwargs: Any) -> str: ...
         def _premium_next_period_available_bytes(self, *args: Any, **kwargs: Any) -> int: ...
         def _traffic_topup_markup(self, *args: Any, **kwargs: Any) -> Any: ...
-        async def _send_traffic_warning_email(self, *args: Any, **kwargs: Any) -> None: ...
+        async def _send_traffic_warning_email(self, *args: Any, **kwargs: Any) -> bool: ...
 
     async def _maybe_warn_premium_squad_limit(
         self,
@@ -74,13 +74,6 @@ class TariffWorkerPremiumWarningMixin:
             )
             if depleted_existing:
                 return
-            await tariff_dal.create_warning(
-                session,
-                subscription_id=sub.subscription_id,
-                period_start_at=period_start_at,
-                level=PREMIUM_WARNING_DEPLETED_LEVEL,
-                traffic_limit_bytes=None,
-            )
             user_lang = await self._user_lang(session, sub.user_id)
             _ = (
                 (lambda k, _user_lang=user_lang, **kw: self.i18n.gettext(_user_lang, k, **kw))
@@ -112,7 +105,7 @@ class TariffWorkerPremiumWarningMixin:
                 f"used_bytes={used_val} limit_bytes={limit_val}"
             )
             markup = self._traffic_topup_markup(user_lang, "premium") if self.bot else None
-            await deliver_traffic_warning(
+            if await deliver_traffic_warning(
                 session,
                 settings=self.settings,
                 user_id=sub.user_id,
@@ -129,7 +122,14 @@ class TariffWorkerPremiumWarningMixin:
                 telegram_failure_message=(
                     "Failed to send premium traffic depleted warning to user %s"
                 ),
-            )
+            ):
+                await tariff_dal.create_warning(
+                    session,
+                    subscription_id=sub.subscription_id,
+                    period_start_at=period_start_at,
+                    level=PREMIUM_WARNING_DEPLETED_LEVEL,
+                    traffic_limit_bytes=None,
+                )
             return
 
         for level in levels:
@@ -146,13 +146,6 @@ class TariffWorkerPremiumWarningMixin:
             )
             if warning:
                 continue
-            await tariff_dal.create_warning(
-                session,
-                subscription_id=sub.subscription_id,
-                period_start_at=period_start_at,
-                level=storage_level,
-                traffic_limit_bytes=None,
-            )
             user_lang = await self._user_lang(session, sub.user_id)
             _ = (
                 (lambda k, _user_lang=user_lang, **kw: self.i18n.gettext(_user_lang, k, **kw))
@@ -186,7 +179,7 @@ class TariffWorkerPremiumWarningMixin:
                 f"used_bytes={used_val} limit_bytes={limit_val}"
             )
             markup = self._traffic_topup_markup(user_lang, "premium") if self.bot else None
-            await deliver_traffic_warning(
+            if await deliver_traffic_warning(
                 session,
                 settings=self.settings,
                 user_id=sub.user_id,
@@ -201,4 +194,11 @@ class TariffWorkerPremiumWarningMixin:
                 warning_key=warning_key,
                 logger=logger,
                 telegram_failure_message="Failed to send premium traffic warning to user %s",
-            )
+            ):
+                await tariff_dal.create_warning(
+                    session,
+                    subscription_id=sub.subscription_id,
+                    period_start_at=period_start_at,
+                    level=storage_level,
+                    traffic_limit_bytes=None,
+                )
