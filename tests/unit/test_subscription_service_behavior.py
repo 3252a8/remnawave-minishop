@@ -2432,6 +2432,134 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
         self.assertEqual(purchase_kwargs["purchased_devices"], 1)
         self.assertEqual(purchase_kwargs["valid_from"], current_end)
 
+    async def test_tribute_term_carries_days_of_the_replaced_provider_across_renewals(self):
+        now = datetime.now(UTC)
+        carried = timedelta(days=20)
+        month = timedelta(days=30)
+        tribute_end = now + month
+        # current provider, current end, remembered Tribute end, Tribute's new end,
+        # expected local end, expected remembered Tribute end
+        cases = (
+            # The remaining days of another provider are added to Tribute's term once.
+            ("yookassa", now + carried, None, tribute_end, tribute_end + carried, tribute_end),
+            # A renewal keeps them instead of cutting the end back to Tribute's end.
+            (
+                "tribute",
+                tribute_end + carried,
+                tribute_end,
+                tribute_end + month,
+                tribute_end + month + carried,
+                tribute_end + month,
+            ),
+            # A late renewal carries only the local days still ahead.
+            (
+                "tribute",
+                now + timedelta(days=15),
+                now - timedelta(days=5),
+                tribute_end,
+                tribute_end + timedelta(days=15),
+                tribute_end,
+            ),
+            # Days left from an earlier Tribute term are Tribute's own, not carried.
+            ("tribute", now + carried, None, tribute_end, tribute_end, tribute_end),
+            # A delayed earlier period moves neither end back.
+            (
+                "tribute",
+                tribute_end + carried,
+                tribute_end,
+                tribute_end - month,
+                tribute_end + carried,
+                tribute_end,
+            ),
+            # A Tribute payment without a term of its own (a product) keeps the
+            # remembered Tribute end, so its days also survive the next renewal.
+            (
+                "tribute",
+                tribute_end + carried,
+                tribute_end,
+                None,
+                add_months(tribute_end + carried, 1),
+                tribute_end,
+            ),
+        )
+        for current_provider, current_end, remembered, provider_end, end, anchor in cases:
+            with (
+                self.subTest(provider=current_provider, remembered=remembered, end=provider_end),
+                tempfile.TemporaryDirectory() as tmpdir,
+            ):
+                service = _make_service(_make_settings(_tariffs_config_payload(), tmpdir))
+                service._get_or_create_panel_user_link_details = AsyncMock(
+                    return_value=("panel-user", "short-uuid", "short", False)
+                )
+                _configure_persisted_panel_echo(service)
+                service._send_payment_success_email = AsyncMock()
+                current_sub = SimpleNamespace(
+                    subscription_id=10,
+                    start_date=now - month,
+                    end_date=current_end,
+                    provider=current_provider,
+                    provider_period_end_at=remembered,
+                    tariff_key="standard",
+                    topup_balance_bytes=0,
+                    extra_hwid_devices=0,
+                    premium_topup_balance_bytes=0,
+                    premium_topup_used_bytes=0,
+                    premium_used_bytes=0,
+                    premium_period_start_at=None,
+                    regular_bonus_bytes=0,
+                    regular_unlimited_override=False,
+                )
+                db_user = SimpleNamespace(
+                    user_id=42,
+                    panel_user_uuid="panel-user",
+                    telegram_id=42,
+                    username="alice",
+                    email=None,
+                    language_code="en",
+                )
+                with (
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.user_dal.get_user_by_id",
+                        AsyncMock(return_value=db_user),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.payment_dal.get_payment_by_db_id",
+                        AsyncMock(return_value=SimpleNamespace()),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.subscription_dal.get_active_subscription_by_user_id",
+                        AsyncMock(return_value=current_sub),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.subscription_dal.deactivate_other_active_subscriptions",
+                        AsyncMock(),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.subscription_dal.upsert_subscription",
+                        AsyncMock(return_value=SimpleNamespace(subscription_id=10)),
+                    ) as upsert_subscription,
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.tariff_dal.get_hwid_device_entitlement_summary",
+                        AsyncMock(return_value={"active_devices": 0, "active_until": None}),
+                    ),
+                ):
+                    await service.activate_subscription(
+                        session=AsyncMock(),
+                        user_id=42,
+                        months=1,
+                        payment_amount=150,
+                        payment_db_id=99,
+                        provider="tribute",
+                        sale_mode="subscription@standard",
+                        authoritative_end_at=provider_end,
+                    )
+
+                sub_payload = upsert_subscription.await_args.args[1]
+                # Carried days count from the activation moment, a few ms after `now`.
+                self.assertAlmostEqual(sub_payload["end_date"], end, delta=timedelta(seconds=30))
+                self.assertLessEqual(sub_payload["end_date"], end)
+                self.assertEqual(sub_payload["provider_period_end_at"], anchor)
+
     async def test_fixed_day_order_ignores_callback_months_and_current_catalog_periods(self):
         for days, is_gift in ((7, False), (365, False), (7, True), (365, True)):
             with tempfile.TemporaryDirectory() as tmpdir:

@@ -34,6 +34,7 @@ _SUBSCRIPTION_SNAPSHOT_FIELDS = (
     "duration_months",
     "is_active",
     "provider",
+    "provider_period_end_at",
     "auto_renew_enabled",
     "auto_renew_consent_version",
     "tariff_key",
@@ -62,6 +63,7 @@ _DATETIME_FIELDS = frozenset(
     {
         "start_date",
         "end_date",
+        "provider_period_end_at",
         "tariff_bound_at",
         "premium_period_start_at",
         "period_start_at",
