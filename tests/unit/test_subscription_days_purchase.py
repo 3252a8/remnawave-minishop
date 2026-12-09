@@ -4,6 +4,7 @@ import json
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
@@ -22,6 +23,7 @@ from bot.services.subscription_days_quotes import (
     sign_quote,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.trial_days import TRIAL_DAYS_ADD_REMAINING, paid_subscription_period_start
 from config.settings import Settings
 from db.base import Base
 from db.gift_models import SubscriptionGift
@@ -324,6 +326,35 @@ class SubscriptionDaysPurchaseTests(IsolatedAsyncioTestCase):
                     subscription_service=self.service,
                 )
         self.service._send_payment_success_email.assert_not_awaited()
+
+    async def test_spent_days_do_not_return_through_an_accrual_reservation(self):
+        # An applied accrual leaves its target at the current end; a pending one
+        # reserved days beyond it that must stay ahead of the shortened end.
+        for reserved, expected in (
+            (self.end, None),
+            (self.end + timedelta(days=7), self.end + timedelta(days=3)),
+        ):
+            with self.subTest(reserved=reserved):
+                await self.change_sub(end_date=self.end)
+                async with self.sessions() as session:
+                    user = await session.get(User, 42)
+                    user.period_accrual_reserved_until = reserved
+                    await session.commit()
+                await self.buy(await self.quote())
+                async with self.sessions() as session:
+                    user = await session.get(User, 42)
+                    sub = await session.get(Subscription, 11)
+                    kept = user.period_accrual_reserved_until
+                    self.assertEqual(aware(kept) if kept else None, expected)
+                    next_start = paid_subscription_period_start(
+                        datetime.now(UTC),
+                        SimpleNamespace(end_date=aware(sub.end_date)),
+                        "period",
+                        False,
+                        TRIAL_DAYS_ADD_REMAINING,
+                        kept,
+                    )
+                    self.assertEqual(aware(next_start), expected or aware(sub.end_date))
 
     async def test_devices_expire_at_shortened_subscription_end(self):
         quote = await self.quote("hwid_devices")

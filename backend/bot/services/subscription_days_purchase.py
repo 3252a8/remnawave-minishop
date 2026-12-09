@@ -14,6 +14,7 @@ from bot.services.payment_fulfillment import (
     capture_payment_entitlement_snapshot,
     persist_payment_fulfillment,
 )
+from bot.services.referral_accruals import moved_period_reservation
 from bot.services.subscription_days_quotes import (
     METHOD,
     AddonSelection,
@@ -124,6 +125,9 @@ async def purchase_with_days(
     session.add(payment)
     await session.flush()
     before = await capture_payment_entitlement_snapshot(session, payment, include_referrer=False)
+    user.period_accrual_reserved_until = moved_period_reservation(
+        user.period_accrual_reserved_until, sub.end_date, new_end
+    )
     sub.end_date = new_end
     await session.flush()
     if selection.mode == "hwid_devices":
