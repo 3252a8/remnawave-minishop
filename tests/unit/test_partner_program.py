@@ -1267,3 +1267,80 @@ def test_execute_all_referrals_import_counts_concurrent_bulk_conflicts(
         "existing": 0,
         "imported": 1,
     }
+
+
+def test_subscription_spend_uses_transferred_funds_first_and_release_mirrors_it() -> None:
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from db.models import User
+    from db.partner_models import PartnerLedgerEntry
+
+    async def post(session: AsyncSession, key: str, amount: int, **values: object) -> None:
+        await partner_dal_module.create_ledger_entry(
+            session,
+            partner_id=7,
+            currency="RUB",
+            currency_scale=2,
+            amount_minor=amount,
+            state="posted",
+            reference_type="test",
+            reference_id=key,
+            idempotency_key=key,
+            **values,
+        )
+
+    async def balances(session: AsyncSession) -> tuple[int, int]:
+        return (
+            await partner_dal_module.balance_minor(session, 7, "RUB"),
+            await partner_dal_module.withdrawable_balance_minor(session, 7, "RUB"),
+        )
+
+    async def scenario() -> list[tuple[int, int]]:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(
+                    lambda c: User.metadata.create_all(
+                        c,
+                        tables=[
+                            User.__table__,
+                            PartnerProfile.__table__,
+                            PartnerLedgerEntry.__table__,
+                        ],
+                    )
+                )
+            async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+                session.add(User(user_id=42))
+                profile = PartnerProfile(
+                    partner_id=7,
+                    user_id=42,
+                    status="active",
+                    partner_code="p7",
+                    display_label_snapshot="Partner",
+                )
+                session.add(profile)
+                await session.flush()
+                await post(session, "commission", 100_000, kind="commission_credit")
+                await post(
+                    session,
+                    "transfer",
+                    50_000,
+                    kind="balance_conversion_in",
+                    withdrawable_amount_minor=0,
+                )
+                service = _commission_service()
+                await service.reserve_subscription_spend(
+                    session,
+                    profile=profile,
+                    payment_id=17,
+                    currency="RUB",
+                    scale=2,
+                    amount_minor=80_000,
+                )
+                spent = await balances(session)
+                await service.release_subscription_spend(session, payment_id=17)
+                return [spent, await balances(session)]
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(scenario()) == [(70_000, 70_000), (150_000, 100_000)]

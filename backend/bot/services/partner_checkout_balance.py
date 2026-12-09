@@ -172,6 +172,12 @@ class PartnerCheckoutBalanceService:
         )
         if available_minor < allocation.applied_minor:
             raise PartnerError("insufficient_partner_balance", 409)
+        withdrawable_minor = await partner_dal.withdrawable_debit_minor(
+            session,
+            allocation.partner_id,
+            allocation.currency,
+            allocation.applied_minor,
+        )
 
         entry = await partner_dal.create_ledger_entry(
             session,
@@ -179,6 +185,7 @@ class PartnerCheckoutBalanceService:
             currency=allocation.currency,
             currency_scale=allocation.currency_scale,
             amount_minor=-allocation.applied_minor,
+            withdrawable_amount_minor=-withdrawable_minor,
             kind="checkout_spend",
             state="posted",
             reference_type="payment",
@@ -228,6 +235,7 @@ class PartnerCheckoutBalanceService:
             currency=str(spend.currency),
             currency_scale=int(spend.currency_scale),
             amount_minor=-int(spend.amount_minor),
+            withdrawable_amount_minor=-int(spend.withdrawable_amount_minor),
             kind="checkout_spend_release",
             state="posted",
             reference_type="payment",
