@@ -10,7 +10,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from aiohttp import web
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, sessionmaker
 
@@ -727,18 +727,21 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         session: AsyncSession,
         user_payload: dict,
     ) -> User | None:
+        # The panel user reference is the identity; a Telegram ID on a panel
+        # user may be shared by several shops or set on the wrong account.
+        panel_uuid = self._payload_panel_uuid(user_payload)
+        if panel_uuid:
+            user = await user_dal.get_user_by_panel_uuid(session, panel_uuid, with_suspension=True)
+            if user:
+                return user
+
         telegram_id = self._payload_telegram_id(user_payload)
         if telegram_id:
             user = await user_dal.get_user_by_telegram_id(
                 session, telegram_id, with_suspension=True
             )
-            if user:
-                return user
-
-        panel_uuid = self._payload_panel_uuid(user_payload)
-        if panel_uuid:
-            user = await user_dal.get_user_by_panel_uuid(session, panel_uuid, with_suspension=True)
-            if user:
+            linked_panel_uuid = str(getattr(user, "panel_user_uuid", None) or "")
+            if user and not (panel_uuid and linked_panel_uuid and linked_panel_uuid != panel_uuid):
                 return user
 
         return None
@@ -773,19 +776,20 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         user_payload: dict,
         db_user: User | None,
     ) -> Subscription | None:
+        # Never take another panel user's subscription, even of the same person.
         conditions = []
-        if db_user:
-            conditions.append(Subscription.user_id == db_user.user_id)
         panel_uuid = self._payload_panel_uuid(user_payload)
         if panel_uuid:
             conditions.append(Subscription.panel_user_uuid == panel_uuid)
+        if db_user:
+            conditions.append(Subscription.user_id == db_user.user_id)
         if not conditions:
             return None
         base_stmt = (
             select(Subscription)
             .where(
                 Subscription.skip_notifications == False,
-                or_(*conditions),
+                *conditions,
             )
             .options(selectinload(Subscription.user))
         )
