@@ -11,6 +11,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from bot.app.web.cache_headers import IMMUTABLE_PRIVATE_CACHE_CONTROL
 from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.route_contracts import BINARY_RESPONSE_SCHEMA, ok_envelope_for, register_contract
 from bot.services.account_roles import is_admin
@@ -106,8 +107,10 @@ async def theme_effect_asset_route(request: web.Request) -> web.Response:
     return web.Response(
         body=body,
         content_type=content_type,
+        # Digest-addressed: the client loads it only after /api/theme-effects grants
+        # this digest, so a cached copy is never used without a fresh permission.
         headers={
-            "Cache-Control": "private, no-store",
+            "Cache-Control": IMMUTABLE_PRIVATE_CACHE_CONTROL,
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
         },

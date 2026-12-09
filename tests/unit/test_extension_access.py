@@ -128,7 +128,8 @@ def test_customer_assets_cannot_expose_administrative_bundle(registry, tmp_path)
         request.match_info["path"] = "customer.js"
         response = asyncio.run(extension_runtime.extension_asset_route(request))
         assert response.body == data
-        assert "no-store" in response.headers["Cache-Control"]
+        assert "immutable" in response.headers["Cache-Control"]
+        assert response.headers["Cache-Control"].startswith("private")
         (release / "frontend/customer.js").write_bytes(b"tampered")
         with pytest.raises(web.HTTPServiceUnavailable):
             asyncio.run(extension_runtime.extension_asset_route(request))

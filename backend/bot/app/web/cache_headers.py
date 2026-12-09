@@ -17,6 +17,10 @@ from collections.abc import Awaitable, Callable
 from aiohttp import web
 
 API_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
+# Per-user files whose address carries the digest of their content (plugin and
+# theme effect assets): never stale, so the browser keeps them for the session
+# and later visits instead of fetching them again on every mount.
+IMMUTABLE_PRIVATE_CACHE_CONTROL = "private, max-age=31536000, immutable"
 _API_PATH_PREFIX = "/api/"
 
 

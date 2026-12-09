@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 
 from aiohttp import web
 
+from bot.app.web.cache_headers import IMMUTABLE_PRIVATE_CACHE_CONTROL
 from bot.app.web.context import get_session_factory
 from bot.app.web.route_contracts import BINARY_RESPONSE_SCHEMA, ok_envelope_for
 from bot.plugins.extensions import ExtensionError, UserContext
@@ -129,10 +130,16 @@ async def extension_asset_route(request: web.Request) -> web.Response:
         if hashlib.sha256(data).hexdigest() != manifest["files"][f"frontend/{relative}"]:
             raise web.HTTPServiceUnavailable()
         content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
+        # The address carries the release digest and the body was just checked
+        # against it, so a cached copy can never be stale. The client asks for an
+        # address only after /api/extensions/runtime lists that release.
         return web.Response(
             body=data,
             content_type=content_type,
-            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+            headers={
+                "Cache-Control": IMMUTABLE_PRIVATE_CACHE_CONTROL,
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
 
