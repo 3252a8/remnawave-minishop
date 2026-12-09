@@ -14,8 +14,8 @@ from bot.services.subscription_service_impl.tariff_change_quote import (
 from config.settings import Settings
 
 
-def _settings(tmpdir: str) -> Settings:
-    payload = {
+def _tariffs_payload() -> dict:
+    return {
         "default_tariff": "basic",
         "tariffs": [
             {
@@ -44,7 +44,10 @@ def _settings(tmpdir: str) -> Settings:
             },
         ],
     }
-    return _settings_from_payload(payload, tmpdir)
+
+
+def _settings(tmpdir: str) -> Settings:
+    return _settings_from_payload(_tariffs_payload(), tmpdir)
 
 
 def _settings_from_payload(payload: dict, tmpdir: str) -> Settings:
@@ -307,6 +310,98 @@ class HwidTariffSwitchConversionTests(unittest.IsolatedAsyncioTestCase):
                     user.period_accrual_reserved_until,
                     new_end + timedelta(days=pending_days) if pending_days else None,
                 )
+
+    async def test_switch_counts_granted_premium_bonus_in_the_premium_limit(self):
+        gib = 1024**3
+        with tempfile.TemporaryDirectory() as tmpdir:
+            payload = _tariffs_payload()
+            payload["tariffs"][1].update(
+                {"premium_squad_uuids": ["premium"], "premium_monthly_gb": 10}
+            )
+            service = _service(_settings_from_payload(payload, tmpdir))
+            user = SimpleNamespace(
+                user_id=42,
+                telegram_id=42,
+                panel_user_uuid="panel-user",
+                email=None,
+                username="u",
+                first_name="U",
+                last_name="L",
+                period_accrual_reserved_until=None,
+            )
+            # 12 GiB used: above the 10 GiB tariff baseline, below it plus the 5 GiB bonus.
+            sub = SimpleNamespace(
+                subscription_id=11,
+                user_id=42,
+                panel_user_uuid="panel-user",
+                panel_subscription_uuid="panel-sub",
+                tariff_key="basic",
+                start_date=datetime(2099, 1, 1, tzinfo=UTC),
+                end_date=datetime(2099, 2, 1, tzinfo=UTC),
+                effective_monthly_price_rub=100,
+                premium_topup_balance_bytes=0,
+                premium_topup_used_bytes=0,
+                premium_used_bytes=12 * gib,
+                premium_bonus_bytes=5 * gib,
+                topup_balance_bytes=0,
+                regular_bonus_bytes=0,
+                regular_unlimited_override=False,
+                traffic_used_bytes=0,
+                extra_hwid_devices=0,
+                hwid_device_limit=3,
+            )
+
+            async def update_subscription(_session, _subscription_id, data):
+                return SimpleNamespace(**{**sub.__dict__, **data})
+
+            with (
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle.user_dal.get_user_by_id",
+                    AsyncMock(return_value=user),
+                ),
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle.subscription_dal.get_active_subscription_by_user_id",
+                    AsyncMock(return_value=sub),
+                ),
+                patch.object(
+                    service,
+                    "calculate_tariff_switch_options_with_hwid",
+                    AsyncMock(
+                        return_value={
+                            "mode": "period_to_period",
+                            "remaining_days": 20,
+                            "recalc_days": 10,
+                            "paid_diff_rub": 0,
+                            "convertible_hwid_purchase_ids": [],
+                        }
+                    ),
+                ),
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle.tariff_dal.sum_active_hwid_devices",
+                    AsyncMock(return_value=0),
+                ),
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle.subscription_dal.update_subscription",
+                    AsyncMock(side_effect=update_subscription),
+                ) as update_sub,
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle.subscription_dal.deactivate_other_active_subscriptions",
+                    AsyncMock(),
+                ),
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle.tariff_dal.create_tariff_change",
+                    AsyncMock(),
+                ),
+            ):
+                result = await service.switch_tariff_without_payment(
+                    AsyncMock(),
+                    user_id=42,
+                    target_tariff_key="pro",
+                    mode="recalc_days",
+                )
+
+            self.assertEqual(result["tariff_key"], "pro")
+            self.assertFalse(update_sub.await_args.args[2]["premium_is_limited"])
 
     async def test_active_tribute_recurrence_blocks_customer_tariff_switch_modes(self):
         with tempfile.TemporaryDirectory() as tmpdir:

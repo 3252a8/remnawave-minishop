@@ -428,6 +428,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             premium_baseline,
             premium_topup_balance,
             premium_topup_used,
+            int(getattr(sub, "premium_bonus_bytes", 0) or 0),
         )
         premium_used = int(sub.premium_used_bytes or 0)
         premium_is_limited = self._premium_access_should_be_limited(
