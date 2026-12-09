@@ -44,7 +44,10 @@ from bot.services.user_notification_policy import (
     user_notification_delivery_plan,
 )
 from config.settings import Settings
-from db.advisory_locks import acquire_subscription_background_sync_lock
+from db.advisory_locks import (
+    acquire_subscription_background_sync_lock,
+    commit_subscription_background_sync_batch,
+)
 from db.dal import subscription_dal
 from db.models import Subscription
 
@@ -169,17 +172,23 @@ class SubscriptionNotificationWorker:
                     getattr(sub, "user_id", None),
                 )
                 continue
+            sent = False
             if event_stage is not None:
-                await self._emit_expiry_event_once(session, sub, event_stage, now)
+                sent = await self._emit_expiry_event_once(session, sub, event_stage, now)
             if delivery_enabled and delivery_stage is not None:
                 delivery_stage, markup = self._delivery_for(sub, delivery_stage)
-                await self.lifecycle_notifications.send_stage(
+                delivery = await self.lifecycle_notifications.send_stage(
                     session,
                     sub,
                     delivery_stage,
                     telegram_markup=markup,
                     sent_at=now,
                 )
+                sent = sent or delivery.any_sent
+            if sent:
+                # Keep the marks of what already went out: a later failure or a
+                # restart in this pass must not roll them back and resend it.
+                await commit_subscription_background_sync_batch(session)
 
     def _delivery_for(
         self,
@@ -333,19 +342,19 @@ class SubscriptionNotificationWorker:
         sub: Subscription,
         stage: SubscriptionNotificationStage,
         sent_at: datetime,
-    ) -> None:
+    ) -> bool:
         if stage.key not in {"expired", "expired_24h_after"}:
-            return
+            return False
         subscription_id = getattr(sub, "subscription_id", None)
         if subscription_id is None:
-            return
+            return False
         notification_key = f"{stage.key}:event"
         if await subscription_dal.has_subscription_notification(
             session,
             int(subscription_id),
             notification_key,
         ):
-            return
+            return False
         await subscription_dal.record_subscription_notification(
             session,
             int(subscription_id),
@@ -363,6 +372,7 @@ class SubscriptionNotificationWorker:
                 end_date=self._as_utc(getattr(sub, "end_date", None)),
             )
         )
+        return True
 
     async def trial_traffic_tick(self, session: AsyncSession) -> None:
         if not (
@@ -464,6 +474,7 @@ class SubscriptionNotificationWorker:
                     "trial_traffic_depleted:email",
                     sent_at=now,
                 )
+            await commit_subscription_background_sync_batch(session)
 
     async def _send_trial_traffic_depleted(
         self,

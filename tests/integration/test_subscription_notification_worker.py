@@ -2,7 +2,11 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
+
 from bot.infra import events
+from bot.services import subscription_notification_worker as worker_module
+from bot.services.subscription_lifecycle_notifications import SubscriptionNotificationDelivery
 from bot.services.subscription_notification_worker import SubscriptionNotificationWorker
 from db.dal import subscription_dal
 
@@ -279,3 +283,93 @@ def test_48h_notice_stays_plain_without_a_working_auto_renew():
     )
     assert one_day is not None and one_day.key == "before_1d"
     assert _renewing_worker()._delivery_for(sub, one_day) == (one_day, None)
+
+
+class _PassSession:
+    """A worker session that logs commits and returns ``rows`` for the pass query."""
+
+    def __init__(self, rows, log):
+        self.rows = rows
+        self.log = log
+        self.statements = []
+
+    async def execute(self, statement, params=None):
+        if params is not None:
+            self.log.append("lock")
+            return None
+        self.statements.append(statement)
+        rows = list(self.rows)
+        return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
+
+    async def commit(self):
+        self.log.append("commit")
+
+
+def test_expiry_tick_commits_each_sent_stage_before_the_next(monkeypatch):
+    now = datetime.now(UTC)
+    worker = _worker()
+    subs = [
+        _sub(now + timedelta(hours=2), subscription_id=1),
+        _sub(now + timedelta(hours=2), subscription_id=2),
+        _sub(now + timedelta(hours=2), subscription_id=3),
+    ]
+    log = []
+
+    async def no_newer_coverage(session, user_ids, *, now):
+        return {}
+
+    async def send_stage(session, sub, stage, **kwargs):
+        log.append(("send", sub.subscription_id))
+        if sub.subscription_id == 3:
+            raise RuntimeError("worker stopped mid-pass")
+        return SubscriptionNotificationDelivery(telegram_sent=sub.subscription_id == 1)
+
+    monkeypatch.setattr(subscription_dal, "get_latest_active_end_dates", no_newer_coverage)
+    worker.lifecycle_notifications.send_stage = send_stage
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(worker.expiry_tick(_PassSession(subs, log)))
+
+    # The first message's mark is already committed when the pass dies on the third one.
+    assert log == [("send", 1), "commit", "lock", ("send", 2), ("send", 3)]
+
+
+def test_trial_traffic_tick_commits_each_depleted_notice(monkeypatch):
+    worker = _worker()
+    now = datetime.now(UTC)
+    subs = [
+        SimpleNamespace(
+            subscription_id=subscription_id,
+            user_id=subscription_id,
+            panel_user_uuid="",
+            traffic_used_bytes=100,
+            traffic_limit_bytes=100,
+            end_date=now + timedelta(days=1),
+        )
+        for subscription_id in (1, 2)
+    ]
+    log = []
+
+    async def no_panel_users(*args, **kwargs):
+        return SimpleNamespace(users_by_reference={})
+
+    async def not_sent(session, subscription_id, notification_key):
+        return False
+
+    async def record(session, subscription_id, notification_key, *, sent_at):
+        log.append(("mark", subscription_id, notification_key))
+
+    async def send_depleted(session, sub, **kwargs):
+        if sub.subscription_id == 2:
+            raise RuntimeError("worker stopped mid-pass")
+        return {"telegram": True, "email": False}
+
+    monkeypatch.setattr(worker_module, "load_panel_users_by_reference", no_panel_users)
+    monkeypatch.setattr(subscription_dal, "has_subscription_notification", not_sent)
+    monkeypatch.setattr(subscription_dal, "record_subscription_notification", record)
+    worker._send_trial_traffic_depleted = send_depleted
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(worker.trial_traffic_tick(_PassSession(subs, log)))
+
+    assert log == [("mark", 1, "trial_traffic_depleted:telegram"), "commit", "lock"]
