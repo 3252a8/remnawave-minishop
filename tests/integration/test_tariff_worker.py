@@ -3774,3 +3774,78 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
         # A retry would send the same email again.
         worker._send_traffic_warning_email.assert_awaited_once()
         self.assertEqual(_created_levels(created), [85])
+
+    async def test_thresholds_crossed_in_one_pass_send_one_warning(self):
+        bot = AsyncMock()
+        worker = _warning_worker(bot, levels=[85, 90, 95])
+        sub = _warning_subscription()
+
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=96,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+        bot.send_message.assert_awaited_once()
+        self.assertIn("regular almost 5 ", bot.send_message.await_args.args[1])
+        self.assertEqual(_created_levels(created), [85, 90, 95])
+
+        bot.send_message.reset_mock()
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=100,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+        bot.send_message.assert_awaited_once()
+        self.assertIn("regular depleted", bot.send_message.await_args.args[1])
+        self.assertEqual(_created_levels(created), [85, 90, 95, 100])
+
+        bot.send_message.reset_mock()
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_premium_squad_limit(
+                AsyncMock(),
+                sub,
+                _PremiumTariff(),
+                used=96,
+                limit=100,
+                period_start_at=WARNING_PERIOD_START,
+                traffic_strategy="MONTH",
+            )
+        bot.send_message.assert_awaited_once()
+        self.assertIn("premium almost 5 ", bot.send_message.await_args.args[1])
+        self.assertEqual(_created_levels(created), [1085, 1090, 1095])
+
+    async def test_lower_thresholds_are_recorded_silently_after_a_higher_warning(self):
+        bot = AsyncMock()
+        worker = _warning_worker(bot, levels=[85, 90, 95])
+        sub = _warning_subscription()
+
+        with _traffic_warning_store(recorded_levels={95, 1095}) as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=96,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+            await worker._maybe_warn_premium_squad_limit(
+                AsyncMock(),
+                sub,
+                _PremiumTariff(),
+                used=96,
+                limit=100,
+                period_start_at=WARNING_PERIOD_START,
+                traffic_strategy="MONTH",
+            )
+
+        # The user already has the 95% warning: a 90% one would be stale.
+        bot.send_message.assert_not_awaited()
+        self.assertEqual(_created_levels(created), [85, 90, 1085, 1090])
