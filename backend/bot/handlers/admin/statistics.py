@@ -237,7 +237,7 @@ async def show_statistics_handler(
             if payment.user and payment.user.username:
                 user_info += f" (@{payment.user.username})"
             elif payment.user and payment.user.first_name:
-                user_info += f" ({payment.user.first_name})"
+                user_info += f" ({html.escape(payment.user.first_name)})"
 
             payment_date_str = (
                 payment.created_at.strftime("%Y-%m-%d") if payment.created_at else "N/A"

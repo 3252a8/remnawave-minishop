@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.panel_activity import panel_status_means_active
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_order_terms import gift_tariff
 from bot.services.subscription_service_impl.squad_overrides import (
@@ -217,8 +218,11 @@ async def _absorb_duplicate_panel_identity(
     now = datetime.now(UTC)
     duplicate_expire_at = _panel_expire_at(duplicate_panel_user)
     duplicate_status = str(duplicate_panel_user.get("status") or "").upper()
+    # LIMITED is a paid entitlement whose traffic ran out: its remaining time must move too.
     duplicate_is_active = bool(
-        duplicate_expire_at and duplicate_status == "ACTIVE" and duplicate_expire_at > now
+        duplicate_expire_at
+        and panel_status_means_active(duplicate_status)
+        and duplicate_expire_at > now
     )
 
     target_sub = await subscription_dal.get_subscription_by_panel_subscription_uuid(
@@ -264,7 +268,7 @@ async def _absorb_duplicate_panel_identity(
                 "panel_user_uuid": keep_panel_uuid,
                 "panel_subscription_uuid": keep_subscription_uuid,
                 "end_date": old_expiry,
-                "is_active": old_status == "ACTIVE" and old_expiry > now,
+                "is_active": panel_status_means_active(old_status) and old_expiry > now,
                 "status_from_panel": old_status,
                 "traffic_limit_bytes": old_panel.get(
                     "trafficLimitBytes", settings.user_traffic_limit_bytes

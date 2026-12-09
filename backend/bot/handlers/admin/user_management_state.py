@@ -47,6 +47,7 @@ from .user_management_cards import (
     get_user_card_keyboard,
 )
 from .user_management_common import (
+    _admin_user_name,
     _find_user_by_admin_input,
     _resolve_admin_period_tariff_key,
     _resolve_bot_username,
@@ -877,6 +878,7 @@ async def process_traffic_grant_gb_handler(
             _(
                 success_key,
                 gb=gb_text,
+                user=escape(_admin_user_name(target_user) or "—"),
                 user_id=getattr(target_user, "minishop_id", None) or "—",
             )
         )

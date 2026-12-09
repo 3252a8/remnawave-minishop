@@ -451,7 +451,10 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         *,
         meta: dict[str, Any] | None = None,
     ) -> None:
-        first_name = getattr(db_user, "first_name", None) or f"User {user_id}"
+        # Messages are HTML: the name is the user's own text and must be quoted.
+        first_name = SubscriptionLifecycleNotificationService._user_display_name(
+            db_user, fallback=f"User {user_id}"
+        )
         markup = get_subscribe_only_markup(lang, self.i18n, self.settings)
         stage = self._stage_for_event(event_name, user_payload, meta)
         if stage is None:

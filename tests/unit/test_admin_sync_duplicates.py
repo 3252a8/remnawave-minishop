@@ -215,6 +215,13 @@ def test_disabled_duplicate_does_not_add_days_on_retry(duplicate_case):
     case.panel.update_user_details_on_panel.assert_not_awaited()
 
 
+def test_limited_duplicate_moves_its_paid_period_to_the_kept_subscription(duplicate_case):
+    case = duplicate_case
+    case.kwargs["duplicate_panel_user"]["status"] = "LIMITED"
+    assert case.absorb()["resolved"]
+    assert case.target.end_date > case.now + timedelta(days=39)
+
+
 def test_duplicate_subscription_owned_by_another_local_account_is_preserved(duplicate_case):
     case = duplicate_case
     case.source.user_id = 77

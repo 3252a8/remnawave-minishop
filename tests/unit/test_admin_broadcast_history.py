@@ -5,7 +5,7 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import SendMessage
 from aiogram.types import BufferedInputFile
 from sqlalchemy.orm import sessionmaker
@@ -407,6 +407,36 @@ class MessageQueueDeliveryCallbackTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(failures, ["offline"])
         self.assertEqual(queue.total_failed, 1)
+
+    async def test_flood_control_waits_and_delivers_the_same_message(self) -> None:
+        flood = TelegramRetryAfter(
+            method=SendMessage(chat_id=42, text="Hello"),
+            message="Too Many Requests: retry after 0",
+            retry_after=0,
+        )
+        sent = object()
+        bot = SimpleNamespace(send_message=AsyncMock(side_effect=[flood, sent]))
+        queue = TelegramMessageQueue(cast(Bot, bot), messages_per_second=1000)
+        success = AsyncMock()
+        failure = AsyncMock()
+
+        with self.assertLogs("bot.utils.message_queue", level="WARNING"):
+            await queue.add_message(
+                QueuedMessage(
+                    chat_id=42,
+                    method_name="send_message",
+                    kwargs={"text": "Hello"},
+                    callback=success,
+                    error_callback=failure,
+                )
+            )
+            if queue._processing_task is not None:
+                await queue._processing_task
+
+        self.assertEqual(bot.send_message.await_count, 2)
+        success.assert_awaited_once_with(sent)
+        failure.assert_not_awaited()
+        self.assertEqual(queue.total_failed, 0)
 
     async def test_forbidden_delivery_is_logged_without_traceback(self) -> None:
         error = TelegramForbiddenError(
