@@ -122,7 +122,7 @@
               variant="secondary"
               onclick={() => window.location.assign(surveyLink(routePrefix, item.id))}
             >
-              {t(item.progress?.length ? "wa_survey_continue" : "wa_survey_start")}
+              {item.progress?.length ? t("wa_survey_continue") : t("wa_survey_start")}
             </Button>
           </div>
         {:else if item.choice == null}

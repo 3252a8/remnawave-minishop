@@ -59,7 +59,7 @@
       let delay = 60_000;
       try {
         const result = unwrap(await request("/home/banners"));
-        if (!stopped) banners = result.banners;
+        if (!stopped) banners = Array.isArray(result.banners) ? result.banners : [];
         if (result.next_change_at)
           delay = Math.min(
             delay,
