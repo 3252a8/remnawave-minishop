@@ -34,7 +34,7 @@
     userTelegramProfileLink,
     userTelegramProfileLinkKind,
   } from "../lib/admin/users.js";
-  import { adminErrorMessage } from "../lib/admin/errors.js";
+  import { adminErrorMessage, adminLoadErrorMessage } from "../lib/admin/errors.js";
   import {
     ADMIN_UPDATER_PATH,
     adminPaymentsUserIdFromPath,
@@ -352,7 +352,17 @@
       })
       .catch((error: unknown) => {
         if (token !== sectionLoadToken) return;
-        flash(error instanceof Error ? error.message : String(error || "section_load_failed"));
+        flash(
+          adminLoadErrorMessage(
+            error,
+            at,
+            at(
+              "section_load_failed",
+              {},
+              "Could not open the section. Refresh the page and try again."
+            )
+          )
+        );
       })
       .finally(() => {
         if (token === sectionLoadToken) activeSectionLoading = false;

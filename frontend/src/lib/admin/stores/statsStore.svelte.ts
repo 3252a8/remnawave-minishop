@@ -1,4 +1,4 @@
-import { adminErrorMessage } from "../errors.js";
+import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
 import {
   unwrap,
   type ApiClient,
@@ -80,10 +80,19 @@ export function createStatsStore({
     },
   });
 
+  // The section puts this after "Failed to load statistics:", so the fallback says why.
+  function statsLoadErrorMessage(error: unknown): string {
+    return adminLoadErrorMessage(
+      error,
+      at,
+      at("error_service_unavailable", {}, "The service is unavailable. Try again later.")
+    );
+  }
+
   async function requestStats(): Promise<StatsResponse> {
     const data = await api(`${buildAdminStatsPath()}?include_panel=false`);
     if (!isOkResponse(data)) {
-      throw new AdminStatsError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminStatsError(statsLoadErrorMessage(data), data);
     }
     return data;
   }
@@ -100,11 +109,7 @@ export function createStatsStore({
       });
       stats = unwrap(data);
     } catch (e: unknown) {
-      if (e instanceof AdminStatsError) {
-        state.statsError = adminErrorMessage(e.payload, at, "load_failed");
-        return;
-      }
-      state.statsError = e instanceof Error ? e.message : String(e);
+      state.statsError = statsLoadErrorMessage(e);
     } finally {
       state.statsLoading = false;
     }

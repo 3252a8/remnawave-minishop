@@ -1,3 +1,5 @@
+import { isNetworkFailure } from "../webapp/requestErrors.js";
+
 type AdminErrorPayload = {
   code?: unknown;
   detail?: unknown;
@@ -269,18 +271,42 @@ function structuredErrorText(value: unknown): string {
   );
 }
 
-export function adminErrorMessage(result: unknown, at: AdminTranslate, fallback = ""): string {
-  if (!result) return fallback || at("error", {}, "Error");
-
+/** The reply envelope: a rejected reply itself, or the one a failed request carries. */
+function errorReply(result: unknown): AdminErrorPayload | null {
   const response = errorPayload(result);
-  const payload = errorPayload(response?.payload) || response;
+  return errorPayload(response?.payload) || response;
+}
+
+function errorCode(result: unknown, payload = errorReply(result)): string {
   const nestedError = errorPayload(payload?.error);
-  const code =
+  return (
     scalarErrorText(result) ||
     scalarErrorText(payload?.error) ||
     scalarErrorText(nestedError?.code) ||
     scalarErrorText(nestedError?.error) ||
-    scalarErrorText(payload?.code);
+    scalarErrorText(payload?.code)
+  );
+}
+
+/** A bare code such as `load_failed` or `section_component_missing:users`. */
+const BARE_ERROR_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?::\S*)?$/;
+
+/** One text for the whole admin when the server could not be reached or did not answer in time. */
+function adminNetworkErrorMessage(at: AdminTranslate): string {
+  return at(
+    "error_network",
+    {},
+    "No connection to the server. Check your connection and try again."
+  );
+}
+
+export function adminErrorMessage(result: unknown, at: AdminTranslate, fallback = ""): string {
+  if (!result) return fallback || at("error", {}, "Error");
+  if (isNetworkFailure(result)) return adminNetworkErrorMessage(at);
+
+  const payload = errorReply(result);
+  const nestedError = errorPayload(payload?.error);
+  const code = errorCode(result, payload);
   const rawMessage =
     typeof result === "string"
       ? ""
@@ -302,5 +328,19 @@ export function adminErrorMessage(result: unknown, at: AdminTranslate, fallback 
     return base;
   }
 
-  return rawMessage || code || fallback || at("error", {}, "Error");
+  const text = rawMessage || code;
+  // An unknown bare code says nothing to the reader: the caller's translated text explains it.
+  if (fallback && (!text || BARE_ERROR_CODE.test(text))) return fallback;
+  return text || at("error", {}, "Error");
+}
+
+/**
+ * Text for a failed load (a list, a card, a dashboard): the translated reason when the admin
+ * knows the code, the common text for a lost connection, otherwise the translated fallback.
+ * Server text for other codes is English, and a thrown error's own text is never for the reader.
+ */
+export function adminLoadErrorMessage(error: unknown, at: AdminTranslate, fallback = ""): string {
+  const text = fallback || at("load_failed", {}, "Failed to load data");
+  if (isNetworkFailure(error)) return adminNetworkErrorMessage(at);
+  return ADMIN_ERROR_KEYS[errorCode(error)] ? adminErrorMessage(error, at, text) : text;
 }

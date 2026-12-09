@@ -67,7 +67,7 @@ describe("dashboard statistics", () => {
     expect(store.panel).toEqual({ error: "unavailable" });
     await store.loadStats({ refresh: true });
     expect(store.stats).toEqual(local);
-    expect(store.statsError).toBe("Local query failed");
+    expect(store.statsError).toBe("error_service_unavailable");
     expect(store.panel).toEqual({ system: {} });
 
     await store.triggerSync();

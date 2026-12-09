@@ -1,5 +1,5 @@
 import { USERS_ADVANCED_FILTER_KEYS } from "$lib/admin/usersRouteFilters";
-import { adminErrorMessage } from "../errors.js";
+import { adminLoadErrorMessage } from "../errors.js";
 import { writeUsersExtensionFilters } from "../usersRouteFilters";
 import {
   buildAdminUserLogsPath,
@@ -99,7 +99,7 @@ export function createUsersStoreQueries({
     const data = (await api(buildAdminUsersPath(params))) as
       AdminUsersListResponse | AdminErrorResponse;
     if (!data?.ok) {
-      throw new AdminUsersError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminUsersError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -121,7 +121,7 @@ export function createUsersStoreQueries({
     const res = (await api(buildAdminUserPath(userId))) as
       AdminUserDetailResponse | AdminErrorResponse;
     if (!res?.ok) {
-      throw new AdminUsersError(adminErrorMessage(res, at, "load_failed"), res);
+      throw new AdminUsersError(adminLoadErrorMessage(res, at), res);
     }
     return res;
   }
@@ -163,7 +163,7 @@ export function createUsersStoreQueries({
     const data = (await api(buildAdminUserLogsPath(params))) as
       AdminLogsResponse | AdminErrorResponse;
     if (!data?.ok) {
-      throw new AdminUsersError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminUsersError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -211,7 +211,7 @@ export function createUsersStoreQueries({
     const data = (await api(buildAdminUserReferralsPath(userId, params))) as
       AdminUserReferralsResponse | AdminErrorResponse;
     if (!data?.ok) {
-      throw new AdminUsersError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminUsersError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -253,11 +253,7 @@ export function createUsersStoreQueries({
   }
 
   function loadUserErrorMessage(error: unknown): string {
-    if (error instanceof AdminUsersError) {
-      return adminErrorMessage(error.payload, at, "load_failed");
-    }
-    if (error instanceof Error) return error.message;
-    return String(error || "load_failed");
+    return adminLoadErrorMessage(error, at);
   }
 
   return {

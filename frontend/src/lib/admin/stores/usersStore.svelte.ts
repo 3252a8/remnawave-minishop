@@ -299,7 +299,7 @@ export function createUsersStore({
           _pathContext = null;
           return { ...s, ...closedUserModalState() };
         });
-        if (shouldShowError) onToast(adminErrorMessage(error.payload, at, "load_failed"));
+        if (shouldShowError) onToast(loadUserErrorMessage(error));
         if (shouldClearPath && !opts.skipPush) _pushUserPath(null);
       } else {
         onToast(loadUserErrorMessage(error));
@@ -326,7 +326,7 @@ export function createUsersStore({
       return res;
     } catch (error) {
       if (error instanceof AdminUsersError) {
-        onToast(adminErrorMessage(error.payload, at, "load_failed"));
+        onToast(loadUserErrorMessage(error));
         return error.payload;
       }
       onToast(loadUserErrorMessage(error));
@@ -376,11 +376,7 @@ export function createUsersStore({
       });
     } catch (error) {
       if (requestId !== _userLogsRequestId) return;
-      if (error instanceof AdminUsersError) {
-        onToast(adminErrorMessage(error.payload, at));
-      } else {
-        onToast(loadUserErrorMessage(error));
-      }
+      onToast(loadUserErrorMessage(error));
     } finally {
       if (requestId === _userLogsRequestId) {
         applyState((st) => ({ ...st, userLogsLoading: false }));
@@ -430,11 +426,7 @@ export function createUsersStore({
       });
     } catch (error) {
       if (requestId !== _userReferralsRequestId) return;
-      if (error instanceof AdminUsersError) {
-        onToast(adminErrorMessage(error.payload, at));
-      } else {
-        onToast(loadUserErrorMessage(error));
-      }
+      onToast(loadUserErrorMessage(error));
     } finally {
       if (requestId === _userReferralsRequestId) {
         applyState((st) => ({ ...st, userReferralsLoading: false }));
