@@ -378,6 +378,27 @@ class SubscriptionDaysPurchaseTests(IsolatedAsyncioTestCase):
             self.assertEqual(aware(sub.end_date), self.end)
             self.assertEqual(sub.extra_hwid_devices, 0)
 
+    async def test_devices_are_priced_for_the_term_they_actually_last(self):
+        # A 31 RUB device for the 30 remaining days would take 4 days at 10 RUB a
+        # day, but the devices then last 26 days. Three days pay for the 27 days
+        # they leave: 27.90 RUB, prorated from the monthly package price.
+        quote = await self.quote("hwid_devices")
+        self.assertTrue(quote["eligible"])
+        self.assertEqual(quote["days_to_charge"], 3)
+        self.assertEqual(quote["next_expires_at"], (self.end - timedelta(days=3)).isoformat())
+        self.assertEqual(quote["price_amount"], 27.9)
+        payment_id = await self.buy(quote, "hwid_devices")
+        async with self.sessions() as session:
+            sub = await session.get(Subscription, 11)
+            payment = await session.get(Payment, payment_id)
+            purchase = await session.scalar(
+                select(HwidDevicePurchase).where(HwidDevicePurchase.payment_id == payment_id)
+            )
+            self.assertEqual(payment.subscription_days_spent, 3)
+            self.assertAlmostEqual(payment.hwid_proration_ratio, 0.9, places=3)
+            self.assertEqual(aware(sub.end_date), self.end - timedelta(days=3))
+            self.assertEqual(aware(purchase.valid_until), aware(sub.end_date))
+
     async def test_premium_traffic_reversal_also_restores_days(self):
         quote = await self.quote("premium_topup")
         payment_id = await self.buy(quote, "premium_topup")
