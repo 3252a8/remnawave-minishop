@@ -4,6 +4,8 @@
   import { readBannerPreview } from "$lib/webapp/bannerPreview";
   import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
   import type { Translate } from "$lib/webapp/types";
+  import { ChevronDown, Megaphone } from "$components/ui/icons.js";
+  import { unitPluralBucket } from "$lib/webapp/plurals";
   import HomeAnnouncement from "./HomeAnnouncement.svelte";
   import HomeBannerClose from "./HomeBannerClose.svelte";
   type Props = {
@@ -15,9 +17,34 @@
   let { api, language, dismissals, t }: Props = $props();
   let banners = $state<components["schemas"]["BannerVisibleItem"][]>([]);
   const preview = readBannerPreview();
-  const visible = $derived(
-    preview ? [preview.banner, ...banners.filter((item) => item.id !== preview.banner.id)] : banners
+  // Critical notices first, then warnings; the server order holds within a tone.
+  const severity: Record<string, number> = { danger: 0, warning: 1 };
+  const ordered = $derived(
+    [...banners].sort((a, b) => (severity[a.tone] ?? 2) - (severity[b.tone] ?? 2))
   );
+  const visible = $derived(
+    preview ? [preview.banner, ...ordered.filter((item) => item.id !== preview.banner.id)] : ordered
+  );
+  const rows = $derived(
+    visible.flatMap((banner) => {
+      const shownAs = preview && banner === preview.banner ? preview.language : null;
+      const isPreview = shownAs !== null;
+      const dismissible = banner.tone !== "danger" && !isPreview;
+      const key = `announcement:${banner.id}`;
+      const content = banner.texts[shownAs ?? language] || banner.texts.en || banner.texts.ru;
+      if (!content || (dismissible && !dismissals.isVisible(key))) return [];
+      const urgent = isPreview || banner.tone === "danger" || banner.tone === "warning";
+      return [{ banner, content, dismissible, key, urgent }];
+    })
+  );
+  // Failures and warnings always stay open; of the ordinary notices only the
+  // first one shows, the rest fold into one row until the user opens them.
+  let expanded = $state(false);
+  const folded = $derived.by(() => {
+    if (expanded) return new Set<number>();
+    const ordinary = rows.filter((row) => !row.urgent).slice(1);
+    return new Set(ordinary.map((row) => row.banner.id));
+  });
   $effect(() => {
     const request = api;
     if (!request) return;
@@ -55,25 +82,77 @@
   });
 </script>
 
-{#each visible as banner (banner.id)}
-  {@const dismissible = banner.tone !== "danger" && banner !== preview?.banner}
-  {@const bannerKey = `announcement:${banner.id}`}
-  {@const content =
-    banner.texts[banner === preview?.banner ? preview.language : language] ||
-    banner.texts.en ||
-    banner.texts.ru}
-  {#if content && (!dismissible || dismissals.isVisible(bannerKey))}
+{#each rows as row (row.banner.id)}
+  {#if !folded.has(row.banner.id)}
     {#snippet dismissAction()}
-      <HomeBannerClose {dismissals} {bannerKey} {t} />
+      <HomeBannerClose {dismissals} bannerKey={row.key} {t} />
     {/snippet}
     <HomeAnnouncement
       alignWithSubscription
-      title={content.title}
-      body={content.body}
-      tone={banner.tone}
-      color={banner.color}
-      icon={banner.icon}
-      customEmojiId={banner.icon_custom_emoji_id}
-      action={dismissible ? dismissAction : undefined}
+      title={row.content.title}
+      body={row.content.body}
+      tone={row.banner.tone}
+      color={row.banner.color}
+      icon={row.banner.icon}
+      customEmojiId={row.banner.icon_custom_emoji_id}
+      action={row.dismissible ? dismissAction : undefined}
     />{/if}
 {/each}
+{#if folded.size}
+  <button
+    type="button"
+    class="announcement-more"
+    aria-expanded="false"
+    data-webapp-action="show-more-banners"
+    onclick={() => (expanded = true)}
+  >
+    <Megaphone class="announcement-more-icon" size={20} aria-hidden="true" />
+    <span
+      >{t(`wa_home_banners_more_${unitPluralBucket(folded.size, language)}`, {
+        count: folded.size,
+      })}</span
+    >
+    <ChevronDown size={18} aria-hidden="true" />
+  </button>
+{/if}
+
+<style>
+  /* One slim row in the place of the folded notices, on the same icon axis as
+     the banners and the subscription card. */
+  .announcement-more {
+    display: grid;
+    grid-template-columns: var(--home-status-icon-column, 26px) minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--home-status-gap, 12px);
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 16px 8px var(--home-status-inset, 16px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+  .announcement-more:hover {
+    border-color: color-mix(in srgb, var(--info) 30%, var(--border));
+  }
+  .announcement-more:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .announcement-more :global(.announcement-more-icon) {
+    justify-self: center;
+    color: color-mix(in srgb, var(--info) 48%, var(--text));
+  }
+  .announcement-more > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .announcement-more > :global(svg:last-child) {
+    color: var(--muted);
+  }
+</style>

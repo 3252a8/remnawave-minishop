@@ -20,7 +20,7 @@ export async function expectSubscriptionAlignment(banner: Locator) {
           Math.abs(glyph.x + glyph.width / 2 - reference.x - reference.width / 2),
           Math.abs(glyph.width - reference.width),
           Math.abs(glyph.y - text.y),
-          Math.abs(text.x - statusCopy.getBoundingClientRect().x - 8)
+          Math.abs(text.x - statusCopy.getBoundingClientRect().x)
         );
       })
     )

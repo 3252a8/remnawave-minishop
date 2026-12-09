@@ -27,8 +27,16 @@ from ..webapp.surveys import SurveyIdBody, SurveyResult, _item
 from .auth import _require_admin_user_id
 
 
+class SurveyStatusCounts(HttpResponseModel):
+    all: int
+    active: int
+    draft: int
+    closed: int
+
+
 class SurveyCatalog(HttpResponseModel):
     surveys: list[SurveyResult]
+    status_counts: SurveyStatusCounts
     balance_enabled: bool
     currency: str
     currency_scale: int
@@ -69,6 +77,12 @@ async def admin_surveys_route(request):
             if not cursor.isascii() or not cursor.isdigit() or len(cursor) > 10:
                 return _json_error(400, "invalid_cursor", "Invalid survey cursor")
             query = query.where(Survey.id < int(cursor))
+        status = request.query.get("status") or "all"
+        if status != "all":
+            selected = next((s for s in survey_dal.SURVEY_STATUSES if s == status), None)
+            if selected is None:
+                return _json_error(400, "invalid_status", "Invalid survey status")
+            query = query.where(survey_dal.status_condition(selected))
         surveys = (await session.scalars(query)).all()
         attached = await attached_surveys(session, [s.id for s in surveys])
         results = []
@@ -97,11 +111,13 @@ async def admin_surveys_route(request):
                     answers=[counts.get(i, 0) for i in range(len(survey.options))],
                 )
             )
+        status_counts = await survey_dal.status_counts(session)
     balance = get_settings(request).balance_settings
     return json_response(
         {
             "ok": True,
             "surveys": results,
+            "status_counts": status_counts,
             "balance_enabled": balance.enabled,
             "currency": balance.currency,
             "currency_scale": currency_scale(balance.currency),
@@ -189,7 +205,27 @@ register_contract(
     "admin_surveys_route",
     RouteContract(
         response_schema=ok_envelope_for(SurveyCatalog),
-        models=(SurveyCatalog, SurveyResult),
+        models=(SurveyCatalog, SurveyResult, SurveyStatusCounts),
+        query_parameters=(
+            {
+                "name": "status",
+                "in": "query",
+                "required": False,
+                "description": "Only surveys collecting answers, drafts or closed surveys.",
+                "schema": {
+                    "type": "string",
+                    "enum": ["all", "active", "draft", "closed"],
+                    "default": "all",
+                },
+            },
+            {
+                "name": "before_id",
+                "in": "query",
+                "required": False,
+                "description": "Next page: surveys with a smaller id.",
+                "schema": {"type": "string"},
+            },
+        ),
     ),
 )
 

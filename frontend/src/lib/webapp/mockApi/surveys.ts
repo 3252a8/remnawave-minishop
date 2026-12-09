@@ -171,33 +171,47 @@ export function surveyMock(rawPath: string, options: RequestInit): unknown {
   )
     return undefined;
   const list = rows();
-  if (path === "/admin/surveys" && (!options.method || options.method === "GET"))
+  if (path === "/admin/surveys" && (!options.method || options.method === "GET")) {
+    const params = new URLSearchParams(query);
+    const status = params.get("status") || "all";
+    const catalog = list
+      .map((s) => ({
+        ...s,
+        hide_answered_banner: s.hide_answered_banner ?? false,
+        audience_targets: s.audience_targets ?? null,
+        sent: s.audience_targets == null ? s.sent : null,
+        editable:
+          !s.closed &&
+          !s.attached &&
+          !s.sent &&
+          !s.enrolled &&
+          s.audience_targets == null &&
+          !s.progress.length,
+        revision: String(s.version || 1).padStart(64, "0"),
+      }))
+      .sort((a, b) => b.id - a.id);
+    const statusOf = (s: (typeof catalog)[number]) =>
+      s.closed ? "closed" : s.editable ? "draft" : "active";
+    const count = (value: string) => catalog.filter((s) => statusOf(s) === value).length;
     return {
       ok: true,
       balance_enabled: Boolean(DEV_MOCK.data.settings.user_balance_enabled),
       currency: currentDemoBalance().currency,
       currency_scale: currentDemoBalance().currency_scale,
+      status_counts: {
+        all: catalog.length,
+        active: count("active"),
+        draft: count("draft"),
+        closed: count("closed"),
+      },
       surveys: structuredClone(
-        list
-          .filter((s) => s.id < (Number(new URLSearchParams(query).get("before_id")) || Infinity))
-          .sort((a, b) => b.id - a.id)
+        catalog
+          .filter((s) => status === "all" || statusOf(s) === status)
+          .filter((s) => s.id < (Number(params.get("before_id")) || Infinity))
           .slice(0, 100)
-          .map((s) => ({
-            ...s,
-            hide_answered_banner: s.hide_answered_banner ?? false,
-            audience_targets: s.audience_targets ?? null,
-            sent: s.audience_targets == null ? s.sent : null,
-            editable:
-              !s.closed &&
-              !s.attached &&
-              !s.sent &&
-              !s.enrolled &&
-              s.audience_targets == null &&
-              !s.progress.length,
-            revision: String(s.version || 1).padStart(64, "0"),
-          }))
       ),
     };
+  }
   if (path === "/surveys") {
     const id = new URLSearchParams(query).get("id");
     const visible = list.filter((s) => available(s) && (!id || s.id === Number(id)));

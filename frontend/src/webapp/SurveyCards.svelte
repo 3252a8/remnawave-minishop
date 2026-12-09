@@ -16,6 +16,7 @@
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
+  import { unitPluralBucket } from "$lib/webapp/plurals";
   import type { Translate, VoidAction } from "$lib/webapp/types";
   let {
     api,
@@ -93,21 +94,28 @@
       />
     {/snippet}
     <HomeAnnouncement
+      alignWithSubscription
       title={item.question}
       {...item.appearance}
       action={item.appearance.tone !== "danger" ? dismissAction : undefined}
     >
-      {#if long && item.choice == null}<SurveyRewardBadge
+      {#if item.choice == null}<SurveyRewardBadge
           reward={surveyReward(item, t, language)}
+          variant="success"
         />{/if}
       {#snippet below()}
         {#if item.choice == null && long}
           <div class="long-action">
             <span
-              >{t("wa_survey_answers_count", {
-                answered: item.progress?.length ?? 0,
-                total: item.questions.length,
-              })}</span
+              >{item.progress?.length
+                ? t("wa_survey_answers_count", {
+                    answered: item.progress.length,
+                    total: item.questions.length,
+                  })
+                : t(
+                    `wa_survey_questions_total_${unitPluralBucket(item.questions.length, language)}`,
+                    { count: item.questions.length }
+                  )}</span
             >
             <Button
               type="button"
@@ -127,7 +135,6 @@
                 onclick={() => answer(item, index)}>{option}</Button
               >
             {/each}
-            <SurveyRewardBadge reward={surveyReward(item, t, language)} fullWidth />
           </div>
         {:else}
           {@const reward = completedSurveyReward(item, t, language)}

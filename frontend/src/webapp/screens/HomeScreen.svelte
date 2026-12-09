@@ -26,6 +26,7 @@
   import HomeAnnouncement from "../HomeAnnouncement.svelte";
   import { parseMaintenanceAppearance } from "$lib/webapp/bannerAppearance";
   import HomeAnnouncements from "../HomeAnnouncements.svelte";
+  import { watchOverflow } from "$lib/webapp/overflowWatch";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { AttentionDot } from "$components/ui/index.js";
   import Button from "$components/ui/button.svelte";
@@ -75,6 +76,7 @@
 
   const logoEditor = currentLogoSession();
   let logoSlot = $state<HTMLElement>();
+  let crowded = $state(false);
   const SUBSCRIPTION_EXPIRY_WARNING_MS = 72 * 60 * 60 * 1000;
   const SUBSCRIPTION_EXPIRING_SOON_MS = 24 * 60 * 60 * 1000;
   const RESET_DETAIL_TRANSITION = { duration: 220 };
@@ -481,7 +483,7 @@
 </script>
 
 {#if logoEditor}<HomeLogoEditor session={logoEditor} mark={logoSlot} {t} />{/if}
-<main class="home-layout">
+<main class="home-layout" {@attach watchOverflow((value) => (crowded = value))}>
   <div class="login-brand home-brand" style="position:relative;isolation:isolate">
     <ThemeEffectSurface name="home.header.surface" />
     <div class="home-logo-slot" bind:this={logoSlot}>
@@ -520,403 +522,415 @@
         {...style}
       />
     {/if}
-    <HomeLoginRewards
-      rewards={loginMethodRewards}
-      link={loginMethodLink}
-      {language}
-      {dismissals}
-      referral={!subscription.active && referralWelcomeRequiresTelegram
-        ? {
-            days: Number(referral.welcome_bonus_days || 0),
-            busy: linkTelegramBusy,
-            claim: linkTelegramAndClaimReferralWelcome,
-          }
-        : undefined}
-      {t}
-    />
-    {#if surveyApi}<SurveyCards
-        api={surveyApi}
-        {t}
-        {routePrefix}
-        {language}
-        {dismissals}
-        onclosed={onSurveyClosed}
-      />{/if}
-    {#if compactHomeEnabled}
-      <UserExtensionPoint target="user.home.summary">
-        <HomeCompactSummaryCard
-          {balance}
-          {subscription}
-          {trafficMode}
-          {currentTariffName}
-          {hasActiveTariffSubscription}
-          {subscriptionTermDisplayText}
-          {subscriptionEndDisplayText}
-          {subscriptionExpiryWarning}
-          {subscriptionExpired}
-          {autoRenewVisible}
-          {autoRenewEnabled}
-          {autoRenewBusy}
-          {showSubscriptionPeriod}
-          {showTariffName}
-          {showSubscriptionEnd}
-          {showChangeTariff}
-          {showHomeBalance}
-          {showRegularTraffic}
-          {showPremiumTraffic}
-          {showAutoRenew}
-          {regularTrafficTopupBarClickable}
-          {premiumTrafficTopupBarClickable}
-          {openBalanceTopup}
-          {openRegularTopupModal}
-          {openPremiumTopupModal}
-          {openTariffChangeModal}
-          {toggleAutoRenew}
-          {t}
-        />
-      </UserExtensionPoint>
-    {:else}
-      {#if showHomeBalance}
-        <UserExtensionPoint target="user.home.balance">
-          <HomeBalanceCard {balance} {openBalanceTopup} {t} />
+    {#snippet statusBlock()}
+      {#if compactHomeEnabled}
+        <UserExtensionPoint target="user.home.summary">
+          <HomeCompactSummaryCard
+            {balance}
+            {subscription}
+            {trafficMode}
+            {currentTariffName}
+            {hasActiveTariffSubscription}
+            {subscriptionTermDisplayText}
+            {subscriptionEndDisplayText}
+            {subscriptionExpiryWarning}
+            {subscriptionExpired}
+            {autoRenewVisible}
+            {autoRenewEnabled}
+            {autoRenewBusy}
+            {showSubscriptionPeriod}
+            {showTariffName}
+            {showSubscriptionEnd}
+            {showChangeTariff}
+            {showHomeBalance}
+            {showRegularTraffic}
+            {showPremiumTraffic}
+            {showAutoRenew}
+            {regularTrafficTopupBarClickable}
+            {premiumTrafficTopupBarClickable}
+            {openBalanceTopup}
+            {openRegularTopupModal}
+            {openPremiumTopupModal}
+            {openTariffChangeModal}
+            {toggleAutoRenew}
+            {t}
+          />
         </UserExtensionPoint>
+      {:else}
+        {#if showHomeBalance}
+          <UserExtensionPoint target="user.home.balance">
+            <HomeBalanceCard {balance} {openBalanceTopup} {t} />
+          </UserExtensionPoint>
+        {/if}
+
+        <!-- A trial or welcome card already explains the inactive state and carries
+             the primary action, so the inactive card would only repeat it. -->
+        {#if subscription.active || (!trialCardHasPrimary && !subscription.grace_until)}
+          <UserExtensionPoint target="user.home.subscription">
+            {#if subscription.active}
+              <Card class={statusCardClass} style="position:relative;isolation:isolate">
+                <ThemeEffectSurface name="home.card.surface" />
+                <div class="sub-status">
+                  <CheckCircle2 class="sub-status-icon" size={23} />
+                  <div class="sub-status-main">
+                    <h2>
+                      {trafficMode ? t("wa_home_access_active") : t("wa_home_subscription_active")}
+                      {#if showSubscriptionPeriod}
+                        <span class="meta-separator" aria-hidden="true"></span>
+                        {subscriptionTermDisplayText}
+                      {/if}
+                    </h2>
+                    {#if showTariffName || showSubscriptionEnd}
+                      <div
+                        class:sub-status-details-with-tariff={showTariffName && showSubscriptionEnd}
+                        class="sub-status-details"
+                      >
+                        {#if showTariffName}
+                          <p class="current-tariff-line">
+                            {t("wa_current_tariff", { tariff: currentTariffName })}
+                          </p>
+                        {/if}
+                        {#if showSubscriptionEnd}
+                          <p class="subscription-end-line">
+                            {subscriptionEndDisplayText
+                              ? t("wa_until_date", { date: subscriptionEndDisplayText })
+                              : subscription.remaining_text}
+                          </p>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                  {#if showChangeTariff}
+                    <Button
+                      data-webapp-action="open-tariff-change"
+                      class="status-tariff-action"
+                      variant="secondary"
+                      onclick={openTariffChangeModal}
+                    >
+                      <Repeat2 size={17} />
+                      {t("wa_change_tariff")}
+                    </Button>
+                  {/if}
+                </div>
+                {#if showAutoRenew}
+                  <!-- A switch row, like notification settings: one control in the
+                       card instead of a framed box with a 28px button. -->
+                  <div class="auto-renew-row">
+                    <CalendarDays class="auto-renew-icon" size={18} />
+                    <span class="auto-renew-copy">
+                      <strong>{t("wa_auto_renew_title", {}, "Auto-renewal")}</strong>
+                      <small>
+                        {autoRenewEnabled
+                          ? t(
+                              "wa_auto_renew_on_hint",
+                              {},
+                              "We renew the subscription before it ends"
+                            )
+                          : t(
+                              "wa_auto_renew_off_hint",
+                              {},
+                              "The subscription will not renew by itself"
+                            )}
+                      </small>
+                    </span>
+                    <NotificationPreferenceSwitch
+                      checked={autoRenewEnabled}
+                      disabled={autoRenewBusy ||
+                        (!autoRenewEnabled && !subscription?.auto_renew_can_enable)}
+                      ariaLabel={t("wa_auto_renew_title", {}, "Auto-renewal")}
+                      onCheckedChange={(checked) => toggleAutoRenew(checked)}
+                    />
+                  </div>
+                {/if}
+              </Card>
+            {:else}
+              <HomeAnnouncement
+                tone="danger"
+                title={t("wa_home_subscription_inactive")}
+                body={t("wa_home_subscription_inactive_hint")}
+              />
+            {/if}
+          </UserExtensionPoint>
+        {/if}
       {/if}
 
-      <!-- A trial or welcome card already explains the inactive state and carries
-           the primary action, so the inactive card would only repeat it. -->
-      {#if subscription.active || (!trialCardHasPrimary && !subscription.grace_until)}
-        <UserExtensionPoint target="user.home.subscription">
-          {#if subscription.active}
-            <Card class={statusCardClass} style="position:relative;isolation:isolate">
-              <ThemeEffectSurface name="home.card.surface" />
-              <div class="sub-status">
-                <CheckCircle2 class="sub-status-icon" size={23} />
-                <div class="sub-status-main">
-                  <h2>
-                    {trafficMode ? t("wa_home_access_active") : t("wa_home_subscription_active")}
-                    {#if showSubscriptionPeriod}
-                      <span class="meta-separator" aria-hidden="true"></span>
-                      {subscriptionTermDisplayText}
-                    {/if}
-                  </h2>
-                  {#if showTariffName || showSubscriptionEnd}
+      {#if subscription.active}
+        {#if !compactHomeEnabled}
+          <UserExtensionPoint target="user.home.traffic">
+            {#if showRegularTraffic}
+              <Card compact class={regularTrafficCardClass(subscription)}>
+                {#if regularTrafficTopupBarClickable}
+                  <button
+                    data-webapp-action="open-regular-topup"
+                    class="card-click-target"
+                    type="button"
+                    onclick={openRegularTopupModal}
+                    aria-label={t("wa_add_traffic")}
+                  ></button>
+                {/if}
+                <div
+                  class="premium-server-dropdown premium-server-dropdown-inline traffic-reset-dropdown"
+                  data-open={regularTrafficResetOpen ? "true" : undefined}
+                >
+                  <button
+                    class="traffic-summary-row premium-server-summary premium-server-trigger"
+                    type="button"
+                    aria-expanded={regularTrafficResetOpen}
+                    aria-controls={REGULAR_TRAFFIC_RESET_DETAIL_ID}
+                    onclick={() => {
+                      regularTrafficResetOpen = !regularTrafficResetOpen;
+                    }}
+                  >
+                    <span class="traffic-summary-left premium-summary-trigger">
+                      <span class="premium-summary-copy">
+                        {regularTrafficDepleted(subscription)
+                          ? t("wa_home_traffic_depleted", {}, "Traffic used up")
+                          : t("wa_home_traffic_used")}
+                        {#if trafficResetScheduled(subscription)}
+                          <span class="traffic-summary-separator" aria-hidden="true"></span>
+                          {trafficResetLabel(subscription)}
+                        {/if}
+                      </span>
+                      <CircleQuestionMark class="premium-server-help-icon" size={15} />
+                    </span>
+                    <strong class="traffic-summary-right">
+                      <span>{trafficLabel(subscription)}</span>
+                      <span class="traffic-summary-separator" aria-hidden="true"></span>
+                      <span>{trafficPercent(subscription)}%</span>
+                    </strong>
+                  </button>
+                  {#if regularTrafficResetOpen}
                     <div
-                      class:sub-status-details-with-tariff={showTariffName && showSubscriptionEnd}
-                      class="sub-status-details"
+                      id={REGULAR_TRAFFIC_RESET_DETAIL_ID}
+                      class="premium-server-list premium-server-list-dropdown traffic-reset-detail"
+                      transition:slide={RESET_DETAIL_TRANSITION}
                     >
-                      {#if showTariffName}
-                        <p class="current-tariff-line">
-                          {t("wa_current_tariff", { tariff: currentTariffName })}
-                        </p>
-                      {/if}
-                      {#if showSubscriptionEnd}
-                        <p class="subscription-end-line">
-                          {subscriptionEndDisplayText
-                            ? t("wa_until_date", { date: subscriptionEndDisplayText })
-                            : subscription.remaining_text}
-                        </p>
-                      {/if}
+                      <div class="traffic-reset-detail-inner">
+                        {#if trafficResetScheduled(subscription)}
+                          <div class="traffic-reset-date-row">
+                            <small>{t("wa_traffic_next_reset_label", {}, "Next reset")}</small>
+                            <strong>{trafficNextResetLabel(subscription)}</strong>
+                          </div>
+                        {:else}
+                          <div class="traffic-reset-date-row">
+                            <small>{t("wa_traffic_reset_policy", {}, "Traffic reset policy")}</small
+                            >
+                            <strong>{trafficResetLabel(subscription)}</strong>
+                          </div>
+                          <p class="traffic-reset-note">
+                            {t(
+                              "wa_traffic_reset_none_details",
+                              {},
+                              "Traffic does not reset automatically: available volume stays until you use it. If the tariff supports top-ups, you can add traffic with a separate package."
+                            )}
+                          </p>
+                        {/if}
+                      </div>
                     </div>
                   {/if}
                 </div>
-                {#if showChangeTariff}
-                  <Button
-                    data-webapp-action="open-tariff-change"
-                    class="status-tariff-action"
-                    variant="secondary"
-                    onclick={openTariffChangeModal}
-                  >
-                    <Repeat2 size={17} />
-                    {t("wa_change_tariff")}
-                  </Button>
-                {/if}
-              </div>
-              {#if showAutoRenew}
-                <!-- A switch row, like notification settings: one control in the
-                     card instead of a framed box with a 28px button. -->
-                <div class="auto-renew-row">
-                  <CalendarDays class="auto-renew-icon" size={18} />
-                  <span class="auto-renew-copy">
-                    <strong>{t("wa_auto_renew_title", {}, "Auto-renewal")}</strong>
-                    <small>
-                      {autoRenewEnabled
-                        ? t("wa_auto_renew_on_hint", {}, "We renew the subscription before it ends")
-                        : t(
-                            "wa_auto_renew_off_hint",
-                            {},
-                            "The subscription will not renew by itself"
-                          )}
-                    </small>
-                  </span>
-                  <NotificationPreferenceSwitch
-                    checked={autoRenewEnabled}
-                    disabled={autoRenewBusy ||
-                      (!autoRenewEnabled && !subscription?.auto_renew_can_enable)}
-                    ariaLabel={t("wa_auto_renew_title", {}, "Auto-renewal")}
-                    onCheckedChange={(checked) => toggleAutoRenew(checked)}
-                  />
-                </div>
-              {/if}
-            </Card>
-          {:else}
-            <HomeAnnouncement
-              tone="danger"
-              title={t("wa_home_subscription_inactive")}
-              body={t("wa_home_subscription_inactive_hint")}
-            />
-          {/if}
-        </UserExtensionPoint>
-      {/if}
-    {/if}
-
-    {#if subscription.active}
-      {#if !compactHomeEnabled}
-        <UserExtensionPoint target="user.home.traffic">
-          {#if showRegularTraffic}
-            <Card compact class={regularTrafficCardClass(subscription)}>
-              {#if regularTrafficTopupBarClickable}
-                <button
-                  data-webapp-action="open-regular-topup"
-                  class="card-click-target"
-                  type="button"
-                  onclick={openRegularTopupModal}
-                  aria-label={t("wa_add_traffic")}
-                ></button>
-              {/if}
-              <div
-                class="premium-server-dropdown premium-server-dropdown-inline traffic-reset-dropdown"
-                data-open={regularTrafficResetOpen ? "true" : undefined}
+                <LinearProgress
+                  value={trafficPercent(subscription)}
+                  label={t("wa_home_traffic_used")}
+                />
+              </Card>
+            {/if}
+            {#if showPremiumTraffic}
+              <Card
+                compact
+                class={`traffic-card-compact ${premiumTrafficTopupBarClickable ? "traffic-card-clickable " : ""}premium-traffic-card${subscription?.premium_is_limited ? " premium-traffic-card-limited" : ""}`}
               >
-                <button
-                  class="traffic-summary-row premium-server-summary premium-server-trigger"
-                  type="button"
-                  aria-expanded={regularTrafficResetOpen}
-                  aria-controls={REGULAR_TRAFFIC_RESET_DETAIL_ID}
-                  onclick={() => {
-                    regularTrafficResetOpen = !regularTrafficResetOpen;
-                  }}
+                {#if premiumTrafficTopupBarClickable}
+                  <button
+                    data-webapp-action="open-premium-topup"
+                    class="card-click-target"
+                    type="button"
+                    onclick={openPremiumTopupModal}
+                    aria-label={t("wa_add_traffic_premium", { target: premiumTitle(subscription) })}
+                  ></button>
+                {/if}
+                <div
+                  class="premium-server-dropdown premium-server-dropdown-inline traffic-reset-dropdown"
+                  data-open={premiumTrafficResetOpen ? "true" : undefined}
                 >
-                  <span class="traffic-summary-left premium-summary-trigger">
-                    <span class="premium-summary-copy">
-                      {regularTrafficDepleted(subscription)
-                        ? t("wa_home_traffic_depleted", {}, "Traffic used up")
-                        : t("wa_home_traffic_used")}
-                      {#if trafficResetScheduled(subscription)}
-                        <span class="traffic-summary-separator" aria-hidden="true"></span>
-                        {trafficResetLabel(subscription)}
-                      {/if}
-                    </span>
-                    <CircleQuestionMark class="premium-server-help-icon" size={15} />
-                  </span>
-                  <strong class="traffic-summary-right">
-                    <span>{trafficLabel(subscription)}</span>
-                    <span class="traffic-summary-separator" aria-hidden="true"></span>
-                    <span>{trafficPercent(subscription)}%</span>
-                  </strong>
-                </button>
-                {#if regularTrafficResetOpen}
-                  <div
-                    id={REGULAR_TRAFFIC_RESET_DETAIL_ID}
-                    class="premium-server-list premium-server-list-dropdown traffic-reset-detail"
-                    transition:slide={RESET_DETAIL_TRANSITION}
+                  <button
+                    class="traffic-summary-row premium-server-summary premium-server-trigger"
+                    type="button"
+                    aria-expanded={premiumTrafficResetOpen}
+                    aria-controls={PREMIUM_TRAFFIC_RESET_DETAIL_ID}
+                    onclick={() => {
+                      premiumTrafficResetOpen = !premiumTrafficResetOpen;
+                    }}
                   >
-                    <div class="traffic-reset-detail-inner">
-                      {#if trafficResetScheduled(subscription)}
+                    <span class="traffic-summary-left premium-summary-trigger">
+                      <span class="premium-summary-copy">
+                        {premiumTitle(subscription)}
+                        <span class="traffic-summary-separator" aria-hidden="true"></span>
+                        {premiumTrafficMetaLabel(subscription)}
+                      </span>
+                      <CircleQuestionMark class="premium-server-help-icon" size={15} />
+                    </span>
+                    <strong class="traffic-summary-right">
+                      <span>{premiumTrafficLabel(subscription)}</span>
+                      <span class="traffic-summary-separator" aria-hidden="true"></span>
+                      <span>{premiumTrafficPercent(subscription)}%</span>
+                    </strong>
+                  </button>
+                  {#if premiumTrafficResetOpen}
+                    <div
+                      id={PREMIUM_TRAFFIC_RESET_DETAIL_ID}
+                      class="premium-server-list premium-server-list-dropdown traffic-reset-detail"
+                      transition:slide={RESET_DETAIL_TRANSITION}
+                    >
+                      <div class="traffic-reset-detail-inner">
                         <div class="traffic-reset-date-row">
                           <small>{t("wa_traffic_next_reset_label", {}, "Next reset")}</small>
-                          <strong>{trafficNextResetLabel(subscription)}</strong>
+                          <strong>{premiumNextResetLabel(subscription)}</strong>
                         </div>
-                      {:else}
-                        <div class="traffic-reset-date-row">
-                          <small>{t("wa_traffic_reset_policy", {}, "Traffic reset policy")}</small>
-                          <strong>{trafficResetLabel(subscription)}</strong>
-                        </div>
-                        <p class="traffic-reset-note">
-                          {t(
-                            "wa_traffic_reset_none_details",
-                            {},
-                            "Traffic does not reset automatically: available volume stays until you use it. If the tariff supports top-ups, you can add traffic with a separate package."
-                          )}
-                        </p>
-                      {/if}
-                    </div>
-                  </div>
-                {/if}
-              </div>
-              <LinearProgress
-                value={trafficPercent(subscription)}
-                label={t("wa_home_traffic_used")}
-              />
-            </Card>
-          {/if}
-          {#if showPremiumTraffic}
-            <Card
-              compact
-              class={`traffic-card-compact ${premiumTrafficTopupBarClickable ? "traffic-card-clickable " : ""}premium-traffic-card${subscription?.premium_is_limited ? " premium-traffic-card-limited" : ""}`}
-            >
-              {#if premiumTrafficTopupBarClickable}
-                <button
-                  data-webapp-action="open-premium-topup"
-                  class="card-click-target"
-                  type="button"
-                  onclick={openPremiumTopupModal}
-                  aria-label={t("wa_add_traffic_premium", { target: premiumTitle(subscription) })}
-                ></button>
-              {/if}
-              <div
-                class="premium-server-dropdown premium-server-dropdown-inline traffic-reset-dropdown"
-                data-open={premiumTrafficResetOpen ? "true" : undefined}
-              >
-                <button
-                  class="traffic-summary-row premium-server-summary premium-server-trigger"
-                  type="button"
-                  aria-expanded={premiumTrafficResetOpen}
-                  aria-controls={PREMIUM_TRAFFIC_RESET_DETAIL_ID}
-                  onclick={() => {
-                    premiumTrafficResetOpen = !premiumTrafficResetOpen;
-                  }}
-                >
-                  <span class="traffic-summary-left premium-summary-trigger">
-                    <span class="premium-summary-copy">
-                      {premiumTitle(subscription)}
-                      <span class="traffic-summary-separator" aria-hidden="true"></span>
-                      {premiumTrafficMetaLabel(subscription)}
-                    </span>
-                    <CircleQuestionMark class="premium-server-help-icon" size={15} />
-                  </span>
-                  <strong class="traffic-summary-right">
-                    <span>{premiumTrafficLabel(subscription)}</span>
-                    <span class="traffic-summary-separator" aria-hidden="true"></span>
-                    <span>{premiumTrafficPercent(subscription)}%</span>
-                  </strong>
-                </button>
-                {#if premiumTrafficResetOpen}
-                  <div
-                    id={PREMIUM_TRAFFIC_RESET_DETAIL_ID}
-                    class="premium-server-list premium-server-list-dropdown traffic-reset-detail"
-                    transition:slide={RESET_DETAIL_TRANSITION}
-                  >
-                    <div class="traffic-reset-detail-inner">
-                      <div class="traffic-reset-date-row">
-                        <small>{t("wa_traffic_next_reset_label", {}, "Next reset")}</small>
-                        <strong>{premiumNextResetLabel(subscription)}</strong>
+                        {#if premiumServerLabels(subscription).length}
+                          <div>
+                            {#each premiumServerLabels(subscription).slice(0, 8) as label, index (index)}
+                              <span>{label}</span>
+                            {/each}
+                          </div>
+                        {/if}
                       </div>
-                      {#if premiumServerLabels(subscription).length}
-                        <div>
-                          {#each premiumServerLabels(subscription).slice(0, 8) as label, index (index)}
-                            <span>{label}</span>
-                          {/each}
-                        </div>
-                      {/if}
                     </div>
-                  </div>
-                {/if}
-              </div>
-              <LinearProgress
-                class="premium-progress"
-                value={premiumTrafficPercent(subscription)}
-                label={premiumTitle(subscription)}
-              />
-            </Card>
-          {/if}
-        </UserExtensionPoint>
-      {/if}
-    {:else}
-      {#if trialOfferAvailable}
-        <Card class="trial-card trial-offer-card">
-          <div class="trial-card-head">
-            <Gift size={22} />
-            <span>
-              <strong>{t("wa_trial_offer_title", {}, "Start with a grace period")}</strong>
-              <small>{t("wa_trial_title")}</small>
-            </span>
-          </div>
-          <p class="trial-card-description">
-            {trialPaymentEnabled
-              ? t(
-                  "wa_trial_offer_paid_description",
-                  { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
-                  "Pay once to activate {duration} of trial access with {traffic}."
-                )
-              : t(
-                  "wa_trial_offer_description",
-                  { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
-                  "Activate a trial: {duration} of access and {traffic} available to download for free."
-                )}
-          </p>
-          <div class="trial-card-facts">
-            <span>
-              <small>{t("wa_trial_duration_label", {}, "Duration")}</small>
-              <strong>{trialDurationLabel()}</strong>
-            </span>
-            <span>
-              <small>{t("wa_trial_download_traffic_label", {}, "Available to download")}</small>
-              <strong>{trialTrafficLabel()}</strong>
-            </span>
-          </div>
-          <Button class="wide trial-card-action" onclick={activateTrial} disabled={trialBusy}>
-            <Gift size={18} />
-            {trialPaymentEnabled
-              ? t("wa_trial_pay_and_activate", {}, "Pay and activate")
-              : t("wa_trial_try_free", {}, "Try for free")}
-          </Button>
-        </Card>
-      {:else if trialRequiresOauth}
-        <Card class="trial-card trial-offer-card">
-          <div class="trial-card-head">
-            <Gift size={22} />
-            <span>
-              <strong>
-                {trialRequiresTelegram
-                  ? t("wa_trial_telegram_required_title", {}, "Link Telegram to start trial")
-                  : t("wa_trial_oauth_required_title", {}, "Link an account to start trial")}
-              </strong>
-              <small>{t("wa_trial_title")}</small>
-            </span>
-          </div>
-          <p class="trial-card-description">
-            {trialRequiresTelegram
-              ? t(
-                  "wa_trial_telegram_required_description",
-                  { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
-                  "To activate a {duration} trial with {traffic}, link Telegram first."
-                )
-              : t(
-                  "wa_trial_oauth_required_description",
-                  { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
-                  "To activate a {duration} trial with {traffic}, link Telegram or another available login provider first."
-                )}
-          </p>
-          <div class="trial-card-facts">
-            <span>
-              <small>{t("wa_trial_duration_label", {}, "Duration")}</small>
-              <strong>{trialDurationLabel()}</strong>
-            </span>
-            <span>
-              <small>{t("wa_trial_download_traffic_label", {}, "Available to download")}</small>
-              <strong>{trialTrafficLabel()}</strong>
-            </span>
-          </div>
-          {#if trialRequiresTelegram}
-            <Button
-              class="wide trial-card-action settings-telegram-link-btn attention-wrap"
-              variant="telegram"
-              onclick={linkTelegramAndActivateTrial}
-              disabled={linkTelegramBusy || trialBusy}
-            >
-              <AttentionDot />
-              <Send size={18} />
-              {t("wa_trial_link_telegram_and_activate", {}, "Link and activate")}
+                  {/if}
+                </div>
+                <LinearProgress
+                  class="premium-progress"
+                  value={premiumTrafficPercent(subscription)}
+                  label={premiumTitle(subscription)}
+                />
+              </Card>
+            {/if}
+          </UserExtensionPoint>
+        {/if}
+      {:else}
+        {#if trialOfferAvailable}
+          <Card class="trial-card trial-offer-card">
+            <div class="trial-card-head">
+              <Gift size={22} />
+              <span>
+                <strong>{t("wa_trial_offer_title", {}, "Start with a grace period")}</strong>
+                <small>{t("wa_trial_title")}</small>
+              </span>
+            </div>
+            <p class="trial-card-description">
+              {trialPaymentEnabled
+                ? t(
+                    "wa_trial_offer_paid_description",
+                    { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
+                    "Pay once to activate {duration} of trial access with {traffic}."
+                  )
+                : t(
+                    "wa_trial_offer_description",
+                    { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
+                    "Activate a trial: {duration} of access and {traffic} available to download for free."
+                  )}
+            </p>
+            <div class="trial-card-facts">
+              <span>
+                <small>{t("wa_trial_duration_label", {}, "Duration")}</small>
+                <strong>{trialDurationLabel()}</strong>
+              </span>
+              <span>
+                <small>{t("wa_trial_download_traffic_label", {}, "Available to download")}</small>
+                <strong>{trialTrafficLabel()}</strong>
+              </span>
+            </div>
+            <Button class="wide trial-card-action" onclick={activateTrial} disabled={trialBusy}>
+              <Gift size={18} />
+              {trialPaymentEnabled
+                ? t("wa_trial_pay_and_activate", {}, "Pay and activate")
+                : t("wa_trial_try_free", {}, "Try for free")}
             </Button>
-          {:else}
-            <Button class="wide trial-card-action attention-wrap" onclick={goSecurity}>
-              <AttentionDot />
-              {t("wa_trial_choose_oauth_provider", {}, "Choose login provider")}
-            </Button>
-          {/if}
-        </Card>
+          </Card>
+        {:else if trialRequiresOauth}
+          <Card class="trial-card trial-offer-card">
+            <div class="trial-card-head">
+              <Gift size={22} />
+              <span>
+                <strong>
+                  {trialRequiresTelegram
+                    ? t("wa_trial_telegram_required_title", {}, "Link Telegram to start trial")
+                    : t("wa_trial_oauth_required_title", {}, "Link an account to start trial")}
+                </strong>
+                <small>{t("wa_trial_title")}</small>
+              </span>
+            </div>
+            <p class="trial-card-description">
+              {trialRequiresTelegram
+                ? t(
+                    "wa_trial_telegram_required_description",
+                    { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
+                    "To activate a {duration} trial with {traffic}, link Telegram first."
+                  )
+                : t(
+                    "wa_trial_oauth_required_description",
+                    { duration: trialDurationLabel(), traffic: trialTrafficLabel() },
+                    "To activate a {duration} trial with {traffic}, link Telegram or another available login provider first."
+                  )}
+            </p>
+            <div class="trial-card-facts">
+              <span>
+                <small>{t("wa_trial_duration_label", {}, "Duration")}</small>
+                <strong>{trialDurationLabel()}</strong>
+              </span>
+              <span>
+                <small>{t("wa_trial_download_traffic_label", {}, "Available to download")}</small>
+                <strong>{trialTrafficLabel()}</strong>
+              </span>
+            </div>
+            {#if trialRequiresTelegram}
+              <Button
+                class="wide trial-card-action settings-telegram-link-btn attention-wrap"
+                variant="telegram"
+                onclick={linkTelegramAndActivateTrial}
+                disabled={linkTelegramBusy || trialBusy}
+              >
+                <AttentionDot />
+                <Send size={18} />
+                {t("wa_trial_link_telegram_and_activate", {}, "Link and activate")}
+              </Button>
+            {:else}
+              <Button class="wide trial-card-action attention-wrap" onclick={goSecurity}>
+                <AttentionDot />
+                {t("wa_trial_choose_oauth_provider", {}, "Choose login provider")}
+              </Button>
+            {/if}
+          </Card>
+        {/if}
       {/if}
-    {/if}
+    {/snippet}
+    <!-- A scrolling home shows the subscription before offers; keyed, so nothing remounts. -->
+    {#each crowded ? ["status", "offers"] : ["offers", "status"] as block (block)}
+      {#if block === "offers"}
+        <HomeLoginRewards
+          rewards={loginMethodRewards}
+          link={loginMethodLink}
+          {language}
+          {dismissals}
+          referral={!subscription.active && referralWelcomeRequiresTelegram
+            ? {
+                days: Number(referral.welcome_bonus_days || 0),
+                busy: linkTelegramBusy,
+                claim: linkTelegramAndClaimReferralWelcome,
+              }
+            : undefined}
+          {t}
+        />
+        {#if surveyApi}<SurveyCards
+            api={surveyApi}
+            {t}
+            {routePrefix}
+            {language}
+            {dismissals}
+            onclosed={onSurveyClosed}
+          />{/if}
+      {:else}{@render statusBlock()}{/if}
+    {/each}
 
     {#if serverStatusShowOnHome}
       <UserExtensionPoint target="user.home.status">

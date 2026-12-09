@@ -17,9 +17,21 @@
 </script>
 
 <div class="admin-field-label">
+  <span>{at("survey_attachment_label")}</span>
+  <small class="admin-muted">{at("survey_attachment_hint")}</small>
   {#if choosing || value}
     <div class="survey-attachment">
-      <span>{at("survey_attach")}</span>
+      <AdminSelect
+        value={String(value ?? "")}
+        items={[
+          { value: "", label: at("survey_no_attachment") },
+          ...surveys.map((survey) => ({ value: String(survey.id), label: survey.question })),
+        ]}
+        ariaLabel={at("survey_attach")}
+        {disabled}
+        onOpen={onload}
+        onValueChange={(next) => onchange(Number(next) || null)}
+      />
       <AdminButton
         size="icon"
         variant="ghost"
@@ -31,17 +43,6 @@
         }}><Trash2 size={16} /></AdminButton
       >
     </div>
-    <AdminSelect
-      value={String(value ?? "")}
-      items={[
-        { value: "", label: at("survey_no_attachment") },
-        ...surveys.map((survey) => ({ value: String(survey.id), label: survey.question })),
-      ]}
-      ariaLabel={at("survey_attach")}
-      {disabled}
-      onOpen={onload}
-      onValueChange={(next) => onchange(Number(next) || null)}
-    />
   {:else}
     <div>
       <AdminButton
@@ -55,13 +56,21 @@
       >
     </div>
   {/if}
-  {#if choosing && error}<small role="alert">{at("survey_error")}</small>{/if}
+  {#if choosing && error}<small class="survey-attachment-error" role="alert"
+      >{at("survey_error")}</small
+    >{/if}
 </div>
 
 <style>
   .survey-attachment {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px;
+    max-width: 560px;
+    min-width: 0;
+  }
+  .survey-attachment-error {
+    color: var(--danger);
   }
 </style>

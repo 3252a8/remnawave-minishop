@@ -18785,6 +18785,9 @@
             "title": "Currency Scale",
             "type": "integer"
           },
+          "status_counts": {
+            "$ref": "#/components/schemas/SurveyStatusCounts"
+          },
           "surveys": {
             "items": {
               "$ref": "#/components/schemas/SurveyResult"
@@ -18795,6 +18798,7 @@
         },
         "required": [
           "surveys",
+          "status_counts",
           "balance_enabled",
           "currency",
           "currency_scale"
@@ -19387,6 +19391,34 @@
           "audience_targets"
         ],
         "title": "SurveyResult",
+        "type": "object"
+      },
+      "SurveyStatusCounts": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "draft": {
+            "title": "Draft",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "active",
+          "draft",
+          "closed"
+        ],
+        "title": "SurveyStatusCounts",
         "type": "object"
       },
       "SurveyVoteBody": {
@@ -33661,6 +33693,33 @@
     "/api/admin/surveys": {
       "get": {
         "operationId": "get_admin_surveys_route",
+        "parameters": [
+          {
+            "description": "Only surveys collecting answers, drafts or closed surveys.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "active",
+                "draft",
+                "closed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Next page: surveys with a smaller id.",
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

@@ -138,6 +138,7 @@
   }
   .reward-benefits :global([data-slot="badge"]) {
     justify-self: start;
+    line-height: 1.3;
   }
   h2 {
     margin: 0;

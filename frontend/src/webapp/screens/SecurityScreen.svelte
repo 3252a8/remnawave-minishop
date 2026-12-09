@@ -602,7 +602,6 @@
   }
   :global(.security-screen .security-reward-badge) {
     display: inline-flex;
-    border-radius: 1em;
     line-height: 1.3;
   }
   .security-reward-conditions {

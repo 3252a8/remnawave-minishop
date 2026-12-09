@@ -65,13 +65,13 @@
   </AdminField>
   <AdminField label={at("banner_icon")}>
     <div class="appearance-field">
-      <AdminButton variant="ghost" onclick={() => (picker = true)}>
+      <AdminButton onclick={() => (picker = true)}>
         {#if icon || customEmojiId}<EmojiGlyph
             fallback={icon || "✨"}
             url={customEmojiId ? "/api" + buildTelegramEmojiMediaPath(customEmojiId) : null}
-            size={20}
-          />{:else}<Sparkles size={18} />{/if}
-        {at("banner_choose_icon")}
+            size={18}
+          />{:else}<Sparkles size={16} />{/if}
+        {at(icon || customEmojiId ? "banner_change_icon" : "banner_choose_icon")}
       </AdminButton>
       {#if icon || customEmojiId}<AdminButton
           variant="icon"

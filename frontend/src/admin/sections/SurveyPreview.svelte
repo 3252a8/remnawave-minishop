@@ -7,16 +7,20 @@
   import HomeAnnouncement from "../../webapp/HomeAnnouncement.svelte";
   import SurveyRewardBadge from "../../webapp/SurveyRewardBadge.svelte";
   import type { BannerAppearance } from "$lib/webapp/bannerAppearance";
+  import { unitPluralBucket } from "$lib/webapp/plurals";
 
   type Props = {
     at: TranslateFn;
+    /** The cabinet translator: the card reads exactly as customers see it. */
+    t: TranslateFn;
+    language: string;
     title: string;
     questions: { question: string; options: string[] }[];
     appearance: BannerAppearance;
     reward: string;
     onclose: () => void;
   };
-  let { at, title, questions, appearance, reward, onclose }: Props = $props();
+  let { at, t, language, title, questions, appearance, reward, onclose }: Props = $props();
   let step = $state(-1);
   let content = $state<HTMLDivElement>();
   const question = $derived(questions[Math.max(0, step)]);
@@ -41,22 +45,30 @@
   <div class="survey-preview" bind:this={content}>
     <HomeAnnouncement
       {...appearance}
+      alignWithSubscription
       title={done
         ? at("survey_preview_done")
         : intro
           ? title
           : question?.question || at("survey_question")}
     >
-      {#if intro}<SurveyRewardBadge {reward} />{/if}
+      {#if !done}<SurveyRewardBadge {reward} variant="success" />{/if}
       {#snippet below()}
         {#if done}
           <AdminButton type="button" size="sm" onclick={() => goTo(-1)}
             >{at("survey_preview_restart")}</AdminButton
           >
         {:else if intro}
-          <AdminButton type="button" size="sm" onclick={() => goTo(0)}
-            >{at("survey_start_button")}</AdminButton
-          >
+          <div class="intro">
+            <span
+              >{t(`wa_survey_questions_total_${unitPluralBucket(questions.length, language)}`, {
+                count: questions.length,
+              })}</span
+            >
+            <Button type="button" variant="secondary" onclick={() => goTo(0)}
+              >{t("wa_survey_start")}</Button
+            >
+          </div>
         {:else if question}
           <div class="choices">
             {#if questions.length > 1}<small
@@ -67,7 +79,6 @@
                 >{option || at("survey_option", { n: i + 1 })}</Button
               >
             {/each}
-            <SurveyRewardBadge {reward} fullWidth />
           </div>
         {/if}
       {/snippet}
@@ -76,13 +87,30 @@
 </Dialog>
 
 <style>
+  /* The cabinet's desktop home metrics, so the preview card lines up like the real one. */
   .survey-preview {
+    --home-status-inset: 11px;
+    --home-status-icon-size: 23px;
+    --home-status-icon-column: 23px;
+    --home-status-gap: 12px;
     min-width: 0;
     padding-block: 0.4rem;
   }
   .choices {
     display: grid;
     gap: 8px;
+  }
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .intro span,
+  .choices small {
+    color: var(--muted);
+    font-size: 0.875rem;
   }
   .choices :global(button) {
     min-width: 0;

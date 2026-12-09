@@ -59,7 +59,7 @@ test("admin can manage completed banners and close an active survey", async ({ p
   await expect(preview).toBeHidden();
   const survey = page.getByRole("row", { name: /Ваш опыт использования сервиса/ });
   const response = survey.getByRole("button", { name: /^Результаты/ });
-  await expect(response).toHaveText("23/75");
+  await expect(response).toHaveText("23 из 75");
   expect(
     await survey.evaluate((row) => {
       const status = row.querySelector(".admin-badge")!.getBoundingClientRect();
@@ -92,7 +92,7 @@ test("admin can manage completed banners and close an active survey", async ({ p
   await expect(results.getByText("Телефон", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "К списку опросов" }).click();
   await expect(survey.getByText("Завершён", { exact: true })).toBeVisible();
-  await expect(response).toHaveText("23/75");
+  await expect(response).toHaveText("23 из 75");
   await page.goto("/demo/runtime/home" + query);
   await expect(page.locator('[data-survey-id="1"]')).toBeVisible();
   await expect(page.locator('[data-survey-id="2"]')).toHaveCount(0);
@@ -224,7 +224,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("heading", { name: "Спасибо за участие в опросе" })).toBeVisible();
     await page.reload();
     await expect(completion).toBeHidden();
-    await expect(page.getByText("Ваш промокод — DEMO-SURVEY-2")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Промокод" })).toHaveValue("DEMO-SURVEY-2");
     await expect(page.getByText("После активации промокода: +7 дней подписки")).toBeVisible();
     await page.getByRole("button", { name: "На главную", exact: true }).last().click();
     await expect(invitation.getByRole("status")).toContainText("Спасибо за участие");

@@ -122,6 +122,9 @@
   h3 {
     font-size: 0.9375rem;
   }
+  h3 :global([data-slot="badge"]) {
+    line-height: 1.3;
+  }
   p {
     color: var(--muted);
   }

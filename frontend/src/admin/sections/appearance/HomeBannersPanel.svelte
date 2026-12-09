@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getAdminApi } from "$lib/admin/context";
+  import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
+  import { fmtDateTime } from "$lib/admin/format.js";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
   import ContentAudienceFields from "$lib/admin/components/ContentAudienceFields.svelte";
   import { openBannerPreview } from "$lib/webapp/bannerPreview";
@@ -8,14 +10,19 @@
   import type { components } from "$lib/api/openapi.generated";
   import type { Translate } from "$lib/webapp/types";
   import {
+    AdminBadge,
     AdminButton,
+    AdminEmptyState,
     AdminField,
     AdminFormGrid,
     AdminSelect,
-    AdminEmptyState,
+    AdminTable,
+    AdminTableSkeleton,
   } from "$components/patterns/admin/index.js";
+  import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import { Card, Checkbox, DateInput, Dialog, Input, Textarea } from "$components/ui";
-  import { Megaphone, Pencil, Plus } from "$components/ui/icons.js";
+  import { Tabs } from "$components/ui/primitives.js";
+  import { Check, Eye, Pencil, Plus } from "$components/ui/icons.js";
 
   type Props = { at: Translate; currentLang: string; homeUrl: () => string };
   type Item = components["schemas"]["BannerAdminItem"];
@@ -23,12 +30,24 @@
   type Texts = Record<Language, { title: string; body: string }>;
   let { at, currentLang, homeUrl }: Props = $props();
   const api = getAdminApi();
+  const LANGUAGES = ["ru", "en"] as const;
   const toneLabels = $derived({
     info: at("banners_info"),
     warning: at("banners_warning"),
     danger: at("banners_danger"),
     success: at("banners_success"),
   });
+  const headers = $derived([
+    at("banners_col_banner"),
+    at("status"),
+    at("banners_schedule"),
+    at("content_audience_visibility"),
+    at("actions"),
+  ]);
+  const tableLayout = {
+    columnWidths: ["36%", "16%", "22%", "16%", "10%"],
+    minWidth: "0",
+  };
   let rows = $state<Item[] | null>(null),
     templates = $state<components["schemas"]["BannerAdminList"]["templates"]>({});
   let loadingError = $state(false),
@@ -53,6 +72,9 @@
     const date = new Date(iso);
     return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   }
+  function filledTexts(source: Item["texts"]) {
+    return Object.fromEntries(Object.entries(source).filter(([, copy]) => copy.title.trim()));
+  }
   function preview() {
     if (!texts.ru.title.trim() && !texts.en.title.trim()) {
       error = "banners_text_required";
@@ -66,9 +88,24 @@
         color: color || null,
         icon: icon || null,
         icon_custom_emoji_id: customEmojiId || null,
-        texts: Object.fromEntries(Object.entries(texts).filter(([, v]) => v.title.trim())),
+        texts: filledTexts(texts),
       },
       language
+    );
+  }
+  function previewRow(row: Item) {
+    const preferred = currentLang === "en" ? "en" : "ru";
+    openBannerPreview(
+      homeUrl(),
+      {
+        id: row.id,
+        tone: row.tone,
+        color: row.color,
+        icon: row.icon,
+        icon_custom_emoji_id: row.icon_custom_emoji_id,
+        texts: row.texts,
+      },
+      row.texts[preferred] ? preferred : Object.keys(row.texts)[0] || preferred
     );
   }
   const empty = (): Texts => ({ ru: { title: "", body: "" }, en: { title: "", body: "" } });
@@ -86,13 +123,52 @@
   onMount(() => {
     void load();
   });
+  // Appearance has no list of its own, so the page header creates a banner,
+  // like every other section; it waits until the list and templates loaded.
+  $effect(() => {
+    if (rows !== null)
+      return registerSectionCreate(
+        "appearance",
+        at("banners_new"),
+        () => show(null),
+        at("banners_new_short")
+      );
+  });
   function normalized(source: Item["texts"]): Texts {
     const next = empty();
-    for (const lang of ["ru", "en"] as const) {
+    for (const lang of LANGUAGES) {
       const text = source[lang];
       if (text) next[lang] = { title: text.title, body: text.body || "" };
     }
     return next;
+  }
+  function rowTitle(row: Item) {
+    return (row.texts[currentLang === "en" ? "en" : "ru"] || row.texts.en || row.texts.ru)?.title;
+  }
+  function rowLanguages(row: Item) {
+    return LANGUAGES.filter((lang) => row.texts[lang]?.title.trim())
+      .map((lang) => lang.toUpperCase())
+      .join(" · ");
+  }
+  // What the cabinet does with the banner right now: off, waiting for its start, past its end, or showing.
+  function statusBadge(row: Item): { label: string; variant: AdminBadgeVariant } {
+    const now = Date.now();
+    if (!row.enabled) return { label: at("banners_status_off"), variant: "muted" };
+    if (row.ends_at && new Date(row.ends_at).getTime() <= now)
+      return { label: at("banners_status_ended"), variant: "muted" };
+    if (row.starts_at && new Date(row.starts_at).getTime() > now)
+      return { label: at("banners_status_scheduled"), variant: "info" };
+    return { label: at("banners_status_live"), variant: "success" };
+  }
+  function schedule(row: Item) {
+    if (row.starts_at && row.ends_at)
+      return at("banners_schedule_range", {
+        start: fmtDateTime(row.starts_at),
+        end: fmtDateTime(row.ends_at),
+      });
+    if (row.starts_at) return at("banners_schedule_from", { date: fmtDateTime(row.starts_at) });
+    if (row.ends_at) return at("banners_schedule_until", { date: fmtDateTime(row.ends_at) });
+    return at("banners_schedule_open");
   }
   function show(row: Item | null) {
     editing = row;
@@ -106,7 +182,8 @@
     start = localInput(row?.starts_at);
     end = localInput(row?.ends_at);
     texts = normalized(row?.texts || {});
-    language = currentLang === "en" ? "en" : "ru";
+    const preferred = currentLang === "en" ? "en" : "ru";
+    language = row && !row.texts[preferred] && row.texts.en ? "en" : preferred;
     error = "";
     open = true;
   }
@@ -136,7 +213,7 @@
       icon_custom_emoji_id: customEmojiId || null,
       enabled,
       audience_targets: visibility === "all" ? [] : targets,
-      texts: Object.fromEntries(Object.entries(texts).filter(([, copy]) => copy.title.trim())),
+      texts: filledTexts(texts),
       starts_at: start ? new Date(start).toISOString() : null,
       ends_at: end ? new Date(end).toISOString() : null,
     };
@@ -166,39 +243,86 @@
   }
 </script>
 
-<Card.Root class="admin-card">
-  <Card.Header
-    ><div class="panel-heading"
-      ><h2><Megaphone size={18} />{at("banners_title")}</h2>
-      <AdminButton variant="primary" disabled={rows === null} onclick={() => show(null)}
-        ><Plus size={15} />{at("banners_new")}</AdminButton
-      ></div
-    ></Card.Header
-  >
-  <Card.Content>
-    {#if loadingError}<div role="alert"
-        >{at("banners_load_error")} <AdminButton onclick={load}>{at("retry")}</AdminButton></div
-      >
-    {:else if rows === null}<AdminEmptyState>{at("loading")}</AdminEmptyState>
-    {:else if !rows.length}<AdminEmptyState>{at("banners_empty")}</AdminEmptyState>
-    {:else}<ul
-        >{#each rows as row (row.id)}
-          <li
-            ><div
-              ><strong
-                >{(row.texts[currentLang === "en" ? "en" : "ru"] || row.texts.en || row.texts.ru)
-                  ?.title}</strong
-              ><small
-                >{toneLabels[row.tone]} · {at(row.enabled ? "enabled" : "disabled")} · {at(
-                  row.audience_targets.length ? "content_audience_selected" : "content_audience_all"
-                )}</small
-              ></div
-            ><AdminButton variant="ghost" onclick={() => show(row)}
-              ><Pencil size={14} />{at("banners_edit")}</AdminButton
-            ></li
+<Card.Root>
+  <Card.Header class="admin-cn-card-header--lead">
+    <Card.Title class="admin-cn-card-title--section">{at("banners_title")}</Card.Title>
+    <Card.Description>{at("banners_hint")}</Card.Description>
+    {#if rows?.length}<Card.Action><AdminBadge>{rows.length}</AdminBadge></Card.Action>{/if}
+  </Card.Header>
+  <Card.Content class="admin-cn-card-content--flush">
+    {#if loadingError}
+      <AdminEmptyState role="alert" title={at("banners_load_error")}>
+        {#snippet actions()}
+          <AdminButton size="sm" onclick={load}>{at("retry")}</AdminButton>
+        {/snippet}
+      </AdminEmptyState>
+    {:else if rows === null}
+      <AdminTableSkeleton
+        {headers}
+        rows={3}
+        rowHeight={56}
+        actionColumn
+        layout="fixed"
+        {...tableLayout}
+      />
+    {:else if !rows.length}
+      <AdminEmptyState title={at("banners_empty")} description={at("banners_empty_hint")}>
+        {#snippet actions()}
+          <AdminButton size="sm" variant="primary" onclick={() => show(null)}
+            ><Plus size={14} />{at("banners_new")}</AdminButton
           >
-        {/each}</ul
-      >{/if}
+        {/snippet}
+      </AdminEmptyState>
+    {:else}
+      <AdminTable aria-label={at("banners_title")} layout="fixed" {...tableLayout}>
+        <thead>
+          <tr>
+            {#each headers as header (header)}<th scope="col">{header}</th>{/each}
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as row (row.id)}
+            {@const badge = statusBadge(row)}
+            {@const title = rowTitle(row) || ""}
+            <tr>
+              <td class="admin-cell-primary" data-label={headers[0]}>
+                <div class="banner-identity">
+                  <strong>{title}</strong>
+                  <small>{toneLabels[row.tone]} · {rowLanguages(row)}</small>
+                </div>
+              </td>
+              <td data-label={headers[1]}>
+                <AdminBadge variant={badge.variant} wrap>{badge.label}</AdminBadge>
+              </td>
+              <td class="admin-cell-wrap banner-schedule" data-label={headers[2]}>
+                {schedule(row)}
+              </td>
+              <td class="admin-cell-wrap" data-label={headers[3]}>
+                {at(
+                  row.audience_targets.length ? "content_audience_selected" : "content_audience_all"
+                )}
+              </td>
+              <td class="admin-cell-actions" data-label={headers[4]}>
+                <div class="banner-row-actions">
+                  <AdminButton
+                    size="icon"
+                    variant="ghost"
+                    aria-label={at("banners_preview_named", { name: title })}
+                    onclick={() => previewRow(row)}><Eye size={15} /></AdminButton
+                  >
+                  <AdminButton
+                    size="icon"
+                    variant="ghost"
+                    aria-label={at("banners_edit_named", { name: title })}
+                    onclick={() => show(row)}><Pencil size={15} /></AdminButton
+                  >
+                </div>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </AdminTable>
+    {/if}
   </Card.Content>
 </Card.Root>
 <Dialog
@@ -227,6 +351,41 @@
         /></AdminField
       >
     {/if}
+    <div class="banner-texts">
+      <Tabs.Root
+        class="admin-tabs-root"
+        value={language}
+        onValueChange={(value) => (language = value === "en" ? "en" : "ru")}
+      >
+        <Tabs.List class="admin-tabs-list" aria-label={at("language")}>
+          {#each LANGUAGES as lang (lang)}
+            <Tabs.Trigger class="admin-tabs-trigger" value={lang}
+              >{at(lang === "ru" ? "banners_ru" : "banners_en")}{#if texts[lang].title.trim()}<span
+                  class="banner-lang-filled"
+                  ><Check size={13} aria-hidden="true" /><span class="sr-only"
+                    >{at("banners_language_filled")}</span
+                  ></span
+                >{/if}</Tabs.Trigger
+            >
+          {/each}
+        </Tabs.List>
+      </Tabs.Root>
+      <AdminField label={at("banners_title_field")}
+        ><Input
+          bind:value={texts[language].title}
+          maxlength={120}
+          aria-label={at("banners_title_field")}
+        /></AdminField
+      >
+      <AdminField label={at("banners_body")}
+        ><Textarea
+          bind:value={texts[language].body}
+          maxlength={1200}
+          rows={3}
+          ariaLabel={at("banners_body")}
+        /></AdminField
+      >
+    </div>
     <BannerAppearanceFields
       {at}
       {tone}
@@ -240,55 +399,29 @@
         customEmojiId = next.customEmojiId;
       }}
     />
-    <AdminFormGrid>
-      <AdminField label={at("language")}
-        ><AdminSelect
-          value={language}
-          ariaLabel={at("language")}
-          items={["ru", "en"].map((value) => ({
-            value,
-            label: value === "ru" ? at("banners_ru") : at("banners_en"),
-          }))}
-          onValueChange={(value) => (language = value === "en" ? "en" : "ru")}
-        /></AdminField
-      >
-    </AdminFormGrid>
-    <AdminField label={at("banners_title_field")}
-      ><Input
-        bind:value={texts[language].title}
-        maxlength={120}
-        aria-label={at("banners_title_field")}
-      /></AdminField
-    >
-    <AdminField label={at("banners_body")}
-      ><Textarea
-        bind:value={texts[language].body}
-        maxlength={1200}
-        rows={3}
-        ariaLabel={at("banners_body")}
-      /></AdminField
-    >
-    <AdminFormGrid>
-      <AdminField label={at("banners_start")}
-        ><DateInput
-          withTime
-          bind:value={start}
-          locale={currentLang}
-          ariaLabel={at("banners_start")}
-          clearLabel={at("clear")}
-        /></AdminField
-      >
-      <AdminField label={at("banners_end")}
-        ><DateInput
-          withTime
-          bind:value={end}
-          locale={currentLang}
-          ariaLabel={at("banners_end")}
-          clearLabel={at("clear")}
-        /></AdminField
-      >
-    </AdminFormGrid>
-    <small>{at("banner_timezone", { zone })}</small>
+    <div class="banner-schedule-fields">
+      <AdminFormGrid>
+        <AdminField label={at("banners_start")}
+          ><DateInput
+            withTime
+            bind:value={start}
+            locale={currentLang}
+            ariaLabel={at("banners_start")}
+            clearLabel={at("clear")}
+          /></AdminField
+        >
+        <AdminField label={at("banners_end")}
+          ><DateInput
+            withTime
+            bind:value={end}
+            locale={currentLang}
+            ariaLabel={at("banners_end")}
+            clearLabel={at("clear")}
+          /></AdminField
+        >
+      </AdminFormGrid>
+      <small>{at("banner_timezone", { zone })}</small>
+    </div>
     <ContentAudienceFields
       {at}
       mode={visibility}
@@ -299,59 +432,89 @@
       }}
       ontargetschange={(value) => (targets = value)}
     />
-    <label class="enabled"><Checkbox bind:checked={enabled} />{at("banners_enable")}</label>
-    {#if error}<p role="alert">{at(error)}</p>{/if}
+    <label class="banner-enabled"><Checkbox bind:checked={enabled} />{at("banners_enable")}</label>
+    {#if error}<p class="banner-error" role="alert">{at(error)}</p>{/if}
   </div>
-  {#snippet footer()}<AdminButton variant="ghost" onclick={preview}
-      >{at("banner_preview_home")}</AdminButton
-    ><AdminButton variant="ghost" disabled={busy} onclick={() => (open = false)}
-      >{at("cancel")}</AdminButton
-    ><AdminButton variant="primary" disabled={busy || !audienceValid} onclick={save}
-      >{at("save")}</AdminButton
-    >{/snippet}
+  {#snippet footer()}
+    <div class="banner-dialog-actions">
+      <AdminButton variant="ghost" class="banner-preview" onclick={preview}
+        ><Eye size={15} />{at("banner_preview_home")}</AdminButton
+      >
+      <AdminButton disabled={busy} onclick={() => (open = false)}>{at("cancel")}</AdminButton>
+      <AdminButton variant="primary" disabled={busy || !audienceValid} onclick={save}
+        >{at("save")}</AdminButton
+      >
+    </div>
+  {/snippet}
 </Dialog>
 
 <style>
-  h2,
-  .panel-heading,
-  li,
-  .enabled {
+  .banner-identity,
+  .banner-form,
+  .banner-texts,
+  .banner-schedule-fields {
+    display: grid;
+    min-width: 0;
+  }
+  .banner-identity {
+    gap: 2px;
+  }
+  .banner-identity strong {
+    overflow-wrap: anywhere;
+  }
+  .banner-identity small,
+  .banner-schedule-fields small {
+    color: var(--admin-muted);
+    font-size: 12px;
+  }
+  .banner-schedule {
+    font-variant-numeric: tabular-nums;
+  }
+  .banner-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .banner-form {
+    gap: 16px;
+  }
+  .banner-texts {
+    gap: 12px;
+  }
+  .banner-lang-filled {
+    display: inline-flex;
+    margin-inline-start: 6px;
+    vertical-align: -2px;
+    color: var(--success);
+  }
+  .banner-schedule-fields {
+    gap: 6px;
+  }
+  .banner-enabled {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  h2 {
-    font-size: 1rem;
+  .banner-error {
     margin: 0;
+    color: var(--danger);
   }
-  .panel-heading,
-  li {
-    justify-content: space-between;
+  .banner-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
     flex-wrap: wrap;
+    gap: 8px;
   }
-  .banner-form,
-  ul {
-    display: grid;
-    gap: 12px;
-    min-width: 0;
-  }
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  li > div {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  small {
-    display: block;
-    color: var(--admin-muted);
+  .banner-dialog-actions :global(.banner-preview) {
+    margin-inline-end: auto;
   }
   @media (max-width: 540px) {
-    .panel-heading {
-      align-items: stretch;
-      flex-direction: column;
+    .banner-dialog-actions :global(.admin-btn) {
+      flex: 1 1 0;
+    }
+    .banner-dialog-actions :global(.banner-preview) {
+      flex-basis: 100%;
+      margin-inline-end: 0;
     }
   }
 </style>

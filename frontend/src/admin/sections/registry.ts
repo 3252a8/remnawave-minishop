@@ -288,7 +288,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
     titleI18nKey: "section_appearance_title",
     fallbackTitle: "Appearance",
     subtitleI18nKey: "section_appearance_subtitle",
-    fallbackSubtitle: "Logo, themes, and Mini App accent colors",
+    fallbackSubtitle: "Mini App logo, themes, colors, and banners",
     icon: Paintbrush,
     loadComponent: () => import("./AppearanceSection.svelte").then((module) => module.default),
   },

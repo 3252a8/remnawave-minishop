@@ -4826,11 +4826,25 @@
 }
 
 /* Phones: header actions with an icon collapse to square icon buttons; the
-   label stays as the accessible name. */
+   label stays as the accessible name. A page with several kinds of things
+   keeps a short visible noun next to the plus instead. */
+.admin-header-action-phone-label {
+  display: none;
+}
+
 @media (max-width: 560px) {
   .admin-header-actions .admin-btn:has(.admin-header-action-label) {
     width: 36px;
     padding: 0;
+  }
+
+  .admin-header-actions .admin-btn:has(.admin-header-action-phone-label) {
+    width: auto;
+    padding: 0 12px;
+  }
+
+  .admin-header-action-phone-label {
+    display: inline;
   }
 
   .admin-header-action-label {

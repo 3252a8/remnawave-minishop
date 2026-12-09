@@ -80,7 +80,8 @@
   }
   .subscription-aligned {
     --announcement-icon-column: var(--home-status-icon-column);
-    column-gap: calc(var(--home-status-gap) + 8px);
+    /* Same icon column and gap as the subscription card: titles share one line. */
+    column-gap: var(--home-status-gap);
     padding-inline-start: var(--home-status-inset);
   }
   .subscription-aligned .copy > strong {

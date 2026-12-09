@@ -98,6 +98,11 @@
     >
       <Plus size={14} aria-hidden="true" />
       <span class="admin-header-action-label">{sectionCreate.label}</span>
+      {#if sectionCreate.phoneLabel}
+        <span class="admin-header-action-phone-label" aria-hidden="true"
+          >{sectionCreate.phoneLabel}</span
+        >
+      {/if}
     </AdminButton>
   {/if}
   {#if active === "gifts"}

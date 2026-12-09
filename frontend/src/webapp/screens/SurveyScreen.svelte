@@ -4,10 +4,13 @@
   import RadioGroupItem from "$components/ui/radio-group-item.svelte";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
-  import ScreenBackLink from "$components/patterns/webapp/ScreenBackLink.svelte";
+  import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
+  import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import SurveyCompletionDialog from "../SurveyCompletionDialog.svelte";
   import SurveyRewardBadge from "../SurveyRewardBadge.svelte";
-  import { CheckCircle2 } from "$components/ui/icons.js";
+  import { CheckCircle2, FileText } from "$components/ui/icons.js";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard";
+  import { getActionsStore } from "$lib/webapp/context";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
     answerSurvey,
@@ -31,15 +34,23 @@
     goHome: VoidAction;
     onclosed: VoidAction;
   } = $props();
+  const actions = getActionsStore();
   let survey = $state<UserSurvey | null>(null);
   let loading = $state(true),
     busy = $state(false),
-    failed = $state(false);
+    failed = $state(false),
+    copied = $state(false);
   let choice = $state("");
   let completionOpen = $state(false);
   let questionTitle: HTMLElement | undefined = $state();
   const step = $derived(survey?.progress?.length ?? 0);
   const question = $derived(survey?.questions[step]);
+  const reward = $derived(
+    survey && !survey.closed && survey.choice == null ? surveyReward(survey, t, language) : ""
+  );
+  const received = $derived(
+    survey && survey.choice != null ? completedSurveyReward(survey, t, language) : null
+  );
   async function load(signal?: AbortSignal) {
     loading = true;
     failed = false;
@@ -92,38 +103,62 @@
 </script>
 
 <main class="content with-nav survey-page">
-  <ScreenBackLink label={t("wa_survey_home")} onclick={goHome} />
-  {#if loading}
-    <p role="status">{t("wa_loading")}</p>
-  {:else if !survey}
-    <Card class="survey-body"
-      ><h1>{t("wa_survey_unavailable")}</h1><Button variant="secondary" onclick={() => load()}
-        >{t("wa_retry")}</Button
-      ></Card
+  <Card class="survey-heading-card">
+    <ScreenHeading
+      title={survey?.question || t("wa_survey_title")}
+      back={{ label: t("wa_survey_home"), onclick: goHome }}
     >
+      {#snippet icon()}<FileText />{/snippet}
+      {#snippet meta()}
+        {#if reward}<SurveyRewardBadge {reward} variant="success" inline />{/if}
+      {/snippet}
+    </ScreenHeading>
+  </Card>
+  {#if loading}
+    <Card class="survey-body"><p class="survey-muted" role="status">{t("wa_loading")}</p></Card>
+  {:else if !survey}
+    <Card class="survey-body">
+      <h2>{t("wa_survey_unavailable_title")}</h2>
+      <p class="survey-muted">{t("wa_survey_unavailable_hint")}</p>
+      <div class="survey-actions">
+        <Button variant="secondary" onclick={() => load()}>{t("wa_retry")}</Button>
+        <Button onclick={goHome}>{t("wa_survey_home")}</Button>
+      </div>
+    </Card>
   {:else}
-    <header>
-      <h1>{survey.question}</h1>
-      {#if !survey.closed && survey.choice == null}
-        <SurveyRewardBadge reward={surveyReward(survey, t, language)} />
-      {/if}
-    </header>
     <Card class="survey-body">
       {#if survey.choice != null}
-        {@const reward = completedSurveyReward(survey, t, language)}
-        <div class="completed"
-          ><CheckCircle2 size={32} /><h2 tabindex="-1" bind:this={questionTitle}
-            >{t("wa_survey_completed")}</h2
-          ></div
-        >
-        {#if reward}<SurveyRewardBadge reward={reward.text} variant={reward.variant} />{/if}
-        {#if survey.promo_code}<p class="promo"
-            >{t("wa_survey_promo", { code: survey.promo_code })}</p
-          >{/if}
-        <Button onclick={goHome}>{t("wa_survey_home")}</Button>
+        <div class="completed">
+          <CheckCircle2 size={28} />
+          <h2 tabindex="-1" bind:this={questionTitle}>{t("wa_survey_completed")}</h2>
+        </div>
+        {#if received}<SurveyRewardBadge
+            reward={received.text}
+            variant={received.variant}
+            inline
+          />{/if}
+        {#if survey.promo_code}
+          <CopyLinkField
+            value={survey.promo_code}
+            inputLabel={t("wa_promo_tariff_code_label")}
+            copyLabel={t(copied ? "wa_copied" : "wa_copy")}
+            {copied}
+            oncopy={async (code) => (copied = await copyTextToClipboard(code))}
+          />
+          <div class="survey-actions">
+            <Button variant="secondary" onclick={goHome}>{t("wa_survey_home")}</Button>
+            <Button
+              onclick={() => survey?.promo_code && actions.handlePromoDeeplink(survey.promo_code)}
+              >{t("wa_activate_promo_title")}</Button
+            >
+          </div>
+        {:else}
+          <Button class="wide" onclick={goHome}>{t("wa_survey_home")}</Button>
+        {/if}
       {:else if question}
-        <p class="step">{t("wa_survey_step", { step: step + 1, total: survey.questions.length })}</p
-        >
+        <p class="survey-muted">
+          {t("wa_survey_step", { step: step + 1, total: survey.questions.length })}
+        </p>
         <progress
           aria-label={t("wa_survey_answers_count", {
             answered: step,
@@ -181,40 +216,42 @@
     margin-inline: auto;
     display: grid;
     align-content: start;
-    gap: 1rem;
+    gap: 12px;
   }
-  header,
   form,
   fieldset,
   :global(.survey-body) {
     display: grid;
-    gap: 0.8rem;
+    gap: 12px;
   }
-  header {
-    gap: 0.25rem;
-  }
-  h1,
   h2,
   p {
     margin: 0;
     overflow-wrap: anywhere;
   }
-  h1 {
-    font-size: clamp(1.4rem, 4vw, 2rem);
-  }
   h2 {
-    font-size: 1.18rem;
+    font-size: 1.0625rem;
+    line-height: 1.35;
   }
-  .step {
+  /* Focus moves to these headings after an answer; a ring there reads as a box. */
+  h2[tabindex="-1"]:focus {
+    outline: none;
+  }
+  .survey-muted {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 0.875rem;
+  }
+  .survey-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+    gap: 8px;
   }
   fieldset {
     border: 0;
     padding: 0;
     margin: 0;
     min-width: 0;
-    gap: 0.55rem;
+    gap: 8px;
   }
   fieldset h2 {
     margin-block: 0.25rem;
@@ -231,7 +268,6 @@
   }
   .answer:has(:global([data-state="checked"])) {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 9%, var(--panel));
   }
   .answer span {
     min-width: 0;
@@ -253,13 +289,10 @@
   .completed {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 10px;
   }
   .completed :global(svg) {
+    flex: none;
     color: var(--success);
-  }
-  .promo {
-    font-weight: 600;
-    overflow-wrap: anywhere;
   }
 </style>

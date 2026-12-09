@@ -1,8 +1,45 @@
-from sqlalchemy import String, and_, cast, func, or_, select
+from typing import Literal
+
+from sqlalchemy import ColumnElement, String, and_, case, cast, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db.broadcast_models import AdminBroadcast
 from db.home_banner_model import HomeBannerDismissal
 from db.survey_models import Survey, SurveyRecipient
+
+SurveyStatus = Literal["active", "draft", "closed"]
+SURVEY_STATUSES: tuple[SurveyStatus, ...] = ("active", "draft", "closed")
+
+
+def _draft() -> ColumnElement[bool]:
+    # Mirrors the catalog's `editable`: nothing sent, answered or attached yet.
+    return and_(
+        Survey.closed.is_(False),
+        Survey.audience_targets.is_(None),
+        func.json_array_length(Survey.targets) == 0,
+        ~select(SurveyRecipient.user_id).where(SurveyRecipient.survey_id == Survey.id).exists(),
+        ~select(AdminBroadcast.broadcast_id).where(AdminBroadcast.survey_id == Survey.id).exists(),
+    )
+
+
+def status_condition(status: SurveyStatus) -> ColumnElement[bool]:
+    if status == "closed":
+        return Survey.closed.is_(True)
+    if status == "draft":
+        return _draft()
+    return and_(Survey.closed.is_(False), not_(_draft()))
+
+
+async def status_counts(session: AsyncSession) -> dict[str, int]:
+    columns = [
+        func.coalesce(func.sum(case((status_condition(status), 1), else_=0)), 0)
+        for status in SURVEY_STATUSES
+    ]
+    row = (await session.execute(select(func.count(Survey.id), *columns))).one()
+    return {
+        "all": int(row[0]),
+        **{s: int(v) for s, v in zip(SURVEY_STATUSES, row[1:], strict=True)},
+    }
 
 
 async def candidates(

@@ -4,30 +4,26 @@
   import {
     AdminBadge,
     AdminButton,
-    AdminEmptyState,
     AdminField,
     AdminFormGrid,
     AdminSelect,
-    AdminSortableHeader,
-    AdminTable,
-    AdminTableSkeleton,
   } from "$components/patterns/admin/index.js";
-  import type { AdminBadgeVariant, TranslateFn } from "$components/patterns/admin/types";
+  import type { TranslateFn } from "$components/patterns/admin/types";
   import * as Card from "$components/ui/card/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { Switch } from "$components/ui/primitives.js";
   import { Input } from "$components/ui/index.js";
-  import { ArrowLeft, Plus, Trash2, Eye, Copy, Pencil } from "$components/ui/icons.js";
+  import { ArrowLeft, Plus, Trash2, Eye } from "$components/ui/icons.js";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
   import ContentAudienceFields from "$lib/admin/components/ContentAudienceFields.svelte";
   import SurveyPreview from "./SurveyPreview.svelte";
   import SurveyResults from "./surveys/SurveyResults.svelte";
-  import { currencyDisplay } from "$lib/currency";
-  import { sortAdminRows, type AdminSortColumn } from "$lib/admin/tableSort.js";
+  import SurveyCatalog from "./surveys/SurveyCatalog.svelte";
   import { getAdminApi } from "$lib/admin/context";
   import { unwrap, type GetResponse, type PostPayload } from "$lib/webapp/publicApi";
   import { surveyReward } from "$lib/webapp/userSurvey";
-  type Item = Extract<GetResponse<"/api/admin/surveys">, { ok: true }>["surveys"][number];
+  type Catalog = Extract<GetResponse<"/api/admin/surveys">, { ok: true }>;
+  type Item = Catalog["surveys"][number];
   type Body = PostPayload<"/api/admin/surveys">;
   type Appearance = {
     tone: "info" | "success" | "warning" | "danger";
@@ -43,7 +39,10 @@
     currentLang = "en",
   }: { at: TranslateFn; t: TranslateFn; currentLang?: string } = $props();
   const api = getAdminApi();
+  type StatusFilter = "all" | "active" | "draft" | "closed";
   let surveys = $state<Item[]>([]),
+    statusFilter = $state<StatusFilter>("all"),
+    statusCounts = $state<Catalog["status_counts"] | null>(null),
     ready = $state(false),
     more = $state(false),
     loadingPage = $state(false),
@@ -84,84 +83,14 @@
   const amountMinor = $derived(
     mode === "instant" && balanceEnabled ? Math.round((amount || 0) * 10 ** scale) : 0
   );
-  const draftBenefit = $derived(benefit(mode, days, regular, premium, amountMinor, currency));
-  const tableLayout = {
-    columnWidths: [
-      "var(--survey-title-width, 34%)",
-      "16%",
-      "var(--survey-responses-width, 16%)",
-      "var(--survey-reward-width, 14%)",
-      "var(--survey-actions-width, 20%)",
-    ],
-    minWidth: "0",
-  };
-  // Without a choice the list keeps the server order: newest first, older pages appended.
-  let sort = $state("");
-  const STATUS_RANK = { active: 0, draft: 1, closed: 2 };
-  const sortColumns = [
-    { asc: "title_asc", desc: "title_desc", defaultDirection: "asc", value: (s) => s.question },
-    {
-      asc: "status_asc",
-      desc: "status_desc",
-      defaultDirection: "asc",
-      value: (s) => STATUS_RANK[s.editable ? "draft" : s.closed ? "closed" : "active"],
-    },
-    {
-      asc: "responses_asc",
-      desc: "responses_desc",
-      defaultDirection: "desc",
-      value: (s) => (s.editable || !s.sent ? null : votes(s) / s.sent),
-    },
-  ] satisfies AdminSortColumn<Item>[];
-  const rows = $derived(sortAdminRows(surveys, sort, sortColumns));
-  const headers = $derived([
-    at("survey_col_title"),
-    at("status"),
-    at("survey_col_responses"),
-    at("survey_col_reward"),
-    at("actions"),
-  ]);
-  function benefit(
-    rewardMode: string,
-    dayCount: number,
-    regularGb: number,
-    premiumGb: number,
-    minor: number,
-    code: string
-  ) {
-    if (rewardMode === "none") return "";
-    return [
-      dayCount && at("survey_days") + ": " + dayCount,
-      regularGb && at("reward_regular_gb") + ": " + regularGb,
-      premiumGb && at("reward_premium_gb") + ": " + premiumGb,
-      minor && currencyDisplay(code).minor(minor),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }
-  function itemBenefit(item: Item) {
-    return benefit(
-      item.mode,
-      item.days,
-      item.regular_gb,
-      item.premium_gb,
-      item.amount_minor ?? 0,
-      item.currency ?? ""
-    );
-  }
-  function votes(item: Item) {
-    return item.answers.reduce((a, b) => a + b, 0);
-  }
-  function resultsLabel(item: Item) {
-    return item.sent === null
-      ? at("survey_answers_count", { count: votes(item) })
-      : at("survey_participation", { votes: votes(item), audience: item.sent });
-  }
-  function statusBadge(item: Item): { label: string; variant: AdminBadgeVariant } {
-    if (item.editable) return { label: at("survey_status_draft"), variant: "muted" };
-    if (item.closed) return { label: at("survey_status_closed"), variant: "muted" };
-    return { label: at("survey_status_active"), variant: "success" };
-  }
+  // What participants will read on the cabinet banner: the same helper the cabinet uses.
+  const draftReward = $derived(
+    surveyReward(
+      { mode, days, regular_gb: regular, premium_gb: premium, amount_minor: amountMinor, currency },
+      t,
+      currentLang
+    )
+  );
   const valid = $derived(
     (visibility !== "selected" || targets.length > 0) &&
       (audienceOnly ||
@@ -266,9 +195,13 @@
     loadingPage = true;
     try {
       const id = append ? surveys.at(-1)?.id : null;
-      const catalog = unwrap(await api(id ? `/admin/surveys?before_id=${id}` : "/admin/surveys"));
+      const params = new URLSearchParams();
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      if (id) params.set("before_id", String(id));
+      const catalog = unwrap(await api(`/admin/surveys?${params}`));
       const page = catalog.surveys;
       if (request !== catalogRequest) return;
+      statusCounts = catalog.status_counts;
       balanceEnabled = catalog.balance_enabled;
       currency = catalog.currency;
       scale = catalog.currency_scale;
@@ -285,6 +218,11 @@
   onMount(() => {
     void refresh();
   });
+  function filterBy(value: StatusFilter) {
+    if (value === statusFilter) return;
+    statusFilter = value;
+    void refresh();
+  }
   async function publish() {
     if (!valid || busy) return;
     busy = true;
@@ -381,7 +319,13 @@
   }
 </script>
 
-{#if preview}<SurveyPreview {at} {...preview} onclose={() => (preview = null)} />{/if}
+{#if preview}<SurveyPreview
+    {at}
+    {t}
+    language={currentLang}
+    {...preview}
+    onclose={() => (preview = null)}
+  />{/if}
 {#if closing}
   {#snippet confirmActions()}
     <div class="survey-actions">
@@ -454,7 +398,7 @@
             {at}
             mode={visibility}
             {targets}
-            columns={audienceOnly ? 2 : 1}
+            columns={1}
             allowInvitation
             disabled={busy}
             onmodechange={(value) => (visibility = value)}
@@ -482,14 +426,36 @@
       </div>
     {/snippet}
     {#if audienceOnly}
-      <div class="survey-settings">
-        {@render audience()}
-        <Card.Root>
-          <Card.Header class="admin-cn-card-header--lead">
-            <Card.Title class="admin-cn-card-title--section">{at("survey_banner")}</Card.Title>
-          </Card.Header>
-          <Card.Content>{@render hideBannerSetting()}</Card.Content>
-        </Card.Root>
+      <!-- A sent survey: its results lead, the two settings it still allows sit beside them. -->
+      <div class="survey-editor-layout">
+        {#if resultsItem}
+          <section
+            class="survey-editor-results"
+            aria-label={at("survey_results")}
+            tabindex="-1"
+            bind:this={editorResults}
+          >
+            <SurveyResults
+              {at}
+              questions={resultsItem.questions}
+              results={resultsItem.results ?? []}
+              votes={resultsItem.answers.reduce((a, b) => a + b, 0)}
+              sent={resultsItem.sent}
+              closed={resultsItem.closed}
+              {busy}
+              onclosesurvey={() => resultsItem && confirmClose(resultsItem)}
+            />
+          </section>
+        {/if}
+        <div class="survey-settings">
+          {@render audience()}
+          <Card.Root>
+            <Card.Header class="admin-cn-card-header--lead">
+              <Card.Title class="admin-cn-card-title--section">{at("survey_banner")}</Card.Title>
+            </Card.Header>
+            <Card.Content>{@render hideBannerSetting()}</Card.Content>
+          </Card.Root>
+        </div>
       </div>
     {:else}
       <div class="survey-editor-layout">
@@ -625,12 +591,10 @@
                     </AdminField>{/if}
                 </AdminFormGrid>
                 <div class="survey-reward-summary">
-                  <AdminBadge variant={draftBenefit ? "success" : "muted"}>
-                    {draftBenefit
-                      ? at("survey_reward_after_final_answer")
-                      : at("survey_reward_add_terms")}
+                  <AdminBadge variant={draftReward ? "success" : "muted"} wrap>
+                    {draftReward || at("survey_reward_add_terms")}
                   </AdminBadge>
-                  {#if draftBenefit}<strong>{draftBenefit}</strong>{/if}
+                  {#if draftReward}<small>{at("survey_reward_preview_hint")}</small>{/if}
                 </div>
               {/if}
             </Card.Content>
@@ -647,171 +611,27 @@
         </div>
       </div>
     {/if}
-    {#if resultsItem}
-      <section
-        class="survey-editor-results"
-        aria-label={at("survey_results")}
-        tabindex="-1"
-        bind:this={editorResults}
-      >
-        <SurveyResults
-          {at}
-          questions={resultsItem.questions}
-          results={resultsItem.results ?? []}
-          votes={votes(resultsItem)}
-          sent={resultsItem.sent}
-          closed={resultsItem.closed}
-          {busy}
-          onclosesurvey={() => resultsItem && confirmClose(resultsItem)}
-        />
-      </section>
-    {/if}
   </form>
 {:else}
   <div class="survey-catalog">
     {#if error}<p class="survey-error" role="alert">{error}</p>{/if}
-    {#if listError && !ready}
-      <AdminEmptyState tone="card" role="alert">
-        <span>{listError}</span>
-        <AdminButton size="sm" onclick={() => refresh()}>{at("retry")}</AdminButton>
-      </AdminEmptyState>
-    {:else if !ready}
-      <AdminTableSkeleton
-        {headers}
-        rows={4}
-        rowHeight={64}
-        actionColumn
-        layout="fixed"
-        {...tableLayout}
-      />
-    {:else if !surveys.length}
-      <AdminEmptyState tone="card" title={at("survey_empty")} description={at("survey_empty_hint")}>
-        {#snippet actions()}
-          <AdminButton size="sm" variant="primary" onclick={() => begin()}
-            ><Plus size={14} />{at("survey_new")}</AdminButton
-          >
-        {/snippet}
-      </AdminEmptyState>
-    {:else}
-      <Card.Root>
-        <Card.Header class="admin-cn-card-header--lead">
-          <Card.Title class="admin-cn-card-title--section">{at("survey_library")}</Card.Title>
-          <Card.Action><AdminBadge>{surveys.length}</AdminBadge></Card.Action>
-        </Card.Header>
-        <Card.Content class="admin-cn-card-content--flush">
-          <AdminTable aria-label={at("survey_library")} layout="fixed" {...tableLayout}>
-            <thead>
-              <tr>
-                {#each sortColumns as column, index (column.asc)}
-                  <AdminSortableHeader
-                    label={headers[index]}
-                    {column}
-                    currentSort={sort}
-                    {at}
-                    onSort={(next) => (sort = next)}
-                  />
-                {/each}
-                <th scope="col">{headers[3]}</th>
-                <th scope="col">{headers[4]}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows as s (s.id)}
-                {@const badge = statusBadge(s)}
-                {@const reward = itemBenefit(s)}
-                <tr>
-                  <td class="admin-cell-primary" data-label={headers[0]}>
-                    <div class="survey-identity">
-                      <strong>{s.question}</strong>
-                      <small
-                        >{at(
-                          s.questions.length > 1 ? "survey_format_series" : "survey_format_quick"
-                        )}{s.questions.length > 1
-                          ? " · " + at("survey_questions_count", { count: s.questions.length })
-                          : ""}</small
-                      >
-                      <small
-                        >{at(
-                          s.audience_targets === null
-                            ? "survey_audience_recipients"
-                            : s.audience_targets.length
-                              ? "content_audience_selected"
-                              : "content_audience_all"
-                        )}</small
-                      >
-                    </div>
-                  </td>
-                  <td data-label={headers[1]}>
-                    <AdminBadge variant={badge.variant} wrap>{badge.label}</AdminBadge>
-                  </td>
-                  <td class="survey-number" data-label={headers[2]}>
-                    {#if s.editable}
-                      <span class="admin-muted">{at("survey_not_sent")}</span>
-                    {:else}
-                      <AdminButton
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        class="survey-results-link"
-                        aria-label={`${at("survey_results")} · ${resultsLabel(s)}`}
-                        title={resultsLabel(s)}
-                        onclick={() => begin(s, false, "results")}
-                      >
-                        <span class="survey-result-count">{votes(s)}/{s.sent ?? "—"}</span>
-                      </AdminButton>
-                    {/if}
-                  </td>
-                  <td class="admin-cell-wrap" data-label={headers[3]}>
-                    {#if reward}
-                      <div class="survey-identity">
-                        <span>{at(`survey_mode_${s.mode}`, {}, s.mode)}</span>
-                        <small>{reward}</small>
-                      </div>
-                    {:else}
-                      <span class="admin-muted">—</span>
-                    {/if}
-                  </td>
-                  <td class="admin-cell-actions" data-label={headers[4]}>
-                    <div class="survey-row-actions">
-                      <AdminButton
-                        size="icon"
-                        variant="ghost"
-                        aria-label={at("survey_preview_named", { name: s.question })}
-                        onclick={() => showPreview(s)}><Eye size={15} /></AdminButton
-                      >
-                      {#if s.editable}<AdminButton
-                          size="icon"
-                          variant="ghost"
-                          aria-label={at("survey_edit_named", { name: s.question })}
-                          onclick={() => begin(s)}><Pencil size={15} /></AdminButton
-                        >
-                      {:else}
-                        <AdminButton
-                          size="icon"
-                          variant="ghost"
-                          aria-label={at("survey_settings_named", { name: s.question })}
-                          onclick={() => begin(s)}><Pencil size={15} /></AdminButton
-                        >
-                        <AdminButton
-                          size="icon"
-                          variant="ghost"
-                          aria-label={at("survey_copy_named", { name: s.question })}
-                          onclick={() => begin(s, true)}><Copy size={15} /></AdminButton
-                        >{/if}
-                    </div>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </AdminTable>
-          {#if more}<div class="survey-more">
-              <AdminButton type="button" disabled={loadingPage} onclick={() => refresh(true)}
-                >{at("survey_load_more")}</AdminButton
-              >
-            </div>{/if}
-        </Card.Content>
-      </Card.Root>
-    {/if}
+    <SurveyCatalog
+      {at}
+      {t}
+      {currentLang}
+      {surveys}
+      counts={statusCounts}
+      filter={statusFilter}
+      {ready}
+      {listError}
+      {more}
+      {loadingPage}
+      onfilter={filterBy}
+      onopen={begin}
+      onpreview={showPreview}
+      onretry={() => refresh()}
+      onmore={() => refresh(true)}
+    />
   </div>
 {/if}
 
@@ -831,11 +651,14 @@
     flex-shrink: 0;
   }
   .survey-reward-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px 12px;
+    display: grid;
+    justify-items: start;
+    gap: 6px;
     overflow-wrap: anywhere;
+  }
+  .survey-reward-summary small {
+    color: var(--admin-muted);
+    font-size: 12px;
   }
   .survey-catalog,
   .survey-editor,
@@ -864,6 +687,7 @@
     outline: none;
   }
   .survey-editor-heading {
+    flex: 1;
     min-width: 0;
   }
   .survey-editor-heading p {
@@ -874,12 +698,6 @@
   .survey-editor-results {
     min-width: 0;
     scroll-margin-block-start: 16px;
-  }
-  .survey-row-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 6px;
   }
   .survey-actions {
     display: flex;
@@ -909,40 +727,6 @@
     flex: 1;
     min-width: 0;
   }
-  .survey-identity {
-    display: grid;
-    gap: 3px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .survey-identity strong {
-    font-weight: 650;
-  }
-  .survey-identity small {
-    color: var(--admin-muted);
-    font-size: 12px;
-  }
-  .survey-number {
-    font-variant-numeric: tabular-nums;
-  }
-  .survey-number :global(.survey-results-link) {
-    text-align: start;
-    color: var(--accent);
-    max-width: 100%;
-    padding-inline: 8px;
-  }
-  .survey-result-count {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .survey-more {
-    display: flex;
-    justify-content: center;
-    padding-top: 12px;
-  }
   .survey-error {
     margin: 0;
     color: var(--danger);
@@ -950,14 +734,6 @@
   @media (min-width: 1200px) {
     .survey-editor-layout {
       grid-template-columns: minmax(0, 1fr) minmax(416px, 0.6fr);
-    }
-  }
-  @media (721px <= width < 1280px) {
-    .survey-catalog {
-      --survey-title-width: 29%;
-      --survey-responses-width: 14%;
-      --survey-reward-width: 18%;
-      --survey-actions-width: 23%;
     }
   }
   @media (max-width: 720px) {

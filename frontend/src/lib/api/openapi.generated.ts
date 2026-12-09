@@ -13533,6 +13533,7 @@ export interface components {
       currency: string;
       /** Currency Scale */
       currency_scale: number;
+      status_counts: components["schemas"]["SurveyStatusCounts"];
       /** Surveys */
       surveys: components["schemas"]["SurveyResult"][];
     };
@@ -13762,6 +13763,17 @@ export interface components {
       sent: number | null;
       /** Targets */
       targets: string[];
+    };
+    /** SurveyStatusCounts */
+    SurveyStatusCounts: {
+      /** Active */
+      active: number;
+      /** All */
+      all: number;
+      /** Closed */
+      closed: number;
+      /** Draft */
+      draft: number;
     };
     /** SurveyVoteBody */
     SurveyVoteBody: {
@@ -20415,7 +20427,12 @@ export interface operations {
   };
   get_admin_surveys_route: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Only surveys collecting answers, drafts or closed surveys. */
+        status?: "all" | "active" | "draft" | "closed";
+        /** @description Next page: surveys with a smaller id. */
+        before_id?: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;
