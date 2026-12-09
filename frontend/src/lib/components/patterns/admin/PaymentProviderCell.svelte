@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { paymentProviderDisplay } from "$lib/admin/paymentTable.js";
+  import { paymentProviderDisplay, paymentProviderLabel } from "$lib/admin/paymentTable.js";
 
   let {
     provider,
@@ -10,15 +10,7 @@
   } = $props();
 
   const providerDisplay = $derived(paymentProviderDisplay(provider));
-  const providerLabel = $derived(
-    provider === "admin_gift"
-      ? at("gifts_source_admin", {}, "From administrator")
-      : provider === "subscription_days"
-        ? at("payments_provider_subscription_days", {}, "Subscription days")
-        : provider === "partner_balance"
-          ? at("payments_provider_partner_balance", {}, "Partner balance")
-          : providerDisplay.label
-  );
+  const providerLabel = $derived(paymentProviderLabel(provider, at));
   const logoUrl = $derived(providerDisplay.logoUrl);
   let logoFailed = $state(false);
 

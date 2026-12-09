@@ -125,6 +125,26 @@ describe("usersStore", () => {
     });
   });
 
+  it("sends the Telegram profile link once when the button is clicked twice", async () => {
+    let finish: (value: { ok: boolean }) => void = () => {};
+    const api = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      .mockResolvedValue({ ok: true });
+    const store = makeStore(api);
+    store.updateState({ openedUser: { user_id: 42 } });
+
+    const first = store.sendTelegramProfileLink();
+    const second = store.sendTelegramProfileLink();
+    finish({ ok: true });
+    await Promise.all([first, second]);
+
+    const linkCalls = api.mock.calls.filter(([path]) =>
+      String(path).endsWith("/telegram-profile-link")
+    );
+    expect(linkCalls).toHaveLength(1);
+  });
+
   it("sends tariff HWID reset choice when changing a user tariff", async () => {
     const api = vi
       .fn()

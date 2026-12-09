@@ -16,7 +16,7 @@
   import { buildAdvertisingPath, unwrap } from "$lib/webapp/publicApi";
   import { getAdsStore } from "$lib/admin/context";
   import type { components } from "$lib/api/openapi.generated";
-  import { adError, adDate, type AdDetail, type Translate, type Mutate } from "./types";
+  import { adErrorMessage, adDate, type AdDetail, type Translate, type Mutate } from "./types";
   let { data, at, mutate }: { data: AdDetail; at: Translate; mutate: Mutate } = $props();
   const store = getAdsStore();
   let csv = $state("");
@@ -77,7 +77,7 @@
         }),
       });
       if (result.ok === true) preview = unwrap(result);
-      else error = at("ads_action_failed", { reason: adError(result) });
+      else error = adErrorMessage(result, at);
     } catch {
       error = at("ads_load_failed");
     } finally {

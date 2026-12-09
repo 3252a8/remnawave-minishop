@@ -27,6 +27,8 @@ export type PartnerWithdrawalMethodPreview = {
   type: "bank_card" | "sbp" | "crypto";
   currency: PartnerCurrency;
   minimum: number;
+  /** The method's per-request cap; `null` or absent when it has none. */
+  maximum?: number | null;
   enabled: boolean;
   networks?: PartnerWithdrawalNetworkPreview[];
   fieldId?: string;

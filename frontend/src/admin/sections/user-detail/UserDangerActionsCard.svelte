@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import { getRoleApi, getUsersStore } from "$lib/admin/context";
   import { adminErrorMessage } from "$lib/admin/errors";
+  import { roleErrorMessage } from "$lib/admin/roleApi";
   import { AdminButton } from "$components/patterns/admin/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { Clock, Key, Merge, Trash2, UserMinus, UserPlus } from "$components/ui/icons.js";
@@ -101,7 +102,7 @@
       rolesAvailable = response !== null;
       if (response) roleAssignments = response;
     } catch (cause) {
-      roleError = cause instanceof Error ? cause.message : String(cause);
+      roleError = roleErrorMessage(cause, at);
     }
   }
 
@@ -122,7 +123,7 @@
       else await roleApi.grant(openedUser.minishop_id, "admin");
       await loadRoles();
     } catch (cause) {
-      roleError = cause instanceof Error ? cause.message : String(cause);
+      roleError = roleErrorMessage(cause, at);
     } finally {
       roleBusy = false;
     }
@@ -219,7 +220,7 @@
       {at("btn_delete_account", {}, "Delete account")}
     </AdminButton>
   </div>
-  {#if roleError}<p class="admin-error" role="alert">{roleError.replaceAll("_", " ")}</p>{/if}
+  {#if roleError}<p class="admin-error" role="alert">{roleError}</p>{/if}
 </section>
 
 {#if confirmation}

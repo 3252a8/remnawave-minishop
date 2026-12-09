@@ -62,6 +62,8 @@ type PromosState = {
   promoBalanceCurrency: string;
   promosLoading: boolean;
   promoCreateOpen: boolean;
+  /** A create request is in flight; a second click must not issue another AUTO code. */
+  promoCreating: boolean;
   promoDraft: PromoDraft;
   promoEditOpen: boolean;
   promoEditing: Promo | null;
@@ -260,6 +262,7 @@ export function createPromosStore({
     promoBalanceCurrency: "",
     promosLoading: false,
     promoCreateOpen: false,
+    promoCreating: false,
     promoDraft: defaultPromoDraft(),
     promoEditOpen: false,
     promoEditing: null,
@@ -437,21 +440,29 @@ export function createPromosStore({
   }
 
   async function createPromo(): Promise<void> {
+    if (state.promoCreating) return;
     const draft = normalizeEffectPayload(snapshotForPayload(state.promoDraft));
 
-    const res = await api(buildAdminPromosPath(), {
-      method: "POST",
-      body: JSON.stringify(draft satisfies PostPayload<"/api/admin/promos">),
-    });
+    state.promoCreating = true;
+    try {
+      const res = await api(buildAdminPromosPath(), {
+        method: "POST",
+        body: JSON.stringify(draft satisfies PostPayload<"/api/admin/promos">),
+      });
 
-    if (isOkResponse(res)) {
-      invalidatePromosQueries();
-      onToast(at("promo_created_toast", {}, "Code created"));
-      state.promoCreateOpen = false;
-      state.promoDraft = defaultPromoDraft();
-      await loadPromos({ refresh: true });
-    } else {
-      onToast(adminErrorMessage(res, at, "Error"));
+      if (isOkResponse(res)) {
+        invalidatePromosQueries();
+        onToast(at("promo_created_toast", {}, "Code created"));
+        state.promoCreateOpen = false;
+        state.promoDraft = defaultPromoDraft();
+        await loadPromos({ refresh: true });
+      } else {
+        onToast(adminErrorMessage(res, at, "Error"));
+      }
+    } catch (error) {
+      onToast(adminErrorMessage(error, at));
+    } finally {
+      state.promoCreating = false;
     }
   }
 

@@ -343,7 +343,13 @@ export function createPaymentsStore({
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/finalize">),
       });
       if (!isOkResponse(response)) {
-        onToast(adminErrorMessage(response, at, "payment_manual_finalize_failed"));
+        onToast(
+          adminErrorMessage(
+            response,
+            at,
+            at("error_payment_manual_finalize_failed", {}, "Failed to apply payment")
+          )
+        );
         return false;
       }
       const result = unwrap(response);
@@ -352,7 +358,14 @@ export function createPaymentsStore({
       void loadPayments({ refresh: true });
       return true;
     } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error || "payment_action_failed"));
+      // 502/503 codes (panel sync, fulfillment unavailable) arrive inside the thrown error.
+      onToast(
+        adminErrorMessage(
+          error,
+          at,
+          at("error_payment_manual_finalize_failed", {}, "Failed to apply payment")
+        )
+      );
       return false;
     } finally {
       state.paymentActionBusy = false;
@@ -379,7 +392,13 @@ export function createPaymentsStore({
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/reverse">),
       });
       if (!isOkResponse(response)) {
-        onToast(adminErrorMessage(response, at, "payment_reverse_failed"));
+        onToast(
+          adminErrorMessage(
+            response,
+            at,
+            at("payment_reverse_failed", {}, "Failed to reverse payment")
+          )
+        );
         return false;
       }
       const result = unwrap(response);
@@ -388,7 +407,10 @@ export function createPaymentsStore({
       void loadPayments({ refresh: true });
       return true;
     } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error || "payment_action_failed"));
+      // 502/503 codes (panel sync, fulfillment unavailable) arrive inside the thrown error.
+      onToast(
+        adminErrorMessage(error, at, at("payment_reverse_failed", {}, "Failed to reverse payment"))
+      );
       return false;
     } finally {
       state.paymentActionBusy = false;

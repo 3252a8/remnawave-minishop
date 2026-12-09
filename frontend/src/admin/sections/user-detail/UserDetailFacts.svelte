@@ -123,7 +123,7 @@
     </strong>
   </li>
   {#if rewardChoice}
-    <li class="admin-user-ref-row">
+    <li class="admin-user-ref-row admin-user-reward-row">
       <span>{at("user_referral_reward_title")}</span>
       <strong
         >{rewardChoice === "balance"

@@ -33,6 +33,7 @@
   import {
     formatPartnerMoney,
     partnerActionIdempotencyKey,
+    partnerAdminErrorMessage,
     partnerStatusLabel,
     partnerStatusVariant,
     partnerTopListQuery,
@@ -77,6 +78,7 @@
   import PartnerOperationDetails from "./partners/PartnerOperationDetails.svelte";
   import PartnerReferralImportBanner from "./partners/PartnerReferralImportBanner.svelte";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
+  import { createOperationKey } from "$lib/operationKey.js";
   import "./partnersSection.css";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -195,6 +197,10 @@
   let dialogAmount = $state("");
   const balanceModes = ["add", "subtract", "set"] as const;
   let balanceMode = $state<(typeof balanceModes)[number]>("add");
+  // A retry of the same adjustment after a lost response replays instead of applying twice.
+  const balanceAdjustmentKey = createOperationKey(() =>
+    partnerActionIdempotencyKey("admin-balance")
+  );
   const balancePreviewValue = $derived.by(() => {
     const amount = Number(dialogAmount || 0);
     if (balanceMode === "set") return amount;
@@ -213,6 +219,7 @@
   let dialogRate = $state("30");
   let importOnCreate = $state(false);
   let importPreview = $state({ found: 0, new_clients: 0, existing: 0, conflicts: 0 });
+  let importPreviewError = $state("");
   let revealedRequisites = $state("");
   let withdrawalExternalReference = $state("");
   let withdrawalSettlementAmount = $state("");
@@ -513,16 +520,20 @@
         );
       } else if (dialog === "balance") {
         const scale = selectedPartner.currencyScale ?? 2;
-        await post(`/admin/partners/${selectedPartner.id}/balance-adjustments`, {
+        const adjustment = {
           currency,
           currency_scale: scale,
           mode: balanceMode,
           amount_minor: Math.round(Number(dialogAmount) * 10 ** scale),
           reason: dialogReason.trim() || null,
-          idempotency_key: partnerActionIdempotencyKey("admin-balance"),
           allow_negative: false,
           internal_reference: null,
+        };
+        await post(`/admin/partners/${selectedPartner.id}/balance-adjustments`, {
+          ...adjustment,
+          idempotency_key: balanceAdjustmentKey.forValues([selectedPartner.id, adjustment]),
         });
+        balanceAdjustmentKey.reset();
       } else if (dialog === "import") {
         await post(`/admin/partners/${selectedPartner.id}/referral-import`, {
           confirm_without_retroactive_commission: true,
@@ -542,8 +553,7 @@
       actionStatus = at("partners_action_saved", {}, "Changes saved");
     } catch (error) {
       actionError = true;
-      actionStatus =
-        error instanceof Error ? error.message : at("partners_action_failed", {}, "Action failed");
+      actionStatus = partnerAdminErrorMessage(error, at);
     } finally {
       actionBusy = false;
     }
@@ -567,10 +577,7 @@
         await refreshAfterMutation();
       } catch (error) {
         actionError = true;
-        actionStatus =
-          error instanceof Error
-            ? error.message
-            : at("partners_action_failed", {}, "Action failed");
+        actionStatus = partnerAdminErrorMessage(error, at);
         return;
       } finally {
         actionBusy = false;
@@ -629,12 +636,7 @@
       actionStatus = partnerWithdrawalTransitionMessage(at, status);
     } catch (error) {
       actionError = true;
-      actionStatus =
-        error instanceof Error && error.message === "withdrawal_rejection_reason_required"
-          ? at("partners_reason_required", {}, "Reason (required)")
-          : error instanceof Error
-            ? error.message
-            : at("partners_action_failed", {}, "Action failed");
+      actionStatus = partnerAdminErrorMessage(error, at);
     } finally {
       actionBusy = false;
     }
@@ -653,12 +655,12 @@
       revealedRequisites = JSON.stringify(response.requisites || {}, null, 2);
     } catch (error) {
       actionError = true;
-      actionStatus =
-        error instanceof Error ? error.message : at("partners_action_failed", {}, "Action failed");
+      actionStatus = partnerAdminErrorMessage(error, at);
     }
   }
 
   async function loadImportPreview(): Promise<void> {
+    importPreviewError = "";
     if (previewMode || dialog !== "import" || !selectedPartner.id) return;
     try {
       const response = await request(`/admin/partners/${selectedPartner.id}/referral-import`);
@@ -669,8 +671,14 @@
         existing: Number(value.already_this_partner || 0),
         conflicts: Number(value.other_partner || 0) + Number(value.self_conflict || 0),
       };
-    } catch {
+    } catch (error) {
+      // A failed count is not "0 found": say so instead of showing zeros.
       importPreview = { found: 0, new_clients: 0, existing: 0, conflicts: 0 };
+      importPreviewError = partnerAdminErrorMessage(
+        error,
+        at,
+        at("partners_bulk_import_failed", {}, "Could not process referrals")
+      );
     }
   }
 
@@ -906,6 +914,7 @@
   {selectedPartner}
   {previewMode}
   {importPreview}
+  {importPreviewError}
   {balanceModes}
   {balancePreviewValue}
   {money}

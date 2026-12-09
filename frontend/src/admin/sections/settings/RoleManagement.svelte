@@ -2,7 +2,12 @@
   import { onMount } from "svelte";
   import { getRoleApi } from "$lib/admin/context";
   import { AdminButton, AdminCombobox, AdminSelect } from "$components/patterns/admin/index.js";
-  import type { Role, RoleAssignment, RoleCandidate } from "$lib/admin/roleApi";
+  import {
+    roleErrorMessage,
+    type Role,
+    type RoleAssignment,
+    type RoleCandidate,
+  } from "$lib/admin/roleApi";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
@@ -33,7 +38,7 @@
       available = true;
       assignments = response;
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      error = roleErrorMessage(cause, at);
     }
   }
 
@@ -44,7 +49,7 @@
       const response = await roleApi.candidates(query);
       if (requestId === searchRequest) candidates = response;
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      error = roleErrorMessage(cause, at);
     } finally {
       if (requestId === searchRequest) searching = false;
     }
@@ -65,7 +70,7 @@
       selectedId = "";
       await load();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      error = roleErrorMessage(cause, at);
     } finally {
       busy = false;
     }
@@ -84,7 +89,7 @@
       await roleApi.revoke(assignment.user_id, assignment.role);
       await load();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      error = roleErrorMessage(cause, at);
     } finally {
       busy = false;
     }
@@ -123,7 +128,7 @@
         {at("roles_grant", {}, "Grant access")}
       </AdminButton>
     </div>
-    {#if error}<p class="admin-error" role="alert">{error.replaceAll("_", " ")}</p>{/if}
+    {#if error}<p class="admin-error" role="alert">{error}</p>{/if}
     <div class="role-list">
       {#each assignments as assignment (`${assignment.user_id}:${assignment.role}`)}
         <div class="role-row">

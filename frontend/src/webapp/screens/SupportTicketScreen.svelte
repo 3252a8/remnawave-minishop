@@ -102,6 +102,7 @@
   const openedTicket = $derived(supportStore.openedTicket);
   const messages = $derived(supportStore.messages);
   const detailLoading = $derived(supportStore.detailLoading);
+  const detailLoadFailed = $derived(supportStore.detailLoadFailed);
   const sending = $derived(supportStore.sending);
   const peerTyping = $derived(supportStore.peerTyping);
   const closed = $derived(openedTicket?.status === "resolved" || openedTicket?.status === "closed");
@@ -198,6 +199,26 @@
           {/each}
         </div>
       </ScrollArea>
+    </Card>
+  {:else if !openedTicket && detailLoadFailed}
+    <Card class="support-ticket-card support-ticket-state-card">
+      <ScreenHeading
+        title={t("wa_support_ticket_load_failed")}
+        subtitle={t("wa_support_ticket_load_failed_hint")}
+        back={{ label: t("wa_back"), onclick: () => supportStore.closeTicketView() }}
+        stackActions
+      >
+        {#snippet actions()}
+          <Button
+            variant="secondary"
+            size="sm"
+            onclick={() =>
+              void supportStore.openTicket(supportStore.openedTicketId || 0, { skipPush: true })}
+          >
+            {t("wa_retry")}
+          </Button>
+        {/snippet}
+      </ScreenHeading>
     </Card>
   {:else if !openedTicket}
     <Card class="support-ticket-card support-ticket-state-card">

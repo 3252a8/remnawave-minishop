@@ -7,10 +7,47 @@ export type HomeBannerDismissals = {
   dismiss: (key: string) => Promise<void>;
 };
 
+const DISMISSALS_RETRY_BASE_MS = 2_000;
+const DISMISSALS_RETRY_MAX_MS = 60_000;
+
+/** Pause before the next attempt to read the saved dismissals: 2 s, doubling, up to a minute. */
+export function dismissalsRetryDelay(attempt: number): number {
+  return Math.min(DISMISSALS_RETRY_MAX_MS, DISMISSALS_RETRY_BASE_MS * 2 ** attempt);
+}
+
+/**
+ * Read the saved dismissals, retrying until they arrive. `onLoaded` runs only after a
+ * successful read, so a failed request never makes dismissed banners come back.
+ * Returns a function that stops loading.
+ */
+export function loadHomeBannerDismissals(
+  request: ApiClient["api"],
+  onLoaded: (dismissed: string[]) => void
+): () => void {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let attempt = 0;
+  const load = () => {
+    request("/home/banner-dismissals", { signal: abort.signal })
+      .then((response) => {
+        if (!abort.signal.aborted) onLoaded(unwrap(response).dismissed);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) timer = setTimeout(load, dismissalsRetryDelay(attempt++));
+      });
+  };
+  load();
+  return () => {
+    abort.abort();
+    clearTimeout(timer);
+  };
+}
+
 export function createHomeBannerDismissals(
   api: () => ApiClient["api"] | undefined
 ): HomeBannerDismissals {
   const keys = new SvelteSet<string>();
+  // Dismissible banners stay hidden until the saved dismissals are known.
   let ready = $state(false);
   onMount(() => {
     const request = api();
@@ -18,18 +55,10 @@ export function createHomeBannerDismissals(
       ready = true;
       return;
     }
-    const abort = new AbortController();
-    void request("/home/banner-dismissals", { signal: abort.signal })
-      .then((response) => {
-        if (!abort.signal.aborted) {
-          for (const key of unwrap(response).dismissed) keys.add(key);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!abort.signal.aborted) ready = true;
-      });
-    return () => abort.abort();
+    return loadHomeBannerDismissals(request, (dismissed) => {
+      for (const key of dismissed) keys.add(key);
+      ready = true;
+    });
   });
   return {
     isVisible: (key) => ready && !keys.has(key),

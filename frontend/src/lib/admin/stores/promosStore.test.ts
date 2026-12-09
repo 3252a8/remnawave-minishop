@@ -176,6 +176,42 @@ describe("promosStore", () => {
     expect(store.promoActivationsPage).toBe(0);
   });
 
+  it("creates one code for a double click and reports a thrown failure", async () => {
+    let resolveCreate: (value: unknown) => void = () => {};
+    const api = vi.fn((path: string, options?: RequestInit) => {
+      if (options?.method === "POST") {
+        return new Promise((resolve) => {
+          resolveCreate = resolve;
+        });
+      }
+      return Promise.resolve({ ok: true, promos: [], total: 0 });
+    });
+    const { store, toasts } = makeStore(api);
+
+    const first = store.createPromo();
+    const second = store.createPromo();
+    expect(store.promoCreating).toBe(true);
+    resolveCreate({ ok: true, promo: promo() });
+    await Promise.all([first, second]);
+
+    const posts = api.mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(toasts).toEqual(["Code created"]);
+    expect(store.promoCreating).toBe(false);
+
+    api.mockImplementationOnce(() =>
+      Promise.reject(
+        Object.assign(new Error("service_unavailable"), {
+          status: 503,
+          payload: { ok: false, error: "promo_store_failed", message: "Promo storage failed" },
+        })
+      )
+    );
+    await store.createPromo();
+    expect(toasts.at(-1)).toBe("Promo storage failed");
+    expect(store.promoCreating).toBe(false);
+  });
+
   it("keeps create and edit dialogs mutually exclusive", async () => {
     const api = vi.fn().mockResolvedValue({ ok: true, activations: [], total: 0 });
     const { store } = makeStore(api);

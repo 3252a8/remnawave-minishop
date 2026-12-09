@@ -512,7 +512,8 @@ export function createUsersStore({
 
   async function sendTelegramProfileLink() {
     const s = readStateSnapshot();
-    if (!s.openedUser) return;
+    // A second click while the first request runs would send the admin a second Telegram message.
+    if (!s.openedUser || s.userActionBusy) return;
     applyState((st) => ({ ...st, userActionBusy: true }));
     try {
       const res = await api(

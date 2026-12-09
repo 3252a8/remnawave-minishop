@@ -406,10 +406,17 @@ export function createTariffsStore({
       const payload: TariffsSavePayload = {
         catalog: snapshotForPayload(normalizeCatalog(nextCatalog)),
       };
+      // A 503 (panel_unavailable) or 500 (write_failed) is thrown, not returned.
       const res = await api(buildAdminTariffsPath(), {
         method: "PUT",
         body: JSON.stringify(payload),
+      }).catch((error: unknown) => {
+        flash(
+          adminErrorMessage(error, at, at("tariffs_save_failed", {}, "Failed to save tariffs"))
+        );
+        return null;
       });
+      if (!res) return;
       if (isOkResponse(res)) {
         const result = unwrap(res);
         updateStore((s) => ({

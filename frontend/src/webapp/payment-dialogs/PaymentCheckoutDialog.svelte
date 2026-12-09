@@ -40,7 +40,7 @@
     createCheckoutBalancePreload,
   } from "$lib/webapp/checkoutBalancePreload.svelte.js";
   import { formatCompactNumber, formatMoney } from "$lib/webapp/formatters.js";
-  import { buildSubscriptionQuotePath, type PostPayload } from "$lib/webapp/publicApi.js";
+  import { buildSubscriptionQuotePath, unwrap, type PostPayload } from "$lib/webapp/publicApi.js";
   import * as wataCheckout from "$lib/webapp/wataSubscriptionCheckout.js";
   import {
     planKey as planKeyFn,
@@ -315,7 +315,9 @@
         body: JSON.stringify(body),
       });
       if (requestId !== checkoutQuoteRequestId) return;
-      checkoutQuote = response as Record<string, unknown>;
+      // A rejected quote ({ok:false}) must reach the catch below: its inline error
+      // disables Pay instead of showing the client's own estimate as the price.
+      checkoutQuote = unwrap(response) as Record<string, unknown>;
       checkoutQuoteError = "";
     } catch (error: unknown) {
       if (requestId !== checkoutQuoteRequestId) return;

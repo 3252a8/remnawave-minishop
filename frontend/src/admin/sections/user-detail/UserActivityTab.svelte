@@ -134,6 +134,11 @@
     table-layout: fixed;
   }
 
+  /* Two-word headers ("Main traffic") wrap instead of running into the next column. */
+  .admin-user-payments-table :global(.admin-user-payments-table-grid thead th) {
+    white-space: normal;
+  }
+
   .admin-user-payments-table :global(.admin-user-payment-col-id) {
     width: 108px;
   }
@@ -147,7 +152,7 @@
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-date) {
-    width: 132px;
+    width: 112px;
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-provider) {
@@ -155,7 +160,7 @@
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-description) {
-    width: 190px;
+    width: 176px;
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-discount) {

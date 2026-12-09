@@ -74,7 +74,11 @@ function record(value: unknown): JsonRecord {
 export function requirePartnerAdminResponse(value: unknown): JsonRecord {
   const payload = record(value);
   if (payload.ok === false) {
-    throw new Error(String(payload.message || payload.error || "partner_action_failed"));
+    // Keep the envelope so `adminErrorMessage` can translate the code.
+    throw Object.assign(
+      new Error(String(payload.message || payload.error || "partner_action_failed")),
+      { payload }
+    );
   }
   return payload;
 }

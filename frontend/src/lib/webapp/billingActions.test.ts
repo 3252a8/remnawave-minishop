@@ -54,6 +54,40 @@ describe("billing error translation", () => {
   });
 });
 
+describe("billing error transport failures", () => {
+  const t = (key: string) => `translated:${key}`;
+
+  it("never shows transport or timeout text", () => {
+    for (const failure of [
+      new TypeError("Failed to fetch"),
+      new TypeError("Load failed"),
+      new Error("api_request_timeout"),
+      Object.assign(new Error("service_unavailable"), { status: 503, payload: {} }),
+    ]) {
+      expect(billingErrorMessage(failure, t)).toBe("translated:wa_payment_create_failed");
+      expect(billingErrorMessage(failure, t, "wa_balance_topup_failed")).toBe(
+        "translated:wa_balance_topup_failed"
+      );
+    }
+  });
+
+  it("reads the code of a 5xx or 429 reply from the thrown error", () => {
+    const failure = Object.assign(new Error("service_unavailable"), {
+      status: 503,
+      payload: { ok: false, error: "subscription_suspended", message: "Subscription suspended" },
+    });
+    expect(billingErrorMessage(failure, t)).toBe("translated:wa_subscription_suspended");
+  });
+
+  it("keeps the server reply text only for payment creation", () => {
+    const reply = { ok: false, error: "balance_topup_above_maximum", message: "Too large" };
+    expect(billingErrorMessage(reply, t)).toBe("Too large");
+    expect(billingErrorMessage(reply, t, "wa_balance_topup_failed")).toBe(
+      "translated:wa_balance_topup_failed"
+    );
+  });
+});
+
 describe("billingActions partner balance funding", () => {
   it.each(["topupPaymentBody", "deviceTopupPaymentBody"] as const)(
     "%s sends the day quote without mixing promo codes or money balances",
