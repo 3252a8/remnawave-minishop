@@ -1865,6 +1865,10 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                     AsyncMock(),
                 ),
                 patch(
+                    "bot.services.subscription_service_impl.traffic.tariff_dal.clear_period_warnings",
+                    AsyncMock(return_value=0),
+                ) as clear_warnings,
+                patch(
                     "bot.services.subscription_service_impl.traffic.record_subscription_panel_activity",
                     AsyncMock(),
                 ),
@@ -1886,6 +1890,7 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
             self.assertEqual(payload["traffic_limit_bytes"], 60 * GIB)
             self.assertEqual(payload["tier_baseline_bytes"], 0)
             self.assertEqual(payload["tariff_key"], "traffic")
+            clear_warnings.assert_awaited_once_with(session, 8)
             create_options = service._get_or_create_panel_user_link_details.await_args.kwargs[
                 "create_options"
             ]

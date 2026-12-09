@@ -30,9 +30,10 @@ from bot.services.subscription_lifecycle_notifications import (
     SubscriptionLifecycleNotificationService,
     SubscriptionNotificationRetryError,
     SubscriptionNotificationStage,
+    autorenew_48h_stage,
+    subscription_auto_renew_supported,
 )
 from config.settings import Settings
-from db.balance_renewal import renewal_provider
 from db.dal import subscription_dal, tariff_dal, user_dal
 from db.models import Subscription, User
 
@@ -386,11 +387,7 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                             await self._send_subscription_stage(
                                 session,
                                 sub,
-                                SubscriptionNotificationStage(
-                                    key="before_2d_autorenew",
-                                    message_key="autorenew_48h_charge_tomorrow_notice",
-                                    days_left=2,
-                                ),
+                                autorenew_48h_stage(),
                                 user=db_user,
                                 telegram_markup=cancel_kb,
                                 extra_text=hwid_renewal_note,
@@ -656,12 +653,9 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         return False
 
     def _subscription_auto_renew_supported(self, subscription: Subscription) -> bool:
-        subscription_service = getattr(self, "subscription_service", None)
-        if subscription_service is None:
-            return False
-        provider = renewal_provider(subscription)
-        recurring_service = subscription_service.recurring_service_for(provider)
-        return bool(recurring_service and getattr(recurring_service, "recurring_active", False))
+        return subscription_auto_renew_supported(
+            getattr(self, "subscription_service", None), subscription
+        )
 
     @staticmethod
     def _is_stale_autorenew_cycle(

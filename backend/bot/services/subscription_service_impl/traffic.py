@@ -311,6 +311,8 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             purchased_bytes=purchase_bytes,
             kind="traffic_package",
         )
+        # Traffic-billed warnings have no period to reset them: re-arm them for the new bytes.
+        await tariff_dal.clear_period_warnings(session, int(new_or_updated_sub.subscription_id))
 
         panel_update_payload = self._build_panel_update_payload(
             panel_user_uuid=panel_user_uuid,

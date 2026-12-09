@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
+from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.text_decorations import html_decoration as hd
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +14,10 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from bot.infra import events
 from bot.infra.event_payloads import SubscriptionExpiredPayload, SubscriptionLapsedPayload
 from bot.infra.redis import redis_lock
-from bot.keyboards.inline.user_keyboards import get_subscribe_only_markup
+from bot.keyboards.inline.user_keyboards import (
+    get_autorenew_cancel_keyboard,
+    get_subscribe_only_markup,
+)
 from bot.middlewares.i18n import JsonI18n
 from bot.services.message_audit import log_user_message_delivery
 from bot.services.panel_activity import record_subscription_panel_activity
@@ -22,6 +26,8 @@ from bot.services.panel_user_snapshot import load_panel_users_by_reference
 from bot.services.subscription_lifecycle_notifications import (
     SubscriptionLifecycleNotificationService,
     SubscriptionNotificationStage,
+    autorenew_48h_stage,
+    subscription_auto_renew_supported,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_notifications import (
@@ -166,12 +172,28 @@ class SubscriptionNotificationWorker:
             if event_stage is not None:
                 await self._emit_expiry_event_once(session, sub, event_stage, now)
             if delivery_enabled and delivery_stage is not None:
+                delivery_stage, markup = self._delivery_for(sub, delivery_stage)
                 await self.lifecycle_notifications.send_stage(
                     session,
                     sub,
                     delivery_stage,
+                    telegram_markup=markup,
                     sent_at=now,
                 )
+
+    def _delivery_for(
+        self,
+        sub: Subscription,
+        stage: SubscriptionNotificationStage,
+    ) -> tuple[SubscriptionNotificationStage, InlineKeyboardMarkup | None]:
+        """Use the panel webhook's auto-renew notice, so a user gets one 48-hour message."""
+        if stage.key != "before_2d" or not bool(getattr(sub, "auto_renew_enabled", False)):
+            return stage, None
+        if not subscription_auto_renew_supported(self.subscription_service, sub):
+            return stage, None
+        user = getattr(sub, "user", None)
+        lang = getattr(user, "language_code", None) or self.settings.DEFAULT_LANGUAGE
+        return autorenew_48h_stage(), get_autorenew_cancel_keyboard(lang, self.i18n)
 
     def _superseded_by_active_subscription(
         self,

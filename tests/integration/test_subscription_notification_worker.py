@@ -231,3 +231,51 @@ def test_expiry_event_is_recorded_with_event_channel(monkeypatch):
     assert emitted[0].user_id == 55
     assert emitted[0].subscription_id == 44
     assert emitted[0].tariff_key == "pro"
+
+
+_RECURRING_ON = SimpleNamespace(recurring_active=True)
+
+
+def _renewing_worker(recurring_service=_RECURRING_ON):
+    worker = _worker(DEFAULT_LANGUAGE="en")
+    worker.subscription_service = SimpleNamespace(
+        recurring_service_for=lambda provider: recurring_service
+    )
+    worker.i18n = SimpleNamespace(gettext=lambda lang, key, **kwargs: key)
+    return worker
+
+
+def test_auto_renew_subscription_gets_the_webhook_48h_notice_not_a_second_one():
+    now = datetime(2026, 5, 28, 12, tzinfo=UTC)
+    worker = _renewing_worker()
+    sub = _sub(now + timedelta(hours=40), provider="yookassa", tariff_key="pro")
+    sub.auto_renew_enabled = True
+    sub.user = SimpleNamespace(language_code="ru")
+    stage = worker.stage_for_subscription(sub, now)
+    assert stage is not None and stage.key == "before_2d"
+
+    delivered, markup = worker._delivery_for(sub, stage)
+
+    # The panel webhook sends this same key, so one of the two paths finds it already sent.
+    assert delivered.key == "before_2d_autorenew"
+    assert delivered.message_key == "autorenew_48h_charge_tomorrow_notice"
+    assert markup is not None
+    assert markup.inline_keyboard[0][0].callback_data == "autorenew:cancel"
+
+
+def test_48h_notice_stays_plain_without_a_working_auto_renew():
+    now = datetime(2026, 5, 28, 12, tzinfo=UTC)
+    sub = _sub(now + timedelta(hours=40), provider="yookassa", tariff_key="pro")
+    sub.user = None
+    stage = _worker().stage_for_subscription(sub, now)
+    assert stage is not None
+
+    sub.auto_renew_enabled = False
+    assert _renewing_worker()._delivery_for(sub, stage) == (stage, None)
+    sub.auto_renew_enabled = True
+    assert _renewing_worker(recurring_service=None)._delivery_for(sub, stage) == (stage, None)
+    one_day = _worker().stage_for_subscription(
+        _sub(now + timedelta(hours=10), provider="yookassa"), now
+    )
+    assert one_day is not None and one_day.key == "before_1d"
+    assert _renewing_worker()._delivery_for(sub, one_day) == (one_day, None)
