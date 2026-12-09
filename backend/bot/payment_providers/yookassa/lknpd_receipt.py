@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.services.lknpd_service import LknpdIncome, LknpdService
 from db.dal import lknpd_receipt_dal
 
+from ..shared import build_payment_description, make_translator, sale_mode_base
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,6 +34,27 @@ def lknpd_receipt_enabled(
         and payment_info.get("paid") is True
         and payment_info.get("status") == "succeeded"
     )
+
+
+def _purchase_item_name(
+    payment_info: dict[str, Any],
+    payment: Any,
+    *,
+    i18n: Any,
+    language: str,
+    units: Any,
+) -> str:
+    # Checkout stores a description on the payment and sends it to YooKassa, so
+    # the generated name is only a fallback for records without one.
+    for candidate in (payment_info.get("description"), getattr(payment, "description", None)):
+        name = str(candidate or "").strip()
+        if name:
+            return name
+    translator = make_translator(i18n, language)
+    sale_mode = str(getattr(payment, "sale_mode", "") or "")
+    if sale_mode_base(sale_mode) == "balance_topup":
+        return translator("wa_payment_history_desc_balance_topup")
+    return build_payment_description(translator, months=units, sale_mode=sale_mode)
 
 
 async def _rollback(session: AsyncSession) -> None:
@@ -96,3 +119,27 @@ async def register_income_after_commit(
             income.receipt_uuid,
             payment_id,
         )
+
+
+async def register_purchase_income(
+    session: AsyncSession,
+    lknpd_service: LknpdService,
+    payment_info: dict[str, Any],
+    payment: Any,
+    *,
+    amount: float,
+    i18n: Any,
+    language: str,
+    units: Any,
+) -> None:
+    """Register a top-up, gift, paid trial or extension order the finalizer committed."""
+    if not lknpd_receipt_enabled(lknpd_service, payment_info):
+        return
+    request = LknpdReceiptRequest(
+        payment_db_id=int(payment.payment_id),
+        item_name=_purchase_item_name(
+            payment_info, payment, i18n=i18n, language=language, units=units
+        ),
+        amount=amount,
+    )
+    await register_income_after_commit(session, lknpd_service, request)
