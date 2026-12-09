@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
   import { THEME_PREFERENCE_DEFAULT, type ThemeOption } from "$lib/webapp/themePreference.js";
@@ -361,6 +362,23 @@
       if (supportStore.openedTicketId) supportTicketScreen.load();
     } else if (screen === "status") statusScreen.load();
     else if (screen === "surveys") surveyScreen.load();
+  });
+
+  // Warm the chunks of the bottom navigation sections once the first screen is
+  // up, so a first visit renders the section instead of a loading placeholder.
+  // Support stays on demand: its rich text editor is the reason screens are lazy.
+  onMount(() => {
+    const warm = () => {
+      inviteScreen.load();
+      installGuideScreen.load();
+      if (devicesEnabled) devicesScreen.load();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const idle = window.requestIdleCallback(warm, { timeout: 4000 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(warm, 2000);
+    return () => window.clearTimeout(timer);
   });
 
   const programEntryPlacement = $derived(
