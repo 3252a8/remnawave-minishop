@@ -64,6 +64,37 @@ def paid_period_end(
     return start + timedelta(days=days)
 
 
+# Providers that report the end of their own term, counted from their own billing
+# date rather than from the local subscription end.
+PROVIDER_TERM_PROVIDERS = frozenset({"tribute"})
+
+
+def provider_term_end(
+    provider_end: datetime,
+    *,
+    period_start: datetime,
+    now: datetime,
+    renews_provider_term: bool,
+    previous_provider_end: datetime | None,
+) -> datetime:
+    """Place days the subscription already has on top of a provider's own term.
+
+    A payment that replaces another provider adds the days a regular payment would
+    start after (the remaining term, a pending accrual) to the provider's end once.
+    A renewal of the provider's term keeps the days the subscription has beyond the
+    provider's previous end, or beyond now once that end has passed, so the new
+    provider end never cuts them back. Without a remembered provider end nothing is
+    carried, as before.
+    """
+    if not renews_provider_term:
+        base = now
+    elif previous_provider_end is not None:
+        base = max(previous_provider_end, now)
+    else:
+        base = period_start
+    return max(period_start, provider_end + max(timedelta(0), period_start - base))
+
+
 def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
     days = sale_mode_duration_days(sale_mode)
     if days is None or sale_mode.split("@", 1)[0].split("|", 1)[0] != "subscription":

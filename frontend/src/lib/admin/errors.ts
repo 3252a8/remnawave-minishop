@@ -1,3 +1,5 @@
+import { isNetworkFailure } from "../webapp/requestErrors.js";
+
 type AdminErrorPayload = {
   code?: unknown;
   detail?: unknown;
@@ -164,6 +166,26 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   no_channels: "error_no_channels",
   no_telegram_account: "error_no_telegram_account",
   not_found: "error_not_found",
+  already_partner: "error_partner_already_partner",
+  application_not_found: "error_not_found",
+  application_user_deleted: "error_partner_application_user_deleted",
+  insufficient_partner_balance: "error_partner_insufficient_balance",
+  invalid_commission_rate: "error_partner_invalid_commission_rate",
+  invalid_withdrawal_transition: "error_partner_withdrawal_transition",
+  partner_balance_zero_amount: "error_partner_zero_amount",
+  partner_closed: "error_partner_closed",
+  partner_encryption_key_invalid: "error_partner_requisites_unavailable",
+  partner_encryption_key_missing: "error_partner_requisites_unavailable",
+  partner_not_found: "error_partner_not_found",
+  pause_reason_required: "error_partner_reason_required",
+  reason_required: "error_partner_reason_required",
+  referral_program_enabled: "error_partner_referral_program_enabled",
+  settlement_amount_required: "partners_settlement_amount_required",
+  stale_application: "error_partner_stale_application",
+  stale_withdrawal: "error_partner_stale_withdrawal",
+  withdrawal_not_found: "error_not_found",
+  withdrawal_rejection_reason_required: "error_partner_reason_required",
+  withdrawal_requisites_unavailable: "error_partner_requisites_unavailable",
   promo_partner_conflict: "promo_partner_conflict",
   promo_partner_discount_required: "promo_partner_discount_required",
   promo_partner_inactive: "promo_partner_inactive",
@@ -215,6 +237,11 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   unknown_shortcode: "broadcast_unknown_shortcode",
   webapp_url_unavailable: "error_webapp_url_unavailable",
   write_failed: "error_write_failed",
+  account_identifier_required: "error_role_account_required",
+  account_not_found: "error_role_account_not_found",
+  invalid_role_request: "error_role_change_rejected",
+  owner_role_required: "error_role_owner_required",
+  role_revoke_failed: "error_role_revoke_failed",
 };
 
 function errorPayload(value: unknown): AdminErrorPayload | null {
@@ -244,18 +271,42 @@ function structuredErrorText(value: unknown): string {
   );
 }
 
-export function adminErrorMessage(result: unknown, at: AdminTranslate, fallback = ""): string {
-  if (!result) return fallback || at("error", {}, "Error");
-
+/** The reply envelope: a rejected reply itself, or the one a failed request carries. */
+function errorReply(result: unknown): AdminErrorPayload | null {
   const response = errorPayload(result);
-  const payload = errorPayload(response?.payload) || response;
+  return errorPayload(response?.payload) || response;
+}
+
+function errorCode(result: unknown, payload = errorReply(result)): string {
   const nestedError = errorPayload(payload?.error);
-  const code =
+  return (
     scalarErrorText(result) ||
     scalarErrorText(payload?.error) ||
     scalarErrorText(nestedError?.code) ||
     scalarErrorText(nestedError?.error) ||
-    scalarErrorText(payload?.code);
+    scalarErrorText(payload?.code)
+  );
+}
+
+/** A bare code such as `load_failed` or `section_component_missing:users`. */
+const BARE_ERROR_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?::\S*)?$/;
+
+/** One text for the whole admin when the server could not be reached or did not answer in time. */
+function adminNetworkErrorMessage(at: AdminTranslate): string {
+  return at(
+    "error_network",
+    {},
+    "No connection to the server. Check your connection and try again."
+  );
+}
+
+export function adminErrorMessage(result: unknown, at: AdminTranslate, fallback = ""): string {
+  if (!result) return fallback || at("error", {}, "Error");
+  if (isNetworkFailure(result)) return adminNetworkErrorMessage(at);
+
+  const payload = errorReply(result);
+  const nestedError = errorPayload(payload?.error);
+  const code = errorCode(result, payload);
   const rawMessage =
     typeof result === "string"
       ? ""
@@ -277,5 +328,19 @@ export function adminErrorMessage(result: unknown, at: AdminTranslate, fallback 
     return base;
   }
 
-  return rawMessage || code || fallback || at("error", {}, "Error");
+  const text = rawMessage || code;
+  // An unknown bare code says nothing to the reader: the caller's translated text explains it.
+  if (fallback && (!text || BARE_ERROR_CODE.test(text))) return fallback;
+  return text || at("error", {}, "Error");
+}
+
+/**
+ * Text for a failed load (a list, a card, a dashboard): the translated reason when the admin
+ * knows the code, the common text for a lost connection, otherwise the translated fallback.
+ * Server text for other codes is English, and a thrown error's own text is never for the reader.
+ */
+export function adminLoadErrorMessage(error: unknown, at: AdminTranslate, fallback = ""): string {
+  const text = fallback || at("load_failed", {}, "Failed to load data");
+  if (isNetworkFailure(error)) return adminNetworkErrorMessage(at);
+  return ADMIN_ERROR_KEYS[errorCode(error)] ? adminErrorMessage(error, at, text) : text;
 }

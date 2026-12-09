@@ -18,6 +18,7 @@
     Trash2,
     TriangleAlert,
   } from "$components/ui/icons.js";
+  import { adminLoadErrorMessage } from "$lib/admin/errors.js";
   import { builtApiPath } from "$lib/webapp/publicApi";
   import type { AdminApi } from "../adminStores";
   import PluginApplyDialog from "./PluginApplyDialog.svelte";
@@ -166,7 +167,12 @@
     try {
       await action();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message.replaceAll("_", " ") : String(cause);
+      // Only the plugin list is loaded here.
+      error = adminLoadErrorMessage(
+        cause,
+        at,
+        at("plugins_load_failed", {}, "Could not load the plugin list. Try again.")
+      );
     } finally {
       busy = false;
     }
@@ -174,7 +180,12 @@
 
   async function refreshInventory(): Promise<Inventory> {
     const result = await api("/admin/plugins");
-    if (!result?.ok) throw new Error(responseError(result, "plugins_unavailable"));
+    if (!result?.ok) {
+      // The reply travels with the error, so a known reason is shown translated.
+      throw Object.assign(new Error(responseError(result, "plugins_unavailable")), {
+        payload: result ?? {},
+      });
+    }
     inventory = result as unknown as Inventory;
     return inventory;
   }

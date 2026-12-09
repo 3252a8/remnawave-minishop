@@ -125,6 +125,21 @@ export function paymentProviderDisplay(
   };
 }
 
+/** Human provider name shared by the payments table cell and the payment dialog. */
+export function paymentProviderLabel(
+  provider: string | null | undefined,
+  at: (key: string, params?: Record<string, unknown>, fallback?: string) => string
+): string {
+  if (provider === "admin_gift") return at("gifts_source_admin", {}, "From administrator");
+  if (provider === "subscription_days") {
+    return at("payments_provider_subscription_days", {}, "Subscription days");
+  }
+  if (provider === "partner_balance") {
+    return at("payments_provider_partner_balance", {}, "Partner balance");
+  }
+  return paymentProviderDisplay(provider).label;
+}
+
 function formatGbAmountPlain(value: number | string | null | undefined): string {
   if (value == null || value === "") return "";
   const amount = Number(value);

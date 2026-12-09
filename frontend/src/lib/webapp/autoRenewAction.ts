@@ -18,6 +18,15 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
+/**
+ * The server envelope of a failed request. A rejected 4xx envelope is thrown as is, while the
+ * API client throws 5xx and 429 replies as an Error that keeps the envelope in `payload`.
+ * A network failure has no envelope, so its transport text never reaches the toast.
+ */
+function failureEnvelope(error: unknown): Record<string, unknown> {
+  return error instanceof Error ? asRecord(asRecord(error).payload) : asRecord(error);
+}
+
 export function createAutoRenewAction({
   billing,
   getBusy,
@@ -39,7 +48,7 @@ export function createAutoRenewAction({
       );
       await loadData({ fresh: true, preserveView: true });
     } catch (error: unknown) {
-      const errorRecord = asRecord(error);
+      const errorRecord = failureEnvelope(error);
       if (errorRecord.error === "auto_renew_requires_saved_method") {
         showToast(t("wa_auto_renew_requires_saved_method"));
       } else if (!enabled && errorRecord.error === "auto_renew_tribute_cancel_required") {
@@ -78,7 +87,7 @@ export function createAutoRenewAction({
       showToast(t("wa_auto_renew_disabled"));
       await loadData({ fresh: true, preserveView: true });
     } catch (error: unknown) {
-      const record = asRecord(error);
+      const record = failureEnvelope(error);
       showToast(record.message || t("wa_auto_renew_update_failed"));
     } finally {
       setBusy(false);

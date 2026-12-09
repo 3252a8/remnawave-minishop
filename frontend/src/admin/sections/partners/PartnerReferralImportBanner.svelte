@@ -3,7 +3,11 @@
   import { CheckCircle2, RefreshCw, TriangleAlert, UserPlus } from "$components/ui/icons.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
-  import { shouldShowPartnerReferralImport } from "$lib/admin/partnerProgramUi.js";
+  import {
+    partnerAdminErrorMessage,
+    shouldShowPartnerReferralImport,
+  } from "$lib/admin/partnerProgramUi.js";
+  import { requirePartnerAdminResponse } from "$lib/admin/partnerProgramApi.js";
   import type { AdminApi } from "../../adminStores.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -63,7 +67,14 @@
       path: string,
       options?: RequestOptions
     ) => Promise<Record<string, unknown>>;
-    return call(path, options);
+    // A rejected reply ({ok:false}, e.g. 409 referral_program_enabled) must not read as zeros
+    // or as a successful conversion.
+    return requirePartnerAdminResponse(await call(path, options));
+  }
+
+  function referralProgramTurnedOn(reason: unknown): boolean {
+    const payload = (reason as { payload?: { error?: unknown } } | null)?.payload;
+    return payload?.error === "referral_program_enabled";
   }
 
   async function loadPreview(): Promise<void> {
@@ -93,11 +104,13 @@
       }
       visible = shouldShowPartnerReferralImport(preview.importable, preview.conflicts, previewMode);
     } catch (reason) {
-      visible = true;
-      error =
-        reason instanceof Error
-          ? reason.message
-          : at("partners_bulk_import_failed", {}, "Could not count referrals");
+      // The referral system was turned on meanwhile: the conversion no longer applies.
+      visible = !referralProgramTurnedOn(reason);
+      error = partnerAdminErrorMessage(
+        reason,
+        at,
+        at("partners_bulk_import_failed", {}, "Could not count referrals")
+      );
     } finally {
       loading = false;
     }
@@ -133,10 +146,11 @@
       await loadPreview();
       confirmOpen = false;
     } catch (reason) {
-      error =
-        reason instanceof Error
-          ? reason.message
-          : at("partners_bulk_import_failed", {}, "Could not convert referrals");
+      error = partnerAdminErrorMessage(
+        reason,
+        at,
+        at("partners_bulk_import_failed", {}, "Could not convert referrals")
+      );
     } finally {
       busy = false;
     }

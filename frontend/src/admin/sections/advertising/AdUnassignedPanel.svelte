@@ -18,7 +18,7 @@
   import type { components } from "$lib/api/openapi.generated";
   import type { AdminSortSpec } from "$lib/admin/tableSort.js";
   import AdTouchUser from "./AdTouchUser.svelte";
-  import { adError, adDate, type Translate } from "./types";
+  import { adErrorMessage, adDate, type Translate } from "./types";
   let { at, onOpenUserCard }: { at: Translate; onOpenUserCard?: (userId: number) => void } =
     $props();
   const dateSort: AdminSortSpec = { asc: "date_asc", desc: "date_desc", defaultDirection: "desc" };
@@ -68,7 +68,7 @@
       if (response.ok === true) {
         pendingTouch = null;
         await load();
-      } else error = at("ads_action_failed", { reason: adError(response) });
+      } else error = adErrorMessage(response, at);
     } catch {
       error = at("ads_load_failed");
     } finally {

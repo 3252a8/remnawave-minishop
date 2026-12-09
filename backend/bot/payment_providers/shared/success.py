@@ -482,13 +482,16 @@ async def finalize_successful_payment(
 
     active_subscription = None
     tribute_subscription_event = base == "subscription" and stored_provider.lower() == "tribute"
-    if base in {"subscription", "tariff_upgrade"} and not tribute_subscription_event:
+    if base in {"subscription", "tariff_upgrade"}:
+        # Tribute renewing itself is the one payment a live Tribute recurrence may make, but its
+        # checkout context still has to be checked against the locked current subscription.
         active_subscription = await subscription_dal.get_active_subscription_by_user_id_for_update(
             req.session,
             req.user_id,
         )
         if (
-            active_subscription is not None
+            not tribute_subscription_event
+            and active_subscription is not None
             and str(getattr(active_subscription, "provider", "") or "").strip().lower() == "tribute"
             and bool(getattr(active_subscription, "auto_renew_enabled", False))
         ):

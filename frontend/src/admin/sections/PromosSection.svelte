@@ -210,8 +210,8 @@
   );
   const promoTableLayout = $derived({
     columnWidths: showPromoSource
-      ? ["152px", "130px", "9%", "auto", "9%", "8%", "9%", "7%", "8%", "212px"]
-      : ["184px", "10%", "auto", "9%", "9%", "9%", "9%", "10%", "232px"],
+      ? ["144px", "116px", "8%", "auto", "7%", "7%", "9%", "8%", "8%", "212px"]
+      : ["168px", "9%", "auto", "8%", "8%", "9%", "9%", "9%", "232px"],
     minWidth: "1040px",
   });
   const sourceLabel = $derived(at("promo_col_origin"));
@@ -918,6 +918,7 @@
   open={promoCreateOpen}
   draft={promoDraft}
   balanceCurrency={promosStore.promoBalanceCurrency}
+  creating={Boolean(promosStore.promoCreating)}
   usesCheckout={promoCreateUsesCheckout}
   {scopeItems}
   searchPartners={promosStore.searchPromoPartners}

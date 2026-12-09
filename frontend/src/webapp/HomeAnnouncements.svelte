@@ -3,6 +3,7 @@
   import type { components } from "$lib/api/openapi.generated";
   import { readBannerPreview } from "$lib/webapp/bannerPreview";
   import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
+  import { HOME_BANNER_POLL_MS, homeBannerPollDelay } from "$lib/webapp/homeBannerPolling";
   import type { Translate } from "$lib/webapp/types";
   import { ChevronDown, Megaphone } from "$components/ui/icons.js";
   import { unitPluralBucket } from "$lib/webapp/plurals";
@@ -56,17 +57,13 @@
       clearTimeout(timer);
       if (document.hidden) return;
       active = true;
-      let delay = 60_000;
+      let delay = HOME_BANNER_POLL_MS;
       try {
         const result = unwrap(await request("/home/banners"));
         if (!stopped) banners = Array.isArray(result.banners) ? result.banners : [];
-        if (result.next_change_at)
-          delay = Math.min(
-            delay,
-            Math.max(250, Date.parse(result.next_change_at) - Date.now() + 50)
-          );
+        delay = homeBannerPollDelay(result.next_change_at);
       } catch {
-        if (!stopped) banners = [];
+        // Keep the last list: a failed poll says nothing about the banners themselves.
       } finally {
         active = false;
         if (!stopped) timer = setTimeout(refresh, delay);

@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -12,9 +12,12 @@ import main_worker
 import pytest
 from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 from aiogram.methods import SendMessage
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from bot.services import panel_webhook_service as panel
 from bot.services import subscription_lifecycle_notifications as lifecycle
+from db.base import Base
+from db.models import Subscription, User
 from tests.support.settings_stub import settings_stub
 
 
@@ -195,11 +198,9 @@ def assert_signed_webhook_delivery(
     email_service.send_rendered_email.assert_awaited_once()
     assert email_service.send_rendered_email.await_args.kwargs["email"] == "user@example.test"
     assert recorded == {f"{stage_key}:telegram", f"{stage_key}:email"}
-    if telegram_id is None:
-        panel_lookup.assert_awaited_with(session, expected_reference, with_suspension=True)
-        telegram_lookup.assert_not_awaited()
-    else:
-        telegram_lookup.assert_awaited_with(session, 555, with_suspension=True)
+    # The panel user reference resolves the recipient before any Telegram ID.
+    panel_lookup.assert_awaited_with(session, expected_reference, with_suspension=True)
+    telegram_lookup.assert_not_awaited()
 
 
 @pytest.mark.parametrize(("event_name", "meta", "stage_key"), EXPIRATION_CASES)
@@ -244,3 +245,78 @@ def test_telegram_failure_retries_without_resending_delivered_email(
         True,
         telegram_error=error,
     )
+
+
+def test_webhook_resolves_recipient_by_panel_user_before_telegram_id(tmp_path):
+    """A Telegram ID on a panel user never selects another panel user's subscription."""
+
+    async def run():
+        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'webhook.sqlite'}")
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+            factory = async_sessionmaker(engine, expire_on_commit=False)
+            expiry = datetime(2027, 1, 10, tzinfo=UTC)
+            async with factory() as session:
+                session.add_all(
+                    [
+                        User(user_id=1, telegram_id=555, panel_user_uuid="panel-a"),
+                        User(user_id=2, telegram_id=None, panel_user_uuid="panel-b"),
+                        User(user_id=3, telegram_id=777, panel_user_uuid=None),
+                        Subscription(
+                            subscription_id=10,
+                            user_id=1,
+                            panel_user_uuid="panel-a",
+                            panel_subscription_uuid="link-a",
+                            end_date=expiry + timedelta(hours=6),
+                            is_active=True,
+                        ),
+                        Subscription(
+                            subscription_id=20,
+                            user_id=2,
+                            panel_user_uuid="panel-b",
+                            panel_subscription_uuid="link-b",
+                            end_date=expiry,
+                            is_active=True,
+                        ),
+                    ]
+                )
+                await session.commit()
+
+            service = panel.PanelWebhookService(
+                SimpleNamespace(),
+                settings_stub(PANEL_WEBHOOK_SECRET="secret"),
+                SimpleNamespace(),
+                factory,
+                object(),
+            )
+
+            async def resolve(payload):
+                async with factory() as session:
+                    user = await service._user_for_payload(session, payload)
+                    sub = await service._subscription_for_payload(session, payload, user)
+                    return (
+                        getattr(user, "user_id", None),
+                        getattr(sub, "subscription_id", None),
+                    )
+
+            expire_at = expiry.isoformat()
+            # Panel user B carries user A's Telegram ID by mistake.
+            assert await resolve({"uuid": "panel-b", "telegramId": 555, "expireAt": expire_at}) == (
+                2,
+                20,
+            )
+            # Another shop's panel user of the same person is not user A's subscription.
+            assert await resolve({"uuid": "panel-c", "telegramId": 555, "expireAt": expire_at}) == (
+                None,
+                None,
+            )
+            # A user without a panel account still gets the panel's notice by Telegram ID.
+            assert await resolve({"uuid": "panel-d", "telegramId": 777, "expireAt": expire_at}) == (
+                3,
+                None,
+            )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())

@@ -367,6 +367,12 @@
   .admin-user-facts .admin-user-ref-row:has(.admin-user-ref-value small) {
     grid-column: 1 / -1;
   }
+  .admin-user-facts.admin-meta-list > .admin-user-reward-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-user-facts .admin-user-reward-row > .admin-btn {
+    width: 100%;
+  }
   .admin-user-facts.admin-meta-list > li {
     padding: 10px;
   }

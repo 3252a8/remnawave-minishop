@@ -77,8 +77,9 @@ async def handle_view_user_logs(
                 # Worded like the web journal; short and bounded, so never cut.
                 content_preview = hd.quote(reward_journal_text(reward, _))
             else:
-                content_preview = (log.content or "")[:50] + (
-                    "..." if len(log.content or "") > 50 else ""
+                # Users write this text; quote it after cutting so no entity is split.
+                content_preview = hd.quote(
+                    (log.content or "")[:50] + ("..." if len(log.content or "") > 50 else "")
                 )
 
             logs_text_parts.append(

@@ -15,6 +15,7 @@
     selectedPartner,
     previewMode,
     importPreview,
+    importPreviewError = "",
     balanceModes,
     balancePreviewValue,
     money,
@@ -33,6 +34,8 @@
     selectedPartner: PartnerRow;
     previewMode: boolean;
     importPreview: ImportPreview;
+    /** The referral count failed to load; the counts are unknown, not zero. */
+    importPreviewError?: string;
     balanceModes: readonly BalanceMode[];
     balancePreviewValue: number;
     money: (value: number) => string;
@@ -126,6 +129,8 @@
         <ArrowRight size={15} />
         <strong>{money(balancePreviewValue)}</strong>
       </div>
+    {:else if dialog === "import" && importPreviewError}
+      <p class="admin-error" role="alert">{importPreviewError}</p>
     {:else if dialog === "import"}
       <div class="partners-import-preview">
         <span>
@@ -177,7 +182,7 @@
       <AdminButton
         variant={dialog === "status" || dialog === "link" ? "danger" : "primary"}
         onclick={completeDialog}
-        disabled={actionBusy || rateChangeInvalid}
+        disabled={actionBusy || rateChangeInvalid || (dialog === "import" && !!importPreviewError)}
       >
         {at("confirm", {}, "Confirm")}
       </AdminButton>

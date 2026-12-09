@@ -290,4 +290,16 @@ describe("partner program admin API", () => {
       "reason_required"
     );
   });
+
+  it("keeps the rejected envelope on the error so the code can be translated", () => {
+    const reply = { ok: false, error: "partner_not_found", message: "partner_not_found" };
+    let caught: unknown;
+    try {
+      requirePartnerAdminResponse(reply);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as { payload?: unknown }).payload).toEqual(reply);
+  });
 });

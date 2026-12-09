@@ -75,6 +75,10 @@ from .chain_0148_survey_audiences import CHAIN_0148_SURVEY_AUDIENCES
 from .chain_0149_home_banner_audiences import CHAIN_0149_HOME_BANNER_AUDIENCES
 from .chain_0150_survey_promo_deliveries import CHAIN_0150_SURVEY_PROMO_DELIVERIES
 from .chain_0151_survey_banners import CHAIN_0151_SURVEY_BANNERS
+from .chain_0152_payment_lknpd_receipt import CHAIN_0152_PAYMENT_LKNPD_RECEIPT
+from .chain_0153_subscription_provider_period_end import (
+    CHAIN_0153_SUBSCRIPTION_PROVIDER_PERIOD_END,
+)
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -151,4 +155,6 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0149_HOME_BANNER_AUDIENCES,
     *CHAIN_0150_SURVEY_PROMO_DELIVERIES,
     *CHAIN_0151_SURVEY_BANNERS,
+    *CHAIN_0152_PAYMENT_LKNPD_RECEIPT,
+    *CHAIN_0153_SUBSCRIPTION_PROVIDER_PERIOD_END,
 ]

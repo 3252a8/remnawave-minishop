@@ -31,6 +31,7 @@ from bot.handlers.admin.sync_admin_common import _subscription_update_reason_lab
 from bot.handlers.admin.sync_admin_identity import _select_existing_subscription_for_panel_sync
 from bot.handlers.admin.sync_admin_summary import localized_sync_details
 from bot.middlewares.i18n import JsonI18n
+from bot.services.panel_identity_match import panel_origin_fingerprint
 from db.models import Subscription
 
 
@@ -73,8 +74,26 @@ def test_panel_sync_adopts_active_subscription_without_panel_link() -> None:
     assert selected is imported
 
 
-def test_panel_sync_does_not_adopt_different_linked_subscription() -> None:
-    linked = SimpleNamespace(panel_subscription_uuid="another-short-uuid")
+@pytest.mark.parametrize("active", [True, False])
+def test_panel_sync_follows_reset_link_of_the_same_panel_user(active: bool) -> None:
+    # Resetting the link in the panel changes only the short link of the panel user.
+    linked = SimpleNamespace(panel_subscription_uuid="link-before-reset")
+
+    selected = _select_existing_subscription_for_panel_sync(
+        user_id=42,
+        panel_uuid="panel-user",
+        panel_subscription_uuid="link-after-reset",
+        previous_panel_uuid=None,
+        subscriptions_by_panel_uuid={},
+        active_subscriptions_by_user_panel={(42, "panel-user"): linked} if active else {},
+        subscriptions_by_user_panel={(42, "panel-user"): linked},
+    )
+
+    assert selected is linked
+
+
+def test_panel_sync_does_not_adopt_another_panel_users_subscription() -> None:
+    other = SimpleNamespace(panel_subscription_uuid="other-link")
 
     selected = _select_existing_subscription_for_panel_sync(
         user_id=42,
@@ -82,8 +101,9 @@ def test_panel_sync_does_not_adopt_different_linked_subscription() -> None:
         panel_subscription_uuid="panel-short-uuid",
         previous_panel_uuid=None,
         subscriptions_by_panel_uuid={},
-        active_subscriptions_by_user_panel={(42, "panel-user"): linked},
-        subscriptions_by_user_panel={(42, "panel-user"): linked},
+        active_subscriptions_by_user_panel={(42, "other-panel-user"): other},
+        subscriptions_by_user_panel={(42, "other-panel-user"): other},
+        subscriptions_by_user={42: {"other-panel-user": other}},
     )
 
     assert selected is None
@@ -144,7 +164,7 @@ def test_panel_sync_recovers_only_unambiguous_legacy_identity(
         ),
     ],
 )
-def test_panel_sync_limits_legacy_link_recovery_to_numeric_upgrade(
+def test_panel_sync_matches_the_panel_users_record_for_any_link_shape(
     panel_uuid: str, old_link: str, new_link: str, numeric_generation: bool
 ) -> None:
     linked = Subscription(panel_subscription_uuid=old_link)
@@ -158,15 +178,7 @@ def test_panel_sync_limits_legacy_link_recovery_to_numeric_upgrade(
         subscriptions_by_user_panel={(42, panel_uuid): linked},
         numeric_generation=numeric_generation,
     )
-    expected = (
-        linked
-        if panel_uuid == "42"
-        and numeric_generation
-        and new_link == ("native-short-link")
-        and old_link != "another-short-link"
-        else None
-    )
-    assert selected is expected
+    assert selected is linked
 
 
 def test_panel_description_for_user_excludes_email():
@@ -809,6 +821,124 @@ def test_panel_sync_imports_new_user_and_subscription_without_verifying_email(id
     assert imported["panel_user_uuid"] == panel_uuid
     assert upsert_subscription.await_args.args[1]["user_id"] == user.user_id
     assert upsert_subscription.await_args.args[1]["panel_subscription_uuid"] == "new-subscription"
+
+
+def test_panel_sync_keeps_paid_subscription_after_panel_link_reset():
+    panel_uuid = "3b54e1e6-b4d2-4f35-970d-454919f45b31"
+    origin = panel_origin_fingerprint("https://panel.example.test/api")
+    panel_user = {
+        "uuid": panel_uuid,
+        "shortUuid": "link-after-reset",
+        "telegramId": 123456789,
+        "status": "ACTIVE",
+        "expireAt": "2027-01-01T00:00:00Z",
+    }
+    user = SimpleNamespace(
+        user_id=42,
+        panel_user_uuid=panel_uuid,
+        panel_origin=origin,
+        panel_username=None,
+        minishop_id="ms_paid",
+        telegram_id=123456789,
+        email=None,
+        username=None,
+        first_name=None,
+        last_name=None,
+        lifetime_used_traffic_bytes=None,
+    )
+    paid = SimpleNamespace(
+        subscription_id=10,
+        user_id=42,
+        panel_user_uuid=panel_uuid,
+        panel_subscription_uuid="link-before-reset",
+        end_date=datetime(2027, 1, 1, tzinfo=UTC),
+        is_active=True,
+        status_from_panel="ACTIVE",
+        provider="yookassa",
+        duration_months=12,
+        last_connected_at=None,
+        grace_until=None,
+    )
+    session = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock(), rollback=AsyncMock())
+    sync_indexes = {
+        "users_by_telegram_id": {123456789: user},
+        "users_by_user_id": {42: user},
+        "users_by_panel_uuid": {panel_uuid: user},
+        "users_by_email": {},
+        "subscriptions_by_panel_uuid": {"link-before-reset": paid},
+        "active_subscriptions_by_user_panel": {(42, panel_uuid): paid},
+        "subscriptions_by_user_panel": {(42, panel_uuid): paid},
+        "subscriptions_by_user": {42: {panel_uuid: paid}},
+    }
+    update_subscription = AsyncMock(return_value=paid)
+    empty_record = SimpleNamespace(
+        subscription_id=11,
+        user_id=42,
+        panel_user_uuid=panel_uuid,
+        is_active=True,
+        end_date=paid.end_date,
+    )
+    upsert_subscription = AsyncMock(return_value=empty_record)
+
+    with (
+        patch(
+            "bot.handlers.admin.sync_admin_runner.capture_subscription_snapshot",
+            AsyncMock(return_value=None),
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner.acquire_subscription_background_sync_lock",
+            AsyncMock(),
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner._prefetch_sync_indexes",
+            AsyncMock(return_value=sync_indexes),
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner._panel_identity_view_for_comparison",
+            AsyncMock(return_value=(panel_user, True)),
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner._panel_identity_matches_user",
+            return_value=True,
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner.subscription_dal.update_subscription",
+            update_subscription,
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner.subscription_dal.upsert_subscription",
+            upsert_subscription,
+        ),
+        patch(
+            "bot.handlers.admin.sync_admin_runner.panel_sync_dal.update_panel_sync_status",
+            AsyncMock(),
+        ),
+    ):
+        result = asyncio.run(
+            _perform_sync_impl(
+                panel_service=SimpleNamespace(
+                    get_all_panel_users=AsyncMock(return_value=[panel_user])
+                ),
+                session=session,
+                settings=SimpleNamespace(
+                    PANEL_API_URL="https://panel.example.test/api",
+                    DEFAULT_LANGUAGE="ru",
+                    user_traffic_limit_bytes=0,
+                ),
+                i18n_instance=JsonI18n("locales", default="ru"),
+            )
+        )
+
+    assert result["status"] == "completed", result["errors"]
+    # The paid record follows the new link instead of being replaced by an empty one.
+    upsert_subscription.assert_not_awaited()
+    update_subscription.assert_awaited_once()
+    assert update_subscription.await_args.args[1] == 10
+    assert update_subscription.await_args.args[2] == {"panel_subscription_uuid": "link-after-reset"}
+    # The replaced-rows cleanup spares the paid record itself.
+    deactivate = session.execute.await_args_list[0].args[0]
+    assert "subscriptions.subscription_id != :subscription_id_1" in str(deactivate)
+    assert deactivate.compile().params["subscription_id_1"] == 10
 
 
 @pytest.mark.parametrize("has_login_identity", [True, False])

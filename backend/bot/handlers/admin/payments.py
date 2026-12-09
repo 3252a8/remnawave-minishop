@@ -1,3 +1,4 @@
+import html
 import io
 import logging
 from datetime import UTC, datetime
@@ -51,7 +52,7 @@ def format_payment_text(payment: Payment, i18n: JsonI18n, lang: str, settings: S
     if payment.user and payment.user.username:
         user_info += f" (@{payment.user.username})"
     elif payment.user and payment.user.first_name:
-        user_info += f" ({payment.user.first_name})"
+        user_info += f" ({html.escape(payment.user.first_name)})"
 
     payment_date = payment.created_at.strftime("%Y-%m-%d %H:%M") if payment.created_at else "N/A"
 

@@ -43,23 +43,17 @@ def _select_existing_subscription_for_panel_sync(
     if existing is not None:
         return existing
 
-    active = active_subscriptions_by_user_panel.get((user_id, panel_uuid))
-    if active is not None and not active.panel_subscription_uuid:
-        return active
+    # The panel user reference identifies the subscription. Its link changes
+    # whenever the link is reset in the panel, so the panel user's current
+    # record adopts the new link instead of being replaced by an empty one.
+    current = active_subscriptions_by_user_panel.get(
+        (user_id, panel_uuid)
+    ) or subscriptions_by_user_panel.get((user_id, panel_uuid))
+    if current is not None:
+        return current
     if previous_panel_uuid:
         return subscriptions_by_user_panel.get((user_id, previous_panel_uuid))
     if not numeric_generation or numeric_panel_user_id(panel_uuid) is None:
-        return None
-
-    # An older worker could update the user reference without updating the
-    # subscription link. Only adopt the explicit UUID -> short-link transition;
-    # a different existing short link still represents a distinct subscription.
-    current = active or subscriptions_by_user_panel.get((user_id, panel_uuid))
-    if current is not None:
-        if _is_uuid_reference(str(current.panel_subscription_uuid or "")) and not (
-            _is_uuid_reference(panel_subscription_uuid)
-        ):
-            return current
         return None
 
     # The user may already have a numeric reference while its subscriptions

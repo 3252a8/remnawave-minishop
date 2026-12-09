@@ -232,6 +232,7 @@ async def package_quote(
     sub: Subscription,
     selection: AddonSelection,
     now: datetime,
+    ends_by: datetime | None = None,
 ) -> tuple[Decimal | None, dict[str, Any]]:
     config = service.settings.tariffs_config
     if config is None or sub.tariff_key != selection.tariff_key:
@@ -248,6 +249,7 @@ async def package_quote(
             tariff_key=selection.tariff_key,
             currency=currency,
             now=now,
+            ends_by=ends_by,
         )
         return (
             (
@@ -279,6 +281,48 @@ async def package_quote(
     return None, {}
 
 
+async def days_quote(
+    session: AsyncSession,
+    service: SubscriptionService,
+    sub: Subscription,
+    selection: AddonSelection,
+    now: datetime,
+    daily: Decimal | None,
+) -> tuple[int | None, Decimal | None, dict[str, Any]]:
+    """Price an add-on and the whole days of the subscription that pay for it.
+
+    Devices last only until the end the spent days leave, so they are priced for
+    that window: the fewest days whose value covers the devices until the
+    shortened end. Traffic packages keep their fixed price.
+    """
+    price, hwid = await package_quote(session, service, sub, selection, now)
+    if price is None or not daily:
+        return None, price, hwid
+    days = int((price / daily).to_integral_value(rounding=ROUND_CEILING))
+    if selection.mode != "hwid_devices" or not sub.end_date:
+        return days, price, hwid
+    end = aware(sub.end_date)
+    try:
+        end - timedelta(days=days)
+    except OverflowError:
+        return days, price, hwid
+    # A shorter window never costs more, so the full-term price bounds the search
+    # and the predicate "these days pay for the window they leave" is monotonic.
+    best: tuple[int, Decimal, dict[str, Any]] | None = None
+    low, high = 1, days
+    while low <= high:
+        middle = (low + high) // 2
+        window_price, window_hwid = await package_quote(
+            session, service, sub, selection, now, ends_by=end - timedelta(days=middle)
+        )
+        if window_price is None or middle * daily < window_price:
+            low = middle + 1
+        else:
+            best = (middle, window_price, window_hwid)
+            high = middle - 1
+    return best or (days, price, hwid)
+
+
 async def attach_days_quotes(
     session: AsyncSession,
     service: SubscriptionService,
@@ -299,13 +343,8 @@ async def attach_days_quotes(
             plan.get("tariff_key"),
             plan.get("device_count") if mode == "hwid_devices" else plan.get("traffic_gb"),
         )
-        price, hwid = await package_quote(session, service, sub, selection, now)
+        days, price, hwid = await days_quote(session, service, sub, selection, now, daily)
         failure = reason or ("price_unavailable" if price is None else None)
-        days = (
-            int((price / daily).to_integral_value(rounding=ROUND_CEILING))
-            if price and daily
-            else None
-        )
         old_end = aware(sub.end_date) if sub.end_date else None
         try:
             new_end = old_end - timedelta(days=days) if old_end and days else None

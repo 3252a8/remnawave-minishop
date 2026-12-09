@@ -16,10 +16,14 @@ from ..shared import (
     payment_amount_and_currency_match,
     send_success_message_to_user,
 )
+from .lknpd_receipt import register_income_after_commit
 
 HWID_DEVICE_SALE_BASES = {"hwid_device", "hwid_devices", "hwid_devices_renewal"}
 DEFERRED_EVENTS_KEY = "_deferred_events"
 DEFERRED_SUCCESS_MESSAGE_KEY = "_deferred_success_message"
+# Sent only after the caller committed the payment: an LKNPD receipt cannot be
+# rolled back together with a failed transaction.
+DEFERRED_LKNPD_RECEIPT_KEY = "_deferred_lknpd_receipt"
 
 
 def is_hwid_device_sale_base(sale_mode_base: str) -> bool:
@@ -33,9 +37,11 @@ async def emit_yookassa_success_events(
 ) -> None:
     deferred_events = []
     deferred_success_message = None
+    deferred_receipt = None
     if isinstance(event_payload, dict):
         deferred_events = list(event_payload.pop(DEFERRED_EVENTS_KEY, []) or [])
         deferred_success_message = event_payload.pop(DEFERRED_SUCCESS_MESSAGE_KEY, None)
+        deferred_receipt = event_payload.pop(DEFERRED_LKNPD_RECEIPT_KEY, None)
     await events.emit_model(PaymentSucceededPayload.model_validate(event_payload))
     for item in deferred_events:
         if isinstance(item, dict) and item.get("event") and isinstance(item.get("payload"), dict):
@@ -51,6 +57,8 @@ async def emit_yookassa_success_events(
                 await events.emit(event_name, payload)
     if isinstance(deferred_success_message, dict):
         await send_success_message(**deferred_success_message)
+    if isinstance(deferred_receipt, dict):
+        await register_income_after_commit(**deferred_receipt)
 
 
 def metadata_value_present(value: Any | None) -> bool:

@@ -44,6 +44,17 @@ else:
 logger = logging.getLogger(__name__)
 
 
+def cancellation_details_dict(payment: Any) -> dict[str, Any] | None:
+    """Keep who cancelled a payment and why: auto-renew retries and consent revocation read it."""
+    details = getattr(payment, "cancellation_details", None)
+    if details is None:
+        return None
+    return {
+        "party": getattr(details, "party", None),
+        "reason": getattr(details, "reason", None),
+    }
+
+
 async def yookassa_webhook_route(request: web.Request) -> web.Response:
 
     try:
@@ -149,6 +160,7 @@ async def yookassa_webhook_route(request: web.Request) -> web.Response:
             if payment_data_from_notification.description
             else None,
             "payment_method": pm_dict,
+            "cancellation_details": cancellation_details_dict(payment_data_from_notification),
         }
 
         if notification_object.event in {

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 
 from bot.utils.telegram_markup import (
     is_profile_link_error,
@@ -31,6 +31,7 @@ class QueuedMessage:
     kwargs: dict[str, Any]
     callback: Callable[[Any], Awaitable[None]] | None = None  # Optional callback for result
     error_callback: Callable[[Exception], Awaitable[None]] | None = None
+    flood_retries: int = 0
 
 
 class MessageQueue:
@@ -40,6 +41,9 @@ class MessageQueue:
     PER_CHAT_MIN_INTERVAL_SECONDS = 1.0
     # Drop per-chat timestamps older than this to keep the dict bounded.
     PER_CHAT_TTL_SECONDS = 5.0
+    # A 429 is temporary: wait as Telegram asks and send the same message again.
+    MAX_FLOOD_RETRIES = 3
+    MAX_FLOOD_WAIT_SECONDS = 60.0
 
     def __init__(self, messages_per_second: float, burst_size: int = 5):
         self.messages_per_second = messages_per_second
@@ -86,6 +90,25 @@ class MessageQueue:
                 try:
                     await self._send_message(message)
                     self._record_send_time(message.chat_id)
+
+                except TelegramRetryAfter as exc:
+                    if message.flood_retries < self.MAX_FLOOD_RETRIES:
+                        message.flood_retries += 1
+                        wait_seconds = min(float(exc.retry_after), self.MAX_FLOOD_WAIT_SECONDS)
+                        logger.warning(
+                            "Telegram flood control for chat %s; retrying in %.0f s (attempt %s).",
+                            message.chat_id,
+                            wait_seconds,
+                            message.flood_retries,
+                        )
+                        await asyncio.sleep(wait_seconds)
+                        self.queue.appendleft(message)
+                        continue
+                    self.total_failed += 1
+                    logger.error(
+                        "Telegram flood control kept rejecting chat %s: %s", message.chat_id, exc
+                    )
+                    await self._notify_failure(message, exc)
 
                 except TelegramForbiddenError as exc:
                     self.total_failed += 1

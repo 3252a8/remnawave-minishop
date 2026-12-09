@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from aiogram import Bot
@@ -53,8 +52,14 @@ from ..shared import (
 from . import success_helpers as _success_helpers
 from .cancellation import cancellation_can_finalize, handle_auto_renew_cancellation
 from .legacy_auto_renew import ensure_legacy_auto_renew_payment
+from .lknpd_receipt import (
+    LknpdReceiptRequest,
+    lknpd_receipt_enabled,
+    register_purchase_income,
+)
 
 DEFERRED_EVENTS_KEY = _success_helpers.DEFERRED_EVENTS_KEY
+DEFERRED_LKNPD_RECEIPT_KEY = _success_helpers.DEFERRED_LKNPD_RECEIPT_KEY
 DEFERRED_SUCCESS_MESSAGE_KEY = _success_helpers.DEFERRED_SUCCESS_MESSAGE_KEY
 HWID_DEVICE_SALE_BASES = _success_helpers.HWID_DEVICE_SALE_BASES
 _emit_yookassa_success_events = _success_helpers.emit_yookassa_success_events
@@ -355,7 +360,7 @@ async def process_successful_payment(
             )
             return None
         if sale_mode_base in {"balance_topup", "trial", "extension"} or is_gift_sale(sale_mode):
-            await finalize_successful_payment(
+            outcome = await finalize_successful_payment(
                 PaymentSuccessRequest(
                     bot=bot,
                     settings=settings,
@@ -375,6 +380,18 @@ async def process_successful_payment(
                     log_prefix="YooKassa webhook",
                 )
             )
+            # An outcome means the finalizer has already committed the purchase.
+            if outcome is not None and lknpd_service is not None:
+                await register_purchase_income(
+                    session,
+                    lknpd_service,
+                    payment_info_from_webhook,
+                    payment_record,
+                    amount=payment_value,
+                    i18n=i18n,
+                    language=getattr(outcome, "language", None) or settings.DEFAULT_LANGUAGE,
+                    units=payment_units,
+                )
             return None
         method = payment_info_from_webhook.get("payment_method")
         method_type = method.get("type") if isinstance(method, dict) else None
@@ -523,10 +540,7 @@ async def process_successful_payment(
             or _sale_mode_tariff_key(sale_mode)
         )
         should_send_lknpd_receipt = bool(
-            lknpd_service
-            and lknpd_service.configured
-            and payment_info_from_webhook.get("paid") is True
-            and payment_info_from_webhook.get("status") == "succeeded"
+            lknpd_receipt_enabled(lknpd_service, payment_info_from_webhook)
             and payment_before_update
             and payment_before_update.status != "succeeded"
         )
@@ -764,18 +778,17 @@ async def process_successful_payment(
                     receipt_item_name = settings.LKNPD_RECEIPT_NAME_SUBSCRIPTION.format(
                         months=int(subscription_months)
                     )
-            try:
-                await lknpd_service.create_income_receipt(
-                    item_name=receipt_item_name,
+            # Registered by emit_yookassa_success_events once the caller has
+            # committed the payment, never inside a transaction that can roll back.
+            payment_succeeded_payload[DEFERRED_LKNPD_RECEIPT_KEY] = {
+                "session": session,
+                "lknpd_service": lknpd_service,
+                "request": LknpdReceiptRequest(
+                    payment_db_id=payment_db_id,
+                    item_name=str(receipt_item_name),
                     amount=payment_value,
-                    quantity=1.0,
-                    operation_time=datetime.now(UTC),
-                )
-            except Exception:
-                logger.exception(
-                    "Failed to send LKNPD receipt for payment %s",
-                    yk_payment_id_from_hook,
-                )
+                ),
+            }
         config_link_display, connect_button_url = await prepare_config_links(
             settings, activation_details.get("subscription_url") if activation_details else None
         )

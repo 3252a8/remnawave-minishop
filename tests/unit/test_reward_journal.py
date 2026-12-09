@@ -172,6 +172,47 @@ class BotRewardJournalTests(IsolatedAsyncioTestCase):
         assert "premium traffic 2 GB · 150.00 ₽" in text
         assert LEGACY in text
 
+    async def _add_user_written_log(self) -> None:
+        async with self.sessions.begin() as session:
+            session.add(MessageLog(target_user_id=2, event_type="command:/x<y", content="a <3"))
+
+    async def test_log_pages_quote_user_written_text(self):
+        await self._add_user_written_log()
+        message = SimpleNamespace(edit_text=AsyncMock())
+        async with self.sessions() as session:
+            logs = await message_log_dal.get_all_message_logs(session, 10, 0)
+            await logs_admin._display_formatted_logs(
+                target_message=message,
+                logs=logs,
+                total_logs=len(logs),
+                current_page_idx=0,
+                settings=SimpleNamespace(LOGS_PAGE_SIZE=10),
+                title_key="admin_all_logs_title",
+                base_pagination_callback_data="admin_logs:view_all",
+                i18n=I18N,
+                current_lang="ru",
+                session=session,
+            )
+        text = message.edit_text.await_args.args[0]
+        assert "a &lt;3" in text
+        assert "command:/x&lt;y" in text
+        assert "a <3" not in text
+
+    async def test_user_card_recent_actions_quote_user_written_text(self):
+        await self._add_user_written_log()
+        callback = SimpleNamespace(
+            data="ul:2:0", message=SimpleNamespace(edit_text=AsyncMock()), answer=AsyncMock()
+        )
+        async with self.sessions() as session:
+            user = await session.get(User, 2)
+            await handle_view_user_logs(
+                callback, user, session, SimpleNamespace(), I18N, "en", origin=""
+            )
+        text = callback.message.edit_text.await_args.args[0]
+        assert "a &lt;3" in text
+        assert "command:/x&lt;y" in text
+        assert "a <3" not in text
+
     async def test_csv_export_words_rewards_in_the_exporting_admin_language(self):
         callback = SimpleNamespace(
             data="admin_logs:export_csv",

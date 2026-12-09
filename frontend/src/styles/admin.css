@@ -3924,12 +3924,10 @@
 
 .admin-payment-stat strong {
   min-width: 0;
-  overflow: hidden;
   color: var(--admin-text);
   font-size: 13px;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .admin-payment-panel {
@@ -7139,15 +7137,9 @@
   padding-right: 4px;
 }
 
-.support-admin-list-panel > .admin-empty-state {
+.support-admin-list-panel > .admin-empty {
   align-self: stretch;
   min-height: 0;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  border: 1px dashed color-mix(in srgb, var(--admin-border) 84%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--admin-bg) 66%, transparent);
 }
 
 .support-admin-list-panel .support-inbox-row {

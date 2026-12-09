@@ -1,6 +1,6 @@
 import { DEFAULT_PARTNER_LIST_QUERY, loadPartnerPage } from "../partnerProgramApi.js";
 import { legacyMonthsToDays } from "../../webapp/subscriptionPeriods";
-import { adminErrorMessage } from "../errors.js";
+import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
 import { copyTextToClipboard } from "../../webapp/clipboard.js";
 import { withRoutePrefix } from "../../webapp/routes.js";
 import {
@@ -62,6 +62,8 @@ type PromosState = {
   promoBalanceCurrency: string;
   promosLoading: boolean;
   promoCreateOpen: boolean;
+  /** A create request is in flight; a second click must not issue another AUTO code. */
+  promoCreating: boolean;
   promoDraft: PromoDraft;
   promoEditOpen: boolean;
   promoEditing: Promo | null;
@@ -260,6 +262,7 @@ export function createPromosStore({
     promoBalanceCurrency: "",
     promosLoading: false,
     promoCreateOpen: false,
+    promoCreating: false,
     promoDraft: defaultPromoDraft(),
     promoEditOpen: false,
     promoEditing: null,
@@ -349,7 +352,7 @@ export function createPromosStore({
     if (scope) params.set("scope", scope);
     const data = await api(buildAdminPromosPath(params));
     if (!isOkResponse(data)) {
-      throw new AdminPromosError(adminErrorMessage(data, at, "Error"), data);
+      throw new AdminPromosError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -377,7 +380,7 @@ export function createPromosStore({
     });
     const data = await api(buildAdminPromoActivationsPath(promoId, params));
     if (!isOkResponse(data)) {
-      throw new AdminPromosError(adminErrorMessage(data, at, "Error"), data);
+      throw new AdminPromosError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -426,32 +429,36 @@ export function createPromosStore({
       state.promoBalanceCurrency = payload.balance_currency || "";
     } catch (error) {
       if (requestSeq !== promosRequestSeq) return;
-      if (error instanceof AdminPromosError) {
-        onToast(adminErrorMessage(error.payload, at, "Error"));
-      } else {
-        onToast(error instanceof Error ? error.message : String(error || "Error"));
-      }
+      onToast(adminLoadErrorMessage(error, at));
     } finally {
       if (requestSeq === promosRequestSeq) state.promosLoading = false;
     }
   }
 
   async function createPromo(): Promise<void> {
+    if (state.promoCreating) return;
     const draft = normalizeEffectPayload(snapshotForPayload(state.promoDraft));
 
-    const res = await api(buildAdminPromosPath(), {
-      method: "POST",
-      body: JSON.stringify(draft satisfies PostPayload<"/api/admin/promos">),
-    });
+    state.promoCreating = true;
+    try {
+      const res = await api(buildAdminPromosPath(), {
+        method: "POST",
+        body: JSON.stringify(draft satisfies PostPayload<"/api/admin/promos">),
+      });
 
-    if (isOkResponse(res)) {
-      invalidatePromosQueries();
-      onToast(at("promo_created_toast", {}, "Code created"));
-      state.promoCreateOpen = false;
-      state.promoDraft = defaultPromoDraft();
-      await loadPromos({ refresh: true });
-    } else {
-      onToast(adminErrorMessage(res, at, "Error"));
+      if (isOkResponse(res)) {
+        invalidatePromosQueries();
+        onToast(at("promo_created_toast", {}, "Code created"));
+        state.promoCreateOpen = false;
+        state.promoDraft = defaultPromoDraft();
+        await loadPromos({ refresh: true });
+      } else {
+        onToast(adminErrorMessage(res, at, "Error"));
+      }
+    } catch (error) {
+      onToast(adminErrorMessage(error, at));
+    } finally {
+      state.promoCreating = false;
     }
   }
 
@@ -516,6 +523,10 @@ export function createPromosStore({
     if (!options.skipPush) pushPromoPath(promo.id);
   }
 
+  function promoLoadFailedText(): string {
+    return at("promo_load_failed", {}, "Failed to load promo code");
+  }
+
   async function openPromoById(promoId: number, options: PromoOpenOptions = {}): Promise<void> {
     if (!options.skipPush) pushPromoPath(promoId);
     const cached = promos.find((promo) => promo.id === promoId);
@@ -526,14 +537,14 @@ export function createPromosStore({
     try {
       const response: PromoDetailResponse = await api(buildAdminPromoPath(promoId));
       if (!isOkResponse(response)) {
-        onToast(adminErrorMessage(response, at, "promo_load_failed"));
+        onToast(adminLoadErrorMessage(response, at, promoLoadFailedText()));
         if (!options.skipPush) pushPromoPath(null);
         return;
       }
       const promo = unwrap(response).promo;
       openEditPromo(promo, { skipPush: true });
     } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error || "promo_load_failed"));
+      onToast(adminLoadErrorMessage(error, at, promoLoadFailedText()));
       if (!options.skipPush) pushPromoPath(null);
     }
   }
@@ -596,11 +607,7 @@ export function createPromosStore({
       state.promoRevenueSummary = payload.revenue_summary || defaultPromoRevenueSummary();
     } catch (error) {
       if (requestSeq !== activationsRequestSeq) return;
-      if (error instanceof AdminPromosError) {
-        onToast(adminErrorMessage(error.payload, at, "Error"));
-      } else {
-        onToast(error instanceof Error ? error.message : String(error || "Error"));
-      }
+      onToast(adminLoadErrorMessage(error, at));
     } finally {
       if (requestSeq === activationsRequestSeq) state.promoActivationsLoading = false;
     }

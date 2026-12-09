@@ -7,6 +7,7 @@ import {
   billingRecordArray as arrayRecords,
   billingSleep as sleep,
   billingStringField as stringField,
+  DEVICE_TOPUP_UNAVAILABLE_KEYS,
   unwrapBilling,
   type BillingRecord,
   type BillingState,
@@ -19,6 +20,7 @@ import type {
   PartnerBalancePaymentOptions,
 } from "../billingActions";
 import { billingErrorMessage, TrialCaptchaCancelled } from "../billingActions";
+import { requestErrorMessage } from "../requestErrors";
 import { paymentProviderUnavailable } from "../paymentFallback.js";
 import { createTopupPaymentAction } from "../billingTopupPayment.js";
 import type { CheckoutAddonSelection } from "../tariffs";
@@ -100,8 +102,7 @@ export function createBillingStore({
     getPaymentStartedWithActiveSubscription: () => state.paymentStartedWithActiveSubscription,
     handlePaymentResponse,
     isBusy: () => state.payBusy,
-    onError: (error) =>
-      showToast(stringField(asRecord(error).message) || t("wa_payment_create_failed")),
+    onError: (error) => showToast(billingErrorMessage(error, t)),
     rememberPending: rememberSubscriptionActivationPending,
     setBusy: (payBusy) => updateState((s) => ({ ...s, payBusy })),
   });
@@ -364,8 +365,9 @@ export function createBillingStore({
         checkoutPromoAutoApply: false,
         checkoutPromoAppliedCode: "",
         checkoutPromoIsError: true,
-        checkoutPromoStatus:
-          stringField(asRecord(error).message) || t("wa_promo_activation_failed"),
+        checkoutPromoStatus: requestErrorMessage(error, t, {
+          fallbackKey: "wa_promo_activation_failed",
+        }),
         checkoutPromoPriceText: "",
         ...emptyCheckoutPromoQuote(),
       }));
@@ -845,7 +847,7 @@ export function createBillingStore({
       }));
     } catch (error: unknown) {
       if (requestId !== topupOptionsRequestId || kind !== state.topupKind) return;
-      showToast(stringField(asRecord(error).message) || t("wa_tariff_options_failed"));
+      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_options_failed" }));
       updateState((s) => ({ ...s, topupModalOpen: false }));
     } finally {
       if (requestId === topupOptionsRequestId) {
@@ -871,7 +873,7 @@ export function createBillingStore({
         selectedChangeAction: firstTarget?.actions?.[0] || null,
       }));
     } catch (error: unknown) {
-      showToast(stringField(asRecord(error).message) || t("wa_tariff_options_failed"));
+      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_options_failed" }));
       updateState((s) => ({ ...s, changeModalOpen: false }));
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));
@@ -902,7 +904,7 @@ export function createBillingStore({
       }));
       await loadData();
     } catch (error: unknown) {
-      showToast(stringField(asRecord(error).message) || t("wa_tariff_change_failed"));
+      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_change_failed" }));
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));
     }
@@ -932,7 +934,7 @@ export function createBillingStore({
     } catch (error: unknown) {
       if (paymentProviderUnavailable(error) && options.onProviderUnavailable)
         options.onProviderUnavailable(s.selectedMethod);
-      else showToast(stringField(asRecord(error).message) || t("wa_payment_create_failed"));
+      else showToast(billingErrorMessage(error, t));
     } finally {
       updateState((s) => ({ ...s, payBusy: false }));
     }
@@ -952,7 +954,12 @@ export function createBillingStore({
         selectedDeviceTopupPlan: arrayRecords<PlanView>(payload.plans)[0] || null,
       }));
     } catch (error: unknown) {
-      showToast(stringField(asRecord(error).message) || t("wa_device_topup_options_failed"));
+      showToast(
+        requestErrorMessage(error, t, {
+          fallbackKey: "wa_device_topup_options_failed",
+          codeKeys: DEVICE_TOPUP_UNAVAILABLE_KEYS,
+        })
+      );
       updateState((s) => ({ ...s, deviceTopupModalOpen: false }));
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));

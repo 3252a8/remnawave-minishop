@@ -1,0 +1,36 @@
+import { paymentProviderLabel } from "$lib/admin/paymentTable.js";
+
+type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
+
+/** Subscription providers that are not payment methods. */
+const SUBSCRIPTION_SOURCES: Record<string, [key: string, fallback: string]> = {
+  admin: ["user_subscription_source_admin", "Administrator"],
+  bonus: ["user_subscription_source_bonus", "Bonus"],
+  promo: ["user_subscription_source_promo", "Promo code"],
+  referral: ["user_subscription_source_referral", "Referral program"],
+  trial: ["user_subscription_source_trial", "Trial"],
+};
+
+/** Values of `tariff_binding_source` written by the subscription service. */
+const TARIFF_BINDING_SOURCES: Record<string, [key: string, fallback: string]> = {
+  admin: ["user_tariff_binding_admin", "Assigned by administrator"],
+  payment: ["user_tariff_binding_payment", "Payment"],
+  promo: ["user_tariff_binding_promo", "Promo code"],
+  user: ["user_tariff_binding_user", "Changed by the user"],
+};
+
+/** Who granted the subscription: a payment provider name or a translated source. */
+export function subscriptionProviderLabel(provider: unknown, at: Translate): string {
+  const raw = typeof provider === "string" ? provider.trim() : "";
+  if (!raw) return "—";
+  const source = SUBSCRIPTION_SOURCES[raw.toLowerCase()];
+  return source ? at(source[0], {}, source[1]) : paymentProviderLabel(raw, at);
+}
+
+/** How the tariff got bound to the subscription; unknown future values stay readable as-is. */
+export function tariffBindingSourceLabel(source: unknown, at: Translate): string {
+  const raw = typeof source === "string" ? source.trim() : "";
+  if (!raw) return "—";
+  const known = TARIFF_BINDING_SOURCES[raw.toLowerCase()];
+  return known ? at(known[0], {}, known[1]) : raw;
+}

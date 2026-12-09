@@ -10,6 +10,7 @@ from bot.app.web.webapp.payloads import WebAppPaymentCreatePayload
 from bot.services import subscription_gifts
 from bot.services.payment_fulfillment import PaymentFulfillmentError, reverse_payment_fulfillment
 from bot.services.subscription_order_terms import freeze_subscription_terms, paid_period_end
+from bot.services.trial_days import paid_subscription_period_start
 from config.tariffs_config import TariffsConfig
 from db.gift_models import SubscriptionGift
 from db.models import Payment, Subscription, User
@@ -127,6 +128,88 @@ class SubscriptionGiftTests(IsolatedAsyncioTestCase):
         await self.claim()
         self.assertEqual(self.gift.activation_end_at, end)
         self.assertEqual(self.gift.status, "activated")
+
+    def recipient(self) -> User:
+        user = subscription_gifts.user_dal.lock_user_by_id.return_value
+        assert isinstance(user, User)
+        return user
+
+    def keep_reservation_across_rollback(self) -> None:
+        committed: dict[str, object] = {}
+
+        async def commit() -> None:
+            committed["reserved"] = self.recipient().period_accrual_reserved_until
+
+        async def rollback() -> None:
+            self.recipient().period_accrual_reserved_until = committed.get("reserved")
+
+        self.session.commit.side_effect = commit
+        self.session.rollback.side_effect = rollback
+
+    async def activate_from_current_subscription(
+        self, *args: object, **kwargs: object
+    ) -> dict[str, object]:
+        # The paid activation starts at the current end or a reservation and keeps
+        # the gift's frozen end as the floor.
+        start = paid_subscription_period_start(
+            datetime.now(UTC),
+            self.active.return_value,
+            "period",
+            False,
+            "add_remaining",
+            self.recipient().period_accrual_reserved_until,
+        )
+        authoritative = kwargs["authoritative_end_at"]
+        assert isinstance(authoritative, datetime)
+        return {"end_date": paid_period_end(start, 7, authoritative)}
+
+    async def test_days_added_while_activation_waits_survive_the_retry(self) -> None:
+        current_end = datetime.now(UTC) + timedelta(days=10)
+        self.active.return_value = Subscription(
+            provider="manual",
+            tariff_key="base",
+            auto_renew_enabled=False,
+            hwid_device_limit=3,
+            end_date=current_end,
+        )
+        self.keep_reservation_across_rollback()
+        self.service.activate_subscription.side_effect = None
+        self.service.activate_subscription.return_value = None
+        with self.assertRaisesRegex(subscription_gifts.GiftError, "gift_activation_retry"):
+            await self.claim()
+        gift_end = current_end + timedelta(days=7)
+        self.assertEqual(self.gift.activation_end_at, gift_end)
+        # An invitation accrual applied meanwhile starts like the accrual worker:
+        # after the current end and any reservation.
+        user = self.recipient()
+        reserved = user.period_accrual_reserved_until
+        assert isinstance(reserved, datetime)
+        accrual_target = max(current_end, reserved) + timedelta(days=3)
+        self.active.return_value.end_date = accrual_target
+        user.period_accrual_reserved_until = accrual_target
+
+        self.service.activate_subscription.side_effect = self.activate_from_current_subscription
+        await self.claim()
+
+        self.assertEqual(self.gift.status, "activated")
+        self.assertEqual(self.gift.activation_end_at, gift_end + timedelta(days=3))
+
+    async def test_gift_starts_after_a_pending_accrual_and_releases_its_reservation(self) -> None:
+        current_end = datetime.now(UTC) + timedelta(days=10)
+        self.active.return_value = Subscription(
+            provider="manual",
+            tariff_key="base",
+            auto_renew_enabled=False,
+            hwid_device_limit=3,
+            end_date=current_end,
+        )
+        self.recipient().period_accrual_reserved_until = current_end + timedelta(days=5)
+        self.service.activate_subscription.side_effect = self.activate_from_current_subscription
+
+        await self.claim()
+
+        self.assertEqual(self.gift.activation_end_at, current_end + timedelta(days=12))
+        self.assertIsNone(self.recipient().period_accrual_reserved_until)
 
     async def test_second_pending_gift_prevents_overlapping_activation(self) -> None:
         self.pending.return_value = SubscriptionGift(

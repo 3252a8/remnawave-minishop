@@ -11,7 +11,7 @@ import {
   type GetResponse,
 } from "../../webapp/publicApi";
 import type { components } from "../../api/openapi.generated";
-import { adminErrorMessage } from "../errors.js";
+import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
 import { createAdminPerfSpan } from "../adminPerfMarks";
 import { defineRawStateProperty } from "./rawStateProperty";
 import { fetchAdminQuery, type AdminQueryClient, type AdminQueryKey } from "./adminQueryCache";
@@ -184,7 +184,7 @@ export function createPaymentsStore({
       )
     );
     if (!isOkResponse(data)) {
-      throw new AdminPaymentsError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminPaymentsError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -198,13 +198,14 @@ export function createPaymentsStore({
     ];
   }
 
+  function paymentLoadFailedText(): string {
+    return at("payment_load_failed", {}, "Failed to load payment");
+  }
+
   async function requestPaymentDetail(paymentId: number): Promise<PaymentDetailResponse> {
     const res = await api(buildAdminPaymentPath(paymentId));
     if (!isOkResponse(res)) {
-      throw new AdminPaymentsError(
-        adminErrorMessage(res, at, at("payment_load_failed", {}, "Failed to load payment")),
-        res
-      );
+      throw new AdminPaymentsError(adminLoadErrorMessage(res, at, paymentLoadFailedText()), res);
     }
     return res;
   }
@@ -234,11 +235,7 @@ export function createPaymentsStore({
       }
     } catch (error) {
       if (requestSeq !== paymentsRequestSeq) return;
-      if (error instanceof AdminPaymentsError) {
-        onToast(adminErrorMessage(error.payload, at, "load_failed"));
-      } else {
-        onToast(error instanceof Error ? error.message : String(error || "load_failed"));
-      }
+      onToast(adminLoadErrorMessage(error, at));
     } finally {
       if (requestSeq === paymentsRequestSeq) state.paymentsLoading = false;
     }
@@ -289,19 +286,13 @@ export function createPaymentsStore({
         const result = unwrap(res);
         state.openedPayment = result.payment || state.openedPayment;
       } else {
-        onToast(
-          adminErrorMessage(res, at, at("payment_load_failed", {}, "Failed to load payment"))
-        );
+        onToast(adminLoadErrorMessage(res, at, paymentLoadFailedText()));
         state.openedPaymentId = null;
         state.openedPayment = null;
         if (!opts.skipPush) pushPaymentPath(null);
       }
     } catch (error) {
-      if (error instanceof AdminPaymentsError) {
-        onToast(adminErrorMessage(error.payload, at, "load_failed"));
-      } else {
-        onToast(error instanceof Error ? error.message : String(error || "load_failed"));
-      }
+      onToast(adminLoadErrorMessage(error, at, paymentLoadFailedText()));
       state.openedPaymentId = null;
       state.openedPayment = null;
       if (!opts.skipPush) pushPaymentPath(null);
@@ -343,7 +334,13 @@ export function createPaymentsStore({
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/finalize">),
       });
       if (!isOkResponse(response)) {
-        onToast(adminErrorMessage(response, at, "payment_manual_finalize_failed"));
+        onToast(
+          adminErrorMessage(
+            response,
+            at,
+            at("error_payment_manual_finalize_failed", {}, "Failed to apply payment")
+          )
+        );
         return false;
       }
       const result = unwrap(response);
@@ -352,7 +349,14 @@ export function createPaymentsStore({
       void loadPayments({ refresh: true });
       return true;
     } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error || "payment_action_failed"));
+      // 502/503 codes (panel sync, fulfillment unavailable) arrive inside the thrown error.
+      onToast(
+        adminErrorMessage(
+          error,
+          at,
+          at("error_payment_manual_finalize_failed", {}, "Failed to apply payment")
+        )
+      );
       return false;
     } finally {
       state.paymentActionBusy = false;
@@ -379,7 +383,13 @@ export function createPaymentsStore({
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/reverse">),
       });
       if (!isOkResponse(response)) {
-        onToast(adminErrorMessage(response, at, "payment_reverse_failed"));
+        onToast(
+          adminErrorMessage(
+            response,
+            at,
+            at("payment_reverse_failed", {}, "Failed to reverse payment")
+          )
+        );
         return false;
       }
       const result = unwrap(response);
@@ -388,7 +398,10 @@ export function createPaymentsStore({
       void loadPayments({ refresh: true });
       return true;
     } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error || "payment_action_failed"));
+      // 502/503 codes (panel sync, fulfillment unavailable) arrive inside the thrown error.
+      onToast(
+        adminErrorMessage(error, at, at("payment_reverse_failed", {}, "Failed to reverse payment"))
+      );
       return false;
     } finally {
       state.paymentActionBusy = false;

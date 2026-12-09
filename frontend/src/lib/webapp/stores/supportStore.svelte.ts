@@ -76,6 +76,8 @@ export type SupportState = {
   /** Filter the held `tickets` belong to; empty until a list request has succeeded. */
   loadedFilter: string;
   detailLoading: boolean;
+  /** The last attempt to open the ticket failed for a reason other than "not found". */
+  detailLoadFailed: boolean;
   sending: boolean;
   creating: boolean;
   statusFilter: string;
@@ -146,7 +148,9 @@ function stringField(value: unknown): string {
 }
 
 function supportErrorMessage(error: unknown, t: Translate, fallbackKey: string): string {
-  const payload = asRecord(error);
+  // A rejected 4xx envelope is thrown as is; 5xx and 429 replies (the rate limits) arrive as
+  // an Error that keeps the envelope in `payload`. A network failure has no envelope.
+  const payload = error instanceof Error ? asRecord(asRecord(error).payload) : asRecord(error);
   const code = stringField(payload.error);
   const keys: Record<string, string> = {
     animated_image: "wa_message_image_animated",
@@ -163,9 +167,7 @@ function supportErrorMessage(error: unknown, t: Translate, fallbackKey: string):
     support_payment_unavailable: "wa_support_payment_unavailable",
     unsupported_image: "wa_message_image_invalid_type",
   };
-  return keys[code]
-    ? t(keys[code])
-    : stringField(payload.message) || stringField(payload.error) || t(fallbackKey);
+  return keys[code] ? t(keys[code]) : stringField(payload.message) || t(fallbackKey);
 }
 
 export function createSupportStore({
@@ -205,6 +207,7 @@ export function createSupportStore({
     loading: false,
     loadedFilter: "",
     detailLoading: false,
+    detailLoadFailed: false,
     sending: false,
     creating: false,
     statusFilter: "active",
@@ -413,6 +416,7 @@ export function createSupportStore({
         const ticket = asRecord(payload.ticket) as TicketRecord;
         if (state.openedTicketId === id) {
           state.openedTicket = ticket;
+          state.detailLoadFailed = false;
           const messages = arrayRecords(payload.messages) as MessageRecord[];
           const delta = incremental && payload.incremental === true;
           const changed =
@@ -466,6 +470,13 @@ export function createSupportStore({
     }
   }
 
+  function markDetailLoadFailed(id: number) {
+    if (state.openedTicketId !== id) return;
+    state.detailLoadFailed = true;
+    // The held conversation stays on screen: say that it could not be refreshed.
+    if (state.openedTicket) showToast(t("wa_support_ticket_load_failed"));
+  }
+
   async function openTicket(ticketId: number | string, opts: TicketViewOptions = {}) {
     const id = Number(ticketId);
     if (!id) return;
@@ -477,6 +488,7 @@ export function createSupportStore({
     state.openedTicket = keepOpenedTicket ? state.openedTicket : null;
     state.messages = keepOpenedTicket ? state.messages : [];
     state.detailLoading = true;
+    state.detailLoadFailed = false;
     if (!opts.skipPush && typeof window !== "undefined" && window.location.protocol !== "file:") {
       const target = withRoutePrefix(`/support/${id}`, routePrefix);
       if (window.location.pathname !== target) {
@@ -498,19 +510,17 @@ export function createSupportStore({
           state.peerTyping = Boolean(payload.peer_typing);
         }
         if (currentOpenedTicketId() === id) await markRead(id);
+      } else if (stringField(asRecord(res).error) === "not_found") {
+        // A missing or foreign ticket answers 404 not_found.
+        showToast(t("wa_support_not_found"));
       } else {
-        // A missing or foreign ticket answers with a bare error code; show the
-        // translated message instead of the raw code.
-        const code = stringField(asRecord(res).error);
-        showToast(
-          code === "not_found" || !code
-            ? t("wa_support_not_found")
-            : supportErrorMessage(res, t, "wa_support_not_found")
-        );
+        // Any other refusal is a failed load, not a missing ticket: offer a retry.
+        markDetailLoadFailed(id);
       }
     } catch (error) {
       if (isMaintenanceFailure(error)) return;
-      throw error;
+      // A network blip or a server error says nothing about the ticket itself.
+      markDetailLoadFailed(id);
     } finally {
       if (state.openedTicketId === id) state.detailLoading = false;
       if (pollingEnabled) schedulePoll(activePollDelay());
@@ -519,6 +529,7 @@ export function createSupportStore({
 
   function closeTicketView(opts: TicketViewOptions = {}) {
     typingHeartbeat.stop();
+    state.detailLoadFailed = false;
     state.openedTicketId = null;
     state.openedTicket = null;
     state.messages = [];

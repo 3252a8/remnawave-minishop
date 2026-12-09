@@ -621,7 +621,8 @@ async def list_refunded_payments_with_active_commission(
         select(Payment)
         .join(PartnerCommission, PartnerCommission.payment_id == Payment.payment_id)
         .where(
-            Payment.status == "refunded",
+            # A chargeback lands as "reversed"; it must lose its commission like a refund does.
+            Payment.status.in_(("refunded", "reversed")),
             PartnerCommission.status.in_(("pending", "available")),
         )
         .order_by(Payment.payment_id)
@@ -720,6 +721,25 @@ async def withdrawable_balance_minor(
     )
     available = await balance_minor(session, partner_id, currency)
     return max(0, min(withdrawable, available))
+
+
+async def withdrawable_debit_minor(
+    session: AsyncSession,
+    partner_id: int,
+    currency: str,
+    amount_minor: int,
+) -> int:
+    """Return the withdrawable part of a debit of ``amount_minor``.
+
+    Money transferred in from the personal balance cannot be withdrawn, so a
+    purchase spends that non-withdrawable part first and only the rest reduces
+    the withdrawable funds.
+    """
+
+    available = await balance_minor(session, partner_id, currency)
+    withdrawable = await withdrawable_balance_minor(session, partner_id, currency)
+    non_withdrawable = max(0, available - withdrawable)
+    return max(0, amount_minor - non_withdrawable)
 
 
 async def balance_summaries(session: AsyncSession, partner_id: int) -> list[dict[str, Any]]:

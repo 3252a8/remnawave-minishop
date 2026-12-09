@@ -4,6 +4,7 @@
   import { Separator, Tabs } from "$components/ui/primitives.js";
   import type { AdminUserDetail } from "$lib/admin/stores/usersStoreState";
   import type { DateFormatter, TranslateFn } from "./userDetailTypes";
+  import { subscriptionProviderLabel, tariffBindingSourceLabel } from "./subscriptionSourceLabels";
 
   let {
     at,
@@ -48,7 +49,12 @@
       {#if openedUserDetail.active_subscription.tariff_binding_source}
         <li>
           <span>{at("user_label_tariff_binding_source", {}, "Tariff binding")}</span>
-          <strong>{openedUserDetail.active_subscription.tariff_binding_source}</strong>
+          <strong
+            >{tariffBindingSourceLabel(
+              openedUserDetail.active_subscription.tariff_binding_source,
+              at
+            )}</strong
+          >
         </li>
       {/if}
       <li>
@@ -58,7 +64,7 @@
       </li>
       <li>
         <span>{at("user_label_provider", {}, "Provider")}</span><strong
-          >{openedUserDetail.active_subscription.provider || "—"}</strong
+          >{subscriptionProviderLabel(openedUserDetail.active_subscription.provider, at)}</strong
         >
       </li>
       <li>

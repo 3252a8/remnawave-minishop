@@ -2,7 +2,12 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
+from sqlalchemy.dialects import postgresql
+
 from bot.infra import events
+from bot.services import subscription_notification_worker as worker_module
+from bot.services.subscription_lifecycle_notifications import SubscriptionNotificationDelivery
 from bot.services.subscription_notification_worker import SubscriptionNotificationWorker
 from db.dal import subscription_dal
 
@@ -231,3 +236,162 @@ def test_expiry_event_is_recorded_with_event_channel(monkeypatch):
     assert emitted[0].user_id == 55
     assert emitted[0].subscription_id == 44
     assert emitted[0].tariff_key == "pro"
+
+
+_RECURRING_ON = SimpleNamespace(recurring_active=True)
+
+
+def _renewing_worker(recurring_service=_RECURRING_ON):
+    worker = _worker(DEFAULT_LANGUAGE="en")
+    worker.subscription_service = SimpleNamespace(
+        recurring_service_for=lambda provider: recurring_service
+    )
+    worker.i18n = SimpleNamespace(gettext=lambda lang, key, **kwargs: key)
+    return worker
+
+
+def test_auto_renew_subscription_gets_the_webhook_48h_notice_not_a_second_one():
+    now = datetime(2026, 5, 28, 12, tzinfo=UTC)
+    worker = _renewing_worker()
+    sub = _sub(now + timedelta(hours=40), provider="yookassa", tariff_key="pro")
+    sub.auto_renew_enabled = True
+    sub.user = SimpleNamespace(language_code="ru")
+    stage = worker.stage_for_subscription(sub, now)
+    assert stage is not None and stage.key == "before_2d"
+
+    delivered, markup = worker._delivery_for(sub, stage)
+
+    # The panel webhook sends this same key, so one of the two paths finds it already sent.
+    assert delivered.key == "before_2d_autorenew"
+    assert delivered.message_key == "autorenew_48h_charge_tomorrow_notice"
+    assert markup is not None
+    assert markup.inline_keyboard[0][0].callback_data == "autorenew:cancel"
+
+
+def test_48h_notice_stays_plain_without_a_working_auto_renew():
+    now = datetime(2026, 5, 28, 12, tzinfo=UTC)
+    sub = _sub(now + timedelta(hours=40), provider="yookassa", tariff_key="pro")
+    sub.user = None
+    stage = _worker().stage_for_subscription(sub, now)
+    assert stage is not None
+
+    sub.auto_renew_enabled = False
+    assert _renewing_worker()._delivery_for(sub, stage) == (stage, None)
+    sub.auto_renew_enabled = True
+    assert _renewing_worker(recurring_service=None)._delivery_for(sub, stage) == (stage, None)
+    one_day = _worker().stage_for_subscription(
+        _sub(now + timedelta(hours=10), provider="yookassa"), now
+    )
+    assert one_day is not None and one_day.key == "before_1d"
+    assert _renewing_worker()._delivery_for(sub, one_day) == (one_day, None)
+
+
+class _PassSession:
+    """A worker session that logs commits and returns ``rows`` for the pass query."""
+
+    def __init__(self, rows, log):
+        self.rows = rows
+        self.log = log
+        self.statements = []
+
+    async def execute(self, statement, params=None):
+        if params is not None:
+            self.log.append("lock")
+            return None
+        self.statements.append(statement)
+        rows = list(self.rows)
+        return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: rows))
+
+    async def commit(self):
+        self.log.append("commit")
+
+
+def test_expiry_tick_commits_each_sent_stage_before_the_next(monkeypatch):
+    now = datetime.now(UTC)
+    worker = _worker()
+    subs = [
+        _sub(now + timedelta(hours=2), subscription_id=1),
+        _sub(now + timedelta(hours=2), subscription_id=2),
+        _sub(now + timedelta(hours=2), subscription_id=3),
+    ]
+    log = []
+
+    async def no_newer_coverage(session, user_ids, *, now):
+        return {}
+
+    async def send_stage(session, sub, stage, **kwargs):
+        log.append(("send", sub.subscription_id))
+        if sub.subscription_id == 3:
+            raise RuntimeError("worker stopped mid-pass")
+        return SubscriptionNotificationDelivery(telegram_sent=sub.subscription_id == 1)
+
+    monkeypatch.setattr(subscription_dal, "get_latest_active_end_dates", no_newer_coverage)
+    worker.lifecycle_notifications.send_stage = send_stage
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(worker.expiry_tick(_PassSession(subs, log)))
+
+    # The first message's mark is already committed when the pass dies on the third one.
+    assert log == [("send", 1), "commit", "lock", ("send", 2), ("send", 3)]
+
+
+def test_trial_traffic_tick_commits_each_depleted_notice(monkeypatch):
+    worker = _worker()
+    now = datetime.now(UTC)
+    subs = [
+        SimpleNamespace(
+            subscription_id=subscription_id,
+            user_id=subscription_id,
+            panel_user_uuid="",
+            traffic_used_bytes=100,
+            traffic_limit_bytes=100,
+            end_date=now + timedelta(days=1),
+        )
+        for subscription_id in (1, 2)
+    ]
+    log = []
+
+    async def no_panel_users(*args, **kwargs):
+        return SimpleNamespace(users_by_reference={})
+
+    async def not_sent(session, subscription_id, notification_key):
+        return False
+
+    async def record(session, subscription_id, notification_key, *, sent_at):
+        log.append(("mark", subscription_id, notification_key))
+
+    async def send_depleted(session, sub, **kwargs):
+        if sub.subscription_id == 2:
+            raise RuntimeError("worker stopped mid-pass")
+        return {"telegram": True, "email": False}
+
+    monkeypatch.setattr(worker_module, "load_panel_users_by_reference", no_panel_users)
+    monkeypatch.setattr(subscription_dal, "has_subscription_notification", not_sent)
+    monkeypatch.setattr(subscription_dal, "record_subscription_notification", record)
+    worker._send_trial_traffic_depleted = send_depleted
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(worker.trial_traffic_tick(_PassSession(subs, log)))
+
+    assert log == [("mark", 1, "trial_traffic_depleted:telegram"), "commit", "lock"]
+
+
+def test_trial_traffic_check_leaves_tariff_subscriptions_to_the_tariff_worker(monkeypatch):
+    # A bonus with a tariff matches the trial check (duration_months == 0), while
+    # the tariff worker already warns every subscription with a tariff.
+    worker = _worker()
+    session = _PassSession([], [])
+
+    async def no_panel_users(*args, **kwargs):
+        return SimpleNamespace(users_by_reference={})
+
+    monkeypatch.setattr(worker_module, "load_panel_users_by_reference", no_panel_users)
+
+    asyncio.run(worker.trial_traffic_tick(session))
+
+    (statement,) = session.statements
+    criteria = {
+        str(clause.compile(dialect=postgresql.dialect()))
+        for clause in statement.whereclause.clauses
+    }
+    assert "subscriptions.tariff_key IS NULL" in criteria

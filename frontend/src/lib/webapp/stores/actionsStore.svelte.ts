@@ -13,6 +13,7 @@ import {
   promoTariffPreviewFromPayload,
   type PromoTariffPreview,
 } from "../promoTariffPreview.js";
+import { failedRequestEnvelope, requestErrorMessage } from "../requestErrors.js";
 import type { TermUnitLabel } from "../types.js";
 import { createTrialCaptchaStore, type TrialCaptchaStore } from "./trialCaptchaStore.svelte.js";
 
@@ -74,6 +75,25 @@ function stringField(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** Trial refusals whose `message` the server already wrote in the reader's language. */
+const TRIAL_TRANSLATED_CODES = [
+  "trial_feature_disabled",
+  "trial_already_had_subscription_or_trial",
+  "user_not_found_for_trial",
+  "trial_activation_failed",
+  "trial_activation_failed_db",
+  "trial_activation_failed_panel_link",
+  "trial_activation_failed_panel_update",
+  "trial_captcha_required",
+  "trial_captcha_unavailable",
+  "trial_captcha_rate_limited",
+  "trial_captcha_expired",
+  "trial_captcha_invalid",
+] as const;
+
+/** A refused code: only this 4xx reply carries text the server translated for the reader. */
+const PROMO_REFUSED_CODE = "promo_apply_failed";
+
 export function createActionsStore({
   api,
   t,
@@ -134,7 +154,7 @@ export function createActionsStore({
   }
 
   function trialActivationFailureMessage(error: unknown) {
-    const errorRecord = asRecord(error);
+    const errorRecord = failedRequestEnvelope(error);
     if (errorRecord.error === "trial_oauth_required" || errorRecord.message === "oauth_required") {
       return t(
         "wa_trial_oauth_required_error",
@@ -149,11 +169,14 @@ export function createActionsStore({
     ) {
       return t("wa_trial_telegram_required_error", {}, "Link Telegram to activate the trial.");
     }
-    return stringField(errorRecord.message) || t("wa_trial_activation_failed");
+    return requestErrorMessage(error, t, {
+      fallbackKey: "wa_trial_activation_failed",
+      translatedCodes: TRIAL_TRANSLATED_CODES,
+    });
   }
 
   function referralWelcomeFailureMessage(error: unknown) {
-    const errorRecord = asRecord(error);
+    const errorRecord = failedRequestEnvelope(error);
     if (
       errorRecord.error === "referral_welcome_telegram_required" ||
       errorRecord.message === "telegram_required" ||
@@ -165,7 +188,16 @@ export function createActionsStore({
         "Link Telegram to claim the referral bonus."
       );
     }
-    return stringField(errorRecord.message) || t("wa_referral_welcome_claim_failed");
+    return requestErrorMessage(error, t, { fallbackKey: "wa_referral_welcome_claim_failed" });
+  }
+
+  function promoFailureMessage(error: unknown) {
+    // A server failure (5xx) repeats the code with English text, so it is not trusted.
+    const refused = !(error instanceof Error);
+    return requestErrorMessage(error, t, {
+      fallbackKey: "wa_promo_activation_failed",
+      translatedCodes: refused ? [PROMO_REFUSED_CODE] : [],
+    });
   }
 
   async function applyPromo() {
@@ -211,7 +243,7 @@ export function createActionsStore({
       state.promoIsError = false;
       await loadData({ fresh: true });
     } catch (error: unknown) {
-      const message = stringField(asRecord(error).message) || t("wa_promo_activation_failed");
+      const message = promoFailureMessage(error);
       state.promoStatus = message;
       state.promoIsError = true;
       state.promoFieldError = message;
@@ -317,16 +349,17 @@ export function createActionsStore({
         resolvedCode,
         message || t("wa_promo_activation_failed", {}, "Failed to activate promo code")
       );
-    } catch (error: unknown) {
+    } catch {
+      // The status check never answers with translated text; its own hint covers a lost
+      // connection and offers the manual way.
       openPromoDeeplinkDialog(
         "error",
         trimmed,
-        stringField(asRecord(error).message) ||
-          t(
-            "wa_promo_deeplink_check_failed",
-            {},
-            "Check your connection and try again — or enter the code manually on the home screen."
-          )
+        t(
+          "wa_promo_deeplink_check_failed",
+          {},
+          "Check your connection and try again — or enter the code manually on the home screen."
+        )
       );
     }
   }
@@ -368,13 +401,9 @@ export function createActionsStore({
       );
       await loadData({ fresh: true });
     } catch (error: unknown) {
-      // Race (used up / deactivated meanwhile) or transport failure: the
-      // backend message explains it best.
-      openPromoDeeplinkDialog(
-        "invalid",
-        code,
-        stringField(asRecord(error).message) || t("wa_promo_activation_failed")
-      );
+      // Race (used up / deactivated meanwhile): the refusal the server translated explains
+      // it best; a server or transport failure gets a translated text instead.
+      openPromoDeeplinkDialog("invalid", code, promoFailureMessage(error));
     }
   }
 

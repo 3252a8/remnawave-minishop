@@ -124,6 +124,31 @@ describe("backupsStore", () => {
     expect(store.backupsCreating).toBe(false);
   });
 
+  it("reports a create or restore that the server fails with a 500", async () => {
+    const { store, api, onToast } = uploadingStore();
+    const failure = (error: string) =>
+      Object.assign(new Error("service_unavailable"), {
+        status: 500,
+        payload: { ok: false, error },
+      });
+    api.mockRejectedValueOnce(failure("backup_create_failed"));
+    expect(await store.createBackup()).toBeNull();
+    expect(onToast).toHaveBeenLastCalledWith("error_backup_create_failed");
+    expect(store.backupsCreating).toBe(false);
+
+    api.mockRejectedValueOnce(failure("backup_restore_failed"));
+    const restored = await store.restoreArchive({
+      archiveName: "backup.zip",
+      restoreDatabase: false,
+      restoreCompose: true,
+      resetPanelOrigin: false,
+      confirmation: "backup.zip",
+    });
+    expect(restored).toBe(false);
+    expect(onToast).toHaveBeenLastCalledWith("error_backup_restore_failed");
+    expect(store.backupsRestoring).toBe(false);
+  });
+
   it("loads file summaries without content inspection", async () => {
     const api = vi.fn().mockResolvedValue({
       ok: true,

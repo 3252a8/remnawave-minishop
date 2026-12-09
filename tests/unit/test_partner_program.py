@@ -44,6 +44,7 @@ from config.settings_models import (
     PartnerWithdrawalMethod,
     PartnerWithdrawalNetwork,
 )
+from db.dal import partner_dal as partner_dal_module
 from db.dal.partner_withdrawal_dal import purge_expired_partner_data
 from db.models import Payment
 from db.partner_models import PartnerProfile, PartnerWithdrawal
@@ -170,6 +171,56 @@ def test_partner_requisites_are_normalized_and_masked() -> None:
     assert phone_mask == "+79••••4567"
     assert crypto_values["network"] == "tron"
     assert crypto_mask == "TRON · ••••23456789"
+
+
+def test_withdrawal_refuses_a_method_whose_scale_differs_from_the_ledger(monkeypatch) -> None:
+    whole_rubles = PartnerWithdrawalMethod(
+        id="card",
+        type="bank_card",
+        label="Card",
+        debit_currency="RUB",
+        currency_scale=0,
+        min_amount_minor=100,
+        fields=[PartnerWithdrawalField(id="card_number")],
+    )
+    settings = SimpleNamespace(
+        PARTNER_REQUISITES_ENCRYPTION_KEY=SecretStr(secrets.token_urlsafe(32)),
+        PARTNER_REQUISITES_KEY_ID="v1",
+        partner_settings=PartnerSettings(
+            enabled=True,
+            withdrawals_enabled=True,
+            withdrawal_methods=[whole_rubles],
+        ),
+    )
+    service = PartnerWithdrawalService(cast(Settings, settings))
+    monkeypatch.setattr(
+        partner_dal_module, "get_withdrawal_by_idempotency_key", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        partner_dal_module,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=SimpleNamespace(partner_id=8, status="active")),
+    )
+    monkeypatch.setattr(
+        partner_dal_module, "latest_withdrawal_for_partner", AsyncMock(return_value=None)
+    )
+    create = AsyncMock()
+    monkeypatch.setattr(partner_dal_module, "create_withdrawal", create)
+
+    with pytest.raises(PartnerError, match="withdrawal_method_misconfigured"):
+        asyncio.run(
+            service.create_request(
+                cast(AsyncSession, AsyncMock()),
+                user_id=42,
+                method_id="card",
+                amount_minor=1000,
+                currency="RUB",
+                requisites={"card_number": "4111 1111 1111 1111"},
+                network=None,
+                idempotency_key="scale-test",
+            )
+        )
+    create.assert_not_awaited()
 
 
 def test_legacy_crypto_withdrawal_mask_uses_snapshot_network_label_once() -> None:
@@ -1216,3 +1267,80 @@ def test_execute_all_referrals_import_counts_concurrent_bulk_conflicts(
         "existing": 0,
         "imported": 1,
     }
+
+
+def test_subscription_spend_uses_transferred_funds_first_and_release_mirrors_it() -> None:
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from db.models import User
+    from db.partner_models import PartnerLedgerEntry
+
+    async def post(session: AsyncSession, key: str, amount: int, **values: object) -> None:
+        await partner_dal_module.create_ledger_entry(
+            session,
+            partner_id=7,
+            currency="RUB",
+            currency_scale=2,
+            amount_minor=amount,
+            state="posted",
+            reference_type="test",
+            reference_id=key,
+            idempotency_key=key,
+            **values,
+        )
+
+    async def balances(session: AsyncSession) -> tuple[int, int]:
+        return (
+            await partner_dal_module.balance_minor(session, 7, "RUB"),
+            await partner_dal_module.withdrawable_balance_minor(session, 7, "RUB"),
+        )
+
+    async def scenario() -> list[tuple[int, int]]:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(
+                    lambda c: User.metadata.create_all(
+                        c,
+                        tables=[
+                            User.__table__,
+                            PartnerProfile.__table__,
+                            PartnerLedgerEntry.__table__,
+                        ],
+                    )
+                )
+            async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+                session.add(User(user_id=42))
+                profile = PartnerProfile(
+                    partner_id=7,
+                    user_id=42,
+                    status="active",
+                    partner_code="p7",
+                    display_label_snapshot="Partner",
+                )
+                session.add(profile)
+                await session.flush()
+                await post(session, "commission", 100_000, kind="commission_credit")
+                await post(
+                    session,
+                    "transfer",
+                    50_000,
+                    kind="balance_conversion_in",
+                    withdrawable_amount_minor=0,
+                )
+                service = _commission_service()
+                await service.reserve_subscription_spend(
+                    session,
+                    profile=profile,
+                    payment_id=17,
+                    currency="RUB",
+                    scale=2,
+                    amount_minor=80_000,
+                )
+                spent = await balances(session)
+                await service.release_subscription_spend(session, payment_id=17)
+                return [spent, await balances(session)]
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(scenario()) == [(70_000, 70_000), (150_000, 100_000)]

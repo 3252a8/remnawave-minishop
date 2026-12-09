@@ -179,8 +179,11 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         *,
         renewal: bool,
         now: datetime,
+        ends_by: datetime | None = None,
     ) -> tuple[datetime, datetime, dict[str, Any]] | None:
         valid_until = self._as_aware_utc(getattr(sub, "end_date", None))
+        if valid_until and ends_by is not None:
+            valid_until = min(valid_until, ends_by)
         if not valid_until or valid_until <= now:
             return None
 
@@ -399,7 +402,9 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         renewal: bool = False,
         currency: str = "rub",
         now: datetime | None = None,
+        ends_by: datetime | None = None,
     ) -> dict[str, Any] | None:
+        """Price devices until the subscription end, or until ``ends_by`` if earlier."""
         if not self.settings.MY_DEVICES_SECTION_ENABLED:
             logger.info(
                 "Skipping HWID top-up quote for user %s because the devices section is disabled",
@@ -458,6 +463,7 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
             sub,
             renewal=renewal,
             now=now,
+            ends_by=ends_by,
         )
         if not window:
             return None

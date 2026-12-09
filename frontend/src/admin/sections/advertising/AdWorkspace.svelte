@@ -28,7 +28,7 @@
   import AdLinksPanel from "./AdLinksPanel.svelte";
   import AdImportsPanel from "./AdImportsPanel.svelte";
   import {
-    adError,
+    adErrorMessage,
     adDate,
     adMoney,
     type AdDetail,
@@ -129,7 +129,7 @@
           spendSource = data.spend_source;
           advertiser = data.campaign.advertiser_id ? String(data.campaign.advertiser_id) : "";
         }
-      } else error = at("ads_action_failed", { reason: adError(result) });
+      } else error = adErrorMessage(result, at);
     } catch {
       if (current === version) error = at("ads_load_failed");
     } finally {
@@ -150,7 +150,7 @@
         body: JSON.stringify(body),
       });
       if (result.ok !== true) {
-        error = at("ads_action_failed", { reason: adError(result) });
+        error = adErrorMessage(result, at);
         return false;
       }
       await load();

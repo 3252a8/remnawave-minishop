@@ -20,6 +20,7 @@
     paymentAmountDisplay,
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
+    paymentProviderLabel,
     paymentPurchaseDisplay,
   } from "$lib/admin/paymentTable.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
@@ -84,11 +85,7 @@
       : ""
   );
   const providerLabel = $derived(
-    payment?.provider === "admin_gift"
-      ? at("gifts_source_admin", {}, "From administrator")
-      : payment?.provider === "subscription_days"
-        ? at("payments_provider_subscription_days")
-        : payment?.provider
+    payment?.provider ? paymentProviderLabel(payment.provider, at) : ""
   );
   const usesSubscriptionDays = $derived(payment?.provider === "subscription_days");
   const description = $derived(
@@ -361,30 +358,35 @@
     ).filter((row: MetaRow) => !row.optional || hasMetaValue(row.value))
   );
 
-  const providerRows = $derived([
-    { label: at("provider", {}, "Provider"), value: providerLabel },
-    {
-      label: at("payment_detail_provider_payment_id", {}, "Provider ID"),
-      value: payment?.provider_payment_id,
-      copy: payment?.provider_payment_id,
-    },
-    {
-      label: at("payment_detail_provider_payment_url", {}, "Payment link"),
-      value: payment?.provider_payment_url,
-      href: payment?.provider_payment_url,
-      copy: payment?.provider_payment_url,
-    },
-    {
-      label: "YooKassa ID",
-      value: payment?.yookassa_payment_id,
-      copy: payment?.yookassa_payment_id,
-    },
-    {
-      label: at("payment_detail_idempotence_key", {}, "Idempotence key"),
-      value: payment?.idempotence_key,
-      copy: payment?.idempotence_key,
-    },
-  ] satisfies MetaRow[]);
+  const providerRows = $derived(
+    (
+      [
+        { label: at("provider", {}, "Provider"), value: providerLabel },
+        {
+          label: at("payment_detail_provider_payment_id", {}, "Provider ID"),
+          value: payment?.provider_payment_id,
+          copy: payment?.provider_payment_id,
+        },
+        {
+          label: at("payment_detail_provider_payment_url", {}, "Payment link"),
+          value: payment?.provider_payment_url,
+          href: payment?.provider_payment_url,
+          copy: payment?.provider_payment_url,
+        },
+        {
+          optional: true,
+          label: "YooKassa ID",
+          value: payment?.yookassa_payment_id,
+          copy: payment?.yookassa_payment_id,
+        },
+        {
+          label: at("payment_detail_idempotence_key", {}, "Idempotence key"),
+          value: payment?.idempotence_key,
+          copy: payment?.idempotence_key,
+        },
+      ] satisfies MetaRow[]
+    ).filter((row: MetaRow) => !row.optional || hasMetaValue(row.value))
+  );
 
   const purchaseRows = $derived([
     {

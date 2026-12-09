@@ -58,6 +58,10 @@ class Subscription(SubscriptionRenewalColumns, Base):
     last_connected_at = Column(DateTime(timezone=True), nullable=True)
     last_notification_sent = Column(DateTime(timezone=True), nullable=True)
     provider = Column(String, nullable=True)
+    # End of a provider-measured term (Tribute) as the provider reported it. The
+    # local end may lie beyond it by days carried over or granted locally, which a
+    # renewal of that term keeps.
+    provider_period_end_at = Column(DateTime(timezone=True), nullable=True)
     skip_notifications = Column(Boolean, default=False)
     # Trial and registration/referral-bonus subscriptions can be only a few
     # days long, so multi-day "ending soon" reminders would fire almost as soon

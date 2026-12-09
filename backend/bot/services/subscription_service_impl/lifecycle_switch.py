@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.panel_activity import record_subscription_panel_activity
+from bot.services.referral_accruals import moved_period_reservation
 from bot.services.subscription_order_terms import gift_tariff
 from bot.utils.config_link import prepare_config_links
 from bot.utils.locale_defaults import tariff_premium_title, trial_premium_title
@@ -427,6 +428,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             premium_baseline,
             premium_topup_balance,
             premium_topup_used,
+            int(getattr(sub, "premium_bonus_bytes", 0) or 0),
         )
         premium_used = int(sub.premium_used_bytes or 0)
         premium_is_limited = self._premium_access_should_be_limited(
@@ -568,6 +570,18 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 update_data["duration_days"] = None
                 update_data["period_semantics"] = None
 
+        if "end_date" in update_data and isinstance(
+            getattr(db_user, "period_accrual_reserved_until", None), datetime
+        ):
+            # Converted days are part of the new term; lock before the subscription
+            # row, in the same order as the accrual worker.
+            locked_user = await user_dal.lock_user_by_id(session, user_id)
+            if locked_user is not None:
+                locked_user.period_accrual_reserved_until = moved_period_reservation(
+                    locked_user.period_accrual_reserved_until,
+                    sub.end_date,
+                    update_data["end_date"] if target.billing_model == "period" else now,
+                )
         updated = await subscription_dal.update_subscription(
             session, sub.subscription_id, update_data
         )

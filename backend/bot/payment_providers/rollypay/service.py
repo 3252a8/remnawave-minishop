@@ -390,10 +390,12 @@ class RollyPayService(HttpClientMixin, RollyPaySubscriptionMixin):
                 )
                 return web.Response(text="ok")
             if status in REVERSAL_STATUSES:
-                await payment_dal.update_provider_payment_and_status(
+                if not payment.provider_payment_id:
+                    payment.provider_payment_id = remote_id
+                # The status path also takes back the partner commission and a balance top-up.
+                await payment_dal.update_payment_status_by_db_id(
                     session,
                     int(payment.payment_id),
-                    remote_id,
                     REVERSAL_STATUSES[status],
                 )
                 await session.commit()

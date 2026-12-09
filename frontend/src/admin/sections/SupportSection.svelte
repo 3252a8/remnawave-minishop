@@ -15,6 +15,7 @@
   import { observeVisualViewport } from "$lib/visualViewport";
   import {
     AdminButton,
+    AdminEmptyState,
     AdminListToolbar,
     AdminField,
     AdminSelect,
@@ -301,6 +302,41 @@
     void supportStore.loadList();
   }
 
+  const listFiltered = $derived(
+    Boolean(
+      String(ticketFilters.search || "").trim() || ticketFilters.priority || ticketFilters.category
+    )
+  );
+  const emptyTitle = $derived(
+    listFiltered
+      ? at("support_empty_filtered", {}, "Nothing matches the filters")
+      : ticketFilters.status === "closed"
+        ? at("support_empty_closed", {}, "No closed tickets")
+        : ticketFilters.status === "awaiting_admin"
+          ? at("support_empty_awaiting_admin", {}, "No tickets awaiting a reply")
+          : ticketFilters.status === "awaiting_user"
+            ? at("support_empty_awaiting_user", {}, "No tickets awaiting the user")
+            : at("support_empty_active", {}, "No open tickets")
+  );
+  const emptyHint = $derived(
+    listFiltered
+      ? at("support_empty_filtered_hint", {}, "Change the search or reset the filters.")
+      : ticketFilters.status === "closed"
+        ? at("support_empty_closed_hint", {}, "Tickets move here once they are closed.")
+        : at(
+            "support_empty_hint",
+            {},
+            "Requests users send from the bot and the mini app appear here."
+          )
+  );
+
+  function resetListFilters(): void {
+    setFilter("search", "");
+    setFilter("priority", "");
+    setFilter("category", "");
+    void supportStore.loadList();
+  }
+
   function messageT(key: string, params: Record<string, unknown> = {}, fallback = ""): string {
     if (key.startsWith("wa_support_")) {
       return at(key.replace("wa_support_", "support_"), params, fallback || key);
@@ -473,7 +509,16 @@
         {/each}
       </div>
     {:else if !tickets.length}
-      <div class="admin-empty-state">{at("support_empty", {}, "No tickets yet")}</div>
+      <AdminEmptyState title={emptyTitle} description={emptyHint}>
+        {#snippet icon()}<MessageSquare size={20} />{/snippet}
+        {#snippet actions()}
+          {#if listFiltered}
+            <AdminButton onclick={resetListFilters}>
+              {at("reset_filters", {}, "Reset filters")}
+            </AdminButton>
+          {/if}
+        {/snippet}
+      </AdminEmptyState>
     {:else}
       <ScrollArea class="support-inbox-list" maxHeight="none">
         <div class="support-inbox-list-inner">

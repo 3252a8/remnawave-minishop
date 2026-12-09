@@ -51,13 +51,23 @@
     type PartnerWithdrawalMethodPreview,
   } from "$lib/webapp/previewMock/partnerProgram.js";
   import type { CopyTextAction, Translate, VoidAction } from "$lib/webapp/types.js";
-  import { buildPartnerWithdrawalCancelPath, type ApiClient } from "$lib/webapp/publicApi.js";
+  import {
+    buildPartnerWithdrawalCancelPath,
+    unwrap,
+    type ApiClient,
+  } from "$lib/webapp/publicApi.js";
   import { loadPartnerProgram, partnerPreviewMode } from "$lib/webapp/partnerProgramApi.js";
   import { partnerLoadingPlaceholder } from "$lib/webapp/partnerUiPolicy.js";
   import {
     normalizePartnerWithdrawalRequisites,
     partnerWithdrawalRequisitesError,
   } from "$lib/webapp/partnerWithdrawalValidation.js";
+  import {
+    partnerApplicationAlreadySent,
+    partnerApplicationErrorMessage,
+    partnerWithdrawalErrorMessage,
+  } from "$lib/webapp/partnerRequestErrors.js";
+  import { createOperationKey } from "$lib/operationKey.js";
 
   let {
     copyText = async () => {},
@@ -107,6 +117,8 @@
     const random = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     return `${prefix}-${random}`;
   }
+  // Retrying the same request after a lost response must not reserve the money twice.
+  const withdrawalKey = createOperationKey(() => idempotencyKey("withdrawal"));
 
   async function refreshProgram(): Promise<void> {
     if (previewMode) {
@@ -196,17 +208,23 @@
     if (error === "invalid_crypto_address") return t("wa_partner_crypto_address_invalid");
     return "";
   });
-  const methodMinimumMet = $derived(
+  // The most one request can take: the balance, or the method's cap when it is lower.
+  const withdrawalCeiling = $derived(
+    currentBalance
+      ? Math.min(currentBalance.available, selectedMethod?.maximum ?? Number.POSITIVE_INFINITY)
+      : 0
+  );
+  const withdrawalAmountInRange = $derived(
     Boolean(
       selectedMethod &&
       currentBalance &&
       Number(withdrawalAmount || 0) >= selectedMethod.minimum &&
-      Number(withdrawalAmount || 0) <= currentBalance.available
+      Number(withdrawalAmount || 0) <= withdrawalCeiling
     )
   );
   const withdrawalValid = $derived(
     Boolean(
-      methodMinimumMet &&
+      withdrawalAmountInRange &&
       withdrawalRequisites.trim() &&
       !withdrawalRequisitesError &&
       (selectedMethod?.type !== "crypto" || withdrawalNetwork)
@@ -233,6 +251,11 @@
     if (amount < selectedMethod.minimum)
       return t("wa_partner_withdrawal_amount_error", {
         minimum: formatMoney(selectedMethod.minimum, selectedMethod.currency),
+      });
+    const maximum = selectedMethod.maximum ?? null;
+    if (maximum !== null && maximum < currentBalance.available && amount > maximum)
+      return t("wa_partner_withdrawal_amount_above_maximum", {
+        maximum: formatMoney(maximum, selectedMethod.currency),
       });
     if (amount > currentBalance.available)
       return t("wa_partner_withdrawal_amount_over", {
@@ -332,14 +355,18 @@
       return;
     }
     try {
-      await api?.("/partner/applications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: applicationText.trim() }),
-      });
+      if (!api) throw new Error("api_unavailable");
+      unwrap(
+        await api("/partner/applications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: applicationText.trim() }),
+        })
+      );
       await refreshProgram();
-    } catch {
-      applicationError = t("wa_partner_application_send_error");
+    } catch (error) {
+      if (partnerApplicationAlreadySent(error)) await refreshProgram();
+      else applicationError = partnerApplicationErrorMessage(error, t);
     } finally {
       applicationBusy = false;
     }
@@ -372,7 +399,7 @@
   }
 
   function useMaxBalance(): void {
-    withdrawalAmount = String(currentBalance?.available || 0);
+    withdrawalAmount = String(withdrawalCeiling || 0);
   }
 
   async function createWithdrawal(): Promise<void> {
@@ -405,29 +432,39 @@
       return;
     }
     try {
+      if (!api) throw new Error("api_unavailable");
       const scale = selectedMethod.scale ?? currentBalance.scale ?? 2;
-      await api?.("/partner/withdrawals", {
+      const request = {
+        method_id: selectedMethod.id,
+        amount_minor: Math.round(Number(withdrawalAmount) * 10 ** scale),
+        currency: currentBalance.currency,
+        requisites: {
+          [selectedMethod.fieldId || "requisites"]: normalizePartnerWithdrawalRequisites(
+            selectedMethod.type,
+            withdrawalRequisites
+          ),
+        },
+        network: withdrawalNetwork || null,
+      };
+      const response = await api("/partner/withdrawals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          method_id: selectedMethod.id,
-          amount_minor: Math.round(Number(withdrawalAmount) * 10 ** scale),
-          currency: currentBalance.currency,
-          requisites: {
-            [selectedMethod.fieldId || "requisites"]: normalizePartnerWithdrawalRequisites(
-              selectedMethod.type,
-              withdrawalRequisites
-            ),
-          },
-          network: withdrawalNetwork || null,
-          idempotency_key: idempotencyKey("withdrawal"),
-        }),
+        body: JSON.stringify({ ...request, idempotency_key: withdrawalKey.forValues(request) }),
       });
+      unwrap(response);
+      withdrawalKey.reset();
       activeTab = "withdrawals";
       withdrawalOpen = false;
       await refreshProgram();
-    } catch {
-      withdrawalError = t("wa_partner_withdrawal_create_error");
+    } catch (error) {
+      withdrawalError = partnerWithdrawalErrorMessage(error, t, {
+        minimum: formatMoney(selectedMethod.minimum, selectedMethod.currency),
+        maximum:
+          selectedMethod.maximum == null
+            ? ""
+            : formatMoney(selectedMethod.maximum, selectedMethod.currency),
+        available: formatMoney(currentBalance.available, currentBalance.currency),
+      });
     } finally {
       withdrawalBusy = false;
     }
@@ -438,7 +475,8 @@
     if (!item || item.status !== "requested") return;
     if (!previewMode) {
       try {
-        await api?.(buildPartnerWithdrawalCancelPath(id), { method: "POST" });
+        if (!api) throw new Error("api_unavailable");
+        unwrap(await api(buildPartnerWithdrawalCancelPath(id), { method: "POST" }));
         await refreshProgram();
       } catch {
         item.message = t("wa_partner_withdrawal_cancel_error");

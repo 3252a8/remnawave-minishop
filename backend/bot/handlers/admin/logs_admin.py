@@ -172,7 +172,8 @@ async def _display_formatted_logs(
                 # Worded like the web journal; short and bounded, so never cut.
                 content_preview = hd.quote(reward_journal_text(reward, _))
             else:
-                content_preview = (
+                # Users write this text; quote it after cutting so no entity is split.
+                content_preview = hd.quote(
                     (content_raw[:100] + "...")
                     if len(content_raw) > 100
                     else (content_raw or "N/A")
@@ -190,7 +191,7 @@ async def _display_formatted_logs(
                     timestamp_str=timestamp_str_display,
                     user_display=user_display,
                     user_id=user_id_display,
-                    event_type=log_entry_model.event_type or "N/A",
+                    event_type=hd.quote(log_entry_model.event_type or "N/A"),
                     content_preview=content_preview,
                 ).replace("\n", "\n  ")
             )

@@ -192,9 +192,17 @@ export function createBackupsStore({ api, onToast, at }: BackupsStoreOptions): B
   async function createBackup(): Promise<BackupArchive | null> {
     updateState((s) => ({ ...s, backupsCreating: true, lastCreated: null }));
     try {
+      // A 500 (backup_create_failed) is thrown, not returned: report it instead of
+      // stopping the spinner silently.
       const data = await api(buildAdminBackupsCreatePath(), {
         method: "POST",
+      }).catch((error: unknown) => {
+        onToast(
+          adminErrorMessage(error, at, at("backups_create_failed", {}, "Failed to create backup"))
+        );
+        return null;
       });
+      if (!data) return null;
       if (isOkResponse(data)) {
         const result = unwrap(data);
         const createdResult = normalizeRestoreResult(result.result);
@@ -344,10 +352,16 @@ export function createBackupsStore({ api, onToast, at }: BackupsStoreOptions): B
         confirm: true,
         confirmation,
       };
+      // A 500 (backup_restore_failed) is thrown, not returned: a failed restore must not
+      // look as if nothing happened.
       const data = await api(buildAdminBackupsRestorePath(), {
         method: "POST",
         body: JSON.stringify(payload),
+      }).catch((error: unknown) => {
+        onToast(adminErrorMessage(error, at, at("backups_restore_failed", {}, "Restore failed")));
+        return null;
       });
+      if (!data) return false;
       if (isOkResponse(data)) {
         const result = unwrap(data);
         if (restoreDatabase && result.job && result.status_token) {

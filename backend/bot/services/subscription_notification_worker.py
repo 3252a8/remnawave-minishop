@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
+from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.text_decorations import html_decoration as hd
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +14,10 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from bot.infra import events
 from bot.infra.event_payloads import SubscriptionExpiredPayload, SubscriptionLapsedPayload
 from bot.infra.redis import redis_lock
-from bot.keyboards.inline.user_keyboards import get_subscribe_only_markup
+from bot.keyboards.inline.user_keyboards import (
+    get_autorenew_cancel_keyboard,
+    get_subscribe_only_markup,
+)
 from bot.middlewares.i18n import JsonI18n
 from bot.services.message_audit import log_user_message_delivery
 from bot.services.panel_activity import record_subscription_panel_activity
@@ -22,6 +26,8 @@ from bot.services.panel_user_snapshot import load_panel_users_by_reference
 from bot.services.subscription_lifecycle_notifications import (
     SubscriptionLifecycleNotificationService,
     SubscriptionNotificationStage,
+    autorenew_48h_stage,
+    subscription_auto_renew_supported,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_notifications import (
@@ -38,7 +44,10 @@ from bot.services.user_notification_policy import (
     user_notification_delivery_plan,
 )
 from config.settings import Settings
-from db.advisory_locks import acquire_subscription_background_sync_lock
+from db.advisory_locks import (
+    acquire_subscription_background_sync_lock,
+    commit_subscription_background_sync_batch,
+)
 from db.dal import subscription_dal
 from db.models import Subscription
 
@@ -163,15 +172,37 @@ class SubscriptionNotificationWorker:
                     getattr(sub, "user_id", None),
                 )
                 continue
+            sent = False
             if event_stage is not None:
-                await self._emit_expiry_event_once(session, sub, event_stage, now)
+                sent = await self._emit_expiry_event_once(session, sub, event_stage, now)
             if delivery_enabled and delivery_stage is not None:
-                await self.lifecycle_notifications.send_stage(
+                delivery_stage, markup = self._delivery_for(sub, delivery_stage)
+                delivery = await self.lifecycle_notifications.send_stage(
                     session,
                     sub,
                     delivery_stage,
+                    telegram_markup=markup,
                     sent_at=now,
                 )
+                sent = sent or delivery.any_sent
+            if sent:
+                # Keep the marks of what already went out: a later failure or a
+                # restart in this pass must not roll them back and resend it.
+                await commit_subscription_background_sync_batch(session)
+
+    def _delivery_for(
+        self,
+        sub: Subscription,
+        stage: SubscriptionNotificationStage,
+    ) -> tuple[SubscriptionNotificationStage, InlineKeyboardMarkup | None]:
+        """Use the panel webhook's auto-renew notice, so a user gets one 48-hour message."""
+        if stage.key != "before_2d" or not bool(getattr(sub, "auto_renew_enabled", False)):
+            return stage, None
+        if not subscription_auto_renew_supported(self.subscription_service, sub):
+            return stage, None
+        user = getattr(sub, "user", None)
+        lang = getattr(user, "language_code", None) or self.settings.DEFAULT_LANGUAGE
+        return autorenew_48h_stage(), get_autorenew_cancel_keyboard(lang, self.i18n)
 
     def _superseded_by_active_subscription(
         self,
@@ -311,19 +342,19 @@ class SubscriptionNotificationWorker:
         sub: Subscription,
         stage: SubscriptionNotificationStage,
         sent_at: datetime,
-    ) -> None:
+    ) -> bool:
         if stage.key not in {"expired", "expired_24h_after"}:
-            return
+            return False
         subscription_id = getattr(sub, "subscription_id", None)
         if subscription_id is None:
-            return
+            return False
         notification_key = f"{stage.key}:event"
         if await subscription_dal.has_subscription_notification(
             session,
             int(subscription_id),
             notification_key,
         ):
-            return
+            return False
         await subscription_dal.record_subscription_notification(
             session,
             int(subscription_id),
@@ -341,6 +372,7 @@ class SubscriptionNotificationWorker:
                 end_date=self._as_utc(getattr(sub, "end_date", None)),
             )
         )
+        return True
 
     async def trial_traffic_tick(self, session: AsyncSession) -> None:
         if not (
@@ -358,6 +390,9 @@ class SubscriptionNotificationWorker:
                 Subscription.end_date > now,
                 Subscription.traffic_limit_bytes.is_not(None),
                 Subscription.traffic_limit_bytes > 0,
+                # The tariff worker warns subscriptions with a tariff about their
+                # traffic; a bonus with a tariff would otherwise get both notices.
+                Subscription.tariff_key.is_(None),
                 or_(
                     Subscription.provider == "trial",
                     Subscription.status_from_panel == "TRIAL",
@@ -442,6 +477,7 @@ class SubscriptionNotificationWorker:
                     "trial_traffic_depleted:email",
                     sent_at=now,
                 )
+            await commit_subscription_background_sync_batch(session)
 
     async def _send_trial_traffic_depleted(
         self,

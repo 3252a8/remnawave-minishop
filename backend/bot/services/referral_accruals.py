@@ -54,3 +54,21 @@ def utc_date(value: object) -> datetime | None:
     if not isinstance(value, datetime):
         return None
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def moved_period_reservation(
+    reserved_until: object, end_before: object, end_after: datetime
+) -> datetime | None:
+    """Move an accrual reservation together with a shortened or recalculated period.
+
+    The reservation only keeps the next paid period behind a still pending accrual.
+    A reservation left at the old end would return spent or converted days to the
+    next payment, so only the part reaching past the new end is kept.
+    """
+    reserved = utc_date(reserved_until)
+    before = utc_date(end_before)
+    after = utc_date(end_after)
+    if reserved is None or before is None or after is None:
+        return reserved
+    moved = reserved - (before - after)
+    return moved if moved > after else None

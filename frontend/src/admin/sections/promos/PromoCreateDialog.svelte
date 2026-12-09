@@ -16,6 +16,8 @@
     at: TranslateFn;
     draft: PromoDraft;
     balanceCurrency: string;
+    /** A create request is in flight. */
+    creating?: boolean;
     onBonusRequiresPaymentChange: (checked: boolean) => void;
     onClose: () => void;
     onCodeInput: (code: string) => void;
@@ -35,6 +37,7 @@
     at,
     draft,
     balanceCurrency,
+    creating = false,
     onBonusRequiresPaymentChange,
     onClose,
     onCodeInput,
@@ -253,7 +256,7 @@
       <AdminButton onclick={onClose}>{at("btn_cancel", {}, "Cancel")}</AdminButton>
       <AdminButton
         variant="primary"
-        disabled={draft.balance_amount_minor === -1}
+        disabled={creating || draft.balance_amount_minor === -1}
         onclick={onCreate}
       >
         {at("btn_create", {}, "Create")}
