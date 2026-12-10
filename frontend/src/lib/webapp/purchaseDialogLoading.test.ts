@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ApiClient } from "./publicApi";
-import { requestDialogBalance } from "./purchaseDialogLoading.svelte";
+import { profileBalanceCovers, requestDialogBalance } from "./purchaseDialogLoading.svelte";
 
 function fakeApi(reply: Promise<unknown>) {
   const api = vi.fn((_path: string, _options: RequestInit) => reply);
@@ -39,5 +39,31 @@ describe("requestDialogBalance", () => {
     await Promise.resolve();
     expect(calls.mock.calls[0][1].signal?.aborted).toBe(true);
     expect(settle).not.toHaveBeenCalled();
+  });
+});
+
+describe("profileBalanceCovers", () => {
+  const balance = {
+    currency: "RUB",
+    sources: [
+      { id: "user", available: true, amount_minor: 0 },
+      { id: "partner", available: false, amount_minor: 5_000 },
+    ],
+  };
+
+  it("expects no balance block for a customer without spendable money", () => {
+    expect(profileBalanceCovers(balance, "RUB")).toBe(false);
+    expect(profileBalanceCovers(null, "RUB")).toBe(false);
+    expect(profileBalanceCovers({ currency: "RUB" }, "RUB")).toBe(false);
+  });
+
+  it("expects the block when a source has money in the plan currency", () => {
+    const funded = {
+      ...balance,
+      sources: [{ id: "user", available: true, amount_minor: 1_000 }],
+    };
+    expect(profileBalanceCovers(funded, "rub")).toBe(true);
+    expect(profileBalanceCovers(funded, "USD")).toBe(false);
+    expect(profileBalanceCovers(funded, "")).toBe(false);
   });
 });

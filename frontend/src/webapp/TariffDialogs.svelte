@@ -31,6 +31,7 @@
   import TopupPaymentControls from "./payment-dialogs/TopupPaymentControls.svelte";
   import {
     createDialogBalance,
+    profileBalanceCovers,
     rememberDialogHeight,
   } from "$lib/webapp/purchaseDialogLoading.svelte.js";
   import { withSubscriptionDaysMethod } from "$lib/webapp/subscriptionDays.js";
@@ -38,6 +39,7 @@
   import TariffLimitFacts from "$components/patterns/webapp/TariffLimitFacts.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi.js";
   import type {
+    BalanceView,
     BillingOptionsResponse,
     DeviceTopupOptions,
     PaymentMethodView,
@@ -56,6 +58,7 @@
 
   let {
     api,
+    profileBalance = null,
     currentLang = "ru",
     applyTariffChange = () => {},
     changeConfirmOpen = $bindable(false),
@@ -101,6 +104,8 @@
     t = (key) => key,
   }: {
     api: ApiClient["api"];
+    /** The balance the profile came with: decides whether a balance placeholder is drawn. */
+    profileBalance?: BalanceView | null;
     currentLang?: string;
     applyTariffChange?: BalancePaymentAction;
     changeConfirmOpen?: boolean;
@@ -752,7 +757,8 @@
         open={topupModalOpen}
         plan={selectedTopupPlan}
         prefetchedBalance={topupBalance.response}
-        balancePreloadPending={topupBalance.pending}
+        balancePreloadPending={topupBalance.pending &&
+          profileBalanceCovers(profileBalance, selectedTopupPlan?.currency)}
         methods={withSubscriptionDaysMethod(topupPaymentMethods, selectedTopupPlan, t)}
         bind:selectedMethod
         {currentLang}
@@ -848,7 +854,8 @@
         open={deviceTopupModalOpen}
         plan={selectedDeviceTopupPlan}
         prefetchedBalance={deviceBalance.response}
-        balancePreloadPending={deviceBalance.pending}
+        balancePreloadPending={deviceBalance.pending &&
+          profileBalanceCovers(profileBalance, selectedDeviceTopupPlan?.currency)}
         methods={withSubscriptionDaysMethod(devicePaymentMethods, selectedDeviceTopupPlan, t)}
         bind:selectedMethod
         {currentLang}

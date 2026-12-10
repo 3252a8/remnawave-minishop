@@ -18,6 +18,7 @@
   import QaPaymentDialog from "./payment-dialogs/QaPaymentDialog.svelte";
   import TariffDialogs from "./TariffDialogs.svelte";
   import type {
+    BalanceView,
     PaymentMethod,
     PendingPaymentView,
     PlanView,
@@ -31,6 +32,7 @@
 
   type Props = {
     api: ApiClient["api"];
+    balance?: BalanceView | null;
     accountStore: AccountStore;
     actionsStore: ActionsStore;
     activationSuccessDialogOpen?: boolean;
@@ -78,6 +80,7 @@
 
   let {
     api,
+    balance = null,
     accountStore,
     actionsStore,
     activationSuccessDialogOpen = false,
@@ -289,6 +292,7 @@
 <TariffDialogs
   currentLang={user.language_code || "ru"}
   {api}
+  profileBalance={balance}
   bind:changeConfirmOpen={billingStore.changeConfirmOpen}
   bind:changeModalOpen={billingStore.changeModalOpen}
   bind:deviceTopupModalOpen={billingStore.deviceTopupModalOpen}
