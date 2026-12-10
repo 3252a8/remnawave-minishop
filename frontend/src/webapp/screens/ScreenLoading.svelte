@@ -36,5 +36,21 @@
     min-height: 40vh;
     color: var(--muted);
     font-size: 13px;
+    /* Not the section entrance every .content runs: when the chunk arrives
+       quickly, the real screen would make a second entrance right after it.
+       The placeholder stays transparent for a moment instead, so a fast load
+       reads as one entrance of the real screen and a slow one still shows
+       what is happening. */
+    animation: screen-loading-reveal 0.2s ease-out 0.3s backwards;
+  }
+
+  @keyframes screen-loading-reveal {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
   }
 </style>
