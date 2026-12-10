@@ -4,7 +4,7 @@ stages:
 
 build-docs:
   stage: verify
-  image: node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+  image: node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
   variables:
     CF_PAGES_COMMIT_SHA: $CI_COMMIT_SHA
     CF_PAGES_BRANCH: $CI_COMMIT_BRANCH
@@ -28,7 +28,7 @@ build-docs:
 
 publish-docs:
   stage: publish
-  image: node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+  image: node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
   needs: [build-docs]
   resource_group: documentation-$CI_COMMIT_BRANCH
   interruptible: false
@@ -42,7 +42,7 @@ publish-docs:
       apt-get -o Acquire::Retries=5 install --yes --no-install-recommends python3 git ca-certificates
     - test -n "$CLOUDFLARE_API_TOKEN" || (echo "CLOUDFLARE_API_TOKEN is required for the documentation environment" >&2; exit 1)
     - test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "CLOUDFLARE_ACCOUNT_ID is required" >&2; exit 1)
-    - npm install --prefix /tmp/pages-cli --no-save --package-lock=false --no-audit --no-fund wrangler@4.171.1
+    - npm install --prefix /tmp/pages-cli --no-save --package-lock=false --no-audit --no-fund wrangler@4.173.0
     - export PATH="/tmp/pages-cli/node_modules/.bin:$PATH"
   script:
     - python3 scripts/publish_docs.py

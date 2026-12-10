@@ -35,7 +35,6 @@
     "fix": "npm run format && npm run lint:js:fix"
   },
   "overrides": {
-    "devalue": "5.9.4",
     "cytoscape-elk": {
       "elkjs": "$elkjs"
     }
@@ -53,7 +52,7 @@
     "@tiptap/extension-placeholder": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@typescript/native-preview": "npm:typescript@7.0.2",
     "@vincjo/datatables": "^2.8.1",
     "bits-ui": "^2.24.0",
@@ -84,7 +83,7 @@
     "@kastov/cryptohapp": "1.1.2",
     "@number-flow/svelte": "0.4.2",
     "@xmldom/xmldom": "0.9.12",
-    "cytoscape": "3.35.0",
+    "cytoscape": "3.35.1",
     "cytoscape-elk": "2.4.0",
     "elkjs": "0.12.2",
     "fflate": "0.8.4",
