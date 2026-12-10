@@ -7,21 +7,43 @@
 // returned: until that is known nobody may use it, and a consumer for another
 // account, or one that comes too late, makes its own request.
 
-import { buildThemeEffectsPath, builtApiPath, type ApiClient } from "./publicApi";
+import { currentBootSignal } from "./bootBudget";
+import { buildThemeEffectsPath, builtApiPath, unwrap, type ApiClient } from "./publicApi";
 
 export type StartupPrefetchKey = "extensions-runtime" | "theme-effects";
 
-type Entry = { owner: string | null; startedAt: number; response: Promise<unknown> };
+type Entry = {
+  owner: string | null;
+  startedAt: number;
+  response: Promise<unknown>;
+  controller: AbortController;
+  sameSession: () => boolean;
+};
 
 // A consumer that mounts later than this re-checks instead of trusting an old answer.
 const FRESH_FOR_MS = 15_000;
 const entries = new Map<StartupPrefetchKey, Entry>();
 
-function start(key: StartupPrefetchKey, request: () => Promise<unknown>): Entry {
-  const response = request();
+function start<T extends { ok: boolean }>(
+  key: StartupPrefetchKey,
+  sameSession: () => boolean,
+  request: (signal: AbortSignal) => Promise<T>
+): Entry {
+  entries.get(key)?.controller.abort();
+  const controller = new AbortController();
+  const boot = currentBootSignal();
+  const abort = () => controller.abort();
+  if (boot?.aborted) abort();
+  else boot?.addEventListener("abort", abort, { once: true });
+  const response = request(controller.signal)
+    .then((reply) => {
+      unwrap(reply);
+      return reply;
+    })
+    .finally(() => boot?.removeEventListener("abort", abort));
   // A prefetch nobody takes must not surface as an unhandled rejection.
   response.catch(() => undefined);
-  const entry: Entry = { owner: null, startedAt: Date.now(), response };
+  const entry: Entry = { owner: null, startedAt: Date.now(), response, controller, sameSession };
   entries.set(key, entry);
   return entry;
 }
@@ -37,16 +59,27 @@ function start(key: StartupPrefetchKey, request: () => Promise<unknown>): Entry 
  */
 export function startCustomerStartupPrefetch(
   client: ApiClient,
-  { themeEffects }: { themeEffects: boolean }
+  { themeEffects, sessionKey = () => "" }: { themeEffects: boolean; sessionKey?: () => string }
 ): (owner: string) => void {
+  const session = sessionKey();
+  const sameSession = () => sessionKey() === session;
   const started = [
-    start("extensions-runtime", () =>
-      client.api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"))
+    start("extensions-runtime", sameSession, (signal) =>
+      client.api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
+        background: true,
+        signal,
+      })
     ),
   ];
-  if (themeEffects) started.push(start("theme-effects", () => client.api(buildThemeEffectsPath())));
+  if (themeEffects) {
+    started.push(
+      start("theme-effects", sameSession, (signal) =>
+        client.api(buildThemeEffectsPath(), { background: true, signal })
+      )
+    );
+  }
   return (owner) => {
-    for (const entry of started) entry.owner = owner || null;
+    for (const entry of started) entry.owner = sameSession() ? owner || null : null;
   };
 }
 
@@ -72,13 +105,27 @@ export async function prefetchedOr<T>(
 ): Promise<T> {
   const entry = entries.get(key);
   entries.delete(key);
-  if (entry && owner && entry.owner === owner && Date.now() - entry.startedAt <= FRESH_FOR_MS) {
+  if (
+    entry &&
+    owner &&
+    entry.owner === owner &&
+    entry.sameSession() &&
+    Date.now() - entry.startedAt <= FRESH_FOR_MS
+  ) {
+    const abort = () => entry.controller.abort();
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
     try {
       // Same request as `request`, started earlier by startCustomerStartupPrefetch.
-      return (await abortable(entry.response, signal)) as T;
+      const response = await abortable(entry.response, signal);
+      if (entry.sameSession()) return response as T;
     } catch (error) {
       if (signal.aborted) throw error;
+    } finally {
+      signal.removeEventListener("abort", abort);
     }
+  } else {
+    entry?.controller.abort();
   }
   return request();
 }

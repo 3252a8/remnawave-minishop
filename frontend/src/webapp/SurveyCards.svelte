@@ -16,7 +16,12 @@
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
-  import { homeFeed } from "$lib/webapp/homeFeedCache";
+  import {
+    cachedHomeItems,
+    cacheHomeSurveys,
+    homeFeed,
+    updateHomeSurvey,
+  } from "$lib/webapp/homeFeedCache";
   import { unitPluralBucket } from "$lib/webapp/plurals";
   import type { Translate, VoidAction } from "$lib/webapp/types";
   let {
@@ -38,9 +43,9 @@
     onclosed: VoidAction;
   } = $props();
   const feed = homeFeed(untrack(() => account));
-  let items = $state<UserSurvey[]>(feed.surveys ?? []);
+  let items = $state<UserSurvey[]>(cachedHomeItems(feed.surveys));
   function setItems(next: UserSurvey[]) {
-    feed.surveys = next;
+    cacheHomeSurveys(feed, next);
     items = next;
   }
   let busy = $state<number | null>(null);
@@ -53,11 +58,22 @@
   );
   onMount(() => {
     const abort = new AbortController();
-    void api("/surveys", { signal: abort.signal })
-      .then((reply) => {
-        if (!abort.signal.aborted) setItems(unwrap(reply).surveys ?? []);
-      })
-      .catch(() => {});
+    async function refresh() {
+      while (feed.surveyWrite && !abort.signal.aborted) await feed.surveyWrite;
+      if (abort.signal.aborted) return;
+      const version = feed.surveyVersion;
+      try {
+        const reply = unwrap(await api("/surveys", { signal: abort.signal }));
+        if (!abort.signal.aborted && feed.surveyVersion === version) {
+          setItems(reply.surveys ?? []);
+        }
+      } catch {
+        if (!abort.signal.aborted && feed.surveyVersion === version) {
+          items = cachedHomeItems(feed.surveys);
+        }
+      }
+    }
+    void refresh();
     return () => abort.abort();
   });
   async function answer(item: UserSurvey, choice: number) {
@@ -65,7 +81,7 @@
     busy = item.id;
     failed = null;
     try {
-      const updated = await answerSurvey(api, item, choice);
+      const updated = await updateHomeSurvey(feed, () => answerSurvey(api, item, choice));
       let next = items.map((row) => (row.id === item.id ? updated : row));
       if (updated.hide_answered_banner && updated.choice != null)
         next = next.filter((row) => row.id !== item.id);

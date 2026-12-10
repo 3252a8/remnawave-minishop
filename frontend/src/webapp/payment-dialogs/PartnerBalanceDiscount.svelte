@@ -2,6 +2,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { slide } from "svelte/transition";
   import Checkbox from "$components/ui/checkbox.svelte";
+  import Skeleton from "$components/ui/skeleton.svelte";
   import HelpPopover from "$components/patterns/webapp/HelpPopover.svelte";
   import { Check, WalletCards } from "$components/ui/icons.js";
   import { Select, Switch } from "$components/ui/primitives.js";
@@ -21,6 +22,7 @@
     minimumExternalAmount = 0,
     prefetchedBalance,
     balancePreloadComplete = false,
+    balancePreloadPending = false,
     recurringEligible = false,
     autoRenew = $bindable(true),
     source = $bindable<BalanceSource | null>(null),
@@ -35,6 +37,7 @@
     minimumExternalAmount?: number;
     prefetchedBalance?: BalanceResponse | null;
     balancePreloadComplete?: boolean;
+    balancePreloadPending?: boolean;
     recurringEligible?: boolean;
     autoRenew?: boolean;
     source?: BalanceSource | null;
@@ -157,7 +160,16 @@
   });
 </script>
 
-{#if visible}
+{#if open && eligible && normalizedCurrency && balancePreloadPending}
+  <div class="balance-discount" aria-busy="true">
+    <Skeleton variant="dot" width="18px" height="18px" />
+    <Skeleton width="38px" height="38px" />
+    <div class="balance-copy">
+      <Skeleton variant="short" />
+      <Skeleton variant="line" />
+    </div>
+  </div>
+{:else if visible}
   <div class="balance-discount" class:selected={Boolean(source)} aria-busy={loading}>
     <Checkbox
       checked={Boolean(source)}

@@ -49,7 +49,7 @@
     partnerEligible = false,
     partnerMinimum = 0,
     prefetchedBalance,
-    balancePreloadComplete = false,
+    balancePreloadPending = false,
     balanceSource = $bindable<"user" | "partner" | null>(null),
     partnerDiscount = $bindable(0),
     daysSelected = $bindable(false),
@@ -75,7 +75,7 @@
     partnerEligible?: boolean;
     partnerMinimum?: number;
     prefetchedBalance?: BalanceResponse | null;
-    balancePreloadComplete?: boolean;
+    balancePreloadPending?: boolean;
     balanceSource?: "user" | "partner" | null;
     partnerDiscount?: number;
     daysSelected?: boolean;
@@ -155,7 +155,8 @@
     eligible={partnerEligible}
     minimumExternalAmount={partnerMinimum}
     {prefetchedBalance}
-    {balancePreloadComplete}
+    balancePreloadComplete={!balancePreloadPending}
+    {balancePreloadPending}
     bind:source={balanceSource}
     bind:discount={partnerDiscount}
     {t}

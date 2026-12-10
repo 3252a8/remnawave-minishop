@@ -19,17 +19,19 @@
     surveyReward,
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
-  import { forgetHomeSurveys } from "$lib/webapp/homeFeedCache";
+  import { homeFeed, updateHomeSurvey } from "$lib/webapp/homeFeedCache";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
   import type { Translate, VoidAction } from "$lib/webapp/types";
   let {
     api,
+    account,
     t,
     language,
     goHome,
     onclosed,
   }: {
     api: ApiClient["api"];
+    account: string;
     t: Translate;
     language: string;
     goHome: VoidAction;
@@ -74,13 +76,14 @@
     return () => controller.abort();
   });
   async function submit() {
-    if (!survey || !choice || busy) return;
+    const currentSurvey = survey;
+    if (!currentSurvey || !choice || busy) return;
     busy = true;
     failed = false;
     try {
-      const updated = await answerSurvey(api, survey, Number(choice));
-      // Home kept this survey from an earlier visit; let it ask again.
-      forgetHomeSurveys();
+      const updated = await updateHomeSurvey(homeFeed(account), () =>
+        answerSurvey(api, currentSurvey, Number(choice))
+      );
       survey = updated;
       choice = "";
       if (updated.choice != null) completionOpen = true;
@@ -91,7 +94,6 @@
       await refreshSurveyBalance(api, updated);
     } catch (error) {
       if (isSurveyClosed(error)) {
-        forgetHomeSurveys();
         survey = null;
         onclosed();
       } else failed = true;

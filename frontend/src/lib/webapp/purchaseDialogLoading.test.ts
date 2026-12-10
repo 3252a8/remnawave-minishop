@@ -1,51 +1,43 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ApiClient } from "./publicApi";
-import { DIALOG_BALANCE_WAIT_MS, requestDialogBalance } from "./purchaseDialogLoading.svelte";
+import { requestDialogBalance } from "./purchaseDialogLoading.svelte";
 
 function fakeApi(reply: Promise<unknown>) {
-  const api = vi.fn(() => reply);
+  const api = vi.fn((_path: string, _options: RequestInit) => reply);
   return { api: api as unknown as ApiClient["api"], calls: api };
 }
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe("requestDialogBalance", () => {
-  it("hands the balance to the dialog", async () => {
+  it("uses a single background request even when the balance is slow", async () => {
+    let reply = (_value: unknown) => {};
+    const answer = new Promise<unknown>((resolve) => {
+      reply = resolve;
+    });
     const balance = { ok: true, currency: "RUB", sources: [] };
-    const { api, calls } = fakeApi(Promise.resolve(balance));
+    const { api, calls } = fakeApi(answer);
     const settle = vi.fn();
     requestDialogBalance(api, settle);
-    await vi.waitFor(() => expect(settle).toHaveBeenCalledWith(balance));
-    expect(calls).toHaveBeenCalledWith("/balance");
+    expect(settle).not.toHaveBeenCalled();
+    reply(balance);
+    await vi.waitFor(() => expect(settle).toHaveBeenCalledExactlyOnceWith(balance));
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveBeenCalledWith("/balance", expect.objectContaining({ background: true }));
   });
 
-  it("leaves a failed balance to the balance block", async () => {
+  it("settles to an empty balance on an error response", async () => {
     const settle = vi.fn();
-    requestDialogBalance(fakeApi(Promise.reject(new Error("503"))).api, settle);
-    await vi.waitFor(() => expect(settle).toHaveBeenCalledWith(undefined));
+    requestDialogBalance(fakeApi(Promise.resolve({ ok: false })).api, settle);
+    await vi.waitFor(() => expect(settle).toHaveBeenCalledExactlyOnceWith(null));
   });
 
-  it("stops waiting for a slow balance and ignores its late answer", async () => {
-    vi.useFakeTimers();
-    let answer: (value: unknown) => void = () => undefined;
+  it("aborts the request and ignores its result when the dialog closes", async () => {
+    const { api, calls } = fakeApi(Promise.resolve({ ok: true }));
     const settle = vi.fn();
-    requestDialogBalance(fakeApi(new Promise((resolve) => (answer = resolve))).api, settle);
-    await vi.advanceTimersByTimeAsync(DIALOG_BALANCE_WAIT_MS);
-    expect(settle).toHaveBeenCalledExactlyOnceWith(undefined);
-    answer({ ok: true });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(settle).toHaveBeenCalledOnce();
-  });
-
-  it("settles nothing after the dialog closed", async () => {
-    const settle = vi.fn();
-    const cancel = requestDialogBalance(fakeApi(Promise.resolve({ ok: true })).api, settle);
+    const cancel = requestDialogBalance(api, settle);
     cancel();
     await Promise.resolve();
-    await Promise.resolve();
+    expect(calls.mock.calls[0][1].signal?.aborted).toBe(true);
     expect(settle).not.toHaveBeenCalled();
   });
 });

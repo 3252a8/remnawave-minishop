@@ -37,7 +37,7 @@
   import HomeCompactSummaryCard from "../HomeCompactSummaryCard.svelte";
   import HomeBalanceCard from "../HomeBalanceCard.svelte";
   import { LinearProgress } from "$components/patterns/webapp/index.js";
-  import { formatTrafficGb } from "../../lib/webapp/formatters.js";
+  import { formatSubscriptionCountdown, formatTrafficGb } from "../../lib/webapp/formatters.js";
   import { shouldShowUserBalance } from "$lib/webapp/balanceUiPolicy.js";
   import {
     DEFAULT_HOME_ELEMENT_VISIBILITY,
@@ -297,14 +297,6 @@
   }
   function subscriptionEndDateLabel(sub: SubscriptionView) {
     return dateOnlyFromEndText(sub?.end_date_text) || dateOnlyFromIso(sub?.end_date);
-  }
-  function formatSubscriptionCountdown(ms: number) {
-    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    const pad = (value: number) => String(value).padStart(2, "0");
-    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
   }
 
   const trialOfferAvailable = $derived(

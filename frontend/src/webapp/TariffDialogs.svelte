@@ -420,9 +420,8 @@
   let topupPartnerBalanceDiscount = $state(0);
   let devicePartnerBalanceDiscount = $state(0);
 
-  // The balance is requested together with the options, so its block is there
-  // with the content instead of sliding in after it, and each dialog keeps the
-  // height its content had last time while it loads again.
+  // Start loading the optional balance together with the purchase options.
+  // The options and external payment controls can render while it is pending.
   const topupBalance = createDialogBalance(
     () => api,
     () => topupModalOpen
@@ -431,8 +430,6 @@
     () => api,
     () => deviceTopupModalOpen
   );
-  const topupLoading = $derived(!topupOptions || !topupBalance.settled);
-  const deviceLoading = $derived(!deviceTopupOptions || !deviceBalance.settled);
   const changeHeight = rememberDialogHeight();
   const topupHeight = rememberDialogHeight();
   const deviceHeight = rememberDialogHeight();
@@ -704,10 +701,10 @@
 >
   <div
     class="payment-dialog-body"
-    style={topupHeight.loadingStyle(topupLoading)}
-    {@attach topupHeight.track(() => topupLoading)}
+    style={topupHeight.loadingStyle(!topupOptions)}
+    {@attach topupHeight.track(() => !topupOptions)}
   >
-    {#if topupLoading}
+    {#if !topupOptions}
       <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} showNote />
     {:else if topupOptions?.plans?.length}
       <div class="option-list">
@@ -755,7 +752,7 @@
         open={topupModalOpen}
         plan={selectedTopupPlan}
         prefetchedBalance={topupBalance.response}
-        balancePreloadComplete={topupBalance.complete}
+        balancePreloadPending={topupBalance.pending}
         methods={withSubscriptionDaysMethod(topupPaymentMethods, selectedTopupPlan, t)}
         bind:selectedMethod
         {currentLang}
@@ -797,10 +794,10 @@
 >
   <div
     class="payment-dialog-body"
-    style={deviceHeight.loadingStyle(deviceLoading)}
-    {@attach deviceHeight.track(() => deviceLoading)}
+    style={deviceHeight.loadingStyle(!deviceTopupOptions)}
+    {@attach deviceHeight.track(() => !deviceTopupOptions)}
   >
-    {#if deviceLoading}
+    {#if !deviceTopupOptions}
       <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} />
     {:else if deviceTopupOptions?.plans?.length}
       {#if Number(deviceTopupOptions?.extra_hwid_devices || 0) > 0 && deviceTopupOptions?.extra_hwid_devices_valid_until_text}
@@ -851,7 +848,7 @@
         open={deviceTopupModalOpen}
         plan={selectedDeviceTopupPlan}
         prefetchedBalance={deviceBalance.response}
-        balancePreloadComplete={deviceBalance.complete}
+        balancePreloadPending={deviceBalance.pending}
         methods={withSubscriptionDaysMethod(devicePaymentMethods, selectedDeviceTopupPlan, t)}
         bind:selectedMethod
         {currentLang}

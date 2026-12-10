@@ -88,8 +88,10 @@ const DEFAULT_API_REQUEST_TIMEOUT_MS = 15000;
 import { buildApiUrl } from "./apiUrl";
 export { buildApiUrl } from "./apiUrl";
 
+type ApiRequestOptions = RequestInit & { background?: boolean };
+
 export type ApiClient = {
-  api<Path extends ApiPathInput, Options extends RequestInit | undefined = undefined>(
+  api<Path extends ApiPathInput, Options extends ApiRequestOptions | undefined = undefined>(
     path: Path,
     options?: Options
   ): Promise<ApiResponseFor<Path, Options>>;
@@ -883,7 +885,7 @@ export function createApiClient({
 
   async function sendJson(
     path: string,
-    options: RequestInit = {}
+    { background, ...options }: ApiRequestOptions = {}
   ): Promise<Record<string, unknown>> {
     if (mockApi) return (await mockApi(path, options, getMockContext())) as Record<string, unknown>;
 
@@ -897,20 +899,21 @@ export function createApiClient({
       path,
       { ...options, headers },
       requestTimeoutMs,
-      onUnauthorized,
-      onMaintenance
+      background ? () => {} : onUnauthorized,
+      background ? undefined : onMaintenance
     );
   }
 
-  async function requestJson(path: string, options: RequestInit = {}) {
+  async function requestJson(path: string, options: ApiRequestOptions = {}) {
     const payload = await sendJson(path, options);
-    if (payload.error === "checkout_email_required") onCheckoutEmailRequired();
+    if (!options.background && payload.error === "checkout_email_required")
+      onCheckoutEmailRequired();
     return payload;
   }
 
   async function api<
     Path extends ApiPathInput,
-    Options extends RequestInit | undefined = undefined,
+    Options extends ApiRequestOptions | undefined = undefined,
   >(path: Path, options: Options = {} as Options): Promise<ApiResponseFor<Path, Options>> {
     return (await requestJson(path, options)) as ApiResponseFor<Path, Options>;
   }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
-  import { homeFeed } from "$lib/webapp/homeFeedCache";
+  import { cachedHomeItems, cacheHomeBanners, homeFeed } from "$lib/webapp/homeFeedCache";
   import type { components } from "$lib/api/openapi.generated";
   import { readBannerPreview } from "$lib/webapp/bannerPreview";
   import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
@@ -21,7 +21,7 @@
   };
   let { api, account = "", language, dismissals, t }: Props = $props();
   const feed = homeFeed(untrack(() => account));
-  let banners = $state<components["schemas"]["BannerVisibleItem"][]>(feed.banners ?? []);
+  let banners = $state<components["schemas"]["BannerVisibleItem"][]>(cachedHomeItems(feed.banners));
   const preview = readBannerPreview();
   // Critical notices first, then warnings; the server order holds within a tone.
   const severity: Record<string, number> = { danger: 0, warning: 1 };
@@ -61,18 +61,19 @@
       if (stopped || active || !request) return;
       clearTimeout(timer);
       if (document.hidden) return;
+      if (feed.banners && feed.banners.until <= Date.now()) banners = [];
       active = true;
       let delay = HOME_BANNER_POLL_MS;
       try {
         const result = unwrap(await request("/home/banners"));
         if (!stopped) {
           const next = Array.isArray(result.banners) ? result.banners : [];
-          feed.banners = next;
-          banners = next;
+          cacheHomeBanners(feed, next, result.next_change_at);
+          banners = cachedHomeItems(feed.banners);
         }
         delay = homeBannerPollDelay(result.next_change_at);
       } catch {
-        // Keep the last list: a failed poll says nothing about the banners themselves.
+        if (!stopped) banners = cachedHomeItems(feed.banners);
       } finally {
         active = false;
         if (!stopped) timer = setTimeout(refresh, delay);

@@ -589,58 +589,60 @@
     bind:sections={extensionSections}
   >
     {#if screen === "home"}
-      <HomeScreen
-        api={apiClient?.api}
-        account={String(user?.id ?? "")}
-        language={currentLang}
-        surveyApi={api}
-        onSurveyClosed={showSurveyClosed}
-        loginMethodRewards={user.login_method_rewards}
-        {loginMethodLink}
-        {routePrefix}
-        {appSettings}
-        {balance}
-        {brand}
-        {brandTitle}
-        {canChangeTariff}
-        {currentTariffName}
-        {hasActiveTariffSubscription}
-        {hasMultipleTariffs}
-        {premiumTrafficTopupBarClickable}
-        {premiumTrafficTopupUnlocked}
-        {regularTrafficTopupBarClickable}
-        {regularTrafficTopupUnlocked}
-        {referral}
-        {subscription}
-        {autoRenewBusy}
-        {linkTelegramBusy}
-        {telegramNotificationsNeedPrompt}
-        {telegramNotificationsStartLink}
-        {telegramNotificationsStatus}
-        {termUnitLabel}
-        {trafficMode}
-        {trialBusy}
-        {activateTrial}
-        {toggleAutoRenew}
-        {linkTelegramAndActivateTrial}
-        linkTelegramAndClaimReferralWelcome={claimReferralWelcome}
-        {openTelegramNotificationsBot}
-        openConnectLink={openInstallOrConnect}
-        {openPaymentModal}
-        openBalanceTopup={() => (balanceTopupOpen = true)}
-        {openRegularTopupModal}
-        {openPremiumTopupModal}
-        {openTariffChangeModal}
-        {goSecurity}
-        goStatus={() => goStatus("home")}
-        {openExternalLink}
-        {serverStatusShowOnHome}
-        {compactHomeEnabled}
-        {homeElementVisibility}
-        {statusStore}
-        {primaryPayActionLabel}
-        {t}
-      />
+      {#key user?.id}
+        <HomeScreen
+          api={apiClient?.api}
+          account={String(user?.id ?? "")}
+          language={currentLang}
+          surveyApi={api}
+          onSurveyClosed={showSurveyClosed}
+          loginMethodRewards={user.login_method_rewards}
+          {loginMethodLink}
+          {routePrefix}
+          {appSettings}
+          {balance}
+          {brand}
+          {brandTitle}
+          {canChangeTariff}
+          {currentTariffName}
+          {hasActiveTariffSubscription}
+          {hasMultipleTariffs}
+          {premiumTrafficTopupBarClickable}
+          {premiumTrafficTopupUnlocked}
+          {regularTrafficTopupBarClickable}
+          {regularTrafficTopupUnlocked}
+          {referral}
+          {subscription}
+          {autoRenewBusy}
+          {linkTelegramBusy}
+          {telegramNotificationsNeedPrompt}
+          {telegramNotificationsStartLink}
+          {telegramNotificationsStatus}
+          {termUnitLabel}
+          {trafficMode}
+          {trialBusy}
+          {activateTrial}
+          {toggleAutoRenew}
+          {linkTelegramAndActivateTrial}
+          linkTelegramAndClaimReferralWelcome={claimReferralWelcome}
+          {openTelegramNotificationsBot}
+          openConnectLink={openInstallOrConnect}
+          {openPaymentModal}
+          openBalanceTopup={() => (balanceTopupOpen = true)}
+          {openRegularTopupModal}
+          {openPremiumTopupModal}
+          {openTariffChangeModal}
+          {goSecurity}
+          goStatus={() => goStatus("home")}
+          {openExternalLink}
+          {serverStatusShowOnHome}
+          {compactHomeEnabled}
+          {homeElementVisibility}
+          {statusStore}
+          {primaryPayActionLabel}
+          {t}
+        />
+      {/key}
     {:else if screen === "install"}
       {#if installGuideScreen.component}
         {@const Screen = installGuideScreen.component}
@@ -862,7 +864,14 @@
     {:else if screen === "surveys"}
       {#if surveyScreen.component}
         {@const Screen = surveyScreen.component}
-        <Screen {api} {t} {goHome} language={currentLang} onclosed={showSurveyClosed} />
+        <Screen
+          {api}
+          account={String(user?.id ?? "")}
+          {t}
+          {goHome}
+          language={currentLang}
+          onclosed={showSurveyClosed}
+        />
       {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
     {:else if screen === "status"}
       {#if statusScreen.component}

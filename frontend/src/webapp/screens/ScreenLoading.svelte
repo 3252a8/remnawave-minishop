@@ -14,6 +14,7 @@
 
 <main
   class="content with-nav screen-loading"
+  class:screen-loading-pending={!screen.failed}
   role={screen.failed ? "alert" : "status"}
   aria-live="polite"
 >
@@ -36,6 +37,10 @@
     min-height: 40vh;
     color: var(--muted);
     font-size: 13px;
+    animation: none;
+  }
+
+  .screen-loading-pending {
     /* Not the section entrance every .content runs: when the chunk arrives
        quickly, the real screen would make a second entrance right after it.
        The placeholder stays transparent for a moment instead, so a fast load

@@ -684,6 +684,7 @@
     startCustomerPrefetch: () =>
       startCustomerStartupPrefetch(dataClient.apiClient, {
         themeEffects: Boolean(CFG.adminThemeEffectsEnabled),
+        sessionKey: () => JSON.stringify([shellState.token, shellState.csrfToken]),
       }),
     syncLoadedRoute,
   });

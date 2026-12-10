@@ -17,6 +17,21 @@ afterEach(() => {
 });
 
 describe("createApiClient", () => {
+  it("lets a background request fall back without clearing the session", async () => {
+    const onUnauthorized = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: false, error: "unauthorized" }, { status: 401 }))
+    );
+    const client = createApiClient({ onUnauthorized });
+    await expect(client.api("/theme-effects", { background: true })).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    await client.api("/theme-effects");
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
   it("preserves private Mini App access in catalog and Stars payment requests", async () => {
     const accessCode = "ab".repeat(16);
     const checkout = parseCheckoutDeeplink({ telegramStartParam: `checkout_${accessCode}` });

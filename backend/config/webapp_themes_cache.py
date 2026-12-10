@@ -1,11 +1,8 @@
 """Reuse the resolved theme catalog while the theme directory is unchanged.
 
-Resolving re-reads every theme descriptor and parses the variables of every
-theme stylesheet: about 54 ms of CPU on a store with a few installed themes
-(495 files). The storefront resolves it several times per visit — the HTML
-page, the profile, every theme JavaScript check — so read paths reuse the last
-result while a stat walk of the directory (about 6 ms for the same 495 files)
-finds no change. Admin write paths keep calling
+Resolving re-reads every theme descriptor and parses theme stylesheets.
+The HTML page, profile and JavaScript checks reuse the resolved catalog
+while a metadata scan finds no change. Admin write paths keep calling
 ``resolved_webapp_themes_catalog`` directly.
 """
 
@@ -27,16 +24,28 @@ _cache: dict[tuple[str, str, str | None], tuple[_Fingerprint, WebappThemesConfig
 _lock = threading.Lock()
 
 
-def _theme_dir_fingerprint(root: Path) -> tuple[_Fingerprint, int]:
+def _theme_dir_fingerprint(root: Path) -> tuple[_Fingerprint, int] | None:
+    unreadable = False
+
+    def mark_unreadable(_error: OSError) -> None:
+        nonlocal unreadable
+        unreadable = True
+
     files = []
     newest = 0
-    for directory, dirs, names in os.walk(root):
+    for directory, dirs, names in os.walk(root, onerror=mark_unreadable):
         dirs.sort()
+        # The catalog can read through mounted links, which os.walk does not
+        # reliably traverse. Keep those installations on the uncached path.
+        for name in dirs:
+            child = Path(directory) / name
+            if child.is_symlink() or child.is_junction():
+                return None
         for name in sorted(names):
             try:
                 stat = os.stat(os.path.join(directory, name))
             except OSError:
-                continue
+                return None
             files.append(
                 (
                     directory,
@@ -48,7 +57,7 @@ def _theme_dir_fingerprint(root: Path) -> tuple[_Fingerprint, int]:
                 )
             )
             newest = max(newest, stat.st_mtime_ns, stat.st_ctime_ns)
-    return tuple(files), newest
+    return None if unreadable else (tuple(files), newest)
 
 
 def cached_webapp_themes_catalog(
@@ -60,21 +69,21 @@ def cached_webapp_themes_catalog(
     """``resolved_webapp_themes_catalog`` for read paths; each caller gets its own copy."""
     root = Path(theme_dir).expanduser()
     key = (str(root), primary_accent, env_default_theme)
-    fingerprint, newest = _theme_dir_fingerprint(root)
+    snapshot = _theme_dir_fingerprint(root)
     with _lock:
         cached = _cache.get(key)
-    if cached is not None and cached[0] == fingerprint:
+    if snapshot is not None and cached is not None and cached[0] == snapshot[0]:
         return cached[1].model_copy(deep=True)
     catalog = resolved_webapp_themes_catalog(
         theme_dir=theme_dir,
         primary_accent=primary_accent,
         env_default_theme=env_default_theme,
     )
-    # The fingerprint taken before resolving: if resolving seeded descriptors,
-    # the next call sees a change and resolves once more.
     with _lock:
-        if time.time_ns() - newest > _SETTLE_NS:
-            _cache[key] = (fingerprint, catalog.model_copy(deep=True))
+        if cached is not _cache.get(key):
+            return catalog
+        if snapshot is not None and time.time_ns() - snapshot[1] > _SETTLE_NS:
+            _cache[key] = (snapshot[0], catalog.model_copy(deep=True))
         else:
             _cache.pop(key, None)
     return catalog

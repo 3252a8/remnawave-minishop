@@ -35,6 +35,15 @@ export function formatMinorMoney(minor: unknown, currency = "RUB"): string {
   return formatMoney(Number(minor || 0) / 10 ** currencyDisplay(currency).scale, currency);
 }
 
+export function formatSubscriptionCountdown(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
+
 export function formatTrafficGb(value: unknown): string {
   const numeric = Number(value || 0);
   const formatted = Number.isInteger(numeric)

@@ -94,3 +94,23 @@ def test_each_caller_gets_its_own_copy(tmp_path: Path, monkeypatch: pytest.Monke
     _catalog(tmp_path).theme_by_key("neon").names["en"] = "Changed by a caller"
 
     assert _catalog(tmp_path).theme_by_key("neon").names["en"] == "Neon"
+
+
+def test_theme_under_linked_directory_remains_current(
+    tmp_path: Path, resolutions: list[Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(webapp_themes_cache, "_SETTLE_NS", -(10**18))
+    target = tmp_path / "external"
+    root = tmp_path / "themes"
+    descriptor = _write_theme(target, "Neon")
+    root.mkdir()
+    try:
+        (root / "neon").symlink_to(descriptor.parent, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create a directory link: {exc}")
+
+    assert _catalog(root).theme_by_key("neon").names["en"] == "Neon"
+    assert _catalog(root).theme_by_key("neon").names["en"] == "Neon"
+    _write_theme(target, "Nova")
+    assert _catalog(root).theme_by_key("neon").names["en"] == "Nova"
+    assert len(resolutions) == 3

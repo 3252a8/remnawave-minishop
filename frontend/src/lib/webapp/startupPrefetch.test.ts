@@ -4,7 +4,10 @@ import type { ApiClient } from "./publicApi";
 import { prefetchedOr, startCustomerStartupPrefetch } from "./startupPrefetch";
 
 function fakeClient(responses: Record<string, Promise<unknown>>) {
-  const api = vi.fn((path: string) => responses[path] ?? Promise.reject(new Error(path)));
+  const api = vi.fn(
+    (path: string, _options: { signal: AbortSignal }) =>
+      responses[path] ?? Promise.reject(new Error(path))
+  );
   return { client: { api } as unknown as ApiClient, api };
 }
 
@@ -78,8 +81,31 @@ describe("startCustomerStartupPrefetch", () => {
     ).resolves.toBe("retry");
   });
 
+  it("retries an unsuccessful response envelope", async () => {
+    const { client } = fakeClient({
+      [RUNTIME]: Promise.resolve({ ok: false, error: "access_denied" }),
+    });
+    startCustomerStartupPrefetch(client, { themeEffects: false })("42");
+    await expect(
+      prefetchedOr("extensions-runtime", "42", new AbortController().signal, async () => "retry")
+    ).resolves.toBe("retry");
+  });
+
+  it("drops a prefetched result after the session changes for the same account", async () => {
+    const { client } = fakeClient({ [RUNTIME]: Promise.resolve({ ok: true }) });
+    let session = "first";
+    startCustomerStartupPrefetch(client, {
+      themeEffects: false,
+      sessionKey: () => session,
+    })("42");
+    session = "second";
+    await expect(
+      prefetchedOr("extensions-runtime", "42", new AbortController().signal, async () => "new")
+    ).resolves.toBe("new");
+  });
+
   it("gives up a hanging prefetch with the consumer's abort", async () => {
-    const { client } = fakeClient({ [RUNTIME]: new Promise(() => undefined) });
+    const { client, api } = fakeClient({ [RUNTIME]: new Promise(() => undefined) });
     startCustomerStartupPrefetch(client, { themeEffects: true })("42");
     const controller = new AbortController();
     const request = vi.fn(async () => "never");
@@ -87,5 +113,6 @@ describe("startCustomerStartupPrefetch", () => {
     controller.abort(new DOMException("timeout", "AbortError"));
     await expect(pending).rejects.toThrow("timeout");
     expect(request).not.toHaveBeenCalled();
+    expect(api.mock.calls[0][1].signal.aborted).toBe(true);
   });
 });
