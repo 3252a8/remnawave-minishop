@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import Button from "$components/ui/button.svelte";
   import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
   import HomeAnnouncement from "./HomeAnnouncement.svelte";
@@ -16,10 +16,12 @@
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
+  import { homeFeed } from "$lib/webapp/homeFeedCache";
   import { unitPluralBucket } from "$lib/webapp/plurals";
   import type { Translate, VoidAction } from "$lib/webapp/types";
   let {
     api,
+    account = "",
     t,
     language,
     routePrefix = "",
@@ -27,13 +29,20 @@
     onclosed,
   }: {
     api: ApiClient["api"];
+    /** Keeps the surveys between visits to home (homeFeedCache.ts). */
+    account?: string;
     t: Translate;
     language: string;
     routePrefix?: string;
     dismissals: HomeBannerDismissals;
     onclosed: VoidAction;
   } = $props();
-  let items = $state<UserSurvey[]>([]);
+  const feed = homeFeed(untrack(() => account));
+  let items = $state<UserSurvey[]>(feed.surveys ?? []);
+  function setItems(next: UserSurvey[]) {
+    feed.surveys = next;
+    items = next;
+  }
   let busy = $state<number | null>(null);
   let failed = $state<number | null>(null);
   let completed = $state<UserSurvey | null>(null);
@@ -46,7 +55,7 @@
     const abort = new AbortController();
     void api("/surveys", { signal: abort.signal })
       .then((reply) => {
-        if (!abort.signal.aborted) items = unwrap(reply).surveys ?? [];
+        if (!abort.signal.aborted) setItems(unwrap(reply).surveys ?? []);
       })
       .catch(() => {});
     return () => abort.abort();
@@ -57,14 +66,15 @@
     failed = null;
     try {
       const updated = await answerSurvey(api, item, choice);
-      items = items.map((row) => (row.id === item.id ? updated : row));
+      let next = items.map((row) => (row.id === item.id ? updated : row));
       if (updated.hide_answered_banner && updated.choice != null)
-        items = items.filter((row) => row.id !== item.id);
+        next = next.filter((row) => row.id !== item.id);
+      setItems(next);
       if (updated.choice != null) completed = updated;
       await refreshSurveyBalance(api, updated);
     } catch (error) {
       if (isSurveyClosed(error)) {
-        items = items.filter((row) => row.id !== item.id);
+        setItems(items.filter((row) => row.id !== item.id));
         onclosed();
       } else failed = item.id;
     } finally {

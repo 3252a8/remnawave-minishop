@@ -1,5 +1,6 @@
 import { onMount } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
+import { homeFeed } from "./homeFeedCache";
 import { unwrap, type ApiClient } from "./publicApi";
 
 export type HomeBannerDismissals = {
@@ -44,11 +45,15 @@ export function loadHomeBannerDismissals(
 }
 
 export function createHomeBannerDismissals(
-  api: () => ApiClient["api"] | undefined
+  api: () => ApiClient["api"] | undefined,
+  account = ""
 ): HomeBannerDismissals {
-  const keys = new SvelteSet<string>();
-  // Dismissible banners stay hidden until the saved dismissals are known.
-  let ready = $state(false);
+  // The dismissals known from an earlier visit apply at once (homeFeedCache.ts)
+  // and are refreshed below; without them dismissible banners stay hidden until
+  // the saved dismissals are known.
+  const feed = homeFeed(account);
+  const keys = new SvelteSet<string>(feed.dismissed ?? []);
+  let ready = $state(feed.dismissed !== undefined);
   onMount(() => {
     const request = api();
     if (!request) {
@@ -57,6 +62,7 @@ export function createHomeBannerDismissals(
     }
     return loadHomeBannerDismissals(request, (dismissed) => {
       for (const key of dismissed) keys.add(key);
+      feed.dismissed = [...keys];
       ready = true;
     });
   });
@@ -72,6 +78,7 @@ export function createHomeBannerDismissals(
           })
         );
       keys.add(key);
+      if (feed.dismissed) feed.dismissed = [...keys];
     },
   };
 }

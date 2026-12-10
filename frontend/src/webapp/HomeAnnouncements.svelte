@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
+  import { homeFeed } from "$lib/webapp/homeFeedCache";
   import type { components } from "$lib/api/openapi.generated";
   import { readBannerPreview } from "$lib/webapp/bannerPreview";
   import type { HomeBannerDismissals } from "$lib/webapp/homeBannerDismissals.svelte";
@@ -11,12 +13,15 @@
   import HomeBannerClose from "./HomeBannerClose.svelte";
   type Props = {
     api?: ApiClient["api"];
+    /** Keeps the list between visits to home (homeFeedCache.ts). */
+    account?: string;
     language: string;
     dismissals: HomeBannerDismissals;
     t: Translate;
   };
-  let { api, language, dismissals, t }: Props = $props();
-  let banners = $state<components["schemas"]["BannerVisibleItem"][]>([]);
+  let { api, account = "", language, dismissals, t }: Props = $props();
+  const feed = homeFeed(untrack(() => account));
+  let banners = $state<components["schemas"]["BannerVisibleItem"][]>(feed.banners ?? []);
   const preview = readBannerPreview();
   // Critical notices first, then warnings; the server order holds within a tone.
   const severity: Record<string, number> = { danger: 0, warning: 1 };
@@ -60,7 +65,11 @@
       let delay = HOME_BANNER_POLL_MS;
       try {
         const result = unwrap(await request("/home/banners"));
-        if (!stopped) banners = Array.isArray(result.banners) ? result.banners : [];
+        if (!stopped) {
+          const next = Array.isArray(result.banners) ? result.banners : [];
+          feed.banners = next;
+          banners = next;
+        }
         delay = homeBannerPollDelay(result.next_change_at);
       } catch {
         // Keep the last list: a failed poll says nothing about the banners themselves.
