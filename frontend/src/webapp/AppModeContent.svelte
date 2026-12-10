@@ -764,6 +764,7 @@
     <TrialCaptchaDialog store={actionsStore.trialCaptcha} {t} />
     <AuthenticatedDialogs
       api={stores.api}
+      {balance}
       loadData={() => stores.dataClient.loadData({ fresh: true })}
       {accountStore}
       {actionsStore}

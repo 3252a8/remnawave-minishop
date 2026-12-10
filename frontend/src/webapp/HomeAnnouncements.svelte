@@ -61,7 +61,8 @@
       if (stopped || active || !request) return;
       clearTimeout(timer);
       if (document.hidden) return;
-      if (feed.banners && feed.banners.until <= Date.now()) banners = [];
+      // Keep what is shown until the answer replaces it: clearing an expired list
+      // first made the banners of an open home vanish for every minute poll.
       active = true;
       let delay = HOME_BANNER_POLL_MS;
       try {
