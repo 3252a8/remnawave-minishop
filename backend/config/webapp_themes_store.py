@@ -26,7 +26,6 @@ from .theme_packages.registry import (
 )
 from .webapp_themes_models import (
     DEFAULT_THEME_KEYS,
-    LEGACY_LIGHT_THEME_KEY,
     WebappTheme,
     WebappThemesConfig,
     _config_with_synced_default_flags,
@@ -281,7 +280,10 @@ def _copy_default_theme_assets(key: str, target_dir: Path, *, overwrite: bool = 
 
 
 def _builtin_theme_assets_need_refresh(key: str, target_dir: Path) -> bool:
-    if key == LEGACY_LIGHT_THEME_KEY:
+    # Only the built-in themes that ship a stylesheet can have an outdated one.
+    # Dark has none, so a missing style.css made every catalog read rewrite its
+    # descriptor and previews.
+    if key not in {"ascii", "windows95"}:
         return False
 
     style_path = target_dir / "style.css"
@@ -340,8 +342,9 @@ def ensure_default_webapp_theme_descriptor_files(theme_dir: str | Path | None) -
         logger.warning("Could not create webapp themes directory at %s: %s", root, exc)
         return
 
-    existing_has_default = any(theme.default for theme in load_webapp_theme_dir(root))
-    existing_by_key = {theme.key: theme for theme in load_webapp_theme_dir(root)}
+    existing_themes = load_webapp_theme_dir(root)
+    existing_has_default = any(theme.default for theme in existing_themes)
+    existing_by_key = {theme.key: theme for theme in existing_themes}
     for key, descriptor in default_webapp_theme_descriptors().items():
         theme_dir_path = _theme_dir_path(root, key)
         path = _theme_file_path(root, key)

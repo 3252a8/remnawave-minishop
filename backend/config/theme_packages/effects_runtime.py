@@ -5,7 +5,7 @@ from __future__ import annotations
 import mimetypes
 from pathlib import Path
 
-from config.webapp_themes_config import resolved_webapp_themes_catalog
+from config.webapp_themes_cache import cached_webapp_themes_catalog
 
 from .archive import content_digest
 from .effects import effect_files, effects_allowed, set_permission, validate_effects
@@ -50,7 +50,7 @@ def active_effect(
     if (root / "_registry/effects-disabled").exists():
         return None
     state = read_registry(root)
-    catalog = resolved_webapp_themes_catalog(
+    catalog = cached_webapp_themes_catalog(
         primary_accent=accent, env_default_theme=default_theme, theme_dir=str(root)
     )
     # Storefront traffic runs the active theme; an explicit key is only used by

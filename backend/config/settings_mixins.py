@@ -34,7 +34,8 @@ from config.tariffs_config import (
     default_payment_currency_code_for_settings,
     load_tariffs_config,
 )
-from config.webapp_themes_config import WebappThemesConfig, resolved_webapp_themes_catalog
+from config.webapp_themes_cache import cached_webapp_themes_catalog
+from config.webapp_themes_config import WebappThemesConfig
 
 logger = logging.getLogger(__name__)
 
@@ -521,7 +522,7 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
 
     @computed_field
     def webapp_themes_catalog(self) -> WebappThemesConfig:
-        return resolved_webapp_themes_catalog(
+        return cached_webapp_themes_catalog(
             primary_accent=self.WEBAPP_PRIMARY_COLOR or "#00fe7a",
             env_default_theme=self.WEBAPP_DEFAULT_THEME,
             theme_dir=self.WEBAPP_THEMES_DIR,
