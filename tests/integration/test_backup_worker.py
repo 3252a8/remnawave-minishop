@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import os
 import re
@@ -365,6 +366,58 @@ def test_backup_worker_routes_large_archives_to_telegram_album(tmp_path, monkeyp
         assert Path(call.kwargs["document"].path) != result.archive_path
     assert result.archive_path.is_file()
     assert not list(Path(settings.BACKUP_DIR).glob("telegram-parts-*"))
+
+
+def test_scheduled_backup_restores_exact_image_package_without_duplicate_payload(
+    tmp_path, monkeypatch
+):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from bot.plugins.package_backup import prepare_package_restore
+    from bot.plugins.packages import PluginPackageError, bootstrap_image_package, read_state
+    from tests.unit.test_plugin_packages import _archive
+
+    private = Ed25519PrivateKey.generate()
+    bundle = tmp_path / "image.zip"
+    bundle.write_bytes(_archive(private))
+    key = tmp_path / "publisher.pub"
+    key.write_bytes(base64.b64encode(private.public_key().public_bytes_raw()))
+    store = tmp_path / "plugin-store"
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(bundle))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(key))
+    monkeypatch.setenv("MINISHOP_PLUGIN_STORE", str(store))
+    bootstrap_image_package(store, "backend")
+    entry = read_state(store)["installations"]["sample-plugin"]
+    release = f"releases/sample-plugin/{entry['digest']}/backend/sample_plugin_module.py"
+    settings = _settings(tmp_path, tmp_path / "compose", BACKUP_COMPOSE_ENABLED=False)
+    worker = _FakePgDumpBackupWorker(settings, _FakeBot())
+    scheduled = asyncio.run(worker.create_backup())
+    manual = asyncio.run(worker.create_backup(backup_type="manual"))
+    scheduled_staging = tmp_path / "scheduled-restore"
+    manual_staging = tmp_path / "manual-restore"
+    mismatched_staging = tmp_path / "mismatched-image"
+    for staging in (scheduled_staging, manual_staging, mismatched_staging):
+        staging.mkdir()
+    with zipfile.ZipFile(scheduled.archive_path) as archive:
+        assert f"config/plugin-store/{release}" not in archive.namelist()
+        restored = prepare_package_restore(archive, scheduled_staging)
+        assert restored is not None
+        assert (restored / release).read_bytes() == (store / release).read_bytes()
+        assert read_state(restored)["installations"]["sample-plugin"] == entry
+
+        bundle.write_bytes(
+            _archive(private, files={"backend/sample_plugin_module.py": b"loaded = 9"})
+        )
+        with pytest.raises(PluginPackageError, match="backup_image_package_required"):
+            prepare_package_restore(archive, mismatched_staging)
+
+    monkeypatch.delenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE")
+    with zipfile.ZipFile(manual.archive_path) as archive:
+        assert archive.read(f"config/plugin-store/{release}") == (store / release).read_bytes()
+        restored = prepare_package_restore(archive, manual_staging)
+        assert (
+            restored is not None and read_state(restored)["installations"]["sample-plugin"] == entry
+        )
 
 
 def test_backup_worker_splits_smaller_after_size_rejection(tmp_path):

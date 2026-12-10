@@ -222,6 +222,7 @@ class BackupWorker:
                 snapshot_packages,
                 package_root(),
                 staging_dir / "config/plugin-store",
+                reference_image_package=backup_type == "scheduled",
             )
             completed_at = datetime.now(UTC)
             from bot.plugins.extensions.backups import snapshot_extensions

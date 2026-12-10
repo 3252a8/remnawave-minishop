@@ -481,6 +481,27 @@ def _stage_archive(
     return operation_id
 
 
+def _install_verified_release(archive_path: Path, candidate: Candidate, release: Path) -> None:
+    if release.exists():
+        return
+    release.parent.mkdir(parents=True, exist_ok=True)
+    temporary = Path(tempfile.mkdtemp(prefix=".release-", dir=release.parent))
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            for name in candidate.manifest["files"]:
+                destination = temporary.joinpath(*PurePosixPath(name).parts)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(name) as stream, destination.open("wb") as output:
+                    shutil.copyfileobj(stream, output, length=256 * 1024)
+            signature = archive.read("signatures/ed25519.sig")
+        atomic_bytes(temporary / "plugin.json", _canonical_manifest(candidate.manifest))
+        atomic_bytes(temporary / "signatures/ed25519.sig", signature)
+        os.replace(temporary, release)
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
+
+
 def activate_staged(
     root: Path, operation_id: str, digest: str, actor: int, expected_generation: int
 ) -> dict[str, Any]:
@@ -528,24 +549,7 @@ def activate_staged(
         ):
             raise PluginPackageError("plugin_managed_by_image", status=409)
         release = root / "releases" / plugin_id / digest
-        if not release.exists():
-            release.parent.mkdir(parents=True, exist_ok=True)
-            temporary = Path(tempfile.mkdtemp(prefix=".release-", dir=release.parent))
-            try:
-                with zipfile.ZipFile(archive_path) as archive:
-                    for name in candidate.manifest["files"]:
-                        destination = temporary.joinpath(*PurePosixPath(name).parts)
-                        destination.parent.mkdir(parents=True, exist_ok=True)
-                        with archive.open(name) as stream, destination.open("wb") as output:
-                            shutil.copyfileobj(stream, output, length=256 * 1024)
-                    signature = archive.read("signatures/ed25519.sig")
-                atomic_bytes(temporary / "plugin.json", _canonical_manifest(candidate.manifest))
-                signature_path = temporary / "signatures" / "ed25519.sig"
-                atomic_bytes(signature_path, signature)
-                os.replace(temporary, release)
-            finally:
-                if temporary.exists():
-                    shutil.rmtree(temporary)
+        _install_verified_release(archive_path, candidate, release)
         state["installations"][plugin_id] = {
             "digest": digest,
             "version": candidate.manifest["version"],
