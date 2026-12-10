@@ -58,6 +58,8 @@ type AppLoadExecutorDeps = {
   routePathnameFromLocation: () => string;
   routePrefix: string;
   showAdminUnavailable: () => void;
+  /** Starts the customer startup requests; the result assigns them to the loaded account. */
+  startCustomerPrefetch?: () => (owner: string) => void;
   syncLoadedRoute: (input: {
     initialAdminSection: string | null;
     initialSupportTicketId: number | null;
@@ -108,6 +110,7 @@ export function createAppLoadExecutor({
   routePathnameFromLocation,
   routePrefix,
   showAdminUnavailable,
+  startCustomerPrefetch,
   syncLoadedRoute,
 }: AppLoadExecutorDeps) {
   async function loadData(options: AppLoadDataOptions = {}): Promise<WebappData> {
@@ -134,10 +137,17 @@ export function createAppLoadExecutor({
       initialRoute.routeSection === "admin"
         ? adminRuntime.preloadAdminBundle().catch(() => false)
         : null;
+    // On the first load of a customer screen, the plugin list and the theme
+    // JavaScript check go out together with /me instead of after it.
+    const assignCustomerPrefetch =
+      !shellState.data && initialRoute.routeSection !== "admin" && startCustomerPrefetch
+        ? startCustomerPrefetch()
+        : null;
     const payload = await dataClientLoadData({ fresh: options.fresh === true });
     assertMaintenanceInactive();
     perfProbe.mark("data");
     if (!payload.ok) throw new Error(String(payload.error || "load_failed"));
+    assignCustomerPrefetch?.(String(recordField(payload.user).id ?? ""));
     const userLanguage = String(recordField(payload.user).language_code || "");
     if (userLanguage) {
       try {

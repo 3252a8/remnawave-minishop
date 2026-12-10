@@ -66,6 +66,7 @@
     normalizeThemePreference,
     THEME_PREFERENCE_DEFAULT,
   } from "./lib/webapp/themePreference.js";
+  import { startCustomerStartupPrefetch } from "./lib/webapp/startupPrefetch.js";
   import {
     loadThemePreference,
     readLocalThemePreference,
@@ -670,6 +671,10 @@
     showAdminUnavailable: () => {
       showToast(t("wa_unavailable"));
     },
+    startCustomerPrefetch: () =>
+      startCustomerStartupPrefetch(dataClient.apiClient, {
+        themeEffects: Boolean(CFG.adminThemeEffectsEnabled),
+      }),
     syncLoadedRoute,
   });
 

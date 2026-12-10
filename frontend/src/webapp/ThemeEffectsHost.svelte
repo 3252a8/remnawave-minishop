@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
   import { buildThemeEffectsPath, unwrap } from "$lib/webapp/publicApi";
+  import { prefetchedOr } from "$lib/webapp/startupPrefetch";
   import { canRunThemeEffects, markThemeEffectsFailed } from "$lib/webapp/themeEffectsRecovery";
   import {
     createThemeEffectsRuntime,
@@ -158,8 +159,13 @@
     try {
       let descriptor: ThemeEffectDescriptor | null;
       try {
+        const check = () =>
+          client.api(buildThemeEffectsPath(previewKey), { signal: controller.signal });
+        // A preview is checked on its own; the startup prefetch covers the active theme.
         const result = unwrap(
-          await client.api(buildThemeEffectsPath(previewKey), { signal: controller.signal })
+          await (previewKey
+            ? check()
+            : prefetchedOr("theme-effects", identity, controller.signal, check))
         );
         descriptor = result.effect ?? null;
       } catch {
