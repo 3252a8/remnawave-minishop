@@ -10,6 +10,7 @@
   } from "$lib/webapp/extensionHost";
   import { pruneExtensionStyles } from "$lib/webapp/extensionStyles";
   import { stripRoutePrefix } from "$lib/webapp/routes";
+  import { prefetchedOr } from "$lib/webapp/startupPrefetch";
   import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
   import UserExtensionPoint from "./UserExtensionPoint.svelte";
   import UserExtensionSlot from "./UserExtensionSlot.svelte";
@@ -144,10 +145,11 @@
     const controller = new AbortController();
     request = controller;
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    void currentClient
-      .api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
+    void prefetchedOr("extensions-runtime", userId, controller.signal, () =>
+      currentClient.api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
         signal: controller.signal,
       })
+    )
       .then((response) => {
         if (request === controller) setPlugins(unwrap(response).plugins);
       })
