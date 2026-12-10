@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, setContext, type Snippet } from "svelte";
+  import { onMount, setContext, untrack, type Snippet } from "svelte";
   import { Button } from "$components/ui/index.js";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
@@ -8,6 +8,7 @@
     type UserExtensionPlugin,
     type UserNavigationItem,
   } from "$lib/webapp/extensionHost";
+  import { pruneExtensionStyles } from "$lib/webapp/extensionStyles";
   import { stripRoutePrefix } from "$lib/webapp/routes";
   import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
   import UserExtensionPoint from "./UserExtensionPoint.svelte";
@@ -16,6 +17,7 @@
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   let {
     client,
+    userId,
     screen,
     language,
     t,
@@ -27,6 +29,7 @@
     sections = $bindable<string[]>([]),
   }: {
     client?: ApiClient;
+    userId: string;
     screen: string;
     language: string;
     t: Translate;
@@ -40,7 +43,6 @@
   let plugins = $state<UserExtensionPlugin[]>([]);
   let loading = $state(true);
   let pathname = $state(window.location.pathname);
-  let revision = 0;
   const composition: UserCompositionContext = {
     get plugins() {
       return plugins;
@@ -125,40 +127,71 @@
         icon: view.icon || "star",
       }));
   });
-  $effect(() => {
-    const requestKey = `${screen}:${language}`;
-    void requestKey;
-    const token = ++revision;
+  // Keep the account's list between sections and revalidate it while visible.
+  const REVALIDATE_AFTER_MS = 30_000;
+  const REQUEST_TIMEOUT_MS = 10_000;
+  let revalidateTimer: ReturnType<typeof setTimeout> | undefined;
+  let request: AbortController | null = null;
+
+  function setPlugins(next: UserExtensionPlugin[]) {
+    if (JSON.stringify(next) !== JSON.stringify(plugins)) plugins = next;
+    pruneExtensionStyles(next.flatMap((plugin) => plugin.styles || []));
+  }
+
+  function refreshRuntime(currentClient: ApiClient) {
+    if (request || document.hidden) return;
+    clearTimeout(revalidateTimer);
     const controller = new AbortController();
-    loading = true;
-    plugins = [];
-    if (!client) {
-      loading = false;
-      return;
-    }
-    void client
+    request = controller;
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    void currentClient
       .api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
         signal: controller.signal,
       })
       .then((response) => {
-        if (revision === token) plugins = unwrap(response).plugins;
+        if (request === controller) setPlugins(unwrap(response).plugins);
       })
       .catch(() => {
-        if (revision === token) plugins = [];
+        if (request === controller) setPlugins([]);
       })
       .finally(() => {
-        if (revision === token) loading = false;
+        clearTimeout(timeout);
+        if (request !== controller) return;
+        loading = false;
+        request = null;
+        revalidateTimer = setTimeout(() => refreshRuntime(currentClient), REVALIDATE_AFTER_MS);
       });
-    return () => controller.abort();
+  }
+
+  $effect(() => {
+    const currentClient = client;
+    void userId;
+    void language;
+    untrack(() => {
+      setPlugins([]);
+      loading = Boolean(currentClient);
+      if (currentClient) refreshRuntime(currentClient);
+    });
+    return () => {
+      clearTimeout(revalidateTimer);
+      const previousRequest = request;
+      request = null;
+      previousRequest?.abort();
+      pruneExtensionStyles([]);
+    };
   });
   onMount(() => {
     const update = () => {
       pathname = window.location.pathname;
     };
+    const resume = () => {
+      if (client) refreshRuntime(client);
+    };
     window.addEventListener("popstate", update);
+    document.addEventListener("visibilitychange", resume);
     return () => {
       window.removeEventListener("popstate", update);
-      revision++;
+      document.removeEventListener("visibilitychange", resume);
       navigation = [];
     };
   });

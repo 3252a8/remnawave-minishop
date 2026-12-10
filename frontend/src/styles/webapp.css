@@ -26,7 +26,9 @@ a {
 .content {
   display: grid;
   gap: 12px;
-  animation: section-enter 0.22s ease-out both;
+  /* backwards, not both: a transform left after the animation turns the section
+     into the containing block of every position: fixed descendant (plugin dialogs). */
+  animation: section-enter 0.22s ease-out backwards;
 }
 
 .content.with-nav {
@@ -3438,7 +3440,7 @@ a {
   grid-template-rows: minmax(var(--home-brand-min-height), 1fr) auto;
   gap: 18px;
   padding-bottom: var(--bottom-nav-clearance);
-  animation: section-enter 0.24s ease-out both;
+  animation: section-enter 0.24s ease-out backwards;
 }
 
 .login-brand.home-brand {

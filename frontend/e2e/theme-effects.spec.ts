@@ -40,6 +40,8 @@ async function installViewerFixture(
     themeKey: "dark",
     digest: "b".repeat(64),
     failMount: false,
+    failCheck: false,
+    leaseSeconds: 60,
     hasEffect: true,
     mergeError: "",
     emailError: "",
@@ -77,6 +79,7 @@ async function installViewerFixture(
             if (${state.failMount}) throw new Error('Fixture mount failed');
             const instance = await mountTilt(host, context);
             document.documentElement.dataset.themeViewerEffect = 'mounted';
+            document.documentElement.dataset.themeViewerMounts = String(Number(document.documentElement.dataset.themeViewerMounts || 0) + 1);
             document.documentElement.dataset.themeViewerDigest = ${JSON.stringify(state.digest)};
             return instance;
           }`,
@@ -129,6 +132,10 @@ async function installViewerFixture(
         : { ok: true, csrf_token: "fixture-csrf" };
     }
     if (path === "/api/account/merge/cancel") state.cancelRequests++;
+    if (path === "/api/theme-effects" && state.failCheck) {
+      state.requests++;
+      return route.fulfill({ status: 503, json: { ok: false, error: "unavailable" } });
+    }
     if (path === "/api/theme-effects") {
       state.requests++;
       response = {
@@ -138,7 +145,7 @@ async function installViewerFixture(
               key: state.themeKey,
               digest: state.digest,
               effects_digest: state.digest,
-              lease_seconds: 60,
+              lease_seconds: state.leaseSeconds,
               entry: `/api/theme-effects/assets/${state.themeKey}/${state.digest}/main.js`,
               styles: [],
               assets: {},
@@ -238,20 +245,107 @@ for (const [width, colorScheme, language] of [
   });
 }
 
+async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
 test("an updated effect replaces the running version and revocation stops it", async ({ page }) => {
   const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
   const html = page.locator("html");
   await page.goto("/demo/runtime/home");
-  await expect(html).toHaveAttribute("data-theme-viewer-digest", state.digest);
+  const first = state.digest;
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", first);
   state.digest = "c".repeat(64);
+  const checks = state.requests;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  // The reload that swaps versions waits until the customer leaves the Mini App.
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", first);
+  await setHidden(page, true);
   await expect(html).toHaveAttribute("data-theme-viewer-digest", state.digest);
   await expect(page).not.toHaveURL(/theme_effects=off/);
+  // A revoked permission stops the effect at once.
   state.hasEffect = false;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
   await page.goto("/demo/runtime/settings");
   await expect(page.locator(".settings-row-effects")).toHaveCount(0);
+});
+
+function sameDocument(page: Page) {
+  return page
+    .evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument === true)
+    .catch(() => false);
+}
+
+async function markDocument(page: Page) {
+  await page.evaluate(() => ((window as unknown as { sameDocument: boolean }).sameDocument = true));
+}
+
+test("a return restarts the confirmed effect at once and a failed check keeps it", async ({
+  page,
+}) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  const html = page.locator("html");
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  // A hidden document stops the effect. The return mounts the confirmed version
+  // again without waiting for the check, so a failing check neither delays it
+  // nor resets the page while the lease lasts.
+  state.failCheck = true;
+  const checks = state.requests;
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "2");
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  expect(await sameDocument(page)).toBe(true);
+});
+
+test("the lease counts time in the Mini App, not in the background", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  state.leaseSeconds = 3;
+  const html = page.locator("html");
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  // Away for longer than the lease and back while the network still fails: the
+  // background used none of the lease, so the check is retried and the page stays.
+  await setHidden(page, true);
+  await page.waitForTimeout(3_500);
+  state.failCheck = true;
+  let checks = state.requests;
+  await setHidden(page, false);
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  state.failCheck = false;
+  checks = state.requests;
+  await expect.poll(() => state.requests, { timeout: 5_000 }).toBeGreaterThan(checks);
+  expect(await sameDocument(page)).toBe(true);
+  // Checks that keep failing stop the effect after one lease of visible time,
+  // also when every visit is shorter than the lease.
+  state.failCheck = true;
+  for (let visit = 0; visit < 6 && (await sameDocument(page)); visit++) {
+    await setHidden(page, true).catch(() => {});
+    await setHidden(page, false).catch(() => {});
+    await page.waitForTimeout(1_000);
+  }
+  await expect.poll(() => sameDocument(page), { timeout: 10_000 }).toBe(false);
+});
+
+test("the visible lease expires without waiting for another server check", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  state.leaseSeconds = 3;
+  await page.clock.install();
+  await page.goto("/demo/runtime/home");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  state.failCheck = true;
+  await page.clock.fastForward(3_100);
+  await expect.poll(() => sameDocument(page)).toBe(false);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
 });
 
 test("a failed effect stays paused for its version and respects reduced motion and safe mode", async ({
@@ -266,7 +360,11 @@ test("a failed effect stays paused for its version and respects reduced motion a
   const failedDigest = state.digest;
   await page.goto("/demo/runtime/settings");
   await expect
-    .poll(() => page.evaluate(() => sessionStorage.getItem("minishop-theme-effects-failed:dark")))
+    .poll(() =>
+      page
+        .evaluate(() => sessionStorage.getItem("minishop-theme-effects-failed:dark"))
+        .catch(() => null)
+    )
     .toBe(failedDigest);
   await expect(page.locator(".settings-list")).toBeVisible();
   await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");

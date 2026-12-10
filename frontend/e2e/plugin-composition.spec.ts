@@ -4,7 +4,12 @@ const digest = "a".repeat(64);
 const moduleSource = `
 export function mountView(view, target, props) {
   if (view === 'broken') throw new Error('fixture failure');
-  target.textContent = view;
+  target.textContent = view === 'empty-card' ? '' : view;
+  if (view === 'tool-card' || view === 'empty-card') {
+    const hidden = document.createElement('span');
+    hidden.hidden = true;
+    target.appendChild(hidden);
+  }
   target.dataset.testid = 'fixture-' + view;
   target.dataset.parent = props.context?.parent || props.context?.sectionId || '';
   return { target };
@@ -203,6 +208,8 @@ test("customer subsections keep their parent, direct links and failed replacemen
   page,
 }) => {
   const errors: string[] = [];
+  let pluginsEnabled = true;
+  await page.clock.install();
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/demo/runtime/**", async (route) => {
     if (route.request().resourceType() !== "document") return route.continue();
@@ -238,6 +245,13 @@ test("customer subsections keep their parent, direct links and failed replacemen
       placement: "after",
     },
     {
+      id: "empty-card",
+      view: "empty-card",
+      label: "Empty card",
+      target: "user.invite.cards",
+      placement: "after",
+    },
+    {
       id: "codes",
       view: "broken",
       label: "Replacement",
@@ -266,14 +280,16 @@ test("customer subsections keep their parent, direct links and failed replacemen
       response = {
         ok: true,
         generation: 1,
-        plugins: [
-          {
-            id: "sample",
-            digest,
-            entry: `/api/extensions/assets/sample/${digest}/index.js`,
-            views,
-          },
-        ],
+        plugins: pluginsEnabled
+          ? [
+              {
+                id: "sample",
+                digest,
+                entry: `/api/extensions/assets/sample/${digest}/index.js`,
+                views,
+              },
+            ]
+          : [],
       };
     if (path === "/api/support/tickets")
       response = { ok: true, tickets: [], total: 0, page: 0, pages: 1 };
@@ -283,6 +299,7 @@ test("customer subsections keep their parent, direct links and failed replacemen
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo/runtime/invite");
   await expect(page.getByTestId("fixture-tool-card")).toBeVisible();
+  await expect(page.getByTestId("fixture-empty-card").locator("..")).toBeHidden();
   expect(errors).toEqual([]);
   await expect(page.locator(".promo-heading")).toBeVisible();
   await expect(
@@ -302,6 +319,10 @@ test("customer subsections keep their parent, direct links and failed replacemen
   const navigation = await page.locator(".bottom-nav").boundingBox();
   expect(card && navigation && card.y + card.height <= navigation.y).toBe(true);
   await assertNoOverflow(page);
+  pluginsEnabled = false;
+  await page.clock.fastForward(30_100);
+  await expect(page.getByTestId("fixture-tool-card")).toHaveCount(0);
+  pluginsEnabled = true;
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/demo/runtime/extensions/sample/resources");
   await expect(page.getByTestId("fixture-resources")).toBeVisible();
