@@ -128,10 +128,24 @@ def test_customer_assets_cannot_expose_administrative_bundle(registry, tmp_path)
         request.match_info["path"] = "customer.js"
         response = asyncio.run(extension_runtime.extension_asset_route(request))
         assert response.body == data
-        assert "no-store" in response.headers["Cache-Control"]
+        assert response.headers["Cache-Control"] == "private, no-cache"
+        assert response.headers["Vary"] == "Authorization, Cookie"
+        etag = response.headers["ETag"]
+        assert etag == f'"{hashlib.sha256(data).hexdigest()}"'
+        # The browser asks before every use; an unchanged file is not resent.
+        revalidation = SimpleNamespace(
+            match_info=request.match_info, headers={"If-None-Match": f"W/{etag}"}
+        )
+        response = asyncio.run(extension_runtime.extension_asset_route(revalidation))
+        assert response.status == 304
+        assert response.body is None
         (release / "frontend/customer.js").write_bytes(b"tampered")
         with pytest.raises(web.HTTPServiceUnavailable):
             asyncio.run(extension_runtime.extension_asset_route(request))
+        # A disabled plugin does not keep its files alive through the browser copy.
+        state["installations"]["devices"]["enabled"] = False
+        with pytest.raises(web.HTTPNotFound):
+            asyncio.run(extension_runtime.extension_asset_route(revalidation))
 
 
 def test_resource_uses_server_identity_and_never_caches_private_data(registry):
