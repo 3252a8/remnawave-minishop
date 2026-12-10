@@ -37,7 +37,6 @@
   import ScreenLoading from "./screens/ScreenLoading.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import NotificationSettingsScreen from "./screens/NotificationSettingsScreen.svelte";
-  import PaymentHistoryScreen from "./screens/PaymentHistoryScreen.svelte";
   import SecurityScreen from "./screens/SecurityScreen.svelte";
   import BalanceTopupDialog from "./payment-dialogs/BalanceTopupDialog.svelte";
   import type {
@@ -344,6 +343,10 @@
   const supportTicketScreen = lazyScreen(() => import("./screens/SupportTicketScreen.svelte"));
   const surveyScreen = lazyScreen(() => import("./screens/SurveyScreen.svelte"));
   const statusScreen = lazyScreen(() => import("./screens/StatusScreen.svelte"));
+  // Payment history renders the shared admin payment cells and table; loaded
+  // eagerly it pulled those admin chunks, and through them the rich text
+  // editor and the chart library, into every customer's first load.
+  const paymentHistoryScreen = lazyScreen(() => import("./screens/PaymentHistoryScreen.svelte"));
   let surveyClosedOpen = $state(false);
 
   function showSurveyClosed() {
@@ -361,6 +364,7 @@
       supportScreen.load();
       if (supportStore.openedTicketId) supportTicketScreen.load();
     } else if (screen === "status") statusScreen.load();
+    else if (screen === "payment-history") paymentHistoryScreen.load();
     else if (screen === "surveys") surveyScreen.load();
   });
 
@@ -842,7 +846,12 @@
     {:else if screen === "notifications" && notificationPreferencesEnabled}
       <NotificationSettingsScreen {api} {emailAuthEnabled} {goSettings} {t} {user} />
     {:else if screen === "payment-history"}
-      <PaymentHistoryScreen {api} {currentLang} {goSettings} {t} />
+      {#if paymentHistoryScreen.component}
+        {@const Screen = paymentHistoryScreen.component}
+        <Screen {api} {currentLang} {goSettings} {t} />
+      {:else}
+        <ScreenLoading screen={paymentHistoryScreen} {t} />
+      {/if}
     {:else if screen === "security"}
       <SecurityScreen
         {api}
