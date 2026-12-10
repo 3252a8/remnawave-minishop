@@ -19,6 +19,7 @@
     surveyReward,
     type UserSurvey,
   } from "$lib/webapp/userSurvey";
+  import { forgetHomeSurveys } from "$lib/webapp/homeFeedCache";
   import { refreshSurveyBalance } from "$lib/webapp/surveyBalance";
   import type { Translate, VoidAction } from "$lib/webapp/types";
   let {
@@ -78,6 +79,8 @@
     failed = false;
     try {
       const updated = await answerSurvey(api, survey, Number(choice));
+      // Home kept this survey from an earlier visit; let it ask again.
+      forgetHomeSurveys();
       survey = updated;
       choice = "";
       if (updated.choice != null) completionOpen = true;
@@ -88,6 +91,7 @@
       await refreshSurveyBalance(api, updated);
     } catch (error) {
       if (isSurveyClosed(error)) {
+        forgetHomeSurveys();
         survey = null;
         onclosed();
       } else failed = true;

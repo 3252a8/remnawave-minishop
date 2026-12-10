@@ -6,7 +6,7 @@
   import type { LoginMethodLink, LoginMethodReward } from "$lib/webapp/rewardPresentation";
   import ThemeEffectSurface from "../ThemeEffectSurface.svelte";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { slide } from "svelte/transition";
   import {
     CheckCircle2,
@@ -86,6 +86,7 @@
 
   let {
     api,
+    account = "",
     language = "ru",
     surveyApi,
     onSurveyClosed = () => {},
@@ -136,6 +137,8 @@
     t = (key) => key,
   }: {
     api?: ApiClient["api"];
+    /** The signed-in account: home keeps its banners and surveys per account. */
+    account?: string;
     language?: string;
     appSettings?: AppSettings;
     balance?: BalanceView;
@@ -470,7 +473,10 @@
     return () => window.clearTimeout(countdownTimer);
   });
 
-  const dismissals = createHomeBannerDismissals(() => surveyApi ?? api);
+  const dismissals = createHomeBannerDismissals(
+    () => surveyApi ?? api,
+    untrack(() => account)
+  );
 
   onMount(() => {
     const onVisibilityChange = () => {
@@ -502,7 +508,7 @@
         {t}
       />
     {/if}
-    <HomeAnnouncements {api} {language} {dismissals} {t} />
+    <HomeAnnouncements {api} {account} {language} {dismissals} {t} />
     {#if serverStatusShowOnHome}<MaintenanceAnnouncements
         status={statusStore.data}
         {language}
@@ -923,6 +929,7 @@
         />
         {#if surveyApi}<SurveyCards
             api={surveyApi}
+            {account}
             {t}
             {routePrefix}
             {language}

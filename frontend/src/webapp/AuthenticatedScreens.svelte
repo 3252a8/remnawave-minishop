@@ -591,6 +591,7 @@
     {#if screen === "home"}
       <HomeScreen
         api={apiClient?.api}
+        account={String(user?.id ?? "")}
         language={currentLang}
         surveyApi={api}
         onSurveyClosed={showSurveyClosed}
