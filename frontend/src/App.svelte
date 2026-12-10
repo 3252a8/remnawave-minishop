@@ -822,24 +822,22 @@
     style={shellStyle}
     toastOptions={{ class: "app-toast", unstyled: true }}
   />
-  {#key currentLang}
-    {#if isPreviewBoard}
-      {@const PreviewBoardComponent = previewBoardComponent}
-      <PreviewBoardComponent config={CFG} mockData={MOCK_DATA} />
-    {:else}
-      <AppModeContent
-        {routePrefix}
-        stores={appFactories}
-        {shellView}
-        {appActions}
-        viewState={appModeViewState}
-        controls={{ ...appFactories, t, termUnitLabel, setThemePreference }}
-        bind:adminMountTarget={shellState.adminMountTarget}
-        bind:languageMenuOpen={shellState.languageMenuOpen}
-        bind:screen={shellState.screen}
-      />
-    {/if}
-  {/key}
+  {#if isPreviewBoard}
+    {@const PreviewBoardComponent = previewBoardComponent}
+    <PreviewBoardComponent config={CFG} mockData={MOCK_DATA} />
+  {:else}
+    <AppModeContent
+      {routePrefix}
+      stores={appFactories}
+      {shellView}
+      {appActions}
+      viewState={appModeViewState}
+      controls={{ ...appFactories, t, termUnitLabel, setThemePreference }}
+      bind:adminMountTarget={shellState.adminMountTarget}
+      bind:languageMenuOpen={shellState.languageMenuOpen}
+      bind:screen={shellState.screen}
+    />
+  {/if}
 </Tooltip.Provider>
 
 <ThemeEffectsHost

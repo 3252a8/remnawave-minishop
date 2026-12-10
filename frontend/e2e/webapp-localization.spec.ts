@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { DEMO_LANGUAGE_STORAGE_KEY } from "../src/lib/webapp/demoMockRuntime";
+import ru from "../../locales/ru.json";
+import en from "../../locales/en.json";
 
 const APP_URL = "/demo/runtime/app/";
 
@@ -50,3 +52,29 @@ for (const language of ["ru", "en"]) {
     });
   }
 }
+
+test("switching the language translates the open screen without rebuilding it", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/demo/runtime/settings");
+  const screen = page.locator("main.content").first();
+  await expect(screen).toBeVisible();
+  await screen.evaluate((element) => {
+    (element as HTMLElement).dataset.languageSwitchProbe = "kept";
+  });
+
+  await page.getByRole("combobox", { name: ru.wa_settings_language }).click();
+  await page.getByRole("option", { name: /English/ }).click();
+
+  await expect(page.getByRole("combobox", { name: en.wa_settings_language })).toBeVisible();
+  await expect(page.locator('main.content[data-language-switch-probe="kept"]')).toBeVisible();
+  const russian = await page.evaluate(() =>
+    [...document.querySelectorAll(".bottom-nav, .settings-row")]
+      .map((element) => (element as HTMLElement).innerText)
+      .filter((text) => /[А-Яа-яЁё]/.test(text))
+  );
+  expect(russian).toEqual([]);
+  expect(errors).toEqual([]);
+});
