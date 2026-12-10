@@ -713,7 +713,11 @@ async def index_route(request: web.Request) -> web.Response:
     cached = _get_cached_webapp_settings(request)
     themes_catalog = settings.webapp_themes_catalog
     primary_color = settings.WEBAPP_PRIMARY_COLOR or "#00fe7a"
-    initial_theme = _initial_theme_for_request(request, themes_catalog)
+    initial_theme = _initial_theme_for_request(
+        request,
+        themes_catalog,
+        user_theme_mode=bool(settings.webapp_settings.user_theme_mode_enabled),
+    )
     bootstrap = _build_webapp_bootstrap_payload(request)
     config = bootstrap["config"]
     config["maintenanceModeEnabled"] = await request_maintenance_mode_enabled(request)

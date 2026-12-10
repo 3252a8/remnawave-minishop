@@ -111,3 +111,23 @@ export function saveThemePreference(tg: TelegramStorageHost, value: unknown): vo
     // The local copy is already written; the cloud is a bonus.
   }
 }
+
+// The server renders the first frame before this bundle runs and cannot read
+// localStorage or CloudStorage, so the scheme the app actually rendered is
+// mirrored into a cookie (WEBAPP_THEME_SCHEME_COOKIE in assets_theme.py).
+// Without it a customer whose mode differs from the administrator's default
+// saw the other variant until the bundle started.
+export const THEME_SCHEME_COOKIE = "minishop_theme_scheme";
+
+export function rememberRenderedThemeScheme(scheme: unknown): void {
+  const value = scheme === "light" || scheme === "dark" ? scheme : "";
+  if (!value || typeof document === "undefined" || typeof window === "undefined") return;
+  try {
+    const entry = `${THEME_SCHEME_COOKIE}=${value}`;
+    if (document.cookie.split("; ").includes(entry)) return;
+    const secure = window.location?.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${entry}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  } catch {
+    // Blocked site data: the next first frame simply uses the default variant.
+  }
+}

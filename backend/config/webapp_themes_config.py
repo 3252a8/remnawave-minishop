@@ -383,6 +383,18 @@ def resolve_webapp_theme_selection(
     return theme
 
 
+def webapp_theme_in_color_scheme(theme: WebappTheme, scheme: object) -> WebappTheme:
+    """Render ``theme`` in a customer's light/dark mode when it implements both.
+
+    Mirrors the Mini App switcher: a theme without both variants, or an unknown
+    scheme, keeps the administrator's active variant.
+    """
+    variant = _variant_key(scheme)
+    if variant is None or not {"light", "dark"} <= set(theme.variants):
+        return theme
+    return _theme_with_variant(theme, variant)
+
+
 def effective_webapp_theme_accent(
     config: WebappThemesConfig,
     primary_accent: str,

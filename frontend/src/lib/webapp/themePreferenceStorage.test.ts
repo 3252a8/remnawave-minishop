@@ -4,7 +4,9 @@ import { THEME_PREFERENCE_STORAGE_KEY } from "./themePreference.js";
 import {
   loadThemePreference,
   readLocalThemePreference,
+  rememberRenderedThemeScheme,
   saveThemePreference,
+  THEME_SCHEME_COOKIE,
 } from "./themePreferenceStorage.js";
 
 // Tests run in the node environment (vitest.config.mjs), so window and
@@ -105,5 +107,58 @@ describe("loadThemePreference", () => {
     const pending = loadThemePreference({ CloudStorage: storage, isVersionAtLeast: () => true });
     await vi.advanceTimersByTimeAsync(1600);
     await expect(pending).resolves.toBe("light");
+  });
+});
+
+describe("rememberRenderedThemeScheme", () => {
+  let writes: string[];
+
+  beforeEach(() => {
+    writes = [];
+    const jar = new Map<string, string>();
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        get cookie() {
+          return [...jar].map(([key, value]) => `${key}=${value}`).join("; ");
+        },
+        set cookie(raw: string) {
+          writes.push(raw);
+          const [pair] = raw.split(";");
+          const [key, value] = pair.split("=");
+          jar.set(key, value);
+        },
+      },
+    });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { localStorage: localStorageStub, location: { protocol: "https:" } },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "document");
+  });
+
+  it("stores the rendered scheme for the server's first frame", () => {
+    rememberRenderedThemeScheme("light");
+    expect(writes).toEqual([
+      `${THEME_SCHEME_COOKIE}=light; Path=/; Max-Age=31536000; SameSite=Lax; Secure`,
+    ]);
+  });
+
+  it("writes only when the scheme changes", () => {
+    rememberRenderedThemeScheme("dark");
+    rememberRenderedThemeScheme("dark");
+    rememberRenderedThemeScheme("light");
+    expect(writes).toHaveLength(2);
+    expect(document.cookie).toBe(`${THEME_SCHEME_COOKIE}=light`);
+  });
+
+  it("ignores anything but light and dark", () => {
+    rememberRenderedThemeScheme("auto");
+    rememberRenderedThemeScheme(undefined);
+    rememberRenderedThemeScheme("light; Path=/admin");
+    expect(writes).toEqual([]);
   });
 });
