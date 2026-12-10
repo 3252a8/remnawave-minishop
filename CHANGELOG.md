@@ -432,6 +432,7 @@
   который используется для обработки SVG при сборке документации.
   [c4ab16f3](https://gitlab.com/3252a8/remnawave-minishop/-/commit/c4ab16f3c83d2920ce30d413278d3eb2131e6ecd)
   · [fe181b68](https://gitlab.com/3252a8/remnawave-minishop/-/commit/fe181b68b7c690507abc333f9c4872fefa7d1b73)
+  · [26dbe4fe](https://gitlab.com/3252a8/remnawave-minishop/-/commit/26dbe4fe0d861f97342c147556c32e7132d23a21)
   TypeScript 7 проверяет приложение, тесты и код демо документации.
   Проверка типов охватывает также сценарии и конфигурацию Playwright.
   [9d6bbfd3](https://gitlab.com/3252a8/remnawave-minishop/-/commit/9d6bbfd3057a507be2a10c6d4eb67201ed1d10b0),
