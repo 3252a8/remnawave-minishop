@@ -3,7 +3,7 @@
   import { CalendarDays, LockKeyhole } from "$components/ui/icons.js";
   import { PaymentMethodPicker } from "$components/patterns/webapp/index.js";
   import type { PartnerBalancePaymentOptions } from "$lib/webapp/billingActions.js";
-  import type { ApiClient } from "$lib/webapp/publicApi.js";
+  import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
   import {
     SUBSCRIPTION_DAYS_METHOD,
     subscriptionDaysQuote,
@@ -48,6 +48,8 @@
     partnerCurrency = "",
     partnerEligible = false,
     partnerMinimum = 0,
+    prefetchedBalance,
+    balancePreloadComplete = false,
     balanceSource = $bindable<"user" | "partner" | null>(null),
     partnerDiscount = $bindable(0),
     daysSelected = $bindable(false),
@@ -72,6 +74,8 @@
     partnerCurrency?: string;
     partnerEligible?: boolean;
     partnerMinimum?: number;
+    prefetchedBalance?: BalanceResponse | null;
+    balancePreloadComplete?: boolean;
     balanceSource?: "user" | "partner" | null;
     partnerDiscount?: number;
     daysSelected?: boolean;
@@ -150,6 +154,8 @@
     currency={partnerCurrency}
     eligible={partnerEligible}
     minimumExternalAmount={partnerMinimum}
+    {prefetchedBalance}
+    {balancePreloadComplete}
     bind:source={balanceSource}
     bind:discount={partnerDiscount}
     {t}
