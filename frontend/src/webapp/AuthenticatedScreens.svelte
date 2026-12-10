@@ -727,6 +727,7 @@
       {#if devicesScreen.component}
         {@const Screen = devicesScreen.component}
         <Screen
+          account={String(user?.id ?? "")}
           {devicesBusy}
           devicesData={devicesData || undefined}
           {devicesIsError}

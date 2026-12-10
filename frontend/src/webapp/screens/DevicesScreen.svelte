@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import {
     ArrowRight,
     CircleX,
@@ -12,6 +13,8 @@
   import Button from "$components/ui/button.svelte";
   import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import Card from "$components/ui/card.svelte";
+  import Skeleton from "$components/ui/skeleton.svelte";
+  import { rememberDevicesCount, rememberedDevicesCount } from "$lib/webapp/devicesCountMemory";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import {
     DeviceGlyph,
@@ -37,6 +40,8 @@
   } from "$lib/webapp/types.js";
 
   type Props = {
+    /** The signed-in account: the device count is remembered per account. */
+    account?: string;
     devicesBusy?: boolean;
     devicesData?: DevicesData;
     devicesErrorCode?: string;
@@ -53,6 +58,7 @@
   };
 
   let {
+    account = "",
     devicesBusy = false,
     devicesData = {},
     devicesErrorCode = "",
@@ -69,6 +75,12 @@
   }: Props = $props();
 
   const deviceList = $derived(Array.isArray(devicesData?.devices) ? devicesData.devices : []);
+  // The first visit after a start draws as many placeholder cards as the list
+  // had last time on this device, instead of a one-line card the list replaces.
+  const placeholderCount = rememberedDevicesCount(untrack(() => account));
+  $effect(() => {
+    if (devicesLoaded && !devicesStatus) rememberDevicesCount(account, deviceList.length);
+  });
   const hasDevices = $derived(deviceList.length > 0);
   const subscriptionNotActiveError = $derived(
     devicesErrorCode === "subscription_not_active" || devicesStatus === "Subscription is not active"
@@ -186,7 +198,32 @@
     </Card>
   {/if}
 
-  {#if devicesBusy && !devicesLoaded}
+  {#if devicesBusy && !devicesLoaded && placeholderCount}
+    <div class="devices-list" role="status" aria-busy="true" aria-label={t("wa_devices_loading")}>
+      {#each Array.from({ length: placeholderCount }, (_, index) => index) as index (index)}
+        <Card class="device-card device-card-placeholder" aria-hidden="true">
+          <div class="device-card-head">
+            <div class="device-icon"><Skeleton width="24px" height="24px" /></div>
+            <span>
+              <span class="device-placeholder-line device-placeholder-name"
+                ><Skeleton variant="title" /></span
+              >
+              <span class="device-placeholder-line"><Skeleton variant="short" /></span>
+            </span>
+          </div>
+          <div class="device-meta">
+            {#each [0, 1] as row (row)}
+              <div>
+                <span class="device-placeholder-line"><Skeleton variant="tiny" /></span>
+                <span class="device-placeholder-line"><Skeleton variant="short" /></span>
+              </div>
+            {/each}
+          </div>
+          <Skeleton class="device-placeholder-action" />
+        </Card>
+      {/each}
+    </div>
+  {:else if devicesBusy && !devicesLoaded}
     <EmptyCard>{t("wa_devices_loading")}</EmptyCard>
   {:else if showInactiveDevicesNotice}
     <EmptyCard class="devices-empty-card devices-inactive-card">
