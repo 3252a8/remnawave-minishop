@@ -29,6 +29,10 @@
     PaymentMethodPicker,
   } from "$components/patterns/webapp/index.js";
   import TopupPaymentControls from "./payment-dialogs/TopupPaymentControls.svelte";
+  import {
+    createDialogBalance,
+    rememberDialogHeight,
+  } from "$lib/webapp/purchaseDialogLoading.svelte.js";
   import { withSubscriptionDaysMethod } from "$lib/webapp/subscriptionDays.js";
   import PartnerBalanceDiscount from "./payment-dialogs/PartnerBalanceDiscount.svelte";
   import TariffLimitFacts from "$components/patterns/webapp/TariffLimitFacts.svelte";
@@ -416,6 +420,23 @@
   let topupPartnerBalanceDiscount = $state(0);
   let devicePartnerBalanceDiscount = $state(0);
 
+  // The balance is requested together with the options, so its block is there
+  // with the content instead of sliding in after it, and each dialog keeps the
+  // height its content had last time while it loads again.
+  const topupBalance = createDialogBalance(
+    () => api,
+    () => topupModalOpen
+  );
+  const deviceBalance = createDialogBalance(
+    () => api,
+    () => deviceTopupModalOpen
+  );
+  const topupLoading = $derived(!topupOptions || !topupBalance.settled);
+  const deviceLoading = $derived(!deviceTopupOptions || !deviceBalance.settled);
+  const changeHeight = rememberDialogHeight();
+  const topupHeight = rememberDialogHeight();
+  const deviceHeight = rememberDialogHeight();
+
   function checkoutAmount(plan: CheckoutPlan | null) {
     const quotedPromoAmount = Number(checkoutPromoEffectiveAmount || 0);
     if (checkoutPromoAppliedCode && quotedPromoAmount > 0) return quotedPromoAmount;
@@ -492,7 +513,11 @@
   onclose={closeTariffChangeModal}
   class="payment-dialog-card webapp-tariff-change-dialog"
 >
-  <div class="payment-dialog-body">
+  <div
+    class="payment-dialog-body"
+    style={changeHeight.loadingStyle(!changeOptions)}
+    {@attach changeHeight.track(() => !changeOptions)}
+  >
     {#if !changeOptions}
       <DialogOptionsSkeleton
         label={t("wa_tariff_options_loading")}
@@ -677,8 +702,12 @@
   onclose={closeTopupModal}
   class="payment-dialog-card webapp-topup-dialog"
 >
-  <div class="payment-dialog-body">
-    {#if !topupOptions}
+  <div
+    class="payment-dialog-body"
+    style={topupHeight.loadingStyle(topupLoading)}
+    {@attach topupHeight.track(() => topupLoading)}
+  >
+    {#if topupLoading}
       <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} showNote />
     {:else if topupOptions?.plans?.length}
       <div class="option-list">
@@ -725,6 +754,8 @@
         {api}
         open={topupModalOpen}
         plan={selectedTopupPlan}
+        prefetchedBalance={topupBalance.response}
+        balancePreloadComplete={topupBalance.complete}
         methods={withSubscriptionDaysMethod(topupPaymentMethods, selectedTopupPlan, t)}
         bind:selectedMethod
         {currentLang}
@@ -764,8 +795,12 @@
   onclose={closeDeviceTopupModal}
   class="payment-dialog-card webapp-device-topup-dialog"
 >
-  <div class="payment-dialog-body">
-    {#if !deviceTopupOptions}
+  <div
+    class="payment-dialog-body"
+    style={deviceHeight.loadingStyle(deviceLoading)}
+    {@attach deviceHeight.track(() => deviceLoading)}
+  >
+    {#if deviceLoading}
       <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} />
     {:else if deviceTopupOptions?.plans?.length}
       {#if Number(deviceTopupOptions?.extra_hwid_devices || 0) > 0 && deviceTopupOptions?.extra_hwid_devices_valid_until_text}
@@ -815,6 +850,8 @@
         {api}
         open={deviceTopupModalOpen}
         plan={selectedDeviceTopupPlan}
+        prefetchedBalance={deviceBalance.response}
+        balancePreloadComplete={deviceBalance.complete}
         methods={withSubscriptionDaysMethod(devicePaymentMethods, selectedDeviceTopupPlan, t)}
         bind:selectedMethod
         {currentLang}
