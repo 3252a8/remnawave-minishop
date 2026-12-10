@@ -25,6 +25,22 @@ _TICKET_EMOJI_MEDIA_RE = re.compile(
     r"/api/support/tickets/([1-9][0-9]{0,18})/emoji/([1-9][0-9]{0,19})"
 )
 
+# Plugin and theme effect files: content-addressed, the digest is in the path.
+_PACKAGE_ASSET_RE = re.compile(
+    r"/api/(?:extensions/assets/[a-z][a-z0-9-]{1,63}|theme-effects/assets/[A-Za-z0-9_-]{1,64})"
+    r"/[a-f0-9]{64}/(?P<relative>.+)"
+)
+
+
+def _is_package_asset_path(path: str) -> bool:
+    match = _PACKAGE_ASSET_RE.fullmatch(path)
+    if match is None:
+        return False
+    relative = match["relative"]
+    return "\\" not in relative and all(
+        part not in {"", ".", ".."} and ":" not in part for part in relative.split("/")
+    )
+
 
 def _is_emoji_media_path(path: str) -> bool:
     if path == "/api/admin/telegram-emoji/previews":
@@ -48,6 +64,15 @@ async def api_resource_middleware(request: web.Request, handler: Handler) -> web
             # Keep reads bounded and independent of account actions; admin or
             # ticket ownership checks still run in the downstream media route.
             quota = "telegram-emoji-media"
+            multiplier = 16
+        elif (
+            user_id is not None and request.method == "GET" and _is_package_asset_path(request.path)
+        ):
+            # A cold start loads the script, styles and assets of every plugin
+            # view and of the theme effect at once. Counted against the API
+            # quota, they pushed the plugin list and account requests into 429;
+            # access checks still run in the asset routes.
+            quota = "package-assets"
             multiplier = 16
         limits = [(f"{quota}:ip:{client_ip(request)}", maximum * multiplier * 2)]
         if user_id is not None:
