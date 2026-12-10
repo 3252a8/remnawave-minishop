@@ -56,6 +56,19 @@ def validate_migration_chains(chains: dict[str, list[Migration]]) -> None:
                 )
 
 
+def _close_leftover_cursors(connection: Connection) -> None:
+    """Close the server-side cursors a migration left open.
+
+    All chains run in one transaction. A migration that streams rows with
+    ``yield_per`` keeps its asyncpg cursor open until that transaction ends, and
+    PostgreSQL then refuses a later ``ALTER TABLE`` on the streamed table as
+    "being used by active queries in this session".
+    """
+    dialect = getattr(connection, "dialect", None)
+    if getattr(dialect, "name", None) == "postgresql":
+        connection.execute(text("CLOSE ALL"))
+
+
 def run_migration_chains(connection: Connection, chains: dict[str, list[Migration]]) -> None:
     """
     Apply pending migrations of every chain sequentially. Already applied
@@ -82,6 +95,7 @@ def run_migration_chains(connection: Connection, chains: dict[str, list[Migratio
             try:
                 with connection.begin_nested():
                     migration.upgrade(connection)
+                    _close_leftover_cursors(connection)
                     connection.execute(
                         text("INSERT INTO schema_migrations (id) VALUES (:revision)"),
                         {"revision": migration.id},
