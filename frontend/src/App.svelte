@@ -69,6 +69,7 @@
   import {
     loadThemePreference,
     readLocalThemePreference,
+    rememberRenderedThemeScheme,
     saveThemePreference,
   } from "./lib/webapp/themePreferenceStorage.js";
   import {
@@ -487,6 +488,15 @@
     applyThemeDocumentEffects(effectiveThemeEntry);
     syncThemeGoogleFonts(effectiveThemeEntry);
     syncTelegramChrome(tg, effectiveThemeEntry?.tokens as Record<string, unknown> | null);
+  });
+
+  // Lets the server render the next first frame in the scheme the customer
+  // sees. Admin screens and theme previews do not show the customer's theme.
+  $effect(() => {
+    if (screen === "admin" || previewThemeKey) return;
+    rememberRenderedThemeScheme(
+      effectiveThemeEntry?.active_variant || effectiveThemeEntry?.tokens?.color_scheme
+    );
   });
 
   // Outside Telegram only: inside a Mini App the client reports its own scheme,
