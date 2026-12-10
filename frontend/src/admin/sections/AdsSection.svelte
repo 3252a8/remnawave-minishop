@@ -24,7 +24,7 @@
   import type { components } from "../../lib/api/openapi.generated";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import { Tabs } from "$components/ui/primitives.js";
-  import { ArrowRight, RefreshCw } from "$components/ui/icons.js";
+  import { ArrowRight, Megaphone, RefreshCw } from "$components/ui/icons.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Ad = components["schemas"]["AdOut"];
@@ -52,7 +52,9 @@
   let status = $state("all");
   let since = $state("");
   let until = $state("");
+  let hasAppliedFilters = $state(false);
   function filter(page = 0) {
+    hasAppliedFilters = Boolean(query.trim() || status !== "all" || since || until);
     void adsStore.loadAds(page, {
       search: query,
       status,
@@ -144,7 +146,7 @@
   ]);
 
   onMount(() => {
-    adsStore.loadAds();
+    filter();
   });
 
   function setAdsSort(sort: string): void {
@@ -275,10 +277,26 @@
           {...adTableLayout}
         />
       {:else if !ads.length}
-        <AdminEmptyState tone="card"
-          ><span class="admin-muted">{at("ads_empty", {}, "No campaigns found")}</span
-          ></AdminEmptyState
-        >
+        {#if !adsStore.adsError}
+          <AdminEmptyState
+            tone="card"
+            title={at(hasAppliedFilters ? "ads_empty_filtered" : "ads_empty")}
+          >
+            {#snippet icon()}<Megaphone size={22} />{/snippet}
+            {#snippet actions()}
+              {#if hasAppliedFilters}
+                <AdminButton size="sm" onclick={resetFilters}>{at("reset_filters")}</AdminButton>
+              {:else}
+                <AdminButton
+                  size="sm"
+                  variant="primary"
+                  onclick={() => adsStore.setCreateOpen(true)}
+                  >{at("ads_create_button")}</AdminButton
+                >
+              {/if}
+            {/snippet}
+          </AdminEmptyState>
+        {/if}
       {:else}
         <AdminTable class="ads-campaign-table" {...adTableLayout}>
           <thead

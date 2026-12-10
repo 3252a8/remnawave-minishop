@@ -377,45 +377,49 @@
       <AdminButton onclick={() => store.loadAdPurchases(data!.campaign)}
         >{at("btn_purchases")}</AdminButton
       >
-      <div class="ad-touches" aria-busy={busy}>
-        <AdminTable layout="fixed" aria-label={at("ads_tab_contacts")} {...touchLayout}
-          ><thead
-            ><tr
-              ><th>ID</th><th>{at("ads_user")}</th>{@render touchHeader(
-                "channel",
-                at("ads_channel")
-              )}{@render touchHeader("evidence", at("ads_evidence"))}{@render touchHeader(
-                "date",
-                at("ads_date")
-              )}{@render touchHeader("account", at("ads_registration"))}<th>UTM</th></tr
-            ></thead
-          >
-          <tbody
-            >{#each data.touches as touch (touch.id)}<tr>
-                <td class="admin-cell-mono" data-label="ID">{touch.id}</td><td
-                  class="admin-cell-primary"
-                  data-label={at("ads_user")}
-                  ><AdTouchUser {touch} {at} onopenuser={onOpenUserCard} /></td
-                >
-                <td data-label={at("ads_channel")}>{at(`ads_${touch.channel}`)}</td><td
-                  data-label={at("ads_evidence")}>{at(`ads_${touch.evidence}`)}</td
-                >
-                <td data-label={at("ads_date")}>{adDate(touch.occurred_at)}</td><td
-                  data-label={at("ads_registration")}
-                  >{touch.is_new_user === null || touch.is_new_user === undefined
-                    ? "—"
-                    : touch.is_new_user
-                      ? at("ads_new_user")
-                      : at("ads_returning_user")}</td
-                ><td class="admin-cell-wrap" data-label="UTM"
-                  >{Object.entries(touch.utm)
-                    .map(([key, value]) => `${key}=${value}`)
-                    .join(" · ") || "—"}</td
-                >
-              </tr>{/each}</tbody
-          >
-        </AdminTable>
-      </div>
+      {#if data.touches.length}
+        <div class="ad-touches" aria-busy={busy}>
+          <AdminTable layout="fixed" aria-label={at("ads_tab_contacts")} {...touchLayout}
+            ><thead
+              ><tr
+                ><th>ID</th><th>{at("ads_user")}</th>{@render touchHeader(
+                  "channel",
+                  at("ads_channel")
+                )}{@render touchHeader("evidence", at("ads_evidence"))}{@render touchHeader(
+                  "date",
+                  at("ads_date")
+                )}{@render touchHeader("account", at("ads_registration"))}<th>UTM</th></tr
+              ></thead
+            >
+            <tbody
+              >{#each data.touches as touch (touch.id)}<tr>
+                  <td class="admin-cell-mono" data-label="ID">{touch.id}</td><td
+                    class="admin-cell-primary"
+                    data-label={at("ads_user")}
+                    ><AdTouchUser {touch} {at} onopenuser={onOpenUserCard} /></td
+                  >
+                  <td data-label={at("ads_channel")}>{at(`ads_${touch.channel}`)}</td><td
+                    data-label={at("ads_evidence")}>{at(`ads_${touch.evidence}`)}</td
+                  >
+                  <td data-label={at("ads_date")}>{adDate(touch.occurred_at)}</td><td
+                    data-label={at("ads_registration")}
+                    >{touch.is_new_user === null || touch.is_new_user === undefined
+                      ? "—"
+                      : touch.is_new_user
+                        ? at("ads_new_user")
+                        : at("ads_returning_user")}</td
+                  ><td class="admin-cell-wrap" data-label="UTM"
+                    >{Object.entries(touch.utm)
+                      .map(([key, value]) => `${key}=${value}`)
+                      .join(" · ") || "—"}</td
+                  >
+                </tr>{/each}</tbody
+            >
+          </AdminTable>
+        </div>
+      {:else}
+        <AdminEmptyState title={at("ads_contacts_empty")} />
+      {/if}
       <AdminPagination
         {page}
         pageCount={Math.ceil(data.touch_total / 25)}
@@ -472,38 +476,45 @@
         >
       </AdminCardActions></AdminSettingsGroup
     >
-    <AdminTable layout="fixed"
-      ><thead
-        ><tr
-          ><th>{at("ads_date")}</th><th>{at("ads_amount")}</th><th>{at("ads_spend_source")}</th><th
-            >{at("ads_note")}</th
-          ></tr
-        ></thead
-      ><tbody
-        >{#each data.spends as spend (spend.id)}<tr
-            ><td data-label={at("ads_date")}>{adDate(spend.occurred_at)}</td><td
-              data-label={at("ads_amount")}
-              >{adMoney(spend.amount_minor, spend.currency, spend.scale)}</td
-            ><td data-label={at("ads_spend_source")}
-              >{at(`ads_${spend.source}`, { currency: legacyCurrency })}</td
-            ><td data-label={at("ads_note")}>{spend.note}</td></tr
-          >{/each}</tbody
-      ></AdminTable
-    >
+    {#if data.spends.length}
+      <AdminTable layout="fixed"
+        ><thead
+          ><tr
+            ><th>{at("ads_date")}</th><th>{at("ads_amount")}</th><th>{at("ads_spend_source")}</th
+            ><th>{at("ads_note")}</th></tr
+          ></thead
+        ><tbody
+          >{#each data.spends as spend (spend.id)}<tr
+              ><td data-label={at("ads_date")}>{adDate(spend.occurred_at)}</td><td
+                data-label={at("ads_amount")}
+                >{adMoney(spend.amount_minor, spend.currency, spend.scale)}</td
+              ><td data-label={at("ads_spend_source")}
+                >{at(`ads_${spend.source}`, { currency: legacyCurrency })}</td
+              ><td data-label={at("ads_note")}>{spend.note}</td></tr
+            >{/each}</tbody
+        ></AdminTable
+      >
+    {:else}
+      <AdminEmptyState tone="card" title={at("ads_spend_empty")} />
+    {/if}
   {:else if tab === "audit"}
-    <AdminTable layout="fixed"
-      ><thead
-        ><tr><th>{at("ads_date")}</th><th>{at("ads_action")}</th><th>{at("ads_operator")}</th></tr
-        ></thead
-      ><tbody
-        >{#each data.audit as entry (entry.id)}<tr
-            ><td data-label={at("ads_date")}>{adDate(entry.created_at)}</td><td
-              data-label={at("ads_action")}
-              >{at(`ads_audit_${entry.action.replaceAll(".", "_")}`)}</td
-            ><td data-label={at("ads_operator")}>{entry.actor_id}</td></tr
-          >{/each}</tbody
-      ></AdminTable
-    >
+    {#if data.audit.length}
+      <AdminTable layout="fixed"
+        ><thead
+          ><tr><th>{at("ads_date")}</th><th>{at("ads_action")}</th><th>{at("ads_operator")}</th></tr
+          ></thead
+        ><tbody
+          >{#each data.audit as entry (entry.id)}<tr
+              ><td data-label={at("ads_date")}>{adDate(entry.created_at)}</td><td
+                data-label={at("ads_action")}
+                >{at(`ads_audit_${entry.action.replaceAll(".", "_")}`)}</td
+              ><td data-label={at("ads_operator")}>{entry.actor_id}</td></tr
+            >{/each}</tbody
+        ></AdminTable
+      >
+    {:else}
+      <AdminEmptyState tone="card" title={at("ads_audit_empty")} />
+    {/if}
   {:else if tab === "settings"}
     <AdminSettingsGroup title={at("ads_settings_general")} description={at("ads_settings_hint")}
       ><AdminFormGrid>

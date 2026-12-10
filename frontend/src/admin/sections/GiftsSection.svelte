@@ -3,6 +3,7 @@
   import {
     AdminBadge,
     AdminButton,
+    AdminEmptyState,
     AdminEntityLink,
     AdminPagination,
     AdminTable,
@@ -51,7 +52,7 @@
   let copyFailed = $state(false);
   let query = $state("");
   let appliedQuery = $state("");
-  let busy = $state(false);
+  let busy = $state(true);
   let failed = $state(false);
   let selected = $state<AdminGift | null>(null);
   let sort = $state("date_desc");
@@ -214,102 +215,114 @@
     {/snippet}
   </AdminListToolbar>
   {#if failed}<p role="alert">{at("gifts_load_failed")}</p>{/if}
-  <div class="gift-desktop" aria-busy={busy}>
-    <AdminTable>
-      <thead
-        ><tr
-          >{#each columns as [key, label] (key)}
-            <AdminSortableHeader
-              label={at(label)}
-              column={{ asc: `${key}_asc`, desc: `${key}_desc`, defaultDirection: "desc" }}
-              currentSort={sort}
-              {at}
-              onSort={changeSort}
-            />
-          {/each}</tr
-        ></thead
-      >
-      <tbody
-        >{#each gifts as gift (gift.gift_id)}
-          <tr>
-            <td>{@render giftLink(gift)}</td>
-            <td
+  {#if busy || gifts.length}
+    <div class="gift-desktop" aria-busy={busy}>
+      <AdminTable>
+        <thead
+          ><tr
+            >{#each columns as [key, label] (key)}
+              <AdminSortableHeader
+                label={at(label)}
+                column={{ asc: `${key}_asc`, desc: `${key}_desc`, defaultDirection: "desc" }}
+                currentSort={sort}
+                {at}
+                onSort={changeSort}
+              />
+            {/each}</tr
+          ></thead
+        >
+        <tbody
+          >{#each gifts as gift (gift.gift_id)}
+            <tr>
+              <td>{@render giftLink(gift)}</td>
+              <td
+                >{@render userLink(
+                  gift.purchaser_id,
+                  gift.purchaser_label,
+                  gift.purchaser_minishop_id
+                )}{#if gift.provider === "admin_gift"}<small>{at("gifts_created_by")}</small
+                  >{/if}</td
+              >
+              <td
+                >{#if gift.recipient_id}{@render userLink(
+                    gift.recipient_id,
+                    gift.recipient_label,
+                    gift.recipient_minishop_id
+                  )}{:else}<span class="gift-secondary">{at("gifts_not_claimed")}</span>{/if}</td
+              >
+              <td
+                ><strong>{gift.tariff_title || at("gifts_subscription")}</strong><small
+                  >{at("gifts_duration", {
+                    days: gift.duration_days,
+                    bonus: gift.bonus_days || 0,
+                  })}</small
+                ></td
+              >
+              <td><strong>{fmtMoney(gift.total_amount, gift.currency)}</strong></td>
+              <td>{@render provider(gift)}</td>
+              <td>{@render badge(gift.status)}</td>
+              <td>{fmtDate(gift.created_at)}</td>
+            </tr>
+          {/each}</tbody
+        >
+      </AdminTable>
+    </div>
+    <div class="gift-mobile" aria-busy={busy}>
+      <div class="gift-mobile-sort">
+        <span>{at("gifts_sort")}</span>
+        <AdminSelect
+          bind:value={sort}
+          ariaLabel={at("gifts_sort")}
+          onValueChange={() => (page = 0)}
+          items={columns.flatMap(([key, label]) => [
+            { value: `${key}_desc`, label: `${at(label)} ↓` },
+            { value: `${key}_asc`, label: `${at(label)} ↑` },
+          ])}
+        />
+      </div>
+      {#each gifts as gift (gift.gift_id)}
+        <article class="gift-mobile-card">
+          <span class="gift-mobile-line"
+            >{@render giftLink(gift, true)}{@render badge(gift.status)}</span
+          >
+          <span class="gift-mobile-line"
+            >{@render provider(gift)}<strong>{fmtMoney(gift.total_amount, gift.currency)}</strong
+            ></span
+          >
+          <div class="gift-mobile-users">
+            <div>
+              <small
+                >{at(gift.provider === "admin_gift" ? "gifts_created_by" : "gifts_buyer")}</small
               >{@render userLink(
                 gift.purchaser_id,
                 gift.purchaser_label,
                 gift.purchaser_minishop_id
-              )}{#if gift.provider === "admin_gift"}<small>{at("gifts_created_by")}</small>{/if}</td
-            >
-            <td
-              >{#if gift.recipient_id}{@render userLink(
+              )}
+            </div>
+            <div>
+              <small>{at("gifts_recipient")}</small>{#if gift.recipient_id}{@render userLink(
                   gift.recipient_id,
                   gift.recipient_label,
                   gift.recipient_minishop_id
-                )}{:else}<span class="gift-secondary">{at("gifts_not_claimed")}</span>{/if}</td
-            >
-            <td
-              ><strong>{gift.tariff_title || at("gifts_subscription")}</strong><small
-                >{at("gifts_duration", {
-                  days: gift.duration_days,
-                  bonus: gift.bonus_days || 0,
-                })}</small
-              ></td
-            >
-            <td><strong>{fmtMoney(gift.total_amount, gift.currency)}</strong></td>
-            <td>{@render provider(gift)}</td>
-            <td>{@render badge(gift.status)}</td>
-            <td>{fmtDate(gift.created_at)}</td>
-          </tr>
-        {/each}</tbody
-      >
-    </AdminTable>
-  </div>
-  <div class="gift-mobile" aria-busy={busy}>
-    <div class="gift-mobile-sort">
-      <span>{at("gifts_sort")}</span>
-      <AdminSelect
-        bind:value={sort}
-        ariaLabel={at("gifts_sort")}
-        onValueChange={() => (page = 0)}
-        items={columns.flatMap(([key, label]) => [
-          { value: `${key}_desc`, label: `${at(label)} ↓` },
-          { value: `${key}_asc`, label: `${at(label)} ↑` },
-        ])}
-      />
+                )}{:else}<span class="gift-secondary">{at("gifts_not_claimed")}</span>{/if}
+            </div>
+          </div>
+          <span class="gift-mobile-line gift-secondary"
+            ><span
+              >{at("gifts_duration", {
+                days: gift.duration_days,
+                bonus: gift.bonus_days || 0,
+              })}</span
+            ><span>{fmtDate(gift.created_at)}</span></span
+          >
+        </article>
+      {/each}
     </div>
-    {#each gifts as gift (gift.gift_id)}
-      <article class="gift-mobile-card">
-        <span class="gift-mobile-line"
-          >{@render giftLink(gift, true)}{@render badge(gift.status)}</span
-        >
-        <span class="gift-mobile-line"
-          >{@render provider(gift)}<strong>{fmtMoney(gift.total_amount, gift.currency)}</strong
-          ></span
-        >
-        <div class="gift-mobile-users">
-          <div>
-            <small>{at(gift.provider === "admin_gift" ? "gifts_created_by" : "gifts_buyer")}</small
-            >{@render userLink(gift.purchaser_id, gift.purchaser_label, gift.purchaser_minishop_id)}
-          </div>
-          <div>
-            <small>{at("gifts_recipient")}</small>{#if gift.recipient_id}{@render userLink(
-                gift.recipient_id,
-                gift.recipient_label,
-                gift.recipient_minishop_id
-              )}{:else}<span class="gift-secondary">{at("gifts_not_claimed")}</span>{/if}
-          </div>
-        </div>
-        <span class="gift-mobile-line gift-secondary"
-          ><span
-            >{at("gifts_duration", { days: gift.duration_days, bonus: gift.bonus_days || 0 })}</span
-          ><span>{fmtDate(gift.created_at)}</span></span
-        >
-      </article>
-    {/each}
-  </div>
-  {#if !busy && !gifts.length}<p class="gift-secondary">
-      {at("gifts_empty", {}, "No gifts found")}
-    </p>{/if}
+  {:else if !failed}
+    <AdminEmptyState tone="card" title={at("gifts_empty", {}, "No gifts found")}>
+      {#snippet icon()}<Gift size={22} />{/snippet}
+    </AdminEmptyState>
+  {/if}
   <AdminPagination
     {page}
     {total}

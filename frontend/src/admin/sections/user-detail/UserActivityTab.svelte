@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { AdminBadge, AdminButton, AdminTable } from "$components/patterns/admin/index.js";
+  import {
+    AdminBadge,
+    AdminButton,
+    AdminEmptyState,
+    AdminTable,
+  } from "$components/patterns/admin/index.js";
   import { FileText } from "$components/ui/icons.js";
   import { Tabs } from "$components/ui/primitives.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
@@ -116,7 +121,7 @@
       </AdminTable>
     </div>
   {:else}
-    <p class="admin-muted">{at("user_no_payments", {}, "No payments")}</p>
+    <AdminEmptyState tone="card" title={at("user_no_payments", {}, "No payments")} />
   {/if}
 </Tabs.Content>
 
