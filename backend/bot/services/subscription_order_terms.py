@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from bot.services.registration_invite_gate import referral_program_enabled
@@ -93,6 +93,42 @@ def provider_term_end(
     else:
         base = period_start
     return max(period_start, provider_end + max(timedelta(0), period_start - base))
+
+
+def activation_period_end(
+    provider: str,
+    subscription: object,
+    *,
+    start: datetime,
+    days: int,
+    authoritative_end: datetime | None,
+    now: datetime,
+    bonus_days: int,
+) -> tuple[datetime, datetime | None]:
+    """Return the local end and the provider term to keep for later renewals."""
+    provider_key = str(provider or "").strip().lower()
+    if provider_key not in PROVIDER_TERM_PROVIDERS:
+        return paid_period_end(start, days, authoritative_end, bonus_days), None
+    renews_provider_term = (
+        str(getattr(subscription, "provider", "") or "").strip().lower() == provider_key
+    )
+    previous_provider_end: datetime | None = (
+        getattr(subscription, "provider_period_end_at", None) if renews_provider_term else None
+    )
+    if previous_provider_end is not None and previous_provider_end.tzinfo is None:
+        previous_provider_end = previous_provider_end.replace(tzinfo=UTC)
+    if authoritative_end is None:
+        # A payment without a provider end preserves the previous renewal anchor.
+        return paid_period_end(start, days, None, bonus_days), previous_provider_end
+    provider_end = max(previous_provider_end or authoritative_end, authoritative_end)
+    local_end = provider_term_end(
+        authoritative_end,
+        period_start=start,
+        now=now,
+        renews_provider_term=renews_provider_term,
+        previous_provider_end=previous_provider_end,
+    )
+    return paid_period_end(start, days, local_end, bonus_days), provider_end
 
 
 def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:

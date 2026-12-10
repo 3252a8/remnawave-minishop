@@ -424,35 +424,14 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 )
                 promo_code_id_from_payment = None
 
-        authoritative_end = self._as_aware_utc(authoritative_end_at)
-        provider_key = str(provider or "").strip().lower()
-        renews_provider_term = (
-            provider_key in order_terms.PROVIDER_TERM_PROVIDERS
-            and str(getattr(current_active_sub, "provider", "") or "").strip().lower()
-            == provider_key
-        )
-        # Another payment of the same provider (a Tribute product) keeps the
-        # remembered term end, so the days it adds survive the next renewal too.
-        provider_period_end = (
-            self._as_aware_utc(getattr(current_active_sub, "provider_period_end_at", None))
-            if renews_provider_term
-            else None
-        )
-        if authoritative_end is not None and provider_key in order_terms.PROVIDER_TERM_PROVIDERS:
-            previous_provider_end = provider_period_end
-            provider_period_end = max(previous_provider_end or authoritative_end, authoritative_end)
-            authoritative_end = order_terms.provider_term_end(
-                authoritative_end,
-                period_start=period_start_date,
-                now=activation_at,
-                renews_provider_term=renews_provider_term,
-                previous_provider_end=previous_provider_end,
-            )
-        final_end_date = order_terms.paid_period_end(
-            period_start_date,
-            duration_days_total,
-            authoritative_end,
-            applied_promo_bonus_days,
+        final_end_date, provider_period_end = order_terms.activation_period_end(
+            provider,
+            current_active_sub,
+            start=period_start_date,
+            days=duration_days_total,
+            authoritative_end=self._as_aware_utc(authoritative_end_at),
+            now=activation_at,
+            bonus_days=applied_promo_bonus_days,
         )
         if hwid_renewal_devices > 0 and hwid_renewal_valid_until and applied_promo_bonus_days:
             hwid_renewal_valid_until = hwid_renewal_valid_until + timedelta(
@@ -475,10 +454,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                     user_id,
                 )
         auto_renew_should_enable = await self._payment_auto_renew_enabled(
-            session,
-            user_id=user_id,
-            provider=provider,
-            payment=payment,
+            session, user_id=user_id, provider=provider, payment=payment
         )
 
         if current_active_sub and current_billing_model == "traffic":
