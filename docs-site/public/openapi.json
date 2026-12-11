@@ -10192,8 +10192,46 @@
         "title": "Author",
         "type": "object"
       },
+      "BannerAction": {
+        "description": "What the banner's button does; only checkout with a promo code for now.",
+        "properties": {
+          "hide_unavailable": {
+            "default": true,
+            "title": "Hide Unavailable",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "checkout_promo",
+            "title": "Kind",
+            "type": "string"
+          },
+          "promo_code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Promo Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "promo_code"
+        ],
+        "title": "BannerAction",
+        "type": "object"
+      },
       "BannerAdminItem": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerAction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "audience_targets": {
             "items": {
               "type": "string"
@@ -10380,6 +10418,12 @@
             "title": "Body",
             "type": "string"
           },
+          "button": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Button",
+            "type": "string"
+          },
           "title": {
             "maxLength": 120,
             "minLength": 1,
@@ -10393,8 +10437,50 @@
         "title": "BannerText",
         "type": "object"
       },
+      "BannerVisibleAction": {
+        "properties": {
+          "kind": {
+            "const": "checkout_promo",
+            "title": "Kind",
+            "type": "string"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Plan Id"
+          },
+          "promo_code": {
+            "title": "Promo Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "promo_code"
+        ],
+        "title": "BannerVisibleAction",
+        "type": "object"
+      },
       "BannerVisibleItem": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerVisibleAction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "color": {
             "anyOf": [
               {
@@ -10495,6 +10581,17 @@
       },
       "BannerWrite": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerAction"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "audience_targets": {
             "anyOf": [
               {

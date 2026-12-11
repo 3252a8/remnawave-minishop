@@ -121,6 +121,7 @@
     linkTelegramAndClaimReferralWelcome = () => {},
     openConnectLink = () => {},
     openPaymentModal = () => {},
+    openCheckoutPromo,
     openBalanceTopup = () => {},
     openTelegramNotificationsBot = () => {},
     openRegularTopupModal = () => {},
@@ -173,6 +174,8 @@
     linkTelegramAndClaimReferralWelcome?: VoidAction;
     openConnectLink?: VoidAction;
     openPaymentModal?: VoidAction;
+    /** A home banner's button: checkout with its code, on its plan when it names one. */
+    openCheckoutPromo?: (code: string, planId: string | null) => void;
     openBalanceTopup?: VoidAction;
     openTelegramNotificationsBot?: VoidAction;
     openRegularTopupModal?: VoidAction;
@@ -500,7 +503,7 @@
         {t}
       />
     {/if}
-    <HomeAnnouncements {api} {account} {language} {dismissals} {t} />
+    <HomeAnnouncements {api} {account} {language} {dismissals} {t} onaction={openCheckoutPromo} />
     {#if serverStatusShowOnHome}<MaintenanceAnnouncements
         status={statusStore.data}
         {language}

@@ -1,6 +1,7 @@
 """Scheduled localized announcements on the cabinet home screen."""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -22,6 +23,8 @@ class HomeBanner(Base):
     audience_targets: Mapped[list[str]] = mapped_column(JSON, server_default="[]")
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Optional button: {"kind": "checkout_promo", "promo_code": ..., "hide_unavailable": ...}.
+    action: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class HomeBannerDismissal(Base):
