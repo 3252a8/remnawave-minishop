@@ -1002,6 +1002,23 @@ a {
   color: var(--danger-text);
 }
 
+/* Placeholder cards while the list loads: the lines take the height of the
+   text they stand for (the name row is as tall as the rename button), and the
+   block below stands for the full-width disconnect button. */
+.device-placeholder-line {
+  display: grid;
+  min-height: 14px;
+  align-items: center;
+}
+
+.device-placeholder-name {
+  min-height: 28px;
+}
+
+.device-placeholder-action {
+  height: 46px;
+}
+
 .devices-empty-card {
   display: grid;
   justify-items: center;
@@ -4701,6 +4718,10 @@ a {
     height: 38px;
     min-height: 38px;
     padding: 0;
+  }
+
+  .device-card .device-placeholder-action {
+    display: none;
   }
 
   .device-card .device-disconnect-label {
