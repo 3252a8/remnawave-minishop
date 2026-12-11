@@ -59,7 +59,7 @@ type AppLoadExecutorDeps = {
   routePrefix: string;
   showAdminUnavailable: () => void;
   /** Starts the customer startup requests; the result assigns them to the loaded account. */
-  startCustomerPrefetch?: () => (owner: string) => void;
+  startCustomerPrefetch?: (screen: string) => (owner: string) => void;
   syncLoadedRoute: (input: {
     initialAdminSection: string | null;
     initialSupportTicketId: number | null;
@@ -141,7 +141,7 @@ export function createAppLoadExecutor({
     // JavaScript check go out together with /me instead of after it.
     const assignCustomerPrefetch =
       !shellState.data && initialRoute.routeSection !== "admin" && startCustomerPrefetch
-        ? startCustomerPrefetch()
+        ? startCustomerPrefetch(initialRoute.routeSection)
         : null;
     const payload = await dataClientLoadData({ fresh: options.fresh === true });
     assertMaintenanceInactive();

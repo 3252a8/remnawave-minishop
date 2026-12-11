@@ -681,10 +681,11 @@
     showAdminUnavailable: () => {
       showToast(t("wa_unavailable"));
     },
-    startCustomerPrefetch: () =>
+    startCustomerPrefetch: (screen) =>
       startCustomerStartupPrefetch(dataClient.apiClient, {
         themeEffects: Boolean(CFG.adminThemeEffectsEnabled),
         sessionKey: () => JSON.stringify([shellState.token, shellState.csrfToken]),
+        screen,
       }),
     syncLoadedRoute,
   });

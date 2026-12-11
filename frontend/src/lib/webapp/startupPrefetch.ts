@@ -8,7 +8,16 @@
 // account, or one that comes too late, makes its own request.
 
 import { currentBootSignal } from "./bootBudget";
+import type { UserExtensionPlugin } from "./extensionHost";
 import { buildThemeEffectsPath, builtApiPath, unwrap, type ApiClient } from "./publicApi";
+import {
+  pluginModules,
+  preloadStartupFiles,
+  preloadWhenIdle,
+  screenPluginFiles,
+  themeEffectFiles,
+} from "./startupModulePreload";
+import type { ThemeEffectDescriptor } from "./themeEffectsRuntime";
 
 export type StartupPrefetchKey = "extensions-runtime" | "theme-effects";
 
@@ -59,24 +68,44 @@ function start<T extends { ok: boolean }>(
  */
 export function startCustomerStartupPrefetch(
   client: ApiClient,
-  { themeEffects, sessionKey = () => "" }: { themeEffects: boolean; sessionKey?: () => string }
+  {
+    themeEffects,
+    sessionKey = () => "",
+    screen = "",
+  }: { themeEffects: boolean; sessionKey?: () => string; screen?: string }
 ): (owner: string) => void {
   const session = sessionKey();
   const sameSession = () => sessionKey() === session;
-  const started = [
-    start("extensions-runtime", sameSession, (signal) =>
-      client.api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
-        background: true,
-        signal,
-      })
-    ),
-  ];
+  const runtime = start("extensions-runtime", sameSession, (signal) =>
+    client.api(builtApiPath<"/api/extensions/runtime">("/api/extensions/runtime"), {
+      background: true,
+      signal,
+    })
+  );
+  const started = [runtime];
+  // The files of the first screen's plugin views are fetched as soon as the list
+  // is known, not after the screen has rendered; the other plugins' modules once
+  // the browser is idle (startupModulePreload.ts).
+  runtime.response
+    .then((reply) => {
+      const plugins = (reply as { plugins?: UserExtensionPlugin[] }).plugins ?? [];
+      if (!sameSession()) return;
+      if (screen) preloadStartupFiles(screenPluginFiles(plugins, screen));
+      preloadWhenIdle(() => (sameSession() ? pluginModules(plugins) : { modules: [], styles: [] }));
+    })
+    .catch(() => undefined);
   if (themeEffects) {
-    started.push(
-      start("theme-effects", sameSession, (signal) =>
-        client.api(buildThemeEffectsPath(), { background: true, signal })
-      )
+    const effects = start("theme-effects", sameSession, (signal) =>
+      client.api(buildThemeEffectsPath(), { background: true, signal })
     );
+    started.push(effects);
+    effects.response
+      .then((reply) => {
+        const effect = (reply as { effect?: ThemeEffectDescriptor | null }).effect;
+        const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (sameSession()) preloadStartupFiles(themeEffectFiles(effect, reducedMotion));
+      })
+      .catch(() => undefined);
   }
   return (owner) => {
     for (const entry of started) entry.owner = sameSession() ? owner || null : null;
