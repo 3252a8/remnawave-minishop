@@ -10,7 +10,13 @@
 import { currentBootSignal } from "./bootBudget";
 import type { UserExtensionPlugin } from "./extensionHost";
 import { buildThemeEffectsPath, builtApiPath, unwrap, type ApiClient } from "./publicApi";
-import { preloadStartupFiles, screenPluginFiles, themeEffectFiles } from "./startupModulePreload";
+import {
+  pluginModules,
+  preloadStartupFiles,
+  preloadWhenIdle,
+  screenPluginFiles,
+  themeEffectFiles,
+} from "./startupModulePreload";
 import type { ThemeEffectDescriptor } from "./themeEffectsRuntime";
 
 export type StartupPrefetchKey = "extensions-runtime" | "theme-effects";
@@ -78,15 +84,16 @@ export function startCustomerStartupPrefetch(
   );
   const started = [runtime];
   // The files of the first screen's plugin views are fetched as soon as the list
-  // is known, not after the screen has rendered (startupModulePreload.ts).
-  if (screen) {
-    runtime.response
-      .then((reply) => {
-        const plugins = (reply as { plugins?: UserExtensionPlugin[] }).plugins ?? [];
-        if (sameSession()) preloadStartupFiles(screenPluginFiles(plugins, screen));
-      })
-      .catch(() => undefined);
-  }
+  // is known, not after the screen has rendered; the other plugins' modules once
+  // the browser is idle (startupModulePreload.ts).
+  runtime.response
+    .then((reply) => {
+      const plugins = (reply as { plugins?: UserExtensionPlugin[] }).plugins ?? [];
+      if (!sameSession()) return;
+      if (screen) preloadStartupFiles(screenPluginFiles(plugins, screen));
+      preloadWhenIdle(() => (sameSession() ? pluginModules(plugins) : { modules: [], styles: [] }));
+    })
+    .catch(() => undefined);
   if (themeEffects) {
     const effects = start("theme-effects", sameSession, (signal) =>
       client.api(buildThemeEffectsPath(), { background: true, signal })

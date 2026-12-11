@@ -1,4 +1,5 @@
-// Files the first screen will import, fetched as soon as their addresses are known.
+// Files the first screen will import, fetched as soon as their addresses are known,
+// and the other screens' plugin modules once the browser is idle.
 //
 // Plugin views and the theme effect import their modules only after the screen
 // that hosts them has rendered, although the startup prefetch already knows the
@@ -20,6 +21,14 @@ const LEGACY_TARGETS: Record<string, string[]> = {
   install: ["user.install.blocks"],
 };
 
+// The same rule UserPluginHost applies before importing.
+function ownFiles(plugin: UserExtensionPlugin): boolean {
+  const prefix = `/api/extensions/assets/${plugin.id}/${plugin.digest}/`;
+  return (
+    plugin.entry.startsWith(prefix) && !plugin.styles?.some((path) => !path.startsWith(prefix))
+  );
+}
+
 /** The modules and stylesheets of plugins with a view on `screen`. */
 export function screenPluginFiles(
   plugins: readonly UserExtensionPlugin[],
@@ -36,15 +45,44 @@ export function screenPluginFiles(
         view.parent === screen
       );
     });
-    if (!onScreen) continue;
-    // The same rule UserPluginHost applies before importing.
-    const prefix = `/api/extensions/assets/${plugin.id}/${plugin.digest}/`;
-    if (!plugin.entry.startsWith(prefix) || plugin.styles?.some((path) => !path.startsWith(prefix)))
-      continue;
+    if (!onScreen || !ownFiles(plugin)) continue;
     modules.add(plugin.entry);
     for (const path of plugin.styles || []) styles.add(path);
   }
   return { modules: [...modules], styles: [...styles] };
+}
+
+/**
+ * The modules of every plugin in the list, for the screens opened later.
+ *
+ * A plugin's view on another screen imported its module only when that screen
+ * opened, so the blocks came a round trip after the screen's own content (on a
+ * live store the device card block arrived 40–240 ms after the device list and
+ * moved it). Stylesheets are left out: a style preload that no page uses within
+ * seconds is reported as a console warning, and the host loads them with the
+ * view as before.
+ */
+export function pluginModules(plugins: readonly UserExtensionPlugin[]): StartupFiles {
+  return {
+    modules: [...new Set(plugins.filter(ownFiles).map((plugin) => plugin.entry))],
+    styles: [],
+  };
+}
+
+type Connection = { saveData?: boolean; effectiveType?: string };
+
+/**
+ * Preloads `files()` once the browser is idle, unless the user asked to save
+ * data or the connection is too slow to spend on screens that may not open.
+ */
+export function preloadWhenIdle(files: () => StartupFiles): void {
+  if (typeof window === "undefined") return;
+  const connection = (navigator as Navigator & { connection?: Connection }).connection;
+  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
+  const run = () => preloadStartupFiles(files());
+  if (typeof window.requestIdleCallback === "function")
+    window.requestIdleCallback(run, { timeout: 3000 });
+  else window.setTimeout(run, 1500);
 }
 
 /** The theme effect's module and stylesheets, when the host will start it. */

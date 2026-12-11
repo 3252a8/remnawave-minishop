@@ -1,7 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { UserExtensionPlugin } from "./extensionHost";
-import { preloadStartupFiles, screenPluginFiles } from "./startupModulePreload";
+import {
+  pluginModules,
+  preloadStartupFiles,
+  preloadWhenIdle,
+  screenPluginFiles,
+} from "./startupModulePreload";
 
 const digest = "a".repeat(64);
 const asset = (id: string, file: string) => `/api/extensions/assets/${id}/${digest}/${file}`;
@@ -64,5 +69,70 @@ describe("preloadStartupFiles", () => {
       ["modulepreload", ""],
       ["preload", "style"],
     ]);
+  });
+});
+
+describe("pluginModules", () => {
+  it("takes every plugin's module, without stylesheets, and skips stray files", () => {
+    const stray = plugin("stray", ["user.settings.cards"], { entry: "/elsewhere/index.js" });
+    expect(
+      pluginModules([
+        plugin("wheel", ["user.home.status"]),
+        plugin("router", ["user.devices.card"]),
+        stray,
+      ])
+    ).toEqual({ modules: [asset("wheel", "index.js"), asset("router", "index.js")], styles: [] });
+  });
+});
+
+describe("preloadWhenIdle", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubBrowser(connection: Record<string, unknown> | undefined) {
+    const idle: Array<() => void> = [];
+    const links: Array<Record<string, string>> = [];
+    vi.stubGlobal("window", { requestIdleCallback: (run: () => void) => idle.push(run) });
+    vi.stubGlobal("navigator", { connection });
+    vi.stubGlobal("document", {
+      head: {
+        querySelectorAll: () => [],
+        append: (link: Record<string, string>) => links.push(link),
+      },
+      createElement: () => ({}),
+    });
+    return { idle, links };
+  }
+
+  it("preloads only once the browser is idle, with the files known then", () => {
+    const { idle, links } = stubBrowser(undefined);
+    let files = { modules: [asset("wheel", "index.js")], styles: [] };
+    preloadWhenIdle(() => files);
+    expect(links).toHaveLength(0);
+    files = { modules: [], styles: [] };
+    idle.forEach((run) => run());
+    expect(links).toHaveLength(0);
+  });
+
+  it("adds module preloads when idle", () => {
+    const { idle, links } = stubBrowser({ effectiveType: "4g" });
+    preloadWhenIdle(() => ({ modules: [asset("router", "index.js")], styles: [] }));
+    idle.forEach((run) => run());
+    expect(links.map((link) => [link.rel, link.href])).toEqual([
+      ["modulepreload", asset("router", "index.js")],
+    ]);
+  });
+
+  it("does nothing when the user saves data or the connection is slow", () => {
+    for (const connection of [
+      { saveData: true },
+      { effectiveType: "2g" },
+      { effectiveType: "slow-2g" },
+    ]) {
+      const { idle } = stubBrowser(connection);
+      preloadWhenIdle(() => ({ modules: [asset("router", "index.js")], styles: [] }));
+      expect(idle).toHaveLength(0);
+    }
   });
 });
