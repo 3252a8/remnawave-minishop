@@ -79,6 +79,7 @@ from .chain_0152_payment_lknpd_receipt import CHAIN_0152_PAYMENT_LKNPD_RECEIPT
 from .chain_0153_subscription_provider_period_end import (
     CHAIN_0153_SUBSCRIPTION_PROVIDER_PERIOD_END,
 )
+from .chain_0154_home_banner_action import CHAIN_0154_HOME_BANNER_ACTION
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -157,4 +158,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0151_SURVEY_BANNERS,
     *CHAIN_0152_PAYMENT_LKNPD_RECEIPT,
     *CHAIN_0153_SUBSCRIPTION_PROVIDER_PERIOD_END,
+    *CHAIN_0154_HOME_BANNER_ACTION,
 ]

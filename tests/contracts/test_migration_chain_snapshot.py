@@ -165,6 +165,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0151_survey_banners",
     "0152_payment_lknpd_receipt",
     "0153_subscription_provider_period_end",
+    "0154_home_banner_action",
 ]
 
 

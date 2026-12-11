@@ -45,7 +45,7 @@
     type HomeElementVisibility,
   } from "$lib/webapp/themeStyle.js";
   import {
-    trafficPercent as trafficPercentFn,
+    trafficPercent,
     trafficLabel as trafficLabelFn,
     trafficResetLabel as trafficResetLabelFn,
     trafficResetScheduled as trafficResetScheduledFn,
@@ -121,6 +121,7 @@
     linkTelegramAndClaimReferralWelcome = () => {},
     openConnectLink = () => {},
     openPaymentModal = () => {},
+    openCheckoutPromo,
     openBalanceTopup = () => {},
     openTelegramNotificationsBot = () => {},
     openRegularTopupModal = () => {},
@@ -173,6 +174,8 @@
     linkTelegramAndClaimReferralWelcome?: VoidAction;
     openConnectLink?: VoidAction;
     openPaymentModal?: VoidAction;
+    /** A home banner's button: checkout with its code, on its plan when it names one. */
+    openCheckoutPromo?: (code: string, planId: string | null) => void;
     openBalanceTopup?: VoidAction;
     openTelegramNotificationsBot?: VoidAction;
     openRegularTopupModal?: VoidAction;
@@ -197,9 +200,6 @@
   let regularTrafficResetOpen = $state(false);
   let premiumTrafficResetOpen = $state(false);
 
-  function trafficPercent(sub: SubscriptionView) {
-    return trafficPercentFn(sub);
-  }
   function trafficLabel(sub: SubscriptionView) {
     return trafficLabelFn(sub, t);
   }
@@ -500,7 +500,7 @@
         {t}
       />
     {/if}
-    <HomeAnnouncements {api} {account} {language} {dismissals} {t} />
+    <HomeAnnouncements {api} {account} {language} {dismissals} {t} onaction={openCheckoutPromo} />
     {#if serverStatusShowOnHome}<MaintenanceAnnouncements
         status={statusStore.data}
         {language}

@@ -20,6 +20,7 @@ from config.settings import Settings
 from config.subscription_periods import checkout_duration_days
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import promo_code_dal
+from db.models import PromoCode
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,7 @@ async def _promo_model(
     code_input: Any = None,
     promo_code_id: int | None = None,
     lock_for_checkout: bool = False,
-) -> Any | None:
+) -> PromoCode | None:
     if promo_code_id is not None:
         promo = await promo_code_dal.get_promo_code_by_id(
             session,
@@ -370,6 +371,73 @@ async def resolve_best_checkout_promo(
         ):
             best = result
     return best
+
+
+async def usable_checkout_promo(
+    session: AsyncSession, settings: Settings, code_input: str
+) -> PromoCode | None:
+    """The promo code checkout would look up for ``code_input``, or None."""
+
+    return await _promo_model(session, settings, code_input=code_input)
+
+
+async def subscription_checkout_promo_allowed(
+    *,
+    session: AsyncSession,
+    settings: Settings,
+    user_id: int,
+    promo: PromoCode,
+    tariff_key: str | None,
+    duration_days: int | None,
+    months: int | None,
+) -> bool:
+    """Whether checkout would accept ``promo`` for this subscription period.
+
+    The checks resolve_checkout_promo runs for a subscription purchase, without
+    counting a typed code attempt (an offer shown to the customer is not one) and
+    without pricing. Keep the two in step.
+    """
+
+    effects = PromoEffects.from_model(promo)
+    if getattr(promo, "partner_id", None) and not settings.PARTNER_PROGRAM_ENABLED:
+        return False
+    context = PromoRedemptionContext(
+        session=session,
+        user_id=user_id,
+        promo_model=promo,
+        effects=effects,
+        sale_mode_base="subscription",
+        months=months,
+        duration_days=duration_days,
+    )
+    if not (await evaluate_promo_access(context, include_policies=False)).allowed:
+        return False
+    try:
+        validate_effects(
+            effects,
+            max_duration_multiplier=float(settings.PROMO_DURATION_MULTIPLIER_MAX),
+            max_traffic_multiplier=float(settings.PROMO_TRAFFIC_MULTIPLIER_MAX),
+        )
+    except ValueError:
+        return False
+    if effects.can_apply_standalone or not effects.applies_to_sale_mode("subscription"):
+        return False
+    if effects.premium_traffic_gb > 0:
+        tariffs_config = settings.tariffs_config
+        grant_tariff_key = tariff_key or getattr(tariffs_config, "default_tariff", None)
+        try:
+            tariff = (
+                tariffs_config.require_configured(grant_tariff_key)
+                if tariffs_config and grant_tariff_key
+                else None
+            )
+        except (KeyError, ValueError):
+            tariff = None
+        if tariff is None or not tariff.premium_squad_uuids:
+            return False
+    if not effects.matches_subscription("subscription", tariff_key, duration_days):
+        return False
+    return (await evaluate_promo_redemption(context)).allowed
 
 
 def checkout_promo_payment_fields(promo: CheckoutPromoResult | None) -> Mapping[str, Any]:
