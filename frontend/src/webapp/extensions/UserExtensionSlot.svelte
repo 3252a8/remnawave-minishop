@@ -12,6 +12,7 @@
     context = {},
     children,
     reserve = null,
+    reserveUntil = 0,
     onsettle,
   }: {
     plugin: UserExtensionPlugin;
@@ -21,6 +22,7 @@
     children?: Snippet;
     /** The place this block had last time (extensionSlotMemory.ts). */
     reserve?: SlotBox | null;
+    reserveUntil?: number;
     /** The block's box once drawn, or null when it stays empty. */
     onsettle?: (box: SlotBox | null) => void;
   } = $props();
@@ -31,13 +33,12 @@
   // or the block stays empty for a while after the plugin has mounted (its own
   // request may still be on the way).
   const SETTLE_AFTER_READY_MS = 2500;
-  const MAX_RESERVE_MS = 6000;
-  const reservedHeight = untrack(() => reserve?.h ?? 0);
-  let reserved = $state(reservedHeight > 0);
-  const createdAt = performance.now();
+  let waiting = $state(true);
+  const reservedHeight = $derived(reserve?.h ?? 0);
+  const reserved = $derived(waiting && reservedHeight > 0 && performance.now() < reserveUntil);
 
   function release(box: SlotBox | null) {
-    reserved = false;
+    waiting = false;
     onsettle?.(box);
   }
 
@@ -47,13 +48,11 @@
       release(null);
       return;
     }
-    const wait =
-      status === "ready"
-        ? SETTLE_AFTER_READY_MS
-        : Math.max(0, MAX_RESERVE_MS - (performance.now() - createdAt));
+    const remaining = Math.max(0, reserveUntil - performance.now());
+    const wait = status === "ready" ? Math.min(SETTLE_AFTER_READY_MS, remaining) : remaining;
     const timer = setTimeout(() => {
       if (empty) release(null);
-      else reserved = false;
+      else waiting = false;
     }, wait);
     return () => clearTimeout(timer);
   });
@@ -85,7 +84,7 @@
       empty = !hasContent;
       if (hasContent) {
         drawn = true;
-        reserved = false;
+        waiting = false;
       } else if (drawn) {
         drawn = false;
         onsettle?.(null);

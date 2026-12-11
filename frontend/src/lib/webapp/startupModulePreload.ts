@@ -8,7 +8,7 @@
 // `preload as=style` only fetch: nothing runs before the host imports the
 // module after its usual checks, and the import then takes the fetched copy.
 
-import type { UserExtensionPlugin } from "./extensionHost";
+import { extensionPackageFilesMatch, type UserExtensionPlugin } from "./extensionHost";
 import { canRunThemeEffects } from "./themeEffectsRecovery";
 import { validEffectDescriptor, type ThemeEffectDescriptor } from "./themeEffectsRuntime";
 
@@ -20,14 +20,6 @@ const LEGACY_TARGETS: Record<string, string[]> = {
   settings: ["user.profile.actions"],
   install: ["user.install.blocks"],
 };
-
-// The same rule UserPluginHost applies before importing.
-function ownFiles(plugin: UserExtensionPlugin): boolean {
-  const prefix = `/api/extensions/assets/${plugin.id}/${plugin.digest}/`;
-  return (
-    plugin.entry.startsWith(prefix) && !plugin.styles?.some((path) => !path.startsWith(prefix))
-  );
-}
 
 /** The modules and stylesheets of plugins with a view on `screen`. */
 export function screenPluginFiles(
@@ -45,7 +37,7 @@ export function screenPluginFiles(
         view.parent === screen
       );
     });
-    if (!onScreen || !ownFiles(plugin)) continue;
+    if (!onScreen || !extensionPackageFilesMatch(plugin)) continue;
     modules.add(plugin.entry);
     for (const path of plugin.styles || []) styles.add(path);
   }
@@ -64,7 +56,7 @@ export function screenPluginFiles(
  */
 export function pluginModules(plugins: readonly UserExtensionPlugin[]): StartupFiles {
   return {
-    modules: [...new Set(plugins.filter(ownFiles).map((plugin) => plugin.entry))],
+    modules: [...new Set(plugins.filter(extensionPackageFilesMatch).map((plugin) => plugin.entry))],
     styles: [],
   };
 }

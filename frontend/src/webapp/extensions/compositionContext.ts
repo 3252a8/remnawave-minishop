@@ -14,4 +14,6 @@ export interface UserCompositionContext {
   readonly account: string;
   /** True until the first plugin list for the account has arrived. */
   readonly loading: boolean;
+  /** True when the current plugin list was confirmed by the server. */
+  readonly confirmed: boolean;
 }

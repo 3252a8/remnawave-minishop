@@ -15,6 +15,8 @@ export type RememberedSlot = SlotBox & { id: string; after: boolean };
 
 type Stored = { w: number; targets: Record<string, RememberedSlot[]> };
 
+export const MAX_EXTENSION_RESERVE_MS = 6000;
+
 const PREFIX = "minishop:extension-slots:";
 const MAX_HEIGHT = 2000;
 const MAX_SLOTS = 12;
@@ -43,7 +45,14 @@ function storage(): Storage | null {
 function read(account: string): Stored | null {
   try {
     const saved = JSON.parse(storage()?.getItem(PREFIX + account) || "null") as Stored | null;
-    if (!saved || !Number.isInteger(saved.w) || saved.w <= 0 || typeof saved.targets !== "object")
+    if (
+      !saved ||
+      !Number.isInteger(saved.w) ||
+      saved.w <= 0 ||
+      !saved.targets ||
+      typeof saved.targets !== "object" ||
+      Array.isArray(saved.targets)
+    )
       return null;
     return saved;
   } catch {
@@ -57,13 +66,17 @@ export function rememberedSlots(account: string, target: string, width: number):
   const saved = read(account);
   const list = saved?.w === width ? saved.targets[target] : null;
   if (!Array.isArray(list)) return [];
-  const slots: RememberedSlot[] = [];
+  return cleanSlots(list);
+}
+
+function cleanSlots(list: readonly RememberedSlot[]): RememberedSlot[] {
+  const slots = new Map<string, RememberedSlot>();
   for (const slot of list.slice(0, MAX_SLOTS)) {
     const box = cleanBox(slot);
-    if (box && typeof slot.id === "string" && ID.test(slot.id))
-      slots.push({ id: slot.id, after: slot.after === true, ...box });
+    if (box && typeof slot.id === "string" && ID.test(slot.id) && !slots.has(slot.id))
+      slots.set(slot.id, { id: slot.id, after: slot.after === true, ...box });
   }
-  return slots;
+  return [...slots.values()];
 }
 
 /** Replaces what `target` had; other targets are kept only for the same width. */
@@ -77,13 +90,7 @@ export function rememberSlots(
   if (!store || !account || !TARGET.test(target) || !Number.isInteger(width) || width <= 0) return;
   const saved = read(account);
   const targets = saved?.w === width ? { ...saved.targets } : {};
-  const kept = slots
-    .map((slot) => {
-      const box = cleanBox(slot);
-      return box && ID.test(slot.id) ? { id: slot.id, after: slot.after, ...box } : null;
-    })
-    .filter((slot): slot is RememberedSlot => slot !== null)
-    .slice(0, MAX_SLOTS);
+  const kept = cleanSlots(slots);
   if (kept.length) targets[target] = kept;
   else delete targets[target];
   const names = Object.keys(targets);

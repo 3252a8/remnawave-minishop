@@ -89,9 +89,15 @@ export function startCustomerStartupPrefetch(
   runtime.response
     .then((reply) => {
       const plugins = (reply as { plugins?: UserExtensionPlugin[] }).plugins ?? [];
-      if (!sameSession()) return;
+      if (!sameSession() || runtime.controller.signal.aborted) return;
       if (screen) preloadStartupFiles(screenPluginFiles(plugins, screen));
-      preloadWhenIdle(() => (sameSession() ? pluginModules(plugins) : { modules: [], styles: [] }));
+      preloadWhenIdle(() =>
+        sameSession() &&
+        !runtime.controller.signal.aborted &&
+        Date.now() - runtime.startedAt <= FRESH_FOR_MS
+          ? pluginModules(plugins)
+          : { modules: [], styles: [] }
+      );
     })
     .catch(() => undefined);
   if (themeEffects) {
@@ -103,7 +109,8 @@ export function startCustomerStartupPrefetch(
       .then((reply) => {
         const effect = (reply as { effect?: ThemeEffectDescriptor | null }).effect;
         const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (sameSession()) preloadStartupFiles(themeEffectFiles(effect, reducedMotion));
+        if (sameSession() && !effects.controller.signal.aborted)
+          preloadStartupFiles(themeEffectFiles(effect, reducedMotion));
       })
       .catch(() => undefined);
   }

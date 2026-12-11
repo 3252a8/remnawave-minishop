@@ -5,6 +5,22 @@ import { APP_SECTION_PATHS } from "./constants";
 
 export type UserExtensionPlugin = components["schemas"]["ExtensionPluginOut"];
 export type UserExtensionView = components["schemas"]["ExtensionViewOut"];
+export function extensionPackageFilesMatch(plugin: UserExtensionPlugin): boolean {
+  if (!/^[a-z][a-z0-9-]{1,63}$/.test(plugin.id) || !/^[a-f0-9]{64}$/.test(plugin.digest))
+    return false;
+  const prefix = "/api/extensions/assets/" + plugin.id + "/" + plugin.digest + "/";
+  return [plugin.entry, ...(plugin.styles ?? [])].every((path) => {
+    if (!path.startsWith(prefix) || /[\\?#]/.test(path) || /%2f|%5c/i.test(path)) return false;
+    try {
+      return decodeURIComponent(path.slice(prefix.length))
+        .split("/")
+        .every((part) => part !== "" && part !== "." && part !== ".." && !part.includes(":"));
+    } catch {
+      return false;
+    }
+  });
+}
+
 export type UserNavigationItem = { id: string; path: string; label: string; icon: string };
 type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 

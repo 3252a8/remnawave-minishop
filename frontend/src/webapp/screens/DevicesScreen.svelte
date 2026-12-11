@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from "svelte";
   import {
     ArrowRight,
     CircleX,
@@ -77,9 +76,10 @@
   const deviceList = $derived(Array.isArray(devicesData?.devices) ? devicesData.devices : []);
   // The first visit after a start draws as many placeholder cards as the list
   // had last time on this device, instead of a one-line card the list replaces.
-  const placeholderCount = rememberedDevicesCount(untrack(() => account));
+  const placeholderCount = $derived(rememberedDevicesCount(account));
   $effect(() => {
-    if (devicesLoaded && !devicesStatus) rememberDevicesCount(account, deviceList.length);
+    if (devicesLoaded && !devicesIsError && !devicesStatus)
+      rememberDevicesCount(account, deviceList.length);
   });
   const hasDevices = $derived(deviceList.length > 0);
   const subscriptionNotActiveError = $derived(

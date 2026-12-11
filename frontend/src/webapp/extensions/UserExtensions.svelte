@@ -43,6 +43,7 @@
   } = $props();
   let plugins = $state<UserExtensionPlugin[]>([]);
   let loading = $state(true);
+  let confirmed = $state(false);
   let pathname = $state(window.location.pathname);
   const composition: UserCompositionContext = {
     get plugins() {
@@ -68,6 +69,9 @@
     },
     get loading() {
       return loading;
+    },
+    get confirmed() {
+      return confirmed;
     },
   };
   setContext(USER_COMPOSITION, composition);
@@ -157,10 +161,16 @@
       })
     )
       .then((response) => {
-        if (request === controller) setPlugins(unwrap(response).plugins);
+        if (request === controller) {
+          setPlugins(unwrap(response).plugins);
+          confirmed = true;
+        }
       })
       .catch(() => {
-        if (request === controller) setPlugins([]);
+        if (request === controller) {
+          confirmed = false;
+          setPlugins([]);
+        }
       })
       .finally(() => {
         clearTimeout(timeout);
@@ -176,6 +186,7 @@
     void userId;
     void language;
     untrack(() => {
+      confirmed = false;
       setPlugins([]);
       loading = Boolean(currentClient);
       if (currentClient) refreshRuntime(currentClient);

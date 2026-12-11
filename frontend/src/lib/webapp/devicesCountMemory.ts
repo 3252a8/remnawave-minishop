@@ -25,7 +25,7 @@ export function rememberDevicesCount(account: string, count: number): void {
   try {
     const key = KEY_PREFIX + account;
     if (count === 0) window.localStorage?.removeItem(key);
-    else window.localStorage?.setItem(key, String(count));
+    else window.localStorage?.setItem(key, String(Math.min(count, DEVICE_PLACEHOLDERS_MAX)));
   } catch {
     // Blocked site data: the next first visit shows the loading card again.
   }

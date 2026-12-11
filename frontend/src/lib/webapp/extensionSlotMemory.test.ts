@@ -74,6 +74,17 @@ describe("extension slot memory", () => {
     ]);
   });
 
+  it("ignores invalid target maps and duplicate block identities", () => {
+    const key = "minishop:extension-slots:42";
+    items.set(key, JSON.stringify({ w: 390, targets: null }));
+    expect(rememberedSlots("42", "user.home.summary", 390)).toEqual([]);
+    items.set(
+      key,
+      JSON.stringify({ w: 390, targets: { "user.home.summary": [event, event, spin] } })
+    );
+    expect(rememberedSlots("42", "user.home.summary", 390)).toEqual([event, spin]);
+  });
+
   it("ignores unreadable records and works without storage", () => {
     items.set("minishop:extension-slots:42", "{not json");
     expect(rememberedSlots("42", "user.home.summary", 390)).toEqual([]);

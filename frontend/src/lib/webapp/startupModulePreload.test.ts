@@ -38,8 +38,12 @@ describe("screenPluginFiles", () => {
   });
 
   it("skips a plugin whose files are not under its own versioned folder", () => {
-    const stray = plugin("wheel", ["user.home.status"], { entry: "/elsewhere/index.js" });
-    expect(screenPluginFiles([stray], "home")).toEqual({ modules: [], styles: [] });
+    const cases = [
+      plugin("wheel", ["user.home.status"], { entry: "/elsewhere/index.js" }),
+      plugin("wheel", ["user.home.status"], { entry: asset("wheel", "%2e%2e/index.js") }),
+    ];
+    expect(screenPluginFiles(cases, "home")).toEqual({ modules: [], styles: [] });
+    expect(pluginModules(cases)).toEqual({ modules: [], styles: [] });
   });
 });
 

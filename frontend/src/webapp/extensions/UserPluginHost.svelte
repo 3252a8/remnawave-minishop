@@ -3,6 +3,7 @@
   import { Dialog, Button } from "$components/ui/index.js";
   import {
     createExtensionHost,
+    extensionPackageFilesMatch,
     type UserExtensionPlugin,
     type UserExtensionView,
     type ExtensionHost,
@@ -100,11 +101,7 @@
 
   onMount(() => {
     let disposed = false;
-    const prefix = `/api/extensions/assets/${plugin.id}/${plugin.digest}/`;
-    if (
-      !plugin.entry.startsWith(prefix) ||
-      plugin.styles?.some((path) => !path.startsWith(prefix))
-    ) {
+    if (!extensionPackageFilesMatch(plugin)) {
       status = "failed";
       return;
     }

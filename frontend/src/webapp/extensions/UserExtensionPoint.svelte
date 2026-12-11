@@ -1,7 +1,9 @@
 <script lang="ts">
   import { getContext, onDestroy, type Snippet } from "svelte";
+  import { innerWidth } from "svelte/reactivity/window";
   import { composeUi, matchesDeviceType } from "$lib/extensions/composition";
   import {
+    MAX_EXTENSION_RESERVE_MS,
     rememberSlots,
     rememberedSlots,
     type RememberedSlot,
@@ -36,13 +38,35 @@
   // (extensionSlotMemory.ts). Points repeated per item, such as device cards,
   // pass an item context and are left to the plugins.
   const account = $derived(Object.keys(context).length ? "" : composition?.account || "");
-  const remembered = $derived(
-    account ? rememberedSlots(account, target, window.innerWidth) : ([] as RememberedSlot[])
-  );
+  const width = $derived(innerWidth.current ?? 0);
+  const scope = $derived(JSON.stringify([account, target, width]));
+  const remembered = $derived(rememberedSlots(account, target, width));
+  const reserveUntil = performance.now() + MAX_EXTENSION_RESERVE_MS;
+  let reserving = $state(true);
   // Until the plugin list arrives the point shows the remembered places; Core
   // runs no plugin code before the list allows it.
-  const placeholders = $derived(composition?.loading ? remembered : []);
+  const placeholders = $derived(
+    composition?.loading && !composition.confirmed && reserving ? remembered : []
+  );
   const settled = new Map<string, SlotBox | null>();
+  let measuredScope = "";
+
+  function currentBoxes() {
+    if (measuredScope !== scope) {
+      measuredScope = scope;
+      settled.clear();
+    }
+    return settled;
+  }
+
+  $effect(() => {
+    if (!placeholders.length) return;
+    const timer = setTimeout(
+      () => (reserving = false),
+      Math.max(0, reserveUntil - performance.now())
+    );
+    return () => clearTimeout(timer);
+  });
   let writeTimer: ReturnType<typeof setTimeout> | undefined;
 
   function reserveFor(id: string): SlotBox | null {
@@ -50,7 +74,8 @@
   }
 
   function write() {
-    if (!account || composition?.loading) return;
+    if (!account || !composition?.confirmed) return;
+    const boxes = currentBoxes();
     const slots: RememberedSlot[] = [];
     for (const [items, after] of [
       [content.before, false],
@@ -58,27 +83,30 @@
     ] as const) {
       for (const item of items) {
         // A block that has not settled yet keeps what it had last time.
-        const box = settled.has(item.id) ? settled.get(item.id) : reserveFor(item.id);
+        const box = boxes.has(item.id) ? boxes.get(item.id) : reserveFor(item.id);
         if (box) slots.push({ id: item.id, after, ...box });
       }
     }
-    rememberSlots(account, target, window.innerWidth, slots);
+    rememberSlots(account, target, width, slots);
   }
 
   function scheduleWrite() {
     clearTimeout(writeTimer);
-    writeTimer = setTimeout(write, 300);
+    const scheduledScope = scope;
+    writeTimer = setTimeout(() => {
+      if (scope === scheduledScope) write();
+    }, 300);
   }
 
   function settle(id: string, box: SlotBox | null) {
-    settled.set(id, box);
+    currentBoxes().set(id, box);
     scheduleWrite();
   }
 
   // A plugin list without this point's blocks forgets them, so their places
   // do not reappear at every start.
   $effect(() => {
-    if (!account || composition?.loading) return;
+    if (!account || !composition?.confirmed) return;
     void content;
     scheduleWrite();
   });
@@ -109,6 +137,7 @@
       {composition}
       {context}
       reserve={account ? reserveFor(item.id) : null}
+      {reserveUntil}
       onsettle={account ? (box) => settle(item.id, box) : undefined}
     />
   {/each}
@@ -131,6 +160,7 @@
       {composition}
       {context}
       reserve={account ? reserveFor(item.id) : null}
+      {reserveUntil}
       onsettle={account ? (box) => settle(item.id, box) : undefined}
     />
   {/each}
