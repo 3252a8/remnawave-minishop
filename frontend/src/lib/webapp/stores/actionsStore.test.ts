@@ -22,6 +22,17 @@ function makeActionsStore(overrides: TestOverrides = {}) {
 }
 
 describe("actionsStore", () => {
+  it("opens checkout from a banner with its code and, when given, its plan", () => {
+    const { deps, store } = makeActionsStore();
+    store.openCheckoutWithPromo(" START30 ", "standard:period:1");
+    store.openCheckoutWithPromo("SAVE10");
+    store.openCheckoutWithPromo("  ");
+    expect(deps.startCheckoutPromo.mock.calls).toEqual([
+      ["START30", { planId: "standard:period:1" }],
+      ["SAVE10", { planId: null }],
+    ]);
+  });
+
   it("shows plan changes before spending the code and submits the displayed target once", async () => {
     const api = vi
       .fn()

@@ -9816,8 +9816,28 @@ export interface components {
       /** Name */
       name: string;
     };
+    /**
+     * BannerAction
+     * @description What the banner's button does; only checkout with a promo code for now.
+     */
+    BannerAction: {
+      /**
+       * Hide Unavailable
+       * @default true
+       */
+      hide_unavailable: boolean;
+      /**
+       * Kind
+       * @constant
+       */
+      kind: "checkout_promo";
+      /** Promo Code */
+      promo_code: string;
+    };
     /** BannerAdminItem */
     BannerAdminItem: {
+      /** @default null */
+      action: components["schemas"]["BannerAction"] | null;
       /** Audience Targets */
       audience_targets: string[];
       /**
@@ -9889,11 +9909,33 @@ export interface components {
        * @default
        */
       body: string;
+      /**
+       * Button
+       * @default
+       */
+      button: string;
       /** Title */
       title: string;
     };
+    /** BannerVisibleAction */
+    BannerVisibleAction: {
+      /**
+       * Kind
+       * @constant
+       */
+      kind: "checkout_promo";
+      /**
+       * Plan Id
+       * @default null
+       */
+      plan_id: string | null;
+      /** Promo Code */
+      promo_code: string;
+    };
     /** BannerVisibleItem */
     BannerVisibleItem: {
+      /** @default null */
+      action: components["schemas"]["BannerVisibleAction"] | null;
       /**
        * Color
        * @default null
@@ -9930,6 +9972,8 @@ export interface components {
     };
     /** BannerWrite */
     BannerWrite: {
+      /** @default null */
+      action: components["schemas"]["BannerAction"] | null;
       /**
        * Audience Targets
        * @default null

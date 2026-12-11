@@ -10,7 +10,7 @@ const dismissalsKey = "minishop-demo-home-banner-dismissals";
 export function demoDismissedHomeBanners(): string[] {
   return JSON.parse(sessionStorage.getItem(dismissalsKey) || "[]") as string[];
 }
-const presets = ["maintenance", "incident", "holiday"] as const;
+const presets = ["maintenance", "incident", "holiday", "promo"] as const;
 const templates = Object.fromEntries(
   presets.map((name) => [
     name,
@@ -20,6 +20,7 @@ const templates = Object.fromEntries(
         {
           title: locale[`admin_banners_${name}_title`],
           body: locale[`admin_banners_${name}_body`],
+          button: name === "promo" ? locale.admin_banners_promo_button : "",
         },
       ])
     ),
@@ -38,6 +39,7 @@ const demo: Item[] = [
     ends_at: null,
     texts: templates.maintenance,
     audience_targets: [],
+    action: null,
   },
 ];
 
@@ -73,13 +75,15 @@ export function homeBannersResponse(path: string, options: RequestInit): unknown
       .sort();
     return {
       ok: true,
-      banners: active.map(({ id, tone, texts, color, icon, icon_custom_emoji_id }) => ({
+      banners: active.map(({ id, tone, texts, color, icon, icon_custom_emoji_id, action }) => ({
         id,
         tone,
         texts,
         color,
         icon,
         icon_custom_emoji_id,
+        // The demo has no promo codes to check: the button opens checkout's usual choice.
+        action: action ? { kind: action.kind, promo_code: action.promo_code, plan_id: null } : null,
       })),
       next_change_at: upcoming[0] || null,
     };

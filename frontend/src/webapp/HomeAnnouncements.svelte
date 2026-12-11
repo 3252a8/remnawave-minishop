@@ -8,6 +8,7 @@
   import { HOME_BANNER_POLL_MS, homeBannerPollDelay } from "$lib/webapp/homeBannerPolling";
   import type { Translate } from "$lib/webapp/types";
   import { ChevronDown, Megaphone } from "$components/ui/icons.js";
+  import Button from "$components/ui/button.svelte";
   import { unitPluralBucket } from "$lib/webapp/plurals";
   import HomeAnnouncement from "./HomeAnnouncement.svelte";
   import HomeBannerClose from "./HomeBannerClose.svelte";
@@ -18,8 +19,10 @@
     language: string;
     dismissals: HomeBannerDismissals;
     t: Translate;
+    /** A banner's button: checkout with its promo code, on its plan when it names one. */
+    onaction?: (code: string, planId: string | null) => void;
   };
-  let { api, account = "", language, dismissals, t }: Props = $props();
+  let { api, account = "", language, dismissals, t, onaction }: Props = $props();
   const feed = homeFeed(untrack(() => account));
   let banners = $state<components["schemas"]["BannerVisibleItem"][]>(cachedHomeItems(feed.banners));
   const preview = readBannerPreview();
@@ -40,7 +43,9 @@
       const content = banner.texts[shownAs ?? language] || banner.texts.en || banner.texts.ru;
       if (!content || (dismissible && !dismissals.isVisible(key))) return [];
       const urgent = isPreview || banner.tone === "danger" || banner.tone === "warning";
-      return [{ banner, content, dismissible, key, urgent }];
+      // The server sends an action only to a customer who can use it.
+      const action = banner.action && content.button?.trim() && onaction ? banner.action : null;
+      return [{ banner, content, dismissible, key, urgent, action }];
     })
   );
   // Failures and warnings always stay open; of the ordinary notices only the
@@ -95,6 +100,18 @@
     {#snippet dismissAction()}
       <HomeBannerClose {dismissals} bannerKey={row.key} {t} />
     {/snippet}
+    {#snippet bannerButton()}
+      {@const action = row.action}
+      {#if action}
+        <Button
+          type="button"
+          class="announcement-action"
+          data-webapp-action="banner-checkout-promo"
+          onclick={() => onaction?.(action.promo_code, action.plan_id ?? null)}
+          >{row.content.button}</Button
+        >
+      {/if}
+    {/snippet}
     <HomeAnnouncement
       alignWithSubscription
       title={row.content.title}
@@ -104,6 +121,7 @@
       icon={row.banner.icon}
       customEmojiId={row.banner.icon_custom_emoji_id}
       action={row.dismissible ? dismissAction : undefined}
+      below={row.action ? bannerButton : undefined}
     />{/if}
 {/each}
 {#if folded.size}
@@ -162,5 +180,10 @@
   }
   .announcement-more > :global(svg:last-child) {
     color: var(--muted);
+  }
+  /* A solid button across the banner, as tall as the home actions. */
+  :global(.announcement .announcement-action) {
+    width: 100%;
+    min-height: 44px;
   }
 </style>

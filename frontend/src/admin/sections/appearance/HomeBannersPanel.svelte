@@ -3,7 +3,15 @@
   import { getAdminApi } from "$lib/admin/context";
   import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
   import { fmtDateTime } from "$lib/admin/format.js";
+  import BannerActionFields from "$lib/admin/components/BannerActionFields.svelte";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
+  import {
+    bannerActionBody,
+    bannerActionDraft,
+    bannerActionProblem,
+    bannerPromoErrorKey,
+    type BannerActionDraft,
+  } from "$lib/admin/bannerAction";
   import ContentAudienceFields from "$lib/admin/components/ContentAudienceFields.svelte";
   import { openBannerPreview } from "$lib/webapp/bannerPreview";
   import { unwrap } from "$lib/webapp/publicApi";
@@ -27,7 +35,7 @@
   type Props = { at: Translate; currentLang: string; homeUrl: () => string };
   type Item = components["schemas"]["BannerAdminItem"];
   type Language = "ru" | "en";
-  type Texts = Record<Language, { title: string; body: string }>;
+  type Texts = Record<Language, { title: string; body: string; button: string }>;
   let { at, currentLang, homeUrl }: Props = $props();
   const api = getAdminApi();
   const LANGUAGES = ["ru", "en"] as const;
@@ -66,6 +74,7 @@
   let color = $state(""),
     icon = $state(""),
     customEmojiId = $state("");
+  let action = $state<BannerActionDraft>(bannerActionDraft(null));
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   function localInput(iso: string | null | undefined) {
     if (!iso) return "";
@@ -89,9 +98,14 @@
         icon: icon || null,
         icon_custom_emoji_id: customEmojiId || null,
         texts: filledTexts(texts),
+        action: previewAction(bannerActionBody(action)),
       },
       language
     );
+  }
+  // The cabinet shows the button of a preview without checking the code for the admin.
+  function previewAction(stored: ReturnType<typeof bannerActionBody> | undefined) {
+    return stored ? { kind: stored.kind, promo_code: stored.promo_code, plan_id: null } : null;
   }
   function previewRow(row: Item) {
     const preferred = currentLang === "en" ? "en" : "ru";
@@ -104,11 +118,15 @@
         icon: row.icon,
         icon_custom_emoji_id: row.icon_custom_emoji_id,
         texts: row.texts,
+        action: previewAction(row.action),
       },
       row.texts[preferred] ? preferred : Object.keys(row.texts)[0] || preferred
     );
   }
-  const empty = (): Texts => ({ ru: { title: "", body: "" }, en: { title: "", body: "" } });
+  const empty = (): Texts => ({
+    ru: { title: "", body: "", button: "" },
+    en: { title: "", body: "", button: "" },
+  });
   let texts = $state<Texts>(empty());
   async function load() {
     loadingError = false;
@@ -138,7 +156,8 @@
     const next = empty();
     for (const lang of LANGUAGES) {
       const text = source[lang];
-      if (text) next[lang] = { title: text.title, body: text.body || "" };
+      if (text)
+        next[lang] = { title: text.title, body: text.body || "", button: text.button || "" };
     }
     return next;
   }
@@ -182,6 +201,7 @@
     start = localInput(row?.starts_at);
     end = localInput(row?.ends_at);
     texts = normalized(row?.texts || {});
+    action = bannerActionDraft(row?.action);
     const preferred = currentLang === "en" ? "en" : "ru";
     language = row && !row.texts[preferred] && row.texts.en ? "en" : preferred;
     error = "";
@@ -190,7 +210,13 @@
   function template(name: string) {
     if (!templates[name]) return;
     texts = normalized(templates[name]);
-    tone = name === "holiday" ? "success" : name === "incident" ? "danger" : "warning";
+    tone =
+      name === "holiday" || name === "promo"
+        ? "success"
+        : name === "incident"
+          ? "danger"
+          : "warning";
+    if (name === "promo") action = { ...action, kind: "checkout_promo" };
   }
   async function save() {
     if (busy || !audienceValid) return;
@@ -200,6 +226,11 @@
     }
     if (start && end && start >= end) {
       error = "banners_dates";
+      return;
+    }
+    const actionProblem = bannerActionProblem(action, texts);
+    if (actionProblem) {
+      error = actionProblem;
       return;
     }
     busy = true;
@@ -216,6 +247,7 @@
       texts: filledTexts(texts),
       starts_at: start ? new Date(start).toISOString() : null,
       ends_at: end ? new Date(end).toISOString() : null,
+      action: bannerActionBody(action),
     };
     try {
       const response = unwrap(
@@ -235,7 +267,7 @@
         ? "banners_conflict"
         : code === "invalid_audience"
           ? "broadcast_target_unavailable"
-          : "banners_save_error";
+          : bannerPromoErrorKey(code) || "banners_save_error";
       if (conflict) await load();
     } finally {
       busy = false;
@@ -288,7 +320,10 @@
               <td class="admin-cell-primary" data-label={headers[0]}>
                 <div class="banner-identity">
                   <strong>{title}</strong>
-                  <small>{toneLabels[row.tone]} · {rowLanguages(row)}</small>
+                  <small
+                    >{toneLabels[row.tone]} · {rowLanguages(row)}{#if row.action}
+                      · {at("banners_with_button")}{/if}</small
+                  >
                 </div>
               </td>
               <td data-label={headers[1]}>
@@ -385,7 +420,20 @@
           ariaLabel={at("banners_body")}
         /></AdminField
       >
+      {#if action.kind}
+        <AdminField label={at("banners_button_label")} hint={at("banners_button_hint")}
+          ><Input
+            bind:value={texts[language].button}
+            maxlength={32}
+            aria-label={at("banners_button_label")}
+          /></AdminField
+        >
+      {/if}
     </div>
+    <section class="banner-action-section" aria-label={at("banners_action_section")}>
+      <h3>{at("banners_action_section")}</h3>
+      <BannerActionFields {at} {action} disabled={busy} onchange={(next) => (action = next)} />
+    </section>
     <BannerAppearanceFields
       {at}
       {tone}
@@ -489,6 +537,17 @@
   }
   .banner-schedule-fields {
     gap: 6px;
+  }
+  .banner-action-section {
+    display: grid;
+    gap: 12px;
+    padding-block: 16px;
+    border-block: 1px solid var(--admin-border, var(--border));
+  }
+  .banner-action-section h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
   }
   .banner-enabled {
     display: flex;

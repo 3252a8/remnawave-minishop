@@ -50,9 +50,11 @@ type ActionsStoreDeps = {
   termUnitLabel: TermUnitLabel;
   /** The reader's language, for dates the cabinet formats itself. */
   currentLang?: () => string;
-  startCheckoutPromo?: (code: string) => void;
+  startCheckoutPromo?: (code: string, options?: CheckoutPromoOptions) => void;
   prefillCheckoutPromo?: (code: string) => void;
 };
+/** planId: the checkout plan to open (a banner's offer); otherwise checkout's usual choice. */
+export type CheckoutPromoOptions = { planId?: string | null };
 export type ActionsStore = ActionsState & {
   setPromoCode(value: string): void;
   setPromoFieldError(value: string): void;
@@ -60,6 +62,8 @@ export type ActionsStore = ActionsState & {
   applyPromo(): Promise<void>;
   openPromoCheckout(): void;
   handlePromoDeeplink(code: string, context?: PromoDeeplinkContext): Promise<void>;
+  /** Opens checkout with the code applied, on the given plan when there is one. */
+  openCheckoutWithPromo(code: string, planId?: string | null): void;
   closePromoDeeplink(): void;
   saveRewardChoice(choice: "days" | "balance"): Promise<boolean>;
   confirmTariffUpgrade(): Promise<void>;
@@ -129,6 +133,7 @@ export function createActionsStore({
     applyPromo,
     openPromoCheckout,
     handlePromoDeeplink,
+    openCheckoutWithPromo,
     closePromoDeeplink,
     saveRewardChoice,
     confirmTariffUpgrade,
@@ -306,6 +311,11 @@ export function createActionsStore({
     state.promoDeeplinkMessage = "";
     state.promoDeeplinkEffectSummary = "";
     state.promoDeeplinkTariffPreview = null;
+  }
+
+  function openCheckoutWithPromo(code: string, planId: string | null = null) {
+    const value = code.trim();
+    if (value) startCheckoutPromo(value, { planId });
   }
 
   async function handlePromoDeeplink(code: string, context: PromoDeeplinkContext = {}) {

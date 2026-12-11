@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getActionsStore } from "$lib/webapp/context";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
   import { THEME_PREFERENCE_DEFAULT, type ThemeOption } from "$lib/webapp/themePreference.js";
@@ -331,6 +332,7 @@
     userAgreementUrl = "",
     userLanguage = "",
   }: Props = $props();
+  const actions = getActionsStore();
 
   // Everything past home and settings is fetched when the customer first opens
   // it. Support pulls in the rich text editor, which is by far the heaviest
@@ -628,6 +630,7 @@
           {openTelegramNotificationsBot}
           openConnectLink={openInstallOrConnect}
           {openPaymentModal}
+          openCheckoutPromo={(code, planId) => actions.openCheckoutWithPromo(code, planId)}
           openBalanceTopup={() => (balanceTopupOpen = true)}
           {openRegularTopupModal}
           {openPremiumTopupModal}

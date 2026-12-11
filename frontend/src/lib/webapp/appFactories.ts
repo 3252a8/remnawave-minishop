@@ -455,7 +455,7 @@ export function createAppFactories({
     maybeShowActivationSuccessDialog: activation.maybeShowActivationSuccessDialog,
     termUnitLabel,
     currentLang: getCurrentLang,
-    startCheckoutPromo: (code) => {
+    startCheckoutPromo: (code, options) => {
       shellState.activeTab = "home";
       shellState.screen = "home";
       syncAppSectionPath("home", true);
@@ -470,6 +470,7 @@ export function createAppFactories({
         {
           preferCheckout: true,
           selectDefaultTariff: true,
+          ...(options?.planId ? { preferredPlanId: options.planId } : {}),
         }
       );
       void billingStore.applyCheckoutPromo();
