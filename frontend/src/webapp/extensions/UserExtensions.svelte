@@ -63,6 +63,12 @@
     get context() {
       return context;
     },
+    get account() {
+      return userId;
+    },
+    get loading() {
+      return loading;
+    },
   };
   setContext(USER_COMPOSITION, composition);
   const pages = $derived(

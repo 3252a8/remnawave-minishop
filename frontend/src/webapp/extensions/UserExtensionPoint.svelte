@@ -1,6 +1,12 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte";
+  import { getContext, onDestroy, type Snippet } from "svelte";
   import { composeUi, matchesDeviceType } from "$lib/extensions/composition";
+  import {
+    rememberSlots,
+    rememberedSlots,
+    type RememberedSlot,
+    type SlotBox,
+  } from "$lib/webapp/extensionSlotMemory";
   import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
   import UserExtensionSlot from "./UserExtensionSlot.svelte";
 
@@ -25,11 +31,86 @@
       target
     )
   );
+
+  // Blocks of a screen-level point keep their place across starts
+  // (extensionSlotMemory.ts). Points repeated per item, such as device cards,
+  // pass an item context and are left to the plugins.
+  const account = $derived(Object.keys(context).length ? "" : composition?.account || "");
+  const remembered = $derived(
+    account ? rememberedSlots(account, target, window.innerWidth) : ([] as RememberedSlot[])
+  );
+  // Until the plugin list arrives the point shows the remembered places; Core
+  // runs no plugin code before the list allows it.
+  const placeholders = $derived(composition?.loading ? remembered : []);
+  const settled = new Map<string, SlotBox | null>();
+  let writeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function reserveFor(id: string): SlotBox | null {
+    return remembered.find((slot) => slot.id === id) || null;
+  }
+
+  function write() {
+    if (!account || composition?.loading) return;
+    const slots: RememberedSlot[] = [];
+    for (const [items, after] of [
+      [content.before, false],
+      [content.after, true],
+    ] as const) {
+      for (const item of items) {
+        // A block that has not settled yet keeps what it had last time.
+        const box = settled.has(item.id) ? settled.get(item.id) : reserveFor(item.id);
+        if (box) slots.push({ id: item.id, after, ...box });
+      }
+    }
+    rememberSlots(account, target, window.innerWidth, slots);
+  }
+
+  function scheduleWrite() {
+    clearTimeout(writeTimer);
+    writeTimer = setTimeout(write, 300);
+  }
+
+  function settle(id: string, box: SlotBox | null) {
+    settled.set(id, box);
+    scheduleWrite();
+  }
+
+  // A plugin list without this point's blocks forgets them, so their places
+  // do not reappear at every start.
+  $effect(() => {
+    if (!account || composition?.loading) return;
+    void content;
+    scheduleWrite();
+  });
+
+  onDestroy(() => clearTimeout(writeTimer));
 </script>
 
+{#snippet reserved(slots: readonly RememberedSlot[])}
+  <!-- An empty plugin section, so themes treat it like a block that has not drawn yet. -->
+  {#each slots as slot (slot.id)}
+    <section
+      class="extension-content extension-slot-reserve"
+      data-reserved=""
+      aria-hidden="true"
+      data-extension-slot={slot.id}
+      style:height={`${slot.h}px`}
+      style:margin-block={`${slot.mt} ${slot.mb}`}
+    ></section>
+  {/each}
+{/snippet}
+
 {#if composition}
+  {@render reserved(placeholders.filter((slot) => !slot.after))}
   {#each content.before as item (`${item.id}:${item.plugin.digest}`)}
-    <UserExtensionSlot plugin={item.plugin} view={item.view} {composition} {context} />
+    <UserExtensionSlot
+      plugin={item.plugin}
+      view={item.view}
+      {composition}
+      {context}
+      reserve={account ? reserveFor(item.id) : null}
+      onsettle={account ? (box) => settle(item.id, box) : undefined}
+    />
   {/each}
   {#if content.conflict}<p role="alert">{composition.t("wa_extension_conflict")}</p>{/if}
   {#if content.replacement}
@@ -44,6 +125,21 @@
     {/key}
   {:else}{@render children?.()}{/if}
   {#each content.after as item (`${item.id}:${item.plugin.digest}`)}
-    <UserExtensionSlot plugin={item.plugin} view={item.view} {composition} {context} />
+    <UserExtensionSlot
+      plugin={item.plugin}
+      view={item.view}
+      {composition}
+      {context}
+      reserve={account ? reserveFor(item.id) : null}
+      onsettle={account ? (box) => settle(item.id, box) : undefined}
+    />
   {/each}
+  {@render reserved(placeholders.filter((slot) => slot.after))}
 {:else}{@render children?.()}{/if}
+
+<style>
+  .extension-slot-reserve {
+    display: block;
+    pointer-events: none;
+  }
+</style>
