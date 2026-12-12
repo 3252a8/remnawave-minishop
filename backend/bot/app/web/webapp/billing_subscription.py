@@ -205,6 +205,9 @@ async def apply_promo_route(request: web.Request) -> web.Response:
                     return rate_error(throttle.retry_after or settings.BRUTE_FORCE_LOCK_SECONDS)
                 return _json_error(400, "promo_apply_failed", _plain_text_message(result))
             await session.commit()
+            # Checkout codes and upgrade previews have not changed the account yet.
+            if not isinstance(result, PromoCheckoutRequired | PromoTariffPreview):
+                await _invalidate_webapp_user_caches(settings, user_id, include_devices=True)
             if isinstance(result, PromoCheckoutRequired):
                 return json_response(
                     {

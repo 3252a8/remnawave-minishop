@@ -8,6 +8,7 @@ from bot.app.web.context import (
 )
 from bot.app.web.webapp.auth import _require_user_id
 from bot.app.web.webapp.common import (
+    _invalidate_webapp_user_caches,
     _json_error,
     _parse_model_payload,
 )
@@ -254,7 +255,9 @@ async def tariff_change_route(request: web.Request) -> web.Response:
             await session.rollback()
             return _json_error(400, "change_failed", "Tariff change failed")
         await session.commit()
-        return json_response({"ok": True, **result})
+
+    await _invalidate_webapp_user_caches(settings, user_id, include_devices=True)
+    return json_response({"ok": True, **result})
 
 
 async def tariff_change_payment_route(request: web.Request) -> web.Response:
