@@ -15,6 +15,7 @@ from db.models import (
     HwidDevicePurchase,
     Subscription,
     TrafficTopup,
+    TrafficWarning,
     UserPanelSquadOverride,
 )
 
@@ -36,6 +37,8 @@ class TariffReadBatch:
     hwid: dict[int, list[HwidDevicePurchase]] = field(default_factory=dict)
     topups: dict[int, list[TrafficTopup]] = field(default_factory=dict)
     overrides: list[UserPanelSquadOverride] = field(default_factory=list)
+    warning_periods: dict[int, datetime] = field(default_factory=dict)
+    warnings: dict[tuple[int, int], TrafficWarning] | None = None
 
     def active_limits(self, subscription_id: int, at: datetime) -> dict[str, int]:
         limits: dict[str, int] = {}
@@ -103,6 +106,8 @@ def _invalidate_pending_writes(session: Session | AsyncSession) -> TariffReadBat
         if isinstance(row, _ENTITLEMENTS):
             session.info.pop(_KEY, None)
             return None
+        if isinstance(row, TrafficWarning):
+            batch.warning_periods.pop(row.subscription_id, None)
         if isinstance(row, UserPanelSquadOverride):
             if row not in session.new and inspect(row).attrs.user_id.history.has_changes():
                 batch.user_ids.clear()
@@ -161,6 +166,11 @@ async def prefetch_tariff_read_batch(session: AsyncSession, subs: list[Subscript
         ids,
         {int(sub.user_id) for sub in subs},
         {str(sub.panel_user_uuid) for sub in subs},
+        warning_periods={
+            sub.subscription_id: sub.premium_period_start_at
+            for sub in subs
+            if sub.premium_period_start_at is not None
+        },
     )
     rows = await session.execute(
         _entitlement_rows(), {"subscription_ids": sorted(ids), "user_ids": sorted(batch.user_ids)}

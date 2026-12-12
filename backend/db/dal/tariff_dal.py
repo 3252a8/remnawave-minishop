@@ -2,7 +2,7 @@ import inspect
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, case, delete, func, or_, select, update
+from sqlalchemy import and_, case, delete, func, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import (
@@ -516,6 +516,24 @@ async def get_warning(
     The ``traffic_limit_bytes`` argument is kept for call-site compatibility
     but is ignored when ``period_start_at`` is None.
     """
+    batch = current_tariff_read_batch(session)
+    if (
+        batch is not None
+        and period_start_at is not None
+        and batch.warning_periods.get(subscription_id) == period_start_at
+    ):
+        # Only read warnings when a threshold is reached. The exact period is
+        # part of the unique key. A rollover falls back to the regular query.
+        if batch.warnings is None:
+            rows = await session.scalars(
+                select(TrafficWarning).where(
+                    tuple_(TrafficWarning.subscription_id, TrafficWarning.period_start_at).in_(
+                        list(batch.warning_periods.items())
+                    )
+                )
+            )
+            batch.warnings = {(row.subscription_id, row.level): row for row in rows}
+        return batch.warnings.get((subscription_id, level))
     conditions = [
         TrafficWarning.subscription_id == subscription_id,
         TrafficWarning.level == level,
@@ -573,6 +591,9 @@ async def create_warning(
 
 
 async def clear_period_warnings(session: AsyncSession, subscription_id: int) -> int:
+    batch = current_tariff_read_batch(session)
+    if batch is not None:
+        batch.warning_periods.pop(subscription_id, None)
     result = await session.execute(
         delete(TrafficWarning).where(TrafficWarning.subscription_id == subscription_id)
     )

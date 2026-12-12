@@ -30,6 +30,7 @@ from bot.services.subscription_days_quotes import (
     attach_days_quotes,
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.tariff_worker import TariffTrafficWorker
 from bot.services.user_balance_service import UserBalanceService
 from config.settings import Settings
 from db.dal import (
@@ -334,6 +335,16 @@ def test_batch_matches_sql_for_overlapping_future_expired_and_empty_entitlements
                         created_at=NOW + timedelta(seconds=offset),
                     )
                 )
+            for i in (1, 2):
+                sub = await session.get(Subscription, i)
+                sub.premium_period_start_at = NOW
+                await tariff_dal.create_warning(
+                    session,
+                    subscription_id=i,
+                    period_start_at=NOW,
+                    level=1095,
+                    traffic_limit_bytes=None,
+                )
             await session.commit()
             subs = list(
                 await session.scalars(select(Subscription).order_by(Subscription.subscription_id))
@@ -379,6 +390,35 @@ def test_batch_matches_sql_for_overlapping_future_expired_and_empty_entitlements
             finally:
                 event.remove(connection, "before_cursor_execute", record_statement)
             assert len(statements) == 1
+
+            async def warned(sub_id: int, period: datetime | None, level: int = 1095) -> bool:
+                return (
+                    await tariff_dal.get_warning(
+                        session, subscription_id=sub_id, period_start_at=period, level=level
+                    )
+                    is not None
+                )
+
+            statements.clear()
+            event.listen(connection, "before_cursor_execute", record_statement)
+            try:
+                assert await warned(1, NOW) and await warned(2, NOW)
+                assert not await warned(1, NOW, 1100)
+                assert len(statements) == 1
+            finally:
+                event.remove(connection, "before_cursor_execute", record_statement)
+            assert not await warned(1, NOW + timedelta(days=1))
+            assert not await warned(1, None)
+            await tariff_dal.create_warning(
+                session,
+                subscription_id=1,
+                period_start_at=NOW,
+                level=1100,
+                traffic_limit_bytes=None,
+            )
+            assert await warned(1, NOW, 1100)
+            await tariff_dal.clear_period_warnings(session, 2)
+            assert not await warned(2, NOW)
             assert await read() == expected
             assert (
                 await user_panel_squad_override_dal.deactivate_panel_internal_overrides_for_squads(
@@ -418,10 +458,16 @@ def test_reload_and_row_lock_preserve_a_purchase_between_worker_batches() -> Non
     async def scenario(factory: Any) -> None:
         async with factory() as worker:
             stale = await worker.get(Subscription, 1)
+            relinked = await worker.get(Subscription, 2)
             assert stale.premium_topup_balance_bytes == 100
+            for candidate in (stale, relinked):
+                candidate.tariff_key = "standard"
+                candidate.premium_is_limited = True
             await worker.commit()
             async with factory() as purchase:
                 sub = await purchase.get(Subscription, 1, with_for_update=True)
+                other = await purchase.get(Subscription, 2)
+                other.panel_user_uuid = "relinked"
                 sub.premium_topup_balance_bytes += 250
                 await tariff_dal.create_traffic_topup(
                     purchase,
@@ -431,14 +477,14 @@ def test_reload_and_row_lock_preserve_a_purchase_between_worker_batches() -> Non
                     kind="premium_topup",
                 )
                 await purchase.commit()
-            current = (
-                await worker.scalars(
-                    select(Subscription)
-                    .where(Subscription.subscription_id == 1)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-            ).one()
+            settings = Settings(_env_file=None)
+            panel = AsyncMock(spec=PanelApiService)
+            traffic = TariffTrafficWorker(
+                settings, factory, panel, SubscriptionService(settings, panel)
+            )
+            refreshed = await traffic._refresh_fast_candidates(worker, [stale, relinked], NOW)
+            assert set(refreshed) == {1}
+            current = refreshed[1]
             await prefetch_tariff_read_batch(worker, [current])
             assert current.premium_topup_balance_bytes == 350
             assert await tariff_dal.sum_traffic_topups(worker, subscription_id=1) == 250

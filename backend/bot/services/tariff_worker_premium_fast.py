@@ -12,18 +12,22 @@ the users that can actually cross the limit right now.
 import asyncio
 import logging
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from itertools import batched
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.performance import performance_phase
 from bot.services.panel_api_service import PanelApiService
-from bot.services.subscription_order_terms import gift_tariff
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
+from db.dal.tariff_read_batch import clear_tariff_read_batch, prefetch_tariff_read_batch
 from db.models import Subscription
 
+from .tariff_worker_prefetch import BatchTariffs, PremiumPrefetchWorker, prefetch_premium_periods
 from .tariff_worker_shared import (
+    TARIFF_WORKER_BATCH_SIZE,
     TARIFF_WORKER_PANEL_CONCURRENCY,
     canonical_subscriptions_per_panel_user,
     tracked_subscription_filter,
@@ -86,9 +90,10 @@ class TariffWorkerPremiumFastMixin:
         if not subs:
             return
 
+        tariffs = BatchTariffs(self.settings)
         watched: list[tuple[Subscription, Any]] = []
         for sub in subs:
-            tariff = self._premium_fast_tariff_for(sub)
+            tariff = self._premium_fast_tariff_for(sub, tariffs)
             if tariff is None or not getattr(tariff, "premium_squad_uuids", None):
                 continue
             watched.append((sub, tariff))
@@ -114,28 +119,84 @@ class TariffWorkerPremiumFastMixin:
                     return {}
             return data if isinstance(data, dict) else {}
 
-        panel_payloads = await asyncio.gather(*(_fetch_panel(sub) for sub, _ in watched))
+        with performance_phase("panel_user_snapshot"):
+            panel_payloads = await asyncio.gather(*(_fetch_panel(sub) for sub, _ in watched))
+        ready = [
+            (sub, tariff, data)
+            for (sub, tariff), data in zip(watched, panel_payloads, strict=True)
+            if data
+        ]
+        if ready and isinstance(session, AsyncSession):
+            # Fetch node aggregates before taking any subscription row locks.
+            await prefetch_premium_periods(
+                cast(PremiumPrefetchWorker, self),
+                [sub for sub, _, _ in ready],
+                [data for _, _, data in ready],
+                now,
+                tariffs,
+            )
         self._begin_premium_panel_batch()
         synced = 0
-        for (sub, tariff), panel_data in zip(watched, panel_payloads, strict=True):
-            if not panel_data:
-                continue
-            await self._sync_premium_squad_limit(
-                session,
-                sub,
-                tariff,
-                now,
-                panel_username=panel_data.get("username"),
-                panel_user_dict=panel_data,
-                panel_view="full_fetch",
-            )
-            synced += 1
+        for chunk in batched(ready, TARIFF_WORKER_BATCH_SIZE):
+            if isinstance(session, AsyncSession):
+                current = await self._refresh_fast_candidates(
+                    session, [sub for sub, _, _ in chunk], now
+                )
+                chunk = tuple(row for row in chunk if row[0].subscription_id in current)
+                with performance_phase("entitlement_prefetch"):
+                    await prefetch_tariff_read_batch(session, list(current.values()))
+            try:
+                for sub, tariff, panel_data in chunk:
+                    await self._sync_premium_squad_limit(
+                        session,
+                        sub,
+                        tariff,
+                        now,
+                        panel_username=panel_data.get("username"),
+                        panel_user_dict=panel_data,
+                        panel_view="full_fetch",
+                    )
+                    synced += 1
+            finally:
+                clear_tariff_read_batch(session)
+            if isinstance(session, AsyncSession):
+                await session.flush()
         await self._finish_premium_panel_batch(session)
         logger.info(
             "metric premium_fast_tick_subscriptions candidates=%s synced=%s",
             len(watched),
             synced,
         )
+
+    async def _refresh_fast_candidates(
+        self, session: AsyncSession, subs: list[Subscription], now: datetime
+    ) -> dict[int, Subscription]:
+        # A purchase, reset or relink can finish during panel I/O. Refresh balances
+        # under lock and discard snapshots whose owner, tariff or period changed.
+        def identity(sub: Subscription) -> tuple[object, ...]:
+            return (
+                sub.panel_user_uuid,
+                sub.user_id,
+                sub.tariff_key,
+                sub.period_start_at,
+                sub.premium_period_start_at,
+            )
+
+        before = {sub.subscription_id: identity(sub) for sub in subs}
+        refreshed = await session.scalars(
+            self._premium_fast_candidates_query(now)
+            .limit(None)
+            .order_by(None)
+            .where(Subscription.subscription_id.in_(before))
+            .order_by(Subscription.subscription_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return {
+            sub.subscription_id: sub
+            for sub in refreshed
+            if identity(sub) == before[sub.subscription_id]
+        }
 
     def _premium_fast_candidates_query(self, now: datetime) -> Select[tuple[Subscription]]:
         watch_percent = self._premium_fast_watch_percent()
@@ -177,14 +238,12 @@ class TariffWorkerPremiumFastMixin:
         percent = int(getattr(self.settings, "TARIFF_PREMIUM_FAST_WATCH_PERCENT", 80) or 0)
         return min(100, max(0, percent))
 
-    def _premium_fast_tariff_for(self, sub: Subscription) -> Any | None:
+    def _premium_fast_tariff_for(self, sub: Subscription, tariffs: BatchTariffs) -> Any | None:
         if not getattr(sub, "tariff_key", None):
             if not self._is_trial_subscription(sub):
                 return None
             return self._trial_premium_tariff(sub)
         try:
-            return gift_tariff(sub) or self.settings.tariffs_config.require_configured(
-                sub.tariff_key
-            )
+            return tariffs.for_subscription(sub)
         except Exception:
             return None
