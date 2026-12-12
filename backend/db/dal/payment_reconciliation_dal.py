@@ -96,6 +96,36 @@ async def list_candidates(
     return list(result.scalars().all())
 
 
+async def lock_stale_promo_invoices(
+    session: AsyncSession,
+    *,
+    provider: str,
+    pending_status: str,
+    older_than_seconds: int,
+    limit: int = 100,
+) -> list[int]:
+    """Lock unpaid invoices that have held an activation code for too long.
+
+    ``updated_at`` moves when the customer confirms the payment, so an invoice being
+    paid right now is not stale. A row locked by that confirmation is skipped.
+    """
+
+    cutoff = datetime.now(UTC) - timedelta(seconds=max(1, int(older_than_seconds)))
+    result = await session.execute(
+        select(Payment.payment_id)
+        .where(
+            func.lower(Payment.provider) == provider.lower(),
+            func.lower(func.trim(Payment.status)) == pending_status.lower(),
+            Payment.promo_code_id.isnot(None),
+            func.coalesce(Payment.updated_at, Payment.created_at) <= cutoff,
+        )
+        .order_by(Payment.payment_id.asc())
+        .limit(max(1, int(limit)))
+        .with_for_update(skip_locked=True)
+    )
+    return [int(payment_id) for payment_id in result.scalars().all()]
+
+
 async def list_unsent_failure_notifications(
     session: AsyncSession,
     *,
