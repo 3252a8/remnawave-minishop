@@ -14,7 +14,24 @@ export type ProviderSupportSummary = {
 
 type ProviderKey = keyof typeof PROVIDER_FALLBACK_LABELS;
 
+export const TRIAL_LOGIN_METHODS = ["email", "telegram", "google", "yandex", "discord", "passkey"];
+export const TRIAL_LOGIN_FIELDS = [
+  { suffix: "DURATION_DAYS", label: "tariffs_trial_days", step: "1" },
+  { suffix: "TRAFFIC_LIMIT_GB", label: "tariffs_trial_traffic", step: "any" },
+  { suffix: "PREMIUM_TRAFFIC_LIMIT_GB", label: "tariffs_trial_premium_traffic", step: "any" },
+  { suffix: "HWID_DEVICE_LIMIT", label: "tariffs_trial_devices", step: "1" },
+];
+
+export function trialLoginKey(method: string, suffix: string): string {
+  return `TRIAL_${method.toUpperCase()}_${suffix}`;
+}
+
+export const TRIAL_LOGIN_KEYS = TRIAL_LOGIN_METHODS.flatMap((method) =>
+  TRIAL_LOGIN_FIELDS.map(({ suffix }) => trialLoginKey(method, suffix))
+);
+
 export const TRIAL_SETTING_KEYS = [
+  ...TRIAL_LOGIN_KEYS,
   "TRIAL_ENABLED",
   "TRIAL_CAPTCHA_ENABLED",
   "TRIAL_PAYMENT_ENABLED",

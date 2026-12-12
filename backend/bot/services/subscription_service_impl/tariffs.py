@@ -568,7 +568,8 @@ class TariffMixin(SubscriptionServiceMixinContract):
         self, subscription: Subscription, tariff: Tariff | None
     ) -> int | None:
         if tariff is None and subscription_is_trial(subscription):
-            return self.settings.TRIAL_HWID_DEVICE_LIMIT
+            stored = getattr(subscription, "hwid_device_limit", None)
+            return self.settings.TRIAL_HWID_DEVICE_LIMIT if stored is None else int(stored)
         return self._base_hwid_limit_for_tariff(tariff)
 
     def _transition_hwid_base_limits(

@@ -420,6 +420,9 @@ class StartReferralWelcomeBonusTests(IsolatedAsyncioTestCase):
             REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL=True,
             TRIAL_ENABLED=True,
             TRIAL_DURATION_DAYS=7,
+            TRIAL_TRAFFIC_LIMIT_GB=5,
+            TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=0,
+            TRIAL_HWID_DEVICE_LIMIT=None,
             TRIAL_PAYMENT_ENABLED=False,
             referral_settings=ReferralSettings(
                 bonus_days_inviter_1_month=7,

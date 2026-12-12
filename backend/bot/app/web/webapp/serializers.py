@@ -47,6 +47,7 @@ from bot.services.telegram_notifications import (
     telegram_notifications_need_prompt,
     telegram_notifications_start_link,
 )
+from bot.services.trial_terms import trial_terms
 from bot.services.user_balance_service import UserBalanceService
 from bot.services.user_notification_preferences import UserNotificationPreferences
 from bot.utils.invite_links import invitation_link_prefix
@@ -411,6 +412,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             linked_methods.add("telegram")
         if passkey_credentials:
             linked_methods.add("passkey")
+        terms = trial_terms(settings, linked_methods)
         login_method_rewards = await reward_views(session, settings, user_id, linked_methods)
 
         from bot.services.account_roles import is_admin as account_is_admin
@@ -604,16 +606,15 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "trial_enabled": bool(settings.TRIAL_ENABLED),
             "trial_available": trial_available,
             "trial_payment_enabled": bool(settings.TRIAL_PAYMENT_ENABLED),
-            "trial_payment_plan": _serialize_trial_payment_plan(settings),
+            "trial_payment_plan": _serialize_trial_payment_plan(settings, terms),
             "trial_without_oauth_enabled": bool(settings.TRIAL_WITHOUT_OAUTH_ENABLED),
             "trial_requires_oauth": bool(trial_oauth_required_reason and not telegram_linked),
             # Compatibility aliases for older Web App clients.
             "trial_without_telegram_enabled": bool(settings.TRIAL_WITHOUT_OAUTH_ENABLED),
             "trial_requires_telegram": bool(trial_oauth_required_reason and not telegram_linked),
             "trial_block_reason": trial_oauth_required_reason,
-            "trial_duration_days": int(settings.TRIAL_DURATION_DAYS or 0)
-            + trial_welcome_bonus_days,
-            "trial_traffic_limit_gb": float(settings.TRIAL_TRAFFIC_LIMIT_GB or 0),
+            "trial_duration_days": terms.days + trial_welcome_bonus_days,
+            "trial_traffic_limit_gb": terms.traffic_gb,
             "trial_traffic_strategy": settings.TRIAL_TRAFFIC_STRATEGY,
             "subscription_purchase_description": purchase_description,
             "subscription_guides_enabled": subscription_guides_available(settings),

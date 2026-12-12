@@ -26,6 +26,7 @@ from db.models import Subscription
 from .tariff_worker_shared import (
     TARIFF_WORKER_PANEL_CONCURRENCY,
     canonical_subscriptions_per_panel_user,
+    tracked_subscription_filter,
 )
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ class TariffWorkerPremiumFastMixin:
     if TYPE_CHECKING:
 
         def _is_trial_subscription(self, sub: Subscription) -> bool: ...
-        def _trial_premium_tariff(self) -> Any | None: ...
+        def _trial_premium_tariff(self, sub: Subscription | None = None) -> Any | None: ...
         async def _sync_premium_squad_limit(
             self,
             session: AsyncSession,
@@ -149,18 +150,7 @@ class TariffWorkerPremiumFastMixin:
             func.coalesce(Subscription.premium_used_bytes, 0) * 100
             >= watch_percent * premium_limit_bytes,
         )
-        tracked_subscriptions_filter = Subscription.tariff_key.is_not(None)
-        if self._trial_premium_tariff() is not None:
-            tracked_subscriptions_filter = or_(
-                tracked_subscriptions_filter,
-                and_(
-                    Subscription.tariff_key.is_(None),
-                    or_(
-                        Subscription.provider == "trial",
-                        Subscription.status_from_panel == "TRIAL",
-                    ),
-                ),
-            )
+        tracked_subscriptions_filter = tracked_subscription_filter()
         query = (
             select(Subscription)
             .where(
@@ -191,7 +181,7 @@ class TariffWorkerPremiumFastMixin:
         if not getattr(sub, "tariff_key", None):
             if not self._is_trial_subscription(sub):
                 return None
-            return self._trial_premium_tariff()
+            return self._trial_premium_tariff(sub)
         try:
             return gift_tariff(sub) or self.settings.tariffs_config.require_configured(
                 sub.tariff_key

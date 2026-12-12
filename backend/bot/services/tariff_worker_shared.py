@@ -10,7 +10,9 @@ from typing import Any, Protocol
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
+from sqlalchemy import and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from bot.services.telegram_notifications import (
     mark_telegram_notifications_status,
@@ -25,6 +27,7 @@ from bot.services.user_notification_policy import (
 )
 from config.settings import Settings
 from db.dal import tariff_dal, user_dal
+from db.models import Subscription
 
 PREMIUM_WARNING_LEVEL_OFFSET = 1000
 # Single warning per premium billing period when usage reached or exceeded the quota.
@@ -139,6 +142,17 @@ def fmt_bytes(value: int) -> str:
             return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
         size /= 1024
     return f"{size:.1f} TB"
+
+
+def tracked_subscription_filter() -> ColumnElement[bool]:
+    """Include finite trial grants even when the global trial quota is unlimited."""
+    return or_(
+        Subscription.tariff_key.is_not(None),
+        and_(
+            Subscription.premium_baseline_bytes > 0,
+            or_(Subscription.provider == "trial", Subscription.status_from_panel == "TRIAL"),
+        ),
+    )
 
 
 async def resolve_flexible_limit_baseline(

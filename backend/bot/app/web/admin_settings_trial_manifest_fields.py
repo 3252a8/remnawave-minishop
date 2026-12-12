@@ -1,6 +1,7 @@
 """Trial settings exposed by the admin settings editor."""
 
 from bot.app.web.admin_settings_manifest_types import TRAFFIC_STRATEGY_CHOICES, SettingField
+from config.settings_trial import TRIAL_LOGIN_METHODS
 
 TRIAL_SETTINGS_FIELDS: tuple[SettingField, ...] = (
     SettingField(
@@ -169,6 +170,25 @@ TRIAL_SETTINGS_FIELDS: tuple[SettingField, ...] = (
         ),
         min=0,
         subsection="trial",
+    ),
+    *(
+        SettingField(
+            f"TRIAL_{method.upper()}_{suffix}",
+            kind,
+            "pricing",
+            f"{method.title()} · {label}",
+            min=minimum,
+            max=maximum,
+            subsection="trial",
+            i18n_label_key=f"admin_settings_field_trial_{suffix.lower()}_label",
+        )
+        for method in TRIAL_LOGIN_METHODS
+        for suffix, kind, label, minimum, maximum in (
+            ("DURATION_DAYS", "int", "Trial duration, days", 1, 36500),
+            ("TRAFFIC_LIMIT_GB", "float", "Trial traffic, GB", 0, 1_000_000),
+            ("PREMIUM_TRAFFIC_LIMIT_GB", "float", "Trial premium traffic, GB", 0, 1_000_000),
+            ("HWID_DEVICE_LIMIT", "int", "Trial device limit", 0, 2_147_483_647),
+        )
     ),
     SettingField(
         "TRIAL_DAYS_STRATEGY",

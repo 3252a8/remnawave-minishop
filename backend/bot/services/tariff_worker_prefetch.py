@@ -25,7 +25,9 @@ class PremiumPrefetchWorker(Protocol):
     settings: Settings
     subscription_service: SubscriptionService
 
-    def _trial_premium_tariff(self) -> PremiumPrefetchTariff | None: ...
+    def _trial_premium_tariff(
+        self, sub: Subscription | None = None
+    ) -> PremiumPrefetchTariff | None: ...
     def _is_trial_subscription(self, sub: Subscription) -> bool: ...
     async def _premium_node_uuids_for_tariff(self, tariff: Any) -> list[str]: ...
     async def _premium_usage_snapshot_for_nodes(
@@ -64,7 +66,7 @@ async def prefetch_premium_periods(
             continue
         try:
             if not sub.tariff_key and worker._is_trial_subscription(sub):
-                tariff = worker._trial_premium_tariff()
+                tariff = worker._trial_premium_tariff(sub)
             else:
                 tariff = tariffs.for_subscription(sub)
         except (KeyError, ValueError):

@@ -98,7 +98,7 @@ class ResolveHwidDeviceLimitsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(limits, HwidDeviceLimits(base=None, extra=4, effective=0))
 
     async def test_trial_without_tariff_uses_trial_limit_and_active_extras(self):
-        service = _service(USER_HWID_DEVICE_LIMIT=5, TRIAL_HWID_DEVICE_LIMIT=1)
+        service = _service(USER_HWID_DEVICE_LIMIT=5, TRIAL_HWID_DEVICE_LIMIT=4)
         service._active_hwid_extra_devices_for_sub = AsyncMock(return_value=2)
         sub = SimpleNamespace(hwid_device_limit=1, provider="trial")
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import TariffTrialGeneralSettings from "./TariffTrialGeneralSettings.svelte";
+  import TariffTrialLoginSettings from "./TariffTrialLoginSettings.svelte";
   import { getSettingsStore, getTariffsStore } from "$lib/admin/context";
   import { Input } from "$components/ui/index.js";
   import { ChevronRight, Save, X } from "$components/ui/icons.js";
@@ -597,6 +598,14 @@
             </section>
 
             <TariffTrialGeneralSettings
+              {at}
+              {settingsDirty}
+              {settingsFieldMap}
+              {setSetting}
+              {resetSetting}
+            />
+
+            <TariffTrialLoginSettings
               {at}
               {settingsDirty}
               {settingsFieldMap}

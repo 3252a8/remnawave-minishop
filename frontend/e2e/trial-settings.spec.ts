@@ -8,6 +8,39 @@ const locales: Record<"ru" | "en", Record<string, string>> = {
 };
 
 for (const width of [1280, 390]) {
+  test(`trial settings keep independent login method values at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/demo/runtime/admin/tariffs?theme_preview=dark");
+    await page.getByRole("button", { name: /^Пробный период/ }).click();
+    const content = page.locator("#admin-trial-settings-content");
+    const methods = content.locator(".admin-settings-field-group").filter({
+      has: page.getByText("Условия по способам входа", { exact: true }),
+    });
+    const select = methods.locator(".admin-select-trigger");
+    const field = (key: string) =>
+      methods
+        .locator(".admin-setting")
+        .filter({
+          has: page.getByText(key, { exact: true }),
+        })
+        .getByRole("spinbutton");
+    await field("TRIAL_EMAIL_DURATION_DAYS").fill("2");
+    await select.click();
+    await page.getByRole("option", { name: "Telegram", exact: true }).click();
+    await field("TRIAL_TELEGRAM_DURATION_DAYS").fill("5");
+    await field("TRIAL_TELEGRAM_TRAFFIC_LIMIT_GB").fill("0");
+    await content.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(content.locator(".admin-tariff-settings-save-row")).toHaveCount(0);
+    await expect(field("TRIAL_TELEGRAM_DURATION_DAYS")).toHaveValue("5");
+    await expect(field("TRIAL_TELEGRAM_TRAFFIC_LIMIT_GB")).toHaveValue("0");
+    await select.click();
+    await page.getByRole("option", { name: /^Email/ }).click();
+    await expect(field("TRIAL_EMAIL_DURATION_DAYS")).toHaveValue("2");
+    await expect(field("TRIAL_EMAIL_TRAFFIC_LIMIT_GB")).toHaveValue("");
+    await expect(field("TRIAL_EMAIL_HWID_DEVICE_LIMIT")).toHaveValue("");
+    expect(await methods.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+  });
+
   test(`trial premium title can be saved and reset at ${width}px`, async ({ page }, testInfo) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

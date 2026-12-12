@@ -1016,9 +1016,18 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 _tariffs_config_payload(),
                 tmpdir,
                 TRIAL_ENABLED=True,
-                TRIAL_DURATION_DAYS=3,
-                TRIAL_TRAFFIC_LIMIT_GB=7,
-                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=3,
+                TRIAL_DURATION_DAYS=9,
+                TRIAL_TRAFFIC_LIMIT_GB=20,
+                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=0,
+                TRIAL_HWID_DEVICE_LIMIT=1,
+                TRIAL_TELEGRAM_DURATION_DAYS=5,
+                TRIAL_TELEGRAM_TRAFFIC_LIMIT_GB=2,
+                TRIAL_TELEGRAM_PREMIUM_TRAFFIC_LIMIT_GB=3,
+                TRIAL_TELEGRAM_HWID_DEVICE_LIMIT=2,
+                TRIAL_EMAIL_DURATION_DAYS=2,
+                TRIAL_EMAIL_TRAFFIC_LIMIT_GB=7,
+                TRIAL_EMAIL_PREMIUM_TRAFFIC_LIMIT_GB=1,
+                TRIAL_EMAIL_HWID_DEVICE_LIMIT=4,
                 TRIAL_SQUAD_UUIDS="main-squad",
                 TRIAL_PREMIUM_SQUAD_UUIDS="premium-squad",
             )
@@ -1033,7 +1042,7 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 user_id=42,
                 telegram_id=42,
                 panel_user_uuid="panel-user",
-                email=None,
+                email="trial@example.test",
                 username="trial-user",
                 first_name="Trial",
                 last_name="User",
@@ -1060,8 +1069,12 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 result = await service.activate_trial_subscription(session, user_id=42)
 
             self.assertTrue(result["activated"])
+            self.assertEqual(result["days"], 5)
+            self.assertEqual(result["traffic_gb"], 7)
             sub_payload = upsert_subscription.await_args.args[1]
             self.assertIsNone(sub_payload.get("tariff_key"))
+            self.assertEqual(sub_payload["tier_baseline_bytes"], 7 * GIB)
+            self.assertEqual(sub_payload["hwid_device_limit"], 4)
             self.assertEqual(sub_payload["traffic_limit_bytes"], 12 * GIB)
             self.assertEqual(sub_payload["regular_bonus_bytes"], 5 * GIB)
             self.assertEqual(sub_payload["premium_bonus_bytes"], 2 * GIB)
@@ -1070,6 +1083,8 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
             self.assertEqual(sub_payload["premium_used_bytes"], 0)
 
             panel_payload = service.panel_service.update_user_details_on_panel.await_args.args[1]
+            self.assertEqual(panel_payload["hwidDeviceLimit"], 4)
+            self.assertEqual(panel_payload["trafficLimitBytes"], 12 * GIB)
             self.assertEqual(panel_payload["activeInternalSquads"], ["main-squad", "premium-squad"])
 
     async def test_activate_trial_panel_exception_rolls_back_without_commit(self):

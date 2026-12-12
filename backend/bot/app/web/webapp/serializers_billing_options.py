@@ -6,6 +6,7 @@ from typing import Any
 
 from aiohttp import web
 
+from bot.services.trial_terms import TrialTerms, trial_terms
 from bot.utils.locale_defaults import tariff_premium_title
 from config.settings import Settings
 from config.stars_pricing import trial_stars_price
@@ -71,10 +72,13 @@ def _attach_payment_methods_to_plans(
     return plans
 
 
-def _serialize_trial_payment_plan(settings: Settings) -> dict[str, Any] | None:
+def _serialize_trial_payment_plan(
+    settings: Settings, terms: TrialTerms | None = None
+) -> dict[str, Any] | None:
     if not settings.TRIAL_PAYMENT_ENABLED:
         return None
 
+    terms = terms or trial_terms(settings, set())
     default_currency = default_currency_key_for_settings(settings)
     default_currency_code = payment_currency_code(default_currency)
     price = max(0.0, float(settings.TRIAL_PAYMENT_PRICE or 0))
@@ -83,8 +87,8 @@ def _serialize_trial_payment_plan(settings: Settings) -> dict[str, Any] | None:
         "id": "trial:activation",
         "sale_mode": "trial",
         "months": 1,
-        "duration_days": max(0, int(settings.TRIAL_DURATION_DAYS or 0)),
-        "traffic_gb": max(0.0, float(settings.TRIAL_TRAFFIC_LIMIT_GB or 0)),
+        "duration_days": max(0, terms.days),
+        "traffic_gb": max(0.0, terms.traffic_gb),
         "price": price,
         "currency": default_currency_code,
     }

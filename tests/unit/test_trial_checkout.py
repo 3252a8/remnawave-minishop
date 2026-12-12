@@ -13,6 +13,7 @@ from bot.app.web.webapp.payloads import WebAppPaymentCreatePayload
 from bot.app.web.webapp.serializers_billing_options import _serialize_trial_payment_plan
 from bot.app.web.webapp.serializers_checkout import attach_checkout_pricing_context_to_plans
 from bot.payment_providers.shared.success import PaymentSuccessRequest, finalize_successful_payment
+from bot.services.trial_terms import trial_terms
 from tests.support.settings_stub import settings_stub
 
 
@@ -146,8 +147,15 @@ class TrialCheckoutTests(IsolatedAsyncioTestCase):
             side_effect=lambda method: stars_spec if method == "stars" else fiat_spec,
         ):
             plan = _serialize_trial_payment_plan(settings)
+            settings.TRIAL_EMAIL_DURATION_DAYS = 2
+            settings.TRIAL_EMAIL_TRAFFIC_LIMIT_GB = 1.5
+            linked = _serialize_trial_payment_plan(settings, trial_terms(settings, {"email"}))
 
         assert plan is not None
+        assert linked is not None
+        self.assertEqual(linked["duration_days"], 2)
+        self.assertEqual(linked["traffic_gb"], 1.5)
+        self.assertEqual(linked["price"], plan["price"])
         self.assertEqual(plan["duration_days"], 5)
         self.assertEqual(plan["traffic_gb"], 8)
         self.assertEqual(plan["available_payment_method_ids"], ["yookassa"])

@@ -1572,7 +1572,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
                 POSTGRES_PASSWORD="app_password",
                 TARIFFS_CONFIG_PATH=str(config_path),
                 TRIAL_TRAFFIC_LIMIT_GB=9,
-                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=3,
+                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=0,
                 TRIAL_SQUAD_UUIDS="squad-1",
                 TRIAL_PREMIUM_SQUAD_UUIDS="premium-squad",
                 TARIFF_TRAFFIC_WARNING_LEVELS="101",
@@ -1640,6 +1640,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
             await worker.traffic_period_tick(session)
 
             self.assertEqual(sub.premium_used_bytes, 2 * (1024**3))
+            self.assertEqual(sub.premium_baseline_bytes, 3 * (1024**3))
             self.assertEqual(sub.traffic_used_bytes, 5 * (1024**3))
             panel_service.update_user_details_on_panel.assert_not_awaited()
 

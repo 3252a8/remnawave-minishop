@@ -25,6 +25,7 @@ from bot.services.registration_invite_gate import (
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_notifications import TELEGRAM_NOTIFICATIONS_ENABLED
+from bot.services.trial_terms import account_trial_terms
 from bot.utils.callback_answer import (
     message_bot,
     message_from_user,
@@ -413,11 +414,15 @@ async def start_command_handler(
                             )
                         )
                         bonus_waits_for_trial = False
+                        trial_days = None
                         if not eligible:
                             referral_bonus_end_date = None
                             await session.rollback()
-                        elif referral_welcome_bonus_joins_trial(settings):
+                        elif locked_user and referral_welcome_bonus_joins_trial(settings):
                             # The bonus is added to the trial when the user activates it.
+                            trial_days = (
+                                await account_trial_terms(session, settings, locked_user)
+                            ).days
                             referral_bonus_end_date = None
                             bonus_waits_for_trial = True
                             await session.rollback()
@@ -485,12 +490,12 @@ async def start_command_handler(
                                         gb=f"{welcome_premium_gb(settings):g}",
                                     )
                                 )
-                        elif bonus_waits_for_trial:
+                        elif trial_days is not None:
                             await message.answer(
                                 _(
                                     "referral_welcome_bonus_added_to_trial",
                                     days=referral_welcome_days,
-                                    trial_days=settings.TRIAL_DURATION_DAYS + referral_welcome_days,
+                                    trial_days=trial_days + referral_welcome_days,
                                 ),
                                 parse_mode="HTML",
                             )

@@ -593,9 +593,14 @@ class TariffWorkerCoreMixin:
         status = str(getattr(sub, "status_from_panel", "") or "").strip().upper()
         return provider == "trial" or status == "TRIAL"
 
-    def _trial_premium_tariff(self) -> _TrialPremiumTariff | None:
+    def _trial_premium_tariff(self, sub: Subscription | None = None) -> _TrialPremiumTariff | None:
         premium_squads = self.subscription_service._trial_premium_squad_uuids()
-        premium_baseline = self.subscription_service._trial_premium_baseline_bytes()
+        stored = getattr(sub, "premium_baseline_bytes", None)
+        premium_baseline = (
+            self.subscription_service._trial_premium_baseline_bytes()
+            if stored is None
+            else int(stored)
+        )
         if not premium_squads or premium_baseline <= 0:
             return None
         all_squads = self.subscription_service._trial_panel_squad_uuids()

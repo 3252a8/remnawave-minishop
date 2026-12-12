@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.text_decorations import html_decoration as hd
-from sqlalchemy import and_, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.performance import performance_phase
@@ -53,6 +53,7 @@ from .tariff_worker_shared import (
     PanelLimitPatchState,
     canonical_subscriptions_per_panel_user,
     record_panel_limit_drift,
+    tracked_subscription_filter,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,7 +83,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         REGULAR_RESET_NOTICE_LEVEL: int
 
         def _is_trial_subscription(self, sub: Subscription) -> bool: ...
-        def _trial_premium_tariff(self) -> Any | None: ...
+        def _trial_premium_tariff(self, sub: Subscription | None = None) -> Any | None: ...
         async def _sync_premium_squad_limit(
             self,
             session: AsyncSession,
@@ -152,18 +153,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         self._premium_node_usage_tick_cache = {}
         self._premium_usage_batch_tick_cache.clear()
         self._premium_usage_completion_tick = {}
-        tracked_subscriptions_filter = Subscription.tariff_key.is_not(None)
-        if self._trial_premium_tariff() is not None:
-            tracked_subscriptions_filter = or_(
-                tracked_subscriptions_filter,
-                and_(
-                    Subscription.tariff_key.is_(None),
-                    or_(
-                        Subscription.provider == "trial",
-                        Subscription.status_from_panel == "TRIAL",
-                    ),
-                ),
-            )
+        tracked_subscriptions_filter = tracked_subscription_filter()
         selection = (
             select(
                 Subscription.subscription_id, Subscription.panel_user_uuid, Subscription.end_date
@@ -284,7 +274,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                     not getattr(sub, "tariff_key", None) and self._is_trial_subscription(sub)
                 )
                 if trial_premium_subscription:
-                    tariff = self._trial_premium_tariff()
+                    tariff = self._trial_premium_tariff(sub)
                     if tariff is None:
                         continue
                 else:
