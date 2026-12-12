@@ -89,6 +89,13 @@ class PaymentReconciliationWorker:
                     await reconcile()
                 except Exception:
                     logger.exception("Provider-managed recurring reconciliation failed")
+            expire_invoices = getattr(service, "expire_stale_promo_invoices", None)
+            if expire_invoices is not None:
+                try:
+                    async with self.session_factory() as session:
+                        await expire_invoices(session, limit=self._batch_size())
+                except Exception:
+                    logger.exception("Failed to expire stale invoices holding a code")
         async with self.session_factory() as session:
             payments = await payment_reconciliation_dal.list_candidates(
                 session,
