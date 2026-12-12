@@ -59,6 +59,27 @@ def test_update_changes_compare_exact_builds_and_link_the_merged_branch(monkeypa
     assert [commit.revision for commit in changes.commits] == [target, tip, topic]
     assert not asyncio.run(core_update_changes.update_changes("dev", target))
 
+    # A large generated file may cause GitHub's compare endpoint to time out.
+    history = response.json.return_value["commits"]
+    response.json.side_effect = [
+        TimeoutError(),
+        {"id": base},
+        [
+            {
+                "id": c["sha"],
+                "message": c["commit"]["message"],
+                "parent_ids": [p["sha"] for p in c["parents"]],
+            }
+            for c in reversed(history)
+        ],
+    ]
+    snapshot.side_effect = None
+    snapshot.return_value = "## dev\n"
+    fallback = asyncio.run(core_update_changes._read_changes(base[:8], target))
+    assert fallback.commits == changes.commits
+    assert fallback.total == 3
+    assert session.get.call_args.kwargs["params"]["ref_name"] == f"{base}..{target}"
+
 
 def test_update_changes_locale_keys_match():
     keys = [

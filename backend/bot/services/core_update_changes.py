@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import aiohttp
 from pydantic import BaseModel
@@ -14,6 +14,7 @@ from bot.utils.ttl_cache import AsyncTTLCache
 
 _PROJECT = "3252a8/remnawave-minishop"
 _API = f"https://api.github.com/repos/{_PROJECT}"
+_GITLAB = f"https://gitlab.com/api/v4/projects/{_PROJECT.replace('/', '%2F')}/repository"
 _RAW = f"https://raw.githubusercontent.com/{_PROJECT}"
 _SHA = re.compile("[0-9a-f]{40}")
 _COMMIT = re.compile(
@@ -133,40 +134,111 @@ async def _merged_pulls(session: aiohttp.ClientSession) -> dict[str, int]:
         return {}
 
 
+class _Commit(NamedTuple):
+    revision: str
+    message: str
+    parents: list[str]
+
+
+async def _sequence(session: aiohttp.ClientSession, revision: str) -> int:
+    async with session.get(f"{_GITLAB}/commits/{revision}/sequence") as response:
+        return int((await response.json())["count"])
+
+
+async def _gitlab_history(
+    session: aiohttp.ClientSession, base: str, target: str
+) -> tuple[UpdateChanges, list[_Commit]]:
+    # Read the commit range without generating file diffs on either forge.
+    async with session.get(f"{_GITLAB}/merge_base", params={"refs[]": [base, target]}) as response:
+        ancestor = (await response.json())["id"]
+    if not _SHA.fullmatch(ancestor):
+        raise ValueError("Unexpected merge base")
+    resolved = ancestor
+    if not ancestor.startswith(base):
+        async with session.get(f"{_GITLAB}/commits/{base}") as response:
+            resolved = (await response.json())["id"]
+    if not _SHA.fullmatch(resolved) or not resolved.startswith(base):
+        raise ValueError("Unexpected base revision")
+    changes = UpdateChanges(
+        base=resolved, target=target, status="ahead", entries=None, commits=[], total=0
+    )
+    if target == resolved:
+        changes.status = "identical"
+    elif ancestor == target:
+        changes.status = "behind"
+    elif ancestor != resolved:
+        changes.status = "diverged"
+    if changes.status != "ahead":
+        return changes, []
+
+    history: list[_Commit] = []
+    for page in range(1, 4):
+        params: dict[str, str | int] = {
+            "ref_name": f"{resolved}..{target}",
+            "order": "topo",
+            "per_page": 100,
+            "page": page,
+        }
+        async with session.get(f"{_GITLAB}/commits", params=params) as response:
+            items = await response.json()
+        history.extend(_Commit(c["id"], c["message"], c["parent_ids"]) for c in items)
+        if len(items) < 100:
+            changes.total = len(history)
+            break
+    else:
+        # GitLab omits the total on commit lists. Subtract reachable counts only
+        # after verifying that the installed revision is an ancestor.
+        start, end = await asyncio.gather(_sequence(session, resolved), _sequence(session, target))
+        changes.total = end - start
+        if changes.total < len(history):
+            raise ValueError("Inconsistent commit count")
+    return changes, history[:250]
+
+
+async def _history(
+    session: aiohttp.ClientSession, base: str, target: str
+) -> tuple[UpdateChanges, list[_Commit]]:
+    try:
+        async with session.get(f"{_API}/compare/{base}...{target}") as response:
+            data = await response.json()
+    except (aiohttp.ClientError, TimeoutError):
+        # GitHub can return 422 when computing a large diff takes too long.
+        return await _gitlab_history(session, base, target)
+    resolved = data["base_commit"]["sha"]
+    if not _SHA.fullmatch(resolved) or not resolved.startswith(base):
+        raise ValueError("Unexpected base revision")
+    changes = UpdateChanges(
+        base=resolved,
+        target=target,
+        status=data["status"],
+        entries=None,
+        commits=[],
+        total=data["total_commits"],
+    )
+    # Without pagination GitHub returns the most recent 250 commits, oldest first.
+    return changes, [
+        _Commit(c["sha"], c["commit"]["message"], [p["sha"] for p in c["parents"]])
+        for c in reversed(data["commits"])
+    ]
+
+
 async def _read_changes(base: str, target: str) -> UpdateChanges:
     async with aiohttp.ClientSession(
         raise_for_status=True, timeout=aiohttp.ClientTimeout(total=5)
     ) as session:
-        async with session.get(f"{_API}/compare/{base}...{target}") as response:
-            data = await response.json()
-        resolved = data["base_commit"]["sha"]
-        if not _SHA.fullmatch(resolved) or not resolved.startswith(base):
-            raise ValueError("Unexpected base revision")
-        changes = UpdateChanges(
-            base=resolved,
-            target=target,
-            status=data["status"],
-            entries=None,
-            commits=[],
-            total=data["total_commits"],
-        )
+        changes, history = await _history(session, base, target)
         if changes.status != "ahead":
             return changes
-        # Without pagination GitHub returns the most recent 250 commits, oldest first.
-        history = data["commits"]
-        if not history or history[-1]["sha"] != target:
+        if not history or history[0].revision != target:
             raise ValueError("Unexpected target revision")
         pending: dict[str, int] = {}
         mainline = {target}
         needs_pulls = False
-        for item in reversed(history):
-            revision = item["sha"]
+        for revision, message, parents in history:
             if not _SHA.fullmatch(revision):
                 raise ValueError("Unexpected commit")
-            message = item["commit"]["message"]
             title = message.partition("\n")[0]
             match = _PR_MESSAGE.search(message) or _PULL.search(message) or _SQUASH.search(title)
-            parents = [parent["sha"] for parent in item["parents"]]
             if revision in mainline:
                 mainline.update(parents[:1])
             pull = int(match[1]) if match else None
@@ -174,16 +246,16 @@ async def _read_changes(base: str, target: str) -> UpdateChanges:
                 needs_pulls = True
             changes.commits.append(UpdateCommit(revision=revision, title=title[:300], pull=pull))
         async with asyncio.TaskGroup() as group:
-            versions = group.create_task(_snapshots(session, resolved, target))
+            versions = group.create_task(_snapshots(session, changes.base, target))
             merges = group.create_task(_merged_pulls(session)) if needs_pulls else None
         merged = merges.result() if merges else {}
-        for item, commit in zip(reversed(history), changes.commits, strict=True):
+        for item, commit in zip(history, changes.commits, strict=True):
             commit.pull = merged.get(commit.revision) or commit.pull or pending.get(commit.revision)
             # Follow the topic branch back to its fork, without labelling the base.
             if commit.pull:
-                for parent in item["parents"]:
-                    if parent["sha"] not in mainline:
-                        pending[parent["sha"]] = commit.pull
+                for parent in item.parents:
+                    if parent not in mainline:
+                        pending[parent] = commit.pull
         if snapshots := versions.result():
             before, after = snapshots
             changes.entries = compare_entries(
