@@ -10,7 +10,7 @@ const HEAVY_CHUNK =
 const loadedChunks = (page: import("@playwright/test").Page) =>
   page.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
 
-test("the first screen loads neither the rich text editor nor admin code", async ({ page }) => {
+test("the account and admin home screens defer unused dependencies", async ({ page }) => {
   await page.goto("/demo/runtime/app/");
   await expect(page.locator(".bottom-nav")).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -20,4 +20,14 @@ test("the first screen loads neither the rich text editor nor admin code", async
   await expect(page.locator(".bottom-nav")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect((await loadedChunks(page)).some((name) => /\.admin\.[^/]*\.js$/.test(name))).toBe(true);
+
+  const adminEditor = /\/subscription_webapp_admin\.richtext\.[^/]*\.js$/;
+  await page.goto("/demo/runtime/admin/stats");
+  await expect(page.locator(".admin-config-alerts")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect((await loadedChunks(page)).some((name) => adminEditor.test(name))).toBe(false);
+
+  await page.goto("/demo/runtime/admin/broadcast");
+  await expect(page.locator(".ProseMirror").first()).toBeVisible();
+  expect((await loadedChunks(page)).some((name) => adminEditor.test(name))).toBe(true);
 });

@@ -278,6 +278,7 @@ class PanelApiServiceLoggingTests(unittest.IsolatedAsyncioTestCase):
             (PanelApiOperation.NODES_USER_BANDWIDTH, "POST", "/bandwidth-stats/nodes/users"),
             (PanelApiOperation.NODES_USER_USAGE, "POST", "/bandwidth-stats/nodes/usage"),
             (PanelApiOperation.USERS_STREAM, "GET", "/users/stream"),
+            (PanelApiOperation.USERS_LIST, "GET", "/users"),
         ):
             for value in ('{"id":18446744073709551617,"name":"Москва"}', r'{"name":"\ud800"}', "{"):
                 with self.subTest(operation=operation, value=value):

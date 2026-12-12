@@ -146,11 +146,17 @@ async def _load_admin_db_stats(
     async_session_factory: sessionmaker,
     currency: str,
 ) -> dict[str, Any]:
-    async with async_session_factory() as session:
-        rates = await load_reporting_fee_rates(session)
+    async def load_rates() -> dict[str, dict[str, float]]:
+        async with async_session_factory() as session:
+            return await load_reporting_fee_rates(session)
+
     cache = _admin_db_stats_cache(settings)
     if cache is None:
-        return await _load_admin_db_stats_uncached(async_session_factory, currency, rates)
+        return await _load_admin_db_stats_uncached(
+            async_session_factory, currency, await load_rates()
+        )
+    # Rates affect the report key. Share concurrent reads, but never cache rates across updates.
+    rates = await cache.coalesce(f"fees:{id(async_session_factory)}", load_rates)
     return cast(
         dict[str, Any],
         await cache.get_or_load(

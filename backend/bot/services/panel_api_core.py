@@ -35,6 +35,7 @@ _BULK_JSON_MIN_BYTES = {
     PanelApiOperation.NODES_USER_BANDWIDTH: _NODE_STATS_MIN_BYTES,
     PanelApiOperation.NODES_USER_USAGE: _NODE_STATS_MIN_BYTES,
     PanelApiOperation.USERS_STREAM: 64 * 1024,
+    PanelApiOperation.USERS_LIST: 64 * 1024,
 }
 
 
@@ -150,6 +151,7 @@ class PanelApiCoreMixin:
             ),
             settings=settings,
             namespace="panel:all_users",
+            bulk_json=True,
         )
 
     async def __aenter__(self) -> "PanelApiCoreMixin":

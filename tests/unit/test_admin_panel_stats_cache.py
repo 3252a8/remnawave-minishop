@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from types import SimpleNamespace
@@ -113,10 +114,10 @@ class AdminPanelStatsCacheTests(unittest.IsolatedAsyncioTestCase):
         panel_service = self._panel_service()
         cache_store = {}
 
-        async def fake_get(_settings, key):
+        async def fake_get(_settings, key, *, bulk_json=False):
             return cache_store.get(key)
 
-        async def fake_set(_settings, key, value, ttl):
+        async def fake_set(_settings, key, value, ttl, *, bulk_json=False):
             cache_store[key] = value
 
         with (
@@ -162,10 +163,10 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
         settings = self._settings()
         cache_store = {}
 
-        async def fake_get(_settings, key):
+        async def fake_get(_settings, key, *, bulk_json=False):
             return cache_store.get(key)
 
-        async def fake_set(_settings, key, value, ttl):
+        async def fake_set(_settings, key, value, ttl, *, bulk_json=False):
             cache_store[key] = value
 
         user_stats = AsyncMock(
@@ -225,7 +226,9 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("bot.infra.redis.cache_get_json", fake_get),
             patch("bot.infra.redis.cache_set_json", fake_set),
-            patch.object(stats_module, "load_reporting_fee_rates", AsyncMock(return_value={})),
+            patch.object(
+                stats_module, "load_reporting_fee_rates", AsyncMock(return_value={})
+            ) as fees,
             patch.object(stats_module.user_dal, "get_enhanced_user_statistics", user_stats),
             patch.object(
                 stats_module.user_subscription_plans,
@@ -245,19 +248,30 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
                 recent_payments,
             ),
         ):
-            first = await stats_module._load_admin_db_stats(settings, self._SessionFactory(), "RUB")
-            second = await stats_module._load_admin_db_stats(
-                settings, self._SessionFactory(), "RUB"
+            factory = self._SessionFactory()
+            first, concurrent = await asyncio.gather(
+                stats_module._load_admin_db_stats(settings, factory, "RUB"),
+                stats_module._load_admin_db_stats(settings, factory, "RUB"),
+            )
+            self.assertEqual(first, concurrent)
+            fees.assert_awaited_once()
+            second = await stats_module._load_admin_db_stats(settings, factory, "RUB")
+            self.assertEqual(fees.await_count, 2)
+            financial_stats.assert_awaited_once()
+            fees.return_value = {"provider": {"card": 2.5}}
+            await stats_module._load_admin_db_stats(settings, factory, "RUB")
+            self.assertEqual(financial_stats.await_count, 2)
+            self.assertEqual(
+                financial_stats.await_args.kwargs["provider_fee_rates"], fees.return_value
             )
 
         self.assertEqual(first, second)
         self.assertEqual(first["recent_payments"][0]["payment_id"], 1)
         self.assertEqual(first["subscription_mrr"], 100)
-        user_stats.assert_awaited_once()
-        financial_stats.assert_awaited_once()
-        subscription_mrr.assert_awaited_once()
-        sync_status.assert_awaited_once()
-        recent_payments.assert_awaited_once()
+        self.assertEqual(user_stats.await_count, 2)
+        self.assertEqual(subscription_mrr.await_count, 2)
+        self.assertEqual(sync_status.await_count, 2)
+        self.assertEqual(recent_payments.await_count, 2)
 
 
 if __name__ == "__main__":

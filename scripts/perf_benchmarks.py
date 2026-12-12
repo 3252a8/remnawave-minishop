@@ -5,9 +5,10 @@ import asyncio
 import json
 import sys
 import time
+from contextlib import nullcontext
 from datetime import UTC
 from pathlib import Path
-from types import SimpleNamespace, TracebackType
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -32,6 +33,7 @@ from bot.services.tariff_worker import TariffTrafficWorker  # noqa: E402
 from bot.utils import config_link  # noqa: E402
 from bot.utils.config_link import prepare_config_links  # noqa: E402
 from bot.utils.ttl_cache import AsyncTTLCache  # noqa: E402
+from config.settings import Settings  # noqa: E402
 from config.settings_models import PanelSettings  # noqa: E402
 
 DEFAULT_USER_SIZES = (200, 1000, 10000, 30000)
@@ -67,9 +69,8 @@ class BenchmarkSettings(SimpleNamespace):
 def estimated_panel_user_pages(users: int, page_size: int = 1000) -> int:
     if users <= 0:
         return 1
-    # get_all_panel_users stops on a short/empty page, so exact page multiples
-    # need one final empty-page request.
-    return users // page_size + 1
+    # The stream omits nextCursor on its final page, even when it is full.
+    return (users + page_size - 1) // page_size
 
 
 class FakePanel:
@@ -286,6 +287,14 @@ async def bench_panel_sync_startup(users: int) -> dict:
     }
 
 
+def _cached_panel_service(settings: BenchmarkSettings) -> PanelApiService:
+    service = PanelApiService(settings)
+    # Exclude an unrelated metadata probe from the cache counters.
+    service._panel_api_compatibility = PanelApiCompatibility.unknown()
+    service._panel_api_compatibility_detected_at = time.monotonic()
+    return service
+
+
 async def bench_panel_user_cache(users: int) -> dict:
     settings = BenchmarkSettings(
         PANEL_API_URL="https://panel.example.test/api",
@@ -298,7 +307,7 @@ async def bench_panel_user_cache(users: int) -> dict:
         REDIS_URL=None,
         REDIS_KEY_PREFIX="bench",
     )
-    service = PanelApiService(settings)
+    service = _cached_panel_service(settings)
     calls = 0
 
     async def fake_request(
@@ -336,7 +345,7 @@ async def bench_panel_all_users_cache(users: int) -> dict:
         REDIS_URL=None,
         REDIS_KEY_PREFIX="bench",
     )
-    service = PanelApiService(settings)
+    service = _cached_panel_service(settings)
     panel_users = [{"uuid": f"panel-{index}"} for index in range(users)]
     calls = 0
 
@@ -348,8 +357,12 @@ async def bench_panel_all_users_cache(users: int) -> dict:
         await asyncio.sleep(0.001)
         params = kwargs.get("params") or {}
         size = int(params.get("size", 100))
-        start = int(params.get("start", 0))
-        return {"response": {"users": panel_users[start : start + size]}}
+        start = int(params.get("cursor", 0))
+        end = start + size
+        page: dict[str, Any] = {"users": panel_users[start:end]}
+        if end < users:
+            page["nextCursor"] = str(end)
+        return {"response": page}
 
     service._request = fake_request
     started = time.perf_counter()
@@ -359,6 +372,8 @@ async def bench_panel_all_users_cache(users: int) -> dict:
     )
     elapsed = time.perf_counter() - started
     pages = estimated_panel_user_pages(users)
+    if first != panel_users or second != panel_users:
+        raise AssertionError("The panel cache benchmark did not return every requested user")
     return {
         "seconds": elapsed,
         "panel_calls": calls,
@@ -380,7 +395,7 @@ async def bench_panel_devices_cache(users: int) -> dict:
         REDIS_URL=None,
         REDIS_KEY_PREFIX="bench",
     )
-    service = PanelApiService(settings)
+    service = _cached_panel_service(settings)
     calls = 0
 
     async def fake_request(
@@ -497,94 +512,40 @@ async def bench_admin_db_stats_cache(users: int) -> dict:
         REDIS_URL=None,
         REDIS_KEY_PREFIX="bench",
     )
-    dal_calls = 0
+    rate_loads = 0
+    stats_loads = 0
 
-    class FakeSessionFactory:
-        def __call__(self) -> FakeSessionFactory:
-            return self
+    async def load_rates(session: Any) -> dict[str, dict[str, float]]:
+        nonlocal rate_loads
+        rate_loads += 1
+        await asyncio.sleep(0)
+        return {}
 
-        async def __aenter__(self) -> SimpleNamespace:
-            return SimpleNamespace()
-
-        async def __aexit__(
-            self,
-            exc_type: type[BaseException] | None,
-            exc: BaseException | None,
-            tb: TracebackType | None,
-        ) -> None:
-            return None
-
-    async def fake_user_stats(session: Any) -> dict[str, Any]:
-        nonlocal dal_calls
-        dal_calls += 1
+    async def load_stats(
+        session_factory: Any, currency: str, rates: dict[str, dict[str, float]]
+    ) -> dict[str, Any]:
+        nonlocal stats_loads
+        stats_loads += 1
         await asyncio.sleep(0.001)
-        return {
-            "total_users": users,
-            "banned_users": 0,
-            "active_today": 0,
-            "paid_subscriptions": users,
-            "trial_users": 0,
-            "inactive_users": 0,
-            "referral_users": 0,
-        }
+        return {"users": {"total_users": users}}
 
-    async def fake_financial_stats(session: Any) -> dict[str, Any]:
-        nonlocal dal_calls
-        dal_calls += 1
-        await asyncio.sleep(0.001)
-        return {
-            "today_revenue": 0.0,
-            "week_revenue": 0.0,
-            "month_revenue": 0.0,
-            "all_time_revenue": 0.0,
-            "today_payments_count": 0,
-            "daily_series": [],
-        }
-
-    async def fake_sync_status(session: Any) -> SimpleNamespace:
-        nonlocal dal_calls
-        dal_calls += 1
-        await asyncio.sleep(0.001)
-        return SimpleNamespace(
-            status="success",
-            last_sync_time=None,
-            details=None,
-            users_processed_from_panel=users,
-            subscriptions_synced=users,
-        )
-
-    async def fake_recent_payments(session: Any, limit: int = 10) -> list[Any]:
-        nonlocal dal_calls
-        dal_calls += 1
-        await asyncio.sleep(0.001)
-        return []
-
+    # Exercise the real cache and its currency/rate key. Count loader calls,
+    # not estimated SQL queries inside the evolving dashboard reports.
     started = time.perf_counter()
     with (
-        patch.object(admin_stats_module.user_dal, "get_enhanced_user_statistics", fake_user_stats),
-        patch.object(
-            admin_stats_module.payment_dal, "get_financial_statistics", fake_financial_stats
-        ),
-        patch.object(admin_stats_module.panel_sync_dal, "get_panel_sync_status", fake_sync_status),
-        patch.object(
-            admin_stats_module.payment_dal,
-            "get_recent_payment_logs_with_user",
-            fake_recent_payments,
-        ),
+        patch.object(admin_stats_module, "load_reporting_fee_rates", load_rates),
+        patch.object(admin_stats_module, "_load_admin_db_stats_uncached", load_stats),
     ):
         await asyncio.gather(
             *(
-                admin_stats_module._load_admin_db_stats(settings, FakeSessionFactory())
+                admin_stats_module._load_admin_db_stats(settings, nullcontext, "RUB")
                 for _ in range(users)
             )
         )
-    elapsed = time.perf_counter() - started
     return {
-        "seconds": elapsed,
-        "dal_loader_calls": dal_calls,
-        "optimized_db_round_trips_per_miss_estimate": 6,
-        "optimized_db_round_trips_with_cache_estimate": 6,
-        "legacy_db_round_trips_estimate": users * 15,
+        "seconds": time.perf_counter() - started,
+        "rate_loads": rate_loads,
+        "stats_loads": stats_loads,
     }
 
 
@@ -611,7 +572,12 @@ async def bench_profile_sync_guard(users: int) -> dict:
 
 async def bench_crypt4(users: int) -> dict:
     config_link._CRYPT4_LINK_CACHES.clear()
-    settings = BenchmarkSettings(
+    settings = Settings(
+        _env_file=None,
+        BOT_TOKEN="token",
+        POSTGRES_USER="bench",
+        POSTGRES_PASSWORD="bench",
+        REDIS_URL=None,
         CRYPT4_ENABLED=True,
         CRYPT4_REDIRECT_URL="",
         CRYPT4_LINK_CACHE_TTL_SECONDS=3600,
@@ -674,10 +640,10 @@ def _print_table(results: dict[str, dict]) -> None:
     print(
         "users | bulk_pages_est | premium_usage_s | premium_panel_calls | "
         "sync_db_reads_est | sync_db_writes | user_cache_calls | "
-        "all_users_calls | device_cache_calls | admin_panel_calls | admin_db_reads_est | "
+        "all_users_calls | device_cache_calls | admin_panel_calls | rate_loads | stats_loads | "
         "crypt4_panel_calls"
     )
-    print("-" * 177)
+    print("-" * 183)
     for users, data in results.items():
         sync_optimized_reads = (
             data["panel_sync_startup"]["optimized_user_lookup_queries_estimate"]
@@ -694,7 +660,8 @@ def _print_table(results: dict[str, dict]) -> None:
             f"{data['panel_all_users_cache']['panel_calls']:>15} | "
             f"{data['panel_devices_cache']['panel_calls']:>18} | "
             f"{data['admin_stats_cache']['panel_endpoint_calls']:>17} | "
-            f"{data['admin_db_stats_cache']['optimized_db_round_trips_with_cache_estimate']:>18} | "
+            f"{data['admin_db_stats_cache']['rate_loads']:>10} | "
+            f"{data['admin_db_stats_cache']['stats_loads']:>11} | "
             f"{data['crypt4_same_link']['panel_calls']:>18}"
         )
 
