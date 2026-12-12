@@ -22,9 +22,12 @@ TABLES = [
     if name in {"users", "promo_codes", "payments", "partner_ledger_entries"}
     or name.startswith("ad_")
 ]
-NOW = datetime.now(UTC)
-STALE = NOW - timedelta(seconds=stars.PROMO_INVOICE_TTL_SECONDS + 60)
-FRESH = NOW - timedelta(seconds=stars.PROMO_INVOICE_TTL_SECONDS - 60)
+TTL = stars.PROMO_INVOICE_TTL_SECONDS
+
+
+def _ago(seconds: int) -> datetime:
+    """A moment counted from the running test, not from when the suite was collected."""
+    return datetime.now(UTC) - timedelta(seconds=seconds)
 
 
 def _payment(payment_id: int, **values: Any) -> dict[str, Any]:
@@ -37,7 +40,7 @@ def _payment(payment_id: int, **values: Any) -> dict[str, Any]:
         "status": "pending_stars",
         "sale_mode": "subscription@standard|d30",
         "promo_code_id": 5,
-        "created_at": STALE,
+        "created_at": _ago(TTL * 2),
         "updated_at": None,
         **values,
     }
@@ -133,9 +136,9 @@ def test_only_stale_stars_invoices_with_a_code_expire() -> None:
 
     _run(
         [
-            _payment(1, created_at=FRESH),
+            _payment(1, created_at=_ago(TTL // 2)),
             _payment(2, promo_code_id=None),
-            _payment(3, updated_at=NOW),  # confirmed by the customer a moment ago
+            _payment(3, updated_at=_ago(0)),  # confirmed by the customer a moment ago
             _payment(4, provider="platega", status="pending_platega"),
             _payment(5, status="succeeded"),
         ],
