@@ -3,9 +3,11 @@ import { createAdminPerfSpan } from "../adminPerfMarks";
 import { userDisplayName } from "../users.js";
 import { snapshotForPayload } from "./snapshotForPayload.svelte";
 import {
+  KEEP_TRIAL_KEY,
   copyText,
   draftStateFromSubscription as _draftStateFromSubscription,
   isCurrentUserRequest,
+  isTrialSubscription,
   openingUserModalState,
   pushUserPath,
   resolvePathContext,
@@ -170,7 +172,10 @@ export function createUsersStore({
       next.userExtendMode = "days";
       next.userExtendDays = 30;
       next.userExtendEndDate = "";
-      next.userExtendTariffKey = draft.tariffKey || s.userExtendTariffKey || "";
+      next.userExtendTariffKey = isTrialSubscription(sub)
+        ? KEEP_TRIAL_KEY
+        : draft.tariffKey ||
+          (s.userExtendTariffKey === KEEP_TRIAL_KEY ? "" : s.userExtendTariffKey);
     }
     if (resetTariffAction) {
       next.userTariffActionKey = draft.tariffKey;
@@ -544,8 +549,12 @@ export function createUsersStore({
       };
       if (byDate) body.end_date = s.userExtendEndDate;
       else body.days = days;
-      if (s.userExtendTariffKey) body.tariff_key = s.userExtendTariffKey;
-      if (s.userApplyTariffHwidLimit) body.apply_tariff_hwid_limit = true;
+      if (s.userExtendTariffKey === KEEP_TRIAL_KEY) {
+        body.keep_tariff = true;
+      } else {
+        if (s.userExtendTariffKey) body.tariff_key = s.userExtendTariffKey;
+        if (s.userApplyTariffHwidLimit) body.apply_tariff_hwid_limit = true;
+      }
       const res = await api(buildAdminUserActionPath(s.openedUser.user_id, "extend"), {
         method: "POST",
         body: JSON.stringify(body),

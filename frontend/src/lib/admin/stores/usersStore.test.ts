@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { formatTemplate } from "../../webapp/formatters.js";
 import { createUsersStore } from "./usersStore.js";
-import { copyText } from "./usersStoreHelpers.js";
+import { KEEP_TRIAL_KEY, copyText } from "./usersStoreHelpers.js";
 
 function makeStore(api = vi.fn()) {
   return createUsersStore({
@@ -214,6 +214,53 @@ describe("usersStore", () => {
       "Could not verify the saved tariff. Refresh the user card and try again."
     );
     expect(store.userTariffActionBaselineKey).toBe("basic");
+  });
+
+  it.each([
+    { sub: { is_trial: true }, mode: "days", term: { days: 2 } },
+    { sub: { status_from_panel: "TRIAL" }, mode: "days", term: { days: 2 } },
+    { sub: { provider: "trial" }, mode: "date", term: { end_date: "2031-01-01" } },
+  ] as const)(
+    "preserves an active trial when changing its term by $mode",
+    async ({ sub, mode, term }) => {
+      const api = vi.fn().mockResolvedValue({
+        ok: true,
+        user: { user_id: 42 },
+        active_subscription: sub,
+      });
+      const store = makeStore(api);
+      await store.openUser(42, { skipPush: true });
+      expect(store.userExtendTariffKey).toBe(KEEP_TRIAL_KEY);
+      store.updateState({
+        userExtendMode: mode,
+        userExtendDays: 2,
+        userExtendEndDate: "2031-01-01",
+        userApplyTariffHwidLimit: true,
+      });
+
+      await store.extendUser();
+
+      expect(api).toHaveBeenCalledWith("/admin/users/42/extend", {
+        method: "POST",
+        body: JSON.stringify({ extend_hwid_devices: true, ...term, keep_tariff: true }),
+      });
+    }
+  );
+
+  it("allows explicit assignment of a period tariff instead of keeping a trial", async () => {
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      user: { user_id: 42 },
+      active_subscription: { is_trial: true },
+    });
+    const store = makeStore(api);
+    await store.openUser(42, { skipPush: true });
+    store.updateState({ userExtendTariffKey: "trial", userExtendDays: 3 });
+    await store.extendUser();
+    expect(api).toHaveBeenCalledWith("/admin/users/42/extend", {
+      method: "POST",
+      body: JSON.stringify({ extend_hwid_devices: true, days: 3, tariff_key: "trial" }),
+    });
   });
 
   it("sends signed day and exact-date subscription term changes", async () => {

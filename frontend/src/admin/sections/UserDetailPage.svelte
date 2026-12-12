@@ -6,6 +6,7 @@
 
   import type { Tariff } from "$lib/admin/stores/tariffsStore";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
+  import { KEEP_TRIAL_KEY, isTrialSubscription } from "$lib/admin/stores/usersStoreHelpers";
   import { trafficStrategyOptions as buildTrafficStrategyOptions } from "$lib/admin/tariffSettings";
   import "./UserDetailPage.css";
 
@@ -71,10 +72,6 @@
     if (val === true) return at("yes", {}, "Yes");
     if (val === false) return at("no", {}, "No");
     return String(val ?? "—");
-  }
-
-  function isTrialSubscription(sub: Record<string, unknown> | null | undefined): boolean {
-    return Boolean(sub?.is_trial || String(sub?.provider || "").toLowerCase() === "trial");
   }
 
   function subscriptionDisplayLabel(sub: Record<string, unknown> | null | undefined): string {
@@ -344,11 +341,22 @@
       ...(currentSubscriptionTariff?.billing_model === "period" ? [currentSubscriptionTariff] : []),
     ])
   );
-  const extendTariffItems = $derived(
-    extendPeriodTariffs.map((tariff) =>
-      tariffSelectItem(tariff, { currentKey: currentSubscriptionTariffKey, markCurrent: true })
-    )
-  );
+  const extendTariffItems = $derived.by(() => {
+    const trial = isTrialSubscription(openedUserDetail?.active_subscription);
+    const items = extendPeriodTariffs.map((tariff) =>
+      tariffSelectItem(tariff, {
+        currentKey: trial ? KEEP_TRIAL_KEY : currentSubscriptionTariffKey,
+        markCurrent: true,
+      })
+    );
+    if (trial) {
+      items.unshift({
+        value: KEEP_TRIAL_KEY,
+        label: `${at("tariffs_trial_title", {}, "Trial period")} (${at("user_tariff_current_badge", {}, "current")})`,
+      });
+    }
+    return items;
+  });
   const extendTariffRequired = $derived(extendTariffItems.length > 1);
   const userExtendTariffValid = $derived(
     !usersState.userExtendTariffKey ||
