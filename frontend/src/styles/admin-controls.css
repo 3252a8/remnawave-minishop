@@ -196,11 +196,6 @@ a.admin-btn {
   border-color: color-mix(in srgb, var(--danger) 50%, transparent);
 }
 
-.admin-btn.admin-btn-icon {
-  width: 34px;
-  padding: 0;
-}
-
 /* Small buttons share the 30px icon-button height so mixed rows line up. */
 .admin-btn.admin-btn-sm {
   height: 30px;
@@ -311,10 +306,20 @@ a.admin-btn {
   width: 30px;
   height: 30px;
   padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .admin-btn.admin-btn-sm,
+  .admin-btn.admin-btn-icon {
+    min-height: 36px;
+  }
+  .admin-btn.admin-btn-icon {
+    min-width: 36px;
+  }
+  .admin-table td.admin-cell-actions .admin-btn {
+    margin-left: 0;
+  }
 }
 
 .admin-row-editor-line .admin-btn {

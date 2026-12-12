@@ -87,6 +87,10 @@
       (devicesEnabled ? 1 : 0) +
       (supportEnabled ? 1 : 0)
   );
+  const settingsChild = $derived(
+    ["payment-history", "notifications", "security"].includes(screen) ||
+      (screen === "partner" && partnerSettingsVisible)
+  );
   const adminLabel = $derived(t("wa_nav_admin", {}, "Admin panel"));
   const extensionIcons = {
     star: Star,
@@ -111,9 +115,29 @@
   }
 </script>
 
+{#snippet primary(id: string, label: string, Icon: typeof Home, onclick: Action, attention = false)}
+  {@const parent = id === "settings" && settingsChild}
+  <button
+    data-nav-level="primary"
+    class:active={activeTab === id}
+    class:has-active-child={parent}
+    class:attention-wrap={attention}
+    type="button"
+    aria-label={label}
+    aria-current={activeTab === id && !parent ? "page" : undefined}
+    title={label}
+    {onclick}
+  >
+    {#if attention}<AttentionDot class="nav-attention-dot" />{/if}
+    <Icon size={21} />
+    <span class="bottom-nav-label">{label}</span>
+  </button>
+{/snippet}
+
 <nav
   class:bottom-nav-devices={devicesEnabled}
-  class:bottom-nav-many={visibleNavItems >= 5}
+  class:bottom-nav-many={visibleNavItems > 5}
+  class:bottom-nav-five={visibleNavItems === 5}
   class:bottom-nav-scroll={visibleNavItems > 6}
   class="bottom-nav"
   style={`--bottom-nav-visible-items: ${visibleNavItems}`}
@@ -123,96 +147,32 @@
     <BrandMark {brand} />
     <strong>{brandTitle}</strong>
   </div>
-  <button
-    data-nav-level="primary"
-    class:active={activeTab === "home"}
-    type="button"
-    aria-label={t("wa_nav_home")}
-    title={t("wa_nav_home")}
-    onclick={onHome}
-  >
-    <Home size={21} />
-    <span class="bottom-nav-label">{t("wa_nav_home")}</span>
-  </button>
+  {@render primary("home", t("wa_nav_home"), Home, onHome)}
   {#if bonusesNavigationVisible}
-    <button
-      data-nav-level="primary"
-      class:active={activeTab === "invite"}
-      type="button"
-      aria-label={t("wa_nav_bonuses")}
-      title={t("wa_nav_bonuses")}
-      onclick={onInvite}
-    >
-      <Gift size={21} />
-      <span class="bottom-nav-label">{t("wa_nav_bonuses")}</span>
-    </button>
+    {@render primary("invite", t("wa_nav_bonuses"), Gift, onInvite)}
   {/if}
   {#if partnerNavigationVisible}
-    <button
-      data-nav-level="primary"
-      class:active={activeTab === "partner"}
-      type="button"
-      aria-label={t("wa_nav_partner")}
-      title={t("wa_nav_partner")}
-      onclick={onPartner}
-    >
-      <Handshake size={21} />
-      <span class="bottom-nav-label">{t("wa_nav_partner")}</span>
-    </button>
+    {@render primary("partner", t("wa_nav_partner"), Handshake, onPartner)}
   {/if}
   {#if devicesEnabled}
-    <button
-      data-nav-level="primary"
-      class:active={activeTab === "devices"}
-      type="button"
-      aria-label={t("wa_nav_devices")}
-      title={t("wa_nav_devices")}
-      onclick={onDevices}
-    >
-      <Smartphone size={21} />
-      <span class="bottom-nav-label">{t("wa_nav_devices")}</span>
-    </button>
+    {@render primary("devices", t("wa_nav_devices"), Smartphone, onDevices)}
   {/if}
   {#if supportEnabled}
-    <button
-      data-nav-level="primary"
-      class:active={activeTab === "support"}
-      class="attention-wrap"
-      type="button"
-      aria-label={t("wa_nav_support")}
-      title={t("wa_nav_support")}
-      onclick={onSupport}
-    >
-      {#if supportUnreadCount || (supportUnreadLoading && !supportUnreadLoaded)}
-        <AttentionDot class="nav-attention-dot" />
-      {/if}
-      <LifeBuoy size={21} />
-      <span class="bottom-nav-label">{t("wa_nav_support")}</span>
-    </button>
-  {/if}
-  <button
-    data-nav-level="primary"
-    class:active={activeTab === "settings"}
-    class:has-active-child={["payment-history", "notifications", "security", "partner"].includes(
-      String(screen)
+    {@render primary(
+      "support",
+      t("wa_nav_support"),
+      LifeBuoy,
+      onSupport,
+      Boolean(supportUnreadCount || (supportUnreadLoading && !supportUnreadLoaded))
     )}
-    class="attention-wrap"
-    type="button"
-    aria-label={t("wa_nav_settings")}
-    title={t("wa_nav_settings")}
-    onclick={onSettings}
-  >
-    {#if hasUnlinkedIdentity}
-      <AttentionDot class="nav-attention-dot" />
-    {/if}
-    <SettingsIcon size={21} />
-    <span class="bottom-nav-label">{t("wa_nav_settings")}</span>
-  </button>
+  {/if}
+  {@render primary("settings", t("wa_nav_settings"), SettingsIcon, onSettings, hasUnlinkedIdentity)}
   {#each extensionNavigation as item (item.id)}
     {@const Icon = extensionIcons[item.icon as keyof typeof extensionIcons] || Star}
     <button
       data-nav-level="primary"
       class:active={screen === "extensions" && pathname === item.path}
+      aria-current={screen === "extensions" && pathname === item.path ? "page" : undefined}
       type="button"
       onclick={() => navigateExtension(item.path)}
       aria-label={item.label}
@@ -225,24 +185,40 @@
     <button
       data-webapp-action="open-payment-history"
       class:active={screen === "payment-history"}
+      aria-current={screen === "payment-history" ? "page" : undefined}
       type="button"
       onclick={onPaymentHistory}
     >
       <CreditCardCheck size={18} />
       <span class="bottom-nav-label">{t("wa_payment_history_title")}</span>
     </button>
-    <button class:active={screen === "notifications"} type="button" onclick={onNotifications}>
+    <button
+      class:active={screen === "notifications"}
+      aria-current={screen === "notifications" ? "page" : undefined}
+      type="button"
+      onclick={onNotifications}
+    >
       <Megaphone size={18} />
       <span class="bottom-nav-label"
         >{t("wa_notification_preferences_title", {}, "Notifications")}</span
       >
     </button>
-    <button class:active={screen === "security"} type="button" onclick={onSecurity}>
+    <button
+      class:active={screen === "security"}
+      aria-current={screen === "security" ? "page" : undefined}
+      type="button"
+      onclick={onSecurity}
+    >
       <ShieldCheck size={18} />
       <span class="bottom-nav-label">{t("wa_security_title", {}, "Security")}</span>
     </button>
     {#if partnerSettingsVisible}
-      <button class:active={screen === "partner"} type="button" onclick={onPartner}>
+      <button
+        class:active={screen === "partner"}
+        aria-current={screen === "partner" ? "page" : undefined}
+        type="button"
+        onclick={onPartner}
+      >
         <Handshake size={18} />
         <span class="bottom-nav-label">{t("wa_nav_partner")}</span>
       </button>

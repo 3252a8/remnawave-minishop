@@ -172,11 +172,13 @@ class WebAppDevicesPayloadTests(IsolatedAsyncioTestCase):
         self.addCleanup(names_patch.stop)
 
     async def test_load_devices_payload_applies_saved_device_names(self):
+        uuid = "12345678-9abc-4def-8123-456789abcdef"
+        long_id = "0123456789abcdef" + "hidden-middle" + "fedcba98765432"
         panel_service = SimpleNamespace(
             get_user_devices=AsyncMock(
                 return_value=[
-                    {"hwid": "abcdef123456", "deviceModel": "Laptop"},
-                    {"hwid": "zyx987654321", "deviceModel": "Pixel 9"},
+                    {"hwid": uuid, "deviceModel": "Laptop"},
+                    {"hwid": long_id, "deviceModel": "Pixel 9"},
                 ]
             )
         )
@@ -186,12 +188,17 @@ class WebAppDevicesPayloadTests(IsolatedAsyncioTestCase):
             ),
             panel_service=panel_service,
         )
-        self.get_device_names.return_value = {_device_hwid_token("abcdef123456"): "Work laptop"}
+        self.get_device_names.return_value = {_device_hwid_token(uuid): "Work laptop"}
         session = AsyncMock()
 
         payload = await _load_devices_payload(subscription_service, session, 42)
 
         devices = payload["payload"]["devices"]
+        self.assertEqual(devices[0]["hwid_short"], uuid)
+        self.assertEqual(devices[1]["hwid_short"], "0123456789abcdef…fedcba98765432")
+        admin_device = _serialize_device({"hwid": uuid}, 1)
+        self.assertEqual(admin_device["hwid_short"], "12345678...abcdef")
+        self.assertEqual(admin_device["token"], devices[0]["token"])
         self.assertEqual(devices[0]["display_name"], "Work laptop")
         self.assertEqual(devices[0]["default_name"], "Laptop")
         self.assertEqual(devices[1]["display_name"], "Pixel 9")

@@ -68,6 +68,18 @@
     text-align: left;
   }
 
+  @media (max-width: 720px) {
+    .admin-copyable-value {
+      min-height: 36px;
+      padding-inline: 4px;
+      margin-inline: -4px;
+    }
+    .admin-copyable-value :global(svg) {
+      width: 15px;
+      height: 15px;
+    }
+  }
+
   .admin-copyable-value > span {
     min-width: 0;
     overflow: hidden;

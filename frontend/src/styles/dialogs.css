@@ -84,6 +84,15 @@
   align-items: start;
 }
 
+.dialog-head:not(.dialog-head-custom) {
+  align-items: center;
+}
+
+.dialog-title-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .dialog-head-no-close {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -116,7 +125,8 @@
   margin: 0;
   color: var(--text);
   font-size: 19px;
-  line-height: 1.18;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 .dialog-head p {

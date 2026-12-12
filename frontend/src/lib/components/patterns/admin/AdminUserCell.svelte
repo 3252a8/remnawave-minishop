@@ -26,7 +26,15 @@
   const shortId = $derived(compactUserId(idText));
 </script>
 
-<!-- Avatar plus name/secondary/id stack for user cells in admin tables. -->
+{#snippet identity()}
+  <span class="admin-user-cell-name">{name}</span>
+  {#if secondary}<span class="admin-user-cell-secondary">{secondary}</span>{/if}
+  {#if idText}
+    <span class="admin-user-cell-id" title={shortId === idText ? undefined : idText}>{shortId}</span
+    >
+  {/if}
+{/snippet}
+
 <div class="admin-user-cell" class:with-details={Boolean(details)}>
   <span class="admin-avatar admin-avatar-sm">
     {#if avatarUrl}
@@ -37,17 +45,11 @@
   </span>
   <div class="admin-user-cell-text">
     {#if onopen}
-      <button type="button" class="admin-user-cell-name" onclick={onopen}>{name}</button>
-    {:else}
-      <span class="admin-user-cell-name">{name}</span>
-    {/if}
-    {#if secondary}
-      <span class="admin-user-cell-secondary">{secondary}</span>
-    {/if}
-    {#if idText}
-      <span class="admin-user-cell-id" title={shortId === idText ? undefined : idText}
-        >{shortId}</span
+      <button type="button" class="identity" aria-label={name} onclick={onopen}
+        >{@render identity()}</button
       >
+    {:else}
+      {@render identity()}
     {/if}
     {@render details?.()}
   </div>
@@ -82,19 +84,27 @@
     white-space: nowrap;
   }
 
-  button.admin-user-cell-name {
-    justify-self: start;
-    max-width: 100%;
+  .identity {
+    display: grid;
+    gap: 2px;
+    align-content: center;
+    min-width: 0;
+    min-height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 3px;
+    border-radius: 4px;
     background: transparent;
     color: inherit;
     text-align: left;
     cursor: pointer;
   }
 
-  button.admin-user-cell-name:focus-visible {
+  .identity:hover .admin-user-cell-name {
+    color: var(--accent-readable, var(--accent));
+    text-decoration: underline;
+  }
+
+  .identity:focus-visible {
     outline: 2px solid var(--admin-ring);
     outline-offset: 2px;
   }

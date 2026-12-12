@@ -101,6 +101,7 @@
   }
 
   .admin-entity-link.is-actionable {
+    min-height: 32px;
     cursor: pointer;
   }
 

@@ -10,8 +10,10 @@ test("the operator adjusts the real home logo and applies the draft to the admin
   const panel = cabinet.locator(".logo-editor-panel");
   await expect(panel).toBeVisible();
   const handle = cabinet.locator(".logo-grip").first();
-  const original = await handle.boundingBox();
+  // The demo announcement loads asynchronously and reduces the space available for the logo.
+  await expect(cabinet.locator("article.announcement").first()).toBeVisible();
   await handle.focus();
+  const original = await handle.boundingBox();
   await cabinet.keyboard.press("ArrowRight");
   await cabinet.keyboard.press("ArrowRight");
   await expect.poll(async () => (await handle.boundingBox())?.x).toBeGreaterThan(original!.x);

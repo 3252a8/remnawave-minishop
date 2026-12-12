@@ -1,5 +1,28 @@
-<script lang="ts">
+<script module lang="ts">
   import { cva } from "class-variance-authority";
+
+  const buttonVariants = cva("btn", {
+    variants: {
+      variant: {
+        default: "btn-primary",
+        secondary: "btn-secondary",
+        outline: "btn-outline",
+        ghost: "btn-ghost",
+        telegram: "btn-telegram",
+        icon: "btn-icon",
+      },
+      size: {
+        default: "",
+        sm: "btn-sm",
+        lg: "btn-lg",
+        icon: "btn-square",
+        "icon-sm": "btn-square-sm",
+      },
+    },
+  });
+</script>
+
+<script lang="ts">
   import { cn } from "$lib/utils.js";
   import { controlSizeClass, type ControlSize } from "./controlSize";
   import type { Snippet } from "svelte";
@@ -33,30 +56,6 @@
     children,
     ...rest
   }: Props = $props();
-
-  const buttonVariants = cva("btn", {
-    variants: {
-      variant: {
-        default: "btn-primary",
-        secondary: "btn-secondary",
-        outline: "btn-outline",
-        ghost: "btn-ghost",
-        telegram: "btn-telegram",
-        icon: "btn-icon",
-      },
-      size: {
-        default: "",
-        sm: "btn-sm",
-        lg: "btn-lg",
-        icon: "btn-square",
-        "icon-sm": "btn-square-sm",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  });
 
   function forwardClick(event: MouseEvent) {
     (onclick as ((event: MouseEvent) => void) | undefined)?.(event);

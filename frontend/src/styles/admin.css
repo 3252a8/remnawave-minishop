@@ -187,8 +187,17 @@
   font-weight: 600;
 }
 
-.admin-nav-item.active::before {
-  display: none;
+.admin-nav-item:focus-visible,
+.admin-mobile-toggle:focus-visible,
+.admin-btn:focus-visible {
+  outline: 2px solid var(--admin-ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-screen-wrap .admin-sidebar {
+    transition: none;
+  }
 }
 
 .admin-sidebar-footer {
@@ -413,13 +422,6 @@
   width: 100%;
 }
 
-.admin-section-loading {
-  display: grid;
-  gap: 14px;
-  width: min(720px, 100%);
-  padding: 8px 0;
-}
-
 .admin-config-alerts {
   display: flex;
   flex-direction: column;
@@ -441,16 +443,38 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .admin-config-alerts-title {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: 13px;
+}
+
+.admin-config-alerts .admin-btn.admin-btn-sm {
+  height: auto;
+  min-height: 34px;
+  padding: 6px 9px;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-config-alerts .admin-btn.admin-btn-sm:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  border-color: currentColor;
+}
+
+.admin-config-alerts-head .admin-btn {
+  flex-shrink: 0;
+  max-width: 47%;
 }
 
 .admin-config-alerts-list {
@@ -462,21 +486,55 @@
   list-style: none;
 }
 
-.admin-config-alert {
-  display: flex;
-  align-items: baseline;
+.admin-config-alert-row {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
   font-size: 12.5px;
   line-height: 1.45;
 }
 
+.admin-config-alert:has(button) {
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.admin-config-alert:has(> button):hover,
+.admin-config-alert:has(> button:focus-visible) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.admin-config-alert:has(> button:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+button.admin-config-alert-row {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.admin-config-alert:has(> button:focus-visible) > button {
+  outline: none;
+}
+
+.admin-config-alert-row[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
 .admin-config-alert-dot {
-  flex-shrink: 0;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--warning-text);
-  transform: translateY(-1px);
 }
 
 .admin-config-alert-error .admin-config-alert-dot {
@@ -489,24 +547,57 @@
 }
 
 .admin-config-alert-links {
-  display: inline-flex;
-  gap: 6px;
+  display: flex;
   flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 10px 23px;
 }
 
-.admin-config-alert-link {
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 1px 9px;
-  font-size: 11px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  opacity: 0.85;
+.admin-config-measure {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
-.admin-config-alert-link:hover {
-  opacity: 1;
+.admin-config-inline {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+.admin-config-inline .admin-config-alert-links {
+  flex-wrap: nowrap;
+  padding: 0;
+}
+
+.admin-config-inline .admin-btn:only-child::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+@media (max-width: 420px) {
+  .admin-config-alerts {
+    padding: 10px;
+  }
+
+  .admin-config-alerts-title {
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .admin-config-alerts .admin-btn.admin-btn-sm {
+    padding-inline: 7px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 360px) {
+  .admin-config-alerts-head svg {
+    display: none;
+  }
 }
 
 .admin-section-stage:has(.support-admin-layout) {
@@ -4775,6 +4866,15 @@
     box-shadow: var(--shadow-strong);
   }
 
+  .admin-sidebar-brand {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+  }
+
+  .admin-sidebar-brand > .admin-btn {
+    width: 38px;
+    height: 38px;
+  }
+
   .admin-screen-wrap.is-sidebar-open .admin-sidebar {
     transform: translateX(0);
   }
@@ -4816,6 +4916,15 @@
 
   .admin-main {
     padding: 16px;
+  }
+
+  .admin-header-title h2,
+  .admin-header-title small {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-header.is-user-detail .admin-btn {
+    height: 36px;
   }
 
   .admin-header.is-user-detail {
@@ -5033,18 +5142,9 @@
     gap: 10px;
   }
 
-  .admin-tariff-dialog .dialog-title-copy {
-    min-width: 0;
-  }
-
   .admin-tariff-dialog .admin-tabs-list {
     width: 100%;
     max-width: 100%;
-  }
-
-  .admin-tariff-dialog .admin-tabs-trigger {
-    flex: 0 0 auto;
-    padding-inline: 10px;
   }
 
   .admin-tariff-dialog .admin-tabs-content,
@@ -5268,8 +5368,10 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 6px;
-    padding-top: 8px;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--admin-border);
     text-align: left;
   }
 
@@ -5321,6 +5423,14 @@
 
   .admin-tabs-list > .admin-tabs-trigger {
     flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 6px 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
     justify-content: center;
     text-align: center;
   }

@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import {
     ArrowLeft,
     Check,
@@ -6,7 +6,10 @@
     Globe2,
     Menu,
     UserRound,
+    X,
   } from "$components/ui/icons.js";
+  import SectionSkeleton from "$components/patterns/SectionSkeleton.svelte";
+  import { handleDialogFocusTrap } from "$lib/components/dialogFocusTrap.js";
   import { onDestroy, onMount, setContext } from "svelte";
   import { ADMIN_COMPOSITION, type AdminCompositionContext } from "./sections/compositionContext";
   import { MediaQuery } from "svelte/reactivity";
@@ -301,11 +304,28 @@
     if (adminLanguageClickGuardArmed) setAdminLanguageMenuOpen(false);
   }
 
-  // The drawer is an overlay like any dialog, so the content behind it stops
-  // scrolling while it is open instead of tracking the finger under the scrim.
+  const drawer = new MediaQuery("max-width: 1023px", false);
+  let sidebar: HTMLElement;
+  let menuButton: HTMLButtonElement;
+
   $effect(() => {
     if (!sidebarOpen) return;
-    return lockPageScroll();
+    if (!drawer.current) {
+      sidebarOpen = false;
+      return;
+    }
+    const unlock = lockPageScroll();
+    const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
+    (current ?? sidebar.querySelector("button"))?.focus();
+    function onKeydown(event: KeyboardEvent) {
+      handleDialogFocusTrap(event, sidebar, () => (sidebarOpen = false));
+    }
+    sidebar.addEventListener("keydown", onKeydown);
+    return () => {
+      sidebar.removeEventListener("keydown", onKeydown);
+      unlock();
+      menuButton?.focus({ preventScroll: true });
+    };
   });
 
   onDestroy(() => {
@@ -362,10 +382,11 @@
     },
   };
   setContext(ADMIN_COMPOSITION, composition);
-  const runtimeSectionEntry = $derived.by(() => {
+  const currentSection = $derived.by(() => {
     void $adminExtensionRevision;
-    return ADMIN_SECTIONS.find((section) => section.id === active)?.runtimeEntry || "";
+    return ADMIN_SECTIONS.find((section) => section.id === active);
   });
+  const sectionKey = $derived(active + ":" + (currentSection?.runtimeEntry ?? ""));
 </script>
 
 <div
@@ -377,6 +398,7 @@
     <button
       type="button"
       class="admin-sidebar-backdrop"
+      tabindex="-1"
       aria-label={at("close_menu", {}, "Close menu")}
       in:fade={sidebarBackdropFade()}
       out:fade={sidebarBackdropFade()}
@@ -393,7 +415,12 @@
       onclick={closeAdminLanguageFromGuard}
     ></button>
   {/if}
-  <aside class="admin-sidebar" aria-label={at("sidebar_navigation", {}, "Admin navigation")}>
+  <aside
+    bind:this={sidebar}
+    class="admin-sidebar"
+    inert={drawer.current && !sidebarOpen}
+    aria-label={at("sidebar_navigation", {}, "Admin navigation")}
+  >
     <div class="admin-sidebar-brand">
       <BrandMark
         class="admin-brand-mark"
@@ -404,21 +431,31 @@
         <strong class="admin-brand-title">{brandTitle}</strong>
         <small>{at("panel_title", {}, "Admin Panel")}</small>
       </div>
+      {#if drawer.current}
+        <AdminButton
+          size="icon"
+          aria-label={at("close_menu")}
+          onclick={() => (sidebarOpen = false)}
+        >
+          <X size={18} />
+        </AdminButton>
+      {/if}
     </div>
     <button type="button" class="admin-nav-item" onclick={onClose}>
       <UserRound size={16} />
       <span>{at("user_cabinet")}</span>
     </button>
 
-    {#each NAV_GROUPS as group}
+    {#each NAV_GROUPS as group (group.id)}
       <div class="admin-sidebar-section-label">{group.label}</div>
       <nav class="admin-nav" aria-label={group.label}>
-        {#each group.items as item}
+        {#each group.items as item (item.id)}
           {@const NavIcon = dynamicComponent(item.icon)}
           <button
             type="button"
             class="admin-nav-item"
             class:active={active === item.id}
+            aria-current={active === item.id ? "page" : undefined}
             data-admin-section={item.id}
             onfocus={() => warmSectionComponent(item)}
             onpointerenter={() => warmSectionComponent(item)}
@@ -492,6 +529,7 @@
       {/if}
       <a
         class="admin-version-link"
+        tabindex="0"
         href={appRepositoryUrl}
         target="_blank"
         rel="noopener noreferrer"
@@ -503,12 +541,14 @@
     </div>
   </aside>
 
-  <section class="admin-content" data-scroll-container>
+  <section class="admin-content" inert={drawer.current && sidebarOpen} data-scroll-container>
     <header class="admin-header" class:is-user-detail={Boolean(usersStore.openedUser)}>
       <div style="display:flex; align-items:center; gap:12px; min-width:0;">
         <button
           type="button"
+          bind:this={menuButton}
           class="admin-mobile-toggle"
+          aria-expanded={sidebarOpen}
           onclick={() => (sidebarOpen = !sidebarOpen)}
           aria-label={at("menu", {}, "Menu")}
         >
@@ -584,9 +624,7 @@
             {routePrefix}
           />
         {:else}
-          <div class="admin-section-loading" aria-busy="true" aria-live="polite">
-            {at("loading", {}, "Loading…")}
-          </div>
+          <SectionSkeleton admin label={at("loading")} />
         {/if}
       {/if}
       <div
@@ -602,8 +640,13 @@
           onopen={onOpenUpdater}
           onclose={onCloseUpdater}
         />
-        <ConfigAlertsBanner {at} section={active} onNavigate={onSetActive} />
-        {#key `${active}:${runtimeSectionEntry}`}
+        <ConfigAlertsBanner
+          {at}
+          section={active}
+          desktop={!drawer.current}
+          onNavigate={onSetActive}
+        />
+        {#key sectionKey}
           <div
             class="admin-section-stage"
             data-admin-active-section={active}
@@ -625,10 +668,8 @@
                   {@const ActiveSectionComponent = activeSectionComponent}
                   <ActiveSectionComponent
                     {api}
-                    runtimeViewId={ADMIN_SECTIONS.find((section) => section.id === active)
-                      ?.runtimeViewId}
-                    runtimeEntry={ADMIN_SECTIONS.find((section) => section.id === active)
-                      ?.runtimeEntry}
+                    runtimeViewId={currentSection?.runtimeViewId}
+                    runtimeEntry={currentSection?.runtimeEntry}
                     {at}
                     {t}
                     {availableFeatures}
@@ -662,13 +703,7 @@
                     onNavigateSection={onSetActive}
                   />
                 {:else if activeSectionLoading}
-                  <div class="admin-section-loading" aria-busy="true" aria-live="polite">
-                    <span class="admin-skeleton admin-skeleton-line admin-skeleton-line-short"
-                    ></span>
-                    <span class="admin-skeleton admin-skeleton-line admin-skeleton-line-strong"
-                    ></span>
-                    <span class="admin-skeleton admin-skeleton-line"></span>
-                  </div>
+                  <SectionSkeleton admin label={at("loading")} />
                 {/if}
               {/snippet}
             </AdminSectionTabs>

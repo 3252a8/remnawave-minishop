@@ -314,7 +314,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rt-custom-emoji.ui-skeleton {
+  .ui-skeleton,
+  .skeleton-line,
+  .skeleton-dot,
+  .skeleton-pay-button {
     animation: none;
   }
 }

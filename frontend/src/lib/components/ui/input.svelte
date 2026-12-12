@@ -3,43 +3,13 @@
   import { controlSizeClass, type ControlSize } from "./controlSize";
   import type { HTMLInputAttributes } from "svelte/elements";
 
-  type InputProps = Omit<
-    HTMLInputAttributes,
-    | "id"
-    | "value"
-    | "type"
-    | "name"
-    | "placeholder"
-    | "inputmode"
-    | "maxlength"
-    | "autocomplete"
-    | "disabled"
-    | "class"
-    | "onkeydown"
-    | "oninput"
-    | "onfocus"
-    | "onblur"
-  > & {
-    id?: string;
+  type InputProps = Omit<HTMLInputAttributes, "value" | "type" | "inputmode" | "class"> & {
     value?: string | number;
     type?: "text" | "search" | "email" | "url" | "tel" | "password" | "number" | "hidden";
-    name?: string;
-    placeholder?: string;
     inputmode?: string | null | undefined;
-    maxlength?: HTMLInputAttributes["maxlength"];
-    autocomplete?: HTMLInputAttributes["autocomplete"];
-    disabled?: boolean;
     class?: string;
     controlSize?: ControlSize;
-    onkeydown?: HTMLInputAttributes["onkeydown"];
-    oninput?: HTMLInputAttributes["oninput"];
-    onfocus?: HTMLInputAttributes["onfocus"];
-    onblur?: HTMLInputAttributes["onblur"];
   };
-
-  type InputEventWithTarget = Event & { currentTarget: EventTarget & HTMLInputElement };
-  type KeyboardEventWithTarget = KeyboardEvent & { currentTarget: EventTarget & HTMLInputElement };
-  type FocusEventWithTarget = FocusEvent & { currentTarget: EventTarget & HTMLInputElement };
 
   let {
     id = "",
@@ -63,22 +33,6 @@
   const fallbackId = `ui-input-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
   const inputId = $derived(id || fallbackId);
   const inputmodeAttr = $derived(inputmode as HTMLInputAttributes["inputmode"]);
-
-  function forwardKeydown(event: KeyboardEventWithTarget) {
-    onkeydown?.(event);
-  }
-
-  function forwardInput(event: InputEventWithTarget) {
-    oninput?.(event);
-  }
-
-  function forwardFocus(event: FocusEventWithTarget) {
-    onfocus?.(event);
-  }
-
-  function forwardBlur(event: FocusEventWithTarget) {
-    onblur?.(event);
-  }
 </script>
 
 <input
@@ -86,10 +40,10 @@
   bind:value
   class={cn("input", controlSizeClass(controlSize), className)}
   data-control-size={controlSize}
-  onkeydown={forwardKeydown}
-  oninput={forwardInput}
-  onfocus={forwardFocus}
-  onblur={forwardBlur}
+  {onkeydown}
+  {oninput}
+  {onfocus}
+  {onblur}
   {type}
   {name}
   {placeholder}
