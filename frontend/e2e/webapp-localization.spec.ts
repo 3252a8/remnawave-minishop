@@ -69,6 +69,8 @@ for (const width of [390, 1280]) {
     await page.getByRole("option", { name: /English/ }).click();
 
     await expect(page.getByRole("combobox", { name: en.wa_settings_language })).toBeVisible();
+    // The closing menu still contains the native names of all languages.
+    await expect(page.getByRole("option", { name: /English/ })).toHaveCount(0);
     await expect(page.locator('main.content[data-language-switch-probe="kept"]')).toBeVisible();
     const russian = await page.evaluate(() =>
       [...document.querySelectorAll(".bottom-nav, .settings-row")]
