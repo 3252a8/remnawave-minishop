@@ -16,6 +16,42 @@ export function coreUpdateResponse(path: string, options: RequestInit) {
     (scenario === "core-update-bundled-dev" &&
       new URLSearchParams(location.search).has("published"));
   const body = JSON.parse(String(options.body || "{}"));
+  if (path.endsWith("/changes")) {
+    const revision = "b4c7cd7c82ab12f9928e867f30eddeff9e6cf962";
+    const changes: components["schemas"]["UpdateChanges"] = {
+      base: currentDev ? "b38dce21" : "7a51b934",
+      target: body.revision,
+      status: "ahead",
+      total: 2,
+      entries: [
+        {
+          category: "added",
+          text: "В баннер на главной можно добавить кнопку оплаты с общим кодом активации. Текст кнопки задаётся для каждого языка с заголовком.",
+          revisions: [revision],
+          pulls: [157],
+        },
+        {
+          category: "upgrade",
+          text: "Миграция 0154_home_banner_action добавляет баннерам на главной необязательную кнопку.",
+          revisions: [],
+          pulls: [],
+        },
+      ],
+      commits: [
+        {
+          revision: body.revision,
+          title: "feat(webapp): add activation-code actions to home banners",
+          pull: 157,
+        },
+        {
+          revision,
+          title: "feat(webapp): add a checkout-with-activation-code button to home banners",
+          pull: 157,
+        },
+      ],
+    };
+    return { ok: true, changes };
+  }
   if (path.endsWith("/notifications")) notifications = body.enabled === true;
   if (path.endsWith("/apply")) {
     started = Date.now();

@@ -16,6 +16,12 @@ from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
 from bot.infra.redis import get_redis, redis_key
+from bot.services.core_update_changes import (
+    UpdateChanges,
+    UpdateCommit,
+    UpdateEntry,
+    update_changes,
+)
 from bot.services.core_update_publications import build_publication, publication_time
 from bot.services.core_updates import (
     TAG_PATTERN,
@@ -70,6 +76,14 @@ def _contract(body: type[HttpBodyModel] | None = None) -> RouteContract:
 
 register_contract("admin_core_updates_route", _contract())
 register_contract("admin_core_check_route", _contract(CoreUpdateSelection))
+register_contract(
+    "admin_core_changes_route",
+    RouteContract(
+        request_model=CoreUpdateBody,
+        response_schema=ok_envelope_for(UpdateChanges, key="changes"),
+        models=(UpdateChanges, UpdateCommit, UpdateEntry),
+    ),
+)
 register_contract("admin_core_preference_route", _contract(CoreUpdatePreference))
 register_contract("admin_core_apply_route", _contract(CoreUpdateBody))
 
@@ -135,6 +149,24 @@ async def admin_core_check_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     body = await parse_body_or_400(request, CoreUpdateSelection)
     return await _state(request, tag=body.tag, manual=True)
+
+
+async def admin_core_changes_route(request: web.Request) -> web.Response:
+    _require_admin_user_id(request)
+    body = await parse_body_or_400(request, CoreUpdateBody)
+    if resolve_build_provenance() != "official":
+        return _error(409, "core_update_unavailable")
+    settings = get_settings(request)
+    redis = await get_redis(settings)
+    registry = await redis.get(redis_key(settings, "core-update") + ":registry") if redis else None
+    release = await check_image(body.tag, "ghcr.io" if registry == "ghcr.io" else "docker.io")
+    if not release or release.revision != body.revision:
+        return _error(409, "core_update_changed")
+    _, base = build_publication(resolve_app_version())
+    changes = await update_changes(base, release.revision)
+    if changes is None:
+        return _error(503, "core_update_changes_unavailable")
+    return _ok({"changes": changes.model_dump(mode="json")})
 
 
 async def admin_core_preference_route(request: web.Request) -> web.Response:

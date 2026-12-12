@@ -1248,6 +1248,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/core-updates/changes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Core Changes */
+    post: operations["post_admin_core_changes_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/core-updates/check": {
     parameters: {
       query?: never;
@@ -14686,6 +14703,44 @@ export interface components {
         [key: string]: components["schemas"]["TributeProductConfig"];
       };
     };
+    /** UpdateChanges */
+    UpdateChanges: {
+      /** Base */
+      base: string;
+      /** Commits */
+      commits: components["schemas"]["UpdateCommit"][];
+      /** Entries */
+      entries: components["schemas"]["UpdateEntry"][] | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "ahead" | "behind" | "identical" | "diverged";
+      /** Target */
+      target: string;
+      /** Total */
+      total: number;
+    };
+    /** UpdateCommit */
+    UpdateCommit: {
+      /** Pull */
+      pull: number | null;
+      /** Revision */
+      revision: string;
+      /** Title */
+      title: string;
+    };
+    /** UpdateEntry */
+    UpdateEntry: {
+      /** Category */
+      category: string;
+      /** Pulls */
+      pulls: number[];
+      /** Revisions */
+      revisions: string[];
+      /** Text */
+      text: string;
+    };
     /** UserBroadcastAudiencesOut */
     UserBroadcastAudiencesOut: {
       /** Excluded */
@@ -17810,6 +17865,34 @@ export interface operations {
             /** @constant */
             ok: true;
             state: components["schemas"]["CoreUpdateState"];
+          };
+        };
+      };
+    };
+  };
+  post_admin_core_changes_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CoreUpdateBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            changes: components["schemas"]["UpdateChanges"];
+            /** @constant */
+            ok: true;
           };
         };
       };

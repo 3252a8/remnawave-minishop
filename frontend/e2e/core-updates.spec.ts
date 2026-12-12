@@ -80,6 +80,7 @@ for (const width of [390, 1440]) {
     await expect(dialog).toBeVisible();
     await page.reload();
     await expect(dialog.getByText("This tag is up to date.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "View changes" })).toHaveCount(0);
     await expect(dialog.getByRole("link", { name: "Installer script on GitLab" })).toHaveAttribute(
       "href",
       /\/-\/blob\/dev\/deploy\/docker\/install-updater\.sh$/
@@ -99,6 +100,44 @@ for (const width of [390, 1440]) {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(dashboard + query);
     await expect(dialog).toHaveCount(0);
+  });
+
+  test(`the changelog preserves the checked tag and focus at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "en"));
+    await page.goto(updater + "?mock=core-update&theme_preview=dark");
+    const dialog = page.getByRole("dialog", { name: "Minishop updates" });
+    const tag = dialog.getByRole("textbox");
+    await tag.fill("dev");
+    const open = dialog.getByRole("button", { name: "View changes" });
+    await expect(open).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Check", exact: true }).click();
+    await open.click();
+    const notes = page.getByRole("dialog", { name: "What’s changing" });
+    await expect(notes.getByRole("listitem").first()).toContainText("Upgrade notes");
+    await notes.getByText("More details", { exact: true }).click();
+    await expect(notes.getByText("Show less", { exact: true })).toBeVisible();
+    const search = notes.getByRole("searchbox");
+    await search.fill("missing");
+    await notes.getByRole("button", { name: "Reset filters" }).click();
+    await search.fill("#157");
+    await expect(notes.getByRole("link", { name: "PR #157" })).toHaveAttribute(
+      "href",
+      "https://github.com/3252a8/remnawave-minishop/pull/157"
+    );
+    await expect(notes.getByRole("link", { name: /Commit b4c7cd7c/ })).toHaveAttribute(
+      "href",
+      /\/-\/commit\/b4c7cd7c[0-9a-f]{32}$/
+    );
+    await notes.getByRole("tab", { name: /Commits/ }).click();
+    await expect(notes.getByRole("listitem")).toHaveCount(2);
+    await expect(search).toHaveValue("");
+    expect(await notes.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(notes).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect(tag).toHaveValue("dev");
+    await expect(dialog.getByRole("button", { name: "Start update" })).toBeEnabled();
   });
 
   test(`an administrator previews a tag before updating at ${width}px`, async ({ page }) => {

@@ -9,7 +9,70 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from bot.middlewares.i18n import JsonI18n
-from bot.services import core_update_notices, core_update_publications, core_updates
+from bot.services import (
+    core_update_changes,
+    core_update_notices,
+    core_update_publications,
+    core_updates,
+)
+
+
+def test_update_changes_compare_exact_builds_and_link_the_merged_branch(monkeypatch):
+    base, topic, tip, target = (letter * 40 for letter in "abcd")
+    session = MagicMock()
+    response = session.get.return_value.__aenter__.return_value
+    response.json = AsyncMock(
+        return_value={
+            "base_commit": {"sha": base},
+            "status": "ahead",
+            "total_commits": 3,
+            "commits": [
+                {"sha": topic, "commit": {"message": "fix: work"}, "parents": [{"sha": base}]},
+                {"sha": tip, "commit": {"message": "test: work"}, "parents": [{"sha": topic}]},
+                {
+                    "sha": target,
+                    "commit": {"message": "fix: finish (#158)"},
+                    "parents": [{"sha": base}, {"sha": tip}],
+                },
+            ],
+        }
+    )
+    client = MagicMock()
+    client.return_value.__aenter__.return_value = session
+    monkeypatch.setattr(core_update_changes.aiohttp, "ClientSession", client)
+    snapshot = AsyncMock(
+        side_effect=[
+            "## dev\n### Добавлено\n- Уже есть.\n",
+            "## dev\n### При обновлении\n- Миграция\n  данных.\n"
+            f"### Исправлено\n- Оплата. [sha](https://gitlab.com/3252a8/remnawave-minishop/-/commit/{topic})\n"
+            f"## v1.0.0\n### Добавлено\n- Уже есть. [sha](https://github.com/3252a8/remnawave-minishop/commit/{base})\n",
+        ]
+    )
+    monkeypatch.setattr(core_update_changes, "_snapshot", snapshot)
+    changes = asyncio.run(core_update_changes._read_changes(base[:8], target))
+    assert [call.args[1] for call in snapshot.await_args_list] == [base, target]
+    assert changes.entries is not None
+    assert [(entry.category, entry.text, entry.pulls) for entry in changes.entries] == [
+        ("upgrade", "Миграция данных.", []),
+        ("fixed", "Оплата.", [158]),
+    ]
+    assert [commit.revision for commit in changes.commits] == [target, tip, topic]
+    assert not asyncio.run(core_update_changes.update_changes("dev", target))
+
+
+def test_update_changes_locale_keys_match():
+    keys = [
+        {
+            key
+            for key, text in json.loads(
+                Path(f"locales/{lang}.json").read_text(encoding="utf-8")
+            ).items()
+            if key.startswith("admin_core_update_changes") and text
+        }
+        for lang in ("ru", "en")
+    ]
+    assert "admin_core_update_changes" in keys[0]
+    assert keys[0] == keys[1]
 
 
 def test_running_core_build_identity_for_publication():
@@ -402,6 +465,7 @@ def test_admin_routes_require_authorization_before_contacting_registry_or_host()
     for handler in (
         routes.admin_core_updates_route,
         routes.admin_core_check_route,
+        routes.admin_core_changes_route,
         routes.admin_core_preference_route,
         routes.admin_core_apply_route,
     ):

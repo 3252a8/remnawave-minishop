@@ -2,7 +2,8 @@
   import { onMount, untrack } from "svelte";
   import { AdminButton, AdminField } from "$components/patterns/admin/index.js";
   import { Dialog, Input, Switch } from "$components/ui/index.js";
-  import { ArrowUp, Check, Copy, Download, RefreshCw } from "$components/ui/icons.js";
+  import { ArrowUp, Check, Copy, Download, FileText, RefreshCw } from "$components/ui/icons.js";
+  import CoreUpdateChanges from "./CoreUpdateChanges.svelte";
   import { getAdminApi } from "$lib/admin/context";
   import type { components } from "$lib/api/openapi.generated";
   import { unwrap } from "$lib/webapp/publicApi";
@@ -31,6 +32,7 @@
   let checkedTag = $state("");
   let tag = $state("");
   let busy = $state(false);
+  let changesOpen = $state(false);
   let error = $state("");
   let reconnecting = $state(false);
   let awaitingJob = $state(false);
@@ -179,6 +181,7 @@
   });
 
   function refreshDialog() {
+    changesOpen = false;
     preview = null;
     checkedTag = "";
     tag = status?.tag || "";
@@ -348,6 +351,11 @@
           {/if}
         </div>
       {/if}
+      {#if status.official && candidate && selected?.available}
+        <AdminButton disabled={busy} aria-haspopup="dialog" onclick={() => (changesOpen = true)}>
+          <FileText size={16} aria-hidden="true" />{at("core_update_changes")}
+        </AdminButton>
+      {/if}
       <div class="tag-row">
         <AdminField label={at("core_update_tag")}
           ><Input bind:value={tag} disabled={busy} maxlength={64} /></AdminField
@@ -440,6 +448,17 @@
     </div>
   {/snippet}
 </Dialog>
+
+{#if open && changesOpen && !active && status?.official && candidate && selected?.available}
+  {#key candidate.revision}
+    <CoreUpdateChanges
+      {at}
+      current={status.current}
+      release={candidate}
+      onclose={() => (changesOpen = false)}
+    />
+  {/key}
+{/if}
 
 <style>
   .update-banner {

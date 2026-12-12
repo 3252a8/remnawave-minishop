@@ -21496,6 +21496,127 @@
         "title": "TributeTariffConfig",
         "type": "object"
       },
+      "UpdateChanges": {
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "string"
+          },
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/UpdateCommit"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "entries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UpdateEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries"
+          },
+          "status": {
+            "enum": [
+              "ahead",
+              "behind",
+              "identical",
+              "diverged"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base",
+          "target",
+          "status",
+          "entries",
+          "commits",
+          "total"
+        ],
+        "title": "UpdateChanges",
+        "type": "object"
+      },
+      "UpdateCommit": {
+        "properties": {
+          "pull": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "title",
+          "pull"
+        ],
+        "title": "UpdateCommit",
+        "type": "object"
+      },
+      "UpdateEntry": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "pulls": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pulls",
+            "type": "array"
+          },
+          "revisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Revisions",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "text",
+          "revisions",
+          "pulls"
+        ],
+        "title": "UpdateEntry",
+        "type": "object"
+      },
       "UserBroadcastAudiencesOut": {
         "properties": {
           "excluded": {
@@ -28216,6 +28337,59 @@
           }
         ],
         "summary": "Admin Core Apply",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/core-updates/changes": {
+      "post": {
+        "operationId": "post_admin_core_changes_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoreUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "changes": {
+                      "$ref": "#/components/schemas/UpdateChanges"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "changes"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Core Changes",
         "tags": [
           "admin"
         ]

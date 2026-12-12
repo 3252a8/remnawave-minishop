@@ -37,6 +37,7 @@ from .broadcast_shortcodes import (
 from .client_audiences import admin_client_audience_route
 from .core_updates import (
     admin_core_apply_route,
+    admin_core_changes_route,
     admin_core_check_route,
     admin_core_preference_route,
     admin_core_updates_route,
@@ -240,6 +241,7 @@ def setup_admin_routes(app: web.Application) -> None:
     router = app.router
     router.add_get("/api/admin/core-updates", admin_core_updates_route)
     router.add_post("/api/admin/core-updates/check", admin_core_check_route)
+    router.add_post("/api/admin/core-updates/changes", admin_core_changes_route)
     router.add_put("/api/admin/core-updates/notifications", admin_core_preference_route)
     router.add_post("/api/admin/core-updates/apply", admin_core_apply_route)
     router.add_get("/api/admin/telegram-menu", admin_telegram_menu_route)
