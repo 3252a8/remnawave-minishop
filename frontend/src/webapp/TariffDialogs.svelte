@@ -29,11 +29,17 @@
     PaymentMethodPicker,
   } from "$components/patterns/webapp/index.js";
   import TopupPaymentControls from "./payment-dialogs/TopupPaymentControls.svelte";
+  import {
+    createDialogBalance,
+    profileBalanceCovers,
+    rememberDialogHeight,
+  } from "$lib/webapp/purchaseDialogLoading.svelte.js";
   import { withSubscriptionDaysMethod } from "$lib/webapp/subscriptionDays.js";
   import PartnerBalanceDiscount from "./payment-dialogs/PartnerBalanceDiscount.svelte";
   import TariffLimitFacts from "$components/patterns/webapp/TariffLimitFacts.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi.js";
   import type {
+    BalanceView,
     BillingOptionsResponse,
     DeviceTopupOptions,
     PaymentMethodView,
@@ -52,6 +58,7 @@
 
   let {
     api,
+    profileBalance = null,
     currentLang = "ru",
     applyTariffChange = () => {},
     changeConfirmOpen = $bindable(false),
@@ -97,6 +104,8 @@
     t = (key) => key,
   }: {
     api: ApiClient["api"];
+    /** The balance the profile came with: decides whether a balance placeholder is drawn. */
+    profileBalance?: BalanceView | null;
     currentLang?: string;
     applyTariffChange?: BalancePaymentAction;
     changeConfirmOpen?: boolean;
@@ -416,6 +425,20 @@
   let topupPartnerBalanceDiscount = $state(0);
   let devicePartnerBalanceDiscount = $state(0);
 
+  // Start loading the optional balance together with the purchase options.
+  // The options and external payment controls can render while it is pending.
+  const topupBalance = createDialogBalance(
+    () => api,
+    () => topupModalOpen
+  );
+  const deviceBalance = createDialogBalance(
+    () => api,
+    () => deviceTopupModalOpen
+  );
+  const changeHeight = rememberDialogHeight();
+  const topupHeight = rememberDialogHeight();
+  const deviceHeight = rememberDialogHeight();
+
   function checkoutAmount(plan: CheckoutPlan | null) {
     const quotedPromoAmount = Number(checkoutPromoEffectiveAmount || 0);
     if (checkoutPromoAppliedCode && quotedPromoAmount > 0) return quotedPromoAmount;
@@ -492,7 +515,11 @@
   onclose={closeTariffChangeModal}
   class="payment-dialog-card webapp-tariff-change-dialog"
 >
-  <div class="payment-dialog-body">
+  <div
+    class="payment-dialog-body"
+    style={changeHeight.loadingStyle(!changeOptions)}
+    {@attach changeHeight.track(() => !changeOptions)}
+  >
     {#if !changeOptions}
       <DialogOptionsSkeleton
         label={t("wa_tariff_options_loading")}
@@ -677,7 +704,11 @@
   onclose={closeTopupModal}
   class="payment-dialog-card webapp-topup-dialog"
 >
-  <div class="payment-dialog-body">
+  <div
+    class="payment-dialog-body"
+    style={topupHeight.loadingStyle(!topupOptions)}
+    {@attach topupHeight.track(() => !topupOptions)}
+  >
     {#if !topupOptions}
       <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} showNote />
     {:else if topupOptions?.plans?.length}
@@ -725,6 +756,9 @@
         {api}
         open={topupModalOpen}
         plan={selectedTopupPlan}
+        prefetchedBalance={topupBalance.response}
+        balancePreloadPending={topupBalance.pending &&
+          profileBalanceCovers(profileBalance, selectedTopupPlan?.currency)}
         methods={withSubscriptionDaysMethod(topupPaymentMethods, selectedTopupPlan, t)}
         bind:selectedMethod
         {currentLang}
@@ -764,7 +798,11 @@
   onclose={closeDeviceTopupModal}
   class="payment-dialog-card webapp-device-topup-dialog"
 >
-  <div class="payment-dialog-body">
+  <div
+    class="payment-dialog-body"
+    style={deviceHeight.loadingStyle(!deviceTopupOptions)}
+    {@attach deviceHeight.track(() => !deviceTopupOptions)}
+  >
     {#if !deviceTopupOptions}
       <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} />
     {:else if deviceTopupOptions?.plans?.length}
@@ -815,6 +853,9 @@
         {api}
         open={deviceTopupModalOpen}
         plan={selectedDeviceTopupPlan}
+        prefetchedBalance={deviceBalance.response}
+        balancePreloadPending={deviceBalance.pending &&
+          profileBalanceCovers(profileBalance, selectedDeviceTopupPlan?.currency)}
         methods={withSubscriptionDaysMethod(devicePaymentMethods, selectedDeviceTopupPlan, t)}
         bind:selectedMethod
         {currentLang}

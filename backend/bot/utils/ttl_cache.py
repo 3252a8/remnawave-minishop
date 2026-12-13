@@ -22,6 +22,7 @@ class AsyncTTLCache:
         max_entries: int = 1024,
         load_timeout: float = 30.0,
         shared_versioned: bool = False,
+        bulk_json: bool = False,
     ):
         self.ttl_seconds = ttl_seconds
         self.settings = settings
@@ -29,12 +30,13 @@ class AsyncTTLCache:
         self.max_entries = max(1, max_entries)
         self.load_timeout = max(0.01, load_timeout)
         self.shared_versioned = shared_versioned
+        self.bulk_json = bulk_json
         self._data: OrderedDict[str, tuple[float, Any]] = OrderedDict()
         self._inflight: dict[str, asyncio.Task[Any]] = {}
         self._waiters: dict[asyncio.Task[Any], int] = {}
         self._load_slots = asyncio.Semaphore(32)
 
-    def _remember(self, key: str, value: Any) -> None:
+    def remember_local(self, key: str, value: Any) -> None:
         self._data[key] = (time.monotonic() + self.ttl_seconds, value)
         self._data.move_to_end(key)
         while len(self._data) > self.max_entries:
@@ -99,6 +101,10 @@ class AsyncTTLCache:
             return await self._singleflight(flight_key, versioned_loader, remember=False)
         return await self._singleflight(key, loader, remember=True)
 
+    async def coalesce(self, key: str, loader: Callable[[], Awaitable[Any]]) -> Any:
+        """Share an in-flight call only, without retaining its result or using Redis."""
+        return await self._singleflight(key, loader, remember=False)
+
     async def _singleflight(
         self, key: str, loader: Callable[[], Awaitable[Any]], *, remember: bool
     ) -> Any:
@@ -108,6 +114,9 @@ class AsyncTTLCache:
             return cached
 
         task = self._inflight.get(key)
+        if not remember and task is not None and task.done():
+            # A previous caller may still be unwinding its finally block.
+            task = None
         record_cache_result("shared_load" if task is not None else "miss")
         if task is None:
             if len(self._inflight) >= self.max_entries:
@@ -147,17 +156,17 @@ class AsyncTTLCache:
                 from bot.infra.redis import cache_get_json, redis_key
 
                 cache_key = redis_key(self.settings, "cache", self.namespace, key)
-                cached = await cache_get_json(self.settings, cache_key)
+                cached = await cache_get_json(self.settings, cache_key, bulk_json=self.bulk_json)
                 if cached is not None:
                     if self._is_cacheable(cached) and self._owns_flight(key):
-                        self._remember(key, cached)
+                        self.remember_local(key, cached)
                     return cached
             except Exception:
                 cache_key = None
 
         value = await loader()
         if self._is_cacheable(value) and self._owns_flight(key):
-            self._remember(key, value)
+            self.remember_local(key, value)
             if cache_key is not None:
                 try:
                     from bot.infra.redis import cache_set_json
@@ -167,6 +176,7 @@ class AsyncTTLCache:
                         cache_key,
                         value,
                         max(1, int(self.ttl_seconds)),
+                        bulk_json=self.bulk_json,
                     )
                 except Exception:
                     pass

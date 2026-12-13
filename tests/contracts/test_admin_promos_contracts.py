@@ -68,6 +68,7 @@ def _settings():
         PROMO_DURATION_MULTIPLIER_MAX=12.0,
         PROMO_TRAFFIC_MULTIPLIER_MAX=12.0,
         SUBSCRIPTION_MINI_APP_URL=None,
+        balance_settings=SimpleNamespace(currency="RUB"),
     )
 
 
@@ -106,6 +107,28 @@ def test_promo_response_can_include_application_links():
 
     assert payload["bot_link"] == "https://t.me/shop_bot?start=promo_SAVE20"
     assert payload["webapp_link"] == "https://app.example.com/webapp?lang=ru&startapp=promo_SAVE20"
+
+
+def test_personal_promo_response_labels_existing_and_new_issuers():
+    for fields, expected in (
+        ({"origin": "admin"}, ("manual", None, None)),
+        ({"origin": "birthday-2026"}, ("birthday", None, None)),
+        ({"origin": "extension"}, ("plugin", None, None)),
+        ({"origin": "survey_10"}, ("survey", None, None)),
+        ({"origin": "legacy"}, ("unknown", None, None)),
+        (
+            {"origin": "example_offer_24", "owner_plugin_id": "example"},
+            ("plugin", "example", "offer_24"),
+        ),
+        (
+            {"origin": "extension", "issuer_plugin_id": "rewards", "issuance_reason": "Welcome"},
+            ("plugin", "rewards", "Welcome"),
+        ),
+    ):
+        source = PromoOut.from_orm_promo(_promo(user_id=77, **fields)).issuance_source
+        assert source is not None
+        assert (source.kind, source.plugin, source.reason) == expected
+    assert PromoOut.from_orm_promo(_promo(origin="admin")).issuance_source is None
 
 
 def test_promo_list_pages_each_kind_separately_and_names_the_owner():
@@ -330,6 +353,8 @@ def test_promo_create_uses_typed_body_and_response_model():
         "bonus_days": 7,
         "regular_traffic_gb": None,
         "premium_traffic_gb": None,
+        "balance_amount_minor": None,
+        "balance_currency": None,
         "discount_percent": None,
         "duration_multiplier": None,
         "traffic_multiplier": None,
@@ -337,15 +362,19 @@ def test_promo_create_uses_typed_body_and_response_model():
         "applies_to": "all",
         "min_subscription_months": None,
         "min_subscription_days": None,
+        "target_tariff_key": None,
         "subscription_tariff_key": None,
         "exact_subscription_days": None,
         "min_traffic_gb": None,
         "origin": "admin",
         "max_activations": 3,
+        "max_uses_per_user": 1,
         "valid_until": None,
         "created_by_admin_id": 100,
         # No owner was named, so the code stays shared.
         "owner_plugin_id": None,
+        "issuer_plugin_id": None,
+        "issuance_reason": None,
         "user_id": None,
         "is_active": True,
     }
@@ -385,6 +414,34 @@ def test_promo_create_keeps_invalid_valid_days_error_code():
 
     assert response.status == 400
     assert _json_body(response)["error"] == "invalid_valid_days"
+
+
+def test_promo_update_cannot_turn_repeat_purchases_into_unlimited_free_grants():
+    async def run():
+        session = _FakeSession()
+        promo = _promo(discount_percent=10, max_uses_per_user=None)
+        request = _FakeRequest(
+            {"discount_percent": None},
+            app={"async_session_factory": lambda: session, "settings": _settings()},
+            match_info={"promo_id": "5"},
+        )
+        with (
+            patch.object(promos_module, "_require_admin_user_id", return_value=100),
+            patch.object(
+                promos_module.promo_code_dal,
+                "get_promo_code_by_id",
+                AsyncMock(return_value=promo),
+            ),
+            patch.object(promos_module.promo_code_dal, "update_promo_code", AsyncMock()) as update,
+        ):
+            response = await promos_module.admin_promo_update_route(request)
+        update.assert_not_awaited()
+        session.commit.assert_not_awaited()
+        return response
+
+    response = asyncio.run(run())
+    assert response.status == 400
+    assert "repeat_requires_paid_purchase" in response.text
 
 
 def test_promo_update_uses_typed_body_and_preserves_bool_coercion():

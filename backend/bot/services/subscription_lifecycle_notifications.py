@@ -32,6 +32,7 @@ from bot.services.user_notification_policy import (
 from bot.services.user_notification_preferences import add_user_email_preferences_footer
 from bot.utils.text_sanitizer import sanitize_display_name, sanitize_username
 from config.settings import Settings
+from db.balance_renewal import renewal_provider
 from db.dal import subscription_dal
 from db.models import Subscription, User
 
@@ -45,6 +46,23 @@ class SubscriptionNotificationStage:
     days_left: int | None = None
     hours_before: int | None = None
     hours_after: int | None = None
+
+
+def autorenew_48h_stage() -> SubscriptionNotificationStage:
+    """The 48-hour notice for a subscription that will be charged automatically."""
+    return SubscriptionNotificationStage(
+        key="before_2d_autorenew",
+        message_key="autorenew_48h_charge_tomorrow_notice",
+        days_left=2,
+    )
+
+
+def subscription_auto_renew_supported(subscription_service: Any, subscription: Any) -> bool:
+    """Whether the provider that renews this subscription can charge it automatically."""
+    if subscription_service is None:
+        return False
+    recurring_service = subscription_service.recurring_service_for(renewal_provider(subscription))
+    return bool(recurring_service and getattr(recurring_service, "recurring_active", False))
 
 
 @dataclass(frozen=True)

@@ -129,6 +129,32 @@ class AdToggleBody(HttpBodyModel):
     is_active: StrictBool = True
 
 
+class LogRewardOut(HttpResponseModel):
+    """Terms of a granted reward, so the panel can describe a journal line in its own language."""
+
+    grant_id: int
+    source: str
+    days: int
+    regular_bytes: int
+    premium_bytes: int
+    permanent: bool
+    amount_minor: int
+    currency: str
+
+    @classmethod
+    def from_orm_grant(cls, grant: Any) -> LogRewardOut:
+        return cls(
+            grant_id=int(grant.id),
+            source=str(grant.source),
+            days=int(grant.days or 0),
+            regular_bytes=int(grant.regular_bytes or 0),
+            premium_bytes=int(grant.premium_bytes or 0),
+            permanent=bool(grant.permanent),
+            amount_minor=int(grant.amount_minor or 0),
+            currency=str(grant.currency or ""),
+        )
+
+
 class LogOut(HttpResponseModel):
     log_id: int
     user_id: int | None = None
@@ -142,9 +168,11 @@ class LogOut(HttpResponseModel):
     target_user_id: int | None = None
     target_user_label: str | None = None
     timestamp: datetime | None = None
+    # Structured terms of a ``reward.granted`` line; older lines without a grant keep `content`.
+    reward: LogRewardOut | None = None
 
     @classmethod
-    def from_orm_log(cls, entry: Any) -> LogOut:
+    def from_orm_log(cls, entry: Any, reward: Any = None) -> LogOut:
         author_user = entry.__dict__.get("author_user")
         target_user = entry.__dict__.get("target_user")
         user_id = int(entry.user_id) if entry.user_id is not None else None
@@ -167,6 +195,7 @@ class LogOut(HttpResponseModel):
             target_user_id=target_user_id,
             target_user_label=_display_label(target_user, target_user_id),
             timestamp=entry.timestamp,
+            reward=LogRewardOut.from_orm_grant(reward) if reward is not None else None,
         )
 
 

@@ -24,6 +24,7 @@ from config.webapp_themes_config import (
     ensure_default_webapp_theme_descriptor_files,
     public_theme_payload,
     resolve_webapp_theme_selection,
+    webapp_theme_in_color_scheme,
 )
 
 from .asset_paths import WEBAPP_FAVICON_PATH
@@ -42,6 +43,8 @@ _I18N_PAYLOAD_CACHE: dict[tuple[int, str, tuple[tuple[str, int, int], ...]], dic
 _ASSET_NAME_CACHE_TTL_SECONDS = 30.0
 WEBAPP_HTML_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
 WEBAPP_LEGACY_ASSET_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
+# Written by the Mini App (themePreferenceStorage.ts) with the scheme it rendered.
+WEBAPP_THEME_SCHEME_COOKIE = "minishop_theme_scheme"
 
 
 def _resolve_theme_file_path(theme_dir: str, rel_path: Path, *, not_found_text: str) -> Path:
@@ -348,6 +351,8 @@ _INITIAL_THEME_TOKEN_CSS_MAP = {
     "font_sans": "--font-sans",
     "font_logo": "--font-logo",
     "font_mono": "--font-mono",
+    "home_logo_width_mobile": "--home-logo-width-mobile",
+    "home_logo_width_desktop": "--home-logo-width-desktop",
     "home_logo_scale": "--home-logo-scale",
     "home_logo_scale_desktop": "--home-logo-scale-desktop",
     "home_logo_scale_mobile": "--home-logo-scale-mobile",
@@ -365,6 +370,8 @@ _INITIAL_THEME_TOKEN_CSS_MAP = {
 }
 
 _INITIAL_THEME_LOGO_SCALE_TOKENS = {
+    "home_logo_width_mobile",
+    "home_logo_width_desktop",
     "home_logo_scale",
     "home_logo_scale_desktop",
     "home_logo_scale_mobile",
@@ -397,9 +404,20 @@ def _theme_css_href_for_html(theme: Any) -> str:
     return href
 
 
-def _initial_theme_for_request(request: web.Request, catalog: Any) -> Any:
+def _initial_theme_for_request(
+    request: web.Request, catalog: Any, *, user_theme_mode: bool = False
+) -> Any:
+    """The theme of the first frame, before the bundle runs.
+
+    The customer's light/dark choice lives in the browser, so the Mini App
+    leaves the scheme it rendered in a cookie; without it a customer whose mode
+    differs from the administrator's default saw the wrong variant first.
+    """
     theme = resolve_webapp_theme_selection(catalog, None)
-    return theme
+    if theme is None or not user_theme_mode:
+        return theme
+    cookies = getattr(request, "cookies", None) or {}
+    return webapp_theme_in_color_scheme(theme, cookies.get(WEBAPP_THEME_SCHEME_COOKIE))
 
 
 def _initial_theme_tokens(theme: Any, primary_color: str) -> dict[str, Any]:

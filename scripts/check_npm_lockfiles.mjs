@@ -30,7 +30,7 @@ function npmVersionFrom(packageJson, projectName) {
   const match = /^npm@(\d+\.\d+\.\d+)$/.exec(packageJson.packageManager ?? "");
   if (!match) {
     throw new Error(
-      `${projectName}/package.json must declare an exact packageManager such as npm@10.9.10`,
+      `${projectName}/package.json must declare an exact packageManager such as npm@11.21.3`,
     );
   }
   return match[1];
@@ -64,6 +64,7 @@ async function checkProject(projectName) {
     "--yes",
     `npm@${npmVersion}`,
     "ci",
+    "--strict-peer-deps",
     "--dry-run",
     "--ignore-scripts",
     "--no-audit",

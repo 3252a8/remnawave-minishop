@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -775,12 +776,74 @@ class UserBotMenuTests(unittest.TestCase):
                 webapp_referral_link="https://app.example.com/?ref=uABC123XYZ",
             ),
             bonus_details="bonus",
+            received_section="\nBonus received: <b>14 days</b>",
             invited_count=1,
             purchased_count=0,
         )
 
         self.assertLess(text.index("Telegram link:"), text.index("Web link:"))
         self.assertLess(text.index("Web link:"), text.index("Invitation bonuses:"))
+
+        self.assertIn("Bonus received: <b>14 days</b>", text)
+
+    def test_received_days_respect_the_ledger_start(self):
+        translate = lambda key, **kw: self.i18n.gettext("en", key, **kw)
+        since = datetime(2026, 11, 20, tzinfo=UTC)
+        for days, start, expected in (
+            (None, None, ""),
+            (0, since, ""),
+            (0, None, ""),
+            (7, since, "\n📆 Received since 2026-11-20: <b>7 days</b>"),
+        ):
+            stats = {"received_bonus_days": days, "received_bonus_since": start}
+            self.assertEqual(referral._received_bonus_section(stats, translate, "en"), expected)
+        stats = {
+            "received_bonus_days": None,
+            "received_reward_totals": {
+                "regular_bytes": 2**30,
+                "premium_bytes": 0,
+                "balance": {"RUB": 1275},
+            },
+        }
+        text = referral._received_bonus_section(stats, translate, "en")
+        self.assertIn("\n💵 Balance credit: <b>12.75 ₽</b>", text)
+        self.assertIn("\n📶 Traffic: <b>1 GB</b>", text)
+        self.assertNotIn(translate("wa_referral_premium_received"), text)
+
+    def test_received_rewards_use_emoji_lines_and_cabinet_money(self):
+        translate = lambda key, **kw: self.i18n.gettext("en", key, **kw)
+        stats = {
+            "received_bonus_days": 14,
+            "received_bonus_since": None,
+            "received_reward_totals": {
+                "regular_bytes": 2 * 2**30,
+                "premium_bytes": 2**30,
+                "balance": {"RUB": 7500, "USD": 150050, "JPY": 300},
+            },
+        }
+
+        self.assertEqual(
+            referral._received_bonus_section(stats, translate, "en"),
+            "\n📆 Bonus received: <b>14 days</b>"
+            "\n📶 Traffic: <b>2 GB</b>"
+            "\n⭐ Premium traffic: <b>1 GB</b>"
+            "\n💵 Balance credit: <b>300 JPY</b>"
+            "\n💵 Balance credit: <b>75 ₽</b>"
+            "\n💵 Balance credit: <b>1 500.50 USD</b>",
+        )
+
+    def test_russian_received_rewards_match_the_cabinet_labels(self):
+        ru = json.loads(Path("locales/ru.json").read_text(encoding="utf-8"))
+        translate = lambda key, **kw: ru[key].format(**kw)
+        stats = {
+            "received_bonus_days": 0,
+            "received_reward_totals": {"premium_bytes": 2**30, "balance": {"RUB": 7525}},
+        }
+
+        self.assertEqual(
+            referral._received_bonus_section(stats, translate, "ru"),
+            "\n⭐ Премиум-трафик: <b>1 ГБ</b>\n💵 На баланс: <b>75.25 ₽</b>",
+        )
 
     def test_single_tariff_referral_text_uses_period_rows_without_tariff_name(self):
         settings = SimpleNamespace(

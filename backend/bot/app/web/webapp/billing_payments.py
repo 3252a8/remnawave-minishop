@@ -32,6 +32,7 @@ from bot.payment_providers.shared.entitlement_context import (
 )
 from bot.services.balance_recurring import BALANCE_RECURRING_ADDON_BASES
 from bot.services.checkout_addons import checkout_addon_grants
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.partner_common import PartnerError
 from bot.services.subscription_gifts import gift_payment_method_available, is_gift_sale
@@ -51,6 +52,7 @@ from config.subscription_periods import (
     with_period_days,
 )
 from config.tariffs_config import (
+    Tariff,
     default_currency_key_for_settings,
     default_payment_currency_code_for_settings,
     payment_currency_code,
@@ -153,8 +155,9 @@ async def create_payment_route(request: web.Request) -> web.Response:
     payment_units: int | float
     price: float | None = None
     stars_price: int | None = None
+    tariff: Tariff | None = None
 
-    async def resolve_requested_tariff(tariff_key: str) -> Any:
+    async def resolve_requested_tariff(tariff_key: str) -> Tariff:
         if tariffs_config is None:
             raise KeyError(tariff_key)
         try:
@@ -163,11 +166,15 @@ async def create_payment_route(request: web.Request) -> web.Response:
             if payment_payload.gift:
                 raise
             async with get_session_factory(request)() as eligibility_session:
+                user = await user_dal.get_user_by_id(eligibility_session, user_id)
+                if user is None:
+                    raise
                 return await require_user_available_tariff(
                     eligibility_session,
                     tariffs_config,
                     user_id=user_id,
                     tariff_key=tariff_key,
+                    panel_user_uuid=user.panel_user_uuid,
                     access_code=request_tariff_access_code(request),
                 )
 
@@ -387,9 +394,15 @@ async def create_payment_route(request: web.Request) -> web.Response:
         sale_mode += "|gift"
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
-        db_user = await user_dal.get_user_by_id(session, user_id)
+        db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
         if not db_user or db_user.is_banned:
             return _json_error(403, "access_denied", "Access denied")
+        if await checkout_email_missing(session, settings, db_user):
+            return _json_error(
+                403, "checkout_email_required", "Verify your account email to continue"
+            )
+        if not payment_payload.gift and getattr(db_user, "suspended_subscription_id", None):
+            return _json_error(409, "subscription_suspended", "Subscription suspended")
         lang = db_user.language_code or settings.DEFAULT_LANGUAGE
         if _sale_mode_base(sale_mode) == "trial":
             oauth_required_reason = await _trial_oauth_required_reason_for_user(
@@ -553,7 +566,7 @@ async def create_payment_route(request: web.Request) -> web.Response:
                 payment_payload=payment_payload,
                 method=method,
                 pricing_context=checkout_pricing_context,
-                tariff_access_code=request_tariff_access_code(request),
+                authorized_tariff=tariff,
             )
         except CheckoutBundleError as exc:
             return _json_error(400, exc.code, exc.message)

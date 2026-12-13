@@ -1,4 +1,4 @@
-import { normalizeCurrencyKey } from "$lib/admin/tariffDraft";
+import { normalizeCurrencyKey, normalizeUuidList } from "$lib/admin/tariffDraft";
 import type {
   DraftRowsField,
   DraftSquadField,
@@ -57,6 +57,16 @@ export function panelSquadOptions(panelSquads: PanelSquad[]): SelectOption[] {
     value: squad.uuid,
     label: squad.name,
   }));
+}
+
+/**
+ * Options for an "Add squad" picker that sits above the chips of the squads
+ * already added: a squad that is already a chip is left out, since picking it
+ * again would change nothing.
+ */
+export function addableSquadOptions(panelSquads: PanelSquad[], selected: unknown): SelectOption[] {
+  const added = new Set(normalizeUuidList(selected));
+  return panelSquadOptions(panelSquads).filter((option) => !added.has(option.value));
 }
 
 export function moveDraftRowHandler(

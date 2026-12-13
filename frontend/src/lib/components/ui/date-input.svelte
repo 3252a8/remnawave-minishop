@@ -161,6 +161,12 @@
     min-width: 0;
     gap: 1px;
   }
+  /* Same density as Input: the admin gives fields 36px, and the public 46px
+     minimum must not make date fields taller than their neighbours. */
+  :global(.admin-screen-wrap .input.date-input),
+  :global(.admin-dialog .input.date-input) {
+    min-height: 36px;
+  }
   :global(.date-input-segment) {
     padding: 2px;
     border-radius: 4px;

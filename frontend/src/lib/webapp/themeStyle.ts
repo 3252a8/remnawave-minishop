@@ -83,6 +83,8 @@ const TOKEN_TO_CSS_VAR: Record<string, string> = {
   font_logo: "--font-logo",
   font_mono: "--font-mono",
   transparency: "--theme-transparency",
+  home_logo_width_mobile: "--home-logo-width-mobile",
+  home_logo_width_desktop: "--home-logo-width-desktop",
   home_logo_scale: "--home-logo-scale",
   home_logo_scale_desktop: "--home-logo-scale-desktop",
   home_logo_scale_mobile: "--home-logo-scale-mobile",
@@ -112,6 +114,8 @@ const ADMIN_TOKEN_FALLBACKS: Record<string, string> = {
 };
 
 const LOGO_SCALE_TOKEN_KEYS = new Set([
+  "home_logo_width_mobile",
+  "home_logo_width_desktop",
   "home_logo_scale",
   "home_logo_scale_desktop",
   "home_logo_scale_mobile",
@@ -179,9 +183,8 @@ export const THEME_PREVIEW_STORAGE_KEY = "rw_webapp_theme_preview_v1";
 export const THEME_PREVIEW_TTL_MS = 10 * 60 * 1000;
 
 /**
- * Resolve the referral bonus list behaviour token. Component behaviour cannot
- * come from theme CSS, so themes opt in through this token and the shell passes
- * the resolved mode down to the screen.
+ * The theme can expand individual tariff details. The appearance setting
+ * controls the disclosure around the entire list independently.
  */
 export function themeReferralBonusListMode(
   tokens: ThemeTokens | null | undefined

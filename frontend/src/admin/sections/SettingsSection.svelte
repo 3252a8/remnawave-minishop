@@ -26,6 +26,8 @@
     type SettingsSearchEntry,
   } from "$lib/admin/settingsSearch";
   import { filterServerStatusSettings } from "$lib/admin/serverStatusSettings";
+  import { moneySymbol } from "$lib/admin/format";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type {
     SettingField,
@@ -87,7 +89,6 @@
       )
     )
   );
-  const settingsLoading = $derived(Boolean(settingsStore.settingsLoading));
   const settingsDirty = $derived((settingsStore.settingsDirty || {}) as SettingsDirtyState);
   const settingsSaving = $derived(Boolean(settingsStore.settingsSaving));
   const menuButtonLanguages = $derived(translationsStore.translationLanguages || []);
@@ -642,6 +643,12 @@
 
   function iconLabel(field: AdminSettingField | null): string {
     const iconName = iconValue(field);
+    if (iconName === "provider-logo") return at("payment_icon_provider");
+    if (
+      iconName.startsWith("/webapp-uploaded-logo/payments/") ||
+      iconName.startsWith("data:image/png;")
+    )
+      return at("payment_icon_custom");
     if (!iconName) return at("settings_icon_empty", {}, "Default icon");
     if (field && iconIsDefault(field)) {
       return at("settings_icon_default_value", { icon: iconName }, `Default: ${iconName}`);
@@ -684,20 +691,19 @@
 
   async function copyWebhookUrl(webhook: GroupWebhook): Promise<void> {
     if (!webhook?.url) return;
-    try {
-      await navigator.clipboard.writeText(webhook.url);
-      copiedWebhookKey = webhook.key;
-      if (copiedWebhookTimer && typeof window !== "undefined") {
-        window.clearTimeout(copiedWebhookTimer);
-      }
-      if (typeof window !== "undefined") {
-        copiedWebhookTimer = window.setTimeout(() => {
-          copiedWebhookKey = "";
-          copiedWebhookTimer = null;
-        }, 1400);
-      }
-    } catch {
+    if (!(await copyTextToClipboard(webhook.url))) {
       copiedWebhookKey = "";
+      return;
+    }
+    copiedWebhookKey = webhook.key;
+    if (copiedWebhookTimer && typeof window !== "undefined") {
+      window.clearTimeout(copiedWebhookTimer);
+    }
+    if (typeof window !== "undefined") {
+      copiedWebhookTimer = window.setTimeout(() => {
+        copiedWebhookKey = "";
+        copiedWebhookTimer = null;
+      }, 1400);
     }
   }
 
@@ -721,6 +727,7 @@
   function fieldI18nParams(field: AdminSettingField): Record<string, unknown> {
     return {
       provider: field.provider_label || field.subsection || field.provider_id || "",
+      currency: moneySymbol(field.currency || "RUB"),
     };
   }
 
@@ -861,7 +868,6 @@
   {at}
   {currentLang}
   {appRepositoryUrl}
-  {settingsLoading}
   extraDirtyCount={Number(settingsStore.extraDirtyCount || 0)}
   {visibleSettingsSections}
   {settingsDirty}

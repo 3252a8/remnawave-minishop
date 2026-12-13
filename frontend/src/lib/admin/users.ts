@@ -40,8 +40,10 @@ export function userSecondaryName(user: AdminUserLike | null | undefined): strin
 export function userInitials(user: AdminUserLike | null | undefined): string {
   const source = userDisplayName(user).replace(/^@/, "").trim();
   const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return (source.slice(0, 2) || "U").toUpperCase();
+  // Code points, not UTF-16 units: "Nika 🧡" must not end on half an emoji.
+  const lead = (part: string) => Array.from(part)[0] ?? "";
+  if (parts.length >= 2) return `${lead(parts[0])}${lead(parts[1])}`.toUpperCase();
+  return (Array.from(source).slice(0, 2).join("") || "U").toUpperCase();
 }
 
 export function userAvatarUrl(user: AdminUserLike | null | undefined): string {

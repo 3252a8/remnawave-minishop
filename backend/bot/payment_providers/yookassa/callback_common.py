@@ -284,7 +284,13 @@ async def _initiate_yk_payment(
                 )
         return True
 
-    if payment_response_yk and payment_method_id:
+    # create_payment returns an error dict on failure; only a created payment has an id.
+    if (
+        payment_method_id
+        and payment_response_yk
+        and not payment_response_yk.get("error")
+        and payment_response_yk.get("id")
+    ):
         try:
             await payment_dal.update_payment_status_by_db_id(
                 session,

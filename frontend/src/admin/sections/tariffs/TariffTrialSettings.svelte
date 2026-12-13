@@ -1,5 +1,6 @@
 <script lang="ts">
   import TariffTrialGeneralSettings from "./TariffTrialGeneralSettings.svelte";
+  import TariffTrialLoginSettings from "./TariffTrialLoginSettings.svelte";
   import { getSettingsStore, getTariffsStore } from "$lib/admin/context";
   import { Input } from "$components/ui/index.js";
   import { ChevronRight, Save, X } from "$components/ui/icons.js";
@@ -20,10 +21,11 @@
     valueForKey as resolveValueForKey,
     trafficStrategyOptions as buildTrafficStrategyOptions,
     trialDaysStrategyOptions as buildTrialDaysStrategyOptions,
-    type SelectOption,
     type SettingsDirtyState,
   } from "$lib/admin/tariffSettings";
   import type { SettingField, SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
+  import type { PanelSquad } from "$lib/admin/stores/tariffsStore";
+  import { addableSquadOptions } from "./tariffEditorTabUtils";
   import { settingsSearchTargetKey } from "$lib/admin/settingsSearchTarget";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -33,7 +35,7 @@
     settingsDirty = {},
     settingsFieldMap = new Map<string, SettingField>(),
     settingsSaving = false,
-    panelSquadOptions = [],
+    panelSquads = [],
     panelSquadsLoading = false,
     onSettingsSaved = () => {},
   }: {
@@ -41,7 +43,7 @@
     settingsDirty?: SettingsDirtyState;
     settingsFieldMap?: Map<string, SettingField>;
     settingsSaving?: boolean;
-    panelSquadOptions?: SelectOption[];
+    panelSquads?: PanelSquad[];
     panelSquadsLoading?: boolean;
     onSettingsSaved?: (payload: SettingsSavedPayload) => void | Promise<void>;
   } = $props();
@@ -56,6 +58,16 @@
   let trialPremiumSquadSelectKey = $state(0);
   const trialDirtyCount = $derived(
     TRIAL_SETTING_KEYS.filter((key) => Boolean(settingsDirty[key])).length
+  );
+  // As in the tariff editor, a squad that is already a chip is not offered again.
+  const trialSquadOptions = $derived(
+    addableSquadOptions(panelSquads, csvList("TRIAL_SQUAD_UUIDS", settingsDirty, settingsFieldMap))
+  );
+  const trialPremiumSquadOptions = $derived(
+    addableSquadOptions(
+      panelSquads,
+      csvList("TRIAL_PREMIUM_SQUAD_UUIDS", settingsDirty, settingsFieldMap)
+    )
   );
   const trafficStrategyOptions = $derived(buildTrafficStrategyOptions(at));
   const trialDaysStrategyOptions = $derived(buildTrialDaysStrategyOptions(at));
@@ -593,6 +605,14 @@
               {resetSetting}
             />
 
+            <TariffTrialLoginSettings
+              {at}
+              {settingsDirty}
+              {settingsFieldMap}
+              {setSetting}
+              {resetSetting}
+            />
+
             <section
               class="admin-settings-field-group"
               class:is-dirty={dirtyCount(TRIAL_RESET_KEYS, settingsDirty)}
@@ -712,8 +732,8 @@
                     {#key trialSquadSelectKey}
                       <AdminSelect
                         value={selectedTrialSquad}
-                        items={panelSquadOptions}
-                        disabled={panelSquadsLoading || !panelSquadOptions.length}
+                        items={trialSquadOptions}
+                        disabled={panelSquadsLoading || !trialSquadOptions.length}
                         placeholder={panelSquadsLoading
                           ? at("loading", {}, "Loading…")
                           : at("tariffs_trial_add_squad", {}, "Add squad from panel")}
@@ -771,8 +791,8 @@
                     {#key trialPremiumSquadSelectKey}
                       <AdminSelect
                         value={selectedTrialPremiumSquad}
-                        items={panelSquadOptions}
-                        disabled={panelSquadsLoading || !panelSquadOptions.length}
+                        items={trialPremiumSquadOptions}
+                        disabled={panelSquadsLoading || !trialPremiumSquadOptions.length}
                         placeholder={panelSquadsLoading
                           ? at("loading", {}, "Loading…")
                           : at(

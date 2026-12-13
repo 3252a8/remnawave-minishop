@@ -22,7 +22,7 @@ from qa_tools.compose import prune_optional_dependencies
 ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILES = ("docker-compose-dev.yml", "docker-compose.remnawave-dev.yml")
 SOURCE_VERSION = "2.8.1"
-TARGET_VERSION = "3.4.10"
+TARGET_VERSION = "3.4.11"
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -47,7 +47,7 @@ class FullTestRun:
         self.built_images: set[str] = set()
         self.node = shutil.which("node")
         if not self.node:
-            raise RuntimeError("Node.js 24+ must be installed on the host")
+            raise RuntimeError("Node.js 26+ must be installed on the host")
         self.environment = dict(os.environ)
         # A developer's exported production settings must not override the QA env file.
         for filename in COMPOSE_FILES:
@@ -62,6 +62,7 @@ class FullTestRun:
             APP_ENV_FILE=self.env_path.as_posix(),
             PANEL_WRITE_MODE="live",
             SUBSCRIPTION_MINI_APP_URL="http://frontend/",
+            TRUSTED_PROXIES="127.0.0.1,::1,host:frontend",
             WEBHOOK_BASE_URL="http://backend:8080",
         )
         for key in self.values:
@@ -69,7 +70,7 @@ class FullTestRun:
         self.environment["PYTHONUTF8"] = "1"
         self.npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
         if not self.npm:
-            raise RuntimeError("Node.js 22+ and npm must be installed on the host")
+            raise RuntimeError("Node.js 26+ and npm must be installed on the host")
 
     def run(self, command: list[str], *, log: str | None = None) -> None:
         print(f"Running: {' '.join(command[:7])}", flush=True)
@@ -304,7 +305,11 @@ class FullTestRun:
                 ),
                 log="start.log",
             )
-            self.pytest("source-panel", "tests/qa/test_remnawave_panel_contract.py")
+            self.pytest(
+                "source-panel",
+                "tests/qa/test_remnawave_panel_contract.py",
+                "tests/qa/test_fullstack_stand.py::test_admin_subscription_suspension_round_trip",
+            )
             print(
                 f"Upgrading Panel {SOURCE_VERSION} -> {TARGET_VERSION} on the same database",
                 flush=True,

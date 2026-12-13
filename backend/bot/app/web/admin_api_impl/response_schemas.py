@@ -330,6 +330,8 @@ class AdminSettingsFieldOut(HttpResponseModel):
     choices: list[AdminSettingChoiceOut] | None = None
     payment_method_options: list[AdminPaymentMethodOrderOptionOut] | None = None
     mutually_exclusive_key: str | None = None
+    money_minor: bool | None = None
+    currency: str | None = None
     default: Any = None
     webhook_path: str | None = None
     webhook_requires_base_url: bool | None = None
@@ -392,6 +394,11 @@ class AdminTranslationItemOut(HttpResponseModel):
     values: dict[str, AdminTranslationValueOut]
 
 
+class AdminTranslationCountsOut(HttpResponseModel):
+    keys: int
+    overrides: int
+
+
 class AdminTranslationGroupOut(HttpResponseModel):
     id: str
     title: str
@@ -403,6 +410,7 @@ class AdminTranslationGroupOut(HttpResponseModel):
     path: list[str] = Field(default_factory=list)
     path_keys: list[str] = Field(default_factory=list)
     items: list[AdminTranslationItemOut]
+    counts: dict[str, AdminTranslationCountsOut] | None = Field(default_factory=lambda: None)
 
 
 class AdminTranslationsOut(HttpResponseModel):

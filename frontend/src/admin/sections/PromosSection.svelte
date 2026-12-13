@@ -1,6 +1,15 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { getPromosStore, getTariffsStore } from "$lib/admin/context";
-  import { Plus, RefreshCw, Sliders, Tag, Trash2, User } from "$components/ui/icons.js";
+  import {
+    Link2,
+    Plus,
+    RefreshCw,
+    Sliders,
+    Tag,
+    TelegramOutline,
+    Trash2,
+    User,
+  } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import { tariffDisplayName } from "$lib/admin/tariffDisplay";
   import {
@@ -29,45 +38,34 @@
     PromoStatusFilter,
   } from "$lib/admin/stores/promosStore.svelte";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
-  import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import {
     formatAdminPromoEffect,
     formatAdminPromoEligibility,
+    type PromoEffectSource,
   } from "$lib/admin/promoEffectDisplay.js";
-  import type { PromoEffectSource } from "$lib/admin/promoEffectDisplay.js";
+
+  import {
+    effectUsesCheckout,
+    hasFixedGrant,
+    toggledEffectPatch,
+    type CreateNumberField,
+    type PromoDraft,
+    type PromoEffectKind,
+  } from "$lib/admin/promoEffectDraft";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Promo = components["schemas"]["PromoOut"];
-  type PromoDraft = Omit<components["schemas"]["PromoCreateBody"], "valid_days"> & {
-    valid_days: number;
-  };
   type PromoPatch = components["schemas"]["PromoUpdateBody"];
   type PromoActivation = components["schemas"]["PromoActivationOut"];
-  type CreateNumberField =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier"
-    | "min_subscription_days"
-    | "min_traffic_gb"
-    | "max_activations"
-    | "valid_days";
-  type PromoEffectKind =
-    | "bonus_days"
-    | "regular_traffic_gb"
-    | "premium_traffic_gb"
-    | "discount_percent"
-    | "duration_multiplier"
-    | "traffic_multiplier";
   type PromoEditTab = "settings" | "activations";
   type PromoEditField =
     | "is_active"
     | "applies_to"
     | "max_activations"
+    | "max_uses_per_user"
     | "valid_until"
     | "bonus_days"
+    | "balance_amount_minor"
     | "regular_traffic_gb"
     | "premium_traffic_gb"
     | "bonus_requires_payment"
@@ -82,10 +80,12 @@
     "is_active",
     "applies_to",
     "max_activations",
+    "max_uses_per_user",
     "valid_until",
   ];
   const EFFECT_EDIT_FIELDS: readonly PromoEditField[] = [
     "bonus_days",
+    "balance_amount_minor",
     "regular_traffic_gb",
     "premium_traffic_gb",
     "bonus_requires_payment",
@@ -123,6 +123,11 @@
       .filter((tariff) => tariff.billing_model !== "traffic")
       .map((tariff) => ({ value: tariff.key, label: tariffDisplayName(tariff) }))
   );
+  const upgradeTargets = $derived(
+    tariffsStore.tariffsCatalog.tariffs
+      .filter((tariff) => tariff.enabled && tariff.billing_model === "period")
+      .map((tariff) => ({ value: tariff.key, label: tariffDisplayName(tariff) }))
+  );
   const promosTable = new TableHandler<Promo>();
 
   const promos = $derived(promosStore.promos as Promo[]);
@@ -133,6 +138,7 @@
   const promosScope = $derived(promosStore.promosScope as PromoScopeFilter);
   const promosLoading = $derived(Boolean(promosStore.promosLoading));
   const promoKind = $derived(String(promosStore.promoKind || "shared"));
+  const showPromoSource = $derived(promoKind === "personal");
   // The split only means something once some code carries an owner, so an
   // install that never issues one keeps the plain single list.
   let openBirthdaySettings = $state(false);
@@ -174,6 +180,7 @@
   );
   const promoEffectDirtyFields = $derived({
     bonus_days: editFieldDirty("bonus_days") || editFieldDirty("bonus_requires_payment"),
+    balance_amount_minor: editFieldDirty("balance_amount_minor"),
     regular_traffic_gb:
       editFieldDirty("regular_traffic_gb") || editFieldDirty("bonus_requires_payment"),
     premium_traffic_gb:
@@ -205,31 +212,63 @@
   const activationsPageCount = $derived(
     Math.max(1, Math.ceil(Number(activationsTotal || 0) / promosStore.ACTIVATIONS_PAGE_SIZE))
   );
-  const promoTableLayout = {
-    columnWidths: ["184px", "10%", "auto", "9%", "9%", "9%", "9%", "10%", "190px"],
+  const promoTableLayout = $derived({
+    columnWidths: showPromoSource
+      ? ["144px", "116px", "8%", "auto", "7%", "7%", "9%", "8%", "8%", "212px"]
+      : ["168px", "9%", "auto", "8%", "8%", "9%", "9%", "9%", "232px"],
     minWidth: "1040px",
-  };
+  });
+  const sourceLabel = $derived(at("promo_col_origin"));
+  const promoSortColumns = $derived(
+    (
+      [
+        ["code", at("promo_csv_code"), "asc"],
+        ["type", at("promo_col_type"), "asc"],
+        ["effect", at("promo_col_effect"), "desc"],
+        ["scope", at("promo_col_scope"), "asc"],
+        ["eligibility", at("promo_col_eligibility"), "asc"],
+        ["activations", at("promo_col_activations"), "desc"],
+        ["status", at("promo_col_status"), "desc"],
+        ["valid_until", at("promo_col_expires"), "asc"],
+      ] as const
+    ).map(([key, label, defaultDirection]) => ({
+      label,
+      asc: `${key}_asc`,
+      desc: `${key}_desc`,
+      defaultDirection,
+    }))
+  );
+  const sourceSort = $derived({
+    label: sourceLabel,
+    asc: "source_asc",
+    desc: "source_desc",
+    defaultDirection: "asc",
+  } as const);
+  const visibleSortColumns = $derived(
+    showPromoSource
+      ? [promoSortColumns[0], sourceSort, ...promoSortColumns.slice(1)]
+      : promoSortColumns
+  );
   const promoHeaders = $derived([
-    at("promo_csv_code", {}, "Code"),
-    at("promo_col_type", {}, "Type"),
-    at("promo_col_effect", {}, "Effect"),
-    at("promo_col_scope", {}, "Scope"),
-    at("promo_col_eligibility", {}, "Eligibility"),
-    at("promo_col_activations", {}, "Uses"),
-    at("promo_col_status", {}, "Status"),
-    at("promo_col_expires", {}, "Expires"),
+    ...visibleSortColumns.map((column) => column.label),
     at("actions", {}, "Actions"),
   ]);
-  const promoSortColumns = [
-    { asc: "code_asc", desc: "code_desc", defaultDirection: "asc" },
-    { asc: "type_asc", desc: "type_desc", defaultDirection: "asc" },
-    { asc: "effect_asc", desc: "effect_desc", defaultDirection: "desc" },
-    { asc: "scope_asc", desc: "scope_desc", defaultDirection: "asc" },
-    { asc: "eligibility_asc", desc: "eligibility_desc", defaultDirection: "asc" },
-    { asc: "activations_asc", desc: "activations_desc", defaultDirection: "desc" },
-    { asc: "status_asc", desc: "status_desc", defaultDirection: "desc" },
-    { asc: "valid_until_asc", desc: "valid_until_desc", defaultDirection: "asc" },
-  ] satisfies AdminSortColumn<never>[];
+  const activeColumn = $derived(
+    promoSortColumns.find(({ asc, desc }) => asc === promosSort || desc === promosSort)
+  );
+  const promoMobileSortItems = $derived([
+    { value: "created_desc", label: at("sort_registered_desc") },
+    { value: sourceSort.asc, label: `${at("promo_sort_source")} ↑` },
+    { value: sourceSort.desc, label: `${at("promo_sort_source")} ↓` },
+    ...(activeColumn
+      ? [
+          {
+            value: promosSort,
+            label: `${activeColumn.label} ${promosSort === activeColumn.asc ? "↑" : "↓"}`,
+          },
+        ]
+      : []),
+  ]);
   const promoKindTabs = $derived([
     { value: "shared", label: at("promo_kind_shared", {}, "Shared") },
     { value: "personal", label: at("promo_kind_personal", {}, "Personal") },
@@ -273,32 +312,6 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  function positiveNumber(
-    value: number | string | null | undefined,
-    fallback: number,
-    minimum = 0
-  ): number {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > minimum ? parsed : fallback;
-  }
-
-  function hasFixedGrant(promo: PromoEffectSource): boolean {
-    return (
-      Number(promo.bonus_days || 0) > 0 ||
-      Number(promo.regular_traffic_gb || 0) > 0 ||
-      Number(promo.premium_traffic_gb || 0) > 0
-    );
-  }
-
-  function effectUsesCheckout(promo: PromoEffectSource): boolean {
-    return (
-      Boolean(promo.bonus_requires_payment) ||
-      Number(promo.discount_percent || 0) > 0 ||
-      Number(promo.duration_multiplier || 1) > 1 ||
-      Number(promo.traffic_multiplier || 1) > 1
-    );
-  }
-
   function comparableNumber(value: number | string | null | undefined): number | null {
     if (value == null || value === "") return null;
     const parsed = Number(value);
@@ -318,6 +331,15 @@
 
   function editFieldDirty(field: PromoEditField): boolean {
     if (!promoEditing) return false;
+    if (field === "max_uses_per_user") {
+      const { max_uses_per_user: previous = 1 } = promoEditing;
+      return promoEditDraft.max_uses_per_user !== previous;
+    }
+    if (field === "balance_amount_minor") {
+      return (
+        (promoEditDraft.balance_amount_minor || 0) !== (promoEditing.balance_amount_minor || 0)
+      );
+    }
     if (field === "is_active") {
       return Boolean(promoEditDraft.is_active) !== Boolean(promoEditing.is_active);
     }
@@ -340,22 +362,6 @@
 
   function editDirtyCount(fields: readonly PromoEditField[]): number {
     return fields.filter((field) => editFieldDirty(field)).length;
-  }
-
-  function toggledEffectPatch(
-    kind: PromoEffectKind,
-    checked: boolean,
-    source: PromoEffectSource
-  ): Partial<PromoDraft> {
-    const values: Record<PromoEffectKind, number | null> = {
-      bonus_days: checked ? Math.max(1, Math.trunc(positiveNumber(source.bonus_days, 7))) : 0,
-      regular_traffic_gb: checked ? positiveNumber(source.regular_traffic_gb, 50) : 0,
-      premium_traffic_gb: checked ? positiveNumber(source.premium_traffic_gb, 20) : 0,
-      discount_percent: checked ? positiveNumber(source.discount_percent, 10) : null,
-      duration_multiplier: checked ? positiveNumber(source.duration_multiplier, 2, 1) : null,
-      traffic_multiplier: checked ? positiveNumber(source.traffic_multiplier, 2, 1) : null,
-    };
-    return { [kind]: values[kind] } as Partial<PromoDraft>;
   }
 
   function toggleCreateEffect(kind: PromoEffectKind, checked: boolean): void {
@@ -449,7 +455,27 @@
     return at("user", {}, "User");
   }
 
+  function promoSourceBadge(promo: Promo): { label: string; variant: AdminBadgeVariant } {
+    const source = promo.issuance_source;
+    switch (source?.kind) {
+      case "manual":
+        return { label: at("promo_source_manual"), variant: "muted" };
+      case "birthday":
+        return { label: at("promo_source_birthday"), variant: "warning" };
+      case "survey":
+        return { label: at("promo_source_survey"), variant: "muted" };
+      case "plugin": {
+        const plugin = source.plugin?.replace(/^[a-z]{2,3}$/, (id) => id.toUpperCase());
+        const label = plugin || at("promo_source_plugin");
+        return { label: source.reason ? `${label} — ${source.reason}` : label, variant: "info" };
+      }
+      default:
+        return { label: at("promo_source_unknown"), variant: "muted" };
+    }
+  }
+
   function promoType(promo: Promo | PromoPatch): string {
+    if (promo.balance_amount_minor) return at("promo_effect_balance_title");
     const hasBonus = Number(promo.bonus_days || 0) > 0;
     const hasRegularTraffic = Number(promo.regular_traffic_gb || 0) > 0;
     const hasPremiumTraffic = Number(promo.premium_traffic_gb || 0) > 0;
@@ -471,7 +497,14 @@
   }
 
   function effectText(promo: PromoEffectSource): string {
-    return formatAdminPromoEffect(promo, at, { includeGrantMode: true });
+    const effect = formatAdminPromoEffect(promo, at, { includeGrantMode: true });
+    return promo.partner_id
+      ? effect +
+          " · " +
+          at(promo.partner_enabled ? "promo_partner_badge" : "promo_partner_paused", {
+            id: promo.partner_id,
+          })
+      : effect;
   }
 
   function promoStatus(promo: Promo): { label: string; variant: "success" | "warning" | "muted" } {
@@ -527,6 +560,8 @@
     const parsed = nullableNumber(value);
     if (field === "bonus_days") {
       promosStore.updateDraft({ bonus_days: Number(parsed || 0) });
+    } else if (field === "balance_amount_minor") {
+      promosStore.updateDraft({ balance_amount_minor: parsed ?? -1 });
     } else if (field === "regular_traffic_gb") {
       promosStore.updateDraft({ regular_traffic_gb: Number(parsed || 0) });
     } else if (field === "premium_traffic_gb") {
@@ -629,9 +664,23 @@
       <RefreshCw size={15} />{at("refresh", {}, "Refresh")}
     </AdminButton>
   {/snippet}
+  {#snippet footer()}
+    {#if showPromoSource && (promosTotal || promosLoading)}
+      <div class="promo-mobile-sort admin-toolbar-field">
+        <span class="admin-toolbar-field-label">{at("sort")}</span>
+        <AdminSelect
+          value={promosSort || "created_desc"}
+          items={promoMobileSortItems}
+          class="admin-toolbar-select"
+          ariaLabel={at("sort")}
+          onValueChange={promosStore.setSort}
+        />
+      </div>
+    {/if}
+  {/snippet}
 </AdminListToolbar>
 
-<div class="admin-table-wrap admin-promos-table-wrap">
+<div class="admin-table-wrap admin-promos-table-wrap" class:promo-personal-table={showPromoSource}>
   {#if promosLoading}
     <AdminTableSkeleton
       headers={promoHeaders}
@@ -679,68 +728,29 @@
     <AdminTable class="admin-promos-table" {...promoTableLayout}>
       <thead>
         <tr>
-          <AdminSortableHeader
-            label={at("promo_csv_code", {}, "Code")}
-            column={promoSortColumns[0]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_type", {}, "Type")}
-            column={promoSortColumns[1]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_effect", {}, "Effect")}
-            column={promoSortColumns[2]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_scope", {}, "Scope")}
-            column={promoSortColumns[3]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_eligibility", {}, "Eligibility")}
-            column={promoSortColumns[4]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_activations", {}, "Uses")}
-            column={promoSortColumns[5]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_status", {}, "Status")}
-            column={promoSortColumns[6]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
-          <AdminSortableHeader
-            label={at("promo_col_expires", {}, "Expires")}
-            column={promoSortColumns[7]}
-            currentSort={promosSort}
-            {at}
-            onSort={promosStore.setSort}
-          />
+          {#each visibleSortColumns as column (column.asc)}
+            <AdminSortableHeader
+              label={column.label}
+              {column}
+              currentSort={promosSort}
+              {at}
+              onSort={promosStore.setSort}
+            />
+          {/each}
           <th class="admin-cell-actions">{at("actions", {}, "Actions")}</th>
         </tr>
       </thead>
-      <VirtualTableRows rows={promoRows} colspan={9} rowHeight={70} getKey={(p) => p.id}>
+      <VirtualTableRows
+        rows={promoRows}
+        colspan={promoHeaders.length}
+        rowHeight={70}
+        getKey={(p) => p.id}
+      >
         {#snippet children(p)}
           {@const status = promoStatus(p)}
+          {@const toggleLabel = p.is_active
+            ? at("btn_disable", {}, "Off")
+            : at("btn_enable", {}, "On")}
           <tr data-admin-code-id={p.id}>
             <td class="admin-cell-primary" data-label={at("promo_csv_code", {}, "Code")}>
               <AdminEntityLink
@@ -762,6 +772,14 @@
                 </button>
               {/if}
             </td>
+            {#if showPromoSource}
+              {@const source = promoSourceBadge(p)}
+              <td data-label={sourceLabel}>
+                <AdminBadge variant={source.variant} wrap title={source.label}>
+                  {source.label}
+                </AdminBadge>
+              </td>
+            {/if}
             <td data-label={at("promo_col_type", {}, "Type")}>
               <div class="admin-promo-type">
                 <AdminBadge variant="muted">{promoType(p)}</AdminBadge>
@@ -811,6 +829,29 @@
             <td class="admin-cell-actions" data-label={at("actions", {}, "Actions")}>
               <div class="admin-promo-actions">
                 <AdminButton
+                  data-admin-action="copy-code-bot-link"
+                  size="icon"
+                  variant="ghost"
+                  disabled={!p.bot_link}
+                  title={at("promo_copy_bot_link")}
+                  aria-label={at("promo_copy_bot_link")}
+                  onclick={() => promosStore.copyToClipboard(p.bot_link, at("promo_link_copied"))}
+                >
+                  <TelegramOutline />
+                </AdminButton>
+                <AdminButton
+                  data-admin-action="copy-code-webapp-link"
+                  size="icon"
+                  variant="ghost"
+                  disabled={!p.webapp_link}
+                  title={at("promo_copy_webapp_link")}
+                  aria-label={at("promo_copy_webapp_link")}
+                  onclick={() =>
+                    promosStore.copyToClipboard(p.webapp_link, at("promo_link_copied"))}
+                >
+                  <Link2 size={16} aria-hidden="true" />
+                </AdminButton>
+                <AdminButton
                   data-admin-action="open-code-settings"
                   size="icon"
                   variant="ghost"
@@ -824,9 +865,10 @@
                   class="admin-promo-toggle-btn"
                   data-admin-action="toggle-code"
                   size="sm"
+                  title={toggleLabel}
                   onclick={() => promosStore.togglePromo(p)}
                 >
-                  {p.is_active ? at("btn_disable", {}, "Off") : at("btn_enable", {}, "On")}
+                  <span class="admin-promo-toggle-label">{toggleLabel}</span>
                 </AdminButton>
                 <AdminButton
                   data-admin-action="delete-code"
@@ -866,14 +908,19 @@
   {at}
   open={promoCreateOpen}
   draft={promoDraft}
+  balanceCurrency={promosStore.promoBalanceCurrency}
+  creating={Boolean(promosStore.promoCreating)}
   usesCheckout={promoCreateUsesCheckout}
   {scopeItems}
+  searchPartners={promosStore.searchPromoPartners}
   tariffItems={subscriptionTariffs}
+  {upgradeTargets}
   onClose={() => promosStore.setCreateOpen(false)}
   onCreate={promosStore.createPromo}
   onCodeInput={(code) => promosStore.updateDraft({ code })}
   onScopeChange={(scope) => promosStore.updateDraft(promoScopePatch(scope) as Partial<PromoDraft>)}
   onRestrictionsChange={(patch) => promosStore.updateDraft(patch)}
+  onUserLimitChange={(value) => promosStore.updateDraft({ max_uses_per_user: value })}
   onEffectEnabledChange={toggleCreateEffect}
   onNumberInput={updateCreateNumber}
   onBonusRequiresPaymentChange={setCreateBonusRequiresPayment}
@@ -900,6 +947,7 @@
   {promoEditTab}
   {promoEditUsesCheckout}
   {promoEditing}
+  balanceCurrency={promoEditing?.balance_currency || promosStore.promoBalanceCurrency}
   {promoEffectDirtyCount}
   {promoEffectDirtyFields}
   {promoEligibilityDirtyCount}
@@ -909,6 +957,7 @@
   onScopeChange={(scope) => promosStore.updateEditDraft(promoScopePatch(scope))}
   {scopeItems}
   tariffItems={subscriptionTariffs}
+  {upgradeTargets}
   onEffectEnabledChange={toggleEditEffect}
   {selectPromoEditTab}
   {setEditBonusRequiresPayment}
@@ -916,3 +965,24 @@
   {updateEditValidUntil}
   {validUntilInputValue}
 />
+
+<style>
+  .promo-mobile-sort {
+    display: none;
+  }
+  @media (min-width: 721px) {
+    .promo-personal-table :global(.admin-promos-table th),
+    .promo-personal-table :global(.admin-promos-table td) {
+      padding-inline: 12px;
+    }
+    .promo-personal-table :global(.admin-promos-table td.admin-cell-actions) {
+      padding-inline-start: 4px;
+    }
+  }
+  @media (max-width: 720px) {
+    .promo-mobile-sort {
+      display: grid;
+      gap: 6px;
+    }
+  }
+</style>

@@ -24,6 +24,54 @@ async function expectAnimationSetting(flows: Locator, animated: boolean): Promis
 }
 
 for (const width of [390, 1280]) {
+  test(`checkout retains a code across eligible and ineligible periods at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/demo/runtime/home?mock=checkout-no-addons");
+    await page.locator('[data-webapp-action="open-payment"]:visible').first().click();
+    const dialog = page.locator(".dialog-card.webapp-payment-dialog");
+    const periods = dialog.locator(".period-card");
+    const shortPeriod = periods.filter({ hasText: "1 месяц" });
+    const eligiblePeriod = periods.filter({ hasText: "3 месяца" });
+    const payButton = dialog.getByRole("button", { name: /^Оплатить/ });
+    const promoInput = dialog.locator(".checkout-promo-input");
+
+    await shortPeriod.click();
+    await expect(payButton).toBeEnabled();
+    const regularPrice = await payButton.locator("number-flow-svelte").getAttribute("aria-label");
+    await promoInput.fill("demo90");
+    await dialog.locator(".checkout-promo-action .btn").click();
+    await expect(promoInput).toHaveValue("DEMO90");
+    await expect(promoInput).toHaveAttribute("readonly", "");
+    await expect(dialog.locator(".checkout-promo-discount-marker")).toContainText("От 90 дней");
+    await expect(periods.locator(".promo-price-pair")).toHaveCount(3);
+    await expect(shortPeriod.locator(".promo-price-pair")).toHaveCount(0);
+    await expect(payButton.locator("number-flow-svelte")).toHaveAttribute(
+      "aria-label",
+      regularPrice!
+    );
+    await expect(payButton).toBeEnabled();
+    await expect(payButton.locator(".lucide-lock-keyhole")).toHaveCount(0);
+
+    await eligiblePeriod.click();
+    await expect(payButton.locator(".promo-price-pair b number-flow-svelte")).toHaveAttribute(
+      "aria-label",
+      /632/
+    );
+    await expect(payButton).toBeEnabled();
+
+    await shortPeriod.click();
+    await expect(payButton.locator("number-flow-svelte")).toHaveAttribute(
+      "aria-label",
+      regularPrice!
+    );
+    await expect(payButton.locator(".promo-price-pair")).toHaveCount(0);
+    await expect(payButton).toBeEnabled();
+    await expect(promoInput).toHaveValue("DEMO90");
+    await expect(promoInput).toHaveAttribute("readonly", "");
+  });
+
   for (const [flow, mock] of [
     ["purchase", "no-subscription"],
     ["renewal", "checkout-addons"],

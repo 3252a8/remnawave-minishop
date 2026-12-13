@@ -37,6 +37,13 @@ export class AdminUi {
     (this.host.phrases()[key] ?? key).replace(/\{([a-z_0-9]+)\}/gi, (match, name) =>
       Object.hasOwn(values, name) ? String(values[name]) : match);
 
+  /** The web panel's `at`: an `admin_` key, so shared admin formatters word text the same way. */
+  at = (key: string, values: Record<string, unknown> = {}, fallback = '') => {
+    const name = `admin_${key}`;
+    if (!Object.hasOwn(this.host.phrases(), name)) return fallback || name;
+    return this.t(name, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v)])));
+  };
+
   button(key: string, activate: Activate, values?: Format): Button {
     return { label: this.t(key, values), activate };
   }

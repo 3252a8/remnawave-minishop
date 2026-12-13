@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerRuntimeExtensions } from "./runtimeExtensions";
-import { ADMIN_UI_SLOTS, ADMIN_SECTION_TABS } from "./extensionRegistry";
+import { get } from "svelte/store";
+import { ADMIN_UI_SLOTS, ADMIN_SECTION_TABS, adminExtensionRevision } from "./extensionRegistry";
 import { ADMIN_SECTIONS, resolveAdminSectionId } from "./registry";
 
 afterEach(() => {
@@ -14,6 +15,38 @@ const plugin = (id: string) => ({
 });
 
 describe("runtime UI registrations", () => {
+  it("preserves mounted descriptors and styles on an unchanged refresh and restores missing styles", () => {
+    const head = {
+      appendChild: vi.fn((link: { parentNode: unknown }) => {
+        link.parentNode = head;
+      }),
+    };
+    vi.stubGlobal("document", {
+      head,
+      createElement: () => ({ parentNode: null, remove: vi.fn() }),
+    });
+    const sample = plugin("sample");
+    const styles = [sample.entry.replace("index.js", "style.css")];
+    registerRuntimeExtensions([
+      { ...sample, sections: [{ id: "sample-screen", view: "screen" }], styles },
+    ]);
+    const initialSection = ADMIN_SECTIONS.find((section) => section.id === "sample-screen");
+    const initialRevision = get(adminExtensionRevision);
+    expect(initialSection).toBeDefined();
+    expect(head.appendChild).toHaveBeenCalledOnce();
+
+    const refreshed = [{ styles, sections: [{ view: "screen", id: "sample-screen" }], ...sample }];
+    registerRuntimeExtensions(refreshed);
+    expect(get(adminExtensionRevision)).toBe(initialRevision);
+    expect(ADMIN_SECTIONS.find((section) => section.id === "sample-screen")).toBe(initialSection);
+    expect(head.appendChild).toHaveBeenCalledOnce();
+
+    head.appendChild.mock.calls[0][0].parentNode = null;
+    registerRuntimeExtensions(refreshed);
+    expect(head.appendChild).toHaveBeenCalledTimes(2);
+    expect(get(adminExtensionRevision)).toBe(initialRevision + 1);
+  });
+
   it("registers tab-only packages and keeps identical local ids from separate owners", () => {
     registerRuntimeExtensions(
       ["sample", "second"].map((id) => ({

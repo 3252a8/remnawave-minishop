@@ -5,6 +5,7 @@
   import {
     focusFirstDialogControl,
     handleDialogFocusTrap,
+    restoreFocusOnDialogClose,
   } from "$lib/components/dialogFocusTrap.js";
   import { lockPageScroll } from "$lib/webapp/scrollLock.js";
   import type { Snippet } from "svelte";
@@ -33,6 +34,7 @@
     focusKey?: string;
     /** Escape transformed/scrolling ancestors when a dialog is nested in a card or dialog. */
     portal?: boolean;
+    mobileFullscreen?: boolean;
     titleIcon?: Snippet;
     headerContent?: Snippet;
     /** Fixed actions after the scrollable body. */
@@ -52,6 +54,7 @@
     focusOnOpen = true,
     focusKey = "",
     portal = false,
+    mobileFullscreen = false,
     titleIcon,
     headerContent,
     footer,
@@ -116,7 +119,9 @@
   <Portal disabled={!portal}>
     <div
       bind:this={overlay}
+      {@attach restoreFocusOnDialogClose}
       class="dialog"
+      class:dialog-mobile-fullscreen={mobileFullscreen}
       role="dialog"
       aria-modal="true"
       aria-label={title}

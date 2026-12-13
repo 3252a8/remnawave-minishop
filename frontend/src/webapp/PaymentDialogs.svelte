@@ -39,6 +39,7 @@
 
   let {
     api,
+    verifyCheckoutEmail,
     createPayment = () => {},
     deviceConfirmOpen = false,
     deviceDisconnectBusy = false,
@@ -51,6 +52,7 @@
     linkEmailOpen = false,
     linkEmailPending = "",
     linkEmailResendCooldown = 0,
+    linkEmailReason = "",
     linkEmailStatus = "",
     linkEmailValue = $bindable(""),
     hasMultipleTariffs = false,
@@ -98,6 +100,7 @@
     checkoutPromoDiscountPercent = 0,
     checkoutPromoAppliesTo = "all",
     checkoutPromoMinSubscriptionDays = null,
+    checkoutPromoExactSubscriptionDays = null,
     checkoutPromoMinTrafficGb = null,
     checkoutAddonPreset = null,
     applyCheckoutPromo = () => {},
@@ -116,6 +119,7 @@
     confirmSetPassword = () => {},
   }: {
     api: ApiClient["api"];
+    verifyCheckoutEmail?: () => void;
     createPayment?: BalancePaymentAction;
     deviceConfirmOpen?: boolean;
     deviceDisconnectBusy?: boolean;
@@ -128,6 +132,7 @@
     linkEmailOpen?: boolean;
     linkEmailPending?: string;
     linkEmailResendCooldown?: number;
+    linkEmailReason?: string;
     linkEmailStatus?: string;
     linkEmailValue?: string;
     hasMultipleTariffs?: boolean;
@@ -175,6 +180,7 @@
     checkoutPromoDiscountPercent?: number;
     checkoutPromoAppliesTo?: string;
     checkoutPromoMinSubscriptionDays?: number | null;
+    checkoutPromoExactSubscriptionDays?: number | null;
     checkoutPromoMinTrafficGb?: number | null;
     checkoutAddonPreset?: CheckoutAddonPreset | null;
     applyCheckoutPromo?: CheckoutPromoAction;
@@ -202,6 +208,7 @@
 
 <PaymentCheckoutDialog
   {api}
+  {verifyCheckoutEmail}
   {createPayment}
   {hasMultipleTariffs}
   {methods}
@@ -235,6 +242,7 @@
   {checkoutPromoDiscountPercent}
   {checkoutPromoAppliesTo}
   {checkoutPromoMinSubscriptionDays}
+  {checkoutPromoExactSubscriptionDays}
   {checkoutPromoMinTrafficGb}
   {checkoutAddonPreset}
   {applyCheckoutPromo}
@@ -283,6 +291,7 @@
   {linkEmailOpen}
   {linkEmailPending}
   {linkEmailResendCooldown}
+  {linkEmailReason}
   {linkEmailStatus}
   bind:linkEmailValue
   {closeLinkEmailDialog}

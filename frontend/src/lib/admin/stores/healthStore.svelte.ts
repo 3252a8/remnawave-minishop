@@ -1,4 +1,4 @@
-import { adminErrorMessage } from "../errors.js";
+import { adminLoadErrorMessage } from "../errors.js";
 import { buildAdminHealthPath } from "../../webapp/publicApi";
 import { unwrap, type ApiClient, type GetResponse } from "../../webapp/publicApi";
 
@@ -107,16 +107,13 @@ export function createHealthStore({
   });
 
   function healthErrorMessage(error: unknown): string {
-    if (error instanceof AdminHealthError && error.payload) {
-      return adminErrorMessage(error.payload, at, "load_failed");
-    }
-    return error instanceof Error ? error.message : String(error);
+    return adminLoadErrorMessage(error, at);
   }
 
   async function requestHealth(refresh: boolean): Promise<HealthResponse> {
     const data = await api(buildAdminHealthPath(refresh));
     if (!isOkResponse(data)) {
-      throw new AdminHealthError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminHealthError(adminLoadErrorMessage(data, at), data);
     }
     return unwrap(data);
   }

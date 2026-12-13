@@ -27,6 +27,7 @@ from bot.infra.event_payloads import (
     AccountExternalIdentityLinkedPayload,
     UserRegisteredPayload,
 )
+from bot.services.login_method_rewards import record_method
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.registration_invite_gate import evaluate_registration_invite
 from config.settings import Settings
@@ -384,6 +385,7 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
     created_user = False
     registration_partner_user_id: int | None = None
     identity_link_source: Literal["settings", "provider_verified_email"] | None = None
+    email_merge_source_user_id: int | None = None
     merged_source_user_ids: list[int] = []
     merged_source_panel_uuids: list[str] = []
     registration_event: UserRegisteredPayload | None = None
@@ -453,6 +455,16 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                     )
                     return response
                 user_id = requested_user_id
+                # Google vouches for this address, which proves ownership of the account
+                # registered with it. Offer to merge that account instead of leaving a twin.
+                if (
+                    provider.key == "google"
+                    and _google_email_is_authoritative(profile)
+                    and email_owner is not None
+                    and int(email_owner.user_id) != requested_user_id
+                    and not email_owner.is_banned
+                ):
+                    email_merge_source_user_id = int(email_owner.user_id)
             elif identity:
                 user_id = int(identity.user_id)
             else:
@@ -524,6 +536,8 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                         settings=settings,
                         current_user_id=None,
                         source="webapp",
+                        stage="register" if email else "preflight",
+                        email=email or None,
                     )
                     if invite.requires_invite:
                         return finish("invite_required")
@@ -556,6 +570,14 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
             if not user or user.is_banned:
                 return finish("access_denied")
             if not identity:
+                await record_method(
+                    session,
+                    settings,
+                    int(user_id),
+                    key,
+                    str(profile["subject"]),
+                    explicit_link=identity_link_source == "settings",
+                )
                 identity = UserExternalIdentity(
                     user_id=user_id,
                     provider=key,
@@ -573,6 +595,14 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                 and identity.email
                 and (not email_owner or int(email_owner.user_id) == int(user.user_id))
             ):
+                await record_method(
+                    session,
+                    settings,
+                    int(user.user_id),
+                    "email",
+                    identity.email,
+                    explicit_link=False,
+                )
                 user.email = identity.email
                 user.email_verified_at = datetime.now(UTC)
                 user.notification_email = identity.email
@@ -679,11 +709,24 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
         )
     await _invalidate_webapp_user_caches(settings, int(user_id), include_devices=True)
     token = create_webapp_session_token(settings, int(user_id))
+    status = "account_merge_required" if email_merge_source_user_id else "success"
     response = web.HTTPFound(
-        _redirect(key, purpose, "success", str(state.get("tariff_access_code") or ""))
+        _redirect(key, purpose, status, str(state.get("tariff_access_code") or ""))
     )
     _clear_state_cookie(response)
     _set_webapp_auth_cookies(response, settings, token, secrets.token_hex(32))
+    if email_merge_source_user_id:
+        # This Google sign-in is now a sign-in method of the kept account, the same proof
+        # the merge dialog would ask for, so only the explicit merge choice remains.
+        set_merge_proof(
+            response,
+            settings,
+            user_id=int(user_id),
+            source_user_id=email_merge_source_user_id,
+            provider="email",
+            subject=verified_email,
+            target_confirmed=True,
+        )
     return response
 
 
@@ -803,6 +846,14 @@ async def external_oauth_pending_verify_route(request: web.Request) -> web.Respo
 
             identity_was_linked = identity is None
             if identity_was_linked:
+                await record_method(
+                    session,
+                    settings,
+                    int(user.user_id),
+                    provider.key,
+                    str(pending["subject"]),
+                    explicit_link=False,
+                )
                 identity = UserExternalIdentity(
                     user_id=int(user.user_id),
                     provider=str(pending["provider"]),

@@ -768,7 +768,7 @@ async function exerciseDialogTabs(
   setPhase: (value: string) => void,
   phasePrefix: string
 ): Promise<void> {
-  const tabs = card.locator(".admin-tabs-trigger");
+  const tabs = card.getByRole("tablist").first().getByRole("tab");
   await expect(tabs).toHaveCount(expectedCount);
   for (let index = 0; index < expectedCount; index += 1) {
     setPhase(`${phasePrefix}:tab:${index + 1}`);
@@ -1306,29 +1306,36 @@ test("home actions stay at the viewport bottom when the logo changes size", asyn
     await page.goto(`${APP_URL}?path=/home&mock=compact`);
 
     const shell = page.locator(".app-shell");
-    const logo = page.locator(".home-brand .brand-mark");
-    const logoSlot = page.locator(".home-logo-slot");
-    const title = page.locator(".home-brand h1");
-    const actions = page.locator(".home-bottom");
-    await expect(actions).toBeVisible();
+    await expect(shell.locator(".home-compact-summary")).toBeVisible();
+    await expect(shell.locator(".home-bottom article.announcement")).toBeVisible();
 
     const bottomEdges: number[] = [];
     for (const scale of [0.75, 1.25, 3]) {
-      await shell.evaluate((element, value) => {
+      // Read every edge from the same frame, including after the home banner has loaded.
+      const bounds = await shell.evaluate((element, value) => {
         (element as HTMLElement).style.setProperty("--home-logo-scale-desktop", String(value));
         (element as HTMLElement).style.setProperty("--home-logo-scale-mobile", String(value));
+        const rect = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const logo = rect(".home-brand .brand-mark");
+        const slot = rect(".home-logo-slot");
+        const title = rect(".home-brand h1");
+        const actions = rect(".home-bottom");
+        return {
+          logoTop: logo.top,
+          logoBottom: logo.bottom,
+          slotTop: slot.top,
+          slotBottom: slot.bottom,
+          titleBottom: title.bottom,
+          actionsTop: actions.top,
+          actionsBottom: actions.bottom,
+          scrollHeight: document.documentElement.scrollHeight,
+        };
       }, scale);
-      const logoBox = (await logo.boundingBox())!;
-      const slotBox = (await logoSlot.boundingBox())!;
-      const titleBox = (await title.boundingBox())!;
-      const actionsBox = (await actions.boundingBox())!;
-      expect(logoBox.y).toBeGreaterThanOrEqual(slotBox.y - 1);
-      expect(logoBox.y + logoBox.height).toBeLessThanOrEqual(slotBox.y + slotBox.height + 1);
-      expect(titleBox.y + titleBox.height).toBeLessThan(actionsBox.y);
-      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(
-        viewport.height + 1
-      );
-      bottomEdges.push(actionsBox.y + actionsBox.height);
+      expect(bounds.logoTop).toBeGreaterThanOrEqual(bounds.slotTop - 1);
+      expect(bounds.logoBottom).toBeLessThanOrEqual(bounds.slotBottom + 1);
+      expect(bounds.titleBottom).toBeLessThan(bounds.actionsTop);
+      expect(bounds.scrollHeight).toBeLessThanOrEqual(viewport.height + 1);
+      bottomEdges.push(bounds.actionsBottom);
     }
 
     expect(Math.max(...bottomEdges) - Math.min(...bottomEdges)).toBeLessThanOrEqual(1);
@@ -1362,14 +1369,12 @@ test("device traffic bonuses stay legible on mobile", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("a theme can collapse the referral bonus list", async ({ page }) => {
+test("the referral list starts collapsed and can be reopened independently of tariff details", async ({
+  page,
+}) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
-
   await page.goto("/demo/runtime/invite?theme_preview=dark");
   await expect(page.locator(".referral-bonus-row").first()).toBeVisible();
-  await expect(page.locator(".referral-bonus-disclosure")).toHaveCount(0);
-
-  await page.goto("/demo/runtime/invite?theme_preview=ascii");
   const disclosure = page.locator(".referral-bonus-disclosure");
   const trigger = disclosure.locator(".referral-bonus-summary");
   await expect(disclosure).toHaveCount(1);
@@ -1385,6 +1390,36 @@ test("a theme can collapse the referral bonus list", async ({ page }) => {
   await expect(page.locator(".referral-bonus-row-nested")).toHaveCount(4);
   await expect(page.locator(".referral-bonus-row-nested").first()).toBeHidden();
 
+  await page.locator(".referral-tariff-summary").first().click();
+  await expect(page.locator(".referral-bonus-row-nested").first()).toBeVisible();
+  await trigger.press("Space");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(0);
+  await trigger.press("Enter");
+  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
+});
+
+test("disabling the appearance setting keeps the referral list visible even in a collapsing theme", async ({
+  page,
+}) => {
+  await page.setViewportSize(MOBILE_VIEWPORT);
+  await page.goto("/demo/runtime/admin/appearance?theme_preview=dark&lang=ru");
+  await page.locator(".appearance-preferences-trigger").click();
+  const toggle = page.getByRole("switch", { name: "Сворачивать список реферальных бонусов" });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await page
+    .locator(".appearance-action-bar")
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
+  await expect(page.locator(".appearance-unsaved-note")).toBeHidden();
+  await page.reload();
+  await page.locator(".appearance-preferences-trigger").click();
+  await expect(toggle).not.toBeChecked();
+
+  await page.goto("/demo/runtime/invite?theme_preview=ascii");
+  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
+  await expect(page.locator(".referral-bonus-disclosure")).toHaveCount(0);
   await page.locator(".referral-tariff-summary").first().click();
   await expect(page.locator(".referral-bonus-row-nested").first()).toBeVisible();
 });
@@ -1785,13 +1820,19 @@ test("partner account stays compact, table-driven, and keeps the tour ring local
 
   const overview = page.locator(".partner-overview-card");
   await expect(overview.locator(".partner-overview-head")).toContainText("Партнёрский кабинет");
-  await expect(overview.locator(".partner-link-item")).toHaveCount(2);
+  const items = overview.locator(".partner-link-item");
+  const promo = items.filter({ hasText: "Скидка 15% для ваших клиентов" });
+  await expect(promo.locator("code")).toHaveText("PARTNER15");
+  await expect(promo).toContainText("при первой покупке");
+  await expect(promo.getByRole("button", { name: "Копировать" })).toBeEnabled();
+  const telegramLink = items.filter({ hasText: "Ссылка Telegram" });
+  const webLink = items.filter({ hasText: "Ссылка для сайта" });
+  await expect(telegramLink.locator("code")).toHaveText(
+    "https://t.me/minishop_bot?start=p_Q7m2pK8v4"
+  );
+  await expect(webLink.locator("code")).toHaveText("https://example.com/?start=p_Q7m2pK8v4");
   await expect(overview.getByRole("button", { name: "Поделиться" })).toHaveCount(0);
   await expect(overview.getByRole("button", { name: "Открыть QR-код" })).toHaveCount(0);
-  await expect(overview.locator(".partner-link-item code")).toHaveText([
-    "https://t.me/minishop_bot?start=p_Q7m2pK8v4",
-    "https://example.com/?start=p_Q7m2pK8v4",
-  ]);
   await expect(page.locator(".partner-balance-card .partner-section-head")).toContainText(
     "Баланс и вывод"
   );
@@ -1841,9 +1882,8 @@ test("partner account stays compact, table-driven, and keeps the tour ring local
   await page.keyboard.press("Escape");
   await expect(withdrawalDialog).toBeHidden();
 
-  const firstLink = overview.locator(".partner-link-item").first();
-  const linkField = firstLink.locator("code");
-  const copyButton = firstLink.locator(".partner-copy-button");
+  const linkField = telegramLink.locator("code");
+  const copyButton = telegramLink.getByRole("button", { name: "Копировать" });
   const [fieldBox, copyBox] = await Promise.all([
     linkField.boundingBox(),
     copyButton.boundingBox(),
@@ -1999,16 +2039,19 @@ test("partner loading and empty chart states preserve their final geometry", asy
   await expect(emptyDashboardTables).toHaveText(["Заявок на вывод пока нет", "Партнёров пока нет"]);
 
   await page.goto("/demo/runtime/admin/stats?stats_scenario=empty_revenue&theme_preview=dark");
-  const emptyRevenueChart = page.locator(".admin-revenue-chart .admin-chart-empty");
+  const emptyRevenueChart = page.locator('[data-stats-chart="revenue"] .admin-chart-empty');
   await expect(emptyRevenueChart).toHaveText("Нет данных для графика");
-  await expect(page.locator(".admin-revenue-chart .admin-revenue-chart-body")).toHaveCount(0);
+  await expect(page.locator('[data-stats-chart="revenue"] .admin-revenue-chart-body')).toHaveCount(
+    0
+  );
 });
 
 test("admin charts reveal on entry, morph between ranges, and respect reduced motion", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
-  const revenueChart = page.locator(".admin-revenue-chart-body");
+  const revenueSection = page.locator('[data-stats-chart="revenue"]');
+  const revenueChart = revenueSection.locator(".admin-revenue-chart-body");
   await Promise.all([
     page.goto("/demo/runtime/admin/stats?theme_preview=dark"),
     // A cold admin bundle can take longer than Playwright's default assertion timeout.
@@ -2018,7 +2061,7 @@ test("admin charts reveal on entry, morph between ranges, and respect reduced mo
   await expect(revenueChart).toHaveAttribute("data-chart-motion", "idle", { timeout: 2_000 });
   await expect(revenueChart.locator(".admin-chart-tooltip.is-visible")).toBeVisible();
 
-  await page.getByRole("tab", { name: "30 дн.", exact: true }).click();
+  await revenueSection.getByRole("tab", { name: "30 дн.", exact: true }).click();
   await expect(revenueChart).toHaveAttribute("data-chart-motion", "morph");
   const chartGeometryFrames = [];
   for (let frame = 0; frame < 12; frame += 1) {
@@ -2046,15 +2089,9 @@ test("admin charts reveal on entry, morph between ranges, and respect reduced mo
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await expect(page.locator(".admin-revenue-chart-body")).toHaveAttribute(
-    "data-chart-motion",
-    "idle"
-  );
-  await page.getByRole("tab", { name: "90 дн.", exact: true }).click();
-  await expect(page.locator(".admin-revenue-chart-body")).toHaveAttribute(
-    "data-chart-motion",
-    "idle"
-  );
+  await expect(revenueChart).toHaveAttribute("data-chart-motion", "idle");
+  await revenueSection.getByRole("tab", { name: "90 дн.", exact: true }).click();
+  await expect(revenueChart).toHaveAttribute("data-chart-motion", "idle");
 });
 
 test("partner dashboard tables stay compact, sortable, and show six rows", async ({ page }) => {
@@ -2613,7 +2650,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
     ".admin-panel-version-trigger"
   );
   await expect(panelVersionTrigger).toBeVisible();
-  await expect(panelVersionTrigger).toContainText("v3.4.10");
+  await expect(panelVersionTrigger).toContainText("v3.4.11");
   await panelVersionTrigger.click();
   const panelVersionPopover = page.locator(".admin-panel-version-popover");
   await expect(panelVersionPopover).toBeVisible();
@@ -2635,7 +2672,9 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   await expect(activeAdminSection(page, "stats")).toBeVisible();
 
   setPhase("admin-dashboard:revenue-chart-hover");
-  const revenueChart = activeAdminSection(page, "stats").locator(".admin-revenue-chart-body");
+  const revenueChart = activeAdminSection(page, "stats").locator(
+    '[data-stats-chart="revenue"] .admin-revenue-chart-body'
+  );
   const revenueChartOver = revenueChart.locator(".u-over");
   await revenueChart.scrollIntoViewIfNeeded();
   await expect(revenueChartOver).toBeVisible();
@@ -2859,7 +2898,32 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
     ".dialog-card.admin-promo-dialog:not(.admin-promo-edit-dialog)"
   );
   await expect(createCodeDialog).toBeVisible();
-  await expect(createCodeDialog.locator(".admin-promo-effect-row")).toHaveCount(6);
+  const upgrade = createCodeDialog.getByRole("checkbox", {
+    name: "Перевести на тариф",
+    exact: true,
+  });
+  const otherEffects = [
+    "Партнёр",
+    "Бонусные дни",
+    "Обычный трафик",
+    "Премиум-трафик",
+    "Скидка",
+    "Множитель срока",
+    "Множитель трафика",
+  ];
+  await expect(upgrade).not.toBeChecked();
+  await upgrade.check();
+  await expect(createCodeDialog.getByRole("combobox", { name: "Целевой тариф" })).toBeEnabled();
+  for (const label of otherEffects) {
+    const effect = createCodeDialog.getByRole("checkbox", { name: label, exact: true });
+    await expect(effect).toBeVisible();
+    await expect(effect).toBeDisabled();
+  }
+  await upgrade.uncheck();
+  await expect(createCodeDialog.getByRole("combobox", { name: "Целевой тариф" })).toBeDisabled();
+  await expect(
+    createCodeDialog.getByRole("checkbox", { name: "Партнёр", exact: true })
+  ).toBeEnabled();
   await assertFormFieldsNamed(page, "admin-codes:create-dialog");
   await page.setViewportSize(MOBILE_VIEWPORT);
   const createCodeViewport = createCodeDialog.locator(
@@ -2871,6 +2935,7 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
       createCodeViewport.evaluate((element) => element.scrollHeight - element.clientHeight)
     )
     .toBeGreaterThan(100);
+  await createCodeViewport.evaluate((element) => (element.scrollTop = 0));
   const summaryTop = await createCodeSummary.evaluate(
     (element) => element.getBoundingClientRect().top
   );

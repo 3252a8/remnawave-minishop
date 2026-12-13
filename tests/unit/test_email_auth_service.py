@@ -1,5 +1,6 @@
 import ssl
 import unittest
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -7,8 +8,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from sqlalchemy.dialects import postgresql
 
-from bot.services.email_auth_service import EmailAuthService, is_valid_email
+from bot.services.email_auth_service import EmailAuthService, EmailCodeRequestResult, is_valid_email
 from bot.services.email_templates import EmailInlineImage
+from bot.services.registration_invite_gate import RegistrationInviteCheck, RegistrationInviteStatus
 from db.dal import security_dal
 
 
@@ -23,6 +25,10 @@ def _settings():
         BOT_TOKEN="bot-token",
         public_app_url="https://app.example.com/",
         email_auth_secret="email-auth-secret",
+        email_auth_configured=True,
+        REGISTRATION_INVITE_ONLY_ENABLED=True,
+        EMAIL_CODE_RESEND_SECONDS=60,
+        EMAIL_CODE_TTL_SECONDS=300,
     )
 
 
@@ -205,3 +211,74 @@ class EmailAuthConsumptionLockTests(unittest.IsolatedAsyncioTestCase):
         statement = session.execute.await_args.args[0]
         rendered = str(statement.compile(dialect=postgresql.dialect()))
         self.assertIn("FOR UPDATE", rendered)
+
+
+class EmailLoginRequestTests(unittest.IsolatedAsyncioTestCase):
+    async def test_login_delivery_requires_an_account_or_invite(self):
+        for existing, valid_invite, blocked_by_cooldown in (
+            (False, False, False),
+            (False, True, False),
+            (True, False, False),
+            (True, False, True),
+        ):
+            with self.subTest(
+                existing=existing, valid_invite=valid_invite, cooldown=blocked_by_cooldown
+            ):
+                service = EmailAuthService(_settings())
+                session = AsyncMock()
+                session.add = MagicMock()
+                send = AsyncMock()
+                user = SimpleNamespace(user_id=42) if existing else None
+                latest = (
+                    SimpleNamespace(
+                        created_at=datetime.now(UTC) - timedelta(seconds=1), consumed_at=None
+                    )
+                    if blocked_by_cooldown
+                    else None
+                )
+                invite_status = (
+                    RegistrationInviteStatus.VALID
+                    if valid_invite
+                    else RegistrationInviteStatus.MISSING
+                )
+                invite = AsyncMock(return_value=RegistrationInviteCheck(True, invite_status))
+                with (
+                    patch.object(service, "_get_latest_code", AsyncMock(return_value=latest)),
+                    patch.object(service, "_send_code_email", send),
+                    patch.object(
+                        security_dal,
+                        "check_throttle",
+                        AsyncMock(return_value=security_dal.ThrottleDecision(locked=False)),
+                    ),
+                    patch(
+                        "bot.services.email_auth_service.user_dal.get_user_by_email",
+                        AsyncMock(return_value=None),
+                    ),
+                    patch(
+                        "bot.services.email_auth_service.user_email_dal."
+                        "get_user_by_verified_email_address",
+                        AsyncMock(return_value=user),
+                    ),
+                    patch("bot.services.email_auth_service.evaluate_registration_invite", invite),
+                    patch("bot.services.email_auth_service.log_user_message_delivery", AsyncMock()),
+                ):
+                    result = await service.request_code(
+                        session,
+                        email="USER@example.com",
+                        purpose="login",
+                        language_code="en",
+                        referral_param="ABC123" if valid_invite else None,
+                    )
+
+                self.assertEqual(result, EmailCodeRequestResult(ok=True))
+                if (existing or valid_invite) and not blocked_by_cooldown:
+                    send.assert_awaited_once()
+                    session.add.assert_called_once()
+                    self.assertEqual(send.await_args.kwargs["email"], "user@example.com")
+                    self.assertIsNotNone(send.await_args.kwargs["magic_link"])
+                else:
+                    send.assert_not_awaited()
+                    session.add.assert_not_called()
+                self.assertEqual(invite.await_count, int(not existing))
+                if not existing:
+                    self.assertEqual(invite.await_args.kwargs["stage"], "preflight")

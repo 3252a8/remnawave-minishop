@@ -23,6 +23,7 @@ from ..shared import (
     sale_mode_base,
     sale_mode_tariff_key,
 )
+from ..shared.renewal_bundle import renewal_bundle_snapshot
 from .config import (
     TRIBUTE_PROVIDER,
     _as_utc,
@@ -226,6 +227,41 @@ class TributeShopWebhookMixin(TributeWebhookRuntime):
             "transaction_id": getattr(payload, "transaction_id", None),
             "status": "processing",
         }
+
+    async def _shop_renewal_bundle(
+        self,
+        session: AsyncSession,
+        *,
+        initial_payment: Payment,
+        cycle_provider_payment_id: str,
+    ) -> tuple[str | None, str | None]:
+        """Checkout bundle of one renewal charge, frozen on its first webhook.
+
+        The first order's bundle names the subscription as it was at checkout and
+        its one-time charges; a renewal must name the current subscription and
+        charge only the recurring part, as other provider-driven renewals do.
+        """
+        existing = await payment_dal.get_payment_by_provider_payment_id(
+            session,
+            TRIBUTE_PROVIDER,
+            cycle_provider_payment_id,
+            fresh=True,
+        )
+        if existing is not None and (
+            str(getattr(existing, "provider_payment_id", "") or "") == cycle_provider_payment_id
+        ):
+            # A retried webhook must describe the same order it created the first time.
+            return (
+                getattr(existing, "checkout_bundle_snapshot", None),
+                getattr(existing, "checkout_bundle_hash", None),
+            )
+        initial_snapshot = getattr(initial_payment, "checkout_bundle_snapshot", None)
+        if not initial_snapshot:
+            return None, None
+        active = await subscription_dal.get_active_subscription_by_user_id(
+            session, int(initial_payment.user_id)
+        )
+        return renewal_bundle_snapshot(initial_snapshot, active), None
 
     async def _finalize_shop_payment(
         self,
@@ -680,6 +716,12 @@ class TributeShopWebhookMixin(TributeWebhookRuntime):
                 regular_amount = getattr(initial_payment, "checkout_base_amount", None)
                 if regular_amount is None:
                     regular_amount = initial_payment.amount
+                cycle_provider_payment_id = f"shop_charge:{order_uuid}:{fingerprint}"
+                renewal_snapshot, renewal_hash = await self._shop_renewal_bundle(
+                    session,
+                    initial_payment=initial_payment,
+                    cycle_provider_payment_id=cycle_provider_payment_id,
+                )
                 cycle_payment = await payment_dal.ensure_payment_with_provider_id(
                     session,
                     user_id=int(initial_payment.user_id),
@@ -688,7 +730,7 @@ class TributeShopWebhookMixin(TributeWebhookRuntime):
                     months=months,
                     description=f"Tribute recurring charge: {order_uuid}",
                     provider=TRIBUTE_PROVIDER,
-                    provider_payment_id=f"shop_charge:{order_uuid}:{fingerprint}",
+                    provider_payment_id=cycle_provider_payment_id,
                     sale_mode=str(initial_payment.sale_mode),
                     tariff_key=str(initial_payment.tariff_key or "") or None,
                     purchased_gb=getattr(initial_payment, "purchased_gb", None),
@@ -720,16 +762,8 @@ class TributeShopWebhookMixin(TributeWebhookRuntime):
                         "entitlement_context_snapshot",
                         None,
                     ),
-                    checkout_bundle_snapshot=getattr(
-                        initial_payment,
-                        "checkout_bundle_snapshot",
-                        None,
-                    ),
-                    checkout_bundle_hash=getattr(
-                        initial_payment,
-                        "checkout_bundle_hash",
-                        None,
-                    ),
+                    checkout_bundle_snapshot=renewal_snapshot,
+                    checkout_bundle_hash=renewal_hash,
                 )
                 if hasattr(cycle_payment, "is_auto_renew"):
                     cycle_payment.is_auto_renew = True

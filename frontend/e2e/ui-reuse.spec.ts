@@ -10,6 +10,89 @@ type RelationshipCanvas = HTMLDivElement & {
 const adminUrl = (route: string) =>
   `/demo/runtime/admin/${route}?theme_preview=dark&mock=checkout-addons`;
 
+for (const width of [1440, 390]) {
+  test(`bulk traffic grant preserves only rejected selection at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => {
+      type Api = (path: string, options?: RequestInit) => Promise<unknown>;
+      type Bundle = { mount: (target: HTMLElement, props: { api: Api }) => unknown };
+      let bundle: Bundle | undefined;
+      const grants: { path: string; body: unknown }[] = [];
+      Object.defineProperty(window, "SubscriptionWebAppAdmin", {
+        configurable: true,
+        get: () => bundle,
+        set(value: Bundle) {
+          const mount = value.mount;
+          value.mount = (target, props) =>
+            mount(target, {
+              ...props,
+              api: async (path, options) => {
+                if (!path.endsWith("/traffic-grant")) return props.api(path, options);
+                grants.push({ path, body: JSON.parse(String(options?.body)) });
+                document.documentElement.dataset.testGrants = JSON.stringify(grants);
+                if (grants.length === 3) throw new Error("connection closed");
+                if (grants.length === 2) return { ok: false, error: "no_active_subscription" };
+                return { ok: true, grant: { kind: "regular", granted_bytes: 2 ** 32 } };
+              },
+            });
+          bundle = value;
+        },
+      });
+    });
+    await page.goto("/demo/runtime/admin/users");
+    const checkboxes = page.getByRole("checkbox", { name: /^Выбрать пользователя / });
+    const selectPage = page.getByRole("checkbox", { name: "Выбрать всех на странице" });
+    const bulk = page.locator("[data-users-bulk-actions]");
+    await selectPage.click();
+    await expect(selectPage).toBeChecked();
+    await expect(bulk.getByRole("status")).toHaveText("Выбрано: 25");
+    await bulk.getByRole("button", { name: "Снять выделение" }).click();
+    for (let index = 0; index < 3; index++) {
+      await checkboxes.nth(index).press("Space");
+    }
+    await expect(selectPage).toHaveAttribute("aria-checked", "mixed");
+    await expect(page).toHaveURL(/\/admin\/users\/?$/);
+    const actionMenu = bulk.locator("[data-users-bulk-trigger]");
+    const grant = page.locator('[data-users-bulk-action="traffic-grant"]');
+    await actionMenu.click();
+    await grant.click();
+    const dialog = page.getByRole("dialog", { name: "Начислить трафик" });
+    await expect(dialog.and(page.locator(":focus-within"))).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(actionMenu).toBeFocused();
+    await actionMenu.click();
+    await grant.click();
+    await dialog.getByRole("spinbutton").fill("4");
+    await dialog.getByRole("button", { name: "Начислить трафик" }).click();
+    const result = dialog.locator("[data-users-bulk-result]");
+    await expect(result).toContainText("Выполнено: 1");
+    await expect(result).toContainText("Отклонено: 1");
+    await expect(result).toContainText("Без подтверждения: 1");
+    const requests = await page.locator("html").getAttribute("data-test-grants");
+    expect(requests).not.toBeNull();
+    const grants = JSON.parse(requests ?? "[]") as { path: string; body: unknown }[];
+    expect(new Set(grants.map(({ path }) => path)).size).toBe(3);
+    expect(grants.map(({ body }) => body)).toEqual(
+      Array.from({ length: 3 }, () => ({ kind: "regular", gb: 4 }))
+    );
+    await dialog.getByRole("button", { name: "Закрыть", exact: true }).last().click();
+    await expect(bulk.getByRole("status")).toHaveText("Выбрано: 1");
+    await expect(checkboxes.nth(0)).not.toBeChecked();
+    await expect(checkboxes.nth(1)).toBeChecked();
+    await expect(checkboxes.nth(2)).not.toBeChecked();
+    if (width === 390) {
+      const card = page.locator("[data-mobile-user-id]").first();
+      const checkbox = card.locator(".admin-user-mobile-status").getByRole("checkbox");
+      await checkbox.click();
+      await expect(checkbox).toBeChecked();
+      await expect(page).toHaveURL(/\/admin\/users\/?$/);
+      await card.locator(".admin-user-cell-name").click();
+      await expect(page).toHaveURL(/\/admin\/users\/[^/?]+/);
+    }
+  });
+}
+
 test("user columns and scroll position stay stable while sorting", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.addInitScript(() => {
@@ -106,6 +189,130 @@ for (const width of [1440, 390]) {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "Открыть фильтры" })).toHaveText("Фильтры");
     }
+  });
+}
+
+for (const [width, language, theme] of [
+  [1440, "ru", "light"],
+  [1366, "ru", "dark"],
+  [390, "en", "dark"],
+  [320, "ru", "light"],
+] as const) {
+  test(`user toolbar and partner column adapt at ${width}px`, async ({ page }, testInfo) => {
+    const ru = language === "ru";
+    const blacklistLabel = ru ? "Чёрный список" : "Blacklist";
+    const matchLabel = ru ? "Есть совпадение" : "Match found";
+    const partnerLabel = ru ? "Партнерка" : "Partner";
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(
+      ({ language, blacklistLabel, matchLabel }) => {
+        localStorage.setItem("rw_minishop_demo_language", language);
+        type Api = (path: string, options?: RequestInit) => Promise<unknown>;
+        type Bundle = { mount: (target: HTMLElement, props: { api: Api }) => unknown };
+        let bundle: Bundle | undefined;
+        Object.defineProperty(window, "SubscriptionWebAppAdmin", {
+          configurable: true,
+          get: () => bundle,
+          set(value: Bundle) {
+            const mount = value.mount;
+            value.mount = (target, props) =>
+              mount(target, {
+                ...props,
+                api: async (path, options) => {
+                  const response = await props.api(path, options);
+                  if (new URL(path, location.origin).pathname !== "/admin/users") return response;
+                  const data = response as { users: object[] };
+                  const id = "minishop-blacklist:status";
+                  const enabled = new URL(location.href).searchParams.has("test_blacklist");
+                  return {
+                    ...data,
+                    user_balance_enabled: true,
+                    partner_balance_enabled: true,
+                    users: data.users.map((user, index) => ({
+                      ...user,
+                      partner_balance_amount_minor: 1250,
+                      extension_values: enabled ? { [id]: index ? "❎" : "⛔️" } : {},
+                    })),
+                    extension_columns: enabled
+                      ? [{ id, label: language === "ru" ? "ЧС" : "BL" }]
+                      : [],
+                    extension_filters: enabled
+                      ? [
+                          {
+                            id,
+                            label: blacklistLabel,
+                            options: [{ value: "match", label: matchLabel }],
+                          },
+                        ]
+                      : [],
+                  };
+                },
+              });
+            bundle = value;
+          },
+        });
+      },
+      { language, blacklistLabel, matchLabel }
+    );
+
+    const url = `/demo/runtime/admin/users?theme_preview=${theme}`;
+    const toolbar = page.locator(".admin-users-toolbar");
+    const blacklist = toolbar.getByRole("combobox", { name: blacklistLabel, exact: true });
+    const graph = toolbar.locator('[data-admin-action="open-relationships-graph"]');
+    const filters = toolbar.locator(".admin-list-toolbar-filters");
+    const partner =
+      width > 720
+        ? page.getByRole("columnheader", { name: partnerLabel, exact: true })
+        : page.locator(".admin-users-mobile-list").getByText(partnerLabel, { exact: true }).first();
+    const viewport = page.locator("html");
+
+    await page.goto(url);
+    await expect(graph).toBeVisible();
+    await expect(blacklist).toHaveCount(0);
+    await expect(toolbar).not.toHaveAttribute("style", /420px/);
+    await page.goto(`${url}&test_blacklist=1`);
+    await expect(blacklist).toBeVisible();
+    const [buttonBox, graphBox] = await Promise.all([blacklist.boundingBox(), graph.boundingBox()]);
+    expect(buttonBox).toMatchObject({ width: 36, height: 36, y: graphBox!.y });
+    expect(buttonBox!.x).toBeGreaterThan(graphBox!.x + graphBox!.width);
+    await noOverflow(viewport);
+    if (width > 720) {
+      const filterBox = (await filters.boundingBox())!;
+      expect(filterBox.y + filterBox.height).toBeCloseTo(buttonBox!.y + buttonBox!.height);
+      expect(filterBox.x + filterBox.width).toBeLessThan(graphBox!.x);
+      await expect(page.getByRole("columnheader", { name: "Тариф", exact: true })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "Рефы", exact: true })).toBeVisible();
+      await noOverflow(page.locator(".admin-table-wrap:has(table.admin-users-table)"));
+    }
+
+    await blacklist.press("Enter");
+    const match = page.getByRole("option", { name: matchLabel, exact: true });
+    await expect(match).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("blacklist-open.png") });
+    await page.keyboard.press("Escape");
+    await expect(blacklist).toBeFocused();
+    await blacklist.click();
+    await match.click();
+    await expect(page).toHaveURL(/extension_filter=minishop-blacklist%3Astatus%3Dmatch/);
+    await expect(partner).toBeHidden();
+    await toolbar.locator(".admin-users-filter-toggle").click();
+    const dialog = page.getByRole("dialog");
+    const balanceToggle = dialog.getByRole("checkbox", {
+      name: ru ? "Показывать баланс партнёрки" : "Show partner balance",
+    });
+    await expect(balanceToggle).not.toBeChecked();
+    await balanceToggle.click();
+    await page.screenshot({ path: testInfo.outputPath("user-filters.png") });
+    await dialog.getByRole("button", { name: ru ? "Готово" : "Done", exact: true }).click();
+    await expect(partner).toBeVisible();
+    if (width === 1440)
+      await noOverflow(page.locator(".admin-table-wrap:has(table.admin-users-table)"));
+
+    await page.goto(url);
+    await expect(partner).toBeVisible();
+    await expect(blacklist).toHaveCount(0);
+    await expect(toolbar).not.toHaveAttribute("style", /420px/);
+    await page.screenshot({ path: testInfo.outputPath("blacklist-disabled.png") });
   });
 }
 
@@ -264,6 +471,7 @@ for (const width of [1440, 768, 390, 320]) {
           rootRows: new Set(
             cy
               .nodes()
+              .toArray()
               .filter((node) => !targets.has(node.id()))
               .map((node) => Math.round(node.position("y")))
           ).size,
@@ -774,6 +982,8 @@ for (const width of [1440, 768, 390, 320]) {
         animations: "disabled",
       });
       await page.reload();
+      // The document loads before the lazy admin view mounts.
+      await graph.waitFor({ state: "visible", timeout: 15_000 });
       await expect(filter).toContainText(/Партнёры|Partners/);
       await expect(graph.locator(".relationships-stage")).toHaveAttribute("aria-busy", "false");
       await page.goBack();
@@ -993,6 +1203,44 @@ for (const [device, viewport] of [
   ["desktop", { width: 1440, height: 900 }],
   ["mobile", { width: 390, height: 844 }],
 ] as const) {
+  test(`promo balance effect is editable on ${device}`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.goto(
+      `/demo/runtime/admin/promos?theme_preview=${device === "mobile" ? "light" : "dark"}`
+    );
+    await page.getByRole("button", { name: "Создать код", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const effect = dialog.getByRole("checkbox", { name: "Личный баланс", exact: true });
+    const amount = dialog.getByRole("textbox", { name: "Сумма, RUB", exact: true });
+    const create = dialog.getByRole("button", { name: "Создать", exact: true });
+    await dialog.getByPlaceholder("AUTO").fill("CREDIT231");
+    await effect.check();
+    await expect(dialog.getByRole("combobox", { name: "Применений на человека" })).toHaveCount(0);
+    await expect(dialog.getByRole("checkbox", { name: "Бонусные дни", exact: true })).toBeHidden();
+    await expect(create).toBeDisabled();
+    await amount.fill("150,555");
+    await expect(amount).toHaveAttribute("aria-invalid", "true");
+    await expect(create).toBeDisabled();
+    await amount.fill("150,50");
+    await expect(amount).toHaveValue("150,50");
+    await expect(create).toBeEnabled();
+    await amount.evaluate((input) => input.scrollIntoView({ block: "center" }));
+    await noOverflow(dialog.locator(".dialog-body-scroll > .scroll-area__viewport"));
+    await page.screenshot({ path: testInfo.outputPath("balance-code-create.png") });
+    await create.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/\+.*150[.,]50.*на личный баланс/).first()).toBeVisible();
+    await page.getByRole("button", { name: "Редактировать", exact: true }).first().click();
+    await expect(amount).toHaveValue("150.5");
+    await amount.fill("175");
+    await amount.evaluate((input) => input.scrollIntoView({ block: "center" }));
+    await noOverflow(dialog.locator(".dialog-body-scroll > .scroll-area__viewport"));
+    await page.screenshot({ path: testInfo.outputPath("balance-code-edit.png") });
+    await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(/\+.*175[.,]00.*на личный баланс/).first()).toBeVisible();
+  });
+
   test(`promo expiry uses the shared calendar and preserves time on ${device}`, async ({
     page,
   }) => {
@@ -1431,10 +1679,19 @@ for (const [device, viewport] of [
       await expect(page.locator(".admin-list-toolbar-filters")).toBeHidden();
       await page.evaluate(() => {
         document.documentElement.style.setProperty("--telegram-fullscreen-fallback-top", "96px");
+        document.documentElement.style.setProperty("--tg-content-safe-area-inset-bottom", "30px");
       });
       await page.locator(".admin-users-filter-toggle").click();
       const dialog = page.locator(".admin-users-filter-dialog");
       await expect(dialog).toBeVisible();
+      await expect
+        .poll(() => dialog.boundingBox())
+        .toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+      const headingBounds = await dialog.locator(".dialog-head").boundingBox();
+      expect(headingBounds!.y).toBeGreaterThanOrEqual(96);
+      const shortViewport = { width: viewport.width, height: 460 };
+      await page.setViewportSize(shortViewport);
+      await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, ...shortViewport });
       await dialog.locator('.admin-select-trigger[aria-label="Фильтр"]').click();
       const menu = page.locator(".admin-select-content[data-state='open']");
       const menuViewport = menu.locator(".admin-select-viewport");
@@ -1442,16 +1699,25 @@ for (const [device, viewport] of [
       const menuBounds = await menu.boundingBox();
       expect(menuBounds).not.toBeNull();
       expect(menuBounds!.y).toBeGreaterThanOrEqual(96);
-      expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(viewport.height - 12);
-      const overflow = await menuViewport.evaluate((node) => node.scrollHeight - node.clientHeight);
-      expect(overflow).toBeGreaterThan(0);
+      expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(shortViewport.height - 12);
+      await expect
+        .poll(() => menuViewport.evaluate((node) => node.scrollHeight - node.clientHeight))
+        .toBeGreaterThan(0);
       await menuViewport.evaluate((node) => {
         node.scrollTop = node.scrollHeight;
       });
       await expect(menu.getByRole("option").last()).toBeInViewport();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
+      const done = dialog.getByRole("button", { name: "Готово", exact: true });
+      await done.scrollIntoViewIfNeeded();
+      await expect(done).toBeInViewport();
+      const doneBounds = await done.boundingBox();
+      expect(Math.round(doneBounds!.y + doneBounds!.height)).toBeLessThanOrEqual(
+        shortViewport.height - 30
+      );
       await dialog.locator(".dialog-head button").click();
+      await page.setViewportSize(viewport);
     }
 
     // Users have enough pages for the jump field; short lists show page buttons only.

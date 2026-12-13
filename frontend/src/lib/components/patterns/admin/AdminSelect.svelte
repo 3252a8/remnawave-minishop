@@ -4,6 +4,7 @@
   import { controlSizeClass, type ControlSize } from "$components/ui/controlSize";
   import { cn } from "$lib/utils.js";
   import { dynamicComponent } from "$lib/../admin/adminLazyComponents";
+  import type { Snippet } from "svelte";
   import { SELECT_ITEM_ICONS, type SelectItemIcon } from "./selectItemIcons";
 
   type SelectItem = {
@@ -11,6 +12,7 @@
     label: string;
     disabled?: boolean;
     locked?: boolean;
+    swatch?: string;
     group?: string;
     /** Neutral icon name; an unknown name simply renders no glyph. */
     icon?: SelectItemIcon | string;
@@ -22,12 +24,14 @@
     items?: SelectItem[];
     ariaLabel?: string;
     placeholder?: string;
+    triggerIcon?: Snippet;
     disabled?: boolean;
     side?: "bottom" | "left" | "right" | "top";
     align?: "center" | "end" | "start";
     sideOffset?: number;
     collisionPadding?: number;
     onValueChange?: (value: string) => void;
+    onOpen?: () => void;
     class?: string;
     contentClass?: string;
     controlSize?: ControlSize;
@@ -40,12 +44,14 @@
     items = [],
     ariaLabel = "",
     placeholder = "",
+    triggerIcon,
     disabled = false,
     side = "bottom",
     align = "start",
     sideOffset = 6,
     collisionPadding = 12,
     onValueChange = () => {},
+    onOpen,
     class: className = "",
     contentClass = "",
     controlSize,
@@ -84,6 +90,7 @@
 
   function updateCollisionPadding(open: boolean) {
     if (!open) return;
+    onOpen?.();
     const screen = document.querySelector<HTMLElement>(".admin-screen-wrap");
     if (!screen) return;
     const style = getComputedStyle(screen);
@@ -130,13 +137,25 @@
     class={cn("admin-select-trigger", controlSizeClass(controlSize), className)}
     data-control-size={controlSize}
     aria-label={ariaLabel || placeholder}
+    title={triggerIcon ? [ariaLabel, triggerLabel].filter(Boolean).join(" — ") : undefined}
   >
-    {#if selectedIcon}
-      {@const SelectedIcon = dynamicComponent(selectedIcon)}
-      <SelectedIcon size={14} class="admin-select-item-icon" />
+    {#if triggerIcon}
+      <span class="admin-select-trigger-icon" aria-hidden="true">{@render triggerIcon()}</span>
+    {:else}
+      {#if !multipleValues && selected?.swatch}<span
+          class="select-swatch"
+          style:background={selected.swatch}
+          aria-hidden="true"
+        ></span>{/if}
+      {#if selectedIcon}
+        {@const SelectedIcon = dynamicComponent(selectedIcon)}
+        <SelectedIcon size={14} class="admin-select-item-icon" />
+      {/if}
+      <span class="admin-select-value" title={multipleValues ? triggerLabel : undefined}
+        >{triggerLabel}</span
+      >
+      <ChevronDown size={14} class="admin-select-icon" />
     {/if}
-    <span title={multipleValues ? triggerLabel : undefined}>{triggerLabel}</span>
-    <ChevronDown size={14} class="admin-select-icon" />
   </Select.Trigger>
   <Select.Portal>
     <Select.Content
@@ -158,6 +177,11 @@
             disabled={item.disabled}
             class="admin-select-item"
           >
+            {#if item.swatch}<span
+                class="select-swatch"
+                style:background={item.swatch}
+                aria-hidden="true"
+              ></span>{/if}
             {#if itemIcon}
               {@const ItemIcon = dynamicComponent(itemIcon)}
               <ItemIcon size={14} class="admin-select-item-icon" />
@@ -175,6 +199,29 @@
 {/snippet}
 
 <style>
+  :global(.admin-select-trigger):has(> .admin-select-trigger-icon) {
+    width: 36px;
+    flex: 0 0 36px;
+    justify-content: center;
+    padding: 0;
+  }
+  .admin-select-trigger-icon {
+    display: inline-flex;
+  }
+  /* The label takes the free space, so a swatch or an icon before it does not
+     push it to the middle of the trigger. */
+  .admin-select-value {
+    flex: 1 1 auto;
+    text-align: left;
+  }
+  .select-swatch {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    flex: none;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
   /* A group reads as a section: the caption is paired with a hairline that
      runs to the edge, and every group after the first is separated from the
      items above it. */

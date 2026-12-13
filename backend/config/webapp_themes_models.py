@@ -119,6 +119,8 @@ class ThemeTokens(BaseModel):
     home_logo_scale: int | None = None
     home_logo_scale_desktop: int | None = None
     home_logo_scale_mobile: int | None = None
+    home_logo_width_desktop: int | None = None
+    home_logo_width_mobile: int | None = None
     admin_bg: str | None = None
     admin_surface: str | None = None
     admin_surface_2: str | None = None
@@ -148,7 +150,12 @@ class ThemeTokens(BaseModel):
         return f"#{hex_value}"
 
     @field_validator(
-        "home_logo_scale", "home_logo_scale_desktop", "home_logo_scale_mobile", mode="before"
+        "home_logo_scale",
+        "home_logo_scale_desktop",
+        "home_logo_scale_mobile",
+        "home_logo_width_desktop",
+        "home_logo_width_mobile",
+        mode="before",
     )
     @classmethod
     def _normalize_home_logo_scale(cls, value: Any) -> int | None:

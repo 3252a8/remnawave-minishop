@@ -39,11 +39,14 @@ PAYMENT_SUCCEEDED = "payment.succeeded"
 PAYMENT_CANCELED = "payment.canceled"
 SUBSCRIPTION_CREATED = "subscription.created"
 SUBSCRIPTION_EXTENDED = "subscription.extended"
+SUBSCRIPTION_TARIFF_CHANGED = "subscription.tariff_changed"
 SUBSCRIPTION_AUTO_RENEW_FAILED = "subscription.auto_renew_failed"
 SUBSCRIPTION_EXPIRED = "subscription.expired"
 SUBSCRIPTION_LAPSED = "subscription.lapsed"
 TRIAL_ACTIVATED = "trial.activated"
 USER_REGISTERED = "user.registered"
+USER_BANNED = "user.banned"
+USER_UNBANNED = "user.unbanned"
 PLANS_VIEWED = "plans.viewed"
 BOT_STARTED = "bot.started"
 ACCOUNT_EMAIL_LINKED = "account.email_linked"
@@ -51,6 +54,7 @@ ACCOUNT_TELEGRAM_LINKED = "account.telegram_linked"
 ACCOUNT_EXTERNAL_IDENTITY_LINKED = "account.external_identity_linked"
 ACCOUNT_MERGED = "account.merged"
 PROMO_CODE_APPLIED = "promo_code.applied"
+REWARD_GRANTED = "reward.granted"
 REFERRAL_BONUS_GRANTED = "referral.bonus_granted"
 SUPPORT_TICKET_CREATED = "support.ticket_created"
 SUPPORT_MESSAGE_CREATED = "support.message_created"
@@ -75,6 +79,10 @@ PARTNER_BALANCE_SPENT = "partner.balance_spent"
 EventHandler = Callable[[str, dict[str, Any]], Awaitable[None]]
 
 _subscribers: dict[str, list[EventHandler]] = {}
+
+
+def has_subscribers(event_name: str) -> bool:
+    return bool(_subscribers.get(event_name))
 
 
 def subscribe(event_name: str, handler: EventHandler) -> None:

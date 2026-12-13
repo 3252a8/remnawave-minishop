@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Input, ScrollArea } from "$components/ui/index.js";
+  import type { Snippet } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import { Search, X } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
@@ -10,6 +11,8 @@
 
   let {
     at,
+    images,
+    currentImage = "",
     open = false,
     description = "",
     search = $bindable(""),
@@ -23,6 +26,8 @@
     onSelect,
   }: {
     at: TranslateFn;
+    images?: Snippet;
+    currentImage?: string;
     open?: boolean;
     description?: string;
     search?: string;
@@ -50,7 +55,12 @@
     <div class="admin-icon-picker-body">
       <div class="admin-icon-picker-current">
         <span class="admin-icon-picker-current-preview" aria-hidden="true">
-          {#if CurrentIcon}
+          {#if currentImage}<img
+              src={currentImage}
+              alt=""
+              width="24"
+              height="24"
+            />{:else if CurrentIcon}
             <CurrentIcon size={24} />
           {/if}
         </span>
@@ -65,6 +75,7 @@
           </AdminButton>
         {/if}
       </div>
+      {@render images?.()}
       <div class="admin-icon-picker-toolbar">
         <label class="admin-icon-picker-search">
           <Search size={15} />

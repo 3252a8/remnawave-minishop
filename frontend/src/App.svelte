@@ -1,6 +1,7 @@
 <script lang="ts">
   import { setTrafficUnitLabel } from "$lib/webapp/trafficUnit.svelte";
   import { onMount, tick, untrack } from "svelte";
+  import { provideBannerMedia } from "./lib/webapp/bannerAppearance";
   import { captureAdvertising } from "./lib/webapp/advertising";
   import { Toaster, toast as sonnerToast } from "svelte-sonner";
   import { Tooltip } from "$components/ui/primitives.js";
@@ -38,6 +39,7 @@
     stripTopupQueryFromUrl,
   } from "./lib/webapp/deeplinks";
   import { createDocsDemoRouter } from "./lib/webapp/docsDemoRoutes.js";
+  import { restoreCheckoutMergeDestination } from "./lib/webapp/checkoutMergeDestination";
   import { readThemePreviewDraft, syncThemeGoogleFonts } from "./lib/webapp/themeStyle";
   import { computeAppShellView, type AppShellView } from "./lib/webapp/appShellView.js";
   import type { AppActionRuntime } from "./lib/webapp/appActionRuntime.js";
@@ -64,9 +66,11 @@
     normalizeThemePreference,
     THEME_PREFERENCE_DEFAULT,
   } from "./lib/webapp/themePreference.js";
+  import { startCustomerStartupPrefetch } from "./lib/webapp/startupPrefetch.js";
   import {
     loadThemePreference,
     readLocalThemePreference,
+    rememberRenderedThemeScheme,
     saveThemePreference,
   } from "./lib/webapp/themePreferenceStorage.js";
   import {
@@ -127,6 +131,7 @@
   const previewBoardComponent = stableMockRuntime?.PreviewBoard || null;
   const isDocsDemo = stableMockRuntime?.docsDemo === true;
   const routePrefix = isDocsDemo ? "/demo/runtime" : "";
+  restoreCheckoutMergeDestination(routePrefix);
   const query = new URLSearchParams(window.location.search);
   const miniAppStartPath = miniAppLaunchPath(
     window.location.search,
@@ -370,6 +375,7 @@
     syncBodyScrollLock,
     syncLoadedRoute,
   } = appFactories;
+  provideBannerMedia(dataClient.apiClient.apiBlob);
 
   $effect(() => {
     if (mode !== "app" || !data?.user) return;
@@ -485,6 +491,15 @@
     syncTelegramChrome(tg, effectiveThemeEntry?.tokens as Record<string, unknown> | null);
   });
 
+  // Lets the server render the next first frame in the scheme the customer
+  // sees. Admin screens and theme previews do not show the customer's theme.
+  $effect(() => {
+    if (screen === "admin" || previewThemeKey) return;
+    rememberRenderedThemeScheme(
+      effectiveThemeEntry?.active_variant || effectiveThemeEntry?.tokens?.color_scheme
+    );
+  });
+
   // Outside Telegram only: inside a Mini App the client reports its own scheme,
   // and the OS media query would fight it — a dark Telegram theme on a light
   // phone must stay dark.
@@ -533,7 +548,7 @@
         changeConfirmOpen ||
         topupModalOpen ||
         deviceTopupModalOpen ||
-        (emailAuthEnabled && linkEmailOpen) ||
+        linkEmailOpen ||
         (emailAuthEnabled && setPasswordOpen)
     );
   });
@@ -543,7 +558,7 @@
       closeLinkEmailDialog: () => accountStore.closeLinkEmailDialog(),
       closeSetPasswordDialog: () => accountStore.closeSetPasswordDialog(),
       emailAuthEnabled,
-      linkEmailOpen,
+      linkEmailOpen: linkEmailOpen && !accountStore.linkEmailForCheckout,
       setPasswordOpen,
     });
   });
@@ -639,6 +654,8 @@
       topupModalOpen,
     }),
     getWindowSearch: () => window.location.search,
+    hasCheckoutEntry: () =>
+      Boolean(initialCheckoutDeeplink || readCheckoutDeeplink() || readCheckoutPromoDeeplink()),
     hydrateSupportUnread,
     initialAdminSectionFromLocation,
     isDocsDemo: () => isDocsDemo,
@@ -664,6 +681,12 @@
     showAdminUnavailable: () => {
       showToast(t("wa_unavailable"));
     },
+    startCustomerPrefetch: (screen) =>
+      startCustomerStartupPrefetch(dataClient.apiClient, {
+        themeEffects: Boolean(CFG.adminThemeEffectsEnabled),
+        sessionKey: () => JSON.stringify([shellState.token, shellState.csrfToken]),
+        screen,
+      }),
     syncLoadedRoute,
   });
 
@@ -816,24 +839,22 @@
     style={shellStyle}
     toastOptions={{ class: "app-toast", unstyled: true }}
   />
-  {#key currentLang}
-    {#if isPreviewBoard}
-      {@const PreviewBoardComponent = previewBoardComponent}
-      <PreviewBoardComponent config={CFG} mockData={MOCK_DATA} />
-    {:else}
-      <AppModeContent
-        {routePrefix}
-        stores={appFactories}
-        {shellView}
-        {appActions}
-        viewState={appModeViewState}
-        controls={{ ...appFactories, t, termUnitLabel, setThemePreference }}
-        bind:adminMountTarget={shellState.adminMountTarget}
-        bind:languageMenuOpen={shellState.languageMenuOpen}
-        bind:screen={shellState.screen}
-      />
-    {/if}
-  {/key}
+  {#if isPreviewBoard}
+    {@const PreviewBoardComponent = previewBoardComponent}
+    <PreviewBoardComponent config={CFG} mockData={MOCK_DATA} />
+  {:else}
+    <AppModeContent
+      {routePrefix}
+      stores={appFactories}
+      {shellView}
+      {appActions}
+      viewState={appModeViewState}
+      controls={{ ...appFactories, t, termUnitLabel, setThemePreference }}
+      bind:adminMountTarget={shellState.adminMountTarget}
+      bind:languageMenuOpen={shellState.languageMenuOpen}
+      bind:screen={shellState.screen}
+    />
+  {/if}
 </Tooltip.Provider>
 
 <ThemeEffectsHost
@@ -848,7 +869,6 @@
   identity={themeEffectsIdentity(user)}
   themeKey={resolvedThemeKey}
   previewKey={previewThemeKey}
-  {t}
   context={{
     variant: effectiveThemeEntry?.active_variant === "light" ? "light" : "dark",
     colors: Object.fromEntries(

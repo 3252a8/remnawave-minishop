@@ -1,6 +1,6 @@
 import { demoMinishopId } from "../demoIdentities.js";
 import { withDemoAvatar, withDemoAvatarDetail, withDemoAvatarTicket } from "../demoAvatars.js";
-import { compareNullableDate, stringDate } from "../demoMockRuntime.js";
+import { compareNullableDate, paged, stringDate } from "../demoMockRuntime.js";
 import {
   DATASET,
   type DemoAdminUser,
@@ -13,8 +13,10 @@ import {
   demoSubscriptionRows as demoSubscriptions,
   isDemoActiveSubscription,
   demoSubscriptionPlan,
+  demoTariffOptions,
   demoHasUnmappedActiveSubscription,
 } from "./subscriptionPlans";
+import { USERS_EXTENSION_FILTER_QUERY_PARAM } from "$lib/admin/usersRouteFilters";
 import { subscriptionPlanFilter } from "$lib/admin/subscriptionPlans";
 import { demoPartnerRelationships } from "./partnerProgram";
 
@@ -125,6 +127,7 @@ export function withDemoReferralSummary(detail: DemoUserDetail): DemoUserDetail 
     user: withDemoAdminUserMetrics(user),
     hwid_devices: demoDeviceSummary(decorated),
     referral: {
+      reward_choice: user.is_banned ? null : "days",
       ...(decorated.referral || {}),
       inviter: inviter
         ? (withDemoAvatar(withDemoAdminUserMetrics(inviter)) as DemoAdminUser)
@@ -191,8 +194,19 @@ export function filterDemoUsers(params: URLSearchParams): DemoAdminUser[] {
   }
 
   const filter = params.get("filter") || "all";
-  if (filter === "active") out = out.filter((user) => !user.is_banned);
-  else if (filter === "banned") out = out.filter((user) => user.is_banned);
+  const audienceFilter = [
+    "active",
+    "active_today",
+    "referred",
+    "active_subscription",
+    "inactive_subscription",
+    "expired_subscription",
+    "paid",
+    "trial",
+    "free",
+  ].includes(filter);
+  if (audienceFilter) out = out.filter((user) => !user.is_banned);
+  if (filter === "banned") out = out.filter((user) => user.is_banned);
   else if (filter === "active_today") {
     const now = new Date();
     const todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -235,6 +249,39 @@ export function filterDemoUsers(params: URLSearchParams): DemoAdminUser[] {
   if (premiumTraffic !== "all") {
     out = out.filter((user) => (user.premium_traffic?.state || "none") === premiumTraffic);
   }
+
+  const registeredFrom = params.get("registered_from");
+  const registeredTo = params.get("registered_to");
+  const expiresFrom = params.get("expires_from");
+  const expiresTo = params.get("expires_to");
+  const payment = params.get("payments");
+  const squad = params.get("squad");
+  const deviceTerms = [params.get("platform"), params.get("device"), params.get("client")];
+  const inRange = (iso: string | null | undefined, from: string | null, to: string | null) => {
+    if (!from && !to) return true;
+    const day = iso?.slice(0, 10);
+    return Boolean(day && (!from || day >= from) && (!to || day <= to));
+  };
+  out = out.filter((user) => {
+    const seed = demoUserSeed(user);
+    const device = [
+      ["android", "pixel 8", "happ"],
+      ["ios", "iphone 15", "rabbithole"],
+      ["windows", "thinkpad", "v2rayn"],
+    ][seed % 3];
+    const squadId = DATASET.panelSquads?.[seed % (DATASET.panelSquads.length || 1)]?.uuid;
+    return (
+      inRange(user.registration_date, registeredFrom, registeredTo) &&
+      inRange(user.subscription_expires_at, expiresFrom, expiresTo) &&
+      (!payment || Number(user.payments_count ?? 0) > 0 === (payment === "paid")) &&
+      (!squad || (Boolean(user.panel_user_uuid) && squadId === squad)) &&
+      (!deviceTerms.some(Boolean) ||
+        (Boolean(user.panel_user_uuid) &&
+          deviceTerms.every(
+            (value, index) => !value || device[index].includes(value.toLowerCase())
+          )))
+    );
+  });
 
   const sort = params.get("sort") || "registered_desc";
   out.sort((a, b) => {
@@ -282,6 +329,47 @@ export function filterDemoUsers(params: URLSearchParams): DemoAdminUser[] {
   });
 
   return out;
+}
+
+export function demoUsersList(params: URLSearchParams, withExtension: boolean) {
+  const extension = { id: "example:segment", label: "Demo segment" };
+  const staffSelected =
+    withExtension &&
+    params.getAll(USERS_EXTENSION_FILTER_QUERY_PARAM).includes(`${extension.id}=staff`);
+  const users = filterDemoUsers(params);
+  const filtered = staffSelected ? users.filter((user) => user.user_id === 910001) : users;
+  const matching = params.get("matching") === "1";
+  const page = paged(filtered, params, 25);
+  const items = withDemoAvatars(matching ? [] : page.items);
+  return {
+    ok: true,
+    users: withExtension
+      ? items.map((user) => ({
+          ...user,
+          extension_values: { [extension.id]: user.user_id === 910001 ? "Staff" : null },
+        }))
+      : items,
+    ...(withExtension && {
+      extension_columns: [extension],
+      extension_filters: [{ ...extension, options: [{ value: "staff", label: "Staff" }] }],
+    }),
+    ...(matching && {
+      matching_users: filtered.map(
+        ({ user_id, minishop_id, first_name, last_name, username, email }) => ({
+          user_id,
+          minishop_id,
+          first_name,
+          last_name,
+          username,
+          email,
+        })
+      ),
+    }),
+    tariff_options: demoTariffOptions(),
+    total: page.total,
+    page: page.page,
+    page_size: page.pageSize,
+  };
 }
 
 export function demoSupportCounts(items: DemoTicket[] = demoSupportTickets()): DemoRecord {

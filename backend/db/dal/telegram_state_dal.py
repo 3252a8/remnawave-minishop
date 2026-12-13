@@ -80,6 +80,10 @@ async def record_channel_membership(
             ),
         )
         .values(
+            channel_first_verified_for=channel_id if is_member else User.channel_first_verified_for,
+            channel_first_verified_telegram_id=telegram_id
+            if is_member
+            else User.channel_first_verified_telegram_id,
             channel_subscription_verified=is_member,
             channel_subscription_checked_at=observed_at,
             channel_subscription_verified_for=channel_id,

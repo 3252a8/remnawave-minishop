@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import ru from "../../locales/ru.json";
 import en from "../../locales/en.json";
+import { DEFAULT_DARK_THEME } from "../src/lib/webapp/previewMock/themes";
 import type { createThemeEffectsRuntime } from "../src/lib/webapp/themeEffectsRuntime";
 import type { createThemeEffectHost, ThemeEffectModule } from "../src/lib/webapp/themeEffectsSdk";
 
@@ -27,11 +28,21 @@ async function bundle(file: string, globalName: string) {
 
 async function installViewerFixture(
   page: Page,
-  viewer: { isAdmin: boolean; enabled: boolean; language?: "ru" | "en" }
+  viewer: {
+    isAdmin: boolean;
+    enabled: boolean;
+    language?: "ru" | "en";
+    legacyUserToggleEnabled?: boolean;
+  }
 ) {
-  const digest = "b".repeat(64);
   const state = {
     requests: 0,
+    themeKey: "dark",
+    digest: "b".repeat(64),
+    failMount: false,
+    failCheck: false,
+    leaseSeconds: 60,
+    hasEffect: true,
     mergeError: "",
     emailError: "",
     mergeProvider: "telegram",
@@ -44,6 +55,7 @@ async function installViewerFixture(
     const config = {
       title: "Theme effects fixture",
       adminThemeEffectsEnabled: viewer.enabled,
+      userThemeEffectsToggleEnabled: viewer.legacyUserToggleEnabled,
       authProviders: ["telegram", "email", "google", "yandex", "passkey"],
     };
     const body = (await response.text()).replace(
@@ -64,8 +76,11 @@ async function installViewerFixture(
         contentType: "text/javascript",
         body: `import { mount as mountTilt } from './tilt.js';
           export async function mount(host, context) {
+            if (${state.failMount}) throw new Error('Fixture mount failed');
             const instance = await mountTilt(host, context);
             document.documentElement.dataset.themeViewerEffect = 'mounted';
+            document.documentElement.dataset.themeViewerMounts = String(Number(document.documentElement.dataset.themeViewerMounts || 0) + 1);
+            document.documentElement.dataset.themeViewerDigest = ${JSON.stringify(state.digest)};
             return instance;
           }`,
       });
@@ -83,6 +98,10 @@ async function installViewerFixture(
           email_auth_enabled: true,
         },
         subscription: { active: false },
+        themes_catalog: {
+          default_theme: state.themeKey,
+          themes: [DEFAULT_DARK_THEME, { ...DEFAULT_DARK_THEME, key: "other" }],
+        },
         plans: [],
         payment_methods: [],
         referral: {},
@@ -113,26 +132,32 @@ async function installViewerFixture(
         : { ok: true, csrf_token: "fixture-csrf" };
     }
     if (path === "/api/account/merge/cancel") state.cancelRequests++;
+    if (path === "/api/theme-effects" && state.failCheck) {
+      state.requests++;
+      return route.fulfill({ status: 503, json: { ok: false, error: "unavailable" } });
+    }
     if (path === "/api/theme-effects") {
       state.requests++;
       response = {
         ok: true,
-        effect: {
-          key: "dark",
-          digest,
-          effects_digest: digest,
-          lease_seconds: 60,
-          entry: `/api/theme-effects/assets/dark/${digest}/main.js`,
-          styles: [],
-          assets: {},
-          manifest: {
-            api_version: 1,
-            runtime: "trusted-dom",
-            entry: "main.js",
-            description: {},
-            targets: ["home.header.surface"],
-          },
-        },
+        effect: state.hasEffect
+          ? {
+              key: state.themeKey,
+              digest: state.digest,
+              effects_digest: state.digest,
+              lease_seconds: state.leaseSeconds,
+              entry: `/api/theme-effects/assets/${state.themeKey}/${state.digest}/main.js`,
+              styles: [],
+              assets: {},
+              manifest: {
+                api_version: 1,
+                runtime: "trusted-dom",
+                entry: "main.js",
+                description: {},
+                targets: ["home.header.surface"],
+              },
+            }
+          : null,
       };
     }
     await route.fulfill({ json: response });
@@ -164,9 +189,206 @@ for (const viewer of [
   });
 }
 
+for (const [width, colorScheme, language] of [
+  [1440, "dark", "en"],
+  [1440, "light", "en"],
+  [390, "dark", "ru"],
+  [390, "light", "ru"],
+] as const) {
+  test(`theme effects have no user controls at ${width}px in ${colorScheme} mode`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme });
+    await page.addInitScript(() =>
+      localStorage.setItem("minishop-theme-effects-disabled:dark", "1")
+    );
+    await installViewerFixture(page, {
+      isAdmin: false,
+      enabled: false,
+      language,
+      legacyUserToggleEnabled: true,
+    });
+    const copy = language === "ru" ? ru : en;
+    const html = page.locator("html");
+    await page.goto("/demo/runtime/settings?theme_effects_disabled=dark");
+    await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
+    await expect(page.locator(".settings-row-effects, .theme-effects-control")).toHaveCount(0);
+    if (width === 390) {
+      await page.evaluate(() => {
+        const style = document.documentElement.style;
+        style.setProperty("--telegram-fullscreen-fallback-top", "96px");
+        style.setProperty("--tg-content-safe-area-inset-bottom", "30px");
+      });
+    }
+    const themeMenu = page.getByRole("combobox", { name: copy.wa_settings_theme });
+    await themeMenu.click();
+    await page.screenshot({
+      path: testInfo.outputPath(`theme-menu-${colorScheme}-${width}.png`),
+      animations: "disabled",
+    });
+    await page
+      .getByRole("option", {
+        name: colorScheme === "light" ? copy.wa_settings_theme_light : copy.wa_settings_theme_dark,
+        exact: true,
+      })
+      .click();
+    await expect(page.locator(`.app-shell.theme-${colorScheme}`)).toBeVisible();
+    await expect(page.locator(".theme-select-content")).toBeHidden();
+    await page.screenshot({
+      path: testInfo.outputPath(`theme-effects-settings-${colorScheme}-${width}.png`),
+      animations: "disabled",
+    });
+    await page.locator(".bottom-nav").getByRole("button", { name: copy.wa_nav_home }).click();
+    await expect(page.locator(".settings-list")).toHaveCount(0);
+    await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
+  });
+}
+
+async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
+test("an updated effect replaces the running version and revocation stops it", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  const html = page.locator("html");
+  await page.goto("/demo/runtime/home");
+  const first = state.digest;
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", first);
+  state.digest = "c".repeat(64);
+  const checks = state.requests;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  // The reload that swaps versions waits until the customer leaves the Mini App.
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", first);
+  await setHidden(page, true);
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", state.digest);
+  await expect(page).not.toHaveURL(/theme_effects=off/);
+  // A revoked permission stops the effect at once.
+  state.hasEffect = false;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  await page.goto("/demo/runtime/settings");
+  await expect(page.locator(".settings-row-effects")).toHaveCount(0);
+});
+
+function sameDocument(page: Page) {
+  return page
+    .evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument === true)
+    .catch(() => false);
+}
+
+async function markDocument(page: Page) {
+  await page.evaluate(() => ((window as unknown as { sameDocument: boolean }).sameDocument = true));
+}
+
+test("a return restarts the confirmed effect at once and a failed check keeps it", async ({
+  page,
+}) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  const html = page.locator("html");
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  // A hidden document stops the effect. The return mounts the confirmed version
+  // again without waiting for the check, so a failing check neither delays it
+  // nor resets the page while the lease lasts.
+  state.failCheck = true;
+  const checks = state.requests;
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "2");
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  expect(await sameDocument(page)).toBe(true);
+});
+
+test("the lease counts time in the Mini App, not in the background", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  state.leaseSeconds = 3;
+  const html = page.locator("html");
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  // Away for longer than the lease and back while the network still fails: the
+  // background used none of the lease, so the check is retried and the page stays.
+  await setHidden(page, true);
+  await page.waitForTimeout(3_500);
+  state.failCheck = true;
+  let checks = state.requests;
+  await setHidden(page, false);
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  state.failCheck = false;
+  checks = state.requests;
+  await expect.poll(() => state.requests, { timeout: 5_000 }).toBeGreaterThan(checks);
+  expect(await sameDocument(page)).toBe(true);
+  // Checks that keep failing stop the effect after one lease of visible time,
+  // also when every visit is shorter than the lease.
+  state.failCheck = true;
+  for (let visit = 0; visit < 6 && (await sameDocument(page)); visit++) {
+    await setHidden(page, true).catch(() => {});
+    await setHidden(page, false).catch(() => {});
+    await page.waitForTimeout(1_000);
+  }
+  await expect.poll(() => sameDocument(page), { timeout: 10_000 }).toBe(false);
+});
+
+test("the visible lease expires without waiting for another server check", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  state.leaseSeconds = 3;
+  await page.clock.install();
+  await page.goto("/demo/runtime/home");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  state.failCheck = true;
+  await page.clock.fastForward(3_100);
+  await expect.poll(() => sameDocument(page)).toBe(false);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+});
+
+test("a failed effect stays paused for its version and respects reduced motion and safe mode", async ({
+  page,
+}) => {
+  const state = await installViewerFixture(page, {
+    isAdmin: false,
+    enabled: false,
+  });
+  state.failMount = true;
+  const html = page.locator("html");
+  const failedDigest = state.digest;
+  await page.goto("/demo/runtime/settings");
+  await expect
+    .poll(() =>
+      page
+        .evaluate(() => sessionStorage.getItem("minishop-theme-effects-failed:dark"))
+        .catch(() => null)
+    )
+    .toBe(failedDigest);
+  await expect(page.locator(".settings-list")).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  state.failMount = false;
+  await page.reload();
+  await expect(page.locator(".settings-list")).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  state.digest = "d".repeat(64);
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme-viewer-digest", state.digest);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
+  await page.goto("/demo/runtime/settings?theme_effects=off");
+  await expect(page.locator(".settings-list")).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-theme-viewer-effect", "mounted");
+  await page.goto("/demo/runtime/settings");
+  await expect(html).toHaveAttribute("data-theme-viewer-effect", "mounted");
+});
+
 for (const width of [1280, 390]) {
   for (const language of ["ru", "en"] as const) {
-    test(`theme effect control yields to account merge at ${width} in ${language}`, async ({
+    test(`theme effects leave account merge unobstructed at ${width} in ${language}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
@@ -203,7 +425,7 @@ for (const width of [1280, 390]) {
       });
       await dialog.locator(".dialog-close-button").click();
       await expect(dialog).toBeHidden();
-      await expect(control).toBeVisible();
+      await expect(control).toBeHidden();
       expect(state.cancelRequests).toBe(1);
       await expect(page.locator("html")).toHaveAttribute("data-theme-viewer-effect", "mounted");
 
@@ -216,7 +438,7 @@ for (const width of [1280, 390]) {
       await expect(control).toBeHidden();
       await dialog.getByRole("button", { name: copy.wa_done, exact: true }).click();
       await expect(dialog).toBeHidden();
-      await expect(control).toBeVisible();
+      await expect(control).toBeHidden();
       expect(state.confirmRequests).toBe(2);
       expect(state.cancelRequests).toBe(1);
       expect(errors).toEqual([]);
@@ -271,7 +493,7 @@ for (const width of [1280, 390]) {
     await expect(page.locator(".theme-effects-control")).toBeHidden();
     await merge.locator(".dialog-close-button").click();
     await expect(merge).toBeHidden();
-    await expect(page.locator(".theme-effects-control")).toBeVisible();
+    await expect(page.locator(".theme-effects-control")).toBeHidden();
   });
 }
 

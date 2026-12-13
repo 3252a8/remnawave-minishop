@@ -14,15 +14,26 @@ const DEMO_SETTINGS_STORAGE_KEY = "minishop-demo-settings-changes";
 const DEMO_PERSISTED_SETTING_KEYS = new Set([
   "USER_BALANCE_ENABLED",
   "USER_BALANCE_RECURRING_ENABLED",
+  "CHECKOUT_VERIFIED_EMAIL_REQUIRED",
   "PAYMENT_METHODS_DISPLAY_MODE",
   "WEBAPP_TITLE",
+  "WEBAPP_ADMIN_ON_START",
+  "WEBAPP_LOGO_URL",
   "WEBAPP_USER_THEME_MODE_ENABLED",
   "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
   "WEBAPP_COMPACT_HOME_ENABLED",
   "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
   "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+  "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
   "SERVER_STATUS_SHOW_ON_HOME",
+  "SERVER_STATUS_PROVIDER",
+  "SERVER_STATUS_KUMA_URL",
+  "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
 ]);
+
+function persistedKey(key: string) {
+  return DEMO_PERSISTED_SETTING_KEYS.has(key) || /^PAYMENT_.+_WEBAPP_ICON$/.test(key);
+}
 
 function loadDemoSettingsChanges(): [string, DemoSettingsChange][] {
   try {
@@ -32,7 +43,7 @@ function loadDemoSettingsChanges(): [string, DemoSettingsChange][] {
     return Array.isArray(entries)
       ? entries.filter(
           (entry): entry is [string, DemoSettingsChange] =>
-            Array.isArray(entry) && DEMO_PERSISTED_SETTING_KEYS.has(String(entry[0]))
+            Array.isArray(entry) && persistedKey(String(entry[0]))
         )
       : [];
   } catch (_error) {
@@ -47,9 +58,7 @@ export function storeDemoSettingsChanges(): void {
     if (typeof window === "undefined") return;
     window.sessionStorage.setItem(
       DEMO_SETTINGS_STORAGE_KEY,
-      JSON.stringify(
-        [...demoSettingsChanges.entries()].filter(([key]) => DEMO_PERSISTED_SETTING_KEYS.has(key))
-      )
+      JSON.stringify([...demoSettingsChanges.entries()].filter(([key]) => persistedKey(key)))
     );
   } catch (_error) {
     // The demo remains usable when storage is unavailable (for example, in a strict iframe).
@@ -77,7 +86,56 @@ export function nextDemoPaymentId(): number {
 }
 
 export function demoPromos(): DemoRecord[] {
-  if (!demoPromosState) demoPromosState = defaultClone(DATASET.promos || []);
+  if (!demoPromosState) {
+    demoPromosState = defaultClone(DATASET.promos || []);
+    demoPromosState.push({
+      id: 3150,
+      code: "PARTNER15",
+      bonus_days: 0,
+      discount_percent: 15,
+      partner_id: 10001,
+      partner_enabled: true,
+      max_activations: 100,
+      current_activations: 8,
+      is_active: true,
+      valid_until: null,
+      created_at: "2026-02-09T12:00:00Z",
+    });
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("mock") === "promo-sources"
+    ) {
+      demoPromosState.push(
+        ...[
+          {
+            code: "OFFER-17",
+            origin: "crm_flow_17",
+            issuance_source: { kind: "plugin", plugin: "crm", reason: "flow_17" },
+          },
+          { code: "BIRTHDAY-26", origin: "birthday-2026", issuance_source: { kind: "birthday" } },
+          { code: "LOYALTY-7", origin: "admin", issuance_source: { kind: "manual" } },
+          { code: "BIRTHDAY-25", origin: "birthday-2025", issuance_source: { kind: "birthday" } },
+          {
+            code: "OFFER-24",
+            origin: "crm_flow_24",
+            issuance_source: { kind: "plugin", plugin: "crm", reason: "flow_24" },
+          },
+        ].map((source, index) => ({
+          ...source,
+          id: 3151 + index,
+          user_id: 9101,
+          user_name: "Алекс Соколов",
+          bonus_days: 7,
+          applies_to: "subscription",
+          max_activations: 1,
+          current_activations: 0,
+          is_active: true,
+          valid_until: null,
+          created_at: `2026-02-${15 - index}T12:00:00Z`,
+        }))
+      );
+    }
+  }
   return demoPromosState;
 }
 
@@ -104,6 +162,10 @@ export function demoSupportTickets(): DemoTicket[] {
 export function demoSupportMessages(): Record<string, DemoRecord[]> {
   if (!demoSupportMessagesState) {
     demoSupportMessagesState = defaultClone(DATASET.supportMessages || {});
+    const message = demoSupportMessagesState["4101"]?.find((item) => item.author_role === "user");
+    if (message && new URLSearchParams(window.location.search).get("mock") === "support-images") {
+      message.image_ids = ["demo-ticket-mobile", "demo-ticket-desktop"];
+    }
   }
   return demoSupportMessagesState;
 }
@@ -124,6 +186,8 @@ export function demoTariffs(): DemoRecord {
     // current checkout-device contract in the interactive demo.
     const checkoutDemoTariff = tariffs.find((tariff) => tariff.key === "standard");
     if (checkoutDemoTariff) {
+      const firstMonth = checkoutDemoTariff.period_unit === "day" ? 30 : 1;
+      checkoutDemoTariff.referral_referee_balance_minor = { [firstMonth]: 2500 };
       const checkoutAddons = (checkoutDemoTariff.checkout_addons || {}) as DemoRecord;
       checkoutDemoTariff.checkout_addons = {
         ...checkoutAddons,

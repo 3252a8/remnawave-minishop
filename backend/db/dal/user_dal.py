@@ -12,19 +12,22 @@ from sqlalchemy import text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy.orm import undefer
 
 from bot.infra import events
-from bot.infra.event_payloads import UserRegisteredPayload
+from bot.infra.event_payloads import UserBannedPayload, UserRegisteredPayload, UserUnbannedPayload
 
 from ..models import (
     User,
     UserExternalIdentity,
     UserTelegramAvatar,
 )
+from ..transaction_events import defer_event_until_commit
 from ._sqlalchemy import rowcount
 from .user_broadcast_dal import (  # noqa: F401
     count_active_subscriptions_per_tariff,
     count_all_active_users_for_broadcast,
+    count_base_broadcast_audiences,
     count_users_with_active_subscription_for_broadcast,
     count_users_with_expired_subscription,
     count_users_with_expired_subscription_for_broadcast,
@@ -131,7 +134,9 @@ async def ensure_referral_code(session: AsyncSession, user: User) -> str:
     return referral_code
 
 
-async def lock_user_by_id(session: AsyncSession, user_id: int) -> User | None:
+async def lock_user_by_id(
+    session: AsyncSession, user_id: int, *, with_suspension: bool = False
+) -> User | None:
     """Serialize entitlement changes for one user inside the current transaction.
 
     ``populate_existing`` matters when the caller loaded the user before waiting
@@ -144,6 +149,8 @@ async def lock_user_by_id(session: AsyncSession, user_id: int) -> User | None:
         .execution_options(populate_existing=True)
         .with_for_update()
     )
+    if with_suspension:
+        stmt = stmt.options(undefer(User.suspended_subscription_id))
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
 
@@ -216,6 +223,12 @@ async def create_user(
             user.user_id,
             user.referred_by_id or "N/A",
         )
+        from .login_reward_dal import reserve_method
+
+        if user_data.get("telegram_id"):
+            await reserve_method(session, user_id, "telegram", str(user_data["telegram_id"]))
+        if user_data.get("email") and user_data.get("email_verified_at"):
+            await reserve_method(session, user_id, "email", user_data["email"])
         if registered_via == "auto":
             if user_data.get("telegram_id"):
                 registered_via = "telegram"
@@ -342,11 +355,20 @@ async def update_user(
 ) -> User | None:
     user = await get_user_by_id(session, user_id)
     if user:
+        was_banned = bool(getattr(user, "is_banned", False))
         for key, value in update_data.items():
             setattr(user, key, value)
         await session.flush()
+        if "is_banned" in update_data and user.is_banned != was_banned:
+            defer_user_ban_event(session, user_id, bool(user.is_banned))
         await session.refresh(user)
     return user
+
+
+def defer_user_ban_event(session: AsyncSession, user_id: int, banned: bool) -> None:
+    payload_type = UserBannedPayload if banned else UserUnbannedPayload
+    if events.has_subscribers(payload_type.EVENT_NAME):
+        defer_event_until_commit(session, payload_type(user_id=user_id))
 
 
 async def update_user_language(session: AsyncSession, user_id: int, lang_code: str) -> bool:

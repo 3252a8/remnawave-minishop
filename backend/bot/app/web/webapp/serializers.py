@@ -20,16 +20,25 @@ from bot.app.web.webapp.auth_common import (
     _trial_oauth_required_reason_for_user,
     _user_has_linked_telegram,
 )
+from bot.app.web.webapp.billing_common import _localized_webapp_message
 from bot.infra.auto_renew import auto_renew_chargeable
 from bot.infra.performance import performance_phase
 from bot.infra.promo_policies import (
     PromoCheckoutSuggestionContext,
     resolve_promo_checkout_suggestion,
 )
+from bot.services.checkout_email import checkout_email_enabled
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.grant_wallet_renewal import grant_balance_renewal_tariff_key
+from bot.services.login_method_rewards import reward_views
+from bot.services.partner_checkout_promos import partner_promo_exhausted
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import (
+    balance_choice_available,
+    referee_reward_currency,
+    welcome_premium_gb,
+)
 from bot.services.referral_welcome_trial import referral_welcome_trial_bonus_days
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_notifications import (
@@ -38,6 +47,7 @@ from bot.services.telegram_notifications import (
     telegram_notifications_need_prompt,
     telegram_notifications_start_link,
 )
+from bot.services.trial_terms import trial_terms
 from bot.services.user_balance_service import UserBalanceService
 from bot.services.user_notification_preferences import UserNotificationPreferences
 from bot.utils.invite_links import invitation_link_prefix
@@ -121,11 +131,14 @@ async def _suggested_checkout_promo(
     *,
     user_id: int,
     pending_payment: dict[str, Any] | None,
+    partner_program_enabled: bool = True,
 ) -> str | None:
     if pending_payment is not None:
         return None
     return await resolve_promo_checkout_suggestion(
-        PromoCheckoutSuggestionContext(session=session, user_id=user_id)
+        PromoCheckoutSuggestionContext(
+            session=session, user_id=user_id, partner_program_enabled=partner_program_enabled
+        )
     )
 
 
@@ -281,6 +294,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             session,
             user_id=user_id,
             pending_payment=pending_promo_payment,
+            partner_program_enabled=bool(settings.PARTNER_PROGRAM_ENABLED),
         )
         # The switch is offered only when turning it on could charge someone.
         auto_renew_can_charge = bool(
@@ -319,6 +333,12 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             else 0
         )
         lang = _normalize_language(db_user.language_code or settings.DEFAULT_LANGUAGE)
+        purchase_description = subscription_purchase_description_text(settings, lang)
+        if not suggested_promo_code and await partner_promo_exhausted(
+            session, user_id, enabled=settings.PARTNER_PROGRAM_ENABLED
+        ):
+            notice = _localized_webapp_message(request, lang, "checkout_partner_promo_exhausted")
+            purchase_description = "\n\n".join(filter(None, [purchase_description, notice]))
         plans_payload = _serialize_plans(
             settings,
             lang,
@@ -385,6 +405,16 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             .scalars()
             .all()
         )
+        linked_methods = {identity.provider for identity in external_identities}
+        if db_user.email:
+            linked_methods.add("email")
+        if _user_has_linked_telegram(db_user):
+            linked_methods.add("telegram")
+        if passkey_credentials:
+            linked_methods.add("passkey")
+        terms = trial_terms(settings, linked_methods)
+        login_method_rewards = await reward_views(session, settings, user_id, linked_methods)
+
         from bot.services.account_roles import is_admin as account_is_admin
 
         is_admin = await account_is_admin(session, user_id)
@@ -420,6 +450,11 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "username": db_user.username,
             "email": db_user.email,
             "email_verified": bool(db_user.email_verified_at),
+            "checkout_email_required": checkout_email_enabled(settings)
+            and not (
+                (db_user.email and db_user.email_verified_at)
+                or any(address.verified_at for address in email_addresses)
+            ),
             "notification_email": notification_email or None,
             "notification_preferences": UserNotificationPreferences.from_user(db_user).as_dict(),
             "email_addresses": serialized_email_addresses,
@@ -444,6 +479,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "first_name": db_user.first_name,
             "language_code": lang,
             "is_admin": is_admin,
+            "login_method_rewards": login_method_rewards,
             "external_identities": [
                 {
                     "provider": str(identity.provider),
@@ -502,6 +538,21 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             if isinstance(received_bonus_since, datetime)
             else None,
             "welcome_bonus_days": referral_welcome_days,
+            "welcome_premium_gb": welcome_premium_gb(settings)
+            if referral_program_enabled or partner_client_welcome_eligible
+            else 0,
+            "reward_choice": (
+                "balance" if getattr(db_user, "referral_reward_balance", False) else "days"
+            )
+            if referral_program_enabled and balance_choice_available(settings)
+            else None,
+            "reward_currency": settings.balance_settings.currency
+            if balance_choice_available(settings)
+            else None,
+            "referee_reward_currency": referee_reward_currency(settings)
+            if referral_program_enabled
+            else None,
+            "received_reward_totals": referral_stats.get("received_reward_totals"),
             "welcome_bonus_without_telegram_enabled": bool(
                 referral_settings.welcome_bonus_without_telegram_enabled
             ),
@@ -534,6 +585,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "support_url": support_settings.link,
             "server_status_url": settings.server_status_external_url,
             "support_tickets_enabled": bool(support_settings.tickets_enabled),
+            "admin_on_start": bool(settings.WEBAPP_ADMIN_ON_START),
             "support_ticket_max_body_length": int(support_settings.ticket_max_body_length or 4000),
             "support_ticket_max_subject_length": int(
                 support_settings.ticket_max_subject_length or 160
@@ -554,20 +606,17 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "trial_enabled": bool(settings.TRIAL_ENABLED),
             "trial_available": trial_available,
             "trial_payment_enabled": bool(settings.TRIAL_PAYMENT_ENABLED),
-            "trial_payment_plan": _serialize_trial_payment_plan(settings),
+            "trial_payment_plan": _serialize_trial_payment_plan(settings, terms),
             "trial_without_oauth_enabled": bool(settings.TRIAL_WITHOUT_OAUTH_ENABLED),
             "trial_requires_oauth": bool(trial_oauth_required_reason and not telegram_linked),
             # Compatibility aliases for older Web App clients.
             "trial_without_telegram_enabled": bool(settings.TRIAL_WITHOUT_OAUTH_ENABLED),
             "trial_requires_telegram": bool(trial_oauth_required_reason and not telegram_linked),
             "trial_block_reason": trial_oauth_required_reason,
-            "trial_duration_days": int(settings.TRIAL_DURATION_DAYS or 0)
-            + trial_welcome_bonus_days,
-            "trial_traffic_limit_gb": float(settings.TRIAL_TRAFFIC_LIMIT_GB or 0),
+            "trial_duration_days": terms.days + trial_welcome_bonus_days,
+            "trial_traffic_limit_gb": terms.traffic_gb,
             "trial_traffic_strategy": settings.TRIAL_TRAFFIC_STRATEGY,
-            "subscription_purchase_description": subscription_purchase_description_text(
-                settings, lang
-            ),
+            "subscription_purchase_description": purchase_description,
             "subscription_guides_enabled": subscription_guides_available(settings),
             "email_auth_enabled": settings.email_auth_configured,
             "notification_preferences_enabled": bool(
@@ -611,10 +660,22 @@ def _serialize_subscription(
         local_sub = local_sub_or_lang
 
     if not active:
-        return serialize_inactive_subscription(
-            local_sub,
-            remaining_text=_format_remaining(0, lang),
+        payload = serialize_inactive_subscription(
+            local_sub, remaining_text=_format_remaining(0, lang)
         )
+        if payload["grace_until"]:
+            from pydantic import ValidationError
+
+            from bot.services.banner_appearance import MaintenanceAppearance
+
+            try:
+                style = MaintenanceAppearance.model_validate_json(
+                    settings.SUBSCRIPTION_GRACE_APPEARANCE_JSON
+                )
+            except ValidationError:
+                style = MaintenanceAppearance()
+            payload["grace_banner_appearance"] = style.model_dump_json(exclude_none=True)
+        return payload
 
     end_date = active.get("end_date")
     if end_date and end_date.tzinfo is None:

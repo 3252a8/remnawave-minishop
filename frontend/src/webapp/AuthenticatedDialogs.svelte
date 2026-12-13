@@ -4,18 +4,21 @@
   import type { BillingStore } from "../lib/webapp/stores/billingStore.js";
   import type { ApiClient } from "../lib/webapp/publicApi.js";
 
-  import { CheckCircle2, Gift, Info, TriangleAlert } from "$components/ui/icons.js";
+  import { ArrowRight, CheckCircle2, Gift, Info, TriangleAlert } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import type { DevicesStore } from "../lib/webapp/stores/devicesStore.js";
   import PaymentDialogs from "./PaymentDialogs.svelte";
   import SubscriptionReissueDialog from "./payment-dialogs/SubscriptionReissueDialog.svelte";
   import DeviceRenameDialog from "./payment-dialogs/DeviceRenameDialog.svelte";
+  import { rememberCheckoutMergeDestination } from "$lib/webapp/checkoutMergeDestination";
+  import { formatPromoTariffPreview } from "$lib/webapp/promoTariffPreview";
   import AccountMergeDialog from "./security/AccountMergeDialog.svelte";
   import TributeCreatorCancelDialog from "./payment-dialogs/TributeCreatorCancelDialog.svelte";
   import QaPaymentDialog from "./payment-dialogs/QaPaymentDialog.svelte";
   import TariffDialogs from "./TariffDialogs.svelte";
   import type {
+    BalanceView,
     PaymentMethod,
     PendingPaymentView,
     PlanView,
@@ -29,6 +32,7 @@
 
   type Props = {
     api: ApiClient["api"];
+    balance?: BalanceView | null;
     accountStore: AccountStore;
     actionsStore: ActionsStore;
     activationSuccessDialogOpen?: boolean;
@@ -76,6 +80,7 @@
 
   let {
     api,
+    balance = null,
     accountStore,
     actionsStore,
     activationSuccessDialogOpen = false,
@@ -126,7 +131,14 @@
   const promoDeeplinkCode = $derived(actionsStore.promoDeeplinkCode);
   const promoDeeplinkMessage = $derived(actionsStore.promoDeeplinkMessage);
   const promoDeeplinkEffectSummary = $derived(actionsStore.promoDeeplinkEffectSummary);
+  const promoTariffChange = $derived.by(() => {
+    const preview = actionsStore.promoDeeplinkTariffPreview;
+    return preview
+      ? formatPromoTariffPreview(preview, t, user.language_code || "ru")
+      : promoDeeplinkMessage;
+  });
   const promoDeeplinkTitle = $derived.by(() => {
+    if (promoDeeplinkStatus === "confirm_tariff") return t("wa_promo_tariff_confirm_title");
     if (promoDeeplinkStatus === "activated") {
       return t("wa_promo_deeplink_title_activated", {}, "Promo code activated");
     }
@@ -142,11 +154,23 @@
 
 <QaPaymentDialog {api} {loadData} {t} />
 <AccountMergeDialog
+  beforeExternalReauth={() => {
+    if (!accountStore.checkoutEmailMerge) return;
+    const plan = billingStore.selectedPlan;
+    rememberCheckoutMergeDestination(
+      billingStore.paymentModalOpen &&
+        plan?.tariff_key &&
+        (!plan.sale_mode || plan.sale_mode === "subscription")
+        ? { plan: plan.tariff_key, months: Number(plan.months) || null }
+        : null
+    );
+  }}
   {api}
   currentLang={user.language_code || "ru"}
   open={accountStore.telegramMergeOpen}
   onclose={accountStore.closeTelegramMergeDialog}
   onmerged={accountStore.completeTelegramMerge}
+  readTelegramInitData={accountStore.readTelegramMiniAppInitData}
   {t}
 />
 
@@ -165,6 +189,10 @@
   bind:setPasswordConfirm={accountStore.setPasswordConfirm}
   bind:setPasswordValue={accountStore.setPasswordValue}
   setPasswordEmail={user?.email || ""}
+  verifyCheckoutEmail={user.checkout_email_required
+    ? () =>
+        accountStore.openLinkEmailDialog(String(user.email || ""), t("wa_checkout_email_prompt"))
+    : undefined}
   createPayment={billingStore.createPayment}
   resumePendingPayment={billingStore.resumePendingPayment}
   cancelPendingPayment={billingStore.cancelPendingPayment}
@@ -174,9 +202,10 @@
   {disconnectDevice}
   linkEmailBusy={accountStore.linkEmailBusy}
   linkEmailIsError={accountStore.linkEmailIsError}
-  linkEmailOpen={emailAuthEnabled && accountStore.linkEmailOpen}
+  linkEmailOpen={accountStore.linkEmailOpen}
   linkEmailPending={accountStore.linkEmailPending}
   linkEmailResendCooldown={accountStore.linkEmailResendCooldown}
+  linkEmailReason={accountStore.linkEmailReason}
   linkEmailStatus={accountStore.linkEmailStatus}
   setPasswordBusy={accountStore.setPasswordBusy}
   setPasswordIsError={accountStore.setPasswordIsError}
@@ -193,6 +222,7 @@
   checkoutPromoDiscountPercent={billingStore.checkoutPromoDiscountPercent}
   checkoutPromoAppliesTo={billingStore.checkoutPromoAppliesTo}
   checkoutPromoMinSubscriptionDays={billingStore.checkoutPromoMinSubscriptionDays}
+  checkoutPromoExactSubscriptionDays={billingStore.checkoutPromoExactSubscriptionDays}
   checkoutPromoMinTrafficGb={billingStore.checkoutPromoMinTrafficGb}
   checkoutAddonPreset={billingStore.checkoutAddonPreset}
   applyCheckoutPromo={billingStore.applyCheckoutPromo}
@@ -262,6 +292,7 @@
 <TariffDialogs
   currentLang={user.language_code || "ru"}
   {api}
+  profileBalance={balance}
   bind:changeConfirmOpen={billingStore.changeConfirmOpen}
   bind:changeModalOpen={billingStore.changeModalOpen}
   bind:deviceTopupModalOpen={billingStore.deviceTopupModalOpen}
@@ -337,7 +368,7 @@
 <Dialog
   open={promoDeeplinkOpen}
   title={promoDeeplinkTitle}
-  description={promoDeeplinkMessage}
+  description={promoDeeplinkStatus === "confirm_tariff" ? undefined : promoDeeplinkMessage}
   closeLabel={t("wa_close")}
   onclose={actionsStore.closePromoDeeplink}
   class="promo-deeplink-dialog"
@@ -345,6 +376,8 @@
   {#snippet titleIcon()}
     {#if promoDeeplinkStatus === "activated"}
       <Gift size={23} />
+    {:else if promoDeeplinkStatus === "confirm_tariff"}
+      <ArrowRight size={23} />
     {:else if promoDeeplinkStatus === "already_used"}
       <Info size={23} />
     {:else}
@@ -359,9 +392,29 @@
         {promoDeeplinkEffectSummary}
       </p>
     {/if}
-    <Button class="wide" onclick={actionsStore.closePromoDeeplink}>
-      {t("wa_ok", {}, "OK")}
-    </Button>
+    {#if promoDeeplinkStatus === "confirm_tariff"}
+      <div class="promo-change-summary">
+        <p class="promo-change-code">
+          <span>{t("wa_promo_tariff_code_label")}</span>
+          <code>{promoDeeplinkCode}</code>
+        </p>
+        <p>{promoTariffChange}</p>
+      </div>
+      <Button
+        class="wide"
+        disabled={actionsStore.promoBusy}
+        onclick={actionsStore.confirmTariffUpgrade}
+      >
+        {t("wa_promo_tariff_confirm")}
+      </Button>
+      <Button class="wide" variant="outline" onclick={actionsStore.closePromoDeeplink}>
+        {t("wa_cancel")}
+      </Button>
+    {:else}
+      <Button class="wide" onclick={actionsStore.closePromoDeeplink}>
+        {t("wa_ok", {}, "OK")}
+      </Button>
+    {/if}
   </div>
 </Dialog>
 
@@ -371,12 +424,46 @@
     gap: 12px;
   }
 
+  .promo-change-summary {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-inner);
+    background: var(--panel-2);
+  }
+  .promo-change-summary p {
+    margin: 0;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+  .promo-change-summary .promo-change-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .promo-change-code code {
+    min-width: 0;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-inner);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
   .promo-deeplink-effect {
     margin: 0;
     padding: 10px 12px;
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    border: 1px solid var(--border);
     border-radius: var(--radius-inner);
-    background: color-mix(in srgb, var(--accent, #00fe7a) 8%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
     font-size: 14px;
   }
 </style>

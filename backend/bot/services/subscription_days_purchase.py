@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
-from decimal import ROUND_CEILING, Decimal
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,13 +14,14 @@ from bot.services.payment_fulfillment import (
     capture_payment_entitlement_snapshot,
     persist_payment_fulfillment,
 )
+from bot.services.referral_accruals import moved_period_reservation
 from bot.services.subscription_days_quotes import (
     METHOD,
     AddonSelection,
     SubscriptionDaysError,
     aware,
+    days_quote,
     enabled,
-    package_quote,
     paid_basis,
     read_quote,
 )
@@ -94,12 +95,11 @@ async def purchase_with_days(
         raise SubscriptionDaysError("subscription_days_quote_stale")
     # Reprice at the server's original quote time: elapsed seconds must not cause
     # spurious repricing, while an administrator's package edits invalidate the quote.
-    price, hwid = await package_quote(
-        session, service, sub, selection, aware(datetime.fromisoformat(quote["at"]))
+    days, price, hwid = await days_quote(
+        session, service, sub, selection, aware(datetime.fromisoformat(quote["at"])), daily
     )
-    if price is None or price != Decimal(quote["price"]) or hwid != quote["hwid"]:
+    if days is None or price is None or price != Decimal(quote["price"]) or hwid != quote["hwid"]:
         raise SubscriptionDaysError("subscription_days_quote_stale")
-    days = int((price / daily).to_integral_value(rounding=ROUND_CEILING))
     new_end = aware(sub.end_date) - timedelta(days=days)
     if days != quote["days"] or new_end.isoformat() != quote["after"]:
         raise SubscriptionDaysError("subscription_days_quote_stale")
@@ -124,6 +124,9 @@ async def purchase_with_days(
     session.add(payment)
     await session.flush()
     before = await capture_payment_entitlement_snapshot(session, payment, include_referrer=False)
+    user.period_accrual_reserved_until = moved_period_reservation(
+        user.period_accrual_reserved_until, sub.end_date, new_end
+    )
     sub.end_date = new_end
     await session.flush()
     if selection.mode == "hwid_devices":

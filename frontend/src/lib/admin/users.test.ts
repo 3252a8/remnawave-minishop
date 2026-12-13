@@ -20,6 +20,8 @@ describe("admin user helpers", () => {
     );
     expect(userInitials({ first_name: "Ann", last_name: "Lee" })).toBe("AL");
     expect(userInitials({ username: "ann" })).toBe("AN");
+    expect(userInitials({ first_name: "Nika 🧡" })).toBe("N🧡");
+    expect(userInitials({ first_name: "🧡🧡🧡" })).toBe("🧡🧡");
     expect(userDisplayName({ user_id: 42, minishop_id: "ms_abc" })).toBe("User ms_abc");
     expect(userDisplayName({ user_id: 42 })).toBe("User —");
     expect(userSecondaryName({ user_id: 42, minishop_id: "ms_abc" })).toBe("");

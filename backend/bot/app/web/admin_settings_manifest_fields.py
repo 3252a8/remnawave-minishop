@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from bot.app.web.admin_settings_channel_fields import CHANNEL_SETTINGS_FIELDS
+from bot.app.web.admin_settings_checkout_fields import CHECKOUT_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_email_fields import EMAIL_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_login_fields import LOGIN_METHOD_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_types import TRAFFIC_STRATEGY_CHOICES, SettingField
@@ -9,7 +11,11 @@ from bot.app.web.admin_settings_notification_manifest_fields import (
     NOTIFICATION_SETTINGS_FIELDS,
 )
 from bot.app.web.admin_settings_partner_manifest_fields import PARTNER_SETTINGS_FIELDS
-from bot.app.web.admin_settings_subscription_days_fields import SUBSCRIPTION_DAYS_SETTINGS_FIELDS
+from bot.app.web.admin_settings_referral_fields import REFERRAL_SETTINGS_FIELDS
+from bot.app.web.admin_settings_subscription_days_fields import (
+    GRACE_SETTINGS_FIELDS,
+    SUBSCRIPTION_DAYS_SETTINGS_FIELDS,
+)
 from bot.app.web.admin_settings_telegram_chat_menu_fields import TELEGRAM_CHAT_MENU_FIELDS
 from bot.app.web.admin_settings_trial_manifest_fields import TRIAL_SETTINGS_FIELDS
 
@@ -21,6 +27,15 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "general",
         "Web App title",
         placeholder="My subscription",
+    ),
+    SettingField(
+        "WEBAPP_ADMIN_ON_START",
+        "bool",
+        "general",
+        "Open admin panel on launch",
+        "Open the admin panel when an administrator launches the Web App "
+        "without a specific destination.",
+        optional=False,
     ),
     SettingField(
         "WEBAPP_SESSION_TTL_SECONDS",
@@ -146,33 +161,7 @@ SETTINGS_MANIFEST: list[SettingField] = [
         i18n_label_key="admin_tg_emoji_library_title",
         i18n_description_key="admin_tg_emoji_library_description",
     ),
-    SettingField(
-        "REQUIRED_CHANNEL_ID",
-        "int",
-        "general",
-        "Required Channel ID",
-        ("Controls the 'Required Channel ID' setting in admin overrides."),
-    ),
-    SettingField(
-        "REQUIRED_CHANNEL_LINK",
-        "string",
-        "general",
-        "Required Channel Link",
-        ("Controls the 'Required Channel Link' setting in admin overrides."),
-    ),
-    # ─── Login methods ─────────────────────────────────────────────
-    SettingField(
-        "REQUIRED_CHANNEL_VERIFICATION_TTL_SECONDS",
-        "int",
-        "general",
-        "Channel membership verification lifetime",
-        "Seconds to trust channel membership before checking again.",
-        optional=False,
-        min=5,
-        max=86400,
-        i18n_label_key="admin_channel_verification_ttl",
-        i18n_description_key="admin_channel_verification_ttl_hint",
-    ),
+    *CHANNEL_SETTINGS_FIELDS,
     *LOGIN_METHOD_SETTINGS_FIELDS,
     # ─── Email auth & SMTP ─────────────────────────────────────────
     *EMAIL_SETTINGS_FIELDS,
@@ -274,6 +263,7 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "Default External Squad",
         "Optional External Squad UUID for new users.",
     ),
+    *GRACE_SETTINGS_FIELDS,
     # ─── Web app appearance ────────────────────────────────────────
     SettingField(
         "SUBSCRIPTION_MINI_APP_URL",
@@ -331,6 +321,15 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "appearance",
         "Expand tariff parameters by default",
         "Open the tariff parameter editor when checkout is shown.",
+        optional=False,
+    ),
+    SettingField(
+        "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+        "bool",
+        "appearance",
+        "Collapse referral bonuses",
+        "In Bonuses, hide the plan list until the user expands it. "
+        "Turn this off to always show the list.",
         optional=False,
     ),
     SettingField(
@@ -613,99 +612,9 @@ SETTINGS_MANIFEST: list[SettingField] = [
         min=0,
         subsection="Telegram Stars",
     ),
-    SettingField(
-        "PAYMENT_METHODS_DISPLAY_MODE",
-        "string",
-        "payments",
-        "Payment methods display",
-        "Choose a compact dropdown or separate payment method buttons in checkout dialogs.",
-        optional=False,
-        choices=(("dropdown", "Dropdown"), ("buttons", "Separate buttons")),
-        subsection="checkout",
-        i18n_label_key="admin_settings_field_payment_methods_display_mode_label",
-        i18n_description_key="admin_settings_field_payment_methods_display_mode_description",
-    ),
+    *CHECKOUT_SETTINGS_FIELDS,
     *TRIAL_SETTINGS_FIELDS,
-    # ─── Referral program ──────────────────────────────────────────
-    SettingField(
-        "REFERRAL_PROGRAM_ENABLED",
-        "bool",
-        "pricing",
-        "Referral program",
-        (
-            "Enable ordinary referral links, attribution, welcome bonuses and payment bonuses. "
-            "Promo codes and the partner program remain available."
-        ),
-        subsection="referral",
-    ),
-    SettingField(
-        "REFERRAL_ONE_BONUS_PER_REFEREE",
-        "bool",
-        "pricing",
-        "First qualifying referral event only",
-        (
-            "Limit accrual for both participants to the first personal purchase or gift "
-            "activation counted through the gift referral option."
-        ),
-        subsection="referral",
-    ),
-    SettingField(
-        "REFERRAL_GIFT_ACTIVATION_ENABLED",
-        "bool",
-        "pricing",
-        "Count gift activation for referrals",
-        (
-            "Count successful recipient redemption through an existing invitation. "
-            "Enabled by default; no retrospective accrual."
-        ),
-        subsection="referral",
-    ),
-    SettingField(
-        "REFERRAL_WELCOME_BONUS_DAYS",
-        "int",
-        "pricing",
-        "Referral Welcome Bonus Days",
-        min=0,
-        subsection="referral",
-    ),
-    SettingField(
-        "REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL",
-        "bool",
-        "pricing",
-        "Referral Welcome Bonus Adds To Trial",
-        (
-            "Add the welcome bonus days to the free trial instead of granting a separate "
-            "bonus subscription at sign-up. Applies while a free trial is enabled."
-        ),
-        subsection="referral",
-    ),
-    SettingField(
-        "REFERRAL_WELCOME_BONUS_WITHOUT_TELEGRAM_ENABLED",
-        "bool",
-        "system",
-        "Referral Welcome Bonus Without Telegram",
-        (
-            "If disabled, email-only users must link Telegram before receiving the referral "
-            "welcome bonus. Disposable email domains always require Telegram."
-        ),
-        subsection="email_anti_abuse",
-    ),
-    SettingField(
-        "REFERRAL_WEBAPP_LINK_ENABLED",
-        "bool",
-        "pricing",
-        "Website referral link",
-        "Show the website referral link in the user Web App bonus section.",
-        subsection="referral",
-    ),
-    SettingField(
-        "REFERRAL_TELEGRAM_LINK_ENABLED",
-        "bool",
-        "pricing",
-        "Telegram referral link",
-        "Show the Telegram bot referral link in the user Web App bonus section.",
-        subsection="referral",
-    ),
+    *REFERRAL_SETTINGS_FIELDS,
     *PARTNER_SETTINGS_FIELDS,
     *SUBSCRIPTION_DAYS_SETTINGS_FIELDS,
     SettingField(
@@ -817,6 +726,14 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "system",
         "Server Status URL",
         "Status page opened directly when the URL provider is selected.",
+        subsection="server_status",
+    ),
+    SettingField(
+        "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
+        "string",
+        "system",
+        "Maintenance announcement",
+        "Color and icon for active Uptime Kuma maintenance.",
         subsection="server_status",
     ),
     SettingField(

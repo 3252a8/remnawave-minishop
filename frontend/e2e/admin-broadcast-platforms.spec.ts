@@ -4,7 +4,7 @@ for (const width of [1440, 390]) {
   test(`broadcast targets registered iOS devices at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/demo/runtime/admin/broadcast?theme_preview=dark");
-    const trigger = page.locator(".broadcast-audience-control .admin-select-trigger");
+    const trigger = page.getByRole("combobox", { name: "Аудитория", exact: true });
     await trigger.click();
     const ios = page.getByRole("option", { name: /^iOS \([1-9]\d*\)$/ });
     await expect(ios).toBeVisible();

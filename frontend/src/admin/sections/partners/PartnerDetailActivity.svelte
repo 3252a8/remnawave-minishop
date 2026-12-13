@@ -2,6 +2,7 @@
   import { Tabs, Tooltip } from "$components/ui/primitives.js";
   import {
     AdminBadge,
+    AdminEmptyState,
     AdminEntityLink,
     AdminPagination,
     AdminSortableHeader,
@@ -223,380 +224,387 @@
     </Tabs.List>
   </Tabs.Root>
 
-  <AdminTable class="admin-table-compact">
-    {#if activeTab === "clients"}
-      <thead>
-        <tr>
-          <AdminSortableHeader
-            label={at("partners_col_client", {}, "Client")}
-            column={clientColumns[0]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_attributed", {}, "Attributed")}
-            column={clientColumns[1]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <th>{at("partners_col_source", {}, "Source")}</th>
-          <AdminSortableHeader
-            label={at("partners_col_payments", {}, "Payments")}
-            column={clientColumns[2]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_gross", {}, "Gross")}
-            column={clientColumns[3]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-        </tr>
-      </thead>
-      <tbody>
-        {#each pagedClients as client (client.id)}
+  {#if !totalRows}
+    <AdminEmptyState tone="card" title={at("partners_detail_empty")} />
+  {:else}
+    <AdminTable class="admin-table-compact">
+      {#if activeTab === "clients"}
+        <thead>
           <tr>
-            <td class="admin-cell-primary" data-label={at("partners_col_client", {}, "Client")}>
-              <AdminEntityLink
-                kind="user"
-                label={client.label}
-                secondary={client.handle}
-                idText={client.id}
-                title={client.userId ? openUserLabel : ""}
-                onclick={client.userId ? () => onOpenUserCard(client.userId) : undefined}
-              />
-            </td>
-            <td data-label={at("partners_col_attributed", {}, "Attributed")}
-              >{fmtDateTime(client.attributed)}</td
-            >
-            <td data-label={at("partners_col_source", {}, "Source")}
-              >{at(`partners_source_${client.source}`, {}, client.source)}</td
-            >
-            <td data-label={at("partners_col_payments", {}, "Payments")}>{client.payments}</td>
-            <td data-label={at("partners_col_gross", {}, "Gross")}>{money(client.gross)}</td>
+            <AdminSortableHeader
+              label={at("partners_col_client", {}, "Client")}
+              column={clientColumns[0]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_attributed", {}, "Attributed")}
+              column={clientColumns[1]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <th>{at("partners_col_source", {}, "Source")}</th>
+            <AdminSortableHeader
+              label={at("partners_col_payments", {}, "Payments")}
+              column={clientColumns[2]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_gross", {}, "Gross")}
+              column={clientColumns[3]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
           </tr>
-        {/each}
-      </tbody>
-    {:else if activeTab === "commissions"}
-      <thead>
-        <tr>
-          <AdminSortableHeader
-            label={at("partners_col_commission_id", {}, "Commission")}
-            column={commissionColumns[0]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_payment", {}, "Payment")}
-            column={commissionColumns[1]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_created", {}, "Created")}
-            column={commissionColumns[2]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_basis", {}, "Basis")}
-            column={commissionColumns[3]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_commission", {}, "Commission")}
-            column={commissionColumns[4]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <th>{at("partners_col_status", {}, "Status")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each pagedCommissions as commission (commission.id)}
-          <tr>
-            <td
-              class="admin-cell-mono"
-              data-label={at("partners_col_commission_id", {}, "Commission")}
-            >
-              {commission.id}
-            </td>
-            <td class="admin-cell-primary" data-label={at("partners_col_payment", {}, "Payment")}>
-              <AdminEntityLink
-                kind="payment"
-                label={`#${commission.paymentId}`}
-                secondary={commission.client}
-                idText={commission.clientHandle}
-                title={openPaymentLabel}
-                onclick={() => onOpenPaymentCard(commission.paymentId)}
-              />
-            </td>
-            <td data-label={at("partners_col_created", {}, "Created")}
-              >{fmtDateTime(commission.created)}</td
-            >
-            <td data-label={at("partners_col_basis", {}, "Basis")}
-              >{money(commission.gross)} · {commission.rate}%</td
-            >
-            <td data-label={at("partners_col_commission", {}, "Commission")}>
-              <span class:partners-negative={commission.amount < 0}>{money(commission.amount)}</span
+        </thead>
+        <tbody>
+          {#each pagedClients as client (client.id)}
+            <tr>
+              <td class="admin-cell-primary" data-label={at("partners_col_client", {}, "Client")}>
+                <AdminEntityLink
+                  kind="user"
+                  label={client.label}
+                  secondary={client.handle}
+                  idText={client.id}
+                  title={client.userId ? openUserLabel : ""}
+                  onclick={client.userId ? () => onOpenUserCard(client.userId) : undefined}
+                />
+              </td>
+              <td data-label={at("partners_col_attributed", {}, "Attributed")}
+                >{fmtDateTime(client.attributed)}</td
               >
-            </td>
-            <td data-label={at("partners_col_status", {}, "Status")}>
-              {#if commission.status === "reversed"}
-                <Tooltip.Root>
-                  <Tooltip.Trigger
-                    class="partners-status-tooltip-trigger"
-                    type="button"
-                    aria-label={`${statusLabel(commission.status)}. ${at(
-                      "partners_status_reversed_hint",
-                      {},
-                      "The commission was cancelled because the customer payment was refunded or voided."
-                    )}`}
-                  >
-                    <AdminBadge variant={partnerStatusVariant(commission.status)}
-                      >{statusLabel(commission.status)}</AdminBadge
-                    >
-                  </Tooltip.Trigger>
-                  <Tooltip.Portal>
-                    <Tooltip.Content class="partners-status-tooltip" side="top">
-                      {at(
+              <td data-label={at("partners_col_source", {}, "Source")}
+                >{at(`partners_source_${client.source}`, {}, client.source)}</td
+              >
+              <td data-label={at("partners_col_payments", {}, "Payments")}>{client.payments}</td>
+              <td data-label={at("partners_col_gross", {}, "Gross")}>{money(client.gross)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      {:else if activeTab === "commissions"}
+        <thead>
+          <tr>
+            <AdminSortableHeader
+              label={at("partners_col_commission_id", {}, "Commission")}
+              column={commissionColumns[0]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_payment", {}, "Payment")}
+              column={commissionColumns[1]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_created", {}, "Created")}
+              column={commissionColumns[2]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_basis", {}, "Basis")}
+              column={commissionColumns[3]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_commission", {}, "Commission")}
+              column={commissionColumns[4]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <th>{at("partners_col_status", {}, "Status")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each pagedCommissions as commission (commission.id)}
+            <tr>
+              <td
+                class="admin-cell-mono"
+                data-label={at("partners_col_commission_id", {}, "Commission")}
+              >
+                {commission.id}
+              </td>
+              <td class="admin-cell-primary" data-label={at("partners_col_payment", {}, "Payment")}>
+                <AdminEntityLink
+                  kind="payment"
+                  label={`#${commission.paymentId}`}
+                  secondary={commission.client}
+                  idText={commission.clientHandle}
+                  title={openPaymentLabel}
+                  onclick={() => onOpenPaymentCard(commission.paymentId)}
+                />
+              </td>
+              <td data-label={at("partners_col_created", {}, "Created")}
+                >{fmtDateTime(commission.created)}</td
+              >
+              <td data-label={at("partners_col_basis", {}, "Basis")}
+                >{money(commission.gross)} · {commission.rate}%</td
+              >
+              <td data-label={at("partners_col_commission", {}, "Commission")}>
+                <span class:partners-negative={commission.amount < 0}
+                  >{money(commission.amount)}</span
+                >
+              </td>
+              <td data-label={at("partners_col_status", {}, "Status")}>
+                {#if commission.status === "reversed"}
+                  <Tooltip.Root>
+                    <Tooltip.Trigger
+                      class="partners-status-tooltip-trigger"
+                      type="button"
+                      aria-label={`${statusLabel(commission.status)}. ${at(
                         "partners_status_reversed_hint",
                         {},
                         "The commission was cancelled because the customer payment was refunded or voided."
-                      )}
-                    </Tooltip.Content>
-                  </Tooltip.Portal>
-                </Tooltip.Root>
-              {:else}
-                <AdminBadge variant={partnerStatusVariant(commission.status)}
-                  >{statusLabel(commission.status)}</AdminBadge
-                >
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    {:else if activeTab === "withdrawals"}
-      <thead>
-        <tr>
-          <AdminSortableHeader
-            label={at("partners_col_withdrawal", {}, "Withdrawal")}
-            column={withdrawalColumns[0]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_method", {}, "Method")}
-            column={withdrawalColumns[1]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_amount", {}, "Amount")}
-            column={withdrawalColumns[2]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_requested", {}, "Requested")}
-            column={withdrawalColumns[3]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <th>{at("partners_col_status", {}, "Status")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each pagedWithdrawals as withdrawal (withdrawal.id)}
+                      )}`}
+                    >
+                      <AdminBadge variant={partnerStatusVariant(commission.status)}
+                        >{statusLabel(commission.status)}</AdminBadge
+                      >
+                    </Tooltip.Trigger>
+                    <Tooltip.Portal>
+                      <Tooltip.Content class="partners-status-tooltip" side="top">
+                        {at(
+                          "partners_status_reversed_hint",
+                          {},
+                          "The commission was cancelled because the customer payment was refunded or voided."
+                        )}
+                      </Tooltip.Content>
+                    </Tooltip.Portal>
+                  </Tooltip.Root>
+                {:else}
+                  <AdminBadge variant={partnerStatusVariant(commission.status)}
+                    >{statusLabel(commission.status)}</AdminBadge
+                  >
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      {:else if activeTab === "withdrawals"}
+        <thead>
           <tr>
-            <td
-              class="partners-ref-cell"
-              data-label={at("partners_col_withdrawal", {}, "Withdrawal")}
-            >
-              <AdminEntityLink
-                kind="withdrawal"
-                label={withdrawal.id}
-                secondary={at(`partners_method_${withdrawal.method}`, {}, withdrawal.method)}
-                idText={withdrawal.masked}
-                title={openWithdrawalLabel}
-                onclick={() => onOpenWithdrawal(withdrawal)}
-              />
-            </td>
-            <td data-label={at("partners_col_method", {}, "Method")}>
-              {at(`partners_method_${withdrawal.method}`, {}, withdrawal.method)}
-            </td>
-            <td data-label={at("partners_col_amount", {}, "Amount")}>{money(withdrawal.amount)}</td>
-            <td data-label={at("partners_requested", {}, "Requested")}
-              >{fmtDateTime(withdrawal.requested)}</td
-            >
-            <td data-label={at("partners_col_status", {}, "Status")}>
-              <AdminBadge variant={partnerStatusVariant(withdrawal.status)}
-                >{statusLabel(withdrawal.status)}</AdminBadge
+            <AdminSortableHeader
+              label={at("partners_col_withdrawal", {}, "Withdrawal")}
+              column={withdrawalColumns[0]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_method", {}, "Method")}
+              column={withdrawalColumns[1]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_amount", {}, "Amount")}
+              column={withdrawalColumns[2]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_requested", {}, "Requested")}
+              column={withdrawalColumns[3]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <th>{at("partners_col_status", {}, "Status")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each pagedWithdrawals as withdrawal (withdrawal.id)}
+            <tr>
+              <td
+                class="partners-ref-cell"
+                data-label={at("partners_col_withdrawal", {}, "Withdrawal")}
               >
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    {:else if activeTab === "ledger"}
-      <thead>
-        <tr>
-          <AdminSortableHeader
-            label={at("partners_col_entry", {}, "Entry")}
-            column={ledgerColumns[0]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_operation", {}, "Operation")}
-            column={ledgerColumns[1]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_created", {}, "Created")}
-            column={ledgerColumns[2]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_amount", {}, "Amount")}
-            column={ledgerColumns[3]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <th>{at("partners_col_balance_after", {}, "Balance after")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each pagedLedger as entry (entry.id)}
-          {@const linkedCommission =
-            entry.refKind === "commission"
-              ? partnerCommissions.find((commission) => commission.id === entry.refId)
-              : undefined}
-          <tr>
-            <td class="admin-cell-mono" data-label={at("partners_col_entry", {}, "Entry")}
-              >{entry.id}</td
-            >
-            <td
-              class="admin-cell-primary"
-              data-label={at("partners_col_operation", {}, "Operation")}
-            >
-              {#if entry.refKind === "withdrawal"}
                 <AdminEntityLink
                   kind="withdrawal"
-                  label={at(`partners_ledger_${entry.kindKey}`, {}, entry.kindKey)}
-                  idText={entry.refId}
+                  label={withdrawal.id}
+                  secondary={at(`partners_method_${withdrawal.method}`, {}, withdrawal.method)}
+                  idText={withdrawal.masked}
                   title={openWithdrawalLabel}
-                  onclick={() => {
-                    const target = partnerWithdrawals.find((item) => item.id === entry.refId);
-                    if (target) onOpenWithdrawal(target);
-                  }}
+                  onclick={() => onOpenWithdrawal(withdrawal)}
                 />
-              {:else}
-                <AdminEntityLink
-                  kind={entry.refKind === "commission" ? "payment" : "application"}
-                  label={at(`partners_ledger_${entry.kindKey}`, {}, entry.kindKey)}
-                  idText={entry.refId}
-                  title={linkedCommission ? openPaymentLabel : ""}
-                  onclick={linkedCommission
-                    ? () => onOpenPaymentCard(linkedCommission.paymentId)
-                    : undefined}
-                />
-              {/if}
-            </td>
-            <td data-label={at("partners_col_created", {}, "Created")}
-              >{fmtDateTime(entry.created)}</td
-            >
-            <td data-label={at("partners_col_amount", {}, "Amount")}>
-              <span class:partners-negative={entry.amount < 0}>{money(entry.amount)}</span>
-            </td>
-            <td data-label={at("partners_col_balance_after", {}, "Balance after")}
-              >{money(entry.balanceAfter)}</td
-            >
-          </tr>
-        {/each}
-      </tbody>
-    {:else}
-      <thead>
-        <tr>
-          <AdminSortableHeader
-            label={at("partners_col_entry", {}, "Entry")}
-            column={auditColumns[0]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_created", {}, "Created")}
-            column={auditColumns[1]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_actor", {}, "Actor")}
-            column={auditColumns[2]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <AdminSortableHeader
-            label={at("partners_col_action", {}, "Action")}
-            column={auditColumns[3]}
-            {currentSort}
-            {at}
-            onSort={changeSort}
-          />
-          <th>{at("partners_col_detail", {}, "Detail")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each pagedAudit as entry (entry.id)}
+              </td>
+              <td data-label={at("partners_col_method", {}, "Method")}>
+                {at(`partners_method_${withdrawal.method}`, {}, withdrawal.method)}
+              </td>
+              <td data-label={at("partners_col_amount", {}, "Amount")}
+                >{money(withdrawal.amount)}</td
+              >
+              <td data-label={at("partners_requested", {}, "Requested")}
+                >{fmtDateTime(withdrawal.requested)}</td
+              >
+              <td data-label={at("partners_col_status", {}, "Status")}>
+                <AdminBadge variant={partnerStatusVariant(withdrawal.status)}
+                  >{statusLabel(withdrawal.status)}</AdminBadge
+                >
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      {:else if activeTab === "ledger"}
+        <thead>
           <tr>
-            <td class="admin-cell-mono" data-label={at("partners_col_entry", {}, "Entry")}
-              >{entry.id}</td
-            >
-            <td data-label={at("partners_col_created", {}, "Created")}
-              >{fmtDateTime(entry.created)}</td
-            >
-            <td class="admin-cell-primary" data-label={at("partners_col_actor", {}, "Actor")}>
-              <AdminEntityLink
-                kind="user"
-                label={entry.actor}
-                title={openUserLabel}
-                onclick={() => onOpenUserCard(entry.actorUserId)}
-              />
-            </td>
-            <td data-label={at("partners_col_action", {}, "Action")}
-              >{at(`partners_audit_${entry.actionKey}`, {}, entry.actionKey)}</td
-            >
-            <td class="admin-cell-mono" data-label={at("partners_col_detail", {}, "Detail")}
-              >{entry.detail}</td
-            >
+            <AdminSortableHeader
+              label={at("partners_col_entry", {}, "Entry")}
+              column={ledgerColumns[0]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_operation", {}, "Operation")}
+              column={ledgerColumns[1]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_created", {}, "Created")}
+              column={ledgerColumns[2]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_amount", {}, "Amount")}
+              column={ledgerColumns[3]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <th>{at("partners_col_balance_after", {}, "Balance after")}</th>
           </tr>
-        {/each}
-      </tbody>
-    {/if}
-  </AdminTable>
+        </thead>
+        <tbody>
+          {#each pagedLedger as entry (entry.id)}
+            {@const linkedCommission =
+              entry.refKind === "commission"
+                ? partnerCommissions.find((commission) => commission.id === entry.refId)
+                : undefined}
+            <tr>
+              <td class="admin-cell-mono" data-label={at("partners_col_entry", {}, "Entry")}
+                >{entry.id}</td
+              >
+              <td
+                class="admin-cell-primary"
+                data-label={at("partners_col_operation", {}, "Operation")}
+              >
+                {#if entry.refKind === "withdrawal"}
+                  <AdminEntityLink
+                    kind="withdrawal"
+                    label={at(`partners_ledger_${entry.kindKey}`, {}, entry.kindKey)}
+                    idText={entry.refId}
+                    title={openWithdrawalLabel}
+                    onclick={() => {
+                      const target = partnerWithdrawals.find((item) => item.id === entry.refId);
+                      if (target) onOpenWithdrawal(target);
+                    }}
+                  />
+                {:else}
+                  <AdminEntityLink
+                    kind={entry.refKind === "commission" ? "payment" : "application"}
+                    label={at(`partners_ledger_${entry.kindKey}`, {}, entry.kindKey)}
+                    idText={entry.refId}
+                    title={linkedCommission ? openPaymentLabel : ""}
+                    onclick={linkedCommission
+                      ? () => onOpenPaymentCard(linkedCommission.paymentId)
+                      : undefined}
+                  />
+                {/if}
+              </td>
+              <td data-label={at("partners_col_created", {}, "Created")}
+                >{fmtDateTime(entry.created)}</td
+              >
+              <td data-label={at("partners_col_amount", {}, "Amount")}>
+                <span class:partners-negative={entry.amount < 0}>{money(entry.amount)}</span>
+              </td>
+              <td data-label={at("partners_col_balance_after", {}, "Balance after")}
+                >{money(entry.balanceAfter)}</td
+              >
+            </tr>
+          {/each}
+        </tbody>
+      {:else}
+        <thead>
+          <tr>
+            <AdminSortableHeader
+              label={at("partners_col_entry", {}, "Entry")}
+              column={auditColumns[0]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_created", {}, "Created")}
+              column={auditColumns[1]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_actor", {}, "Actor")}
+              column={auditColumns[2]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <AdminSortableHeader
+              label={at("partners_col_action", {}, "Action")}
+              column={auditColumns[3]}
+              {currentSort}
+              {at}
+              onSort={changeSort}
+            />
+            <th>{at("partners_col_detail", {}, "Detail")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each pagedAudit as entry (entry.id)}
+            <tr>
+              <td class="admin-cell-mono" data-label={at("partners_col_entry", {}, "Entry")}
+                >{entry.id}</td
+              >
+              <td data-label={at("partners_col_created", {}, "Created")}
+                >{fmtDateTime(entry.created)}</td
+              >
+              <td class="admin-cell-primary" data-label={at("partners_col_actor", {}, "Actor")}>
+                <AdminEntityLink
+                  kind="user"
+                  label={entry.actor}
+                  title={openUserLabel}
+                  onclick={() => onOpenUserCard(entry.actorUserId)}
+                />
+              </td>
+              <td data-label={at("partners_col_action", {}, "Action")}
+                >{at(`partners_audit_${entry.actionKey}`, {}, entry.actionKey)}</td
+              >
+              <td class="admin-cell-mono" data-label={at("partners_col_detail", {}, "Detail")}
+                >{entry.detail}</td
+              >
+            </tr>
+          {/each}
+        </tbody>
+      {/if}
+    </AdminTable>
+  {/if}
 
   <AdminPagination
     {page}

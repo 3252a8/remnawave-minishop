@@ -10,6 +10,7 @@ from bot.app.web.route_contracts import (
     schema_ref,
 )
 from bot.app.web.support_schemas import (
+    SupportCategoryOut,
     SupportCountsOut,
     SupportMessageButtonOut,
     SupportMessageOut,
@@ -39,9 +40,10 @@ SUPPORT_ROUTE_CONTRACTS: dict[str, RouteContract] = {
                     "items": schema_ref(SupportTicketOut),
                 },
                 "counts": schema_ref(SupportCountsOut),
+                "plugin_categories": {"type": "array", "items": schema_ref(SupportCategoryOut)},
             }
         ),
-        models=(SupportCountsOut, SupportTicketOut),
+        models=(SupportCategoryOut, SupportCountsOut, SupportTicketOut),
     ),
     "support_create_ticket_route": user_contract(
         request_content=message_image_request_content(CreateTicketPayload, multiple=True),

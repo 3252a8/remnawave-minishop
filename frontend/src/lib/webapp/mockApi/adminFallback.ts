@@ -1,5 +1,11 @@
+import { mockAudienceHistory } from "./audienceHistory";
+import { mockRenewalForecast } from "./renewalForecast";
+import { surveyMock } from "./surveys";
 import { DEV_MOCK } from "../previewMock.js";
+import { demoPaymentIconUpload, demoUploadedImage } from "./paymentIconUpload";
+import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
+import { coreUpdateResponse } from "./coreUpdates";
 import { adminGiftDemoStats } from "./giftsDemo";
 import { defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
 import type { AdminDemoFixtures } from "./adminFixtures";
@@ -18,7 +24,14 @@ export function adminFallbackResponse(
   context: MockApiContext,
   fixtures: AdminDemoFixtures
 ): unknown {
+  if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
+  const banners = homeBannersResponse(cleanPath, options);
+  if (banners !== undefined) return banners;
+  const survey = surveyMock(path, options);
+  if (survey !== undefined) return survey;
   const themeResponse = themePackageResponse(path, options);
+  const updateResponse = coreUpdateResponse(cleanPath, options);
+  if (updateResponse !== undefined) return updateResponse;
   if (themeResponse !== undefined) return themeResponse;
   const { clone = defaultClone } = context;
   const {
@@ -33,11 +46,14 @@ export function adminFallbackResponse(
     filterSupportTickets,
   } = fixtures;
 
-  if (path === "/admin/stats") {
+  if (cleanPath === "/admin/stats/panel") return { ok: true, panel: null };
+  if (cleanPath === "/admin/stats") {
     return {
       ok: true,
       currency_symbol: "RUB",
+      audience_history: mockAudienceHistory(172),
       subscription_mrr: 42_750,
+      renewal_forecast: mockRenewalForecast(),
       users: {
         total_users: 248,
         active_today: 9,
@@ -234,6 +250,14 @@ export function adminFallbackResponse(
       products: [],
     };
   }
+  if (path === "/admin/panel/external-squads")
+    return {
+      ok: true,
+      squads: [
+        { uuid: "18238ad3-c579-452b-a192-a0de0888d44c", name: "Standard" },
+        { uuid: "99e2880b-befa-45ca-9afd-ba383a6bff49", name: "Premium" },
+      ],
+    };
   if (path === "/admin/panel/internal-squads") {
     return {
       ok: true,
@@ -243,6 +267,12 @@ export function adminFallbackResponse(
         { uuid: "2f2f6e0a-1f2d-4e80-a33b-0ebf3a409012", name: "Trial warmup" },
       ],
     };
+  }
+  if (path === "/admin/appearance/logo" && options.body instanceof FormData) {
+    return demoUploadedImage(options, 16_000_000, 1024).then((url) => {
+      persistDemoSettings({ WEBAPP_LOGO_URL: url });
+      return { ok: true, logo_url: url, persisted: true };
+    });
   }
   if (path === "/admin/appearance/logo") {
     const logoUrl = "/webapp-uploaded-logo/logo-0000000000000000.png";
@@ -391,6 +421,11 @@ export function adminFallbackResponse(
       ) {
         DEV_MOCK.config.checkoutAddonEditorExpandedByDefault = Boolean(
           updates.WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT
+        );
+      }
+      if (Object.prototype.hasOwnProperty.call(updates, "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE")) {
+        DEV_MOCK.config.referralBonusListCollapsible = Boolean(
+          updates.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE
         );
       }
       if (Object.prototype.hasOwnProperty.call(updates, "SERVER_STATUS_SHOW_ON_HOME")) {
@@ -641,6 +676,13 @@ export function adminFallbackResponse(
               value: Boolean(DEV_MOCK.config.checkoutAddonEditorExpandedByDefault),
             },
             {
+              key: "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+              type: "bool",
+              section: "appearance",
+              label: "Collapse referral bonuses",
+              value: DEV_MOCK.config.referralBonusListCollapsible ?? true,
+            },
+            {
               key: "WEBAPP_LOGO_URL",
               type: "url",
               section: "appearance",
@@ -695,7 +737,7 @@ export function adminFallbackResponse(
               type: "float",
               section: "pricing",
               subsection: "trial",
-              label: "Лимит трафика триала (ГБ)",
+              label: "Лимит трафика пробного периода, ГБ",
               value: DEV_MOCK.config.trialTrafficLimitGb ?? 5,
             },
             {

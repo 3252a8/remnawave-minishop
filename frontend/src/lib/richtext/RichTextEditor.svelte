@@ -679,10 +679,10 @@
     min-width: 30px;
     height: 30px;
     padding: 0 8px;
-    border: 1px solid var(--rt-border, var(--admin-border, #2a2f3a));
+    border: 1px solid var(--rt-border, var(--admin-border));
     border-radius: 8px;
-    background: var(--rt-surface, var(--admin-surface-2, #161a22));
-    color: var(--rt-text, var(--admin-text, #e6e9ef));
+    background: var(--rt-surface, var(--admin-surface-2));
+    color: var(--rt-text, var(--admin-text));
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -716,9 +716,9 @@
     width: min(440px, calc(100vw - 32px));
     min-width: min(300px, calc(100vw - 32px));
     padding: 6px;
-    border: 1px solid var(--rt-border, var(--admin-border, #2a2f3a));
+    border: 1px solid var(--rt-border, var(--admin-border));
     border-radius: 10px;
-    background: var(--rt-menu-bg, var(--admin-surface, #0e1116));
+    background: var(--rt-menu-bg, var(--admin-surface));
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
   }
 
@@ -739,13 +739,13 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: var(--rt-text, var(--admin-text, #e6e9ef));
+    color: var(--rt-text, var(--admin-text));
     text-align: left;
     cursor: pointer;
   }
 
   .rt-menu-item:hover {
-    background: var(--rt-surface, var(--admin-surface-2, #161a22));
+    background: var(--rt-surface, var(--admin-surface-2));
   }
 
   .rt-menu-item.is-disabled {
@@ -777,7 +777,7 @@
 
   .rt-menu-item-desc {
     font-size: 12px;
-    color: var(--rt-text-muted, var(--admin-text-muted, #9aa3b2));
+    color: var(--rt-text-muted, var(--admin-muted));
   }
 
   .rt-menu-cost {
@@ -790,15 +790,15 @@
   .rt-menu-empty {
     padding: 8px;
     font-size: 12px;
-    color: var(--rt-text-muted, var(--admin-text-muted, #9aa3b2));
+    color: var(--rt-text-muted, var(--admin-muted));
   }
 
   .rt-surface {
     min-height: var(--rt-min-height, 140px);
     padding: 10px 12px;
-    border: 1px solid var(--rt-border, var(--admin-border, #2a2f3a));
+    border: 1px solid var(--rt-border, var(--admin-border));
     border-radius: 10px;
-    background: var(--rt-surface-bg, var(--admin-surface-2, #10141b));
+    background: var(--rt-surface-bg, var(--admin-surface-2));
   }
 
   .rt-surface.is-hidden {
@@ -827,13 +827,13 @@
     float: left;
     height: 0;
     pointer-events: none;
-    color: var(--rt-text-dim, var(--admin-text-dim, #5d6573));
+    color: var(--rt-text-dim, var(--admin-dim));
   }
 
   .rt-surface :global(.ProseMirror pre) {
     padding: 8px 10px;
     border-radius: 8px;
-    background: var(--rt-menu-bg, var(--admin-surface, #0b0e14));
+    background: var(--rt-menu-bg, var(--admin-surface));
     font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 13px;
   }
@@ -841,8 +841,8 @@
   .rt-surface :global(.ProseMirror blockquote) {
     margin: 0 0 8px 0;
     padding-left: 10px;
-    border-left: 3px solid var(--rt-border, var(--admin-border, #2a2f3a));
-    color: var(--rt-text-muted, var(--admin-text-muted, #9aa3b2));
+    border-left: 3px solid var(--rt-border, var(--admin-border));
+    color: var(--rt-text-muted, var(--admin-muted));
   }
 
   .rt-surface :global(.rt-chip) {
@@ -876,7 +876,7 @@
   }
 
   .rt-emoji-hint {
-    color: var(--rt-text-muted, var(--admin-text-muted, #9aa3b2));
+    color: var(--rt-text-muted, var(--admin-muted));
     font-size: 12px;
   }
 

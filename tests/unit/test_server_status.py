@@ -33,6 +33,35 @@ def _settings(**overrides: object) -> Settings:
     return cast(Settings, settings_stub(**overrides))
 
 
+def test_kuma_maintenance_uses_current_timeslot_and_source_timezone():
+    from datetime import UTC, datetime
+
+    from bot.services.server_status.kuma import _maintenance_windows
+
+    now = datetime(2026, 8, 25, 14, 45, tzinfo=UTC)
+    item = {
+        "id": 4,
+        "title": "Update",
+        "description": "<b>Services</b>",
+        "timezone": "Europe/Moscow",
+        "active": True,
+        "status": "under-maintenance",
+        "timeslotList": [
+            {"startDate": "2026-08-25 17:43:00", "endDate": "2026-08-25 17:58:00"},
+            {"startDate": "2026-08-26T14:43:00Z", "endDate": "2026-08-26T14:58:00Z"},
+        ],
+    }
+    windows = _maintenance_windows(
+        [item, {**item, "id": 5, "status": "scheduled"}, {**item, "id": 6, "active": False}], now
+    )
+    assert len(windows) == 1
+    assert windows[0].starts_at == datetime(2026, 8, 25, 14, 43, tzinfo=UTC)
+    assert windows[0].ends_at == datetime(2026, 8, 25, 14, 58, tzinfo=UTC)
+    assert windows[0].content == "Services"
+    assert windows[0].timezone == "Europe/Moscow"
+    assert not _maintenance_windows([item], datetime(2026, 8, 28, tzinfo=UTC))
+
+
 def test_kuma_parser_normalizes_heartbeats_uptime_and_incidents() -> None:
     result = parse_kuma_status_page(
         {
@@ -573,6 +602,7 @@ def test_kuma_fetches_status_page_before_heartbeats_when_parallel_requests_fail(
 def test_status_route_requires_auth_and_returns_ok_envelope() -> None:
     async def run() -> None:
         settings = _settings(
+            SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON='{"color":"#267254","icon":"🛠️","tone":"success"}',
             SERVER_STATUS_ENABLED=True,
             SERVER_STATUS_PROVIDER="url",
             SERVER_STATUS_URL="https://status.example.test",
@@ -599,5 +629,6 @@ def test_status_route_requires_auth_and_returns_ok_envelope() -> None:
         assert response.text is not None
         assert '"ok": true' in response.text
         assert '"externalUrl": "https://status.example.test"' in response.text
+        assert '"color": "#267254"' in response.text
 
     asyncio.run(run())

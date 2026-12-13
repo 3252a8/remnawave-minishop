@@ -1,5 +1,11 @@
 import { builtApiPath } from "./publicApi";
 
+export function buildAdminUserSubscriptionSuspensionPath(userId: number | string) {
+  return builtApiPath<"/api/admin/users/{user_id}/subscription-suspension">(
+    `/admin/users/${encodeURIComponent(String(userId))}/subscription-suspension`
+  );
+}
+
 export function buildAdminUserDevicesPath(userId: number | string) {
   return builtApiPath<"/api/admin/users/{user_id}/hwid-devices">(
     `/admin/users/${encodeURIComponent(String(userId))}/hwid-devices`
@@ -15,5 +21,11 @@ export function buildAdminUserNotePath(userId: number | string) {
 export function buildAdminUserDisconnectDevicePath(userId: number | string) {
   return builtApiPath<"/api/admin/users/{user_id}/hwid-devices/disconnect">(
     `/admin/users/${encodeURIComponent(String(userId))}/hwid-devices/disconnect`
+  );
+}
+
+export function buildAdminUserEditDevicePath(userId: number | string) {
+  return builtApiPath<"/api/admin/users/{user_id}/hwid-devices/edit">(
+    `/admin/users/${encodeURIComponent(String(userId))}/hwid-devices/edit`
   );
 }

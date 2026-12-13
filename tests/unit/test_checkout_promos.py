@@ -151,6 +151,81 @@ class CheckoutPromoTests(IsolatedAsyncioTestCase):
                     self.assertEqual(error.code, "promo_code_not_applicable")
                     self.assertIsNone(result)
 
+    async def test_period_preview_keeps_payment_validation_and_redemption_state(self):
+        promo = SimpleNamespace(
+            promo_code_id=11,
+            code="STANDARD90",
+            discount_percent=25,
+            subscription_tariff_key="standard",
+            is_active=True,
+            max_activations=10,
+            min_subscription_months=3,
+            exact_subscription_days=None,
+        )
+        settings = SimpleNamespace(
+            PROMO_DURATION_MULTIPLIER_MAX=12, PROMO_TRAFFIC_MULTIPLIER_MAX=12
+        )
+        with (
+            patch("bot.services.checkout_promos._promo_model", AsyncMock(return_value=promo)),
+            patch(
+                "bot.infra.promo_policies.promo_code_dal.get_user_activation_for_promo",
+                AsyncMock(return_value=None),
+            ) as activation,
+            patch(
+                "bot.infra.promo_policies.promo_code_dal.user_has_pending_payment_with_promo",
+                AsyncMock(return_value=False),
+            ),
+            patch(
+                "bot.infra.promo_policies.promo_code_dal.count_pending_payments_with_promo",
+                AsyncMock(return_value=0),
+            ),
+        ):
+            for min_months, exact_days in ((3, None), (None, 90)):
+                promo.min_subscription_months = min_months
+                promo.exact_subscription_days = exact_days
+                for duration, preview, code_state, tariff, expected_preview in (
+                    (30, True, "available", "standard", True),
+                    (30, False, "available", "standard", False),
+                    (30, True, "used", "standard", False),
+                    (30, True, "expired", "standard", False),
+                    (30, True, "available", "premium", False),
+                    (90, False, "available", "standard", False),
+                ):
+                    with self.subTest(
+                        duration=duration, preview=preview, code_state=code_state, tariff=tariff
+                    ):
+                        promo.valid_until = (
+                            datetime(2000, 1, 1, tzinfo=UTC) if code_state == "expired" else None
+                        )
+                        activation.return_value = object() if code_state == "used" else None
+                        result, error = await resolve_checkout_promo(
+                            session=AsyncMock(),
+                            settings=settings,
+                            user_id=42,
+                            sale_mode=f"subscription@{tariff}|d{duration}",
+                            payment_units=1,
+                            traffic_gb=None,
+                            method="stars",
+                            base_amount=100,
+                            base_stars=100,
+                            code_input=promo.code,
+                            preview_subscription_period=preview,
+                        )
+                        if duration == 90:
+                            assert result is not None
+                            self.assertIsNone(error)
+                            self.assertEqual(result.effective_stars, 75)
+                        else:
+                            assert error is not None
+                            self.assertIsNone(result)
+                            if expected_preview:
+                                assert error.period_mismatch is not None
+                                code, effects = error.period_mismatch
+                                self.assertEqual(code, promo.code)
+                                self.assertEqual(effects.discount_percent, 25)
+                            else:
+                                self.assertIsNone(error.period_mismatch)
+
     async def test_best_candidate_uses_largest_discount_for_selected_period(self):
         quotes = {
             "NEWEST10": _quote(10, 10, 100),

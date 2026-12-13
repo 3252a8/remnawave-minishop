@@ -37,6 +37,14 @@ npm run check
 npm run check:quick
 ```
 
+Для проверки зависимостей перед коммитом установите Git-хуки командой `pre-commit install`.
+Хук `dependency-security` запускается при изменении манифестов зависимостей, lock-файлов,
+рецептов сборки образов и конфигурации сканирования. Нужны Node, Git, `tar`, Linux-движок
+Docker с Buildx и доступ к Docker Hub и GHCR. Хук проверяет файлы из индекса Git
+и собирает локальные образы backend, worker и frontend. Trivy скачивает базу для
+каждого запуска. Находки уровня High и Critical блокируют коммит и публикацию образов.
+Для ручного запуска используйте `pre-commit run dependency-security --all-files`.
+
 Для документации используется отдельная матрица; полный backend/frontend набор для этих изменений
 не запускается только ради ритуала:
 
@@ -92,7 +100,7 @@ npm run test:env:refresh # обновить ОС/зависимости явно
 npm run test:env:gc     # освободить старые удерживающие контейнеры
 ```
 
-`check:local` требует Node 24, uv и Python 3.12 (uv может скачать Python).
+`check:local` требует Node 26, uv и Python 3.12 (uv может скачать Python).
 Native Python и frontend node_modules хранятся вне checkout в
 `%LOCALAPPDATA%/minishop/test-envs` либо `$XDG_CACHE_HOME/minishop/test-envs`
 (по умолчанию `~/.cache/minishop/test-envs`); `MINISHOP_TEST_CACHE_DIR` меняет
@@ -139,9 +147,9 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 | `docs/architecture/remnawave-api-compatibility.md` | `PYTHONPATH=backend python -m bot.services.panel_api_catalog` | `tests/contracts/test_remnawave_api_contract.py` |
 | `frontend/src/lib/api/openapi.generated.ts` | `npm --prefix frontend run generate:api-types` | CI `git diff --exit-code` |
 | demo settings manifest | `python scripts/export_settings_manifest.py` (+ prettier) | `tests/contracts/test_settings_manifest_demo_sync.py` |
-| `docs/remnawave-minishop.webp` | `npm run generate:readme-screenshot` | визуальная проверка README |
+| `docs/remnawave-minishop.webp`, `docs/minishop-tour.webp`, `docs-site/public/tour/*.webp` | `npm run generate:readme-screenshot` | оба README, статичный кадр при отключённой анимации и переключение сцен на главной документации. После генерации обнови копию через `npm run sync:docs` |
 | `backend/requirements.txt` | `python -m piptools compile --resolver=backtracking --no-emit-index-url --no-emit-trusted-host -o backend/requirements.txt backend/requirements.in` (Python 3.12) | CI install + `pip-audit` |
-| `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npx --yes npm@10.9.10 install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
+| `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
 
 `@expressive-code/core` использует `postcss-nested@7`, поэтому отдельный override
 для `postcss-selector-parser` больше не нужен. При обновлении lockfile проверяй,
@@ -149,12 +157,30 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf),
 а аудит и сборка документации проходят без переопределения.
 
-Frontend закрепляет `minimatch@11.0.8` через override: ESLint пока требует
-уязвимую ветку 10.x ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)).
-Версия 11 поддерживает используемый API и Node 24; совместимость проверяется
-полным lint/frontend gate. Удали override, когда ESLint и остальные потребители
-перейдут на исправленные версии. TypeScript остаётся на 6.x: текущие
-`svelte-check` и `typescript-eslint` ещё не поддерживают 7.x в peer dependencies.
+ESLint и остальные потребители допускают штатное разрешение `minimatch` 11.x.
+При регенерации lock-файла сохраняй `minimatch` не ниже 11.0.10
+([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).
+
+Проверки типов приложения, модульных тестов, Playwright и исходников сайта
+документации запускают стабильный TypeScript 7. В обоих npm-проектах
+`@typescript/native-preview` — это имя для пакета `typescript@7.0.2`, который
+предоставляет команду `tsc`. Пакет совместимости Microsoft
+`@typescript/typescript6` предоставляет классический JS API под именем
+`typescript` для инструментов, чьи peer-зависимости ещё требуют 6.x.
+Проверяй обновления через `npm ci --strict-peer-deps` и `tsc --version`.
+Убери совместимый API, когда парсер ESLint и инструменты Svelte и темы его
+больше не требуют. Генератор OpenAPI запускается в своём npm-окружении.
+
+`npm run check:svelte` использует `--tsgo-experimental-api`. При смене режима
+проверь, что ошибка типа в выражении существующего Svelte-шаблона завершает
+проверку с ошибкой. `npm run typecheck:ts` охватывает исходники и тесты в
+`frontend/src`, а `npm run typecheck:e2e` — сценарии и конфигурацию Playwright.
+Обе команды запускаются из `frontend/`.
+
+Сборка документации проверяет TypeScript-файлы, включая код демо. При установке
+зависимостей сайта применяется патч закреплённой версии темы Nova: он сохраняет
+обычную подсветку Shiki и отключает Twoslash, который требует старый API компилятора.
+Удали патч, когда тема позволит отключить Twoslash через конфигурацию.
 
 Меняешь контракт API — регенерируй `openapi.json` **и** `openapi.generated.ts`.
 
@@ -191,9 +217,10 @@ Frontend закрепляет `minimatch@11.0.8` через override: ESLint п�
 - **Сначала декомпозиция, потом типизация** — см. раздел 5. Не типизируй god-файл «на месте».
 - **Отличай «совместимость с другими ботами» (фича — оставить) от «остатков рефакторинга»
   (убрать)** — см. раздел 6.
-- **Сохраняй границу core и отдельно поставляемого minishop PRO.** В публичной документации и
-  навигации core можно упоминать наличие PRO, кратко описывать его публичные возможности и давать
-  ссылку на официальный сайт. Это исключение не разрешает копировать в core код, приватные
+- **Сохраняй границу Minishop и отдельно поставляемого Minishop PRO.** На сайте документации
+  публикуются руководства по работе с PRO, история его выпусков и ссылка на официальный сайт.
+  Публичный источник журнала плагина — [история Minishop PRO](docs/features/minishop-pro/changelog.md).
+  В него включаются пользовательские изменения и совместимая версия магазина. В Core не переносятся код, приватные
   контракты, ассеты или runtime-зависимости PRO.
 
 ---
@@ -345,6 +372,15 @@ UI-примитив. Например, для провайдера нужен `P
 Одна лишь похожая стилизация не считается миграцией. Линтер запрещает возвращать старые классы
 панелей списков (`admin-toolbar`, `admin-toolbar-card`, `partners-filters`, панели поддержки).
 
+Списки админки собираются из общих частей: страницы — `AdminPagination`, сортировка —
+`AdminSortableHeader` (если список отдаётся страницами с сервера, порядок передаётся в запросе,
+а не сортирует одну видимую страницу), пользователь в строке — `AdminUserCell` с
+`name={userDisplayName(user)}` и `secondary={userSecondaryName(user)}`. Для этого API отдаёт
+`first_name`, `last_name`, `username` и `email`, а не одну готовую подпись: тогда человек без имени
+в Telegram показывается по почте, а не голым идентификатором. Правило `ui-reuse/list-parts`
+запрещает в `src/admin` самодельную пагинацию («Назад · 1 / 15 · Вперёд») и имя пользователя,
+собранное мимо `userDisplayName()`.
+
 **Автоматическая защита.** `npm --prefix frontend run lint` проверяет UI-ограничения из
 `frontend/eslint.config.mjs` и `frontend/scripts/eslint-ui-reuse.mjs`. Они входят в `npm run check`
 и CI. Для старых полей есть точный перечень `nativeFieldBaseline`: файл, тип, количество и причина.
@@ -464,7 +500,7 @@ UI-примитив. Например, для провайдера нужен `P
 
 Документацию собирает только GitLab CI. Для push/web pipeline веток `dev` и `main`
 job **build-docs** один раз устанавливает зависимости, проверяет документацию и
-создаёт production-сборку на Node.js 24. Готовый `docs-site/dist/` передаётся как
+создаёт production-сборку на Node.js 26. Готовый `docs-site/dist/` передаётся как
 artifact в **publish-docs** того же pipeline. Секрет Pages доступен только окружению
 публикации; job сборки его не получает. GitHub workflow документации удалён.
 
@@ -493,7 +529,7 @@ HEAD ветки GitLab. Для конкретного deployment ID из отв�
 не должны иметь флаг protected, иначе job не получит их. Не передавайте токен
 сборкам, artifact или журналам. GitHub secrets и variables для документации
 больше не используются. Файлы `.node-version` в корне и `docs-site/` также выбирают
-Node.js 24 для локальной разработки.
+Node.js 26 для локальной разработки.
 
 После временного сбоя повторите неудавшийся GitLab job публикации. Он использует
 готовый artifact того же pipeline и проверяет SHA заново. Если artifact истёк,

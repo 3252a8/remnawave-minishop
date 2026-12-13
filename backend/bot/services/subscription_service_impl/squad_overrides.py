@@ -8,7 +8,14 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.panel_squads import (
+    PanelSquadResolution,
+    PanelSquadResolutionContext,
+    PanelSquadTrigger,
+    resolve_panel_squads,
+)
 from bot.services.subscription_order_terms import gift_tariff
+from config.tariffs_config import Tariff
 from db.dal import user_panel_squad_override_dal as override_dal
 from db.models import Subscription, UserPanelSquadOverride
 
@@ -147,6 +154,19 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
             or None
         )
 
+    def _tariff_external_for_subscription(self, subscription: Subscription | None) -> str | None:
+        if (
+            not subscription
+            or not getattr(subscription, "tariff_key", None)
+            or str(getattr(subscription, "provider", "")).lower() == "trial"
+        ):
+            return None
+        try:
+            tariff = gift_tariff(subscription) or self._resolve_tariff(str(subscription.tariff_key))
+        except (KeyError, ValueError):
+            return None
+        return getattr(tariff, "external_squad_uuid", None)
+
     def _managed_panel_squad_uuids_for_subscription(
         self,
         subscription: Subscription | None,
@@ -206,6 +226,7 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         managed_internal_squads: list[str] | None,
         panel_user_snapshot: dict[str, Any] | None,
         external_default_uuid: str | None = None,
+        previous_external_uuid: str | None = None,
     ) -> None:
         if not _can_persist_overrides(session):
             return
@@ -231,6 +252,17 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         if not external_present:
             return
         default_external_uuid = self._default_external_squad_uuid(external_default_uuid)
+        was_managed = panel_external_uuid in {
+            previous_external_uuid,
+            self._default_external_squad_uuid(),
+        }
+        if (
+            panel_external_uuid != default_external_uuid
+            and was_managed
+            and (previous_external_uuid or external_default_uuid)
+        ):
+            # A tariff transition is not a manual assignment in the panel.
+            return
         if panel_external_uuid == default_external_uuid:
             current_override = await override_dal.get_active_external_override(
                 session,
@@ -368,11 +400,53 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         discover_panel_overrides: bool = True,
         fetch_panel_snapshot: bool = True,
         external_default_uuid: str | None = None,
+        previous_external_uuid: str | None = None,
         include_internal_squads: bool = True,
         keep_manual_internal_squads: Iterable[str] = (),
         source: str = "subscription",
+        subscription: Subscription | None = None,
+        tariff: Tariff | None = None,
+        previous_tariff_key: str | None = None,
+        trigger: PanelSquadTrigger = "sync",
+        include_premium: bool = True,
+        created_squads: PanelSquadResolution | None = None,
     ) -> dict[str, Any]:
         persist_overrides = _can_persist_overrides(session)
+        baseline = tuple(managed_internal_squads or ())
+        resolution = await resolve_panel_squads(
+            PanelSquadResolutionContext(
+                session,
+                user_id,
+                panel_user_uuid,
+                subscription,
+                tariff,
+                previous_tariff_key,
+                baseline,
+                trigger,
+                include_premium,
+            ),
+            initial=created_squads,
+        )
+        removed: set[str] = set()
+        if resolution is not None:
+            removed.update(_dedupe_squad_uuids(resolution.removed_internal_squads))
+            if removed:
+                await self.deactivate_panel_managed_internal_overrides(
+                    session,
+                    user_id=user_id,
+                    panel_user_uuid=panel_user_uuid,
+                    managed_internal_squads=list(removed),
+                )
+            resolved_managed = list(resolution.effective_squads(baseline))
+            override_detection_managed_internal_squads = [
+                *(override_detection_managed_internal_squads or ()),
+                *baseline,
+                *resolved_managed,
+                *removed,
+                *(created_squads.effective_squads(baseline) if created_squads else ()),
+            ]
+            managed_internal_squads = resolved_managed
+            include_internal_squads = True
         snapshot = panel_user_snapshot
         if snapshot is None and discover_panel_overrides and fetch_panel_snapshot:
             snapshot = await self._fetch_panel_user_snapshot_for_squads(
@@ -391,6 +465,7 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
                 ),
                 panel_user_snapshot=snapshot,
                 external_default_uuid=external_default_uuid,
+                previous_external_uuid=previous_external_uuid,
             )
 
         manual_internal: list[str] = []
@@ -413,7 +488,9 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         )
         payload: dict[str, Any] = {}
         if include_internal_squads or effective_internal:
-            payload["activeInternalSquads"] = effective_internal
+            payload["activeInternalSquads"] = [
+                squad for squad in effective_internal if squad not in removed
+            ]
 
         external_override: UserPanelSquadOverride | None = None
         if persist_overrides:
@@ -423,6 +500,15 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
                 panel_user_uuid=panel_user_uuid,
             )
         external_default = self._default_external_squad_uuid(external_default_uuid)
+        if external_default_uuid and not external_override:
+            # Use the same cached panel list across a worker batch. An unavailable
+            # panel does not prove a configured squad has been deleted.
+            catalog = await self.panel_service.get_external_squads()
+            if catalog is not None and not any(
+                str(row.get("uuid")) == external_default_uuid for row in catalog
+            ):
+                external_default = self._default_external_squad_uuid()
+                previous_external_uuid = external_default_uuid
         if external_override is not None:
             mode = str(getattr(external_override, "mode", "") or "").lower()
             manual_uuid = _clean_uuid(getattr(external_override, "squad_uuid", None))
@@ -430,7 +516,7 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
                 payload["externalSquadUuid"] = manual_uuid
             elif mode == override_dal.OVERRIDE_MODE_CLEARED:
                 payload["externalSquadUuid"] = None
-        elif external_default:
+        elif external_default or previous_external_uuid:
             payload["externalSquadUuid"] = external_default
         return payload
 
@@ -469,6 +555,7 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
         managed_internal, managed_source = self._managed_panel_squad_uuids_for_subscription(
             subscription
         )
+        tariff_external = self._tariff_external_for_subscription(subscription)
         if not panel_user_uuid:
             return {
                 "panel_user_uuid": None,
@@ -481,9 +568,9 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
                 "effective_internal_squad_uuids": _dedupe_squad_uuids(managed_internal),
                 "external": {
                     "mode": "inherit",
-                    "default_uuid": self._default_external_squad_uuid(),
+                    "default_uuid": self._default_external_squad_uuid(tariff_external),
                     "manual_uuid": None,
-                    "effective_uuid": self._default_external_squad_uuid(),
+                    "effective_uuid": self._default_external_squad_uuid(tariff_external),
                     "source": None,
                     "last_seen_at": None,
                 },
@@ -497,6 +584,8 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
                 panel_user_uuid=panel_user_uuid,
                 managed_internal_squads=managed_internal,
                 panel_user_snapshot=panel_user_snapshot,
+                external_default_uuid=tariff_external,
+                previous_external_uuid=getattr(subscription, "tariff_managed_external_uuid", None),
             )
 
         manual_overrides: list[UserPanelSquadOverride] = []
@@ -519,7 +608,7 @@ class SquadOverrideMixin(SubscriptionServiceMixinContract):
             ]
         )
 
-        external_default = self._default_external_squad_uuid()
+        external_default = self._default_external_squad_uuid(tariff_external)
         external_override: UserPanelSquadOverride | None = None
         if persist_overrides:
             external_override = await override_dal.get_active_external_override(

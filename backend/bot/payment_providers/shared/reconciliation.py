@@ -854,7 +854,9 @@ async def refresh_hosted_payment_status(
             "failed",
             failure_kind="provider_payment_failed",
             failure_provider_code=(
-                lifecycle.failure_provider_code or lifecycle.provider_status or None
+                "expired"
+                if locally_expired
+                else (lifecycle.failure_provider_code or lifecycle.provider_status or None)
             ),
         )
         await session.commit()

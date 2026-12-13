@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { getActionsStore } from "$lib/webapp/context";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
   import { THEME_PREFERENCE_DEFAULT, type ThemeOption } from "$lib/webapp/themePreference.js";
@@ -13,6 +15,16 @@
   import { installTargetSearch } from "$lib/webapp/installTargets.js";
   import { withRoutePrefix } from "../lib/webapp/routes.js";
   import { resolveProgramEntryPlacement } from "../lib/webapp/programEntryPolicy.js";
+  import { authProviderName, buildExternalOAuthStartUrl } from "$lib/webapp/authHelpers";
+  import {
+    externalOAuthNeedsBrowser,
+    openOAuthCabinetInBrowser,
+  } from "$lib/webapp/externalOAuthBrowser";
+  import { passkeyRegistrationBlockReason, registerPasskey } from "$lib/webapp/passkeys";
+  import { rewardTerms, type LoginMethodReward } from "$lib/webapp/rewardPresentation";
+  import RewardReceiptDialog from "$components/patterns/webapp/RewardReceiptDialog.svelte";
+  import Button from "$components/ui/button.svelte";
+  import Dialog from "$components/ui/dialog.svelte";
   import {
     DEFAULT_HOME_ELEMENT_VISIBILITY,
     type HomeElementVisibility,
@@ -26,7 +38,6 @@
   import ScreenLoading from "./screens/ScreenLoading.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import NotificationSettingsScreen from "./screens/NotificationSettingsScreen.svelte";
-  import PaymentHistoryScreen from "./screens/PaymentHistoryScreen.svelte";
   import SecurityScreen from "./screens/SecurityScreen.svelte";
   import BalanceTopupDialog from "./payment-dialogs/BalanceTopupDialog.svelte";
   import type {
@@ -143,7 +154,9 @@
     referral?: ReferralState;
     referralBonusDetails?: ReferralBonusDetail[];
     referralBonusListMode?: ReferralBonusListMode;
+    referralBonusListCollapsible?: boolean;
     homeElementVisibility?: HomeElementVisibility;
+    saveRewardChoice?: (choice: "days" | "balance") => Promise<boolean>;
     referralOneBonusPerReferee?: boolean;
     referralProgramEnabled?: boolean;
     referralWelcomeBonusDays?: number;
@@ -276,7 +289,9 @@
     referral = {},
     referralBonusDetails = [],
     referralBonusListMode = "plain",
+    referralBonusListCollapsible = true,
     homeElementVisibility = DEFAULT_HOME_ELEMENT_VISIBILITY,
+    saveRewardChoice,
     referralOneBonusPerReferee = false,
     referralProgramEnabled = true,
     referralWelcomeBonusDays = 0,
@@ -318,6 +333,7 @@
     userAgreementUrl = "",
     userLanguage = "",
   }: Props = $props();
+  const actions = getActionsStore();
 
   // Everything past home and settings is fetched when the customer first opens
   // it. Support pulls in the rich text editor, which is by far the heaviest
@@ -329,7 +345,18 @@
   const devicesScreen = lazyScreen(() => import("./screens/DevicesScreen.svelte"));
   const supportScreen = lazyScreen(() => import("./screens/SupportScreen.svelte"));
   const supportTicketScreen = lazyScreen(() => import("./screens/SupportTicketScreen.svelte"));
+  const surveyScreen = lazyScreen(() => import("./screens/SurveyScreen.svelte"));
   const statusScreen = lazyScreen(() => import("./screens/StatusScreen.svelte"));
+  // Payment history renders the shared admin payment cells and table; loaded
+  // eagerly it pulled those admin chunks, and through them the rich text
+  // editor and the chart library, into every customer's first load.
+  const paymentHistoryScreen = lazyScreen(() => import("./screens/PaymentHistoryScreen.svelte"));
+  let surveyClosedOpen = $state(false);
+
+  function showSurveyClosed() {
+    if (screen === "surveys") goHome();
+    surveyClosedOpen = true;
+  }
 
   $effect(() => {
     if (screen === "install") installGuideScreen.load();
@@ -341,6 +368,25 @@
       supportScreen.load();
       if (supportStore.openedTicketId) supportTicketScreen.load();
     } else if (screen === "status") statusScreen.load();
+    else if (screen === "payment-history") paymentHistoryScreen.load();
+    else if (screen === "surveys") surveyScreen.load();
+  });
+
+  // Warm the chunks of the bottom navigation sections once the first screen is
+  // up, so a first visit renders the section instead of a loading placeholder.
+  // Support stays on demand: its rich text editor is the reason screens are lazy.
+  onMount(() => {
+    const warm = () => {
+      inviteScreen.load();
+      installGuideScreen.load();
+      if (devicesEnabled) devicesScreen.load();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const idle = window.requestIdleCallback(warm, { timeout: 4000 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(warm, 2000);
+    return () => window.clearTimeout(timer);
   });
 
   const programEntryPlacement = $derived(
@@ -363,6 +409,93 @@
     )
   );
   let balanceTopupOpen = $state(false);
+  let loginMethodBusy = $state(false);
+  let loginMethodStatus = $state("");
+  let openedLoginReward = $state<LoginMethodReward | null>(null);
+  const rewardAttemptKey = $derived(
+    user.account_id || user.id ? `minishop:link-reward:${user.account_id || user.id}` : ""
+  );
+
+  function rememberLoginReward(method: string) {
+    if (
+      !rewardAttemptKey ||
+      !user.login_method_rewards?.some(
+        (reward) => reward.method === method && reward.status === "available"
+      )
+    )
+      return;
+    try {
+      sessionStorage.setItem(rewardAttemptKey, method);
+    } catch {
+      // Receipts remain available in Security when browser storage is unavailable.
+    }
+  }
+
+  $effect(() => {
+    const rewards = user.login_method_rewards;
+    if (!rewardAttemptKey || !rewards?.length) return;
+    try {
+      const method = sessionStorage.getItem(rewardAttemptKey);
+      const receipt = rewards.find(
+        (reward) => reward.method === method && reward.status !== "available"
+      );
+      if (receipt) {
+        sessionStorage.removeItem(rewardAttemptKey);
+        openedLoginReward = receipt;
+      }
+    } catch {
+      // Receipts remain available in Security when browser storage is unavailable.
+    }
+  });
+
+  function loginMethodNeedsBrowser(method: string): boolean {
+    return method === "passkey"
+      ? passkeyRegistrationBlockReason(telegramMiniAppContext) === "telegram_mini_app"
+      : externalOAuthNeedsBrowser(method, telegramMiniAppContext);
+  }
+
+  async function linkLoginMethod(method: string) {
+    if (loginMethodBusy) return;
+    loginMethodStatus = "";
+    if (loginMethodNeedsBrowser(method)) {
+      openOAuthCabinetInBrowser(withRoutePrefix("/settings/security", routePrefix));
+      return;
+    }
+    rememberLoginReward(method);
+    if (method === "telegram") {
+      await accountStore.linkTelegramFromSettings();
+    } else if (method === "email") {
+      openLinkEmailDialog();
+    } else if (method === "passkey") {
+      loginMethodBusy = true;
+      try {
+        await registerPasskey(api, brandTitle || t("wa_security_passkey_default_name"));
+        window.location.reload();
+      } catch (error) {
+        loginMethodStatus = t(
+          error instanceof Error && error.message === "passkey_unsupported"
+            ? "wa_security_passkey_unsupported"
+            : "wa_security_passkey_failed"
+        );
+      } finally {
+        loginMethodBusy = false;
+      }
+    } else {
+      window.location.assign(buildExternalOAuthStartUrl(method, "link", currentLang));
+    }
+  }
+
+  function claimReferralWelcome() {
+    rememberLoginReward("telegram");
+    linkTelegramAndClaimReferralWelcome();
+  }
+
+  const loginMethodLink = $derived({
+    start: linkLoginMethod,
+    needsBrowser: loginMethodNeedsBrowser,
+    busy: loginMethodBusy || linkTelegramBusy,
+    status: loginMethodStatus,
+  });
 
   function openMenuButton(button: MenuButtonView): void {
     if (button.kind === "page") {
@@ -453,6 +586,7 @@
 >
   <UserExtensions
     client={apiClient}
+    userId={String(user?.id ?? "")}
     {screen}
     language={currentLang}
     {t}
@@ -463,50 +597,61 @@
     bind:sections={extensionSections}
   >
     {#if screen === "home"}
-      <HomeScreen
-        {appSettings}
-        {balance}
-        {brand}
-        {brandTitle}
-        {canChangeTariff}
-        {currentTariffName}
-        {hasActiveTariffSubscription}
-        {hasMultipleTariffs}
-        {premiumTrafficTopupBarClickable}
-        {premiumTrafficTopupUnlocked}
-        {regularTrafficTopupBarClickable}
-        {regularTrafficTopupUnlocked}
-        {referral}
-        {subscription}
-        {autoRenewBusy}
-        {linkTelegramBusy}
-        {telegramNotificationsNeedPrompt}
-        {telegramNotificationsStartLink}
-        {telegramNotificationsStatus}
-        {termUnitLabel}
-        {trafficMode}
-        {trialBusy}
-        {activateTrial}
-        {toggleAutoRenew}
-        {linkTelegramAndActivateTrial}
-        {linkTelegramAndClaimReferralWelcome}
-        {openTelegramNotificationsBot}
-        openConnectLink={openInstallOrConnect}
-        {openPaymentModal}
-        openBalanceTopup={() => (balanceTopupOpen = true)}
-        {openRegularTopupModal}
-        {openPremiumTopupModal}
-        {openTariffChangeModal}
-        {goSecurity}
-        goStatus={() => goStatus("home")}
-        {openExternalLink}
-        {serverStatusShowOnHome}
-        {compactHomeEnabled}
-        {homeElementVisibility}
-        {statusStore}
-        {primaryPayActionLabel}
-        {t}
-      />
+      {#key user?.id}
+        <HomeScreen
+          api={apiClient?.api}
+          account={String(user?.id ?? "")}
+          language={currentLang}
+          surveyApi={api}
+          onSurveyClosed={showSurveyClosed}
+          loginMethodRewards={user.login_method_rewards}
+          {loginMethodLink}
+          {routePrefix}
+          {appSettings}
+          {balance}
+          {brand}
+          {brandTitle}
+          {canChangeTariff}
+          {currentTariffName}
+          {hasActiveTariffSubscription}
+          {hasMultipleTariffs}
+          {premiumTrafficTopupBarClickable}
+          {premiumTrafficTopupUnlocked}
+          {regularTrafficTopupBarClickable}
+          {regularTrafficTopupUnlocked}
+          {referral}
+          {subscription}
+          {autoRenewBusy}
+          {linkTelegramBusy}
+          {telegramNotificationsNeedPrompt}
+          {telegramNotificationsStartLink}
+          {telegramNotificationsStatus}
+          {termUnitLabel}
+          {trafficMode}
+          {trialBusy}
+          {activateTrial}
+          {toggleAutoRenew}
+          {linkTelegramAndActivateTrial}
+          linkTelegramAndClaimReferralWelcome={claimReferralWelcome}
+          {openTelegramNotificationsBot}
+          openConnectLink={openInstallOrConnect}
+          {openPaymentModal}
+          openCheckoutPromo={(code, planId) => actions.openCheckoutWithPromo(code, planId)}
+          openBalanceTopup={() => (balanceTopupOpen = true)}
+          {openRegularTopupModal}
+          {openPremiumTopupModal}
+          {openTariffChangeModal}
+          {goSecurity}
+          goStatus={() => goStatus("home")}
+          {openExternalLink}
+          {serverStatusShowOnHome}
+          {compactHomeEnabled}
+          {homeElementVisibility}
+          {statusStore}
+          {primaryPayActionLabel}
+          {t}
+        />
+      {/key}
     {:else if screen === "install"}
       {#if installGuideScreen.component}
         {@const Screen = installGuideScreen.component}
@@ -552,11 +697,14 @@
         {@const Screen = inviteScreen.component}
         <Screen
           {referral}
+          language={currentLang}
           {routePrefix}
           {referralProgramEnabled}
           {referralBonusDetails}
           {referralBonusListMode}
+          {referralBonusListCollapsible}
           {referralOneBonusPerReferee}
+          {saveRewardChoice}
           {referralWelcomeBonusDays}
           {promoCode}
           {promoFieldError}
@@ -589,6 +737,7 @@
       {#if devicesScreen.component}
         {@const Screen = devicesScreen.component}
         <Screen
+          account={String(user?.id ?? "")}
           {devicesBusy}
           devicesData={devicesData || undefined}
           {devicesIsError}
@@ -704,18 +853,22 @@
     {:else if screen === "notifications" && notificationPreferencesEnabled}
       <NotificationSettingsScreen {api} {emailAuthEnabled} {goSettings} {t} {user} />
     {:else if screen === "payment-history"}
-      <PaymentHistoryScreen {api} {currentLang} {goSettings} {t} />
+      {#if paymentHistoryScreen.component}
+        {@const Screen = paymentHistoryScreen.component}
+        <Screen {api} {currentLang} {goSettings} {t} />
+      {:else}
+        <ScreenLoading screen={paymentHistoryScreen} {t} />
+      {/if}
     {:else if screen === "security"}
       <SecurityScreen
         {api}
         authProviders={(appSettings.auth_providers || appSettings.authProviders || []) as string[]}
-        {brandTitle}
         {currentLang}
         {emailAuthEnabled}
         emailChangeEnabled={Boolean(appSettings.email_address_change_enabled ?? true)}
         {goSettings}
-        linkTelegramAccount={accountStore.linkTelegramFromSettings}
-        {openLinkEmailDialog}
+        {loginMethodLink}
+        onrewardreceipt={(reward) => (openedLoginReward = reward)}
         {openSetPasswordDialog}
         {subscriptionReissueBusy}
         subscriptionReissueVisible={subscriptionReissueEnabled && Boolean(subscription?.active)}
@@ -724,6 +877,18 @@
         {telegramMiniAppContext}
         {user}
       />
+    {:else if screen === "surveys"}
+      {#if surveyScreen.component}
+        {@const Screen = surveyScreen.component}
+        <Screen
+          {api}
+          account={String(user?.id ?? "")}
+          {t}
+          {goHome}
+          language={currentLang}
+          onclosed={showSurveyClosed}
+        />
+      {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
     {:else if screen === "status"}
       {#if statusScreen.component}
         {@const Screen = statusScreen.component}
@@ -739,6 +904,28 @@
       {/if}
     {/if}
   </UserExtensions>
+  {#if surveyClosedOpen}
+    <Dialog
+      open
+      portal
+      title={t("wa_survey_closed")}
+      closeLabel={t("wa_close")}
+      onclose={() => (surveyClosedOpen = false)}
+    >
+      <Button class="wide" onclick={() => (surveyClosedOpen = false)}>{t("wa_ok")}</Button>
+    </Dialog>
+  {/if}
+  {#if openedLoginReward && openedLoginReward.status !== "available"}
+    <RewardReceiptDialog
+      title={t("wa_login_reward_receipt_title", {
+        method: authProviderName(openedLoginReward.method, t),
+      })}
+      status={openedLoginReward.status}
+      rewards={rewardTerms(openedLoginReward, t, currentLang)}
+      {t}
+      onclose={() => (openedLoginReward = null)}
+    />
+  {/if}
   {#if balance.enabled}
     <BalanceTopupDialog
       {api}

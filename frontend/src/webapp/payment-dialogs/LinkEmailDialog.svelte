@@ -16,6 +16,7 @@
     linkEmailIsError = false,
     linkEmailOpen = false,
     linkEmailPending = "",
+    linkEmailReason = "",
     linkEmailResendCooldown = 0,
     linkEmailStatus = "",
     linkEmailValue = $bindable(""),
@@ -30,6 +31,7 @@
     linkEmailIsError?: boolean;
     linkEmailOpen?: boolean;
     linkEmailPending?: string;
+    linkEmailReason?: string;
     linkEmailResendCooldown?: number;
     linkEmailStatus?: string;
     linkEmailValue?: string;
@@ -60,7 +62,7 @@
 <Dialog
   open={linkEmailOpen && !linkEmailPending}
   title={t("wa_link_email_modal_title")}
-  description={t("wa_link_email_modal_desc")}
+  description={linkEmailReason || t("wa_link_email_modal_desc")}
   closeLabel={t("wa_close")}
   onclose={closeLinkEmailDialog}
   class="payment-dialog-card webapp-link-email-dialog"

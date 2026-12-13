@@ -6,12 +6,14 @@ from collections import defaultdict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 
+from pydantic import Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from bot.services.account_roles import active_admin_user_ids
+from bot.services.client_version_audiences import parse_client_rule
 from bot.services.device_platform_audiences import (
     PLATFORM_PREFIX,
     DeviceInventoryUnavailable,
@@ -19,14 +21,27 @@ from bot.services.device_platform_audiences import (
     is_platform_target,
     load_platform_groups,
 )
+from bot.services.marketing_audiences import (
+    SAVED_TARGET,
+    AudienceFilters,
+    matching_users,
+    saved_definitions,
+)
 from bot.services.panel_activity import _panel_user_connection_activity
 from bot.services.panel_user_snapshot import load_panel_users_by_reference
 from bot.utils.channel_subscription import normalize_required_channel_id
+from bot.utils.ttl_cache import AsyncTTLCache
 from config.settings import Settings
+from db.client_audience import ClientAudience, SavedAudience
 from db.dal import broadcast_audience_dal, user_dal
 from db.models import Subscription, User
 
 logger = logging.getLogger(__name__)
+
+ContentAudienceTargets = Annotated[
+    list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]],
+    Field(max_length=30),
+]
 
 AUDIENCE_ACTIVE_NEVER_CONNECTED = "active_never_connected"
 AUDIENCE_ADMINS = "admins"
@@ -71,6 +86,11 @@ def audience_target_user_id(target: str) -> int | None:
     """The addressed user id, or ``None`` when the target is not a single user."""
 
     match = _AUDIENCE_USER_PATTERN.fullmatch(str(target or "").strip().lower())
+    return int(match.group(1)) if match else None
+
+
+def audience_target_survey_id(target: str) -> int | None:
+    match = re.fullmatch(r"survey:([1-9][0-9]{0,9})", target)
     return int(match.group(1)) if match else None
 
 
@@ -131,6 +151,7 @@ class AudienceSegmentationService:
             if str(key).strip()
         ]
         self._providers: dict[str, AudienceProvider] = {}
+        self._device_cache = AsyncTTLCache(60, max_entries=32, load_timeout=180)
 
     def register_provider(self, provider: AudienceProvider) -> None:
         """Register one additional audience for this application process."""
@@ -139,7 +160,7 @@ class AudienceSegmentationService:
         if not _AUDIENCE_TARGET_PATTERN.fullmatch(target):
             raise ValueError(f"Invalid audience target: {provider.target!r}")
         if target in AUDIENCE_TARGETS or target.startswith(
-            (AUDIENCE_USER_PREFIX, AUDIENCE_TARIFF_PREFIX, PLATFORM_PREFIX)
+            (AUDIENCE_USER_PREFIX, AUDIENCE_TARIFF_PREFIX, PLATFORM_PREFIX, "client:")
         ):
             raise ValueError(f"Audience target is reserved by core: {target!r}")
         if target in self._providers:
@@ -181,6 +202,8 @@ class AudienceSegmentationService:
             return True
         return (
             is_platform_target(normalized)
+            or parse_client_rule(normalized) is not None
+            or SAVED_TARGET.fullmatch(normalized) is not None
             or normalized in AUDIENCE_TARGETS
             or normalized in self._providers
         )
@@ -191,11 +214,11 @@ class AudienceSegmentationService:
             return True
         if self._tariff_key(normalized) is not None:
             return True
-        if is_platform_target(normalized):
+        if is_platform_target(normalized) or parse_client_rule(normalized):
             return self.panel_service is not None
         if normalized == AUDIENCE_WITHOUT_REQUIRED_CHANNEL:
             return self.required_channel_id is not None
-        if normalized in AUDIENCE_TARGETS:
+        if normalized in AUDIENCE_TARGETS or SAVED_TARGET.fullmatch(normalized):
             return True
         provider = self._providers.get(normalized)
         return provider is not None and self._provider_is_available(provider)
@@ -241,8 +264,12 @@ class AudienceSegmentationService:
                 label_key=f"broadcast_target_platform_{target.removeprefix(PLATFORM_PREFIX)}",
                 fallback_label=group.label,
                 order=600,
-                group_label_key="broadcast_audience_group_platforms",
-                group_fallback_label="Registered device platform",
+                group_label_key="broadcast_audience_group_versions"
+                if target.startswith("client:")
+                else "broadcast_audience_group_platforms",
+                group_fallback_label="Client version"
+                if target.startswith("client:")
+                else "Registered device platform",
             )
             for target, group in sorted(
                 (platforms or {}).items(), key=lambda item: item[1].label.casefold()
@@ -280,13 +307,25 @@ class AudienceSegmentationService:
             for index, (key, name) in enumerate(self.tariffs)
         ]
 
-    async def platform_groups(self, *, user_id: int | None = None) -> dict[str, PlatformGroup]:
+    async def platform_groups(
+        self, *, user_id: int | None = None, targets: tuple[str, ...] = ()
+    ) -> dict[str, PlatformGroup]:
         if self.panel_service is None:
             return {}
         try:
-            return await load_platform_groups(
-                self.session_factory, self.panel_service, user_id=user_id
-            )
+            async with self.session_factory() as session:
+                saved = list(await session.scalars(select(ClientAudience.target)))
+            keys = sorted(set(saved).union(targets))
+            rules = tuple(rule for key in keys if (rule := parse_client_rule(key)))
+
+            async def load():
+                return await load_platform_groups(
+                    self.session_factory, self.panel_service, user_id=user_id, client_rules=rules
+                )
+
+            if user_id is not None or not rules:
+                return await load()
+            return await self._device_cache.get_or_load("|".join(keys), load)
         except DeviceInventoryUnavailable as exc:
             raise AudienceUnavailableError("device_platforms") from exc
         except Exception as exc:
@@ -315,9 +354,20 @@ class AudienceSegmentationService:
             if not self.is_target_available(target):
                 raise AudienceUnavailableError(target)
         users: dict[int, None] = {}
-        platform_targets = [target for target in normalized if is_platform_target(target)]
+        platform_targets = [
+            target
+            for target in normalized
+            if is_platform_target(target) or parse_client_rule(target)
+        ]
         if platform_targets:
-            groups = await self.platform_groups()
+            client_targets = tuple(
+                target for target in platform_targets if target.startswith("client:")
+            )
+            groups = (
+                await self.platform_groups(targets=client_targets)
+                if client_targets
+                else await self.platform_groups()
+            )
             async with self.session_factory() as session:
                 excluded = await broadcast_audience_dal.excluded_ids_by_target(session)
             for target in platform_targets:
@@ -327,21 +377,104 @@ class AudienceSegmentationService:
                         dict.fromkeys(sorted(group.user_ids - excluded.get(target, set())))
                     )
         for target in normalized:
-            if not is_platform_target(target):
+            if target not in platform_targets:
                 users.update(dict.fromkeys(await self.resolve_user_ids(target)))
         return list(users)
 
+    async def saved_audiences(self) -> list[AudienceDefinition]:
+        return [
+            AudienceDefinition(
+                target=row.target,
+                label_key=row.target,
+                fallback_label=row.name,
+                order=500,
+                group_label_key="audience_saved",
+                group_fallback_label="Saved audiences",
+            )
+            for row in await saved_definitions(self.session_factory)
+        ]
+
+    async def validate_content_targets(self, targets: Sequence[str]) -> list[str]:
+        """Validate a selection without enumerating its members."""
+        normalized = list(dict.fromkeys(self._normalize_target(target) for target in targets))
+        saved = (
+            {audience.target for audience in await self.saved_audiences()}
+            if any(SAVED_TARGET.fullmatch(target) for target in normalized)
+            else set()
+        )
+        for target in normalized:
+            if (
+                target == "all"
+                or audience_target_user_id(target) is not None
+                or not self.has_target(target)
+                or (SAVED_TARGET.fullmatch(target) and target not in saved)
+            ):
+                raise AudienceNotFoundError(target)
+            if not self.is_target_available(target):
+                raise AudienceUnavailableError(target)
+        return normalized
+
+    async def matching_content_targets(self, user_id: int, targets: set[str]) -> set[str]:
+        if not targets:
+            return set()
+        async with self.session_factory() as session:
+            excluded = await broadcast_audience_dal.user_exclusions(session, user_id)
+        matched = set()
+        for target in targets:
+            if target in excluded or not self.is_target_available(target):
+                continue
+            try:
+                if user_id in await self._matching_user_ids(target, user_id=user_id):
+                    matched.add(target)
+            except (AudienceNotFoundError, AudienceUnavailableError):
+                continue
+        return matched
+
     async def user_audiences(self, user_id: int) -> list[str]:
         candidates = sorted(AUDIENCE_TARGETS | {audience.target for audience in self.audiences()})
+        candidates.extend(row.target for row in await self.saved_audiences())
         matched = [
             target
             for target in candidates
             if self.is_target_available(target)
             and user_id in await self._matching_user_ids(target, user_id=user_id)
         ]
-        return sorted([*matched, *await self.platform_groups(user_id=user_id)])
+        groups = await self.platform_groups(user_id=user_id)
+        return sorted(
+            [*matched, *(target for target, group in groups.items() if user_id in group.user_ids)]
+        )
 
     async def _matching_user_ids(self, normalized: str, *, user_id: int | None = None) -> list[int]:
+        if SAVED_TARGET.fullmatch(normalized):
+            async with self.session_factory() as session:
+                saved = await session.get(SavedAudience, normalized)
+                if saved is None:
+                    raise AudienceNotFoundError(normalized)
+                filters = AudienceFilters.model_validate(saved.filters)
+            try:
+                return await matching_users(
+                    self.session_factory, self.panel_service, self.settings, filters, user_id
+                )
+            except DeviceInventoryUnavailable as exc:
+                raise AudienceUnavailableError(normalized) from exc
+        if survey_id := audience_target_survey_id(normalized):
+            from db.survey_models import Survey, SurveyRecipient
+
+            stmt = (
+                select(SurveyRecipient.user_id)
+                .join(User, User.user_id == SurveyRecipient.user_id)
+                .join(Survey)
+                .where(
+                    SurveyRecipient.survey_id == survey_id,
+                    SurveyRecipient.invited.is_(True),
+                    User.is_banned.is_(False),
+                    Survey.closed.is_(False),
+                )
+            )
+            if user_id is not None:
+                stmt = stmt.where(SurveyRecipient.user_id == user_id)
+            async with self.session_factory() as session:
+                return list((await session.scalars(stmt)).all())
         single_user_id = audience_target_user_id(normalized)
         if single_user_id is not None:
             async with self.session_factory() as session:
@@ -349,10 +482,12 @@ class AudienceSegmentationService:
                     raise AudienceNotFoundError(normalized)
             return [single_user_id]
 
-        if is_platform_target(normalized):
+        if is_platform_target(normalized) or parse_client_rule(normalized):
             if self.panel_service is None:
                 raise AudienceUnavailableError(normalized)
-            group = (await self.platform_groups(user_id=user_id)).get(normalized)
+            client_targets = (normalized,) if normalized.startswith("client:") else ()
+            groups = await self.platform_groups(user_id=user_id, targets=client_targets)
+            group = groups.get(normalized)
             return sorted(group.user_ids) if group is not None else []
         filters = {} if user_id is None else {"user_id": user_id}
         tariff_key = self._tariff_key(normalized)
@@ -396,23 +531,13 @@ class AudienceSegmentationService:
             return [int(uid) for uid in await loaders[normalized](session, **filters)]
 
     async def counts(
-        self, platforms: dict[str, PlatformGroup] | None = None
+        self, platforms: dict[str, PlatformGroup] | None = None, *, local_only: bool = False
     ) -> dict[str, int | None]:
         async with self.session_factory() as session:
             excluded = await broadcast_audience_dal.excluded_ids_by_target(session)
             admin_ids = await active_admin_user_ids(session)
             counts: dict[str, int | None] = {
-                "all": await user_dal.count_all_active_users_for_broadcast(session),
-                "active": await user_dal.count_users_with_active_subscription_for_broadcast(
-                    session
-                ),
-                "inactive": await user_dal.count_users_without_active_subscription_for_broadcast(
-                    session
-                ),
-                "expired": await user_dal.count_users_with_expired_subscription_for_broadcast(
-                    session
-                ),
-                "never": await user_dal.count_users_without_any_subscription_for_broadcast(session),
+                **await user_dal.count_base_broadcast_audiences(session),
                 AUDIENCE_ACTIVE_NEVER_CONNECTED: None,
                 AUDIENCE_ADMINS: len(set(admin_ids) - excluded.pop(AUDIENCE_ADMINS, set())),
             }
@@ -430,7 +555,7 @@ class AudienceSegmentationService:
                     await session.scalar(select(func.count()).select_from(channel_users.subquery()))
                     or 0
                 )
-            if self.panel_service is not None:
+            if not local_only and self.panel_service is not None:
                 ids = await self._user_ids_with_active_subscription_never_connected(session)
                 counts[AUDIENCE_ACTIVE_NEVER_CONNECTED] = len(
                     set(ids) - excluded.pop(AUDIENCE_ACTIVE_NEVER_CONNECTED, set())
@@ -441,6 +566,8 @@ class AudienceSegmentationService:
                 counts[target] = len(set(matching) - ids)
         for target, group in (platforms or {}).items():
             counts[target] = len(group.user_ids - excluded.get(target, set()))
+        if local_only:
+            return counts
         for provider in self._providers.values():
             if not self._provider_is_available(provider):
                 continue

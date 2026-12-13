@@ -30,6 +30,9 @@ class AdminUserHwidDevicesResetTests(unittest.IsolatedAsyncioTestCase):
             },
             match_info={"user_id": "42"},
         )
+        self._patch(
+            users_devices.device_name_dal, "get_device_notes", new=AsyncMock(return_value={})
+        )
         self.auth = self._patch(users_devices, "_require_admin_user_id", return_value=100)
         self.get_user = self._patch(
             user_panel_account.user_dal, "get_user_by_id", new=AsyncMock(return_value=self.user)
@@ -71,6 +74,45 @@ class AdminUserHwidDevicesResetTests(unittest.IsolatedAsyncioTestCase):
         response = await users_devices.admin_user_hwid_devices_reset_route(self.request)
         self.assertEqual(response.status, 200)
         self.panel.reset_user_hwid_devices.assert_awaited_once_with("panel-user")
+
+    async def test_edit_protects_concurrent_name_and_keeps_note_private(self):
+        self._patch(
+            user_panel_account.user_dal, "lock_user_by_id", new=AsyncMock(return_value=self.user)
+        )
+        token = _device_hwid_token("mine")
+        self.panel.get_user_devices = AsyncMock(
+            return_value=[{"hwid": "mine", "deviceModel": "Laptop"}]
+        )
+        parsed = self._patch(users_devices, "parse_body_or_400", new=AsyncMock())
+        parsed.return_value = users_devices.AdminDeviceEditBody(
+            device_token=token,
+            name="Work",
+            previous_name="",
+            note="Internal",
+            previous_note="",
+        )
+        names = self._patch(
+            users_devices.device_name_dal,
+            "get_device_names",
+            new=AsyncMock(return_value={token: "Home"}),
+        )
+        save_name = self._patch(users_devices.device_name_dal, "set_device_name", new=AsyncMock())
+        save_note = self._patch(users_devices.device_name_dal, "set_device_note", new=AsyncMock())
+        response = await users_devices.admin_user_device_edit_route(self.request)
+        self.assertEqual(response.status, 409)
+        save_note.assert_not_awaited()
+        names.return_value = {}
+        response = await users_devices.admin_user_device_edit_route(self.request)
+        self.assertEqual(response.status, 200)
+        payload = json.loads(response.text)
+        self.assertEqual(
+            (payload["default_name"], payload["display_name"], payload["admin_note"]),
+            ("Laptop", "Work", "Internal"),
+        )
+        save_name.assert_awaited_once_with(self.session, 42, token, "Work")
+        save_note.assert_awaited_once_with(self.session, 42, token, "Internal")
+        self.assertNotIn("admin_note", users_devices.WebAppDeviceOut.model_fields)
+        self.assertNotIn("Internal", self.audit.await_args.args[1]["content"])
 
     async def test_disconnect_only_a_current_device_of_the_selected_account(self):
         self._patch(

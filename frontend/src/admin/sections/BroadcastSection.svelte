@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
+  import { getAdminApi, getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
   import { Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
   import { Send } from "$components/ui/icons.js";
   import { onMount } from "svelte";
@@ -8,12 +8,27 @@
   import MessageButtonsEditor from "$lib/admin/components/MessageButtonsEditor.svelte";
   import MessageComposer from "$lib/admin/components/MessageComposer.svelte";
   import MessageLocaleTabs from "$lib/admin/components/MessageLocaleTabs.svelte";
+  import MessageSurveyAttachment from "$lib/admin/components/MessageSurveyAttachment.svelte";
+  import { escapeHtml } from "$lib/richtext/escape";
   import { previewHtmlFromWire } from "$lib/richtext/telegramHtml";
+  import { unwrap, type GetResponse } from "$lib/webapp/publicApi";
   import BroadcastHistory from "./BroadcastHistory.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
   let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
+  const api = getAdminApi();
+  type Survey = Extract<GetResponse<"/api/admin/surveys/options">, { ok: true }>["surveys"][number];
+  let surveys = $state<Survey[]>([]);
+  let catalogError = $state(false);
+  async function loadSurveys() {
+    try {
+      surveys = unwrap(await api("/admin/surveys/options")).surveys;
+      catalogError = false;
+    } catch {
+      catalogError = true;
+    }
+  }
   const broadcastStore = getBroadcastStore();
   const translationsStore = getTranslationsStore();
 
@@ -75,8 +90,18 @@
 
   const previewBusy = $derived(Boolean(broadcastStore.broadcastPreviewBusy));
   const previewResult = $derived(broadcastStore.broadcastPreviewResult);
+  const selectedSurvey = $derived(surveys.find((s) => s.id === broadcastStore.broadcastSurveyId));
+  const previewWire = $derived(
+    [activeText.trim(), selectedSurvey && escapeHtml(selectedSurvey.question)]
+      .filter(Boolean)
+      .join("\n\n")
+  );
   const clientPreviewHtml = $derived(
-    activeText.trim() ? previewHtmlFromWire(activeText, PREVIEW_SAMPLES) : ""
+    previewResult?.renderedText
+      ? previewHtmlFromWire(previewResult.renderedText)
+      : previewWire
+        ? previewHtmlFromWire(previewWire, PREVIEW_SAMPLES)
+        : ""
   );
 
   const broadcastTargets = $derived(broadcastStore.broadcastTarget.split(",").filter(Boolean));
@@ -185,6 +210,7 @@
   );
 
   onMount(() => {
+    void loadSurveys();
     const scheduleTimer = window.setInterval(() => {
       scheduleNow = Date.now();
     }, 15_000);
@@ -195,18 +221,10 @@
       // the counts response supplies the dynamic target catalog.
       broadcastStore.updateField({ broadcastTarget: requestedTarget, broadcastTargetError: null });
     }
-    void broadcastStore.loadCounts().then(() => {
+    void broadcastStore.loadCounts({ forSelection: true }).then(() => {
       if (!requestedTarget) return;
       if (broadcastStore.broadcastTarget !== requestedTarget) return;
-      const unavailable = requestedTarget
-        .split(",")
-        .some(
-          (target) =>
-            !broadcastStore.BROADCAST_TARGET_OPTIONS.some(
-              (option) => option.value === target && !option.disabled
-            )
-        );
-      if (!unavailable) return;
+      if (!broadcastStore.broadcastTargetError) return;
       broadcastStore.updateField({
         broadcastTarget: "",
         broadcastTargetError: "broadcast_target_unavailable",
@@ -222,8 +240,7 @@
 
 <div class="admin-card">
   <header class="admin-card-head">
-    <h3>{at("broadcast_title", {}, "Broadcast")}</h3>
-    <small>{at("broadcast_subtitle", {}, "Delivery via message queue")}</small>
+    <h3>{at("broadcast_title", {}, "New message")}</h3>
   </header>
   <div class="admin-card-body">
     <div class="admin-form">
@@ -235,8 +252,10 @@
             items={targetOptions}
             ariaLabel={at("broadcast_label_audience", {}, "Audience")}
             placeholder={at("broadcast_select_audiences", {}, "Select audiences")}
+            onOpen={() => void broadcastStore.loadCounts()}
             onMultipleValuesChange={handleTargetChange}
           />
+
           {#if broadcastTargetError}
             <small class="admin-field-error">
               {at("broadcast_target_unavailable", {}, "The requested audience is unavailable")}
@@ -389,7 +408,7 @@
             <AdminButton
               size="sm"
               variant="ghost"
-              disabled={previewBusy || (!activeText.trim() && !broadcastStore.broadcastImage)}
+              disabled={previewBusy || (!previewWire && !broadcastStore.broadcastImage)}
               onclick={() => broadcastStore.sendPreview("render")}
             >
               {at("broadcast_preview_render", {}, "Refresh with data")}
@@ -397,7 +416,7 @@
             <AdminButton
               size="sm"
               variant="ghost"
-              disabled={previewBusy || (!activeText.trim() && !broadcastStore.broadcastImage)}
+              disabled={previewBusy || (!previewWire && !broadcastStore.broadcastImage)}
               onclick={() => broadcastStore.sendPreview("send_telegram")}
             >
               {at("broadcast_preview_send", {}, "Send to my Telegram")}
@@ -406,7 +425,14 @@
         </div>
         {#if clientPreviewHtml}
           <!-- previewHtmlFromWire escapes all text and emits only whitelisted tags -->
-          <div class="broadcast-preview">{@html clientPreviewHtml}</div>
+          <div class="broadcast-preview"
+            >{@html clientPreviewHtml}
+            {#if selectedSurvey}<div class="survey-buttons">
+                {#each selectedSurvey.multiple_questions ? [at("survey_start_button")] : selectedSurvey.options as label (label)}<span
+                    >{label}</span
+                  >{/each}
+              </div>{/if}
+          </div>
         {:else}
           <div class="broadcast-preview broadcast-preview-empty">
             {at("broadcast_preview_placeholder", {}, "The message preview will appear here")}
@@ -424,30 +450,42 @@
           >
         {/if}
       </div>
-      <div class="admin-field-label">
-        <span>{at("broadcast_buttons_label", {}, "Buttons")}</span>
-        <small class="admin-muted"
-          >{at(
-            "broadcast_buttons_hint",
-            {},
-            "Up to 4 buttons: inline buttons in Telegram, link buttons in email. Promo codes activate in one tap."
-          )}</small
-        >
-        <MessageButtonsEditor
-          language={activeLanguage}
-          buttons={broadcastButtons}
+      <section class="broadcast-extras" aria-label={at("survey_broadcast_extras")}>
+        <h4>{at("survey_broadcast_extras")}</h4>
+        <div class="admin-field-label">
+          <span>{at("broadcast_buttons_label", {}, "Buttons")}</span>
+          <small class="admin-muted"
+            >{at(
+              "broadcast_buttons_hint",
+              {},
+              "Up to 4 buttons: inline buttons in Telegram, link buttons in email. Promo codes activate in one tap."
+            )}</small
+          >
+
+          <MessageButtonsEditor
+            language={activeLanguage}
+            buttons={broadcastButtons}
+            {at}
+            max={broadcastStore.MAX_BROADCAST_BUTTONS}
+            {promoOptions}
+            {promoOptionsLoading}
+            {promoOptionsLoaded}
+            onAdd={broadcastStore.addButton}
+            onRemove={broadcastStore.removeButton}
+            onUpdate={broadcastStore.updateButton}
+            onReorder={broadcastStore.moveButton}
+            onRequestPromoOptions={broadcastStore.loadPromoOptions}
+          />
+        </div>
+        <MessageSurveyAttachment
           {at}
-          max={broadcastStore.MAX_BROADCAST_BUTTONS}
-          {promoOptions}
-          {promoOptionsLoading}
-          {promoOptionsLoaded}
-          onAdd={broadcastStore.addButton}
-          onRemove={broadcastStore.removeButton}
-          onUpdate={broadcastStore.updateButton}
-          onReorder={broadcastStore.moveButton}
-          onRequestPromoOptions={broadcastStore.loadPromoOptions}
+          {surveys}
+          error={catalogError}
+          value={broadcastStore.broadcastSurveyId}
+          onchange={(value) => broadcastStore.updateField({ broadcastSurveyId: value })}
+          onload={() => void loadSurveys()}
         />
-      </div>
+      </section>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <AdminButton
           variant="primary"
@@ -469,6 +507,28 @@
 <BroadcastHistory {at} {currentLang} />
 
 <style>
+  .broadcast-extras {
+    display: grid;
+    gap: 0.85rem;
+    border-block: 1px solid var(--admin-border);
+    padding-block: 1rem;
+  }
+  .broadcast-extras h4 {
+    margin: 0;
+  }
+  .survey-buttons {
+    display: grid;
+    gap: 0.3rem;
+    margin-top: 0.7rem;
+  }
+  .survey-buttons span {
+    text-align: center;
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+  }
   .broadcast-setup-grid {
     display: grid;
     grid-template-columns: minmax(230px, 1.3fr) minmax(180px, 0.75fr) minmax(210px, 0.95fr) minmax(
@@ -491,7 +551,7 @@
   }
 
   .broadcast-control-panel > span:first-child {
-    color: var(--admin-text-muted);
+    color: var(--admin-muted);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -589,9 +649,9 @@
 
   .broadcast-preview {
     padding: 12px 14px;
-    border: 1px solid var(--admin-border, #2a2f3a);
+    border: 1px solid var(--admin-border);
     border-radius: 10px;
-    background: var(--admin-surface-2, #10141b);
+    background: var(--admin-surface-2);
     font-size: 14px;
     line-height: 1.55;
     white-space: pre-wrap;
@@ -599,7 +659,7 @@
   }
 
   .broadcast-preview-empty {
-    color: var(--admin-text-dim, #5d6573);
+    color: var(--admin-dim);
   }
 
   .broadcast-preview :global(p) {
@@ -613,7 +673,7 @@
   .broadcast-preview :global(pre) {
     padding: 8px 10px;
     border-radius: 8px;
-    background: var(--admin-surface, #0b0e14);
+    background: var(--admin-surface);
     font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 13px;
   }
@@ -621,8 +681,8 @@
   .broadcast-preview :global(blockquote) {
     margin: 0 0 8px 0;
     padding-left: 10px;
-    border-left: 3px solid var(--admin-border, #2a2f3a);
-    color: var(--admin-text-muted, #9aa3b2);
+    border-left: 3px solid var(--admin-border);
+    color: var(--admin-muted);
   }
 
   .broadcast-preview :global(.broadcast-preview-chip) {

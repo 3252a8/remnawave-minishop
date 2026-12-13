@@ -669,15 +669,15 @@
     background: var(--admin-surface, var(--panel));
   }
   .emoji-grid :global(.picker-cell[aria-pressed="true"]) {
-    border-color: var(--admin-accent);
-    background: color-mix(in srgb, var(--admin-accent) 12%, var(--admin-surface, var(--panel)));
-    box-shadow: 0 0 0 1px var(--admin-accent);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--admin-surface, var(--panel)));
+    box-shadow: 0 0 0 1px var(--accent);
   }
   .cell-favorite {
     position: absolute;
     top: 4px;
     right: 4px;
-    color: var(--admin-accent);
+    color: var(--accent);
   }
   .skeleton :global(.picker-cell-skeleton) {
     aspect-ratio: 1;
@@ -704,7 +704,7 @@
     gap: 10px;
     align-items: center;
     flex-wrap: wrap;
-    color: var(--admin-danger, #ef4444);
+    color: var(--danger);
     font-size: 13px;
   }
   .picker-pagination {

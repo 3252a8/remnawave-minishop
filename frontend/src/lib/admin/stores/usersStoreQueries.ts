@@ -1,4 +1,5 @@
-import { adminErrorMessage } from "../errors.js";
+import { USERS_ADVANCED_FILTER_KEYS } from "$lib/admin/usersRouteFilters";
+import { adminLoadErrorMessage } from "../errors.js";
 import { writeUsersExtensionFilters } from "../usersRouteFilters";
 import {
   buildAdminUserLogsPath,
@@ -8,7 +9,6 @@ import {
 } from "../../webapp/publicApi";
 import {
   USER_LOGS_PAGE_SIZE,
-  USERS_PAGE_SIZE,
   type AdminApi,
   type AdminErrorResponse,
   type AdminLogsResponse,
@@ -51,7 +51,7 @@ export function createUsersStoreQueries({
   function usersListParams(s: AdminStoreState): URLSearchParams {
     const params = new URLSearchParams({
       page: String(s.usersPage),
-      page_size: String(USERS_PAGE_SIZE),
+      page_size: String(s.usersPageSize),
     });
     if (s.usersQuery.trim()) params.set("q", s.usersQuery.trim());
     if (s.usersFilter && s.usersFilter !== "all") params.set("filter", s.usersFilter);
@@ -64,6 +64,10 @@ export function createUsersStoreQueries({
     if (s.usersTariffFilter && s.usersTariffFilter !== "all")
       params.set("tariff_filter", s.usersTariffFilter);
     writeUsersExtensionFilters(params, s.usersExtensionFilters);
+    for (const key of USERS_ADVANCED_FILTER_KEYS) {
+      const value = s.usersAdvancedFilters[key];
+      if (value) params.set(key, value);
+    }
     return params;
   }
 
@@ -74,6 +78,8 @@ export function createUsersStoreQueries({
       {
         filter: s.usersFilter,
         page: s.usersPage,
+        pageSize: s.usersPageSize,
+        advancedFilters: s.usersAdvancedFilters,
         panelStatus: s.usersPanelStatus,
         premiumTraffic: s.usersPremiumTraffic,
         tariffFilter: s.usersTariffFilter,
@@ -84,11 +90,16 @@ export function createUsersStoreQueries({
     ];
   }
 
-  async function requestUsers(s: AdminStoreState): Promise<AdminUsersListResponse> {
-    const data = (await api(buildAdminUsersPath(usersListParams(s)))) as
+  async function requestUsers(
+    s: AdminStoreState,
+    matching = false
+  ): Promise<AdminUsersListResponse> {
+    const params = usersListParams(s);
+    if (matching) params.set("matching", "1");
+    const data = (await api(buildAdminUsersPath(params))) as
       AdminUsersListResponse | AdminErrorResponse;
     if (!data?.ok) {
-      throw new AdminUsersError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminUsersError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -110,7 +121,7 @@ export function createUsersStoreQueries({
     const res = (await api(buildAdminUserPath(userId))) as
       AdminUserDetailResponse | AdminErrorResponse;
     if (!res?.ok) {
-      throw new AdminUsersError(adminErrorMessage(res, at, "load_failed"), res);
+      throw new AdminUsersError(adminLoadErrorMessage(res, at), res);
     }
     return res;
   }
@@ -152,7 +163,7 @@ export function createUsersStoreQueries({
     const data = (await api(buildAdminUserLogsPath(params))) as
       AdminLogsResponse | AdminErrorResponse;
     if (!data?.ok) {
-      throw new AdminUsersError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminUsersError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -200,7 +211,7 @@ export function createUsersStoreQueries({
     const data = (await api(buildAdminUserReferralsPath(userId, params))) as
       AdminUserReferralsResponse | AdminErrorResponse;
     if (!data?.ok) {
-      throw new AdminUsersError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminUsersError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -242,11 +253,7 @@ export function createUsersStoreQueries({
   }
 
   function loadUserErrorMessage(error: unknown): string {
-    if (error instanceof AdminUsersError) {
-      return adminErrorMessage(error.payload, at, "load_failed");
-    }
-    if (error instanceof Error) return error.message;
-    return String(error || "load_failed");
+    return adminLoadErrorMessage(error, at);
   }
 
   return {
@@ -256,5 +263,15 @@ export function createUsersStoreQueries({
     queryUserLogs,
     queryUserReferrals,
     queryUsers,
+    async loadMatchingUsers(s: AdminStoreState, onToast: (message: string) => void) {
+      try {
+        const result = await requestUsers({ ...s, usersQuery: s.usersAppliedQuery }, true);
+        if (result.matching_users) return result.matching_users;
+        onToast(at("load_failed"));
+      } catch (error) {
+        onToast(loadUserErrorMessage(error));
+      }
+      return null;
+    },
   };
 }

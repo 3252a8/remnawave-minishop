@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { paymentSettingImage } from "$lib/webapp/paymentIconImage";
   import { onMount } from "svelte";
   import { ColorInput, FileInput, Input, Textarea } from "$components/ui/index.js";
   import {
@@ -12,16 +13,17 @@
     X,
   } from "$components/ui/icons.js";
   import { Switch } from "$components/ui/primitives.js";
-  import {
-    AdminBadge,
-    AdminButton,
-    AdminEmptyState,
-    AdminSelect,
-  } from "$components/patterns/admin/index.js";
+  import { AdminBadge, AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
+  import PanelSquadField from "./PanelSquadField.svelte";
+  import MaintenanceAppearanceField from "$lib/admin/components/MaintenanceAppearanceField.svelte";
+  import LoginMethodHints from "./LoginMethodHints.svelte";
+  import LoginRewardStatus from "./LoginRewardStatus.svelte";
+  import SettingsLoadStatus from "./SettingsLoadStatus.svelte";
   import SettingsDisclosureTrigger from "./SettingsDisclosureTrigger.svelte";
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
   import AdministratorsSubsection from "./AdministratorsSubsection.svelte";
   import PaymentMethodsOrderField from "./PaymentMethodsOrderField.svelte";
+  import MinorMoneyField from "./MinorMoneyField.svelte";
   import BalanceSettingsLink from "./BalanceSettingsLink.svelte";
   import NotificationDeliveryMatrix from "./NotificationDeliveryMatrix.svelte";
   import MenuButtonsField from "./MenuButtonsField.svelte";
@@ -51,6 +53,7 @@
     settingsOverriddenCountLabel,
     settingsParamsCountLabel,
   } from "./disclosureLabels";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type { SettingsSearchEntry } from "$lib/admin/settingsSearch";
   import type { SettingsDirtyEntry } from "$lib/admin/stores/settingsStore";
@@ -74,7 +77,6 @@
     at,
     currentLang = "ru",
     appRepositoryUrl = "https://minishop.minidoc.cc/",
-    settingsLoading,
     extraDirtyCount = 0,
     visibleSettingsSections,
     settingsDirty,
@@ -128,7 +130,6 @@
     at: TranslateFn;
     currentLang?: string;
     appRepositoryUrl?: string;
-    settingsLoading: boolean;
     extraDirtyCount?: number;
     visibleSettingsSections: AdminSettingsSection[];
     settingsDirty: SettingsDirtyState;
@@ -258,73 +259,9 @@
   }
 
   async function copyLoginProviderValue(key: string, value: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(value);
-      copiedLoginProviderKey = key;
-    } catch {
-      copiedLoginProviderKey = "";
-    }
+    copiedLoginProviderKey = (await copyTextToClipboard(value)) ? key : "";
   }
 </script>
-
-{#snippet renderLoginMethodHints()}
-  {@const emailReady =
-    configuredValue("QA_AUTH_ENABLED") ||
-    (configuredValue("SMTP_HOST") &&
-      configuredValue("SMTP_PORT") &&
-      configuredValue("SMTP_USERNAME") &&
-      configuredValue("SMTP_PASSWORD") &&
-      configuredValue("SMTP_FROM_EMAIL"))}
-  {@const telegramReady = configuredValue("TELEGRAM_OAUTH_CLIENT_ID")}
-  <div class="admin-login-method-hints">
-    {#if configuredValue("EMAIL_LOGIN_ENABLED") && !emailReady}
-      <div class="admin-settings-warning">
-        <FileText size={18} />
-        <div class="admin-settings-warning-copy">
-          <strong>{at("settings_login_email_setup_title", {}, "Email needs SMTP")}</strong>
-          <p>
-            {at(
-              "settings_login_email_setup_hint",
-              {},
-              "Configure SMTP before enabling email codes and password recovery."
-            )}
-          </p>
-        </div>
-        <AdminButton
-          class="admin-settings-warning-action"
-          size="sm"
-          variant="ghost"
-          onclick={() => onOpenSettingsPath(["email", "smtp"])}
-        >
-          {at("settings_login_open_smtp", {}, "Open SMTP")}
-        </AdminButton>
-      </div>
-    {/if}
-    {#if configuredValue("TELEGRAM_LOGIN_ENABLED") && !telegramReady}
-      <div class="admin-settings-warning">
-        <FileText size={18} />
-        <div class="admin-settings-warning-copy">
-          <strong>{at("settings_login_telegram_setup_title", {}, "Telegram bot setup")}</strong>
-          <p>
-            {at(
-              "settings_login_telegram_setup_hint",
-              {},
-              "A bot token and Telegram Login client are required outside Telegram Mini Apps."
-            )}
-          </p>
-        </div>
-        <AdminButton
-          class="admin-settings-warning-action"
-          size="sm"
-          variant="ghost"
-          onclick={() => onOpenSettingsPath(["login_methods", "telegram"])}
-        >
-          {at("settings_login_open_telegram", {}, "Open Telegram")}
-        </AdminButton>
-      </div>
-    {/if}
-  </div>
-{/snippet}
 
 {#snippet renderLoginProviderHelp(provider: string)}
   {#if provider === "discord" || provider === "google" || provider === "yandex" || provider === "passkey"}
@@ -532,6 +469,14 @@
           {#if fieldGroup.titleKey}
             <header class="admin-settings-field-group-head">
               <strong>{fieldGroupTitle(fieldGroup)}</strong>
+              {#if fieldGroup.id === "link_reward"}
+                <LoginRewardStatus
+                  {at}
+                  fields={fieldGroup.fields}
+                  {valueFor}
+                  balanceEnabled={configuredValue("USER_BALANCE_ENABLED")}
+                />
+              {/if}
               {#if fieldGroupDescription(fieldGroup)}
                 <small>{fieldGroupDescription(fieldGroup)}</small>
               {/if}
@@ -562,6 +507,7 @@
       class="admin-setting"
       class:admin-setting--full-width={field.type === "menu_buttons" ||
         field.type === "telegram_menu" ||
+        field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
         field.key === "PAYMENT_METHODS_ORDER"}
       class:is-overridden={isOverridden(field)}
       class:is-search-highlighted={highlightedSettingKey === field.key}
@@ -597,10 +543,44 @@
         {/if}
       </div>
       <div class="admin-setting-control">
-        {#if field.type === "bool" || field.key === "SUBSCRIPTION_LINK_MODE"}
+        {#if field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON"}
+          <MaintenanceAppearanceField
+            {at}
+            value={valueFor(field)}
+            onchange={(next) => markFieldDirty(field.key, next)}
+          />
+        {:else if field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON"}
+          <MaintenanceAppearanceField
+            {at}
+            value={valueFor(field)}
+            onchange={(value) => markFieldDirty(field.key, value)}
+          />
+        {:else if ["USER_SQUAD_UUIDS", "USER_EXTERNAL_SQUAD_UUID", "SUBSCRIPTION_GRACE_INTERNAL_UUID", "SUBSCRIPTION_GRACE_EXTERNAL_UUID", "TRIAL_SQUAD_UUIDS", "TRIAL_PREMIUM_SQUAD_UUIDS"].includes(field.key)}
+          <PanelSquadField
+            fieldKey={field.key}
+            label={fieldLabelText(field)}
+            emptyLabel={at("panel_squad_none")}
+            value={fieldTextValue(field)}
+            onchange={(value) => markFieldDirty(field.key, value)}
+          />
+          {#if field.key === "SUBSCRIPTION_GRACE_INTERNAL_UUID" && configuredValue("SUBSCRIPTION_GRACE_ENABLED") && !configuredValue(field.key)}
+            <small class="settings-field-warning" role="status"
+              >{at("settings_grace_squad_required")}</small
+            >
+          {/if}
+        {:else if field.type === "bool" || field.key === "SUBSCRIPTION_LINK_MODE"}
           <div class="admin-setting-switch">
             <Switch.Root
               aria-label={fieldLabelText(field)}
+              disabled={field.key === "CHECKOUT_VERIFIED_EMAIL_REQUIRED" &&
+                !valueFor(field) &&
+                ![
+                  "SMTP_HOST",
+                  "SMTP_PORT",
+                  "SMTP_USERNAME",
+                  "SMTP_PASSWORD",
+                  "SMTP_FROM_EMAIL",
+                ].every(configuredValue)}
               checked={Boolean(valueFor(field))}
               onCheckedChange={(checked) => setBoolField(field, checked)}
               class="admin-switch-root"
@@ -629,13 +609,14 @@
           />
         {:else if field.type === "icon"}
           {@const selectedIconName = iconValue(field)}
+          {@const image = paymentSettingImage(selectedIconName, field.provider_logo_url)}
           {@const SelectedIcon = iconComponent(selectedIconName)}
           <AdminButton
             class="admin-icon-picker-trigger"
             variant="ghost"
             onclick={() => openIconPicker(field)}
           >
-            {#if SelectedIcon}
+            {#if image}<img src={image} alt="" width="16" height="16" />{:else if SelectedIcon}
               <SelectedIcon size={16} />
             {/if}
             <span>{iconLabel(field)}</span>
@@ -678,6 +659,16 @@
             ariaLabel={fieldLabelText(field)}
             placeholder={fieldPlaceholderText(field) || at("select", {}, "Select")}
             onValueChange={fieldSelectHandler(field)}
+          />
+        {:else if field.money_minor}
+          <MinorMoneyField
+            value={fieldInputValue(field)}
+            currency={field.currency}
+            min={field.min}
+            max={field.max}
+            ariaLabel={fieldLabelText(field)}
+            placeholder={fieldPlaceholderText(field)}
+            onValueChange={(minor) => markFieldDirty(field.key, minor)}
           />
         {:else if field.type === "int" || field.type === "float"}
           <Input
@@ -773,13 +764,8 @@
   {/if}
 {/snippet}
 
-{#if settingsLoading || !visibleSettingsSections.length}
-  <AdminEmptyState
-    >{settingsLoading
-      ? at("loading", {}, "Loading…")
-      : at("no_data", {}, "No data")}</AdminEmptyState
-  >
-{:else}
+<SettingsLoadStatus {at} {currentLang} empty={!visibleSettingsSections.length} />
+{#if visibleSettingsSections.length}
   <div class="admin-settings-search" onfocusout={handleSettingsSearchFocusOut}>
     <div class="admin-settings-search-box">
       <Search class="admin-settings-search-icon" size={16} aria-hidden="true" />
@@ -904,7 +890,7 @@
           <div id={sectionContentId} class="admin-accordion-content" data-state="open">
             <div class="admin-settings-fields">
               {#if section.id === "login_methods"}
-                {@render renderLoginMethodHints()}
+                <LoginMethodHints {at} {configuredValue} {onOpenSettingsPath} />
               {/if}
               {#if rootGroup}
                 {#if rootGroup.providerInfo}
@@ -996,5 +982,13 @@
 
   .admin-setting--full-width .admin-setting-control {
     width: 100%;
+  }
+
+  /* Own line under the control: the setting cannot work until it is filled in. */
+  .settings-field-warning {
+    flex: 1 0 100%;
+    color: var(--warning-text);
+    font-size: 12px;
+    line-height: 1.35;
   }
 </style>

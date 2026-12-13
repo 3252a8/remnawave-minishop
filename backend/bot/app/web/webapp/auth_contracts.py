@@ -31,6 +31,7 @@ from .payloads import (
     WebAppQrLoginRequestPayload,
     WebAppTelegramAuthPayload,
 )
+from .referral_preference import ReferralPreferenceBody
 from .trial_captcha import TrialCaptchaBody, TrialCaptchaResponse
 
 AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
@@ -163,6 +164,10 @@ AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
             required=["authenticated"],
         )
     ),
+    "referral_preference_route": user_contract(
+        request_model=ReferralPreferenceBody,
+        response_schema=ok_envelope_with({"choice": STRING_SCHEMA}),
+    ),
     "referral_welcome_bonus_claim_route": user_contract(
         response_schema=ok_envelope_with(
             {
@@ -187,6 +192,8 @@ AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
                 "bonus_days": INTEGER_SCHEMA,
                 "regular_traffic_gb": NUMBER_SCHEMA,
                 "premium_traffic_gb": NUMBER_SCHEMA,
+                "balance_amount_minor": INTEGER_SCHEMA,
+                "balance_currency": NULLABLE_STRING_SCHEMA,
                 "discount_percent": NULLABLE_NUMBER_SCHEMA,
                 "duration_multiplier": NULLABLE_NUMBER_SCHEMA,
                 "traffic_multiplier": NULLABLE_NUMBER_SCHEMA,
@@ -201,6 +208,13 @@ AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
             {
                 "end_date": NULLABLE_STRING_SCHEMA,
                 "end_date_text": NULLABLE_STRING_SCHEMA,
+                "target_tariff_key": STRING_SCHEMA,
+                "requires_confirmation": BOOLEAN_SCHEMA,
+                "message": STRING_SCHEMA,
+                "source_tariff_name": STRING_SCHEMA,
+                "target_tariff_name": STRING_SCHEMA,
+                "devices_limit": NULLABLE_INTEGER_SCHEMA,
+                "traffic_limit_gb": NULLABLE_NUMBER_SCHEMA,
                 "requires_checkout": BOOLEAN_SCHEMA,
                 "code": STRING_SCHEMA,
                 "effect_summary": STRING_SCHEMA,
@@ -211,6 +225,8 @@ AUTH_ROUTE_CONTRACTS: dict[str, RouteContract] = {
                 "bonus_days": INTEGER_SCHEMA,
                 "regular_traffic_gb": NUMBER_SCHEMA,
                 "premium_traffic_gb": NUMBER_SCHEMA,
+                "balance_amount_minor": INTEGER_SCHEMA,
+                "balance_currency": STRING_SCHEMA,
                 "discount_percent": NULLABLE_NUMBER_SCHEMA,
                 "duration_multiplier": NULLABLE_NUMBER_SCHEMA,
                 "traffic_multiplier": NULLABLE_NUMBER_SCHEMA,

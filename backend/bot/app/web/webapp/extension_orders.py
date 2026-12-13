@@ -12,6 +12,7 @@ from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import ok_envelope_for
 from bot.payment_providers import get_provider_spec
 from bot.payment_providers.base import WebAppPaymentContext
+from bot.payment_providers.registry import resolve_provider_presentation
 from bot.plugins.extensions import ExtensionError
 from bot.plugins.extensions.commerce import (
     accept_payment,
@@ -22,6 +23,7 @@ from bot.plugins.extensions.commerce import (
     product_provider,
 )
 from bot.plugins.extensions.jobs import JSON_OBJECT, utc
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from db.dal import payment_dal, user_dal
 from db.extension_models import ExtensionOrder
@@ -136,7 +138,12 @@ async def extension_payment_methods_route(request: web.Request) -> web.Response:
                     user and user.telegram_id and int(user.telegram_id) in settings.ADMIN_IDS
                 )
                 methods = [
-                    ExtensionPaymentMethodOut(id=spec.id, label=spec.webapp_label or spec.label)
+                    ExtensionPaymentMethodOut(
+                        id=spec.id,
+                        label=presentation.webapp_label,
+                        icon=presentation.webapp_icon,
+                        icon_url=presentation.webapp_icon_url,
+                    )
                     for spec in payment_methods(
                         settings,
                         request.app,
@@ -144,6 +151,7 @@ async def extension_payment_methods_route(request: web.Request) -> web.Response:
                         quote=quote,
                         order_id=str(order.id),
                     )
+                    for presentation in [resolve_provider_presentation(spec, settings)]
                 ]
                 if balance_available(request, quote):
                     methods.insert(
@@ -197,6 +205,10 @@ async def extension_checkout_route(request: web.Request) -> web.Response:
                     raise ExtensionError("extension_quote_expired")
                 settings = get_settings(request)
                 quote = snapshot.quote
+                if quote.amount_minor and await checkout_email_missing(
+                    context.session, settings, user
+                ):
+                    raise ExtensionError("checkout_email_required", 403)
                 mode = f"extension|{order.id}"
                 price = float(
                     minor_to_decimal_string(

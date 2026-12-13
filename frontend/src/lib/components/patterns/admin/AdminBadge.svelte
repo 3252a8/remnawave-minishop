@@ -26,6 +26,7 @@
     wrap && "admin-badge-wrap",
     variant === "success" && "admin-badge-success",
     variant === "danger" && "admin-badge-danger",
+    variant === "info" && "admin-badge-info",
     variant === "warning" && "admin-badge-warning",
     variant === "muted" && "admin-badge-muted",
     className
@@ -36,10 +37,13 @@
 </span>
 
 <style>
+  /* Two lines keep the corners of a one-line pill, not a stadium. */
   .admin-badge-wrap {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
+    border-radius: calc(0.5em + 3px);
+    border-radius: calc(0.5lh + 3px);
   }
 </style>

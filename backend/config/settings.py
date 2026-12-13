@@ -228,6 +228,7 @@ class Settings(
     SERVER_STATUS_URL: str | None = Field(default=None)
     SERVER_STATUS_ENABLED: bool = Field(default=False)
     SERVER_STATUS_SHOW_ON_HOME: bool = Field(default=False)
+    SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON: str = Field(default="{}")
     SERVER_STATUS_PROVIDER: Literal["url", "uptime-kuma", "xray-checker"] = Field(default="url")
     SERVER_STATUS_KUMA_URL: str | None = Field(default=None)
     # DEPRECATED: compatibility fallback for existing base-URL-plus-slug deployments.
@@ -242,6 +243,7 @@ class Settings(
     REQUIRED_CHANNEL_ID: int | None = Field(
         default=None, description="Telegram channel ID the user must join to access the bot"
     )
+    REQUIRED_CHANNEL_RECHECK_ENABLED: bool = Field(default=False)
     REQUIRED_CHANNEL_VERIFICATION_TTL_SECONDS: int = Field(
         default=900,
         ge=5,
@@ -291,6 +293,7 @@ class Settings(
         default=None,
         description="Comma-separated list of payment methods to show (e.g., severpay,wata,freekassa,yookassa,platega,stars,cryptopay,heleket,paykilla,lava,pally,cloudpayments,stripe,tribute)",  # noqa: E501
     )
+    CHECKOUT_VERIFIED_EMAIL_REQUIRED: bool = False
     PAYMENT_METHODS_DISPLAY_MODE: Literal["dropdown", "buttons"] = Field(
         default="dropdown",
         description="Display payment methods as a compact dropdown or separate buttons.",
@@ -430,6 +433,10 @@ class Settings(
             "Limit referral period accrual to the first personal purchase "
             "or qualifying gift activation."
         ),
+    )
+    REFERRAL_INVITER_BALANCE_ENABLED: bool = False
+    REFERRAL_WELCOME_PREMIUM_GB: float = Field(
+        default=0, ge=0, le=1_000_000, allow_inf_nan=False, multiple_of=0.001
     )
     REFERRAL_WELCOME_BONUS_DAYS: int = Field(
         default=3,
@@ -578,6 +585,22 @@ class Settings(
         default=None,
         description="Comma-separated UUIDs of internal squads to assign to new panel users",
     )
+    SUBSCRIPTION_GRACE_APPEARANCE_JSON: str = Field(default="{}")
+    SUBSCRIPTION_GRACE_DAYS: int = Field(default=0, ge=0, le=30)
+    SUBSCRIPTION_GRACE_ENABLED: bool = Field(
+        default_factory=lambda data: data["SUBSCRIPTION_GRACE_DAYS"] > 0,
+        description=(
+            "Enable restricted access after paid expiry. "
+            "Existing duration-only environments retain their previous setting."
+        ),
+    )
+
+    @property
+    def subscription_grace_duration(self) -> int:
+        return self.SUBSCRIPTION_GRACE_DAYS or 3
+
+    SUBSCRIPTION_GRACE_INTERNAL_UUID: str | None = Field(default=None)
+    SUBSCRIPTION_GRACE_EXTERNAL_UUID: str | None = Field(default=None)
     USER_EXTERNAL_SQUAD_UUID: str | None = Field(
         default=None,
         description="UUID of the external squad to assign to new panel users (optional)",
@@ -611,6 +634,7 @@ class Settings(
     WEBAPP_SERVER_HOST: str = Field(default="0.0.0.0")
     WEBAPP_SERVER_PORT: int = Field(default=8081)
     WEBAPP_TITLE: str = Field(default="/minishop")
+    WEBAPP_ADMIN_ON_START: bool = Field(default=True)
     WEBAPP_PRIMARY_COLOR: str = Field(default="#00fe7a")
     WEBAPP_USER_THEME_MODE_ENABLED: bool = Field(
         default=True,
@@ -631,6 +655,7 @@ class Settings(
     )
     WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED: bool = Field(default=True)
     WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT: bool = Field(default=False)
+    WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE: bool = Field(default=True)
     WEBAPP_THEMES_DIR: str = Field(
         default="data/themes",
         description=(
@@ -838,6 +863,7 @@ class Settings(
     LOG_NEW_USERS: bool = Field(
         default=True, description="Send notifications for new user registrations"
     )
+    LOG_PAYMENT_FAILURES: bool = Field(default=False)
     LOG_PAYMENTS: bool = Field(
         default=True, description="Send notifications for successful payments"
     )

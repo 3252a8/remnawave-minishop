@@ -1,3 +1,4 @@
+import { journalContentText } from '../../../frontend/src/lib/admin/rewardLog';
 import { escape, type Button, type ButtonRow, type ChatMessage } from './botDemoConversation';
 import { adminMessageKeys } from './botDemoAdminCopy';
 import { AdminPromoDemo } from './botDemoAdminPromos';
@@ -15,6 +16,7 @@ export function adminMessages(locale: Record<string, string>): AdminMessages {
 }
 
 type Payment = BotDemoData['payments'][number];
+type LogRow = BotDemoData['logs'][number];
 type Audience = 'all' | 'active' | 'inactive' | 'expired';
 const audiences = ['all', 'active', 'inactive', 'expired'] as const;
 
@@ -219,7 +221,10 @@ export class AdminDemo {
         ui.alert('admin_logs_csv_export_started');
         ui.document('logs-demo.csv', [
           ['timestamp', 'user_id', 'event_type', 'content'],
-          ...this.logEntries().map(({ date, userId, event, text }) => [date, userId, event, text]),
+          // The bot's file keeps plain spaces, so a search for "5 GB" finds the line.
+          ...this.logEntries().map((entry) => [
+            entry.date, entry.userId, entry.event, this.logText(entry).replaceAll('\u00a0', ' '),
+          ]),
         ]);
         ui.answer('admin_logs_csv_export_success');
       }),
@@ -244,10 +249,15 @@ export class AdminDemo {
     return user ? this.logRows.filter((log) => log.userId === user.id) : this.logRows;
   }
 
+  /** Content of a journal line: reward terms in the admin's language, like the bot. */
+  private logText(entry: LogRow) {
+    return journalContentText({ content: entry.text, reward: entry.reward }, this.ui.at);
+  }
+
   private recentActions(message: ChatMessage, user: DemoAdminUser, fromCard: () => void) {
     const { ui } = this;
-    const text = this.logEntries(user).slice(0, 5).map(({ date, event, text }) =>
-      `🕐 <code>${formatDemoDate(date)}</code> - <code>${escape(event)}</code>\n   ${escape(text)}`).join('\n\n');
+    const text = this.logEntries(user).slice(0, 5).map((entry) =>
+      `🕐 <code>${formatDemoDate(entry.date)}</code> - <code>${escape(entry.event)}</code>\n   ${escape(this.logText(entry))}`).join('\n\n');
     ui.view(message, `${ui.t('admin_user_recent_actions_title', { user_id: user.minishop })}\n\n${text || ui.t('admin_no_logs_found')}`, [
       ui.button('admin_user_view_all_logs_button', () => this.logs(message, 0, user, () => this.recentActions(message, user, fromCard))),
       ui.button('admin_user_back_to_card_button', fromCard),
@@ -264,8 +274,12 @@ export class AdminDemo {
     });
     const text = entries.slice(page * perPage, (page + 1) * perPage).map((entry) =>
       ui.t('admin_log_entry_format', {
-        timestamp_str: formatDemoDate(entry.date), user_display: escape(this.users.find(String(entry.userId))?.name ?? entry.actor),
-        user_id: entry.userId, event_type: escape(entry.event), content_preview: escape(entry.text),
+        timestamp_str: formatDemoDate(entry.date),
+        // A line without an author (a reward, a system event) is signed like in the bot.
+        user_display: entry.userId
+          ? escape(this.users.find(String(entry.userId))?.name ?? entry.actor)
+          : ui.t('system_or_unknown_user'),
+        user_id: entry.userId || 'N/A', event_type: escape(entry.event), content_preview: escape(this.logText(entry)),
       })).join('\n\n');
     ui.view(message, `${title}\n\n${text || ui.t('admin_no_logs_found')}`, [
       ...ui.pager(page, totalPages, (next) => this.logs(message, next, user, back)),
@@ -374,9 +388,24 @@ export class AdminDemo {
   private adCard(message: ChatMessage, campaign: DemoCampaign, page: number) {
     const { ui } = this;
     ui.view(message, ui.t('admin_ads_card', {
-      ...campaign, source: escape(campaign.source), start_param: campaign.param, active: ui.t(campaign.active ? 'yes_button' : 'no_button'),
+      id: campaign.id, starts: campaign.starts, trials: campaign.trials, payers: campaign.payers,
+      source: escape(campaign.source), start_param: campaign.param, active: ui.t(campaign.active ? 'yes_button' : 'no_button'),
       cost: campaign.cost.toFixed(2), revenue: campaign.revenue.toFixed(2),
     }), [
+      ...(campaign.editableCost ? [ui.button('admin_ads_edit_cost', () => {
+        ui.prompt(message, ui.t('admin_ads_edit_cost_prompt'), (value) => {
+          const normalized = value.trim().replace(',', '.');
+          const cost = Number(normalized);
+          if (!/^[0-9]{1,9}(?:\.[0-9]{1,2})?$/.test(normalized) || cost > 1e8) {
+            ui.answer('admin_ads_edit_cost_invalid');
+            return;
+          }
+          campaign.cost = cost;
+          ui.clearInput();
+          this.adCard(ui.host.append(''), campaign, page);
+          ui.host.edit(message, message.text);
+        }, [ui.button('cancel_button', () => { ui.clearInput(); this.adCard(message, campaign, page); })]);
+      })] : []),
       ui.button('admin_ads_delete_button', () => {
         ui.confirmation(message, ui.t('admin_ads_delete_confirm', { id: campaign.id }), [[
           ui.button('yes_button', () => {
@@ -405,7 +434,7 @@ export class AdminDemo {
           const cost = Number(value.replace(',', '.'));
           if (!Number.isFinite(cost) || cost < 0 || cost > 1e8) return void ui.answer('admin_ads_invalid_cost');
           if (this.campaigns.some((campaign) => campaign.param === param)) return void ui.answer('admin_ads_start_param_exists');
-          const campaign = { id: ++this.campaignId, source, param, cost, starts: 0, trials: 0, payers: 0, revenue: 0, active: true };
+          const campaign = { id: ++this.campaignId, source, param, cost, editableCost: true, starts: 0, trials: 0, payers: 0, revenue: 0, active: true };
           this.campaigns.unshift(campaign);
           ui.clearInput();
           ui.answer('admin_ads_created_success', { id: campaign.id, source: escape(source), start_param: param, cost: cost.toFixed(2) });

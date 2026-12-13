@@ -568,7 +568,8 @@ class TariffMixin(SubscriptionServiceMixinContract):
         self, subscription: Subscription, tariff: Tariff | None
     ) -> int | None:
         if tariff is None and subscription_is_trial(subscription):
-            return self.settings.TRIAL_HWID_DEVICE_LIMIT
+            stored = getattr(subscription, "hwid_device_limit", None)
+            return self.settings.TRIAL_HWID_DEVICE_LIMIT if stored is None else int(stored)
         return self._base_hwid_limit_for_tariff(tariff)
 
     def _transition_hwid_base_limits(
@@ -636,6 +637,8 @@ class TariffMixin(SubscriptionServiceMixinContract):
                 coefficient = target_tariff.day_conversion_from_cheaper
             elif effective > target_monthly:
                 coefficient = target_tariff.day_conversion_from_dearer
+            if getattr(sub, "tariff_binding_source", None) == "promo":
+                coefficient = None
             days_after = (
                 math.floor(remaining_days * Decimal(str(coefficient)))
                 if coefficient is not None

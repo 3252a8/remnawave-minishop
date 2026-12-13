@@ -14,6 +14,7 @@ from typing import Any
 
 from bot.app.web.admin_settings_maintenance_manifest_fields import MAINTENANCE_SETTINGS_FIELDS
 from bot.app.web.admin_settings_manifest_fields import SETTINGS_MANIFEST, SettingField
+from bot.services.banner_appearance import MaintenanceAppearance
 from config.menu_buttons import normalize_menu_buttons_json
 from config.server_status import KumaStatusPageUrlError, parse_kuma_status_page_url
 from config.settings_telegram import TELEGRAM_CHAT_MENU_KEYS
@@ -84,6 +85,14 @@ def coerce_value(field: SettingField, raw: Any) -> Any:
 
     if field.type == "menu_buttons":
         return normalize_menu_buttons_json(raw)
+
+    if field.key in {
+        "SUBSCRIPTION_GRACE_APPEARANCE_JSON",
+        "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON",
+    }:
+        return MaintenanceAppearance.model_validate_json(str(raw) if raw else "{}").model_dump_json(
+            exclude_none=True
+        )
 
     if field.type == "json":
         if raw is None:
@@ -525,6 +534,8 @@ def manifest_payload() -> list[dict]:
             item["min"] = field.min
         if field.max is not None:
             item["max"] = field.max
+        if field.money_minor:
+            item["money_minor"] = True
         if field.key in exclusive_map:
             item["mutually_exclusive_key"] = exclusive_map[field.key]
         if default_value is not None:

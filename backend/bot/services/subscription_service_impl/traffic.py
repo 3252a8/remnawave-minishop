@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.grants import GrantContext, resolve_effective_grant
+from bot.infra.panel_squads import has_panel_squads_resolvers
 from bot.services.panel_activity import record_subscription_panel_activity
 from bot.services.payment_promo import consume_payment_promo, load_payment_promo_effects
 from bot.services.subscription_order_terms import gift_tariff
@@ -14,7 +15,11 @@ from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Subscription
 
 from ._typing import SubscriptionServiceMixinContract
-from .entitlement_helpers import immutable_subscription_start, panel_user_create_options
+from .entitlement_helpers import (
+    defer_tariff_change,
+    immutable_subscription_start,
+    panel_user_create_options,
+)
 from .hwid_limits import HwidDeviceLimits, resolve_hwid_base_limit
 
 logger = logging.getLogger(__name__)
@@ -123,9 +128,12 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             tariff_key=tariff.key if tariff else tariff_key,
             purchased_gb=float(granted_gb),
         )
-        db_user = await user_dal.get_user_by_id(session, user_id)
+        db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
         if not db_user:
             logger.error("User %s not found for traffic package activation", user_id)
+            return None
+
+        if getattr(db_user, "suspended_subscription_id", None):
             return None
 
         previous_panel_user_uuid = getattr(db_user, "panel_user_uuid", None)
@@ -182,6 +190,18 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             final_end_date = active_sub.end_date
 
         managed_squads = self._panel_squads_for_tariff(tariff)
+        previous_tariff_key = getattr(active_sub, "tariff_key", None)
+        create_options = panel_user_create_options(
+            final_end_date,
+            new_limit,
+            "NO_RESET",
+            effective_hwid_limit,
+            managed_squads,
+            self.settings.parsed_user_external_squad_uuid,
+            tariff.key if tariff else None,
+            tariff=tariff,
+            previous_subscription=active_sub,
+        )
         (
             panel_user_uuid,
             panel_sub_link_id,
@@ -191,15 +211,7 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             session,
             user_id,
             db_user,
-            create_options=panel_user_create_options(
-                final_end_date,
-                new_limit,
-                "NO_RESET",
-                effective_hwid_limit,
-                managed_squads,
-                self.settings.parsed_user_external_squad_uuid,
-                tariff.key if tariff else None,
-            ),
+            create_options=create_options,
         )
         if not panel_user_uuid or not panel_sub_link_id:
             logger.error(
@@ -299,6 +311,8 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             purchased_bytes=purchase_bytes,
             kind="traffic_package",
         )
+        # Traffic-billed warnings have no period to reset them: re-arm them for the new bytes.
+        await tariff_dal.clear_period_warnings(session, int(new_or_updated_sub.subscription_id))
 
         panel_update_payload = self._build_panel_update_payload(
             panel_user_uuid=panel_user_uuid,
@@ -314,7 +328,16 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                 session,
                 user_id=user_id,
                 panel_user_uuid=panel_user_uuid,
+                external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                previous_external_uuid=getattr(
+                    new_or_updated_sub, "tariff_managed_external_uuid", None
+                ),
                 managed_internal_squads=managed_squads,
+                subscription=new_or_updated_sub,
+                tariff=tariff,
+                previous_tariff_key=previous_tariff_key,
+                trigger="activation",
+                created_squads=create_options.squad_resolution,
                 include_internal_squads=bool(tariff or managed_squads),
                 source="traffic_package",
             )
@@ -335,7 +358,16 @@ class TrafficMixin(SubscriptionServiceMixinContract):
         if tariff_tag_plan is not None:
             panel_update_payload.update(tariff_tag_plan.verification_payload)
 
-        if panel_user_created_now and previous_panel_user_uuid is None and not active_sub:
+        if (
+            panel_user_created_now
+            and previous_panel_user_uuid is None
+            and not active_sub
+            and (
+                not has_panel_squads_resolvers()
+                or tuple(panel_update_payload.get("activeInternalSquads", ()))
+                == create_options.effective_squad_uuids()
+            )
+        ):
             # CREATE already requested the exact entitlement. Verify it with an
             # uncached GET instead of fabricating a successful PATCH response.
             panel_update_result = None
@@ -382,6 +414,15 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             end_date=None,
             provider=provider,
         )
+        if active_sub is not None:
+            defer_tariff_change(
+                session,
+                user_id,
+                new_or_updated_sub,
+                previous_tariff_key,
+                tariff.key if tariff else None,
+                "activation",
+            )
 
         return {
             "subscription_id": new_or_updated_sub.subscription_id,
@@ -538,6 +579,8 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                     session,
                     user_id=user_id,
                     panel_user_uuid=db_user.panel_user_uuid,
+                    external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                    previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                     managed_internal_squads=managed_squads,
                     include_internal_squads=True,
                     source="sync_main_traffic_limit",
@@ -573,3 +616,42 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                 confirmed_panel_user,
             )
         return True
+
+
+async def activation_traffic_baselines(
+    session: AsyncSession,
+    user_id: int,
+    current_active_sub: Subscription | None,
+    tariff: Tariff | None,
+    activation_at: datetime,
+    current_active_is_trial: bool,
+    base_tier_bytes: int | None,
+    base_premium_bytes: int | None,
+) -> tuple[int, int, int, int]:
+    """Resolve included quotas and persistent rewards when purchasing a new period."""
+    if current_active_is_trial:
+        current_tier_bytes = int(base_tier_bytes or 0)
+    elif current_active_sub is not None and tariff is not None:
+        current_tier_bytes = await resolve_main_traffic_baseline(
+            session,
+            current_active_sub,
+            tariff,
+            at=activation_at,
+        )
+    else:
+        current_tier_bytes = int(
+            getattr(current_active_sub, "tier_baseline_bytes", 0) or base_tier_bytes or 0
+        )
+    current_premium_bytes = (
+        int(base_premium_bytes or 0)
+        if current_active_is_trial
+        else int(
+            getattr(current_active_sub, "premium_baseline_bytes", 0) or base_premium_bytes or 0
+        )
+    )
+    carried_regular = carried_premium = 0
+    if current_active_sub is None:
+        from db.dal.reward_dal import permanent_traffic
+
+        carried_regular, carried_premium = await permanent_traffic(session, user_id)
+    return current_tier_bytes, current_premium_bytes, carried_regular, carried_premium

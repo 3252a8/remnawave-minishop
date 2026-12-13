@@ -2,19 +2,19 @@
   import { Button } from "$components/ui";
   import { Check, ChevronDown } from "$components/ui/icons";
   import { Select } from "$components/ui/primitives";
-  import type { PostPayload } from "$lib/webapp/publicApi";
   import type { SupportPayment } from "$lib/webapp/stores/supportStore.svelte";
 
-  type Category = NonNullable<PostPayload<"/api/support/tickets">["category"]>;
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   let {
-    category = $bindable<Category>("other"),
+    category = $bindable("other"),
+    categories,
     paymentId = $bindable(""),
     disabled = false,
     t,
     loadPayments,
   }: {
-    category?: Category;
+    category?: string;
+    categories: { value: string; label: string }[];
     paymentId?: string;
     disabled?: boolean;
     t: Translate;
@@ -25,12 +25,6 @@
   let loading = $state(false);
   let failed = $state(false);
   let attempt = $state(0);
-  const categories = $derived(
-    (["other", "billing", "technical", "account"] as const).map((value) => ({
-      value,
-      label: t(`wa_support_category_${value}`),
-    }))
-  );
   const paymentItems = $derived([
     { value: "none", label: t("wa_support_payment_none") },
     ...payments.map((payment) => ({
@@ -102,7 +96,7 @@
 
 <div class="support-ticket-fields">
   {@render field(t("wa_support_category"), category, categories, (value) => {
-    category = value as Category;
+    category = value;
   })}
   {#if category === "billing"}
     <div class="support-payment-field">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { paymentProviderDisplay } from "$lib/admin/paymentTable.js";
+  import { paymentProviderDisplay, paymentProviderLabel } from "$lib/admin/paymentTable.js";
 
   let {
     provider,
@@ -10,22 +10,9 @@
   } = $props();
 
   const providerDisplay = $derived(paymentProviderDisplay(provider));
-  const providerLabel = $derived(
-    provider === "admin_gift"
-      ? at("gifts_source_admin", {}, "From administrator")
-      : provider === "subscription_days"
-        ? at("payments_provider_subscription_days", {}, "Subscription days")
-        : provider === "partner_balance"
-          ? at("payments_provider_partner_balance", {}, "Partner balance")
-          : providerDisplay.label
-  );
+  const providerLabel = $derived(paymentProviderLabel(provider, at));
   const logoUrl = $derived(providerDisplay.logoUrl);
-  let logoFailed = $state(false);
-
-  $effect(() => {
-    logoUrl;
-    logoFailed = false;
-  });
+  let failedLogo = $state<string>();
 </script>
 
 <span
@@ -34,13 +21,13 @@
   title={providerLabel}
 >
   <span class="admin-payment-provider-logo" aria-hidden="true">
-    {#if logoUrl && !logoFailed}
+    {#if logoUrl && logoUrl !== failedLogo}
       <img
         src={logoUrl}
         alt=""
         loading="lazy"
         decoding="async"
-        onerror={() => (logoFailed = true)}
+        onerror={(event) => (failedLogo = event.currentTarget.getAttribute("src") ?? undefined)}
       />
     {:else}
       {providerDisplay.fallbackEmoji}
@@ -66,7 +53,7 @@
     height: 28px;
     flex: 0 0 28px;
     overflow: hidden;
-    font-size: 28px;
+    font-size: 22px;
     line-height: 1;
   }
 
@@ -92,7 +79,7 @@
     width: 18px;
     height: 18px;
     flex-basis: 18px;
-    font-size: 18px;
+    font-size: 15px;
   }
 
   .admin-payment-provider-wrap .admin-payment-provider-name {

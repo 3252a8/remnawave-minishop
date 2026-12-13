@@ -12,4 +12,6 @@ CORE_PLUGIN_CAPABILITIES: dict[str, int] = {
     "durable_jobs": 2,
     "rewards": 1,
     "backups": 1,
+    "panel_squads_resolver": 1,
+    "invite_gate_policy": 1,
 }

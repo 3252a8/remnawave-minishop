@@ -42,7 +42,9 @@ DEFAULT_SETTINGS_VALUES: dict[str, Any] = {
     "MAINTENANCE_MODE_AUTO_DELAY_SECONDS": 60,
     "QR_LOGIN_ENABLED": False,
     "QR_LOGIN_WIDE_BUTTON": False,
+    "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION": True,
     "USER_BALANCE_ENABLED": False,
+    "CHECKOUT_VERIFIED_EMAIL_REQUIRED": False,
     "USER_NOTIFICATION_SINGLE_CHANNEL_FALLBACK_ENABLED": True,
     "USER_BALANCE_CURRENCY": "",
     "USER_BALANCE_TOPUP_MIN_AMOUNT": 100,
@@ -174,6 +176,7 @@ DEFAULT_SETTINGS_VALUES: dict[str, Any] = {
     "TRIAL_PAYMENT_STARS_PRICE": 100,
     "STARS_RUB_PER_STAR": 0,
     "TRIAL_TRAFFIC_LIMIT_GB": 5.0,
+    "TRIAL_PREMIUM_TRAFFIC_LIMIT_GB": 0.0,
     "TRIAL_TRAFFIC_STRATEGY": "NO_RESET",
     "TRIAL_WITHOUT_OAUTH_ENABLED": True,
     "USER_HWID_DEVICE_LIMIT": None,
@@ -193,6 +196,7 @@ DEFAULT_SETTINGS_VALUES: dict[str, Any] = {
     "WEBAPP_COMPACT_HOME_ENABLED": False,
     "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED": True,
     "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT": False,
+    "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE": True,
     "WEBAPP_SERVER_HOST": "0.0.0.0",
     "WEBAPP_SERVER_PORT": 8080,
     "WEBAPP_SESSION_SECRET": "test-session-secret",
@@ -272,6 +276,9 @@ class SettingsStub(SimpleNamespace):
             ),
             checkout_addon_editor_expanded_by_default=bool(
                 getattr(self, "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", False)
+            ),
+            referral_bonus_list_collapsible=bool(
+                getattr(self, "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", True)
             ),
             logo_url=getattr(self, "WEBAPP_LOGO_URL", None),
             favicon_use_custom=bool(getattr(self, "WEBAPP_FAVICON_USE_CUSTOM", False)),
@@ -363,6 +370,8 @@ class SettingsStub(SimpleNamespace):
     @property
     def referral_settings(self) -> ReferralSettings:
         return ReferralSettings(
+            welcome_premium_gb=getattr(self, "REFERRAL_WELCOME_PREMIUM_GB", 0),
+            inviter_balance_enabled=getattr(self, "REFERRAL_INVITER_BALANCE_ENABLED", False),
             enabled=bool(getattr(self, "REFERRAL_PROGRAM_ENABLED", True)),
             bonus_days_inviter_1_month=getattr(self, "REFERRAL_BONUS_DAYS_1_MONTH", 7),
             bonus_days_inviter_3_months=getattr(self, "REFERRAL_BONUS_DAYS_3_MONTHS", 7),

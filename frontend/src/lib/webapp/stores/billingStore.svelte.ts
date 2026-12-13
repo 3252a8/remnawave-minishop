@@ -7,6 +7,7 @@ import {
   billingRecordArray as arrayRecords,
   billingSleep as sleep,
   billingStringField as stringField,
+  DEVICE_TOPUP_UNAVAILABLE_KEYS,
   unwrapBilling,
   type BillingRecord,
   type BillingState,
@@ -19,6 +20,7 @@ import type {
   PartnerBalancePaymentOptions,
 } from "../billingActions";
 import { billingErrorMessage, TrialCaptchaCancelled } from "../billingActions";
+import { requestErrorMessage } from "../requestErrors";
 import { paymentProviderUnavailable } from "../paymentFallback.js";
 import { createTopupPaymentAction } from "../billingTopupPayment.js";
 import type { CheckoutAddonSelection } from "../tariffs";
@@ -30,7 +32,10 @@ import {
 } from "../billingPaymentResume.js";
 import { emptyCheckoutPromoQuote, suggestedCheckoutPromoPatch } from "../billingPromoSuggestion.js";
 import { firstAvailableMethod, methodSelectable, type PaymentMethod } from "../tariffs";
-import { checkoutPromoSelectionMethods } from "../checkoutPromoPolicy.js";
+import {
+  checkoutPromoMatchesSubscriptionPeriod,
+  checkoutPromoSelectionMethods,
+} from "../checkoutPromoPolicy.js";
 import {
   checkoutPromoPlan,
   checkoutPromoPriceText,
@@ -97,8 +102,7 @@ export function createBillingStore({
     getPaymentStartedWithActiveSubscription: () => state.paymentStartedWithActiveSubscription,
     handlePaymentResponse,
     isBusy: () => state.payBusy,
-    onError: (error) =>
-      showToast(stringField(asRecord(error).message) || t("wa_payment_create_failed")),
+    onError: (error) => showToast(billingErrorMessage(error, t)),
     rememberPending: rememberSubscriptionActivationPending,
     setBusy: (payBusy) => updateState((s) => ({ ...s, payBusy })),
   });
@@ -156,15 +160,12 @@ export function createBillingStore({
     payBusy: false,
     checkoutPromoInput: "",
     checkoutPromoAutoApply: false,
+    checkoutPromoSuggested: false,
     checkoutPromoAppliedCode: "",
     checkoutPromoStatus: "",
     checkoutPromoIsError: false,
     checkoutPromoPriceText: "",
-    checkoutPromoEffectiveAmount: 0,
-    checkoutPromoDiscountPercent: 0,
-    checkoutPromoAppliesTo: "all",
-    checkoutPromoMinSubscriptionDays: null,
-    checkoutPromoMinTrafficGb: null,
+    ...emptyCheckoutPromoQuote(),
     checkoutAddonPreset: null,
     update: updateState,
     openPaymentModal,
@@ -213,6 +214,7 @@ export function createBillingStore({
     checkoutPromoRequestId += 1;
     state.checkoutPromoInput = value;
     state.checkoutPromoAutoApply = false;
+    state.checkoutPromoSuggested = false;
     state.checkoutPromoStatus = "";
     state.checkoutPromoIsError = false;
     if (String(value || "").trim() !== String(state.checkoutPromoAppliedCode || "").trim()) {
@@ -230,6 +232,16 @@ export function createBillingStore({
   }
 
   function checkoutPromoCode(): string | null {
+    if (
+      state.paymentModalOpen &&
+      !checkoutPromoMatchesSubscriptionPeriod(
+        state.selectedPlan,
+        state.checkoutPromoMinSubscriptionDays,
+        state.checkoutPromoExactSubscriptionDays
+      )
+    ) {
+      return null;
+    }
     const code = String(state.checkoutPromoAppliedCode || "").trim();
     return code || null;
   }
@@ -305,7 +317,8 @@ export function createBillingStore({
       const response = await billing.quotePromo(body);
       if (requestId !== checkoutPromoRequestId) return;
       const payload = unwrapBilling(response);
-      if (!payload.valid) {
+      const periodMismatch = payload.period_mismatch === true && state.paymentModalOpen;
+      if (!payload.valid && !periodMismatch) {
         updateState((s) => ({
           ...s,
           checkoutPromoInput: attemptedCode,
@@ -330,13 +343,18 @@ export function createBillingStore({
         checkoutPromoAppliedCode: appliedCode,
         checkoutPromoIsError: false,
         checkoutPromoStatus: formatPromoEffectSummary(payload, { t, termUnitLabel }),
-        checkoutPromoPriceText: checkoutPromoPriceText(payload, stringField(body.method)),
-        checkoutPromoEffectiveAmount: Math.max(0, Number(payload.effective_amount || 0)),
+        checkoutPromoPriceText: periodMismatch
+          ? ""
+          : checkoutPromoPriceText(payload, stringField(body.method)),
+        checkoutPromoEffectiveAmount: periodMismatch
+          ? 0
+          : Math.max(0, Number(payload.effective_amount || 0)),
         checkoutPromoDiscountPercent: Math.max(0, Number(payload.discount_percent || 0)),
         checkoutPromoAppliesTo: stringField(payload.applies_to) || "all",
         checkoutPromoMinSubscriptionDays:
           optionalNumber(payload.min_subscription_days) ??
           legacyMonthsToDays(payload.min_subscription_months),
+        checkoutPromoExactSubscriptionDays: optionalNumber(payload.exact_subscription_days),
         checkoutPromoMinTrafficGb: optionalNumber(payload.min_traffic_gb),
       }));
     } catch (error: unknown) {
@@ -347,8 +365,9 @@ export function createBillingStore({
         checkoutPromoAutoApply: false,
         checkoutPromoAppliedCode: "",
         checkoutPromoIsError: true,
-        checkoutPromoStatus:
-          stringField(asRecord(error).message) || t("wa_promo_activation_failed"),
+        checkoutPromoStatus: requestErrorMessage(error, t, {
+          fallbackKey: "wa_promo_activation_failed",
+        }),
         checkoutPromoPriceText: "",
         ...emptyCheckoutPromoQuote(),
       }));
@@ -361,6 +380,7 @@ export function createBillingStore({
     updateState((s) => ({
       ...s,
       checkoutPromoInput: "",
+      checkoutPromoSuggested: false,
       checkoutPromoAutoApply: false,
       checkoutPromoAppliedCode: "",
       checkoutPromoStatus: "",
@@ -377,6 +397,7 @@ export function createBillingStore({
     updateState((s) => ({
       ...s,
       checkoutPromoInput: code,
+      checkoutPromoSuggested: false,
       checkoutPromoAutoApply: true,
       checkoutPromoAppliedCode: "",
       checkoutPromoStatus: "",
@@ -826,7 +847,7 @@ export function createBillingStore({
       }));
     } catch (error: unknown) {
       if (requestId !== topupOptionsRequestId || kind !== state.topupKind) return;
-      showToast(stringField(asRecord(error).message) || t("wa_tariff_options_failed"));
+      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_options_failed" }));
       updateState((s) => ({ ...s, topupModalOpen: false }));
     } finally {
       if (requestId === topupOptionsRequestId) {
@@ -852,7 +873,7 @@ export function createBillingStore({
         selectedChangeAction: firstTarget?.actions?.[0] || null,
       }));
     } catch (error: unknown) {
-      showToast(stringField(asRecord(error).message) || t("wa_tariff_options_failed"));
+      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_options_failed" }));
       updateState((s) => ({ ...s, changeModalOpen: false }));
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));
@@ -883,7 +904,7 @@ export function createBillingStore({
       }));
       await loadData();
     } catch (error: unknown) {
-      showToast(stringField(asRecord(error).message) || t("wa_tariff_change_failed"));
+      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_change_failed" }));
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));
     }
@@ -913,7 +934,7 @@ export function createBillingStore({
     } catch (error: unknown) {
       if (paymentProviderUnavailable(error) && options.onProviderUnavailable)
         options.onProviderUnavailable(s.selectedMethod);
-      else showToast(stringField(asRecord(error).message) || t("wa_payment_create_failed"));
+      else showToast(billingErrorMessage(error, t));
     } finally {
       updateState((s) => ({ ...s, payBusy: false }));
     }
@@ -933,7 +954,12 @@ export function createBillingStore({
         selectedDeviceTopupPlan: arrayRecords<PlanView>(payload.plans)[0] || null,
       }));
     } catch (error: unknown) {
-      showToast(stringField(asRecord(error).message) || t("wa_device_topup_options_failed"));
+      showToast(
+        requestErrorMessage(error, t, {
+          fallbackKey: "wa_device_topup_options_failed",
+          codeKeys: DEVICE_TOPUP_UNAVAILABLE_KEYS,
+        })
+      );
       updateState((s) => ({ ...s, deviceTopupModalOpen: false }));
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));

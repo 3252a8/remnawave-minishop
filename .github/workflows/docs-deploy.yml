@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: |
             docs-site/package-lock.json
@@ -41,12 +41,12 @@ jobs:
           sudo apt-get -o Acquire::Retries=5 update --error-on=any
           sudo apt-get -o Acquire::Retries=5 install --yes --no-install-recommends python3-pil
           "$PYTHON" -c "import sys; from PIL import Image; assert sys.version_info >= (3, 12)"
-          npm install --prefix "$RUNNER_TEMP/pages-cli" --no-save --package-lock=false --no-audit --no-fund wrangler@4.162.0
+          npm install --prefix "$RUNNER_TEMP/pages-cli" --no-save --package-lock=false --no-audit --no-fund wrangler@4.173.0
           echo "$RUNNER_TEMP/pages-cli/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Build and check documentation
         run: |
-          npm --prefix docs-site ci --no-audit --no-fund
+          npm --prefix docs-site ci --strict-peer-deps --no-audit --no-fund
           npm run check:docs
           npm run build:docs
 

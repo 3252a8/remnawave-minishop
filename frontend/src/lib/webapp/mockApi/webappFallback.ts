@@ -1,6 +1,10 @@
+import { demoReferralBalances } from "./referralBalances";
+import { homeBannersResponse } from "./homeBanners";
+import { restoreDemoSurveyBalance, surveyMock } from "./surveys";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
 import { DEV_MOCK } from "../previewMock.js";
-import { DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
+import { DEMO_CHECKOUT_MIN_TERM_CODE, DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
+import { billingDurationDays } from "../subscriptionPeriods";
 import { jsonBody } from "../demoMockRuntime.js";
 import {
   DEFAULT_DEMO_AUTH_EMAIL,
@@ -12,12 +16,24 @@ import {
   demoAuthConfig,
 } from "./authDemo";
 import { defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
-import { currentDemoBalance, spendDemoBalance } from "./balance";
+import { creditDemoBalance, currentDemoBalance, spendDemoBalance } from "./balance";
 import { balanceRecurringEligible } from "../balanceUiPolicy";
 import { applyDemoDeviceTopup, demoDeviceTopupPlan } from "./deviceTopup";
 import type { AdminDemoFixtures } from "./adminFixtures";
-import { demoPaymentStatuses, isDeviceTopupSaleMode, nextDemoPaymentId } from "./state";
+import {
+  demoPaymentStatuses,
+  demoSettingsChanges,
+  isDeviceTopupSaleMode,
+  nextDemoPaymentId,
+} from "./state";
 import { issueReviewReferral } from "./issueReview";
+import {
+  completeDemoRewardEmailLink,
+  demoLoginRewardEmailUnlinked,
+  demoLoginRewards,
+} from "./loginRewards";
+
+let demoBalanceCodeUsed = false;
 
 function demoCheckoutQuote(body: DemoRecord) {
   const method = String(body.method || "").toLowerCase();
@@ -80,7 +96,11 @@ export function webappFallbackResponse(
     currentLang = "ru",
     normalizeLangCode = (value: unknown) => String(value || "ru"),
   } = context;
+  const survey = surveyMock(path, options);
+  if (survey !== undefined) return survey;
   const method = String(options.method || "GET").toUpperCase();
+  const banners = homeBannersResponse(cleanPath, options);
+  if (banners !== undefined) return banners;
   const { supportTickets, supportMessages, supportCounts, filterSupportTickets } = fixtures;
 
   if (cleanPath === "/notification-preferences/unsubscribe") {
@@ -219,12 +239,42 @@ export function webappFallbackResponse(
     const botRole = params.get("bot_demo_role");
     // /me exposes id; user_id belongs to admin rows and must not mask consumers of the wrong field.
     const { user_id: legacyUserId, ...user } = DEV_MOCK.data.user;
+    const surveyWallet = restoreDemoSurveyBalance();
     return clone({
       ...DEV_MOCK.data,
-      referral: issueReviewReferral(DEV_MOCK.data.referral, currentLang),
+      ...(surveyWallet ? { balance: surveyWallet } : {}),
+      ...(["1", "expired"].includes(params.get("grace_demo") || "")
+        ? {
+            subscription: {
+              ...DEV_MOCK.data.subscription,
+              active: false,
+              status: "EXPIRED",
+              end_date: "2026-05-27T09:00:00Z",
+              end_date_text: "27.05.2026",
+              grace_until: params.get("grace_demo") === "1" ? "2026-05-30T09:00:00Z" : null,
+              grace_banner_appearance: String(
+                demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
+              ),
+              days_left: 0,
+            },
+          }
+        : {}),
+      referral: demoReferralBalances(
+        issueReviewReferral(DEV_MOCK.data.referral, currentLang),
+        DEV_MOCK.data.settings.user_balance_enabled ? currentDemoBalance().currency : null
+      ),
       user: {
         ...user,
         id: user.id ?? legacyUserId,
+        login_method_rewards: demoLoginRewards(Boolean(user.telegram_linked)),
+        ...(demoLoginRewardEmailUnlinked()
+          ? {
+              email: null,
+              email_verified: false,
+              email_addresses: [],
+              notification_email: null,
+            }
+          : {}),
         ...(botRole === "user" || botRole === "admin" || botRole === "owner"
           ? { is_admin: botRole !== "user", is_owner: botRole === "owner" }
           : {}),
@@ -237,7 +287,8 @@ export function webappFallbackResponse(
       },
     });
   }
-  if (cleanPath === "/balance" && method === "GET") return clone(currentDemoBalance());
+  if (cleanPath === "/balance" && method === "GET")
+    return clone(restoreDemoSurveyBalance() ?? currentDemoBalance());
   if (cleanPath === "/balance/topup" && method === "POST") {
     const body = jsonBody(options);
     return {
@@ -257,6 +308,19 @@ export function webappFallbackResponse(
       updatedAt: new Date().toISOString(),
       stale: false,
       externalUrl: "https://status.example.com",
+      maintenance_appearance: JSON.parse(
+        String(demoSettingsChanges.get("SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON")?.value || "{}")
+      ),
+      maintenance: [
+        {
+          id: "kuma:1",
+          title: "Infrastructure maintenance",
+          content: "Updating network services.",
+          startsAt: new Date(Date.now() - 900000).toISOString(),
+          endsAt: new Date(Date.now() + 900000).toISOString(),
+          timezone: "Europe/Moscow",
+        },
+      ],
       sources: [{ provider: "uptime-kuma", status: "operational", error: null }],
       incidents: [],
       groups: [
@@ -327,9 +391,57 @@ export function webappFallbackResponse(
     applyDemoTelegramAuthUser((body.auth_data || {}) as DemoRecord);
     return { ok: true, csrf_token: "local-preview-csrf" };
   }
+  if (path === "/referral/preference" && options.method === "POST") {
+    DEV_MOCK.data.referral.reward_choice =
+      jsonBody(options).choice === "balance" ? "balance" : "days";
+    return { ok: true, choice: DEV_MOCK.data.referral.reward_choice };
+  }
   if (path === "/promo/apply" || path === "/promo/status") {
     const code = String(jsonBody(options).code || "DEMO");
+    if (code.trim().toUpperCase() === "BALANCE150") {
+      const onApply = path === "/promo/apply";
+      if (demoBalanceCodeUsed) {
+        return onApply
+          ? { ok: false, error: "promo_apply_failed", message: "Promo code already activated" }
+          : { ok: true, status: "already_used", code };
+      }
+      const balance_amount_minor = 15050;
+      if (onApply) {
+        creditDemoBalance(balance_amount_minor, "BALANCE150");
+        demoBalanceCodeUsed = true;
+      }
+      return {
+        ok: true,
+        ...(onApply ? {} : { status: "standalone", code }),
+        balance_amount_minor,
+        balance_currency: currentDemoBalance().currency,
+      };
+    }
     const requiresCheckout = code.trim().toUpperCase() === DEMO_CHECKOUT_PROMO_CODE;
+    if (code.trim().toUpperCase() === "UPGRADE") {
+      if (path === "/promo/status") return { ok: true, status: "standalone", code, message: "" };
+      if (jsonBody(options).confirmed_target === "premium")
+        return {
+          ok: true,
+          target_tariff_key: "premium",
+          target_tariff_name: "Премиум",
+          end_date: "2026-06-28T09:00:00+00:00",
+          end_date_text: "28.06.2026 09:00",
+        };
+      return {
+        ok: true,
+        requires_confirmation: true,
+        code,
+        target_tariff_key: "premium",
+        message:
+          "Стандарт → Премиум. Сразу изменятся лимиты тарифа: устройства — 5, трафик — 200 ГБ. Подписка действует до 28.06.2026 09:00 UTC. Автопродление по старому тарифу остановится.",
+        source_tariff_name: "Стандарт",
+        target_tariff_name: "Премиум",
+        devices_limit: 5,
+        traffic_limit_gb: 200,
+        end_date: "2026-06-28T09:00:00+00:00",
+      };
+    }
     if (path === "/promo/apply") {
       return requiresCheckout
         ? { ok: true, requires_checkout: true, code, effect_summary: "−20%", discount_percent: 20 }
@@ -426,6 +538,11 @@ export function webappFallbackResponse(
     devicesHost.current_devices = devicesHost.devices.length;
     return { ok: true };
   }
+  if (path === "/devices/cleanup") {
+    const user = DEV_MOCK.data.user as DemoRecord;
+    if (options.method === "PUT") user.inactive_device_cleanup = jsonBody(options).enabled === true;
+    return { ok: true, available: true, enabled: user.inactive_device_cleanup === true };
+  }
   if (path === "/devices/rename" && String(options.method || "").toUpperCase() === "POST") {
     let payload: DemoRecord = {};
     try {
@@ -504,6 +621,7 @@ export function webappFallbackResponse(
   }
   if (path === "/account/email/verify" && String(options.method || "").toUpperCase() === "POST") {
     applyDemoEmailLink(demoAuthConfig().email);
+    completeDemoRewardEmailLink();
     return { ok: true, csrf_token: "local-preview-csrf" };
   }
   if (
@@ -554,6 +672,25 @@ export function webappFallbackResponse(
     const promoCode = String(body.promo_code || "")
       .trim()
       .toUpperCase();
+    const minSubscriptionDays = promoCode === DEMO_CHECKOUT_MIN_TERM_CODE ? 90 : null;
+    if (minSubscriptionDays !== null && (billingDurationDays(body) ?? 0) < minSubscriptionDays) {
+      const reason = "Code applies from 90 days";
+      const reasonKey = "promo_code_min_days_required";
+      return path.endsWith("quote-promo")
+        ? {
+            ok: true,
+            valid: false,
+            payable: false,
+            period_mismatch: true,
+            code: promoCode,
+            applies_to: "subscription",
+            discount_percent: 20,
+            min_subscription_days: minSubscriptionDays,
+            reason,
+            reason_key: reasonKey,
+          }
+        : { ok: false, error: reasonKey, message: reason };
+    }
     const discountPercent = promoCode ? 20 : 0;
     const effective = Math.round(quote.subtotal * (1 - discountPercent / 100) * 100) / 100;
     if (path.endsWith("quote-promo")) {
@@ -576,6 +713,7 @@ export function webappFallbackResponse(
         effect_summary: "−20% на всю корзину",
         applies_to: "all",
         min_subscription_months: null,
+        min_subscription_days: minSubscriptionDays,
         min_traffic_gb: null,
       };
     }

@@ -5,6 +5,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from html import escape
 from typing import Any
 
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
@@ -29,6 +30,11 @@ from bot.services.event_reactions_payment_details import (
     _int_or_none,
 )
 from bot.services.notification_service import NotificationService
+from bot.services.reward_notifications import (
+    credited_reward_message,
+    credited_survey_title,
+    reward_lines,
+)
 from bot.services.telegram_notifications import record_telegram_notification_failure
 from bot.services.user_email_notifications import send_user_notification_email
 from bot.services.user_notification_policy import (
@@ -737,6 +743,62 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 payload.get("payment_db_id"),
             )
 
+    async def on_reward_granted(self, event_name: str, payload: dict[str, Any]) -> None:
+        from bot.services.reward_service import GIB, PROMO_CODE_REWARD_SOURCE
+
+        source = str(payload["source"])
+        if source == PROMO_CODE_REWARD_SOURCE:
+            return
+
+        user_id = int(payload["user_id"])
+        user = await self._load_user(user_id)
+        if user is None:
+            return
+        chat_id = telegram_recipient(user, user_id)
+        plan = user_notification_delivery_plan(
+            self.ctx.settings,
+            UserNotificationCategory.REFERRALS,
+            user,
+            telegram_available=self.ctx.bot is not None and chat_id is not None,
+        )
+        if not (plan.telegram or plan.email):
+            return
+        lang = user.language_code or self.ctx.settings.DEFAULT_LANGUAGE
+        tr = make_translator(self.ctx.i18n, lang)
+        parts = reward_lines(
+            tr,
+            lang,
+            days=int(payload["days"]),
+            regular_gb=int(payload["regular_bytes"]) / GIB,
+            premium_gb=int(payload["premium_bytes"]) / GIB,
+            amount_minor=int(payload["amount_minor"]),
+            currency=str(payload["currency"]),
+            permanent=bool(payload.get("permanent")),
+        )
+        if not parts:
+            return
+        survey = None
+        if source == "survey" and self.ctx.session_factory is not None:
+            async with self.ctx.session_factory() as session:
+                survey = await credited_survey_title(session, int(payload["grant_id"]), user_id)
+        text = credited_reward_message(tr, source, parts, survey)
+        if plan.telegram and self.ctx.bot is not None and chat_id is not None:
+            try:
+                await self.ctx.bot.send_message(chat_id, text, parse_mode=None)
+            except Exception as error:
+                await _log_telegram_notification_failure(
+                    self.ctx, user_id, "reward_granted", error, datetime.now(UTC), chat_id
+                )
+        if plan.email:
+            await send_user_notification_email(
+                settings=self.ctx.settings,
+                i18n=self.ctx.i18n,
+                user=user,
+                subject_key="reward_received_subject",
+                message_text=escape(text),
+                dashboard_url=self.ctx.settings.SUBSCRIPTION_MINI_APP_URL or None,
+            )
+
     async def on_referral_bonus_granted(self, event_name: str, payload: dict[str, Any]) -> None:
         delivery_observed_at = datetime.now(UTC)
         del event_name
@@ -899,6 +961,7 @@ def register_core_reactions(ctx: PluginContext) -> None:
         (events.ACCOUNT_EXTERNAL_IDENTITY_LINKED, reactions.on_account_external_identity_linked),
         (events.PAYMENT_SUCCEEDED, reactions.on_payment_succeeded),
         (events.PAYMENT_CANCELED, reactions.on_payment_canceled),
+        (events.REWARD_GRANTED, reactions.on_reward_granted),
         (events.REFERRAL_BONUS_GRANTED, reactions.on_referral_bonus_granted),
         (events.ACCOUNT_MERGED, reactions.on_account_merged),
         (events.PARTNER_APPLICATION_SUBMITTED, reactions.on_partner_application_submitted),

@@ -3,13 +3,14 @@ import json
 import logging
 import tempfile
 import unittest
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.redis import close_redis
@@ -20,7 +21,10 @@ from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.tariff_worker import TariffTrafficWorker
 from bot.services.tariff_worker_prefetch import prefetch_premium_periods
 from bot.services.tariff_worker_premium_batches import PremiumSquadMutationPlan
-from bot.services.tariff_worker_shared import canonical_subscriptions_per_panel_user
+from bot.services.tariff_worker_shared import (
+    PREMIUM_WARNING_DEPLETED_LEVEL,
+    canonical_subscriptions_per_panel_user,
+)
 from config.settings import Settings
 
 
@@ -86,6 +90,76 @@ class _PremiumTariff:
 
     def name(self, _lang, fallback="ru"):
         return "Standard"
+
+
+WARNING_PERIOD_START = datetime(2026, 6, 1, tzinfo=UTC)
+
+
+def _warning_worker(bot, *, levels, email_sent=False):
+    worker = TariffTrafficWorker(
+        settings=SimpleNamespace(
+            DEFAULT_LANGUAGE="en",
+            SUBSCRIPTION_MINI_APP_URL="https://app.example.com",
+            smtp_delivery_configured=False,
+            tariff_traffic_warning_levels=list(levels),
+        ),
+        session_factory=SimpleNamespace(),
+        panel_service=SimpleNamespace(),
+        subscription_service=SimpleNamespace(
+            premium_access_for_tariff=AsyncMock(
+                return_value={"node_labels": ["Premium A"], "squad_labels": []}
+            )
+        ),
+        bot=bot,
+        i18n=_FormatI18n(),
+    )
+    worker._user_lang = AsyncMock(return_value="en")
+    worker._send_traffic_warning_email = AsyncMock(return_value=email_sent)
+    return worker
+
+
+def _warning_subscription():
+    return SimpleNamespace(
+        subscription_id=12,
+        user_id=123,
+        traffic_used_bytes=0,
+        traffic_limit_bytes=0,
+        is_throttled=False,
+        premium_baseline_bytes=100,
+        premium_topup_balance_bytes=0,
+        premium_bonus_bytes=0,
+    )
+
+
+@contextmanager
+def _traffic_warning_store(recorded_levels=()):
+    """Serve ``recorded_levels`` as already warned and capture new warning rows."""
+
+    async def get_warning(_session, *, level, **_kwargs):
+        return SimpleNamespace(level=level) if level in recorded_levels else None
+
+    created = AsyncMock()
+    telegram_user = SimpleNamespace(
+        user_id=123,
+        telegram_id=123,
+        email=None,
+        telegram_notifications_status="enabled",
+    )
+    with (
+        patch(
+            "bot.services.tariff_worker_shared.user_dal.get_user_by_id",
+            new=AsyncMock(return_value=telegram_user),
+        ),
+        patch("db.dal.tariff_dal.get_warning", new=get_warning),
+        patch("db.dal.tariff_dal.create_warning", new=created),
+        patch("bot.services.tariff_worker_regular.log_user_message_delivery", new=AsyncMock()),
+        patch("bot.services.tariff_worker_premium.log_user_message_delivery", new=AsyncMock()),
+    ):
+        yield created
+
+
+def _created_levels(created):
+    return [call.kwargs["level"] for call in created.await_args_list]
 
 
 class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
@@ -1498,7 +1572,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
                 POSTGRES_PASSWORD="app_password",
                 TARIFFS_CONFIG_PATH=str(config_path),
                 TRIAL_TRAFFIC_LIMIT_GB=9,
-                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=3,
+                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=0,
                 TRIAL_SQUAD_UUIDS="squad-1",
                 TRIAL_PREMIUM_SQUAD_UUIDS="premium-squad",
                 TARIFF_TRAFFIC_WARNING_LEVELS="101",
@@ -1566,6 +1640,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
             await worker.traffic_period_tick(session)
 
             self.assertEqual(sub.premium_used_bytes, 2 * (1024**3))
+            self.assertEqual(sub.premium_baseline_bytes, 3 * (1024**3))
             self.assertEqual(sub.traffic_used_bytes, 5 * (1024**3))
             panel_service.update_user_details_on_panel.assert_not_awaited()
 
@@ -3212,7 +3287,7 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
 
         async def _record_tick(tick_name, _tick):
             ticks.append(tick_name)
-            if len(ticks) >= 4:
+            if tick_name == "premium_fast":
                 worker.stop()
 
         @asynccontextmanager
@@ -3227,6 +3302,8 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
             ticks,
             [
                 "traffic_period",
+                "subscription_grace",
+                "expired_external_squads",
                 "panel_tariff_tag_cleanup",
                 "legacy_throttle_recovery",
                 "premium_fast",
@@ -3601,3 +3678,175 @@ class TariffWorkerTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(worker._maybe_send_regular_reset_notice.call_args.args[4], 70 * gb)
         self.assertEqual(worker._maybe_warn_or_throttle.call_args.args[4], 70 * gb)
+
+    async def test_traffic_warning_is_recorded_only_after_delivery(self):
+        bot = AsyncMock()
+        bot.send_message.side_effect = TelegramNetworkError(method=None, message="timeout")
+        worker = _warning_worker(bot, levels=[85])
+        sub = _warning_subscription()
+
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=90,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+            await worker._maybe_warn_premium_squad_limit(
+                AsyncMock(),
+                sub,
+                _PremiumTariff(),
+                used=100,
+                limit=100,
+                period_start_at=WARNING_PERIOD_START,
+                traffic_strategy="MONTH",
+            )
+
+        # A network error leaves both warnings unrecorded for the next pass.
+        self.assertEqual(bot.send_message.await_count, 2)
+        created.assert_not_awaited()
+
+        bot.send_message.side_effect = None
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=90,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+            await worker._maybe_warn_premium_squad_limit(
+                AsyncMock(),
+                sub,
+                _PremiumTariff(),
+                used=100,
+                limit=100,
+                period_start_at=WARNING_PERIOD_START,
+                traffic_strategy="MONTH",
+            )
+
+        self.assertEqual(bot.send_message.await_count, 4)
+        self.assertEqual(_created_levels(created), [85, PREMIUM_WARNING_DEPLETED_LEVEL])
+
+    async def test_traffic_warning_is_recorded_when_telegram_refuses_for_good(self):
+        bot = AsyncMock()
+        bot.send_message.side_effect = TelegramForbiddenError(
+            method=None, message="Forbidden: bot was blocked by the user"
+        )
+        worker = _warning_worker(bot, levels=[85])
+
+        with (
+            _traffic_warning_store() as created,
+            patch(
+                "bot.services.tariff_worker_shared.mark_telegram_notifications_status",
+                new=AsyncMock(),
+            ) as mark_status,
+        ):
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                _warning_subscription(),
+                _PeriodTariff(),
+                used=90,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+
+        self.assertEqual(_created_levels(created), [85])
+        self.assertEqual(mark_status.await_args.args[1:], (123, "blocked"))
+
+    async def test_traffic_warning_delivered_by_email_is_not_resent(self):
+        bot = AsyncMock()
+        bot.send_message.side_effect = TelegramNetworkError(method=None, message="timeout")
+        worker = _warning_worker(bot, levels=[85], email_sent=True)
+
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                _warning_subscription(),
+                _PeriodTariff(),
+                used=90,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+
+        # A retry would send the same email again.
+        worker._send_traffic_warning_email.assert_awaited_once()
+        self.assertEqual(_created_levels(created), [85])
+
+    async def test_thresholds_crossed_in_one_pass_send_one_warning(self):
+        bot = AsyncMock()
+        worker = _warning_worker(bot, levels=[85, 90, 95])
+        sub = _warning_subscription()
+
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=96,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+        bot.send_message.assert_awaited_once()
+        self.assertIn("regular almost 5 ", bot.send_message.await_args.args[1])
+        self.assertEqual(_created_levels(created), [85, 90, 95])
+
+        bot.send_message.reset_mock()
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=100,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+        bot.send_message.assert_awaited_once()
+        self.assertIn("regular depleted", bot.send_message.await_args.args[1])
+        self.assertEqual(_created_levels(created), [85, 90, 95, 100])
+
+        bot.send_message.reset_mock()
+        with _traffic_warning_store() as created:
+            await worker._maybe_warn_premium_squad_limit(
+                AsyncMock(),
+                sub,
+                _PremiumTariff(),
+                used=96,
+                limit=100,
+                period_start_at=WARNING_PERIOD_START,
+                traffic_strategy="MONTH",
+            )
+        bot.send_message.assert_awaited_once()
+        self.assertIn("premium almost 5 ", bot.send_message.await_args.args[1])
+        self.assertEqual(_created_levels(created), [1085, 1090, 1095])
+
+    async def test_lower_thresholds_are_recorded_silently_after_a_higher_warning(self):
+        bot = AsyncMock()
+        worker = _warning_worker(bot, levels=[85, 90, 95])
+        sub = _warning_subscription()
+
+        with _traffic_warning_store(recorded_levels={95, 1095}) as created:
+            await worker._maybe_warn_or_throttle(
+                AsyncMock(),
+                sub,
+                _PeriodTariff(),
+                used=96,
+                limit=100,
+                warning_period_start=WARNING_PERIOD_START,
+            )
+            await worker._maybe_warn_premium_squad_limit(
+                AsyncMock(),
+                sub,
+                _PremiumTariff(),
+                used=96,
+                limit=100,
+                period_start_at=WARNING_PERIOD_START,
+                traffic_strategy="MONTH",
+            )
+
+        # The user already has the 95% warning: a 90% one would be stale.
+        bot.send_message.assert_not_awaited()
+        self.assertEqual(_created_levels(created), [85, 90, 1085, 1090])

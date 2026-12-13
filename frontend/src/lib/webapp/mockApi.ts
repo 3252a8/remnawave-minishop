@@ -5,6 +5,7 @@ import { demoApiResponse } from "./mockApi/datasetApi";
 import { partnerProgramDemoResponse } from "./mockApi/partnerProgramResponse";
 import { webappFallbackResponse } from "./mockApi/webappFallback";
 import { giftsDemoResponse } from "./mockApi/giftsDemo";
+import { checkoutEmailDemo } from "./mockApi/checkoutEmail";
 import { advertisingDemoResponse } from "./mockApi/advertisingDemo";
 import { telegramMenuDemoResponse } from "./mockApi/telegramMenuDemo";
 import { accountMergeDemoResponse } from "./mockApi/accountMerge";
@@ -27,6 +28,16 @@ export async function mockApi(
   } = context;
   await new Promise((resolve) => window.setTimeout(resolve, 120));
   const cleanPath = String(path || "").split("?")[0];
+  const emailGate = checkoutEmailDemo(cleanPath, options);
+  if (emailGate !== undefined) return emailGate;
+  const supportImage =
+    /^\/api\/(?:support\/images|admin\/message-images)\/demo-ticket-(mobile|desktop)$/.exec(
+      cleanPath
+    );
+  if (supportImage) {
+    const file = supportImage[1] === "mobile" ? "preview-mobile.webp" : "preview.webp";
+    return (await fetch(`/demo/runtime/themes/dark/${file}`)).blob();
+  }
   if (cleanPath === "/support/payment-options") {
     const scenario = new URLSearchParams(window.location.search).get("mock");
     if (scenario === "support-payments-error") return { ok: false, error: "unavailable" };
@@ -70,6 +81,23 @@ export async function mockApi(
   if (giftsResponse !== undefined) return giftsResponse;
   const resolvedContext: MockApiContext = { clone, currentLang, normalizeLangCode };
   const demoResponse = demoApiResponse(path, cleanPath, options, resolvedContext);
+  if (
+    cleanPath === "/admin/support/stats" &&
+    new URLSearchParams(path.split("?")[1]).get("include_partner_attention") === "1"
+  ) {
+    const support = demoResponse as { stats: Record<string, unknown> };
+    const attentionPath = "/admin/partners/attention";
+    const attention = partnerProgramDemoResponse(
+      attentionPath,
+      attentionPath,
+      {},
+      resolvedContext
+    ) as { total: number } | undefined;
+    return {
+      ...support,
+      stats: { ...support.stats, partner_attention_total: attention?.total ?? 0 },
+    };
+  }
   if (demoResponse !== undefined) return demoResponse;
   const partnerResponse = partnerProgramDemoResponse(path, cleanPath, options, resolvedContext);
   if (partnerResponse !== undefined) return partnerResponse;

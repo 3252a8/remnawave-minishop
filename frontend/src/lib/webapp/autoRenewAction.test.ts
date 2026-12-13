@@ -90,6 +90,39 @@ describe("createAutoRenewAction", () => {
     expect(deps.showToast).toHaveBeenCalledWith("wa_auto_renew_provider_cancel_failed");
   });
 
+  it("explains a provider cancellation failure that arrives as a 502", async () => {
+    const { action, deps } = makeAction({
+      deps: {
+        billing: {
+          postAutoRenew: vi.fn(async () => {
+            throw Object.assign(new Error("service_unavailable"), {
+              status: 502,
+              payload: { ok: false, error: "auto_renew_provider_cancel_failed", message: "x" },
+            });
+          }),
+        },
+      },
+    });
+    await action.toggleAutoRenew(false);
+    expect(deps.showToast).toHaveBeenCalledWith("wa_auto_renew_provider_cancel_failed");
+  });
+
+  it("shows the translated failure instead of transport text", async () => {
+    const { action, deps } = makeAction({
+      deps: {
+        billing: {
+          postAutoRenew: vi.fn(async () => {
+            throw new TypeError("Failed to fetch");
+          }),
+        },
+      },
+    });
+    await action.toggleAutoRenew(true);
+    await action.confirmCreatorCancellation();
+    expect(deps.showToast).toHaveBeenNthCalledWith(1, "wa_auto_renew_update_failed");
+    expect(deps.showToast).toHaveBeenNthCalledWith(2, "wa_auto_renew_update_failed");
+  });
+
   it("enables auto-renew and refreshes app data", async () => {
     const { action, busyUpdates, deps } = makeAction();
 

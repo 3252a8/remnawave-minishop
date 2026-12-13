@@ -8,12 +8,24 @@ import {
   inclusiveDaySpan,
   isRevenueGranularity,
   isRevenuePreset,
+  lastAudienceCounts,
   utcMonthStartMs,
   utcWeekStartMs,
   utcYearStartMs,
 } from "./revenueSeriesAgg.js";
 
 describe("revenueSeriesAgg", () => {
+  it("uses the last observed audience, including zero, and leaves missing months absent", () => {
+    const history = [
+      { date: "2026-05-04", amount: 25 },
+      { date: "2026-05-28", amount: 0 },
+      { date: "2026-07-15", amount: 19 },
+    ];
+    expect(lastAudienceCounts(history, "month")).toEqual([
+      { date: "2026-05-01", amount: 0 },
+      { date: "2026-07-01", amount: 19 },
+    ]);
+  });
   const daily = [
     { date: "2026-06-01", amount: 10 },
     { date: "2026-06-07", amount: 5 },

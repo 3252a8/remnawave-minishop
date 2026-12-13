@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from bot.app.web.admin_api_impl.user_brief_schema import AdminUserBriefOut
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.services.advertising.validation import landing_path, money, normalize_utm
 
@@ -32,6 +33,17 @@ class AdReportQuery(HttpBodyModel):
     evidence: str | None = Field(None, max_length=32)
     channel: Literal["web", "bot", "telegram", "miniapp"] | None = None
     currency: str | None = Field(None, pattern=r"^[A-Z]{3,8}$")
+    # Order of the touches list: newest first unless an admin sorts a column.
+    touch_sort: Literal[
+        "date_desc",
+        "date_asc",
+        "channel_asc",
+        "channel_desc",
+        "evidence_asc",
+        "evidence_desc",
+        "account_asc",
+        "account_desc",
+    ] = "date_desc"
 
     @model_validator(mode="after")
     def _period(self) -> AdReportQuery:
@@ -175,6 +187,8 @@ class AdvertisingReportOut(HttpResponseModel):
 class AdTouchOut(HttpResponseModel):
     id: int
     user_id: int | None = None
+    # Who the touch belongs to now; absent for anonymous touches and deleted users.
+    user: AdminUserBriefOut | None = None
     original_user_id: int | None = None
     channel: str
     evidence: str

@@ -33,6 +33,7 @@ PROMO_QUOTE_RESPONSE_SCHEMA = ok_envelope_with(
     {
         "valid": BOOLEAN_SCHEMA,
         "payable": BOOLEAN_SCHEMA,
+        "period_mismatch": BOOLEAN_SCHEMA,
         "code": STRING_SCHEMA,
         "promo_code_id": INTEGER_SCHEMA,
         "currency": STRING_SCHEMA,
@@ -51,6 +52,7 @@ PROMO_QUOTE_RESPONSE_SCHEMA = ok_envelope_with(
         "traffic_multiplier": NULLABLE_NUMBER_SCHEMA,
         "min_subscription_months": NULLABLE_INTEGER_SCHEMA,
         "min_subscription_days": NULLABLE_INTEGER_SCHEMA,
+        "exact_subscription_days": NULLABLE_INTEGER_SCHEMA,
         "min_traffic_gb": NULLABLE_NUMBER_SCHEMA,
         "reason": NULLABLE_STRING_SCHEMA,
         "reason_key": NULLABLE_STRING_SCHEMA,

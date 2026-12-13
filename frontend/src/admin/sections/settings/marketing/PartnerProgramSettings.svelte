@@ -8,6 +8,7 @@
   import { getSettingsStore } from "$lib/admin/context.js";
   import type { SettingField, SettingsSection } from "$lib/admin/stores/settingsStore.js";
   import { valueForKey, type SettingsDirtyState } from "$lib/admin/tariffSettings.js";
+  import PartnerPromoList from "./PartnerPromoList.svelte";
   import PartnerClientBonusSettings from "./PartnerClientBonusSettings.svelte";
   import PartnerEncryptionDiagnostic from "./PartnerEncryptionDiagnostic.svelte";
   import PartnerSettingsDialogs from "./PartnerSettingsDialogs.svelte";
@@ -442,6 +443,7 @@
     </div>
   </section>
 
+  <PartnerPromoList {at} onOpenPromos={() => onNavigateSection("promos")} />
   <PartnerClientBonusSettings
     {at}
     welcomeEnabled={config.clientWelcomeBonusEnabled}

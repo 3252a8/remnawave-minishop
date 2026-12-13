@@ -4,6 +4,17 @@ from bot.app.web.admin_settings_manifest_types import SettingField
 
 LOGIN_METHOD_SETTINGS_FIELDS: tuple[SettingField, ...] = (
     SettingField(
+        "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION",
+        "bool",
+        "login_methods",
+        "Award first-link rewards only with an active subscription",
+        description=(
+            "With an active paid subscription, the reward is granted at linking. Otherwise it "
+            "waits for a successful subscription purchase and activation. Turn this off to "
+            "grant rewards at linking even to users who have never bought a subscription."
+        ),
+    ),
+    SettingField(
         "TELEGRAM_LOGIN_ENABLED",
         "bool",
         "login_methods",
@@ -246,4 +257,37 @@ LOGIN_METHOD_SETTINGS_FIELDS: tuple[SettingField, ...] = (
         description="Keep a full-width button when compact login methods are enabled.",
         subsection="qr",
     ),
+)
+
+
+LOGIN_METHOD_SETTINGS_FIELDS += tuple(
+    SettingField(
+        f"LINK_REWARD_{method.upper()}_{suffix}",
+        kind,
+        "login_methods",
+        label,
+        subsection=method,
+        **limits,
+    )
+    for method in ("telegram", "email", "google", "yandex", "discord", "passkey")
+    for suffix, kind, label, limits in (
+        ("ENABLED", "bool", "Reward first link", {}),
+        ("DAYS", "int", "Subscription days for linking", {"min": 0, "max": 36500}),
+        (
+            "BALANCE_MINOR",
+            "int",
+            "Personal balance reward",
+            {
+                "min": 0,
+                "max": 10**15,
+                "money_minor": True,
+                "description": (
+                    "Requires an enabled personal balance. The value is stored in minor units "
+                    "of the wallet currency; the admin panel edits it in major units."
+                ),
+            },
+        ),
+        ("REGULAR_GB", "float", "Regular traffic for linking, GB", {"min": 0, "max": 1_000_000}),
+        ("PREMIUM_GB", "float", "Premium traffic for linking, GB", {"min": 0, "max": 1_000_000}),
+    )
 )

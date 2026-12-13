@@ -1,0 +1,58 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro'
+import type { StarlightRouteData } from '@astrojs/starlight/route-data'
+
+function sectionTrail(entries: StarlightRouteData['sidebar']): string[] | undefined {
+  for (const entry of entries) {
+    if (entry.type === 'link') {
+      if (entry.isCurrent) return []
+    } else {
+      const trail = sectionTrail(entry.entries)
+      if (trail) return [entry.label, ...trail]
+    }
+  }
+}
+
+const trail = sectionTrail(Astro.locals.starlightRoute.sidebar)
+---
+{trail && trail.length > 0 && (
+  <div class="section-trail">
+    {trail.map((label) => <span>{label}</span>)}
+  </div>
+)}
+<Default />
+
+<style>
+  .section-trail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .2rem .65rem;
+    color: var(--minishop-brand);
+    font-size: .875rem;
+    font-weight: 600;
+    margin-top: .65rem;
+  }
+  .section-trail span + span::before {
+    content: '/';
+    margin-right: .65rem;
+    color: var(--sl-color-gray-3);
+  }
+  .section-trail + :global(h1) { margin-top: .45rem; }
+</style>
+
+<script>
+  // Nova renders the copy action as a click-only custom element.
+  for (const copy of document.querySelectorAll<HTMLElement>('nova-code-copy-button')) {
+    copy.tabIndex = 0
+    copy.setAttribute('role', 'button')
+    copy.setAttribute('aria-label', 'Скопировать код')
+    copy.title = 'Скопировать код'
+    copy.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        if (!event.repeat) copy.click()
+      }
+    })
+  }
+</script>

@@ -28,6 +28,7 @@ from .account_merge_generic import (
     account_merge_confirm_route,
     account_merge_request_route,
     account_merge_status_route,
+    account_merge_telegram_verify_route,
 )
 from .asset_paths import (
     WEBAPP_DEFAULT_LOGO_PATH,
@@ -93,6 +94,7 @@ from .billing_subscription import (
     promo_status_route,
 )
 from .contracts import register_webapp_route_contracts
+from .device_cleanup import device_cleanup_route, set_device_cleanup_route
 from .devices import (
     devices_route,
     disconnect_device_route,
@@ -168,6 +170,7 @@ from .payloads import (
     WebAppPaymentCreatePayload as WebAppPaymentCreatePayload,
 )
 from .payment_history import payment_history_route
+from .pwa import pwa_manifest_route, pwa_worker_route
 from .qr_login import (
     account_qr_login_approve_route,
     account_qr_login_claim_route,
@@ -266,6 +269,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/settings/security", index_route)
     app.router.add_get("/settings/payments", index_route)
     app.router.add_get("/status", index_route)
+    app.router.add_get("/home/surveys", index_route)
     app.router.add_get("/support", index_route)
     app.router.add_get("/support/new", index_route)
     app.router.add_get("/support/{ticket_id:\\d+}", index_route)
@@ -273,7 +277,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/admin/", index_route)
     app.router.add_get(
         (
-            "/admin/{section:stats|users|payments|gifts|promos|ads|broadcast|logs|tariffs|"
+            "/admin/{section:stats|users|payments|gifts|promos|ads|broadcast|audiences|surveys|logs|tariffs|"
             "appearance|settings|translations|support|backups|partners|documents|plugins}"
         ),
         index_route,
@@ -292,6 +296,8 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     )
     app.router.add_get(LOGIN_PROVIDER_START_ROUTE, login_provider_start_route, allow_head=False)
     app.router.add_get("/health", health_route)
+    app.router.add_get("/manifest.webmanifest", pwa_manifest_route)
+    app.router.add_get("/webapp-sw.js", pwa_worker_route)
     app.router.add_get("/favicon.ico", webapp_current_favicon_route)
     app.router.add_get("/apple-touch-icon.png", webapp_current_favicon_route)
     app.router.add_get("/apple-touch-icon-precomposed.png", webapp_current_favicon_route)
@@ -417,6 +423,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_post("/api/account/telegram/merge/confirm", account_telegram_merge_confirm_route)
     app.router.add_post("/api/account/merge/passkey/options", account_merge_passkey_options_route)
     app.router.add_post("/api/account/merge/passkey/verify", account_merge_passkey_verify_route)
+    app.router.add_post("/api/account/merge/telegram/verify", account_merge_telegram_verify_route)
     app.router.add_get("/api/account/merge/status", account_merge_status_route)
     app.router.add_post("/api/account/merge/request", account_merge_request_route)
     app.router.add_post("/api/account/merge/confirm", account_merge_confirm_route)
@@ -425,6 +432,12 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
         "/api/account/telegram/notifications/probe",
         account_telegram_notifications_probe_route,
     )
+    from .referral_preference import referral_preference_route
+    from .surveys import user_survey_vote_route, user_surveys_route
+
+    app.router.add_get("/api/surveys", user_surveys_route)
+    app.router.add_post("/api/surveys/vote", user_survey_vote_route)
+    app.router.add_post("/api/referral/preference", referral_preference_route)
     app.router.add_post("/api/referral/welcome-bonus/claim", referral_welcome_bonus_claim_route)
     app.router.add_post("/api/promo/apply", apply_promo_route)
     app.router.add_post("/api/promo/status", promo_status_route)
@@ -452,6 +465,8 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_post("/api/partner/balance/renew", partner_balance_renew_route)
     app.router.add_post("/api/devices/disconnect", disconnect_device_route)
     app.router.add_post("/api/devices/rename", rename_device_route)
+    app.router.add_get("/api/devices/cleanup", device_cleanup_route)
+    app.router.add_put("/api/devices/cleanup", set_device_cleanup_route)
     app.router.add_get("/api/devices/topup-options", device_topup_options_route)
     app.router.add_get("/api/support/tickets", support_tickets_route)
     app.router.add_get("/api/support/payment-options", support_payment_options_route)

@@ -1,9 +1,12 @@
+import { CheckoutEmailDemo, checkoutEmailKeys } from './botDemoCheckoutEmail';
+import { BotDemoSurvey } from './botDemoSurvey';
 import { AdminDemo, adminMessages, type AdminMessages } from './botDemoAdmin';
 import type { BotDemoData, DemoPlan, DemoTariff } from './botDemoData';
 import { DEMO_TRIAL_CAPTCHA_ANSWER } from '../../../frontend/src/lib/webapp/previewMock/devMock';
 import type { PaymentHistoryItem } from '../../../frontend/src/lib/webapp/paymentHistory';
 
 const messageKeys = [
+  ...checkoutEmailKeys,
   'autorenew_enable_button', 'autorenew_disable_button', 'autorenew_confirm_enable', 'autorenew_confirm_disable',
   'subscription_autorenew_updated', 'yes_button', 'no_button', 'telegram_confirmation_expired',
   'payment_methods_manage_button', 'payment_methods_title', 'payment_method_bind_button',
@@ -45,6 +48,10 @@ const messageKeys = [
   'payment_successful_full', 'payment_successful_hwid_devices_full', 'promo_code_prompt',
   'promo_code_not_found', 'promo_code_already_used_by_user', 'promo_code_applied_success_full',
   'promo_code_requires_checkout', 'open_mini_app', 'referral_program_info_new',
+  'wa_referral_stats_received', 'wa_referral_stats_received_since', 'wa_referral_stats_received_days',
+  'wa_referral_received_balance', 'wa_referral_regular_received', 'wa_referral_premium_received', 'wa_referral_gb_amount',
+  'referral_stats_bonus_days_line', 'referral_stats_regular_traffic_line', 'referral_stats_premium_traffic_line',
+  'referral_stats_balance_line',
   'referral_webapp_link_line', 'referral_bonus_per_period', 'referral_share_message_button',
   'referral_friend_message', 'referral_friend_message_with_webapp', 'trial_activated_details_message',
   'trial_already_had_subscription_or_trial', 'wa_trial_activated',
@@ -61,6 +68,7 @@ const messageKeys = [
   'wa_tariff_change_confirm_convert', 'my_traffic_details', 'traffic_no_expiry',
   'subscription_premium_details', 'premium_usage_of', 'premium_status_limited', 'premium_status_active',
   'premium_servers_generic',
+  'wa_survey_start', 'wa_survey_step', 'wa_survey_thanks', 'survey_callback_previous',
 ] as const;
 
 type MessageKey = (typeof messageKeys)[number];
@@ -72,6 +80,7 @@ export type Format = Record<string, string | number>;
 export type Activate = () => Popup | void;
 
 export type Popup =
+  | { kind: 'alert'; text: string; title: string }
   | { kind: 'app'; title: string; route: string; start?: string }
   | { kind: 'browser'; title: string; address: string; body?: string; route?: string; confirm?: Activate; total?: string }
   | { kind: 'support'; title: string; address: string }
@@ -79,7 +88,7 @@ export type Popup =
   | { kind: 'download'; filename: string; content: string }
   | { kind: 'stars'; title: string; total: number; confirm?: Activate };
 
-export type Button = { label: string; activate: Activate; external?: boolean; pay?: boolean };
+export type Button = { label: string; activate: Activate; callbackData?: string; external?: boolean; pay?: boolean };
 export type ButtonRow = Button | Button[];
 export type ChatMessage = {
   text: string;
@@ -99,6 +108,8 @@ export function chatMessages(locale: Record<string, string>): Messages {
 
 export const scenarios = {
   new: { app: true, active: false, description: 'Новый пользователь. Пробный период открывается в Mini App.' },
+  'checkout-email': { app: false, active: true, description: 'При оплате бот запросит почту. Введите учебный код 123456.' },
+  'checkout-email-merge': { app: false, active: true, description: 'Почта принадлежит другому демонстрационному аккаунту. Учебный код 123456.' },
   active: { app: true, active: true, description: 'Действующая подписка и устройства из веб-демо.' },
   'without-app': { app: false, active: true, description: 'Действующая подписка. Личный кабинет открывает подписку в чате.' },
   'auto-renew': { app: false, active: true, description: 'Действующая подписка с автопродлением из веб-демо.' },
@@ -106,6 +117,8 @@ export const scenarios = {
   'trial-captcha': { app: false, active: false, description: 'Проверка перед активацией пробного периода в чате.' },
   stars: { app: true, active: true, description: 'Тариф и способы оплаты из веб-сценария с Telegram Stars.' },
   'account-tools': { app: true, active: true, description: 'Разделы Mini App с партнёрским кабинетом и встроенным статусом.' },
+  'survey-quick': { app: false, active: true, description: 'Один вопрос с кнопками в чате. За первый ответ начисляются два дня подписки.' },
+  'survey-multi': { app: false, active: true, description: 'Три вопроса в чате. Опрос можно продолжить, три дня подписки начисляются после последнего ответа.' },
 } as const;
 
 export type Scenario = keyof typeof scenarios;
@@ -133,6 +146,19 @@ type Order = {
 
 export function escape(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/** Mirrors `format_minor_money` in the bot: "75 ₽", "50.25 ₽", "1 200 EUR". */
+export function minorMoney(minor: number, currency: string) {
+  const code = currency.trim().toUpperCase();
+  let scale = 2;
+  try {
+    scale = new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch { /* not an ISO code: keep two digits */ }
+  const amount = minor / 10 ** scale;
+  const [whole, fraction] = (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${grouped}${fraction === undefined ? '' : `.${fraction}`} ${code === 'RUB' ? '₽' : code}`;
 }
 
 export class BotDemoConversation {
@@ -163,7 +189,15 @@ export class BotDemoConversation {
   private devices: (BotDemoData['current']['devices'][number] & { name?: string })[] = [];
   private inputAction?: (value: string) => void;
   private activeOrder?: Order;
+  private readonly checkoutEmail = new CheckoutEmailDemo({
+    phrases: () => this.locales[this.language],
+    append: (text, rows) => this.append(text, rows),
+    acceptText: (accept) => { this.inputAction = accept; },
+    notice: (message) => { this.notice = message; },
+    mainMenu: (message) => this.showMenu(message, 'main'),
+  });
   private readonly admin: AdminDemo;
+  private survey?: BotDemoSurvey;
 
   constructor(readonly locales: Record<Language, Messages>, readonly data: BotDemoData, language: Language, scenario: Scenario, role: BotRole, firstMenu: Menu, public emptyAdmin: boolean, private readonly captchaImage: string) {
     this.language = language;
@@ -235,6 +269,7 @@ export class BotDemoConversation {
   }
 
   reset(scenario = this.scenario) {
+    this.checkoutEmail.reset();
     this.scenario = scenario;
     this.trialProofUntil = 0;
     this.autoRenewEnabled = this.autoRenewDemo.enabled;
@@ -257,11 +292,25 @@ export class BotDemoConversation {
     this.premiumUsed = this.subscribed ? current.premiumUsed : 0;
     this.premiumBalance = this.subscribed ? current.premiumBalance : 0;
     this.devices = this.subscribed ? current.devices.map((device) => ({ ...device })) : [];
+    this.survey = scenario === 'survey-quick' || scenario === 'survey-multi'
+      ? new BotDemoSurvey(scenario, {
+        language: () => this.language,
+        t: this.t,
+        append: (text, rows) => this.append(text, rows),
+        creditDays: (days) => {
+          const end = new Date(this.expiry);
+          this.days += days;
+          end.setUTCDate(end.getUTCDate() + days);
+          this.expiryLabel = Number.isFinite(end.getTime()) ? end.toISOString().slice(0, 10) : '';
+        },
+      })
+      : undefined;
     this.resetAdmin();
   }
 
   clearConversation() {
     this.messages = [];
+    this.survey?.clearDelivery();
     this.menu = 'main';
     this.admin.clearInput();
     this.notice = '';
@@ -284,11 +333,13 @@ export class BotDemoConversation {
         this.inputAction = undefined;
         this.append(this.t('welcome', { user_name: escape(this.name) }));
         this.showMenu(this.append(''), 'main');
+        this.survey?.deliver();
         break;
       case '/tg':
         this.admin.clearInput();
         this.inputAction = undefined;
         this.showMenu(this.append(''), 'bot');
+        this.survey?.deliver();
         break;
       case '/start trial': {
         this.showMenu(this.append(''), 'main');
@@ -585,9 +636,9 @@ export class BotDemoConversation {
       if (method.id === 'stars' || method.id === 'telegram_stars') {
         if (!order.stars || (renewDevices && !renewal?.stars)) continue;
         const stars = order.stars + (renewDevices ? renewal?.stars ?? 0 : 0);
-        rows.push({ label: method.label, activate: () => this.sendInvoice(message, order, stars, renewDevices) });
+        rows.push({ label: method.label, activate: () => this.checkoutEmail.pay(this.scenario, () => this.canPay(order), () => this.sendInvoice(message, order, stars, renewDevices)) });
       } else if (method.minCurrency !== order.currency || amount >= method.min) {
-        rows.push({ label: method.label, activate: () => this.sendPaymentLink(message, order, method, amount, renewDevices) });
+        rows.push({ label: method.label, activate: () => this.checkoutEmail.pay(this.scenario, () => this.canPay(order), () => this.sendPaymentLink(message, order, method, amount, renewDevices)) });
       }
     }
     rows.push(this.button('cancel_button', order.back));
@@ -1038,7 +1089,30 @@ export class BotDemoConversation {
   private referral(message: ChatMessage, menu: Exclude<Menu, 'admin'>) {
     const referral = this.data.referral;
     const webappLink = this.settings.app ? this.t('referral_webapp_link_line', { webapp_referral_link: referral.webapp }) : '';
+    const received = this.settings.active ? referral.received : null;
+    const label = received?.since
+      ? this.t('wa_referral_stats_received_since', {date: new Date(received.since).toLocaleDateString(this.language === 'ru' ? 'ru-RU' : 'sv-SE', {timeZone: 'UTC'})})
+      : this.t('wa_referral_stats_received');
+    const lines = received ? [this.t('referral_stats_bonus_days_line', {
+      label, value: this.t('wa_referral_stats_received_days', {days: received.days}),
+    })] : [];
+    if (this.settings.active) {
+      const totals = referral.totals;
+      for (const [bytes, key, line] of [
+        [totals.regular_bytes, 'wa_referral_regular_received', 'referral_stats_regular_traffic_line'],
+        [totals.premium_bytes, 'wa_referral_premium_received', 'referral_stats_premium_traffic_line'],
+      ] as const) {
+        if (bytes > 0) lines.push(this.t(line, {label: this.t(key), value: this.t('wa_referral_gb_amount', {gb: bytes / 1024 ** 3})}));
+      }
+      for (const [currency, minor] of Object.entries(totals.balance).sort(([a], [b]) => a.localeCompare(b))) {
+        if (minor <= 0) continue;
+        lines.push(this.t('referral_stats_balance_line', {
+          label: this.t('wa_referral_received_balance'), value: escape(minorMoney(minor, currency)),
+        }));
+      }
+    }
     this.edit(message, this.t('referral_program_info_new', {
+      received_section: lines.map(line => '\n' + line).join(''),
       invited_count: this.settings.active ? referral.invited : 0, purchased_count: this.settings.active ? referral.paid : 0,
       referral_link: referral.telegram, webapp_link_section: webappLink,
       bonus_details: referral.bonuses.map((bonus) => [`🎁 <b>${escape(bonus.name)}</b>`,

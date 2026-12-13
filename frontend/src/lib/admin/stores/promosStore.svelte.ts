@@ -1,5 +1,7 @@
+import { allowsRepeatPurchases } from "../promoEffectDraft";
+import { DEFAULT_PARTNER_LIST_QUERY, loadPartnerPage } from "../partnerProgramApi.js";
 import { legacyMonthsToDays } from "../../webapp/subscriptionPeriods";
-import { adminErrorMessage } from "../errors.js";
+import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
 import { copyTextToClipboard } from "../../webapp/clipboard.js";
 import { withRoutePrefix } from "../../webapp/routes.js";
 import {
@@ -58,8 +60,11 @@ type PromosState = {
   promosScope: PromoScopeFilter;
   promoKind: PromoKind;
   promoOwnedTotal: number;
+  promoBalanceCurrency: string;
   promosLoading: boolean;
   promoCreateOpen: boolean;
+  /** A create request is in flight; a second click must not issue another AUTO code. */
+  promoCreating: boolean;
   promoDraft: PromoDraft;
   promoEditOpen: boolean;
   promoEditing: Promo | null;
@@ -85,6 +90,7 @@ export type PromosStore = PromosState & {
   setActive: (section: string) => void;
   loadPromos: (options?: { refresh?: boolean }) => Promise<void>;
   createPromo: () => Promise<void>;
+  searchPromoPartners: (search: string) => Promise<{ value: string; label: string }[]>;
   savePromo: () => Promise<void>;
   togglePromo: (promo: Promo) => Promise<void>;
   deletePromo: (promo: Promo) => Promise<void>;
@@ -135,6 +141,7 @@ class AdminPromosError extends Error {
 const defaultPromoDraft = (): PromoDraft => ({
   code: "",
   bonus_days: 7,
+  balance_amount_minor: 0,
   regular_traffic_gb: 0,
   premium_traffic_gb: 0,
   discount_percent: null,
@@ -144,17 +151,22 @@ const defaultPromoDraft = (): PromoDraft => ({
   applies_to: "all",
   min_subscription_months: null,
   min_subscription_days: null,
+  partner_id: null,
+  partner_enabled: false,
+  target_tariff_key: null,
   subscription_tariff_key: null,
   exact_subscription_days: null,
   min_traffic_gb: null,
   origin: "admin",
   max_activations: 1,
+  max_uses_per_user: 1,
   valid_days: 30,
 });
 
 const defaultPromoPatchDraft = (): PromoPatch => ({
   is_active: null,
   bonus_days: null,
+  balance_amount_minor: null,
   regular_traffic_gb: null,
   premium_traffic_gb: null,
   discount_percent: null,
@@ -164,11 +176,15 @@ const defaultPromoPatchDraft = (): PromoPatch => ({
   applies_to: null,
   min_subscription_months: null,
   min_subscription_days: null,
+  partner_id: null,
+  partner_enabled: false,
+  target_tariff_key: null,
   subscription_tariff_key: null,
   exact_subscription_days: null,
   min_traffic_gb: null,
   origin: null,
   max_activations: null,
+  max_uses_per_user: 1,
   valid_until: null,
   clear_valid_until: null,
 });
@@ -177,6 +193,7 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
   return {
     is_active: promo.is_active,
     bonus_days: promo.bonus_days,
+    balance_amount_minor: promo.balance_amount_minor ?? 0,
     regular_traffic_gb: promo.regular_traffic_gb,
     premium_traffic_gb: promo.premium_traffic_gb,
     discount_percent: promo.discount_percent,
@@ -187,11 +204,15 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
     min_subscription_months: null,
     min_subscription_days:
       promo.min_subscription_days ?? legacyMonthsToDays(promo.min_subscription_months),
+    partner_id: promo.partner_id ?? null,
+    partner_enabled: Boolean(promo.partner_enabled),
+    target_tariff_key: promo.target_tariff_key ?? null,
     subscription_tariff_key: promo.subscription_tariff_key ?? null,
     exact_subscription_days: promo.exact_subscription_days ?? null,
     min_traffic_gb: promo.min_traffic_gb,
     origin: promo.origin,
     max_activations: promo.max_activations,
+    max_uses_per_user: promo.max_uses_per_user === undefined ? 1 : promo.max_uses_per_user,
     valid_until: promo.valid_until,
     clear_valid_until: false,
   };
@@ -242,8 +263,10 @@ export function createPromosStore({
     promosScope: "",
     promoKind: "shared",
     promoOwnedTotal: 0,
+    promoBalanceCurrency: "",
     promosLoading: false,
     promoCreateOpen: false,
+    promoCreating: false,
     promoDraft: defaultPromoDraft(),
     promoEditOpen: false,
     promoEditing: null,
@@ -333,7 +356,7 @@ export function createPromosStore({
     if (scope) params.set("scope", scope);
     const data = await api(buildAdminPromosPath(params));
     if (!isOkResponse(data)) {
-      throw new AdminPromosError(adminErrorMessage(data, at, "Error"), data);
+      throw new AdminPromosError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -361,7 +384,7 @@ export function createPromosStore({
     });
     const data = await api(buildAdminPromoActivationsPath(promoId, params));
     if (!isOkResponse(data)) {
-      throw new AdminPromosError(adminErrorMessage(data, at, "Error"), data);
+      throw new AdminPromosError(adminLoadErrorMessage(data, at), data);
     }
     return data;
   }
@@ -407,34 +430,39 @@ export function createPromosStore({
       promos = payload.promos || [];
       state.promosTotal = payload.total || 0;
       state.promoOwnedTotal = payload.owned_total || 0;
+      state.promoBalanceCurrency = payload.balance_currency || "";
     } catch (error) {
       if (requestSeq !== promosRequestSeq) return;
-      if (error instanceof AdminPromosError) {
-        onToast(adminErrorMessage(error.payload, at, "Error"));
-      } else {
-        onToast(error instanceof Error ? error.message : String(error || "Error"));
-      }
+      onToast(adminLoadErrorMessage(error, at));
     } finally {
       if (requestSeq === promosRequestSeq) state.promosLoading = false;
     }
   }
 
   async function createPromo(): Promise<void> {
+    if (state.promoCreating) return;
     const draft = normalizeEffectPayload(snapshotForPayload(state.promoDraft));
 
-    const res = await api(buildAdminPromosPath(), {
-      method: "POST",
-      body: JSON.stringify(draft satisfies PostPayload<"/api/admin/promos">),
-    });
+    state.promoCreating = true;
+    try {
+      const res = await api(buildAdminPromosPath(), {
+        method: "POST",
+        body: JSON.stringify(draft satisfies PostPayload<"/api/admin/promos">),
+      });
 
-    if (isOkResponse(res)) {
-      invalidatePromosQueries();
-      onToast(at("promo_created_toast", {}, "Code created"));
-      state.promoCreateOpen = false;
-      state.promoDraft = defaultPromoDraft();
-      await loadPromos({ refresh: true });
-    } else {
-      onToast(adminErrorMessage(res, at, "Error"));
+      if (isOkResponse(res)) {
+        invalidatePromosQueries();
+        onToast(at("promo_created_toast", {}, "Code created"));
+        state.promoCreateOpen = false;
+        state.promoDraft = defaultPromoDraft();
+        await loadPromos({ refresh: true });
+      } else {
+        onToast(adminErrorMessage(res, at, "Error"));
+      }
+    } catch (error) {
+      onToast(adminErrorMessage(error, at));
+    } finally {
+      state.promoCreating = false;
     }
   }
 
@@ -499,6 +527,10 @@ export function createPromosStore({
     if (!options.skipPush) pushPromoPath(promo.id);
   }
 
+  function promoLoadFailedText(): string {
+    return at("promo_load_failed", {}, "Failed to load promo code");
+  }
+
   async function openPromoById(promoId: number, options: PromoOpenOptions = {}): Promise<void> {
     if (!options.skipPush) pushPromoPath(promoId);
     const cached = promos.find((promo) => promo.id === promoId);
@@ -509,14 +541,14 @@ export function createPromosStore({
     try {
       const response: PromoDetailResponse = await api(buildAdminPromoPath(promoId));
       if (!isOkResponse(response)) {
-        onToast(adminErrorMessage(response, at, "promo_load_failed"));
+        onToast(adminLoadErrorMessage(response, at, promoLoadFailedText()));
         if (!options.skipPush) pushPromoPath(null);
         return;
       }
       const promo = unwrap(response).promo;
       openEditPromo(promo, { skipPush: true });
     } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error || "promo_load_failed"));
+      onToast(adminLoadErrorMessage(error, at, promoLoadFailedText()));
       if (!options.skipPush) pushPromoPath(null);
     }
   }
@@ -531,6 +563,7 @@ export function createPromosStore({
 
   function updateEditDraft(fields: Partial<PromoPatch>): void {
     state.promoEditDraft = { ...state.promoEditDraft, ...fields };
+    if (!allowsRepeatPurchases(state.promoEditDraft)) state.promoEditDraft.max_uses_per_user = 1;
   }
 
   async function copyToClipboard(
@@ -579,11 +612,7 @@ export function createPromosStore({
       state.promoRevenueSummary = payload.revenue_summary || defaultPromoRevenueSummary();
     } catch (error) {
       if (requestSeq !== activationsRequestSeq) return;
-      if (error instanceof AdminPromosError) {
-        onToast(adminErrorMessage(error.payload, at, "Error"));
-      } else {
-        onToast(error instanceof Error ? error.message : String(error || "Error"));
-      }
+      onToast(adminLoadErrorMessage(error, at));
     } finally {
       if (requestSeq === activationsRequestSeq) state.promoActivationsLoading = false;
     }
@@ -632,6 +661,7 @@ export function createPromosStore({
   function setPromoKind(kind: PromoKind): void {
     if (state.promoKind === kind) return;
     state.promoKind = kind;
+    if (kind !== "personal" && state.promosSort.startsWith("source_")) state.promosSort = "";
     // Each tab has its own paging, so switching starts from the first page.
     state.promosPage = 0;
     void loadPromos();
@@ -647,12 +677,21 @@ export function createPromosStore({
 
   function updateDraft(fields: Partial<PromoDraft>): void {
     state.promoDraft = { ...state.promoDraft, ...fields };
+    if (!allowsRepeatPurchases(state.promoDraft)) state.promoDraft.max_uses_per_user = 1;
   }
 
   return Object.assign(store, {
     setActive,
     loadPromos,
     createPromo,
+    async searchPromoPartners(search: string) {
+      const page = await loadPartnerPage(api, "RUB", {
+        ...DEFAULT_PARTNER_LIST_QUERY,
+        search,
+        status: "active",
+      });
+      return page.partners.map((row) => ({ value: String(row.id), label: row.name }));
+    },
     savePromo,
     togglePromo,
     deletePromo,

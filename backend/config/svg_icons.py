@@ -114,6 +114,16 @@ def svg_markup_error(svg: str) -> str | None:
     return None
 
 
+def validated_svg(body: bytes) -> bytes:
+    try:
+        markup = body.decode("utf-8-sig")
+    except UnicodeError as exc:
+        raise ValueError("invalid SVG encoding") from exc
+    if error := svg_markup_error(markup):
+        raise ValueError(error)
+    return markup.strip().encode()
+
+
 def inert_svg(svg: str) -> bool:
     try:
         size = len(svg.encode("utf-8"))

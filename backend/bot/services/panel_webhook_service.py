@@ -10,7 +10,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from aiohttp import web
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, sessionmaker
 
@@ -30,9 +30,10 @@ from bot.services.subscription_lifecycle_notifications import (
     SubscriptionLifecycleNotificationService,
     SubscriptionNotificationRetryError,
     SubscriptionNotificationStage,
+    autorenew_48h_stage,
+    subscription_auto_renew_supported,
 )
 from config.settings import Settings
-from db.balance_renewal import renewal_provider
 from db.dal import subscription_dal, tariff_dal, user_dal
 from db.models import Subscription, User
 
@@ -260,6 +261,16 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         async with self.async_session_factory() as session:
             db_user = await self._user_for_payload(session, user_payload)
             sub = await self._subscription_for_payload(session, user_payload, db_user)
+            if getattr(db_user, "suspended_subscription_id", None) or getattr(
+                sub, "suspended_at", None
+            ):
+                return
+            if (
+                getattr(sub, "grace_until", None)
+                and not getattr(sub, "grace_finished_at", None)
+                and self._panel_grace_event(sub, user_payload)
+            ):
+                return
             telegram_id = self._payload_telegram_id(user_payload)
             internal_user_id = (
                 int(db_user.user_id) if db_user else int(getattr(sub, "user_id", 0) or 0)
@@ -376,11 +387,7 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                             await self._send_subscription_stage(
                                 session,
                                 sub,
-                                SubscriptionNotificationStage(
-                                    key="before_2d_autorenew",
-                                    message_key="autorenew_48h_charge_tomorrow_notice",
-                                    days_left=2,
-                                ),
+                                autorenew_48h_stage(),
                                 user=db_user,
                                 telegram_markup=cancel_kb,
                                 extra_text=hwid_renewal_note,
@@ -441,7 +448,10 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         *,
         meta: dict[str, Any] | None = None,
     ) -> None:
-        first_name = getattr(db_user, "first_name", None) or f"User {user_id}"
+        # Messages are HTML: the name is the user's own text and must be quoted.
+        first_name = SubscriptionLifecycleNotificationService._user_display_name(
+            db_user, fallback=f"User {user_id}"
+        )
         markup = get_subscribe_only_markup(lang, self.i18n, self.settings)
         stage = self._stage_for_event(event_name, user_payload, meta)
         if stage is None:
@@ -477,6 +487,14 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                 reply_markup=markup,
                 **kwargs,
             )
+
+    @staticmethod
+    def _panel_grace_event(sub: Any, payload: dict[str, Any]) -> bool:
+        from bot.utils.traffic_reset import parse_panel_datetime
+
+        stamp = parse_panel_datetime(payload.get("expireAt"))
+        grace = parse_panel_datetime(sub.grace_until)
+        return bool(stamp and grace and abs((stamp - grace).total_seconds()) < 60)
 
     @classmethod
     def _stage_for_event(
@@ -635,12 +653,9 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         return False
 
     def _subscription_auto_renew_supported(self, subscription: Subscription) -> bool:
-        subscription_service = getattr(self, "subscription_service", None)
-        if subscription_service is None:
-            return False
-        provider = renewal_provider(subscription)
-        recurring_service = subscription_service.recurring_service_for(provider)
-        return bool(recurring_service and getattr(recurring_service, "recurring_active", False))
+        return subscription_auto_renew_supported(
+            getattr(self, "subscription_service", None), subscription
+        )
 
     @staticmethod
     def _is_stale_autorenew_cycle(
@@ -712,16 +727,21 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         session: AsyncSession,
         user_payload: dict,
     ) -> User | None:
-        telegram_id = self._payload_telegram_id(user_payload)
-        if telegram_id:
-            user = await user_dal.get_user_by_telegram_id(session, telegram_id)
+        # The panel user reference is the identity; a Telegram ID on a panel
+        # user may be shared by several shops or set on the wrong account.
+        panel_uuid = self._payload_panel_uuid(user_payload)
+        if panel_uuid:
+            user = await user_dal.get_user_by_panel_uuid(session, panel_uuid, with_suspension=True)
             if user:
                 return user
 
-        panel_uuid = self._payload_panel_uuid(user_payload)
-        if panel_uuid:
-            user = await user_dal.get_user_by_panel_uuid(session, panel_uuid)
-            if user:
+        telegram_id = self._payload_telegram_id(user_payload)
+        if telegram_id:
+            user = await user_dal.get_user_by_telegram_id(
+                session, telegram_id, with_suspension=True
+            )
+            linked_panel_uuid = str(getattr(user, "panel_user_uuid", None) or "")
+            if user and not (panel_uuid and linked_panel_uuid and linked_panel_uuid != panel_uuid):
                 return user
 
         return None
@@ -756,19 +776,20 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
         user_payload: dict,
         db_user: User | None,
     ) -> Subscription | None:
+        # Never take another panel user's subscription, even of the same person.
         conditions = []
-        if db_user:
-            conditions.append(Subscription.user_id == db_user.user_id)
         panel_uuid = self._payload_panel_uuid(user_payload)
         if panel_uuid:
             conditions.append(Subscription.panel_user_uuid == panel_uuid)
+        if db_user:
+            conditions.append(Subscription.user_id == db_user.user_id)
         if not conditions:
             return None
         base_stmt = (
             select(Subscription)
             .where(
                 Subscription.skip_notifications == False,
-                or_(*conditions),
+                *conditions,
             )
             .options(selectinload(Subscription.user))
         )

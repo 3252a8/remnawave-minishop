@@ -11,11 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra import events
 from bot.infra.event_payloads import ReferralBonusGrantedPayload
+from bot.infra.invite_policies import has_invite_policies
 from bot.middlewares.i18n import JsonI18n
 from bot.services.behavior_events import BotStartedSource, emit_bot_started
 from bot.services.gift_links import GIFT_TOKEN_PATTERN
 from bot.services.partner_program_service import PartnerProgramService
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
 from bot.services.referral_welcome_trial import referral_welcome_bonus_joins_trial
 from bot.services.registration_invite_gate import (
     evaluate_registration_invite,
@@ -23,6 +25,7 @@ from bot.services.registration_invite_gate import (
 )
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_notifications import TELEGRAM_NOTIFICATIONS_ENABLED
+from bot.services.trial_terms import account_trial_terms
 from bot.utils.callback_answer import (
     message_bot,
     message_from_user,
@@ -137,6 +140,13 @@ async def start_command_handler(
     if page not in BOT_PAGES or message.chat.type != "private":
         page = ""
     decoded_invite = decode_invitation_payload(start_param, invitation_link_prefix(settings))
+    plugin_invite = (
+        decoded_invite if decoded_invite.startswith("inv_") and has_invite_policies() else None
+    )
+    if plugin_invite is not None:
+        # Plugin invites can contain bearer tokens, like gift links.
+        start_param = None
+        ad_param_match = None
     if decoded_invite != (start_param or ""):
         ref_match = re.fullmatch(r"ref_([A-Za-z0-9_-]{1,64})", decoded_invite)
         partner_match = re.fullmatch(r"p_([A-Za-z0-9_-]{8,64})", decoded_invite)
@@ -263,6 +273,7 @@ async def start_command_handler(
 
     db_user = started_user
     is_existing_user = db_user is not None
+    ticket_base_url = (settings.SUBSCRIPTION_MINI_APP_URL or "").strip() if ticket_match else ""
     if db_user:
         user_id = int(db_user.user_id)
     if db_user:
@@ -276,10 +287,12 @@ async def start_command_handler(
     else:
         invite_check = await evaluate_registration_invite(
             session,
-            f"gift_{gift_token}" if gift_token else raw_ref_value,
+            f"gift_{gift_token}" if gift_token else plugin_invite or raw_ref_value,
             settings=settings,
             current_user_id=user_id,
             source="telegram_start",
+            stage="preflight" if ticket_base_url else "register",
+            telegram_id=telegram_user_id,
         )
         if invite_check.requires_invite:
             await message.answer(_("registration_invite_required"))
@@ -290,8 +303,7 @@ async def start_command_handler(
 
     if ticket_match:
         ticket_id = int(ticket_match.group(1))
-        base_url = (settings.SUBSCRIPTION_MINI_APP_URL or "").strip()
-        if base_url:
+        if ticket_base_url:
             if user_id is not None:
                 await emit_bot_started(
                     user_id=user_id,
@@ -299,7 +311,7 @@ async def start_command_handler(
                     source=start_source,
                     start_param=start_param,
                 )
-            ticket_url = f"{base_url.rstrip('/')}/support/{ticket_id}"
+            ticket_url = f"{ticket_base_url.rstrip('/')}/support/{ticket_id}"
             keyboard = types.InlineKeyboardMarkup(
                 inline_keyboard=[
                     [
@@ -376,7 +388,9 @@ async def start_command_handler(
 
                 # Auto-grant referral welcome bonus to newly registered referred users.
                 referral_welcome_days = max(0, int(settings.referral_settings.welcome_bonus_days))
-                if (referred_by_user_id or partner_code) and referral_welcome_days > 0:
+                if (referred_by_user_id or partner_code) and (
+                    referral_welcome_days > 0 or welcome_premium_gb(settings)
+                ):
                     try:
                         locked_user = await user_dal.lock_user_by_id(session, user_id)
                         eligible_source = bool(
@@ -400,14 +414,29 @@ async def start_command_handler(
                             )
                         )
                         bonus_waits_for_trial = False
+                        trial_days = None
                         if not eligible:
                             referral_bonus_end_date = None
                             await session.rollback()
-                        elif referral_welcome_bonus_joins_trial(settings):
+                        elif locked_user and referral_welcome_bonus_joins_trial(settings):
                             # The bonus is added to the trial when the user activates it.
+                            trial_days = (
+                                await account_trial_terms(session, settings, locked_user)
+                            ).days
                             referral_bonus_end_date = None
                             bonus_waits_for_trial = True
                             await session.rollback()
+                        elif locked_user and welcome_premium_gb(settings):
+                            await grant_welcome_traffic(session, settings, locked_user)
+                            await session.commit()
+                            referral_bonus_end_date = None
+                            bonus_waits_for_trial = True
+                            await message.answer(
+                                _(
+                                    "referral_welcome_traffic_reserved",
+                                    gb=f"{welcome_premium_gb(settings):g}",
+                                )
+                            )
                         else:
                             db_user = locked_user
                             welcome_tariff_key = referral_welcome_bonus_tariff_key_for_settings(
@@ -453,12 +482,20 @@ async def start_command_handler(
                                 ),
                                 parse_mode="HTML",
                             )
-                        elif bonus_waits_for_trial:
+                        elif bonus_waits_for_trial and welcome_premium_gb(settings):
+                            if referral_welcome_bonus_joins_trial(settings):
+                                await message.answer(
+                                    _(
+                                        "referral_welcome_traffic_trial",
+                                        gb=f"{welcome_premium_gb(settings):g}",
+                                    )
+                                )
+                        elif trial_days is not None:
                             await message.answer(
                                 _(
                                     "referral_welcome_bonus_added_to_trial",
                                     days=referral_welcome_days,
-                                    trial_days=settings.TRIAL_DURATION_DAYS + referral_welcome_days,
+                                    trial_days=trial_days + referral_welcome_days,
                                 ),
                                 parse_mode="HTML",
                             )
@@ -595,7 +632,13 @@ async def start_command_handler(
     # Auto-apply promo code if provided via start parameter
     if promo_code_to_apply:
         try:
-            from bot.services.promo_code_service import PromoCheckoutRequired, PromoCodeService
+            from bot.services.promo_code_service import (
+                PromoBalanceCredited,
+                PromoCheckoutRequired,
+                PromoCodeService,
+                PromoTariffAssigned,
+                PromoTariffPreview,
+            )
 
             promo_code_service = PromoCodeService(
                 settings, subscription_service, message_bot(message), i18n
@@ -605,6 +648,20 @@ async def start_command_handler(
                 session, user_id, promo_code_to_apply, current_lang
             )
 
+            if success and isinstance(result, PromoBalanceCredited):
+                await session.commit()
+                await message.answer(result.bot_message(_))
+                await send_main_menu(
+                    message, settings, i18n_data, subscription_service, session, is_edit=False
+                )
+                return
+
+            if success and isinstance(result, PromoTariffPreview):
+                from .promo_tariff_confirm import show_tariff_preview
+
+                await session.commit()
+                await show_tariff_preview(message, state, result, _)
+                return
             if success and isinstance(result, PromoCheckoutRequired):
                 await session.commit()
                 checkout_url = subscription_mini_app_checkout_code_url(
@@ -663,6 +720,8 @@ async def start_command_handler(
                     ),
                     config_link=config_link_text,
                 )
+                if isinstance(result, PromoTariffAssigned):
+                    promo_success_text = result.bot_message(_)
                 install_links = await ensure_user_install_guide_links(session, settings, user_id)
                 install_share_url = install_links.public_share_url
                 if install_share_url:

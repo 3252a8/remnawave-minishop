@@ -14,7 +14,24 @@ export type ProviderSupportSummary = {
 
 type ProviderKey = keyof typeof PROVIDER_FALLBACK_LABELS;
 
+export const TRIAL_LOGIN_METHODS = ["email", "telegram", "google", "yandex", "discord", "passkey"];
+export const TRIAL_LOGIN_FIELDS = [
+  { suffix: "DURATION_DAYS", label: "tariffs_trial_days", step: "1" },
+  { suffix: "TRAFFIC_LIMIT_GB", label: "tariffs_trial_traffic", step: "any" },
+  { suffix: "PREMIUM_TRAFFIC_LIMIT_GB", label: "tariffs_trial_premium_traffic", step: "any" },
+  { suffix: "HWID_DEVICE_LIMIT", label: "tariffs_trial_devices", step: "1" },
+];
+
+export function trialLoginKey(method: string, suffix: string): string {
+  return `TRIAL_${method.toUpperCase()}_${suffix}`;
+}
+
+export const TRIAL_LOGIN_KEYS = TRIAL_LOGIN_METHODS.flatMap((method) =>
+  TRIAL_LOGIN_FIELDS.map(({ suffix }) => trialLoginKey(method, suffix))
+);
+
 export const TRIAL_SETTING_KEYS = [
+  ...TRIAL_LOGIN_KEYS,
   "TRIAL_ENABLED",
   "TRIAL_CAPTCHA_ENABLED",
   "TRIAL_PAYMENT_ENABLED",
@@ -52,7 +69,9 @@ export const REFERRAL_SETTING_KEYS = [
   "REFERRAL_WEBAPP_LINK_ENABLED",
   "REFERRAL_TELEGRAM_LINK_ENABLED",
   "REFERRAL_WELCOME_BONUS_DAYS",
+  "REFERRAL_WELCOME_PREMIUM_GB",
   "REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL",
+  "REFERRAL_INVITER_BALANCE_ENABLED",
   "REFERRAL_ONE_BONUS_PER_REFEREE",
   "REFERRAL_GIFT_ACTIVATION_ENABLED",
 ];
@@ -64,9 +83,11 @@ export const REFERRAL_LINK_SETTINGS_KEYS = ["INVITE_LINK_PREFIX", ...REFERRAL_LI
 export type ReferralLinkSettingKey = (typeof REFERRAL_LINK_KEYS)[number];
 export const REFERRAL_WELCOME_KEYS = [
   "REFERRAL_WELCOME_BONUS_DAYS",
+  "REFERRAL_WELCOME_PREMIUM_GB",
   "REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL",
 ];
 export const REFERRAL_RULE_KEYS = [
+  "REFERRAL_INVITER_BALANCE_ENABLED",
   "REFERRAL_ONE_BONUS_PER_REFEREE",
   "REFERRAL_GIFT_ACTIVATION_ENABLED",
 ];

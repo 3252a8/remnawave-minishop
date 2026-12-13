@@ -13,6 +13,7 @@ from bot.app.web.context import (
 from bot.app.web.message_image_responses import message_image_response
 from bot.app.web.request_parsing import parse_body_with_images_or_400
 from bot.app.web.support_schemas import (
+    SupportCategoryOut,
     SupportMessageOut,
     SupportPaymentOut,
     SupportTicketOut,
@@ -80,6 +81,7 @@ async def support_tickets_route(request: web.Request) -> web.Response:
             "ok": True,
             "tickets": [_support_ticket_payload(t) for t in tickets],
             "counts": counts,
+            "plugin_categories": SupportCategoryOut.plugin_options(),
         }
     )
 

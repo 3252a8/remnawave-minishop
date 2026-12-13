@@ -82,6 +82,7 @@ class ExtensionRegistry:
             value.login_providers,
             value.admin_user_columns,
             value.admin_user_filters,
+            value.support_categories,
         ):
             seen: set[str] = set()
             for item in collection:
@@ -90,6 +91,12 @@ class ExtensionRegistry:
                     raise ExtensionError("duplicate_extension_identifier")
                 seen.add(item.id)
         _validate_user_table(value)
+        if len(value.support_categories) > 32 or any(
+            not _valid_label(category.label)
+            or (category.label_key is not None and not _valid_label(category.label_key))
+            for category in value.support_categories
+        ):
+            raise ExtensionError("invalid_support_categories")
         for provider in value.login_providers:
             if (
                 not isinstance(provider.name, str)

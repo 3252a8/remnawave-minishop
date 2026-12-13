@@ -203,6 +203,8 @@ _EDGE_TOKEN_EXACT_PATHS = {
     "/open-app",
     "/webapp-logo",
     "/webapp-default-logo.webp",
+    "/manifest.webmanifest",
+    "/webapp-sw.js",
     "/favicon.ico",
     "/apple-touch-icon.png",
     "/apple-touch-icon-precomposed.png",
@@ -546,6 +548,8 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
             "userThemeModeEnabled": bool(webapp_settings.user_theme_mode_enabled),
             "compactHomeEnabled": bool(webapp_settings.compact_home_enabled),
             "adminThemeEffectsEnabled": bool(webapp_settings.admin_theme_effects_enabled),
+            # Keep cached clients from exposing the retired switch.
+            "userThemeEffectsToggleEnabled": False,
             "compactLoginEnabled": bool(webapp_settings.compact_login_enabled),
             "checkoutAddonValueAnimationEnabled": bool(
                 webapp_settings.checkout_addon_value_animation_enabled
@@ -553,6 +557,7 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
             "checkoutAddonEditorExpandedByDefault": bool(
                 webapp_settings.checkout_addon_editor_expanded_by_default
             ),
+            "referralBonusListCollapsible": bool(webapp_settings.referral_bonus_list_collapsible),
             "themesCatalog": themes_payload,
             "themesDir": settings.WEBAPP_THEMES_DIR,
             "themePreviewKey": preview_key,
@@ -709,7 +714,11 @@ async def index_route(request: web.Request) -> web.Response:
     cached = _get_cached_webapp_settings(request)
     themes_catalog = settings.webapp_themes_catalog
     primary_color = settings.WEBAPP_PRIMARY_COLOR or "#00fe7a"
-    initial_theme = _initial_theme_for_request(request, themes_catalog)
+    initial_theme = _initial_theme_for_request(
+        request,
+        themes_catalog,
+        user_theme_mode=bool(settings.webapp_settings.user_theme_mode_enabled),
+    )
     bootstrap = _build_webapp_bootstrap_payload(request)
     config = bootstrap["config"]
     config["maintenanceModeEnabled"] = await request_maintenance_mode_enabled(request)

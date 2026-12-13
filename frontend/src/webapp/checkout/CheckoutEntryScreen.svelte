@@ -46,6 +46,7 @@
     t: Translate;
     userAgreementUrl?: string;
     verifyEmailCode?: Action;
+    emailRequired?: boolean;
     flowStep?: "identity" | "payment";
   };
 
@@ -78,6 +79,7 @@
     openExternalLink = () => {},
     submitEmailOnEnter = () => {},
     t,
+    emailRequired = false,
     flowStep = "identity",
   }: Props = $props();
 
@@ -202,12 +204,15 @@
             {/if}
           </div>
         </li>
-        <li class:complete={inPaymentFlow} class:active={!inPaymentFlow && !choosingPlan}>
-          <span class="step-dot">{inPaymentFlow ? "✓" : "2"}</span><strong
+        <li
+          class:complete={inPaymentFlow && !emailRequired}
+          class:active={emailRequired || (!inPaymentFlow && !choosingPlan)}
+        >
+          <span class="step-dot">{inPaymentFlow && !emailRequired ? "✓" : "2"}</span><strong
             >{t("wa_checkout_step_email")}</strong
           >
         </li>
-        <li class:active={inPaymentFlow && !editingPaymentPlan}>
+        <li class:active={inPaymentFlow && !editingPaymentPlan && !emailRequired}>
           <span class="step-dot">3</span><strong>{t("wa_checkout_step_payment")}</strong>
         </li>
         <li>

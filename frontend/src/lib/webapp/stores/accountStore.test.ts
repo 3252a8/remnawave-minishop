@@ -135,6 +135,31 @@ describe("accountStore", () => {
     expect(deps.showToast).not.toHaveBeenCalled();
   });
 
+  it("reads Mini App launch data for merge confirmation after the SDK is ready", async () => {
+    const order: string[] = [];
+    const { store } = makeAccountStore({
+      telegramSdk: {
+        hasLaunchParams: vi.fn(() => true),
+        ensureForAction: vi.fn(async () => void order.push("sdk")),
+      },
+      getTelegramMiniAppInitData: vi.fn(() => {
+        order.push("read");
+        return "signed-launch-data";
+      }),
+    });
+
+    await expect(store.readTelegramMiniAppInitData()).resolves.toBe("signed-launch-data");
+    expect(order).toEqual(["sdk", "read"]);
+
+    const { store: browserStore } = makeAccountStore({
+      telegramSdk: {
+        hasLaunchParams: vi.fn(() => false),
+        ensureForAction: vi.fn().mockRejectedValue(new Error("no sdk")),
+      },
+    });
+    await expect(browserStore.readTelegramMiniAppInitData()).resolves.toBe("");
+  });
+
   it("refreshes the retained email account after explicit merge", async () => {
     const { store, deps } = makeAccountStore();
 
@@ -235,4 +260,30 @@ describe("accountStore", () => {
       expect(deps.activateTrial).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("accountStore Telegram link failures", () => {
+  it.each([
+    ["a server failure", Object.assign(new Error("service_unavailable"), { status: 500 }), ""],
+    ["an English refusal", { ok: false, error: "invalid_auth", message: "Invalid auth" }, ""],
+    ["a lost connection", new TypeError("Failed to fetch"), "wa_network_error"],
+  ])("translates %s", async (_, failure, expected) => {
+    const { store, deps } = makeAccountStore({ api: vi.fn().mockRejectedValue(failure) });
+
+    await store.linkTelegramAccount(() => "verified-init-data");
+
+    expect(deps.showToast).toHaveBeenCalledWith(expected || "wa_auth_telegram_not_confirmed");
+  });
+
+  it("reads the rate limit from inside a 429 error", async () => {
+    const failure = Object.assign(new Error("service_unavailable"), {
+      status: 429,
+      payload: { ok: false, error: "rate_limited", retry_after: 30 },
+    });
+    const { store, deps } = makeAccountStore({ api: vi.fn().mockRejectedValue(failure) });
+
+    await store.linkTelegramAccount(() => "verified-init-data");
+
+    expect(deps.showToast).toHaveBeenCalledWith("wa_auth_resend_wait");
+  });
 });

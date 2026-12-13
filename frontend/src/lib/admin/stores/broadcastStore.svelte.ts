@@ -40,6 +40,7 @@ type AdminApi = ApiClient["api"];
 type ToastFn = (message: string) => void;
 type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 type BroadcastCounts = Record<string, number | null>;
+type CountsOptions = { force?: boolean; forSelection?: boolean };
 export type BroadcastTargetOption = {
   value: string;
   label: string;
@@ -71,6 +72,7 @@ export type SingleUserMessage = {
   channels: string[];
   emailSubject: string;
   buttons: BroadcastButtonDraft[];
+  surveyId?: number | null;
   image?: File | null;
   scheduledAt?: string;
 };
@@ -86,6 +88,7 @@ export type BroadcastPreviewResult = {
 export type BroadcastState = {
   broadcastTarget: string;
   broadcastTargetError: string | null;
+  broadcastSurveyId: number | null;
   broadcastText: string;
   broadcastTexts: Record<string, string>;
   broadcastImage: File | null;
@@ -125,7 +128,8 @@ type BroadcastStoreOptions = {
 export type BroadcastStore = BroadcastState & {
   runBroadcast: () => Promise<void>;
   updateField: (fields: Partial<BroadcastState>) => void;
-  loadCounts: (options?: { force?: boolean }) => Promise<void>;
+  loadCounts: (options?: CountsOptions) => Promise<void>;
+  saveClientAudience: (target: string, remove?: boolean) => Promise<boolean>;
   addButton: () => void;
   removeButton: (index: number) => void;
   updateButton: (index: number, fields: Partial<BroadcastButtonDraft>) => void;
@@ -187,6 +191,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
   const COUNTS_DISPLAY_CACHE_TTL_MS = 5 * 60_000;
   const COUNTS_STORAGE_KEY = "remnawave-admin:broadcast-audience-counts";
   let countsPromise: Promise<void> | null = null;
+  let loadingLocalCounts = false;
+  let localCountsLoadedAt = 0;
   let promoOptionsPromise: Promise<void> | null = null;
   let promoOptionsRequestId = 0;
   let promoOptionsQuery = "";
@@ -274,6 +280,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
   const state = $state<BroadcastStore>({
     broadcastTarget: "all",
     broadcastTargetError: null,
+    broadcastSurveyId: null,
     broadcastText: "",
     broadcastTexts: {},
     broadcastImage: null,
@@ -308,6 +315,19 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     runBroadcast,
     updateField,
     loadCounts,
+    async saveClientAudience(target: string, remove = false) {
+      try {
+        const response = await api("/admin/broadcast/client-audiences", {
+          method: "POST",
+          body: JSON.stringify({ target, action: remove ? "remove" : "save" }),
+        });
+        if (!response.ok) return false;
+        await loadCounts({ force: true });
+        return true;
+      } catch {
+        return false;
+      }
+    },
     addButton,
     removeButton,
     updateButton,
@@ -331,13 +351,27 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     Object.assign(state, next);
   }
 
-  function countsAreFresh(stateSnapshot: BroadcastState): boolean {
-    return Boolean(
-      stateSnapshot.broadcastCounts &&
-      stateSnapshot.broadcastAudiencesLoaded &&
-      stateSnapshot.broadcastEmailAvailabilityKnown &&
-      Date.now() - Number(stateSnapshot.broadcastCountsLoadedAt || 0) < COUNTS_CACHE_TTL_MS
+  function countsAreFresh(local: boolean): boolean {
+    const fullLoadedAt = state.broadcastAudiencesLoaded ? state.broadcastCountsLoadedAt : 0;
+    const loadedAt = local ? Math.max(localCountsLoadedAt, fullLoadedAt) : fullLoadedAt;
+    return (
+      loadedAt > 0 &&
+      state.broadcastEmailAvailabilityKnown &&
+      Date.now() - loadedAt < COUNTS_CACHE_TTL_MS
     );
+  }
+
+  function validateSelectedTargets(): void {
+    const unavailable = state.broadcastTarget
+      .split(",")
+      .filter(Boolean)
+      .some(
+        (target) =>
+          !state.BROADCAST_TARGET_OPTIONS.some(
+            (option) => option.value === target && !option.disabled
+          )
+      );
+    state.broadcastTargetError = unavailable ? "broadcast_target_unavailable" : null;
   }
 
   function readStoredCounts(): StoredCounts | null {
@@ -377,50 +411,70 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
   }
 
-  async function loadCounts({ force = false }: { force?: boolean } = {}): Promise<void> {
-    let shouldLoad = false;
-    updateState((s) => {
-      if (!force && countsAreFresh(s)) return s;
-      if (countsPromise || s.broadcastCountsLoading) return s;
-      shouldLoad = true;
-      return { ...s, broadcastCountsLoading: true };
-    });
-
-    if (!shouldLoad) return countsPromise || Promise.resolve();
-
+  async function loadCounts({
+    force = false,
+    forSelection = false,
+  }: CountsOptions = {}): Promise<void> {
+    const local =
+      forSelection &&
+      state.broadcastTarget
+        .split(",")
+        .filter(Boolean)
+        .every(
+          (target) =>
+            target !== "active_never_connected" &&
+            CORE_BROADCAST_TARGET_OPTIONS.some((option) => option.value === target)
+        );
+    if (!force && countsAreFresh(local)) {
+      if (!local) validateSelectedTargets();
+      return;
+    }
+    if (countsPromise) {
+      const needsFullCatalog = !local && loadingLocalCounts;
+      await countsPromise;
+      if (needsFullCatalog) await loadCounts({ force });
+      return;
+    }
+    loadingLocalCounts = local;
+    state.broadcastCountsLoading = true;
     countsPromise = (async () => {
       try {
-        const res = await api(buildAdminBroadcastAudienceCountsPath());
+        const path = buildAdminBroadcastAudienceCountsPath();
+        const res = await api(local ? `${path}?scope=local` : path);
         if (res?.ok) {
           const payload = unwrap(res);
           const emailAvailable = Boolean(payload.email_enabled);
           const counts = asBroadcastCounts(payload.counts);
           const audiences = asBroadcastAudiences(payload.audiences);
-          const options = targetOptions(audiences);
           const loadedAt = Date.now();
-          updateState((s) => ({
-            ...s,
-            ...(counts ? { broadcastCounts: counts, broadcastCountsLoadedAt: loadedAt } : {}),
-            broadcastAudiencesLoaded: true,
-            broadcastEmailAvailable: emailAvailable,
-            broadcastEmailAvailabilityKnown: true,
-            broadcastEmailEnabled: s.broadcastEmailEnabled && emailAvailable,
-            BROADCAST_TARGET_OPTIONS: options,
-            broadcastTargetError: s.broadcastTarget
-              .split(",")
-              .filter(Boolean)
-              .some(
-                (target) => !options.some((option) => option.value === target && !option.disabled)
-              )
-              ? "broadcast_target_unavailable"
-              : null,
-          }));
-          if (counts) writeStoredCounts(counts, loadedAt, emailAvailable, audiences);
+          state.broadcastEmailAvailable = emailAvailable;
+          state.broadcastEmailAvailabilityKnown = true;
+          state.broadcastEmailEnabled &&= emailAvailable;
+          if (local) {
+            if (!state.broadcastAudiencesLoaded)
+              state.BROADCAST_TARGET_OPTIONS = targetOptions(audiences);
+            if (counts) {
+              const knownCounts = Object.fromEntries(
+                Object.entries(counts).filter(([, count]) => count !== null)
+              );
+              state.broadcastCounts = { ...counts, ...state.broadcastCounts, ...knownCounts };
+              localCountsLoadedAt = loadedAt;
+            }
+          } else {
+            state.BROADCAST_TARGET_OPTIONS = targetOptions(audiences);
+            state.broadcastAudiencesLoaded = true;
+            validateSelectedTargets();
+            if (counts) {
+              state.broadcastCounts = counts;
+              state.broadcastCountsLoadedAt = loadedAt;
+              writeStoredCounts(counts, loadedAt, emailAvailable, audiences);
+            }
+          }
         }
       } catch {
         // Counts are advisory; ignore failures and keep existing/plain labels.
       } finally {
-        updateState((s) => ({ ...s, broadcastCountsLoading: false }));
+        state.broadcastCountsLoading = false;
         countsPromise = null;
       }
     })();
@@ -447,7 +501,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     if (
       !state.broadcastText.trim() &&
       !Object.keys(localizedForPayload(state.broadcastTexts)).length &&
-      !state.broadcastImage
+      !state.broadcastImage &&
+      !state.broadcastSurveyId
     )
       return false;
     if (!channelsForPayload(state).length) return false;
@@ -473,6 +528,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
     try {
       const body = {
+        survey_id: input.surveyId ?? null,
         target: `user:${Math.trunc(input.userId)}`,
         text: input.text.trim(),
         channels: input.channels,
@@ -517,6 +573,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
 
     try {
       const body = {
+        survey_id: state.broadcastSurveyId,
         target: targets[0],
         ...(targets.length > 1 ? { targets } : {}),
         text,
@@ -538,6 +595,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         const payload = unwrap(res);
         updateState((s) => ({
           ...s,
+          broadcastPreviewResult: null,
+          broadcastSurveyId: null,
           broadcastText: "",
           broadcastTexts: {},
           broadcastImage: null,
@@ -683,8 +742,22 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
   }
 
+  let previewRevision = 0;
   function updateField(fields: Partial<BroadcastState>): void {
-    updateState((s) => ({ ...s, ...fields }));
+    const contentChanged = [
+      "broadcastText",
+      "broadcastTexts",
+      "broadcastLanguage",
+      "broadcastSurveyId",
+      "broadcastEmailSubject",
+      "broadcastEmailSubjects",
+    ].some((key) => key in fields);
+    if (contentChanged) previewRevision++;
+    updateState((s) => ({
+      ...s,
+      ...(contentChanged ? { broadcastPreviewResult: null } : {}),
+      ...fields,
+    }));
   }
 
   async function loadShortcodes(): Promise<void> {
@@ -730,13 +803,19 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     userId: number | null = null
   ): Promise<void> {
     if (state.broadcastPreviewBusy) return;
+    const revision = previewRevision;
     const written = localizedForPayload(state.broadcastTexts);
     const text =
       state.broadcastText.trim() ||
       written[state.broadcastLanguage] ||
       Object.values(written)[0] ||
       "";
-    if (!text && !Object.keys(written).length && !state.broadcastImage) {
+    if (
+      !text &&
+      !Object.keys(written).length &&
+      !state.broadcastImage &&
+      !state.broadcastSurveyId
+    ) {
       onToast(at("broadcast_preview_empty", {}, "Enter text to preview"));
       return;
     }
@@ -748,6 +827,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         texts: localizedForPayload(state.broadcastTexts),
         email_subject: state.broadcastEmailSubject.trim(),
         email_subjects: localizedForPayload(state.broadcastEmailSubjects),
+        survey_id: state.broadcastSurveyId,
         user_id: userId,
         mode,
         buttons: buttonsForPayload(buttons),
@@ -758,6 +838,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       });
       if (res?.ok) {
         const payload = unwrap(res);
+        if (revision !== previewRevision) return;
         updateState((s) => ({
           ...s,
           broadcastPreviewResult: {

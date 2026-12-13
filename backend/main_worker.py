@@ -49,8 +49,12 @@ from bot.plugins import (
 from bot.services.account_cleanup_worker import AccountCleanupWorker
 from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
 from bot.services.admin_broadcast_worker import AdminBroadcastWorker
+from bot.services.admin_payment_failure_log import run_admin_payment_failure_log
+from bot.services.audience_snapshot_worker import run_audience_snapshots
 from bot.services.auto_renew_retry_worker import AutoRenewRetryWorker
 from bot.services.backup_worker import BackupWorker
+from bot.services.core_update_notices import run_core_update_notices
+from bot.services.device_cleanup_worker import DeviceCleanupWorker
 from bot.services.event_reactions import register_core_reactions
 from bot.services.hwid_device_notifications import (
     HWID_DEVICE_NOTIFICATION_RUNTIME_SETTING_KEYS,
@@ -62,6 +66,8 @@ from bot.services.panel_webhook_service import ACTIONABLE_EVENTS
 from bot.services.partner_program_worker import PartnerProgramWorker
 from bot.services.payment_reconciliation_worker import PaymentReconciliationWorker
 from bot.services.referral_accrual_worker import ReferralAccrualWorker
+from bot.services.renewal_forecast import run_renewal_forecasts
+from bot.services.reward_worker import RewardWorker
 from bot.services.rollypay_reconciliation_worker import RollyPayReconciliationWorker
 from bot.services.settings_override_service import (
     outbound_runtime_setting_keys,
@@ -73,6 +79,7 @@ from bot.services.torrent_blocker_webhook import TORRENT_BLOCKER_EVENT
 from bot.services.wata_reconciliation_worker import WataReconciliationWorker
 from bot.services.yookassa_reconciliation_worker import YooKassaReconciliationWorker
 from bot.utils.message_queue import get_queue_manager, init_queue_manager
+from bot.utils.ttl_cache import AsyncTTLCache
 from config.settings import Settings, get_settings
 from config.telegram_proxy import safe_telegram_network_error_detail
 
@@ -358,6 +365,7 @@ async def _panel_sync_loop(ctx: PluginContext) -> None:
     settings = ctx.settings
     session_factory = ctx.require_session_factory()
     i18n = ctx.require_i18n()
+    verified_identities = AsyncTTLCache(ttl_seconds=3600, max_entries=4096)
     while True:
         try:
             async with redis_lock(
@@ -373,6 +381,7 @@ async def _panel_sync_loop(ctx: PluginContext) -> None:
                             session=session,
                             settings=settings,
                             i18n_instance=i18n,
+                            verified_identities=verified_identities,
                         )
                     logger.info(
                         "metric worker_tick_duration_seconds=%.3f worker=panel_sync",
@@ -445,6 +454,10 @@ async def _referral_accrual_task(ctx: PluginContext) -> None:
     ).run()
 
 
+async def _reward_task(ctx: PluginContext) -> None:
+    await RewardWorker(ctx.require_session_factory(), ctx.require_subscription_service()).run()
+
+
 async def _wata_reconciliation_task(ctx: PluginContext) -> None:
     wata_service = ctx.get_service("wata_service", WataService)
     if wata_service is None:
@@ -515,6 +528,14 @@ async def _gift_delivery_task(ctx: PluginContext) -> None:
     await run_gift_delivery_worker(ctx.settings, ctx.require_session_factory(), ctx.require_i18n())
 
 
+async def _survey_promo_delivery_task(ctx: PluginContext) -> None:
+    from bot.services.survey_promo_delivery import run_survey_promo_delivery_worker
+
+    await run_survey_promo_delivery_worker(
+        ctx.settings, ctx.require_session_factory(), ctx.require_i18n(), ctx.bot
+    )
+
+
 async def _birthday_activation_task(ctx: PluginContext) -> None:
     from bot.services.birthday_activation_worker import BirthdayActivationWorker
 
@@ -549,6 +570,12 @@ def _panel_maintenance_task(ctx: PluginContext) -> Coroutine[Any, Any, None]:
     ).run()
 
 
+def _device_cleanup_task(ctx: PluginContext) -> Coroutine[Any, Any, None]:
+    return DeviceCleanupWorker(
+        ctx.settings, ctx.require_session_factory(), ctx.require_panel_service()
+    ).run()
+
+
 def _account_cleanup_task(ctx: PluginContext) -> Coroutine[Any, Any, None]:
     return AccountCleanupWorker(
         ctx.settings, ctx.require_session_factory(), ctx.require_panel_service()
@@ -557,11 +584,18 @@ def _account_cleanup_task(ctx: PluginContext) -> Coroutine[Any, Any, None]:
 
 def _core_worker_tasks() -> list[WorkerTaskSpec]:
     return [
+        WorkerTaskSpec(name="AudienceSnapshots", factory=run_audience_snapshots),
+        WorkerTaskSpec(name="RenewalForecast", factory=run_renewal_forecasts),
+        WorkerTaskSpec(name="AdminPaymentFailureLog", factory=run_admin_payment_failure_log),
+        WorkerTaskSpec(name="DeviceCleanupWorker", factory=_device_cleanup_task),
         WorkerTaskSpec(name="AccountCleanupWorker", factory=_account_cleanup_task),
+        WorkerTaskSpec(name="CoreUpdateNotices", factory=run_core_update_notices),
         WorkerTaskSpec(name="PanelMaintenanceWorker", factory=_panel_maintenance_task),
         WorkerTaskSpec(name="OutboundSettingsRefresh", factory=_outbound_settings_refresh_task),
         WorkerTaskSpec(name="GiftActivationWorker", factory=_gift_activation_task),
         WorkerTaskSpec(name="BirthdayActivationWorker", factory=_birthday_activation_task),
+        WorkerTaskSpec(name="SurveyPromoDeliveryWorker", factory=_survey_promo_delivery_task),
+        WorkerTaskSpec(name="RewardWorker", factory=_reward_task),
         WorkerTaskSpec(name="ReferralAccrualWorker", factory=_referral_accrual_task),
         WorkerTaskSpec(
             name="GiftDeliveryWorker",

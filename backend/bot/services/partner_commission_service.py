@@ -428,12 +428,16 @@ class PartnerCommissionService:
         current = await partner_dal.balance_minor(session, int(profile.partner_id), currency)
         if current < amount_minor:
             raise PartnerError("insufficient_partner_balance", 409)
+        withdrawable_minor = await partner_dal.withdrawable_debit_minor(
+            session, int(profile.partner_id), currency, amount_minor
+        )
         entry = await partner_dal.create_ledger_entry(
             session,
             partner_id=int(profile.partner_id),
             currency=currency.upper(),
             currency_scale=scale,
             amount_minor=-amount_minor,
+            withdrawable_amount_minor=-withdrawable_minor,
             kind="subscription_spend",
             state="posted",
             reference_type="payment",
@@ -478,6 +482,7 @@ class PartnerCommissionService:
             currency=str(spend.currency),
             currency_scale=int(spend.currency_scale),
             amount_minor=-int(spend.amount_minor),
+            withdrawable_amount_minor=-int(spend.withdrawable_amount_minor),
             kind="subscription_spend_release",
             state="posted",
             reference_type="payment",

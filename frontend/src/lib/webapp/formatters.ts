@@ -1,3 +1,4 @@
+import { currencyDisplay } from "$lib/currency";
 import { trafficUnitLabel } from "./trafficUnit.svelte";
 
 type TemplateParams = Record<string, unknown>;
@@ -27,6 +28,20 @@ export function formatMoney(value: unknown, currency = "RUB"): string {
   const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   const amount = `${sign}${grouped}${fraction === undefined ? "" : `.${fraction}`}`;
   return `${amount} ${symbol}`;
+}
+
+/** Minor units (kopecks) shown by the cabinet rule: "75 ₽", "50.25 ₽". */
+export function formatMinorMoney(minor: unknown, currency = "RUB"): string {
+  return formatMoney(Number(minor || 0) / 10 ** currencyDisplay(currency).scale, currency);
+}
+
+export function formatSubscriptionCountdown(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
 export function formatTrafficGb(value: unknown): string {

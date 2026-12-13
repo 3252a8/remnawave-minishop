@@ -34,11 +34,11 @@
     border-radius: 999px;
     background: var(--panel-3);
     cursor: pointer;
-    transition: background 160ms ease;
   }
 
   :global(.notification-preferences__switch[data-state="checked"]) {
     background: var(--accent);
+    filter: brightness(1.24);
   }
 
   :global(.notification-preferences__switch:disabled) {

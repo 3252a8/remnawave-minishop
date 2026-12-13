@@ -357,7 +357,7 @@
   .document-editor-error {
     flex: 1 1 auto;
     margin: 0;
-    color: var(--danger, #dc2626);
+    color: var(--danger);
   }
 
   @media (max-width: 640px) {

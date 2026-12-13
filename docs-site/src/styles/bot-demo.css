@@ -20,11 +20,33 @@
 
 .bot-demo-controls {
   min-width: 0;
-  padding: 0.4rem 0;
+  padding: 1rem;
+  border-radius: .9rem;
+  background: var(--minishop-surface);
+  border: 1px solid var(--minishop-border);
+}
+
+.bot-demo-guide {
+  display: grid;
+  gap: .4rem;
+  padding-block: .85rem;
+  border-block: 1px solid var(--minishop-border);
+  margin: 0 0 1rem;
+  font-size: .875rem;
+}
+.bot-demo-guide div { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.bot-demo-guide dt { font-family: var(--sl-font-mono); color: var(--minishop-brand); }
+.bot-demo-guide dd { margin: 0; color: var(--sl-color-gray-2); }
+.bot-demo-options [data-selection] {
+  display: block;
+  margin-top: .2rem;
+  font-weight: 400;
+  font-size: .875rem;
+  color: var(--sl-color-gray-2);
 }
 
 .bot-demo-intro {
-  margin: 0 0 1.65rem;
+  margin: 0 0 1rem;
   color: var(--sl-color-gray-2);
   line-height: 1.55;
 }
@@ -725,7 +747,7 @@
   .bot-demo-controls {
     display: grid;
     gap: 0.7rem;
-    padding: 0;
+    padding: .85rem;
   }
 
   .bot-demo-controls :is(p, .bot-demo-field, .bot-demo-web-link) {

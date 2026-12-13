@@ -180,6 +180,8 @@ async def init_db(
             from db.tariff_reconciliation import reconcile_subscription_tariffs
 
             trial_premium_baseline = _trial_premium_baseline_bytes(settings)
+            # Only repair legacy trials. An unbound trial with a recorded baseline
+            # already has its own grant, including any method-specific quotas.
             await session.execute(
                 text(
                     """
@@ -197,6 +199,7 @@ async def init_db(
                         premium_is_limited = FALSE,
                         effective_monthly_price_rub = NULL
                     WHERE s.is_active = TRUE
+                      AND (s.tariff_key IS NOT NULL OR s.tier_baseline_bytes IS NULL)
                       AND (
                         COALESCE(LOWER(s.provider), '') = 'trial'
                         OR COALESCE(UPPER(s.status_from_panel), '') = 'TRIAL'

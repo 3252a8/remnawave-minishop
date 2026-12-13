@@ -8,6 +8,8 @@ function promo(overrides: TestOverrides = {}) {
     id: 5,
     code: "SAVE20",
     bonus_days: 0,
+    balance_amount_minor: 0,
+    balance_currency: null,
     regular_traffic_gb: 0,
     premium_traffic_gb: 0,
     discount_percent: 20,
@@ -17,11 +19,18 @@ function promo(overrides: TestOverrides = {}) {
     applies_to: "subscription",
     min_subscription_months: null,
     min_subscription_days: null,
+    partner_id: null,
+    partner_enabled: false,
+    partner_label: null,
+    partner_user: null,
+    target_tariff_key: null,
     subscription_tariff_key: null,
     exact_subscription_days: null,
     min_traffic_gb: null,
     origin: "admin",
+    issuance_source: null,
     effect_summary: "-20%",
+    max_uses_per_user: 1,
     max_activations: 10,
     current_activations: 2,
     is_active: true,
@@ -49,6 +58,40 @@ function makeStore(api = vi.fn(), routePrefix = "") {
 }
 
 describe("promosStore", () => {
+  it.each([1, 4, null])("preserves per-person usage limit %s in edits", async (maximum) => {
+    const updated = promo({ max_uses_per_user: maximum });
+    const api = vi.fn().mockResolvedValue({ ok: true, promo: updated });
+    const { store } = makeStore(api);
+    store.promos = [promo()];
+    store.openEditPromo(store.promos[0]);
+    store.updateEditDraft({ max_uses_per_user: maximum });
+    await store.savePromo();
+    expect(JSON.parse(api.mock.calls[0][1].body).max_uses_per_user).toBe(maximum);
+    store.openEditPromo(store.promos[0]);
+    expect(store.promoEditDraft.max_uses_per_user).toBe(maximum);
+  });
+
+  it("resets repeats when switching to an instant or fully discounted grant", () => {
+    const { store } = makeStore();
+    store.updateDraft({ discount_percent: 10, max_uses_per_user: null });
+    expect(store.promoDraft.max_uses_per_user).toBeNull();
+    store.updateDraft({ discount_percent: 100 });
+    expect(store.promoDraft.max_uses_per_user).toBe(1);
+    store.openEditPromo(promo({ max_uses_per_user: 3 }));
+    store.updateEditDraft({ discount_percent: null, bonus_days: 5 });
+    expect(store.promoEditDraft.max_uses_per_user).toBe(1);
+  });
+
+  it("keeps unlimited usage when another field changes", async () => {
+    const unlimited = promo({ max_uses_per_user: null });
+    const api = vi.fn().mockResolvedValue({ ok: true, promo: unlimited });
+    const { store } = makeStore(api);
+    store.openEditPromo(unlimited);
+    store.updateEditDraft({ discount_percent: 15 });
+    await store.savePromo();
+    expect(JSON.parse(api.mock.calls[0][1].body).max_uses_per_user).toBeNull();
+  });
+
   it("saves edits through the typed admin path", async () => {
     const updated = promo({ discount_percent: 15, effect_summary: "-15%" });
     const api = vi.fn().mockResolvedValue({ ok: true, promo: updated });
@@ -103,6 +146,8 @@ describe("promosStore", () => {
   it("loads activation history for the selected row", async () => {
     const row = {
       activation_id: 9,
+      from_tariff_key: null,
+      to_tariff_key: null,
       promo_id: 5,
       user_id: 42,
       user_label: "Ada",
@@ -164,6 +209,42 @@ describe("promosStore", () => {
       )
     );
     expect(store.promoActivationsPage).toBe(0);
+  });
+
+  it("creates one code for a double click and reports a thrown failure", async () => {
+    let resolveCreate: (value: unknown) => void = () => {};
+    const api = vi.fn((path: string, options?: RequestInit) => {
+      if (options?.method === "POST") {
+        return new Promise((resolve) => {
+          resolveCreate = resolve;
+        });
+      }
+      return Promise.resolve({ ok: true, promos: [], total: 0 });
+    });
+    const { store, toasts } = makeStore(api);
+
+    const first = store.createPromo();
+    const second = store.createPromo();
+    expect(store.promoCreating).toBe(true);
+    resolveCreate({ ok: true, promo: promo() });
+    await Promise.all([first, second]);
+
+    const posts = api.mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(toasts).toEqual(["Code created"]);
+    expect(store.promoCreating).toBe(false);
+
+    api.mockImplementationOnce(() =>
+      Promise.reject(
+        Object.assign(new Error("service_unavailable"), {
+          status: 503,
+          payload: { ok: false, error: "promo_store_failed", message: "Promo storage failed" },
+        })
+      )
+    );
+    await store.createPromo();
+    expect(toasts.at(-1)).toBe("Promo storage failed");
+    expect(store.promoCreating).toBe(false);
   });
 
   it("keeps create and edit dialogs mutually exclusive", async () => {

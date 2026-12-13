@@ -47,6 +47,7 @@ from .user_management_cards import (
     get_user_card_keyboard,
 )
 from .user_management_common import (
+    _admin_user_name,
     _find_user_by_admin_input,
     _resolve_admin_period_tariff_key,
     _resolve_bot_username,
@@ -530,17 +531,20 @@ async def process_unban_user_handler(
         return
 
     try:
+        user_model = await user_dal.lock_user_by_id(
+            session, user_model.user_id, with_suspension=True
+        )
         # Check if user is not banned
-        if not user_model.is_banned:
+        if not user_model or not user_model.is_banned:
             await message.answer(_("admin_user_not_banned"))
             await state.clear()
             return
 
-        # Unban the user
+        enable_panel = bool(user_model.panel_user_uuid and not user_model.suspended_subscription_id)
         await user_dal.update_user(session, user_model.user_id, {"is_banned": False})
 
         # Update on panel if user has panel UUID
-        if user_model.panel_user_uuid:
+        if enable_panel:
             await panel_service.update_user_status_on_panel(user_model.panel_user_uuid, True)
 
         await session.commit()
@@ -874,6 +878,7 @@ async def process_traffic_grant_gb_handler(
             _(
                 success_key,
                 gb=gb_text,
+                user=escape(_admin_user_name(target_user) or "—"),
                 user_id=getattr(target_user, "minishop_id", None) or "—",
             )
         )

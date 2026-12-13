@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adminErrorMessage } from "./errors.js";
+import { adminErrorMessage, adminLoadErrorMessage } from "./errors.js";
 
 const messages: Record<string, string> = {
   error_payment_api_origin: "Pin the payment API origin in the operator configuration",
@@ -11,6 +11,9 @@ const messages: Record<string, string> = {
     "The recipient was not found. Refresh or reopen the user card and try again.",
   error_tariff_change_failed: "Tariff sync failed",
   error_tribute_recurring_conflict: "Cancel in Tribute and wait for the cancellation webhook",
+  error_network: "Translated: no connection",
+  error_service_unavailable: "Translated: service unavailable",
+  load_failed: "Translated: failed to load data",
 };
 
 function at(key: string, vars: Record<string, unknown> = {}, fallback = ""): string {
@@ -93,5 +96,59 @@ describe("adminErrorMessage", () => {
     });
 
     expect(adminErrorMessage(error, at)).toBe("Tariff sync failed");
+  });
+});
+
+function serverFailure(status: number, payload: unknown): Error {
+  return Object.assign(new Error("service_unavailable"), { status, payload });
+}
+
+describe("admin request failures", () => {
+  it("shows one common text when the server could not be reached", () => {
+    const timeout = Object.assign(new Error("api_request_timeout"), { name: "TimeoutError" });
+    for (const failure of [
+      new TypeError("Failed to fetch"),
+      new TypeError("Load failed"),
+      new TypeError("Failed to fetch dynamically imported module: /assets/UsersSection.js"),
+      timeout,
+    ]) {
+      expect(adminErrorMessage(failure, at, "Broadcast failed")).toBe(messages.error_network);
+      expect(adminLoadErrorMessage(failure, at)).toBe(messages.error_network);
+    }
+  });
+
+  it("uses the caller's translated text instead of an unknown bare code", () => {
+    expect(adminErrorMessage({ ok: false, error: "stats_failed" }, at, "Translated")).toBe(
+      "Translated"
+    );
+    expect(adminErrorMessage(new Error("admin_section_component_missing:users"), at, "T")).toBe(
+      "T"
+    );
+    // Without a caller's text the code stays: it is still better than a bare "Error".
+    expect(adminErrorMessage({ ok: false, error: "stats_failed" }, at)).toBe("stats_failed");
+  });
+
+  it("translates a load failure with an unknown code instead of the English server phrase", () => {
+    for (const failure of [
+      { ok: false, error: "users_query_failed", message: "Users query failed" },
+      serverFailure(500, { ok: false, error: "logs_failed", message: "Logs query failed" }),
+      serverFailure(502, {}),
+      new Error("plugins_unavailable"),
+      new TypeError("Cannot read properties of undefined (reading 'logs')"),
+    ]) {
+      expect(adminLoadErrorMessage(failure, at)).toBe(messages.load_failed);
+      expect(adminLoadErrorMessage(failure, at, "Failed to load payment")).toBe(
+        "Failed to load payment"
+      );
+    }
+  });
+
+  it("explains a load failure with a code the admin knows", () => {
+    expect(adminLoadErrorMessage(serverFailure(503, { error: "service_unavailable" }), at)).toBe(
+      messages.error_service_unavailable
+    );
+    expect(adminLoadErrorMessage({ ok: false, error: "tariff_change_failed" }, at)).toBe(
+      messages.error_tariff_change_failed
+    );
   });
 });

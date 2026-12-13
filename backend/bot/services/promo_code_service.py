@@ -4,7 +4,7 @@ import secrets
 import string
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from html import escape as html_escape
 
 from aiogram import Bot
@@ -15,9 +15,13 @@ from bot.infra.event_payloads import PromoCodeAppliedPayload
 from bot.infra.promo_policies import PromoRedemptionContext, evaluate_promo_access
 from bot.middlewares.i18n import JsonI18n
 from bot.services.activation_code_input import validate_code_input, validate_issued_code
+from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from bot.services.promo_effects import PromoEffects, summarize_effects, validate_effects
+from bot.services.reward_service import PROMO_CODE_REWARD_SOURCE, Reward, grant_reward
+from bot.services.subscription_days_quotes import payment_for_active_period
 from config.settings import Settings
-from db.dal import promo_code_dal, security_dal, subscription_dal
+from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
+from db.dal.promo_usage_dal import can_repeat_activation
 from db.models import PromoCode
 
 from .subscription_service import SubscriptionService
@@ -29,6 +33,58 @@ PROMO_STATUS_ALREADY_USED = "already_used"
 PROMO_STATUS_REQUIRES_CHECKOUT = "requires_checkout"
 PROMO_STATUS_STANDALONE = "standalone"
 PROMO_STATUS_THROTTLED = "throttled"
+PROMO_STATUS_UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class PromoBalanceCredited:
+    amount_minor: int
+    currency: str
+
+    def bot_message(self, translate: Callable[..., str]) -> str:
+        amount = minor_to_decimal_string(self.amount_minor, scale=currency_scale(self.currency))
+        return translate(
+            "promo_balance_credited", amount=amount, currency=html_escape(self.currency)
+        )
+
+
+@dataclass(frozen=True)
+class PromoTariffAssigned:
+    """A completed upgrade: ``end_date`` is UTC, ``tariff_name`` is in the user's language.
+
+    The web app formats the raw fields itself, so the name stays unescaped and the expiry is
+    shown in the viewer's time zone; ``bot_message`` is the Telegram HTML for the bot.
+    """
+
+    tariff_key: str
+    end_date: datetime
+    tariff_name: str = ""
+
+    def bot_message(self, translate: Callable[..., str]) -> str:
+        return translate(
+            "promo_tariff_success",
+            tariff=html_escape(self.tariff_name or self.tariff_key),
+            # The bot cannot know the reader's zone, so it names UTC.
+            date=self.end_date.strftime("%d.%m.%Y %H:%M UTC"),
+        )
+
+
+@dataclass(frozen=True)
+class PromoTariffPreview:
+    """Upgrade terms shown before the code is spent.
+
+    ``message`` is Telegram HTML for the bot. The web app formats the raw fields itself,
+    so tariff names stay unescaped and the expiry is shown in the viewer's time zone.
+    """
+
+    code: str
+    target: str
+    message: str
+    source_name: str = ""
+    target_name: str = ""
+    devices_limit: int | None = None
+    traffic_limit_gb: float | None = None
+    expires_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +123,8 @@ class PromoCodeStatus:
     bonus_days: int = 0
     regular_traffic_gb: float = 0
     premium_traffic_gb: float = 0
+    balance_amount_minor: int = 0
+    balance_currency: str | None = None
     discount_percent: float | None = None
     duration_multiplier: float | None = None
     traffic_multiplier: float | None = None
@@ -107,11 +165,14 @@ class PromoCodeService:
         effects: PromoEffects,
         code: str | None,
         max_activations: int,
+        max_uses_per_user: int | None = 1,
         valid_until: datetime | None,
         origin: str,
         created_by_admin_id: int | None,
         user_id: int | None = None,
         owner_plugin_id: str | None = None,
+        issuer_plugin_id: str | None = None,
+        issuance_reason: str | None = None,
         max_duration_multiplier: float = 12.0,
         max_traffic_multiplier: float = 12.0,
     ) -> PromoCode:
@@ -120,11 +181,21 @@ class PromoCodeService:
             max_duration_multiplier=max_duration_multiplier,
             max_traffic_multiplier=max_traffic_multiplier,
         )
+        effects.validate_user_limit(max_uses_per_user)
+        if effects.has_balance_credit and not effects.balance_currency:
+            raise ValueError("promo_balance_currency_required")
         normalized_origin = str(origin or "admin").strip()[:32] or "admin"
         if owner_plugin_id is not None and (
             not re.fullmatch(r"[a-z][a-z0-9-]{1,63}", owner_plugin_id) or user_id is None
         ):
             raise ValueError("invalid_plugin_code_owner")
+        if issuer_plugin_id is not None and (
+            not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", issuer_plugin_id) or user_id is None
+        ):
+            raise ValueError("invalid_plugin_code_issuer")
+        reason = (issuance_reason or "").strip()
+        if len(reason) > 128 or (reason and issuer_plugin_id is None and owner_plugin_id is None):
+            raise ValueError("invalid_code_issuance_reason")
         normalized_code = validate_issued_code(code) if code is not None else ""
         if normalized_code:
             existing = await promo_code_dal.get_promo_code_by_code(session, normalized_code)
@@ -153,6 +224,10 @@ class PromoCodeService:
                 "bonus_days": effects.bonus_days,
                 "regular_traffic_gb": effects.regular_traffic_gb or None,
                 "premium_traffic_gb": effects.premium_traffic_gb or None,
+                "balance_amount_minor": effects.balance_amount_minor or None,
+                "balance_currency": effects.balance_currency
+                if effects.has_balance_credit
+                else None,
                 "discount_percent": effects.discount_percent,
                 "duration_multiplier": (
                     effects.duration_multiplier if effects.duration_multiplier != 1.0 else None
@@ -167,11 +242,15 @@ class PromoCodeService:
                 "min_subscription_months": effects.min_subscription_months,
                 "min_subscription_days": effects.min_subscription_days,
                 "subscription_tariff_key": effects.subscription_tariff_key,
+                "target_tariff_key": effects.target_tariff_key,
                 "exact_subscription_days": effects.exact_subscription_days,
                 "min_traffic_gb": effects.min_traffic_gb,
                 "origin": normalized_origin,
                 "owner_plugin_id": owner_plugin_id,
+                "issuer_plugin_id": issuer_plugin_id,
+                "issuance_reason": reason or None,
                 "max_activations": int(max_activations),
+                "max_uses_per_user": max_uses_per_user,
                 "valid_until": valid_until,
                 "created_by_admin_id": created_by_admin_id,
                 # Naming a customer is what makes the code personal.
@@ -309,7 +388,16 @@ class PromoCodeService:
         existing_activation = await promo_code_dal.get_user_activation_for_promo(
             session, promo_data.promo_code_id, user_id
         )
-        if existing_activation:
+        effects = PromoEffects.from_model(promo_data)
+        if existing_activation and (
+            not effects.allows_repeat_purchases
+            or not await can_repeat_activation(
+                session,
+                promo_data.promo_code_id,
+                user_id,
+                getattr(promo_data, "max_uses_per_user", 1),
+            )
+        ):
             activated_at = getattr(existing_activation, "activated_at", None)
             message, subscription_end = await self._already_used_message(
                 session, user_id, code_display, activated_at, _
@@ -322,7 +410,10 @@ class PromoCodeService:
                 subscription_end_date=subscription_end,
             )
 
-        effects = PromoEffects.from_model(promo_data)
+        if effects.has_balance_credit and (problem := self._balance_problem(effects)):
+            return PromoCodeStatus(
+                status=PROMO_STATUS_UNAVAILABLE, code=applied_code, message=_(problem)
+            )
         summary = summarize_effects(effects)
         if not effects.can_apply_standalone:
             return PromoCodeStatus(
@@ -347,11 +438,16 @@ class PromoCodeService:
         return PromoCodeStatus(
             status=PROMO_STATUS_STANDALONE,
             code=applied_code,
+            message=_("promo_tariff_details", tariff=html_escape(effects.target_tariff_key))
+            if effects.target_tariff_key
+            else "",
             effect_summary=summary,
             applies_to=effects.applies_to,
             bonus_days=int(effects.bonus_days or 0),
             regular_traffic_gb=effects.regular_traffic_gb,
             premium_traffic_gb=effects.premium_traffic_gb,
+            balance_amount_minor=effects.balance_amount_minor,
+            balance_currency=effects.balance_currency,
         )
 
     async def apply_promo_code(
@@ -360,7 +456,17 @@ class PromoCodeService:
         user_id: int,
         code_input: str,
         user_lang: str,
-    ) -> tuple[bool, datetime | str | PromoCheckoutRequired]:
+        *,
+        confirmed_target: str | None = None,
+    ) -> tuple[
+        bool,
+        datetime
+        | str
+        | PromoBalanceCredited
+        | PromoCheckoutRequired
+        | PromoTariffAssigned
+        | PromoTariffPreview,
+    ]:
         _ = lambda k, **kw: self.i18n.gettext(user_lang, k, **kw)
         preserve_case = bool(
             getattr(self.settings, "MIGRATION_REMNASHOP_PROMO_CODE_COMPAT_ENABLED", False)
@@ -422,7 +528,16 @@ class PromoCodeService:
         existing_activation = await promo_code_dal.get_user_activation_for_promo(
             session, promo_data.promo_code_id, user_id
         )
-        if existing_activation:
+        effects = PromoEffects.from_model(promo_data)
+        if existing_activation and (
+            not effects.allows_repeat_purchases
+            or not await can_repeat_activation(
+                session,
+                promo_data.promo_code_id,
+                user_id,
+                getattr(promo_data, "max_uses_per_user", 1),
+            )
+        ):
             message, _end = await self._already_used_message(
                 session,
                 user_id,
@@ -432,7 +547,14 @@ class PromoCodeService:
             )
             return False, message
 
-        effects = PromoEffects.from_model(promo_data)
+        if confirmed_target and not effects.target_tariff_key:
+            return False, _("promo_tariff_unavailable")
+        if effects.target_tariff_key:
+            return await self._apply_tariff_code(
+                session, user_id, promo_data, effects, _, user_lang, confirmed_target
+            )
+        if effects.has_balance_credit:
+            return await self._apply_balance_code(session, user_id, promo_data, effects, _)
         if not effects.can_apply_standalone:
             return True, PromoCheckoutRequired(
                 code=applied_code,
@@ -544,3 +666,145 @@ class PromoCodeService:
         )
 
         return True, new_end_date
+
+    def _balance_problem(self, effects: PromoEffects) -> str | None:
+        balance = self.settings.balance_settings
+        if not balance.enabled:
+            return "promo_balance_disabled"
+        if effects.balance_currency != balance.currency:
+            return "promo_balance_currency_changed"
+        return None
+
+    async def _apply_balance_code(
+        self,
+        session: AsyncSession,
+        user_id: int,
+        promo: PromoCode,
+        effects: PromoEffects,
+        translate: Callable[..., str],
+    ) -> tuple[bool, str | PromoBalanceCredited]:
+        if problem := self._balance_problem(effects):
+            return False, translate(problem)
+        currency = self.settings.balance_settings.currency
+        # Some bot callers commit a failed request to keep throttle updates. Roll back
+        # the activation and reward together if posting the balance raises.
+        async with session.begin_nested():
+            activation = await promo_code_dal.consume_promo_activation(
+                session,
+                promo.promo_code_id,
+                user_id,
+                effect_summary=summarize_effects(effects),
+                applies_to=effects.applies_to,
+                balance_amount_minor=effects.balance_amount_minor,
+                balance_currency=currency,
+            )
+            if activation is None:
+                return False, translate("error_applying_promo_bonus")
+            await grant_reward(
+                session,
+                self.settings,
+                user_id=user_id,
+                source=PROMO_CODE_REWARD_SOURCE,
+                event_key=str(activation.activation_id),
+                reward=Reward(amount_minor=effects.balance_amount_minor),
+                expected_currency=currency,
+            )
+        return True, PromoBalanceCredited(effects.balance_amount_minor, currency)
+
+    async def _apply_tariff_code(
+        self,
+        session: AsyncSession,
+        user_id: int,
+        promo: PromoCode,
+        effects: PromoEffects,
+        translate: Callable[..., str],
+        user_lang: str = "en",
+        confirmed_target: str | None = None,
+    ) -> tuple[bool, str | PromoTariffAssigned | PromoTariffPreview]:
+        user = await user_dal.lock_user_by_id(session, user_id)
+        if not user or user.is_banned:
+            return False, translate("promo_tariff_unavailable")
+        sub = await subscription_dal.get_active_subscription_by_user_id_for_update(session, user_id)
+        if (
+            not sub
+            or sub.suspended_at
+            or sub.gift_terms_snapshot
+            or str(sub.status_from_panel or "").upper() == "TRIAL"
+            or sub.provider
+            in {"admin", "trial", "gift", "manual", "registration", "referral", "bonus"}
+            or not await payment_for_active_period(session, sub, datetime.now(UTC))
+        ):
+            return False, translate("promo_tariff_unavailable")
+        source, end_date = sub.tariff_key, sub.end_date
+        config = self.settings.tariffs_config
+        target = config.get(effects.target_tariff_key) if config else None
+        current = config.get(source) if config and source else None
+        if (
+            not current
+            or not target
+            or not target.enabled
+            or current.billing_model != "period"
+            or target.billing_model != "period"
+        ):
+            return False, translate("promo_tariff_unavailable")
+        from config.tariffs_config import default_currency_key_for_settings
+
+        currency = default_currency_key_for_settings(self.settings)
+        catalog_price = self.subscription_service._tariff_effective_monthly_price
+        current_price = catalog_price(current, currency) or 0
+        if current_price <= 0 or (catalog_price(target, currency) or 0) <= current_price:
+            return False, translate("promo_tariff_unavailable")
+        expires_at = end_date if end_date.tzinfo else end_date.replace(tzinfo=UTC)
+        expires_at = expires_at.astimezone(UTC)
+        target_name = target.name(user_lang)
+        if confirmed_target != target.key:
+            unlimited = translate("promo_tariff_unlimited")
+            source_name = current.name(user_lang)
+            devices = self.subscription_service._base_hwid_limit_for_tariff(target) or None
+            traffic_gb = target.monthly_gb or None
+            return True, PromoTariffPreview(
+                code=promo.code,
+                target=target.key,
+                message=translate(
+                    "promo_tariff_confirm_details",
+                    source=html_escape(source_name),
+                    target=html_escape(target_name),
+                    # The bot cannot know the reader's zone, so it names UTC.
+                    expiry=expires_at.strftime("%d.%m.%Y %H:%M UTC"),
+                    devices=devices or unlimited,
+                    traffic=(
+                        translate("promo_tariff_traffic_gb", gb=f"{traffic_gb:g}")
+                        if traffic_gb
+                        else unlimited
+                    ),
+                ),
+                source_name=source_name,
+                target_name=target_name,
+                devices_limit=devices,
+                traffic_limit_gb=float(traffic_gb) if traffic_gb else None,
+                expires_at=expires_at,
+            )
+        activation = await promo_code_dal.consume_promo_activation(
+            session,
+            promo.promo_code_id,
+            user_id,
+            payment_id=None,
+            enforce_limit=True,
+            effect_summary=summarize_effects(effects),
+        )
+        if not activation:
+            return False, translate("promo_tariff_unavailable")
+        change = await self.subscription_service.switch_tariff_without_payment(
+            session,
+            user_id,
+            target.key,
+            "promo_assign",
+            apply_tariff_hwid_limit=True,
+            promo_code_id=promo.promo_code_id,
+        )
+        if not change:
+            await session.rollback()
+            return False, translate("promo_tariff_unavailable")
+        activation.from_tariff_key = source
+        activation.to_tariff_key = target.key
+        return True, PromoTariffAssigned(target.key, expires_at, target_name)

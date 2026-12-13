@@ -214,6 +214,7 @@ class WebAppRouteContractTests(unittest.TestCase):
                 "/api/admin/users/{user_id}/hwid-device-limit",
             ): "admin_user_hwid_device_limit_route",
             ("POST", "/api/admin/users/{user_id}/traffic-grant"): "admin_user_traffic_grant_route",
+            ("POST", "/api/admin/users/{user_id}/traffic-reset"): "admin_user_traffic_reset_route",
             ("DELETE", "/api/admin/users/{user_id}"): "admin_user_delete_route",
             ("GET", "/api/admin/payments"): "admin_payments_list_route",
             ("GET", "/api/admin/payments/export.csv"): "admin_payments_export_route",
@@ -293,6 +294,15 @@ class WebAppRouteContractTests(unittest.TestCase):
 
         for key, handler_name in expected.items():
             self.assertEqual(routes.get(key), handler_name, key)
+
+    def test_marketing_pages_open_directly(self):
+        app = web.Application()
+        subscription_webapp.setup_subscription_webapp_routes(app)
+        for path in ("/admin/audiences", "/admin/surveys", "/home/surveys?survey=1"):
+            with self.subTest(path=path):
+                request = make_mocked_request("GET", path, app=app)
+                match = asyncio.run(app.router.resolve(request))
+                self.assertEqual(match.handler.__name__, "index_route")
 
     def test_admin_themes_page_route_is_not_registered(self):
         app = web.Application()

@@ -1,4 +1,8 @@
-import type { BillingActions, PartnerBalancePaymentOptions } from "./billingActions.js";
+import {
+  billingErrorMessage,
+  type BillingActions,
+  type PartnerBalancePaymentOptions,
+} from "./billingActions.js";
 import type { createPaymentResponseHandler } from "./billingPaymentResume.js";
 import { paymentProviderUnavailable } from "./paymentFallback.js";
 import {
@@ -9,7 +13,6 @@ import {
 } from "./subscriptionDays.js";
 import { planKey } from "./tariffs.js";
 import {
-  asBillingRecord,
   billingRecordArray,
   billingStringField,
   unwrapBilling,
@@ -116,9 +119,7 @@ export function createTopupPaymentAction(
       } else if (paymentProviderUnavailable(error) && options.onProviderUnavailable) {
         options.onProviderUnavailable(method);
       } else {
-        showToast(
-          billingStringField(asBillingRecord(error).message) || t("wa_payment_create_failed")
-        );
+        showToast(billingErrorMessage(error, t));
       }
     } finally {
       updateState((current) => ({ ...current, payBusy: false }));

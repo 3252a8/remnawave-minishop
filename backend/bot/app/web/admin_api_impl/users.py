@@ -17,6 +17,7 @@ from bot.app.web.webapp.notification_preference_schemas import (
     NotificationPreferencesOut,
     NotificationPreferencesPatchBody,
 )
+from bot.app.web.webapp.referral_preference import ReferralPreferenceBody
 from db.dal import message_log_dal, payment_dal, subscription_dal, user_dal
 
 from .schemas import (
@@ -60,6 +61,7 @@ from .users_actions import (
     admin_user_traffic_grant_route,
     admin_user_traffic_strategy_route,
 )
+from .users_advanced_filters import USER_FILTER_PARAMETERS
 from .users_balance import (
     admin_user_balance_adjustment_route,
     admin_user_balance_conversion_route,
@@ -89,6 +91,9 @@ from .users_listing import (
 )
 from .users_notification_preferences import admin_user_notification_preferences_route
 from .users_queries import _filter_and_sort_users
+from .users_referral_preference import (
+    admin_user_referral_preference_route as admin_user_referral_preference_route,
+)
 from .users_squad_overrides import (
     admin_user_squad_overrides_refresh_route,
     admin_user_squad_overrides_route,
@@ -110,6 +115,22 @@ register_contract(
                     "filter=active_subscription to match dashboard active tariff counts."
                 ),
                 "schema": {"type": "string", "default": "all"},
+            },
+            *(
+                {
+                    "name": name,
+                    "in": "query",
+                    "required": False,
+                    "schema": {"type": "string"},
+                }
+                for name in USER_FILTER_PARAMETERS
+            ),
+            {
+                "name": "matching",
+                "in": "query",
+                "required": False,
+                "description": "Set to 1 to return all matching users for bulk selection.",
+                "schema": {"type": "string", "enum": ["1"]},
             },
         ),
         response_schema=ok_envelope_with(
@@ -166,7 +187,33 @@ register_contract(
                 "partner_balance_enabled": BOOLEAN_SCHEMA,
                 "balance_currency": STRING_SCHEMA,
                 "balance_currency_scale": INTEGER_SCHEMA,
-            }
+                "matching_users": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "user_id": INTEGER_SCHEMA,
+                            "minishop_id": NULLABLE_STRING_SCHEMA,
+                            "first_name": NULLABLE_STRING_SCHEMA,
+                            "last_name": NULLABLE_STRING_SCHEMA,
+                            "username": NULLABLE_STRING_SCHEMA,
+                            "email": NULLABLE_STRING_SCHEMA,
+                        },
+                        "required": ["user_id"],
+                    },
+                },
+            },
+            required=[
+                "users",
+                "page",
+                "page_size",
+                "total",
+                "tariff_options",
+                "user_balance_enabled",
+                "partner_balance_enabled",
+                "balance_currency",
+                "balance_currency_scale",
+            ],
         ),
     ),
 )
@@ -188,6 +235,9 @@ register_contract(
                 "user": schema_ref(AdminUserWithAvatarOut),
                 "has_relationships": BOOLEAN_SCHEMA,
                 "active_subscription": {
+                    "anyOf": [schema_ref(AdminSubscriptionOut), {"type": "null"}]
+                },
+                "suspended_subscription": {
                     "anyOf": [schema_ref(AdminSubscriptionOut), {"type": "null"}]
                 },
                 "subscriptions": {"type": "array", "items": schema_ref(AdminSubscriptionOut)},
@@ -244,6 +294,10 @@ register_contract(
                             "anyOf": [schema_ref(AdminUserWithAvatarOut), {"type": "null"}]
                         },
                         "invitees_total": INTEGER_SCHEMA,
+                        "reward_choice": {
+                            "type": ["string", "null"],
+                            "enum": ["days", "balance", None],
+                        },
                     },
                 },
             }
@@ -258,6 +312,15 @@ register_contract(
             {"panel_squad_overrides": schema_ref(AdminPanelSquadOverridesOut)}
         ),
         models=(AdminPanelSquadOverridesOut,),
+    ),
+)
+register_contract(
+    "admin_user_referral_preference_route",
+    RouteContract(
+        request_model=ReferralPreferenceBody,
+        response_schema=ok_envelope_with(
+            {"choice": {"type": "string", "enum": ["days", "balance"]}}
+        ),
     ),
 )
 register_contract(
@@ -340,6 +403,9 @@ register_contract(
     RouteContract(response_schema=ok_envelope_with({"queued": BOOLEAN_SCHEMA})),
 )
 register_contract("admin_user_delete_route", RouteContract(response_schema=ok_envelope_with()))
+register_contract(
+    "admin_user_traffic_reset_route", RouteContract(response_schema=ok_envelope_with())
+)
 register_contract(
     "admin_user_hwid_devices_reset_route", RouteContract(response_schema=ok_envelope_with())
 )
@@ -445,6 +511,7 @@ __all__ = [
     "admin_user_message_route",
     "admin_user_notification_preferences_route",
     "admin_user_premium_override_route",
+    "admin_user_referral_preference_route",
     "admin_user_referrals_route",
     "admin_user_regular_traffic_override_route",
     "admin_user_reset_trial_route",

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from types import SimpleNamespace
@@ -36,9 +37,30 @@ class AdminStatsSerializationTests(unittest.IsolatedAsyncioTestCase):
                 stats_module, "default_payment_currency_code_for_settings", return_value="USD"
             ),
         ):
-            response = await stats_module.admin_stats_route(cast(web.Request, object()))
+            request = cast(web.Request, SimpleNamespace(query={}))
+            response = await stats_module.admin_stats_route(request)
             settings.MAINTENANCE_MODE_ENABLED = False
-            disabled_response = await stats_module.admin_stats_route(cast(web.Request, object()))
+            disabled_response = await stats_module.admin_stats_route(request)
+            panel_disabled = await stats_module.admin_panel_stats_route(request)
+            panel_data = {"system": {"users": {"totalUsers": 3}}}
+            with (
+                patch.object(stats_module, "get_panel_service", return_value=object()) as get_panel,
+                patch.object(
+                    stats_module, "_load_admin_panel_stats", AsyncMock(return_value=panel_data)
+                ),
+            ):
+                local_request = cast(web.Request, SimpleNamespace(query={"include_panel": "false"}))
+                local_response = await stats_module.admin_stats_route(local_request)
+                get_panel.assert_not_called()
+                with patch.object(stats_module, "get_session_factory") as get_db:
+                    panel_response = await stats_module.admin_panel_stats_route(request)
+                    get_db.assert_not_called()
+                combined_response = await stats_module.admin_stats_route(request)
+        local = json.loads(local_response.text or "{}")
+        self.assertNotIn("panel", local)
+        self.assertEqual(json.loads(panel_disabled.text or "{}"), {"ok": True, "panel": None})
+        self.assertEqual(json.loads(panel_response.text or "{}"), {"ok": True, "panel": panel_data})
+        self.assertEqual(json.loads(combined_response.text or "{}"), {**local, "panel": panel_data})
         self.assertEqual(response.status, 200)
         body = json.loads(response.text or "{}")
         self.assertTrue(body["ok"])
@@ -92,10 +114,10 @@ class AdminPanelStatsCacheTests(unittest.IsolatedAsyncioTestCase):
         panel_service = self._panel_service()
         cache_store = {}
 
-        async def fake_get(_settings, key):
+        async def fake_get(_settings, key, *, bulk_json=False):
             return cache_store.get(key)
 
-        async def fake_set(_settings, key, value, ttl):
+        async def fake_set(_settings, key, value, ttl, *, bulk_json=False):
             cache_store[key] = value
 
         with (
@@ -141,10 +163,10 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
         settings = self._settings()
         cache_store = {}
 
-        async def fake_get(_settings, key):
+        async def fake_get(_settings, key, *, bulk_json=False):
             return cache_store.get(key)
 
-        async def fake_set(_settings, key, value, ttl):
+        async def fake_set(_settings, key, value, ttl, *, bulk_json=False):
             cache_store[key] = value
 
         user_stats = AsyncMock(
@@ -204,7 +226,9 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("bot.infra.redis.cache_get_json", fake_get),
             patch("bot.infra.redis.cache_set_json", fake_set),
-            patch.object(stats_module, "load_reporting_fee_rates", AsyncMock(return_value={})),
+            patch.object(
+                stats_module, "load_reporting_fee_rates", AsyncMock(return_value={})
+            ) as fees,
             patch.object(stats_module.user_dal, "get_enhanced_user_statistics", user_stats),
             patch.object(
                 stats_module.user_subscription_plans,
@@ -215,6 +239,8 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 stats_module, "get_active_subscription_mrr", AsyncMock(return_value=100)
             ) as subscription_mrr,
+            patch.object(stats_module, "audience_history", AsyncMock(return_value=[])),
+            patch.object(stats_module, "read_forecast", AsyncMock(return_value=None)),
             patch.object(stats_module.panel_sync_dal, "get_panel_sync_status", sync_status),
             patch.object(
                 stats_module.payment_dal,
@@ -222,19 +248,30 @@ class AdminDbStatsCacheTests(unittest.IsolatedAsyncioTestCase):
                 recent_payments,
             ),
         ):
-            first = await stats_module._load_admin_db_stats(settings, self._SessionFactory(), "RUB")
-            second = await stats_module._load_admin_db_stats(
-                settings, self._SessionFactory(), "RUB"
+            factory = self._SessionFactory()
+            first, concurrent = await asyncio.gather(
+                stats_module._load_admin_db_stats(settings, factory, "RUB"),
+                stats_module._load_admin_db_stats(settings, factory, "RUB"),
+            )
+            self.assertEqual(first, concurrent)
+            fees.assert_awaited_once()
+            second = await stats_module._load_admin_db_stats(settings, factory, "RUB")
+            self.assertEqual(fees.await_count, 2)
+            financial_stats.assert_awaited_once()
+            fees.return_value = {"provider": {"card": 2.5}}
+            await stats_module._load_admin_db_stats(settings, factory, "RUB")
+            self.assertEqual(financial_stats.await_count, 2)
+            self.assertEqual(
+                financial_stats.await_args.kwargs["provider_fee_rates"], fees.return_value
             )
 
         self.assertEqual(first, second)
         self.assertEqual(first["recent_payments"][0]["payment_id"], 1)
         self.assertEqual(first["subscription_mrr"], 100)
-        user_stats.assert_awaited_once()
-        financial_stats.assert_awaited_once()
-        subscription_mrr.assert_awaited_once()
-        sync_status.assert_awaited_once()
-        recent_payments.assert_awaited_once()
+        self.assertEqual(user_stats.await_count, 2)
+        self.assertEqual(subscription_mrr.await_count, 2)
+        self.assertEqual(sync_status.await_count, 2)
+        self.assertEqual(recent_payments.await_count, 2)
 
 
 if __name__ == "__main__":

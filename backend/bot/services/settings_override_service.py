@@ -39,6 +39,7 @@ APPEARANCE_OVERRIDE_KEYS = {
     "WEBAPP_COMPACT_HOME_ENABLED",
     "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
     "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+    "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
     "WEBAPP_DEFAULT_THEME",
 }
 REFERRAL_LINK_VISIBILITY_KEYS = (
@@ -328,6 +329,8 @@ def _appearance_snapshot(settings: Settings) -> dict[str, Any]:
         snapshot["WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED"] = False
     if settings.WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT:
         snapshot["WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT"] = True
+    if not settings.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE:
+        snapshot["WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE"] = False
     return snapshot
 
 
@@ -426,7 +429,11 @@ async def refresh_overrides_from_db(
 
     try:
         async with async_session_factory() as session:
-            overrides = await app_settings_dal.get_all_overrides(session)
+            overrides = (
+                await app_settings_dal.get_all_overrides(session)
+                if keys is None
+                else await app_settings_dal.get_override_values(session, keys)
+            )
     except Exception as exc:
         logger.warning("Could not refresh setting overrides from DB: %s", exc)
         return 0
@@ -435,7 +442,7 @@ async def refresh_overrides_from_db(
             from bot.payment_providers import find_manifest_owner, get_provider_bundle
             from bot.payment_providers.base import ProviderEnvConfig
 
-            env_only = Settings()
+            env_only: Settings | None = None
             fresh_configs: dict[type[ProviderEnvConfig], ProviderEnvConfig | None] = {}
             for key in keys:
                 if key in overrides:
@@ -464,6 +471,8 @@ async def refresh_overrides_from_db(
                     if attr not in fresh.model_fields_set:
                         target.model_fields_set.discard(attr)
                     continue
+                if env_only is None:
+                    env_only = Settings()
                 attr_name = _resolve_attribute_name(env_only, key)
                 if attr_name and hasattr(env_only, attr_name):
                     setattr(settings, attr_name, getattr(env_only, attr_name))
@@ -471,7 +480,6 @@ async def refresh_overrides_from_db(
                         settings.model_fields_set.discard(attr_name)
         except Exception as exc:
             logger.warning("Failed to restore env defaults while refreshing overrides: %s", exc)
-        overrides = {key: value for key, value in overrides.items() if key in keys}
     return apply_overrides(settings, overrides)
 
 
@@ -546,6 +554,23 @@ async def update_overrides(
             continue
         valid_deletes.append(key)
 
+    email_settings = {
+        "CHECKOUT_VERIFIED_EMAIL_REQUIRED",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USERNAME",
+        "SMTP_PASSWORD",
+        "SMTP_FROM_EMAIL",
+    }
+    if email_settings.intersection((*coerced_updates, *valid_deletes)):
+        candidate = settings.model_copy(
+            update={
+                **{key: getattr(Settings(), key) for key in valid_deletes if key in email_settings},
+                **{key: value for key, value in coerced_updates.items() if key in email_settings},
+            }
+        )
+        if candidate.CHECKOUT_VERIFIED_EMAIL_REQUIRED and not candidate.smtp_delivery_configured:
+            errors["CHECKOUT_VERIFIED_EMAIL_REQUIRED"] = "smtp_required"
     errors.update(_provider_api_origin_errors(coerced_updates))
     if errors:
         return {"ok": False, "errors": errors}

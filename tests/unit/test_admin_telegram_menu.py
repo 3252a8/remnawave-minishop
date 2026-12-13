@@ -193,6 +193,63 @@ class TelegramEmojiResourceQuotaTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(blocked.status, 429)
                 self.assertGreaterEqual(int(blocked.headers["Retry-After"]), 1)
 
+    async def test_package_asset_quota_is_separate_from_account_api_requests(self):
+        from aiohttp.test_utils import TestClient, TestServer
+
+        from bot.app.web.webapp import rate_limits, resource_middleware
+
+        async def handler(request):
+            return web.json_response({"ok": True})
+
+        settings = settings_stub(
+            REDIS_URL="",
+            WEBAPP_RATE_LIMIT_MAX_REQUESTS=1,
+            WEBAPP_RATE_LIMIT_TTL_SECONDS=60,
+            trusted_proxies=[],
+        )
+        digest = "a" * 64
+        cases = (
+            ("GET", f"/api/extensions/assets/bonus-wheel/{digest}/index.js", 42, 16),
+            ("GET", f"/api/extensions/assets/bonus-wheel/{digest}/assets/style.css", 42, 16),
+            ("GET", f"/api/theme-effects/assets/lain_vpn/{digest}/effects/main.js", 42, 16),
+            ("GET", f"/api/extensions/assets/bonus-wheel/{digest}/index.js", None, 8),
+            ("POST", f"/api/extensions/assets/bonus-wheel/{digest}/index.js", 42, 4),
+            ("GET", "/api/extensions/assets/bonus-wheel/abc/index.js", 42, 4),
+            ("GET", f"/api/extensions/assets/Bonus/{digest}/index.js", 42, 4),
+            ("GET", f"/api/extensions/assets/bonus-wheel/{digest}/", 42, 4),
+            ("GET", f"/api/extensions/assets/{'a' * 65}/{digest}/index.js", 42, 4),
+            ("GET", f"/api/theme-effects/assets/lain_vpn/{digest}/effects//main.js", 42, 4),
+            ("GET", "/api/extensions/runtime", 42, 4),
+            ("GET", "/api/theme-effects", 42, 4),
+        )
+        for method, path, user_id, allowed in cases:
+            with self.subTest(method=method, path=path, user_id=user_id):
+                app = web.Application(middlewares=[resource_middleware.api_resource_middleware])
+                app.router.add_route("*", "/api/{path:.*}", handler)
+                with (
+                    patch.object(resource_middleware, "get_settings", return_value=settings),
+                    patch.object(
+                        resource_middleware, "extract_authenticated_user_id", return_value=user_id
+                    ),
+                    patch.object(rate_limits, "get_settings", return_value=settings),
+                    patch.object(rate_limits, "get_redis", AsyncMock(return_value=None)),
+                    patch.object(rate_limits, "get_webapp_rate_limit_buckets", return_value={}),
+                    patch.object(
+                        rate_limits, "get_webapp_rate_limit_lock", return_value=asyncio.Lock()
+                    ),
+                ):
+                    async with TestClient(TestServer(app)) as client:
+                        for _request in range(allowed):
+                            response = await client.request(method, path)
+                            self.assertEqual(response.status, 200)
+                        blocked = await client.request(method, path)
+                        self.assertEqual(blocked.status, 429)
+                        if allowed == 16:
+                            # The API quota is still untouched by the file reads.
+                            for _request in range(4):
+                                response = await client.get("/api/me")
+                                self.assertEqual(response.status, 200)
+
     async def test_emoji_media_quota_is_bounded_and_only_applies_to_valid_authenticated_reads(self):
         from aiohttp.test_utils import TestClient, TestServer
 

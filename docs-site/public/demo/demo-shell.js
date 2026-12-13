@@ -191,12 +191,30 @@ const hide = document.querySelector(".demo-topbar__hide");
 const stateSelect = document.querySelector(".demo-topbar__state-select");
 const emailPreviews = document.getElementById("email-previews");
 
+function openEmail(hash) {
+  const preview = document.getElementById(hash.slice(1));
+  if (emailPreviews?.hidden || !preview?.matches("details.email-preview")) return;
+  preview.open = true;
+  preview.scrollIntoView({ block: "start" });
+}
+
+emailPreviews?.querySelector(".email-previews__index")?.addEventListener("click", (event) => {
+  const link = event.target.closest("a");
+  if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    // Following the same fragment twice does not dispatch another hashchange.
+    if (link.hash === window.location.hash) openEmail(link.hash);
+  }
+});
+window.addEventListener("hashchange", () => openEmail(window.location.hash));
+
 const setDemoMode = (mock) => {
   const emailMode = mock === "emails";
   frame.hidden = emailMode;
   if (emailPreviews) emailPreviews.hidden = !emailMode;
-  if (emailMode) document.body.setAttribute("data-demo-mode", "emails");
-  else document.body.removeAttribute("data-demo-mode");
+  if (emailMode) {
+    document.body.setAttribute("data-demo-mode", "emails");
+    openEmail(window.location.hash);
+  } else document.body.removeAttribute("data-demo-mode");
 };
 
 const syncParentUrlFromFrame = () => {
@@ -221,8 +239,10 @@ const syncParentUrlFromFrame = () => {
     nextUrl.searchParams.delete("admin_section");
     const nextPath = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
     const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (nextPath !== currentPath)
+    if (nextPath !== currentPath) {
       window.history.replaceState(null, "", nextPath);
+      markSection();
+    }
   } catch (_error) {
     // The iframe is same-origin in docs builds; this keeps local oddities harmless.
   }
@@ -231,13 +251,31 @@ const syncParentUrlFromFrame = () => {
 frame.addEventListener("load", syncParentUrlFromFrame);
 window.setInterval(syncParentUrlFromFrame, 750);
 
+const sectionLinks = topbar?.querySelectorAll('a[href^="/demo/"]') ?? [];
+function markSection() {
+  const path = window.location.pathname.replace(/\/+$/, "");
+  const section = path.startsWith("/demo/admin")
+    ? "/demo/admin/stats"
+    : path === "/demo/emails" ? path : "/demo/home";
+  for (const link of sectionLinks) {
+    if (link.getAttribute("href") === section) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+}
+markSection();
+
 const setCollapsed = (collapsed) => {
   topbar?.toggleAttribute("data-collapsed", collapsed);
   toggle?.setAttribute("aria-expanded", String(!collapsed));
+  if (collapsed) toggle?.focus();
+  else stateSelect?.focus();
 };
 
 toggle?.addEventListener("click", () => setCollapsed(false));
 hide?.addEventListener("click", () => setCollapsed(true));
+topbar?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && hide?.offsetWidth) setCollapsed(true);
+});
 if (stateSelect)
   stateSelect.value = normalizeStateMock(params.get("mock") || initialMock);
 setDemoMode(initialMock);
@@ -254,6 +292,7 @@ stateSelect?.addEventListener("change", () => {
   const stateRoute = routeForStateMock(mock);
   const publicUrl = `${demoBase}${stateRoute}${query ? `?${query}` : ""}`;
   window.history.replaceState(null, "", publicUrl);
+  markSection();
   setDemoMode(mock);
   if (mock !== "emails") frame.src = runtimeSrc(stateRoute, nextParams);
 });

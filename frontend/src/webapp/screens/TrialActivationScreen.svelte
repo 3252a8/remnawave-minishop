@@ -283,7 +283,7 @@
     align-content: center;
     gap: 18px;
     padding-bottom: 86px;
-    animation: section-enter 0.22s ease-out both;
+    animation: section-enter 0.22s ease-out backwards;
   }
 
   .trial-activation-brand {

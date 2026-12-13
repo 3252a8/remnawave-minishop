@@ -20,7 +20,7 @@ from config.subscription_periods import (
     tariff_period_key,
     with_period_days,
 )
-from config.tariffs_config import default_currency_key_for_settings, payment_currency_code
+from config.tariffs_config import Tariff, default_currency_key_for_settings, payment_currency_code
 from db.dal import subscription_dal, tariff_dal
 
 from .billing_checkout_bundle import (
@@ -271,6 +271,7 @@ async def _resolve_base_payment_quote(
     price: float | None = None
     stars_price: int | None = None
     payment_units: int | float
+    tariff: Tariff | None = None
 
     if tariffs_config and requested_sale_mode == "hwid_devices_renewal":
         return None, _json_error(
@@ -364,13 +365,17 @@ async def _resolve_base_payment_quote(
         if not tariff_key:
             return None, _json_error(400, "invalid_plan", "Tariff is not selected")
         try:
-            tariff = await require_user_available_tariff(
-                session,
-                tariffs_config,
-                user_id=user_id,
-                tariff_key=tariff_key,
-                panel_user_uuid=getattr(db_user, "panel_user_uuid", None),
-                access_code=request_tariff_access_code(request),
+            tariff = (
+                tariffs_config.require(tariff_key)
+                if payment_payload.gift
+                else await require_user_available_tariff(
+                    session,
+                    tariffs_config,
+                    user_id=user_id,
+                    tariff_key=tariff_key,
+                    panel_user_uuid=getattr(db_user, "panel_user_uuid", None),
+                    access_code=request_tariff_access_code(request),
+                )
             )
         except Exception:
             return None, _json_error(400, "invalid_plan", "Tariff is not available")
@@ -576,7 +581,7 @@ async def _resolve_base_payment_quote(
             payment_payload=payment_payload,
             method=method,
             pricing_context=checkout_pricing_context,
-            tariff_access_code=request_tariff_access_code(request),
+            authorized_tariff=tariff,
         )
     except CheckoutBundleError as exc:
         return None, _json_error(400, exc.code, exc.message)

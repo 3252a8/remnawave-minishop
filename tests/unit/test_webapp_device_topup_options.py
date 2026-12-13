@@ -239,6 +239,7 @@ class WebAppDeviceTopupOptionsTests(IsolatedAsyncioTestCase):
             ),
         )
         settings = SimpleNamespace(
+            CHECKOUT_VERIFIED_EMAIL_REQUIRED=False,
             traffic_sale_mode=False,
             tariffs_config=SimpleNamespace(
                 require=lambda key: tariff,
@@ -347,6 +348,7 @@ class WebAppDeviceTopupOptionsTests(IsolatedAsyncioTestCase):
             period_price=lambda months, currency: 100 if currency == "rub" else None,
         )
         settings = SimpleNamespace(
+            CHECKOUT_VERIFIED_EMAIL_REQUIRED=False,
             traffic_sale_mode=False,
             tariffs_config=SimpleNamespace(
                 require=lambda key: tariff,
@@ -453,6 +455,7 @@ class WebAppDeviceTopupOptionsTests(IsolatedAsyncioTestCase):
             period_price=lambda months, currency: 245 if currency == "rub" else None,
         )
         settings = SimpleNamespace(
+            CHECKOUT_VERIFIED_EMAIL_REQUIRED=False,
             traffic_sale_mode=False,
             tariffs_config=SimpleNamespace(require=lambda key: tariff),
             DEFAULT_LANGUAGE="en",
@@ -548,6 +551,7 @@ class WebAppDeviceTopupOptionsTests(IsolatedAsyncioTestCase):
             ),
         )
         settings = SimpleNamespace(
+            CHECKOUT_VERIFIED_EMAIL_REQUIRED=False,
             traffic_sale_mode=False,
             tariffs_config=SimpleNamespace(require=lambda key: tariff),
             DEFAULT_LANGUAGE="en",

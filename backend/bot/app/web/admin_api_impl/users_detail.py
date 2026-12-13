@@ -6,7 +6,7 @@ from aiohttp import web
 from sqlalchemy import func as sa_func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, sessionmaker
+from sqlalchemy.orm import aliased, sessionmaker, undefer
 
 from bot.app.web.context import (
     get_bot_username,
@@ -24,6 +24,7 @@ from bot.services.panel_activity import (
     record_subscription_panel_activity,
 )
 from bot.services.referral_service import ReferralService
+from bot.services.referral_traffic import user_can_choose_reward
 from bot.services.user_balance_service import UserBalanceService
 from bot.utils.install_links import ensure_user_install_guide_share_url
 from bot.utils.invite_links import invitation_link_prefix
@@ -199,9 +200,13 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
 
     async with async_session_factory() as session:
         user = (
-            await session.scalar(select(User).where(User.minishop_id == identifier.lower()))
+            await session.scalar(
+                select(User)
+                .where(User.minishop_id == identifier.lower())
+                .options(undefer(User.suspended_subscription_id))
+            )
             if identifier.startswith("ms_")
-            else await user_dal.get_user_by_id(session, int(identifier))
+            else await user_dal.get_user_by_id(session, int(identifier), with_suspension=True)
         )
         if not user:
             return _error(404, "not_found", "User not found")
@@ -210,6 +215,11 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
 
         active_sub = await subscription_dal.get_active_subscription_by_user_id(
             session, target_id, user.panel_user_uuid
+        )
+        suspended_sub = (
+            await session.get(Subscription, user.suspended_subscription_id)
+            if getattr(user, "suspended_subscription_id", None)
+            else None
         )
         latest_subs_stmt = (
             select(Subscription)
@@ -243,6 +253,11 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         )
         inviter = await user_dal.get_referrer_for_user(session, user)
         invitees_total = await user_dal.count_users_referred_by(session, target_id)
+        reward_choice = (
+            ("balance" if user.referral_reward_balance else "days")
+            if await user_can_choose_reward(session, settings, user)
+            else None
+        )
         has_relationships = await has_user_relationships(session, target_id)
         partner_client = await partner_dal.get_client_with_profile_for_user(session, target_id)
         partner_attribution: dict[str, Any] | None = None
@@ -444,6 +459,9 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         {
             "user": serialized_user,
             "active_subscription": active_subscription_payload,
+            "suspended_subscription": _serialize_subscription(suspended_sub)
+            if suspended_sub
+            else None,
             "subscriptions": [_serialize_subscription(s) for s in (latest_subs or [])],
             "trial": trial_payload,
             "total_paid": float(total_paid),
@@ -471,6 +489,7 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
                 "webapp_link": referral_webapp_link,
                 "inviter": serialized_inviter,
                 "invitees_total": int(invitees_total or 0),
+                "reward_choice": reward_choice,
             },
         }
     )

@@ -45,6 +45,42 @@ from .chain_0113_promo_subscription_restrictions import CHAIN_0113_PROMO_SUBSCRI
 from .chain_0114_support_message_images import CHAIN_0114_SUPPORT_MESSAGE_IMAGES
 from .chain_0115_broadcast_audiences import CHAIN_0115_BROADCAST_AUDIENCES
 from .chain_0116_grant_balance_renewal import CHAIN_0116_GRANT_BALANCE_RENEWAL
+from .chain_0117_subscription_suspension import CHAIN_0117_SUBSCRIPTION_SUSPENSION
+from .chain_0118_admin_device_notes import CHAIN_0118_ADMIN_DEVICE_NOTES
+from .chain_0119_tariff_external_squad import CHAIN_0119_TARIFF_EXTERNAL_SQUAD
+from .chain_0120_device_cleanup import CHAIN_0120_DEVICE_CLEANUP
+from .chain_0121_subscription_grace import CHAIN_0121_SUBSCRIPTION_GRACE
+from .chain_0122_promo_assign import CHAIN_0122_PROMO_ASSIGN
+from .chain_0123_home_banners import CHAIN_0123_HOME_BANNERS
+from .chain_0126_reward_grants import CHAIN_0126_REWARD_GRANTS
+from .chain_0127_referral_preference import CHAIN_0127_REFERRAL_PREFERENCE
+from .chain_0128_login_rewards import CHAIN_0128_LOGIN_REWARDS
+from .chain_0129_client_audiences import CHAIN_0129_CLIENT_AUDIENCES
+from .chain_0130_surveys import CHAIN_0130_SURVEYS
+from .chain_0132_initial_channel_membership import CHAIN_0132_INITIAL_CHANNEL_MEMBERSHIP
+from .chain_0133_admin_payment_failure_log import CHAIN_0133_ADMIN_PAYMENT_FAILURE_LOG
+from .chain_0134_audience_snapshots import CHAIN_0134_AUDIENCE_SNAPSHOTS
+from .chain_0135_renewal_forecast import CHAIN_0135_RENEWAL_FORECAST
+from .chain_0138_partner_promo import CHAIN_0138_PARTNER_PROMO
+from .chain_0139_home_banner_appearance import CHAIN_0139_HOME_BANNER_APPEARANCE
+from .chain_0140_saved_audiences import CHAIN_0140_SAVED_AUDIENCES
+from .chain_0141_survey_questions import CHAIN_0141_SURVEY_QUESTIONS
+from .chain_0142_subscription_grace_toggle import CHAIN_0142_SUBSCRIPTION_GRACE_TOGGLE
+from .chain_0143_pending_reward_balance import CHAIN_0143_PENDING_REWARD_BALANCE
+from .chain_0144_audience_history import CHAIN_0144_AUDIENCE_HISTORY
+from .chain_0145_promo_balance import CHAIN_0145_PROMO_BALANCE
+from .chain_0146_promo_issuance import CHAIN_0146_PROMO_ISSUANCE
+from .chain_0147_support_categories import CHAIN_0147_SUPPORT_CATEGORIES
+from .chain_0148_survey_audiences import CHAIN_0148_SURVEY_AUDIENCES
+from .chain_0149_home_banner_audiences import CHAIN_0149_HOME_BANNER_AUDIENCES
+from .chain_0150_survey_promo_deliveries import CHAIN_0150_SURVEY_PROMO_DELIVERIES
+from .chain_0151_survey_banners import CHAIN_0151_SURVEY_BANNERS
+from .chain_0152_payment_lknpd_receipt import CHAIN_0152_PAYMENT_LKNPD_RECEIPT
+from .chain_0153_subscription_provider_period_end import (
+    CHAIN_0153_SUBSCRIPTION_PROVIDER_PERIOD_END,
+)
+from .chain_0154_home_banner_action import CHAIN_0154_HOME_BANNER_ACTION
+from .chain_0155_promo_per_user_limit import CHAIN_0155_PROMO_PER_USER_LIMIT
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -91,4 +127,38 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0114_SUPPORT_MESSAGE_IMAGES,
     *CHAIN_0115_BROADCAST_AUDIENCES,
     *CHAIN_0116_GRANT_BALANCE_RENEWAL,
+    *CHAIN_0117_SUBSCRIPTION_SUSPENSION,
+    *CHAIN_0118_ADMIN_DEVICE_NOTES,
+    *CHAIN_0119_TARIFF_EXTERNAL_SQUAD,
+    *CHAIN_0120_DEVICE_CLEANUP,
+    *CHAIN_0121_SUBSCRIPTION_GRACE,
+    *CHAIN_0122_PROMO_ASSIGN,
+    *CHAIN_0123_HOME_BANNERS,
+    *CHAIN_0126_REWARD_GRANTS,
+    *CHAIN_0127_REFERRAL_PREFERENCE,
+    *CHAIN_0128_LOGIN_REWARDS,
+    *CHAIN_0129_CLIENT_AUDIENCES,
+    *CHAIN_0130_SURVEYS,
+    *CHAIN_0132_INITIAL_CHANNEL_MEMBERSHIP,
+    *CHAIN_0133_ADMIN_PAYMENT_FAILURE_LOG,
+    *CHAIN_0134_AUDIENCE_SNAPSHOTS,
+    *CHAIN_0135_RENEWAL_FORECAST,
+    *CHAIN_0138_PARTNER_PROMO,
+    *CHAIN_0139_HOME_BANNER_APPEARANCE,
+    *CHAIN_0140_SAVED_AUDIENCES,
+    *CHAIN_0141_SURVEY_QUESTIONS,
+    *CHAIN_0142_SUBSCRIPTION_GRACE_TOGGLE,
+    *CHAIN_0143_PENDING_REWARD_BALANCE,
+    *CHAIN_0144_AUDIENCE_HISTORY,
+    *CHAIN_0145_PROMO_BALANCE,
+    *CHAIN_0146_PROMO_ISSUANCE,
+    *CHAIN_0147_SUPPORT_CATEGORIES,
+    *CHAIN_0148_SURVEY_AUDIENCES,
+    *CHAIN_0149_HOME_BANNER_AUDIENCES,
+    *CHAIN_0150_SURVEY_PROMO_DELIVERIES,
+    *CHAIN_0151_SURVEY_BANNERS,
+    *CHAIN_0152_PAYMENT_LKNPD_RECEIPT,
+    *CHAIN_0153_SUBSCRIPTION_PROVIDER_PERIOD_END,
+    *CHAIN_0154_HOME_BANNER_ACTION,
+    *CHAIN_0155_PROMO_PER_USER_LIMIT,
 ]

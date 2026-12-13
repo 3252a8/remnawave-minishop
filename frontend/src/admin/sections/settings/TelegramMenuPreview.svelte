@@ -206,11 +206,11 @@
     color: #fff;
   }
   .telegram-key[aria-pressed="true"] {
-    border-color: var(--admin-accent);
+    border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--tg-bg);
   }
   .telegram-key:focus-visible {
-    outline: 2px solid var(--admin-accent);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   .telegram-key > :global(svg) {

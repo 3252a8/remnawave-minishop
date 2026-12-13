@@ -275,7 +275,12 @@ class AutoRenewRetryWorker:
     def _preflight_stop_reason(self, cycle: object, sub: object | None) -> str | None:
         if sub is None:
             return "subscription_missing"
-        if not bool(getattr(sub, "is_active", False)):
+        # A paid-expiry sync may mark this row inactive during restricted access.
+        # Its original paid deadline and the existing retry cutoff still govern the cycle.
+        in_grace = bool(
+            getattr(sub, "grace_until", None) and not getattr(sub, "grace_finished_at", None)
+        )
+        if not bool(getattr(sub, "is_active", False)) and not in_grace:
             return "subscription_inactive"
         if not bool(getattr(sub, "auto_renew_enabled", False)):
             return "consent_disabled"

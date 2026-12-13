@@ -7,6 +7,7 @@ from urllib.parse import urlencode, urlsplit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.checkout_addons import checkout_addon_grants
+from bot.services.referral_accruals import utc_date
 from bot.services.referral_service import ReferralService
 from bot.services.registration_invite_gate import referral_program_enabled
 from bot.services.subscription_order_terms import gift_tariff, read_subscription_terms
@@ -143,8 +144,13 @@ async def claim_gift(
             service._subscription_billing_model(active),
             subscription_is_trial(active) if active else False,
             checkout_addon_grants(payment.checkout_bundle_snapshot).trial_days_strategy,
+            user.period_accrual_reserved_until,
         )
         gift.activation_end_at = add_period_days(start, terms.duration_days)
+        # Reserve the gift's end like a pending accrual: days granted while the
+        # panel is unavailable (an accrual, a payment) then start after the gift,
+        # and a retry keeps them instead of replaying an end computed before them.
+        user.period_accrual_reserved_until = gift.activation_end_at
         gift.recipient_id = user_id
         gift.status = "activating"
         gift.activation_attempted_at = datetime.now(UTC)
@@ -166,6 +172,10 @@ async def claim_gift(
         if gift.status == "activated":
             return gift
         await user_dal.lock_user_by_id(session, user_id)
+    if utc_date(user.period_accrual_reserved_until) == utc_date(gift.activation_end_at):
+        # The activation itself must not start after its own reservation. A failed
+        # attempt rolls this back; an accrual that moved the reservation keeps it.
+        user.period_accrual_reserved_until = None
     result: dict[str, Any] | None = await service.activate_subscription(
         session,
         user_id,

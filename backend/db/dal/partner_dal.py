@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from functools import cache
 from typing import Any
 
-from sqlalchemy import and_, desc, func, or_, select
+from sqlalchemy import Select, and_, bindparam, desc, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +39,9 @@ from .partner_reporting_dal import (
 )
 from .partner_reporting_dal import (
     referral_import_candidates as referral_import_candidates,
+)
+from .partner_reporting_dal import (
+    workspace_counts as workspace_counts,
 )
 from .partner_withdrawal_dal import (
     active_withdrawal_count as active_withdrawal_count,
@@ -580,20 +584,31 @@ async def list_pending_commissions(
     return list(result.scalars().all())
 
 
+@cache
+def _pending_payment_decisions() -> Select[tuple[Payment]]:
+    return (
+        select(Payment)
+        .where(
+            Payment.status == "succeeded",
+            select(PartnerClient.client_user_id)
+            .where(PartnerClient.client_user_id == Payment.user_id)
+            .exists(),
+            ~select(PartnerCommission.payment_id)
+            .where(PartnerCommission.payment_id == Payment.payment_id)
+            .exists(),
+        )
+        .order_by(Payment.payment_id)
+        .limit(bindparam("batch_limit"))
+        .with_for_update(skip_locked=True, of=Payment)
+    )
+
+
 async def list_successful_payments_without_decision(
     session: AsyncSession,
     *,
     limit: int,
 ) -> list[Payment]:
-    result = await session.execute(
-        select(Payment)
-        .join(PartnerClient, PartnerClient.client_user_id == Payment.user_id)
-        .outerjoin(PartnerCommission, PartnerCommission.payment_id == Payment.payment_id)
-        .where(Payment.status == "succeeded", PartnerCommission.commission_id.is_(None))
-        .order_by(Payment.payment_id)
-        .limit(limit)
-        .with_for_update(skip_locked=True, of=Payment)
-    )
+    result = await session.execute(_pending_payment_decisions(), {"batch_limit": limit})
     return list(result.scalars().all())
 
 
@@ -606,7 +621,8 @@ async def list_refunded_payments_with_active_commission(
         select(Payment)
         .join(PartnerCommission, PartnerCommission.payment_id == Payment.payment_id)
         .where(
-            Payment.status == "refunded",
+            # A chargeback lands as "reversed"; it must lose its commission like a refund does.
+            Payment.status.in_(("refunded", "reversed")),
             PartnerCommission.status.in_(("pending", "available")),
         )
         .order_by(Payment.payment_id)
@@ -705,6 +721,25 @@ async def withdrawable_balance_minor(
     )
     available = await balance_minor(session, partner_id, currency)
     return max(0, min(withdrawable, available))
+
+
+async def withdrawable_debit_minor(
+    session: AsyncSession,
+    partner_id: int,
+    currency: str,
+    amount_minor: int,
+) -> int:
+    """Return the withdrawable part of a debit of ``amount_minor``.
+
+    Money transferred in from the personal balance cannot be withdrawn, so a
+    purchase spends that non-withdrawable part first and only the rest reduces
+    the withdrawable funds.
+    """
+
+    available = await balance_minor(session, partner_id, currency)
+    withdrawable = await withdrawable_balance_minor(session, partner_id, currency)
+    non_withdrawable = max(0, available - withdrawable)
+    return max(0, amount_minor - non_withdrawable)
 
 
 async def balance_summaries(session: AsyncSession, partner_id: int) -> list[dict[str, Any]]:

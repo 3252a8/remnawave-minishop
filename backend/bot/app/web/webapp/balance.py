@@ -6,6 +6,7 @@ from decimal import Decimal
 from aiohttp import web
 
 from bot.app.web.context import get_session_factory, get_settings
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.partner_common import currency_scale
 from bot.services.user_balance_service import UserBalanceService
 from db.dal import user_dal
@@ -64,6 +65,10 @@ async def balance_topup_route(request: web.Request) -> web.Response:
         user = await user_dal.get_user_by_id(session, user_id)
         if user is None or bool(user.is_banned):
             return _json_error(403, "access_denied", "Access denied")
+        if await checkout_email_missing(session, settings, user):
+            return _json_error(
+                403, "checkout_email_required", "Verify your account email to continue"
+            )
         from bot.services.account_roles import is_admin as account_is_admin
 
         is_admin = await account_is_admin(session, user_id)

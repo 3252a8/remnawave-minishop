@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HomeLogoPreview from "./HomeLogoPreview.svelte";
   import {
     Check,
     ExternalLink,
@@ -70,6 +71,7 @@
 
   let {
     at,
+    prepareLogoPreview,
     defaultTheme,
     defaultVariant,
     selectedVariant = defaultVariant,
@@ -95,10 +97,8 @@
     defaultRadiusInputHandler,
     defaultTransparencyRangeHandler,
     defaultTransparencyInputHandler,
-    isThemeHomeLogoScaleDirty,
     defaultHomeLogoScale,
     defaultLogoScaleSelectHandler,
-    defaultLogoScaleInputHandler,
     defaultTokenValue,
     pickerHex,
     defaultColorInputHandler,
@@ -112,6 +112,7 @@
     showPresets = true,
   }: {
     at: TranslateFn;
+    prepareLogoPreview: (key: string, variant: ThemeVariant) => string;
     defaultTheme: ThemeEntry | undefined;
     defaultVariant: ThemeVariant;
     selectedVariant?: ThemeVariant;
@@ -140,21 +141,12 @@
     defaultRadiusInputHandler: (event: Event, variant?: ThemeVariant) => void;
     defaultTransparencyRangeHandler: (value: number, variant?: ThemeVariant) => void;
     defaultTransparencyInputHandler: (event: Event, variant?: ThemeVariant) => void;
-    isThemeHomeLogoScaleDirty: (
-      theme: ThemeEntry | null | undefined,
-      mode: LogoMode,
-      variant?: ThemeVariant
-    ) => boolean;
     defaultHomeLogoScale: (
       mode: LogoMode,
       theme?: ThemeEntry | null | undefined,
       variant?: ThemeVariant
     ) => number;
     defaultLogoScaleSelectHandler: (mode: LogoMode, variant?: ThemeVariant) => SelectCallback;
-    defaultLogoScaleInputHandler: (
-      mode: LogoMode,
-      variant?: ThemeVariant
-    ) => (event: Event) => void;
     defaultTokenValue: (tokenKey: string, tokens?: TokenMap) => unknown;
     pickerHex: (value: unknown) => string | null;
     defaultColorInputHandler: (tokenKey: string, variant?: ThemeVariant) => (event: Event) => void;
@@ -473,74 +465,23 @@
               %
             </span>
           </div>
-          <div
-            class="appearance-logo-scale-row appearance-default-scale-row"
-            class:is-dirty={isThemeHomeLogoScaleDirty(defaultTheme, "desktop", selectedVariant)}
-          >
-            <span class="appearance-logo-scale-label">
-              {at("appearance_logo_desktop", {}, "Desktop logo")}
-              {#if isThemeHomeLogoScaleDirty(defaultTheme, "desktop", selectedVariant)}
-                <AdminBadge variant="warning"
-                  >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
-                >
-              {/if}
-            </span>
-            <RangeInput
-              class="appearance-logo-scale-range"
-              min="50"
-              max="300"
-              step="5"
-              ariaLabel={at("appearance_logo_desktop", {}, "Desktop logo")}
-              value={defaultHomeLogoScale("desktop", defaultTheme, selectedVariant)}
-              onValueChange={defaultLogoScaleSelectHandler("desktop", selectedVariant)}
-            />
-            <span class="appearance-logo-scale-value">
-              <Input
-                class="input"
-                type="number"
-                min="50"
-                max="300"
-                step="5"
-                value={defaultHomeLogoScale("desktop", defaultTheme, selectedVariant)}
-                oninput={defaultLogoScaleInputHandler("desktop", selectedVariant)}
-              />
-              %
-            </span>
-          </div>
-          <div
-            class="appearance-logo-scale-row appearance-default-scale-row"
-            class:is-dirty={isThemeHomeLogoScaleDirty(defaultTheme, "mobile", selectedVariant)}
-          >
-            <span class="appearance-logo-scale-label">
-              {at("appearance_logo_mobile", {}, "Mobile logo")}
-              {#if isThemeHomeLogoScaleDirty(defaultTheme, "mobile", selectedVariant)}
-                <AdminBadge variant="warning"
-                  >{at("settings_badge_dirty", {}, "Changed")}</AdminBadge
-                >
-              {/if}
-            </span>
-            <RangeInput
-              class="appearance-logo-scale-range"
-              min="50"
-              max="300"
-              step="5"
-              ariaLabel={at("appearance_logo_mobile", {}, "Mobile logo")}
-              value={defaultHomeLogoScale("mobile", defaultTheme, selectedVariant)}
-              onValueChange={defaultLogoScaleSelectHandler("mobile", selectedVariant)}
-            />
-            <span class="appearance-logo-scale-value">
-              <Input
-                class="input"
-                type="number"
-                min="50"
-                max="300"
-                step="5"
-                value={defaultHomeLogoScale("mobile", defaultTheme, selectedVariant)}
-                oninput={defaultLogoScaleInputHandler("mobile", selectedVariant)}
-              />
-              %
-            </span>
-          </div>
+          {#if defaultTheme}{#key defaultTheme.key + editorVariant}<HomeLogoPreview
+                {at}
+                prepare={() => prepareLogoPreview(defaultTheme!.key, editorVariant)}
+                height={(mode) => defaultHomeLogoScale(mode, defaultTheme, editorVariant)}
+                width={(mode) =>
+                  Number(
+                    defaultTokens["home_logo_width_" + mode] ??
+                      defaultHomeLogoScale(mode, defaultTheme, editorVariant)
+                  )}
+                setHeight={(mode, value) =>
+                  defaultLogoScaleSelectHandler(mode, editorVariant)(value)}
+                setWidth={(mode, value) =>
+                  defaultTokenSelectHandler(
+                    "home_logo_width_" + mode,
+                    editorVariant
+                  )(String(value))}
+              />{/key}{/if}
         </section>
       </div>
 

@@ -10,14 +10,25 @@ const telegramStatus = initialParams.get("telegram_auth") || "";
 const scenario = initialParams.get("merge_demo") || "";
 let pending =
   externalStatus.includes("account_merge_") || telegramStatus.startsWith("account_merge_");
-const sourceProvider = externalStatus.split(":")[0] || "telegram";
+let sourceProvider = externalStatus.split(":")[0] || "telegram";
 let confirmed =
   externalStatus.endsWith(":account_merge_ready") || telegramStatus === "account_merge_ready";
+
+let sourceEmail = "";
+
+let onMerge: (() => void) | undefined;
+export function beginDemoEmailMerge(complete: () => void, email = "") {
+  pending = true;
+  confirmed = false;
+  sourceProvider = "email";
+  sourceEmail = email;
+  onMerge = complete;
+}
 
 export function accountMergeDemoResponse(path: string, options: RequestInit): unknown {
   if (!path.startsWith("/account/merge/")) return undefined;
   const method = String(options.method || "GET").toUpperCase();
-  const emailAvailable = scenario !== "provider-only";
+  const emailAvailable = scenario !== "provider-only" && !onMerge;
   if (path === "/account/merge/cancel" && method === "POST") {
     pending = false;
     confirmed = false;
@@ -40,12 +51,19 @@ export function accountMergeDemoResponse(path: string, options: RequestInit): un
     confirmed = true;
     return { ok: true };
   }
+  if (path === "/account/merge/telegram/verify" && method === "POST") {
+    if (!jsonBody(options).init_data) return { ok: false, error: "invalid_auth" };
+    confirmed = true;
+    return { ok: true };
+  }
   if (path === "/account/merge/status" && method === "GET") {
     return {
       ok: true,
       provider: sourceProvider,
-      providers:
-        scenario === "future"
+      source_email: sourceProvider === "email" ? sourceEmail : "",
+      providers: onMerge
+        ? ["telegram", "passkey"]
+        : scenario === "future"
           ? ["future-provider"]
           : ["google", "discord", "yandex", "telegram", "passkey"],
       target_confirmed: confirmed,
@@ -63,6 +81,8 @@ export function accountMergeDemoResponse(path: string, options: RequestInit): un
       return { ok: false, error: "invalid_code" };
     pending = false;
     confirmed = false;
+    onMerge?.();
+    onMerge = undefined;
     return { ok: true, csrf_token: "local-preview-csrf" };
   }
   return { ok: false, error: "not_found" };

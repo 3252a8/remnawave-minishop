@@ -56,6 +56,7 @@ export type BillingState = {
   payBusy: boolean;
   checkoutPromoInput: string;
   checkoutPromoAutoApply: boolean;
+  checkoutPromoSuggested?: boolean;
   checkoutPromoAppliedCode: string;
   checkoutPromoStatus: string;
   checkoutPromoIsError: boolean;
@@ -64,6 +65,7 @@ export type BillingState = {
   checkoutPromoDiscountPercent: number;
   checkoutPromoAppliesTo: string;
   checkoutPromoMinSubscriptionDays: number | null;
+  checkoutPromoExactSubscriptionDays: number | null;
   checkoutPromoMinTrafficGb: number | null;
   checkoutAddonPreset: CheckoutAddonPreset | null;
 };
@@ -104,6 +106,29 @@ export type BillingStore = BillingState & {
   loadDeviceTopupOptions(): Promise<void>;
   createDeviceTopupPayment(options?: PartnerBalancePaymentOptions): Promise<void>;
 };
+
+// Why device packages cannot be bought: the API refuses with `device_topup_<reason>`, and the
+// devices screen already explains each reason.
+const DEVICE_TOPUP_UNAVAILABLE_REASONS = [
+  "section_disabled",
+  "tariffs_unavailable",
+  "subscription_inactive",
+  "missing_tariff",
+  "trial_subscription",
+  "tariff_not_found",
+  "tariff_disabled",
+  "unsupported_billing_model",
+  "unlimited_devices",
+  "no_purchasable_packages",
+  "tariff_mismatch",
+] as const;
+
+export const DEVICE_TOPUP_UNAVAILABLE_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
+  DEVICE_TOPUP_UNAVAILABLE_REASONS.map((reason) => [
+    `device_topup_${reason}`,
+    `wa_device_topup_unavailable_${reason}`,
+  ])
+);
 
 export function asBillingRecord(value: unknown): BillingRecord {
   return value && typeof value === "object" ? (value as BillingRecord) : {};

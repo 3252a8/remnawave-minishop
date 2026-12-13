@@ -22,6 +22,8 @@ function sharedPromoActivations(): components["schemas"]["PromoActivationOut"][]
   )?.user;
   return [REVIEW_SOURCE_ID, Number(target?.user_id)].map((userId, index) => ({
     activation_id: 970001 + index,
+    from_tariff_key: null,
+    to_tariff_key: null,
     promo_id: REVIEW_PROMO_ID,
     user_id: reviewMergedTarget ?? userId,
     user_label:
@@ -33,6 +35,8 @@ function sharedPromoActivations(): components["schemas"]["PromoActivationOut"][]
     telegram_id: null,
     activated_at: index === 0 ? "2030-04-12T12:00:00Z" : "2030-04-10T12:00:00Z",
     bonus_days: 7,
+    balance_amount_minor: null,
+    balance_currency: null,
     granted_days: 7,
     granted_gb: null,
     granted_regular_traffic_gb: null,

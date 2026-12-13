@@ -347,6 +347,19 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+.partner-promo-offer {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--panel-2);
+}
+.partner-promo-offer h3 {
+  margin: 0;
+}
+.partner-promo-offer > small {
+  color: var(--muted);
+  line-height: 1.45;
+}
 .partner-link-label {
   display: flex;
   align-items: center;

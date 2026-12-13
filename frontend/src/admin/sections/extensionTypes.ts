@@ -128,6 +128,8 @@ export interface AdminSectionTabDescriptor extends FeatureBoundDescriptor {
 export interface AdminUiSlotDescriptor extends AdminSectionTabDescriptor {
   target: string;
   placement?: "before" | "after" | "replace";
+  /** Icon for compact entry points, such as the ticket header button on phones. */
+  icon?: unknown;
 }
 
 export interface AdminUserDetailPanelProps {

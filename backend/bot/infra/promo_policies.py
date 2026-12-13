@@ -7,8 +7,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from bot.services.partner_checkout_promos import (
+    partner_checkout_suggestion,
+    partner_redemption_allowed,
+)
 from bot.services.promo_effects import PromoEffects
 from db.dal import promo_code_dal
+from db.dal.promo_usage_dal import can_repeat_activation
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +65,7 @@ class PromoCheckoutSuggestionContext:
     sale_mode_base: str | None = None
     months: int | None = None
     traffic_gb: float | None = None
+    partner_program_enabled: bool = True
 
 
 PromoCheckoutSuggestionProvider = Callable[
@@ -97,7 +103,11 @@ async def _core_state_policy(ctx: PromoRedemptionContext) -> PromoRedemptionDeci
             ctx.payment_id
         ):
             return PromoRedemptionDecision.allow()
-        return PromoRedemptionDecision.deny("promo_code_already_used_by_user")
+        maximum = getattr(promo, "max_uses_per_user", 1)
+        if not ctx.effects.allows_repeat_purchases or not await can_repeat_activation(
+            ctx.session, int(promo.promo_code_id), ctx.user_id, maximum
+        ):
+            return PromoRedemptionDecision.deny("promo_code_already_used_by_user")
     has_pending = await promo_code_dal.user_has_pending_payment_with_promo(
         ctx.session,
         ctx.user_id,
@@ -184,6 +194,8 @@ async def evaluate_promo_access(
     *,
     include_policies: bool = True,
 ) -> PromoRedemptionDecision:
+    if getattr(ctx.promo_model, "partner_id", None) and not await partner_redemption_allowed(ctx):
+        return PromoRedemptionDecision.deny("promo_code_not_found")
     recipient = getattr(ctx.promo_model, "user_id", None)
     if recipient is not None and int(recipient) != int(ctx.user_id):
         return PromoRedemptionDecision.deny("promo_code_not_found")
@@ -238,7 +250,7 @@ async def resolve_promo_checkout_suggestions(
 
     suggestions: list[str] = []
     seen: set[str] = set()
-    for provider in tuple(_promo_checkout_suggestion_providers):
+    for provider in (partner_checkout_suggestion, *tuple(_promo_checkout_suggestion_providers)):
         try:
             result = provider(ctx)
             if inspect_module.isawaitable(result):

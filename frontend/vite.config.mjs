@@ -100,35 +100,25 @@ export default defineConfig(({ command, mode }) => {
           // the hash no matter what a source file is called.
           chunkFileNames: (chunkInfo) =>
             `${outputBase}.${String(chunkInfo.name || "chunk").replace(/[^A-Za-z0-9_-]+/g, "-")}.[hash].js`,
-          manualChunks: isAdminBuild
-            ? (id) => {
-                const normalizedId = id.split(path.sep).join("/");
-                if (normalizedId.includes("/node_modules/cytoscape/")) {
-                  return "admin-graph";
-                }
-                if (normalizedId.includes("/node_modules/uplot/")) {
-                  return "admin-chart";
-                }
-                if (normalizedId.includes("/node_modules/")) {
-                  return "admin-vendor";
-                }
-              }
-            : (id) => {
-                // The editor is only mounted on the support screens, and it is
-                // the heaviest thing the customer app can pull in. Keeping its
-                // dependencies together makes that one chunk cacheable instead
-                // of smeared across every screen that lazily needs it.
-                const normalizedId = id.split(path.sep).join("/");
-                if (
-                  normalizedId.includes("/node_modules/@tiptap/") ||
-                  normalizedId.includes("/node_modules/prosemirror-") ||
-                  normalizedId.includes("/node_modules/orderedmap/") ||
-                  normalizedId.includes("/node_modules/w3c-keyname/") ||
-                  normalizedId.includes("/node_modules/rope-sequence/")
-                ) {
-                  return "richtext";
-                }
-              },
+          manualChunks: (id) => {
+            const normalizedId = id.split(path.sep).join("/");
+            if (!normalizedId.includes("/node_modules/")) return;
+            // Keep the editor out of both startup bundles. Support, messages
+            // and document editing load these dependencies on demand.
+            if (
+              normalizedId.includes("/node_modules/@tiptap/") ||
+              normalizedId.includes("/node_modules/prosemirror-") ||
+              normalizedId.includes("/node_modules/orderedmap/") ||
+              normalizedId.includes("/node_modules/w3c-keyname/") ||
+              normalizedId.includes("/node_modules/rope-sequence/")
+            ) {
+              return "richtext";
+            }
+            if (!isAdminBuild) return;
+            if (normalizedId.includes("/node_modules/cytoscape/")) return "admin-graph";
+            if (normalizedId.includes("/node_modules/uplot/")) return "admin-chart";
+            return "admin-vendor";
+          },
           assetFileNames: (assetInfo) => {
             if (assetInfo.name && assetInfo.name.endsWith(".css")) {
               return `${outputBase}.css`;

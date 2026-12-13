@@ -52,6 +52,7 @@ def _settings(required_channel_id, required_channel_link="https://t.me/example")
         REQUIRED_CHANNEL_ID=required_channel_id,
         REQUIRED_CHANNEL_LINK=required_channel_link,
         ADMIN_IDS=[],
+        REQUIRED_CHANNEL_RECHECK_ENABLED=True,
         REQUIRED_CHANNEL_VERIFICATION_TTL_SECONDS=900,
         DEFAULT_LANGUAGE="en",
     )
@@ -209,6 +210,25 @@ def test_fresh_cache_expires_and_explicit_check_bypasses_positive(monkeypatch):
             is False
         )
         assert len(bot.calls) == 2
+
+    asyncio.run(run())
+
+
+def test_first_verification_survives_leaving_only_for_the_same_identity_and_channel(monkeypatch):
+    async def run():
+        bot = FakeBot(status="left")
+        settings = _settings(1234567890)
+        settings.REQUIRED_CHANNEL_RECHECK_ENABLED = False
+        user = _db_user(verified=False, verified_for=-1001234567890)
+        user.channel_first_verified_telegram_id = user.telegram_id
+        user.channel_first_verified_for = -1001234567890
+        assert await membership.check_membership(AsyncMock(), bot, settings, user)
+        assert not bot.calls
+        user.channel_first_verified_telegram_id += 1
+        assert not await membership.check_membership(AsyncMock(), bot, settings, user)
+        settings.REQUIRED_CHANNEL_RECHECK_ENABLED = True
+        user.channel_first_verified_telegram_id = user.telegram_id
+        assert not await membership.check_membership(AsyncMock(), bot, settings, user)
 
     asyncio.run(run())
 

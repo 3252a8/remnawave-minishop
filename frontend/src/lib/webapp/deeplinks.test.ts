@@ -12,6 +12,10 @@ function withSearch(search: string) {
   vi.stubGlobal("window", { location: { search } });
 }
 
+it("leaves the admin checkout settings in the admin cabinet under a route prefix", () => {
+  expect(parseCheckoutDeeplink({ pathname: "/shop/admin/settings/payments/checkout" })).toBeNull();
+});
+
 describe("checkout promo deeplinks", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

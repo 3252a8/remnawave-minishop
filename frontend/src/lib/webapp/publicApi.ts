@@ -77,6 +77,7 @@ type ApiClientOptions = {
   getEmojiCacheScope?: () => string;
   getTariffAccessCode?: () => string;
   onUnauthorized?: () => void;
+  onCheckoutEmailRequired?: () => void;
   onMaintenance?: () => void;
   mockApi?: MockApi | null;
   getMockContext?: () => MockContext;
@@ -84,17 +85,13 @@ type ApiClientOptions = {
 };
 
 const DEFAULT_API_REQUEST_TIMEOUT_MS = 15000;
-const WEBAPP_API_BASE = "/api";
+import { buildApiUrl } from "./apiUrl";
+export { buildApiUrl } from "./apiUrl";
 
-export function buildApiUrl(path: string): string {
-  const value = String(path || "").trim();
-  if (!value) return WEBAPP_API_BASE;
-  if (value.startsWith("/api")) return value;
-  return `${WEBAPP_API_BASE}/${value.replace(/^\/+/, "")}`;
-}
+type ApiRequestOptions = RequestInit & { background?: boolean };
 
 export type ApiClient = {
-  api<Path extends ApiPathInput, Options extends RequestInit | undefined = undefined>(
+  api<Path extends ApiPathInput, Options extends ApiRequestOptions | undefined = undefined>(
     path: Path,
     options?: Options
   ): Promise<ApiResponseFor<Path, Options>>;
@@ -488,29 +485,12 @@ export type AdminUserAction =
   | "hwid-device-limit"
   | "hwid-devices/reset"
   | "traffic-grant"
+  | "traffic-reset"
   | "balance-adjustment"
   | "balance-conversion"
+  | "referral-preference"
   | "notification-preferences";
-type AdminUserActionTemplate =
-  | "/api/admin/users/{user_id}/ban"
-  | "/api/admin/users/{user_id}/message"
-  | "/api/admin/users/{user_id}/message/preview"
-  | "/api/admin/users/{user_id}/telegram-profile-link"
-  | "/api/admin/users/{user_id}/extend"
-  | "/api/admin/users/{user_id}/tariff"
-  | "/api/admin/users/{user_id}/reset-trial"
-  | "/api/admin/users/{user_id}/subscription-reissue"
-  | "/api/admin/users/{user_id}/squad-overrides"
-  | "/api/admin/users/{user_id}/squad-overrides/refresh"
-  | "/api/admin/users/{user_id}/premium-override"
-  | "/api/admin/users/{user_id}/regular-traffic-override"
-  | "/api/admin/users/{user_id}/traffic-strategy"
-  | "/api/admin/users/{user_id}/hwid-device-limit"
-  | "/api/admin/users/{user_id}/hwid-devices/reset"
-  | "/api/admin/users/{user_id}/traffic-grant"
-  | "/api/admin/users/{user_id}/balance-adjustment"
-  | "/api/admin/users/{user_id}/balance-conversion"
-  | "/api/admin/users/{user_id}/notification-preferences";
+type AdminUserActionTemplate = `/api/admin/users/{user_id}/${AdminUserAction}`;
 export type AdminUserActionPath = BuiltApiPath<AdminUserActionTemplate>;
 export function buildAdminUserActionPath(
   userId: string | number,
@@ -647,9 +627,14 @@ export function buildAdminAppearanceFaviconPath(): AdminAppearanceFaviconPath {
   return "/admin/appearance/favicon";
 }
 
-export type AdminTranslationsPath = "/admin/translations";
-export function buildAdminTranslationsPath(): AdminTranslationsPath {
-  return "/admin/translations";
+export type AdminTranslationsPath = BuiltApiPath<"/api/admin/translations">;
+export function buildAdminTranslationsPath(
+  options?: { index: true } | { groupId: string }
+): AdminTranslationsPath {
+  if (!options) return builtApiPath<"/api/admin/translations">("/admin/translations");
+  const query =
+    "index" in options ? "view=index" : `group_id=${encodeURIComponent(options.groupId)}`;
+  return builtApiPath<"/api/admin/translations">(`/admin/translations?${query}`);
 }
 
 export type AdminBackupsPath = "/admin/backups";
@@ -868,6 +853,7 @@ export function createApiClient({
   getEmojiCacheScope = () => "",
   getTariffAccessCode = () => "",
   onUnauthorized = () => {},
+  onCheckoutEmailRequired = () => {},
   onMaintenance = () => {},
   mockApi = null,
   getMockContext = () => ({}),
@@ -897,9 +883,9 @@ export function createApiClient({
     return headers;
   }
 
-  async function requestJson(
+  async function sendJson(
     path: string,
-    options: RequestInit = {}
+    { background, ...options }: ApiRequestOptions = {}
   ): Promise<Record<string, unknown>> {
     if (mockApi) return (await mockApi(path, options, getMockContext())) as Record<string, unknown>;
 
@@ -913,14 +899,21 @@ export function createApiClient({
       path,
       { ...options, headers },
       requestTimeoutMs,
-      onUnauthorized,
-      onMaintenance
+      background ? () => {} : onUnauthorized,
+      background ? undefined : onMaintenance
     );
+  }
+
+  async function requestJson(path: string, options: ApiRequestOptions = {}) {
+    const payload = await sendJson(path, options);
+    if (!options.background && payload.error === "checkout_email_required")
+      onCheckoutEmailRequired();
+    return payload;
   }
 
   async function api<
     Path extends ApiPathInput,
-    Options extends RequestInit | undefined = undefined,
+    Options extends ApiRequestOptions | undefined = undefined,
   >(path: Path, options: Options = {} as Options): Promise<ApiResponseFor<Path, Options>> {
     return (await requestJson(path, options)) as ApiResponseFor<Path, Options>;
   }

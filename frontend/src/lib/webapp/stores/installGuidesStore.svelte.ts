@@ -9,6 +9,7 @@ import { recordField, recordOrNull, stringField, type WebappRecord } from "../do
 import { buildPublicSubscriptionGuidesPath, buildSubscriptionGuidesPath } from "../publicApi";
 import { unwrap } from "../publicApi";
 import { guideDocumentToConfig } from "../guideDocument";
+import { requestErrorMessage } from "../requestErrors";
 
 type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 type GuidesResponse =
@@ -114,9 +115,8 @@ export function createInstallGuidesStore({
         const next = applyResponse(path, response);
         return next;
       } catch (error: unknown) {
-        const message =
-          stringField(recordField(error).message) ||
-          t("wa_install_unavailable", {}, "Instructions unavailable");
+        // A rejected reply resolves with its own code; only a server or network failure lands here.
+        const message = requestErrorMessage(error, t, { fallbackKey: "wa_install_unavailable" });
         if (typeof showToast === "function") showToast(message);
         const next = {
           enabled: false,

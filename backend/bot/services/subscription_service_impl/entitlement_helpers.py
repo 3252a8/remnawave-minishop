@@ -1,14 +1,44 @@
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra import events
+from bot.infra.event_payloads import SubscriptionTariffChangedPayload
+from bot.services.checkout_addons import CheckoutAddonGrants
+from config.tariffs_config import Tariff, TariffsConfig
 from db.dal import subscription_dal, tariff_dal, user_dal
+from db.models import Payment, Subscription
+from db.transaction_events import defer_event_until_commit
 
+from ._typing import SubscriptionServiceMixinContract
 from .panel_identity import PanelUserCreateOptions
 
 logger = logging.getLogger(__name__)
+
+
+def defer_tariff_change(
+    session: AsyncSession,
+    user_id: int,
+    subscription: Subscription,
+    previous_tariff_key: str | None,
+    tariff_key: str | None,
+    trigger: Literal["activation", "extension", "switch"],
+) -> None:
+    if previous_tariff_key != tariff_key and events.has_subscribers(
+        events.SUBSCRIPTION_TARIFF_CHANGED
+    ):
+        defer_event_until_commit(
+            session,
+            SubscriptionTariffChangedPayload(
+                user_id=user_id,
+                subscription_id=subscription.subscription_id,
+                previous_tariff_key=previous_tariff_key,
+                tariff_key=tariff_key,
+                trigger=trigger,
+            ),
+        )
 
 
 async def deactivate_replaced_panel_subscriptions(
@@ -30,6 +60,21 @@ def subscription_is_trial(subscription: Any | None) -> bool:
     provider = str(getattr(subscription, "provider", "") or "").strip().lower()
     status = str(getattr(subscription, "status_from_panel", "") or "").strip().upper()
     return provider == "trial" or status == "TRIAL"
+
+
+def period_purchase_requires_tariff_switch(
+    catalog: TariffsConfig, active: Subscription | None, target: Tariff
+) -> bool:
+    if target.billing_model != "period" or active is None or subscription_is_trial(active):
+        return False
+    active_key = str(getattr(active, "tariff_key", "") or "").strip()
+    if not active_key:
+        return False
+    active_tariff = catalog.get(active_key)
+    if active_tariff is not None and active_tariff.billing_model == "traffic":
+        return False
+    target_tariff = catalog.get(target.key) or target
+    return (active_tariff.key if active_tariff else active_key) != target_tariff.key
 
 
 def immutable_subscription_start(
@@ -79,6 +124,9 @@ def panel_user_create_options(
     tag: str | None = None,
     *,
     is_trial: bool = False,
+    tariff: Tariff | None = None,
+    previous_subscription: Subscription | None = None,
+    include_premium: bool = True,
 ) -> PanelUserCreateOptions:
     return PanelUserCreateOptions(
         default_expire_days=1,
@@ -90,6 +138,9 @@ def panel_user_create_options(
         external_squad_uuid=external_squad_uuid,
         tag=tag,
         is_trial=is_trial,
+        tariff=tariff,
+        previous_subscription=previous_subscription,
+        include_premium=include_premium,
     )
 
 
@@ -154,3 +205,73 @@ async def record_traffic_topup_best_effort(
             kind,
             subscription_id,
         )
+
+
+def checkout_context_matches(
+    service: SubscriptionServiceMixinContract,
+    checkout_grants: CheckoutAddonGrants,
+    current_active_sub: Subscription | None,
+    current_active_is_trial: bool,
+    tariff: Tariff | None,
+    payment: Payment | None,
+    payment_db_id: int | None,
+    allow_subscription_end_change: bool,
+    *,
+    catalog: TariffsConfig | None,
+) -> bool:
+    if checkout_grants.active_context_present:
+        from bot.payment_providers.shared.entitlement_context import (
+            preflight_payment_entitlement,
+        )
+
+        current_subscription_id = (
+            int(current_active_sub.subscription_id) if current_active_sub is not None else None
+        )
+        current_end_at = service._as_aware_utc(
+            getattr(current_active_sub, "end_date", None) if current_active_sub else None
+        )
+        if current_subscription_id != checkout_grants.active_subscription_id or (
+            current_end_at != checkout_grants.active_end_at
+            and not (
+                allow_subscription_end_change
+                and preflight_payment_entitlement(
+                    payment, current_active_sub, allow_subscription_end_change=True
+                ).allowed
+            )
+        ):
+            logger.error(
+                "Checkout quote became stale for payment %s: subscription=%s/%s end=%s/%s",
+                payment_db_id,
+                checkout_grants.active_subscription_id,
+                current_subscription_id,
+                checkout_grants.active_end_at,
+                current_end_at,
+            )
+            return False
+    if (
+        catalog
+        and tariff
+        and not getattr(payment, "is_auto_renew", False)
+        and period_purchase_requires_tariff_switch(catalog, current_active_sub, tariff)
+    ):
+        logger.warning(
+            "Subscription payment %s requires a tariff switch before activation",
+            payment_db_id,
+        )
+        return False
+    if checkout_grants.has_addons and current_active_sub and tariff and not current_active_is_trial:
+        active_key = str(getattr(current_active_sub, "tariff_key", "") or "").strip()
+        active_tariff = (
+            tariff
+            if active_key == tariff.key
+            else (service._resolve_tariff(active_key) if active_key else None)
+        )
+        if active_tariff is None or active_tariff.key != tariff.key:
+            logger.error(
+                "Subscription checkout cannot switch tariff for payment %s: %s -> %s",
+                payment_db_id,
+                active_key,
+                tariff.key,
+            )
+            return False
+    return True

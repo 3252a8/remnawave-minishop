@@ -16,15 +16,14 @@ const editUrl =
     description:
       'Swagger UI для OpenAPI-контракта Remnawave Minishop HTTP API.',
     editUrl,
+    tableOfContents: false,
   }}
 >
   <link rel="stylesheet" href={swaggerUiStylesUrl} />
 
-  <p>
-    Эта страница показывает тот же OpenAPI-контракт, который публикуется как
-    <a href="/openapi.json"><code>/openapi.json</code></a>. Спецификация
-    генерируется из живого <code>aiohttp</code>-роутера и используется для
-    frontend-типов.
+  <p class="api-intro">
+    Найдите группу методов по тегу, например <code>account</code>.
+    Откройте метод для просмотра параметров и схемы ответа. Отправка запросов отключена.
   </p>
 
   <div class="api-reference-actions">
@@ -34,7 +33,7 @@ const editUrl =
     </a>
   </div>
 
-  <section class="api-reference-shell" aria-label="Swagger UI">
+  <section class="api-reference-shell not-content" aria-label="Swagger UI">
     <div id="swagger-ui" data-openapi-url="/openapi.json"></div>
   </section>
 
@@ -61,6 +60,14 @@ const editUrl =
         url: target.dataset.openapiUrl || '/openapi.json',
         dom_id: '#swagger-ui',
         deepLinking: true,
+        filter: true,
+        onComplete() {
+          const filter = target.querySelector('input.operation-filter-input');
+          if (filter) {
+            filter.placeholder = 'Фильтр по тегу';
+            filter.setAttribute('aria-label', filter.placeholder);
+          }
+        },
         displayRequestDuration: true,
         supportedSubmitMethods: [],
         presets: [window.SwaggerUIBundle.presets.apis],
@@ -74,6 +81,23 @@ const editUrl =
 </StarlightPage>
 
 <style is:global>
+  .main-pane:has(.api-reference-shell) .sl-container { max-width: 68rem; }
+  .sl-markdown-content > .api-intro { margin-top: 0; }
+  .api-reference-shell .swagger-ui .filter .operation-filter-input {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-height: 2.8rem;
+    margin: 0;
+    border-radius: .6rem;
+    border: 1px solid var(--api-reference-border);
+    background: var(--api-reference-panel-soft);
+    color: var(--api-reference-text);
+    font-size: 1rem;
+  }
+  .api-reference-shell .swagger-ui .filter .operation-filter-input::placeholder { color: var(--api-reference-muted); opacity: 1; }
+  .api-reference-shell .swagger-ui .filter .operation-filter-input:focus { outline: 2px solid var(--minishop-brand); }
+  .api-reference-shell .swagger-ui .opblock-summary-path { min-width: 0; overflow-wrap: anywhere; }
   .api-reference-actions {
     display: flex;
     flex-wrap: wrap;
@@ -166,7 +190,7 @@ const editUrl =
   }
 
   .api-reference-shell .swagger-ui .information-container.wrapper {
-    padding-top: 1.35rem;
+    padding-top: 1.15rem;
   }
 
   .api-reference-shell .swagger-ui .info {
@@ -194,9 +218,39 @@ const editUrl =
   }
 
   .api-reference-shell .swagger-ui .info .title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem .85rem;
     color: var(--api-reference-title);
-    font-size: clamp(1.45rem, 3vw, 2rem);
-    line-height: 1.15;
+    font-weight: 600;
+    font-size: clamp(1.25rem, 3vw, 1.7rem);
+    line-height: 1.25;
+  }
+
+  .api-reference-shell .swagger-ui .info .title > span {
+    display: flex;
+    gap: .45rem;
+  }
+
+  .api-reference-shell .swagger-ui .info .title small {
+    position: static;
+    margin: 0;
+    padding: .22rem .45rem;
+    border-radius: .35rem;
+  }
+
+  .api-reference-shell .swagger-ui .info .title small pre {
+    color: white;
+    background: transparent;
+    font-size: .8rem;
+    line-height: 1.25;
+  }
+
+  .api-reference-shell .swagger-ui .info .base-url,
+  .api-reference-shell .swagger-ui .info .link {
+    display: inline-block;
+    margin-top: .65rem;
   }
 
   .api-reference-shell .swagger-ui .info .base-url,
@@ -429,15 +483,46 @@ const editUrl =
   }
 
   @media (max-width: 46rem) {
+    .api-reference-actions { margin-block: 1rem; }
+    .api-reference-button { flex: 1 1 100%; min-height: 2.75rem; }
     .api-reference-shell {
       margin-inline: calc(var(--sl-content-pad-x) * -1);
-      border-right: 0;
-      border-left: 0;
+      border-inline: 0;
       border-radius: 0;
     }
 
-    .api-reference-shell .swagger-ui .wrapper {
-      padding-inline: 0.65rem;
+    .api-reference-shell .swagger-ui .wrapper { padding-inline: var(--sl-content-pad-x); }
+    .api-reference-shell .swagger-ui .info { margin-bottom: 1.1rem; }
+    .api-reference-shell .swagger-ui .info .title > span { flex-basis: 100%; }
+    .api-reference-shell .swagger-ui .opblock-tag {
+      padding: .8rem .4rem .8rem 0;
+      font-size: 1.2rem;
+    }
+    .api-reference-shell .swagger-ui .opblock .opblock-summary {
+      padding: .75rem;
+      align-items: flex-start;
+    }
+    .api-reference-shell .swagger-ui .opblock .opblock-summary-control {
+      min-width: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .5rem;
+    }
+    .api-reference-shell .swagger-ui .opblock .opblock-summary-path-description-wrapper {
+      width: 100%;
+      min-width: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: .3rem;
+      padding: 0;
+    }
+    .api-reference-shell .swagger-ui .opblock .opblock-summary-path,
+    .api-reference-shell .swagger-ui .opblock .opblock-summary-description {
+      max-width: 100%;
+      padding: 0;
+      text-align: left;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
     }
   }
 </style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PaymentIconFiles from "./PaymentIconFiles.svelte";
+  import { paymentSettingImage, providerMark } from "$lib/webapp/paymentIconImage";
   import IconPickerDialog from "./IconPickerDialog.svelte";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type { AdminSettingField } from "$lib/admin/settingsSections";
@@ -35,7 +37,15 @@
   } = $props();
 </script>
 
+{#snippet paymentImages()}{#if iconPickerField}<PaymentIconFiles
+      {at}
+      logo={providerMark(iconPickerField.provider_logo_url)}
+      onselect={selectIcon}
+    />{/if}{/snippet}
+
 <IconPickerDialog
+  currentImage={paymentSettingImage(iconValue(iconPickerField), iconPickerField?.provider_logo_url)}
+  images={iconPickerField?.key?.endsWith("_WEBAPP_ICON") ? paymentImages : undefined}
   {at}
   open={Boolean(iconPickerField)}
   description={iconPickerField ? fieldLabelText(iconPickerField) : ""}

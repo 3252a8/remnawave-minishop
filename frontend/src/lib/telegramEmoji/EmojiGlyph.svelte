@@ -25,7 +25,7 @@
   }: {
     fallback?: string;
     url?: string | null;
-    size?: number;
+    size?: number | string;
     fillContainer?: boolean;
     loadMedia?: TelegramEmojiMediaApi;
     /** ID-based media stays in the host's authenticated scope, including a single ticket. */
@@ -106,7 +106,7 @@
   bind:this={element}
   class="emoji-glyph"
   class:emoji-glyph--fill={fillContainer}
-  style={`--emoji-size: ${size}px`}
+  style:--emoji-size={typeof size === "number" ? `${size}px` : size}
   data-emoji-loading={loading ? "" : undefined}
   aria-hidden="true"
 >

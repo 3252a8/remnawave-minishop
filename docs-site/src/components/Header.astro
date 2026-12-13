@@ -87,7 +87,7 @@ const docsVersionItem = navItems.find((item) => item.docsVersion)
 
 ---
 
-<div class="box-border flex h-full items-center gap-2">
+<div class="minishop-topbar box-border flex h-full items-center gap-2">
   <div
     class:list={[
       '-m-3 overflow-clip p-3',
@@ -148,7 +148,7 @@ const docsVersionItem = navItems.find((item) => item.docsVersion)
   {
     !hasSidebar && nav.length > 0 && (
       <details class="minishop-mobile-nav md:hidden print:hidden">
-        <summary aria-label="Menu">
+        <summary aria-label="Разделы сайта">
           <span aria-hidden="true" />
         </summary>
         <div class="minishop-mobile-nav-panel">
@@ -256,7 +256,7 @@ const docsVersionItem = navItems.find((item) => item.docsVersion)
     background: var(--sl-color-gray-6);
   }
 
-  @media (min-width: 48rem) and (max-width: 90rem) {
+  @media (min-width: 48rem) and (max-width: 84rem) {
     .minishop-desktop-nav {
       font-size: 0.8125rem;
     }
@@ -293,4 +293,49 @@ const docsVersionItem = navItems.find((item) => item.docsVersion)
       display: none;
     }
   }
+
+  @media (min-width: 50rem) and (max-width: 57rem),
+         (min-width: 64.01rem) and (max-width: 67rem) {
+    .minishop-topbar { margin-inline: -.5rem; gap: .25rem; }
+    .minishop-desktop-nav { gap: 0; padding-inline: 0; }
+    .minishop-nav-item { padding-inline: .2rem; }
+    .minishop-nav-item.minishop-pro-link { margin-left: 0; }
+  }
 </style>
+
+<script>
+  // Nova currently writes the expanded state into aria-controls. Keep the
+  // sidebar reference stable and expose the state to assistive technology.
+  const sidebarButton = document.querySelector<HTMLElement>('nova-mobile-menu-toggle')
+  if (sidebarButton) {
+    const syncMenu = () => {
+      const expanded = document.body.hasAttribute('data-mobile-menu-expanded')
+      sidebarButton.setAttribute('aria-expanded', String(expanded))
+      sidebarButton.setAttribute('aria-controls', 'starlight__sidebar')
+    }
+    syncMenu()
+    new MutationObserver(syncMenu).observe(document.body, {
+      attributes: true, attributeFilter: ['data-mobile-menu-expanded'],
+    })
+    sidebarButton.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.body.hasAttribute('data-mobile-menu-expanded')) {
+        sidebarButton.click()
+      }
+    })
+  }
+
+  const menu = document.querySelector<HTMLDetailsElement>('.minishop-mobile-nav')
+  if (menu) {
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false
+        menu.querySelector('summary')?.focus()
+      }
+    })
+    for (const type of ['click', 'focusin']) {
+      document.addEventListener(type, (event) => {
+        if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false
+      })
+    }
+  }
+</script>

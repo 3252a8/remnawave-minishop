@@ -22,6 +22,7 @@ from bot.app.web.webapp.cache_helpers import (
 from bot.services.device_detection import DeviceType, RouterPlatform, detect_device
 from bot.services.device_names import DEVICE_NAME_MAX_LENGTH, normalize_device_name
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.utils.traffic_reset import parse_panel_datetime
 from config.settings import Settings
 from db.dal import device_name_dal, user_dal
 
@@ -136,7 +137,7 @@ async def _load_devices_payload(
             "max_devices": max_devices,
             "max_devices_label": _format_devices_limit(max_devices),
             "devices": [
-                _serialize_device(device, index, device_names)
+                _serialize_device(device, index, device_names, for_owner=True)
                 for index, device in enumerate(devices, start=1)
             ],
         },
@@ -290,7 +291,10 @@ async def rename_device_route(request: web.Request) -> web.Response:
         include_me=False,
     )
     return json_response(
-        {"ok": True, "device": _serialize_device(device, index, {device_token: name})}
+        {
+            "ok": True,
+            "device": _serialize_device(device, index, {device_token: name}, for_owner=True),
+        }
     )
 
 
@@ -312,9 +316,12 @@ def _device_hwid_token(hwid: str) -> str:
     return hashlib.sha256(str(hwid or "").encode()).hexdigest()[:32]
 
 
-def _shorten_hwid_for_display(hwid: str | None, max_length: int = 24) -> str:
+def _shorten_hwid_for_display(hwid: str | None, *, for_owner: bool = False) -> str:
     value = str(hwid or "").strip()
-    if len(value) <= max_length:
+    if for_owner:
+        # Keep standard UUIDs intact in the device owner's cabinet.
+        return value if len(value) <= 36 else f"{value[:16]}…{value[-14:]}"
+    if len(value) <= 24:
         return value
     return f"{value[:8]}...{value[-6:]}"
 
@@ -385,7 +392,12 @@ class WebAppDeviceOut(HttpResponseModel):
 
     @classmethod
     def from_panel_device(
-        cls, device: dict[str, Any], index: int, custom_name: str | None = None
+        cls,
+        device: dict[str, Any],
+        index: int,
+        custom_name: str | None = None,
+        *,
+        for_owner: bool = False,
     ) -> "WebAppDeviceOut":
         hwid = str(device.get("hwid") or "").strip()
         model = str(device.get("deviceModel") or "").strip()
@@ -397,7 +409,7 @@ class WebAppDeviceOut(HttpResponseModel):
         )
         default_name = model or platform or f"Device {index}"
         platform_label = " ".join(part for part in (platform, os_version) if part).strip()
-        last_connected_at = device.get("updatedAt") or device.get("createdAt")
+        last_connected_at = parse_panel_datetime(device.get("updatedAt"))
         return cls(
             index=index,
             display_name=custom_name or default_name,
@@ -409,7 +421,7 @@ class WebAppDeviceOut(HttpResponseModel):
             created_at_text=_format_device_datetime(device.get("createdAt")),
             last_connected_at=_serialize_device_datetime(last_connected_at),
             last_connected_at_text=_format_device_datetime(last_connected_at),
-            hwid_short=_shorten_hwid_for_display(hwid),
+            hwid_short=_shorten_hwid_for_display(hwid, for_owner=for_owner),
             token=_device_hwid_token(hwid) if hwid else "",
             can_disconnect=bool(hwid),
             default_name=default_name,
@@ -424,7 +436,11 @@ def _serialize_device(
     device: dict[str, Any],
     index: int,
     device_names: Mapping[str, str] | None = None,
+    *,
+    for_owner: bool = False,
 ) -> dict[str, Any]:
     hwid = str(device.get("hwid") or "").strip()
     custom_name = (device_names or {}).get(_device_hwid_token(hwid)) if hwid else None
-    return WebAppDeviceOut.from_panel_device(device, index, custom_name).model_dump(mode="json")
+    return WebAppDeviceOut.from_panel_device(
+        device, index, custom_name, for_owner=for_owner
+    ).model_dump(mode="json")

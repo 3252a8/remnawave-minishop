@@ -182,6 +182,22 @@ export const communityCategories: CommunityCategory[] = [
           'Устанавливается из Git-репозитория через раздел «Плагины». Требуется Minishop 3.8.0 или новее с Plugin API v1.',
         ],
       },
+      {
+        id: 'minishop-giveaway',
+        name: 'Розыгрыши',
+        author: 'Sechiko',
+        authorUrl: 'https://github.com/Sechiko',
+        repository: 'https://github.com/Sechiko/minishop-giveaway',
+        forge: 'GitHub',
+        preview: '/awesome/minishop-giveaway.webp',
+        previewAlt: 'Список победителей в админке и карточка активного розыгрыша в Mini App',
+        description: 'Клиенты участвуют в розыгрышах через Mini App или Telegram-бота и могут проверить результаты по своим билетам.',
+        tags: ['Билеты', 'Призы', 'Telegram'],
+        details: [
+          'В админке можно задать условия участия, выбрать призы и запланировать рассылку анонсов и итогов.',
+          'В разделе «Плагины» укажите ссылку на репозиторий и ветку main или загрузите ZIP из папки dist. Автор проверил плагин на Minishop 3.8.6.',
+        ],
+      },
     ],
   },
   {
@@ -210,7 +226,7 @@ export const communityCategories: CommunityCategory[] = [
 ];
 
 // Public API snapshot, used until the browser refreshes the count or when offline.
-export const starsVerifiedAt = '2026-11-11';
+export const starsVerifiedAt = '2026-12-13';
 export const repositoryStars: Record<string, number> = {
   'austnv/minishop-themes': 2,
   'BADtochka/liquid-glass-minishop-theme': 2,
@@ -218,7 +234,8 @@ export const repositoryStars: Record<string, number> = {
   'drobyazkome/avio-minishop-theme': 0,
   'kiroproject/kiro-push': 0,
   'kiroproject/kiro-wheel': 0,
-  'not-omibranch/minishop-theme-luna': 0,
-  'tagashi666/ai-support': 30,
+  'not-omibranch/minishop-theme-luna': 1,
+  'Sechiko/minishop-giveaway': 1,
+  'tagashi666/ai-support': 29,
   'wormy09/minishop-theme-cyberpunk2077': 1,
 };

@@ -1,4 +1,5 @@
 import { mount } from "svelte";
+import { listenForInstall } from "./lib/webapp/pwaInstall.svelte";
 import { readJsonScript } from "./lib/webapp/browser.js";
 import { createI18n } from "./lib/webapp/i18n.js";
 import { createApiClient } from "./lib/webapp/publicApi.js";
@@ -21,6 +22,8 @@ import "./styles.css";
 
 const RUNTIME_BASE = "/demo/runtime";
 const DEFAULT_FAVICON_DIGEST = "19b2a242e5b7bc2d";
+listenForInstall("/demo/runtime");
+
 const DEMO_HOME_LOGO_SCALE = 70;
 
 type DemoTheme = {
@@ -81,11 +84,11 @@ async function loadInstallGuidesConfig(): Promise<void> {
 }
 
 function prepareMockConfig(mockMode: string): void {
-  restoreDemoSettings();
   const logoUrl = runtimePath("default-brand/default-logo.webp");
   const faviconUrl = runtimePath(`default-brand/favicons/${DEFAULT_FAVICON_DIGEST}/icon-180.png`);
   DEV_MOCK.config.logoUrl = logoUrl;
   DEV_MOCK.config.faviconUrl = faviconUrl;
+  restoreDemoSettings();
   DEV_MOCK.config.languages = (DEV_MOCK.config.languages || []).filter(
     (item: { code?: string } | null) => item?.code !== "uk"
   );

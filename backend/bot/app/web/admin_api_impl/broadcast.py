@@ -140,6 +140,14 @@ register_contract(
     RouteContract(
         response_schema=ok_envelope_for(AdminBroadcastAudienceCountsOut),
         models=(AdminBroadcastAudienceCountsOut, AdminBroadcastAudienceOut),
+        query_parameters=(
+            {
+                "name": "scope",
+                "in": "query",
+                "required": False,
+                "schema": {"type": "string", "enum": ["local", "full"], "default": "full"},
+            },
+        ),
     ),
 )
 
@@ -230,13 +238,7 @@ async def _load_broadcast_audience_counts_uncached(
         from bot.services.account_roles import active_admin_user_ids
 
         counts: dict[str, int | None] = {
-            "all": await user_dal.count_all_active_users_for_broadcast(session),
-            "active": await user_dal.count_users_with_active_subscription_for_broadcast(session),
-            "inactive": await user_dal.count_users_without_active_subscription_for_broadcast(
-                session
-            ),
-            "expired": await user_dal.count_users_with_expired_subscription_for_broadcast(session),
-            "never": await user_dal.count_users_without_any_subscription_for_broadcast(session),
+            **await user_dal.count_base_broadcast_audiences(session),
             BROADCAST_TARGET_ACTIVE_NEVER_CONNECTED: None,
             AUDIENCE_ADMINS: len(await active_admin_user_ids(session)),
         }
@@ -586,6 +588,11 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
         image = await prepare_message_image(upload)
     except MessageImageError as exc:
         return _error(400, exc.code, exc.detail)
+    from .broadcast_survey import append_survey, survey_matches_preview
+
+    revision = await append_survey(request, body)
+    if revision is None:
+        return _error(409, "survey_unavailable")
     settings: Settings = get_settings(request)
     targets = (
         list(dict.fromkeys(value.strip().lower() for value in body.targets))
@@ -668,13 +675,17 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
 
     async_session_factory = get_session_factory(request)
     async with async_session_factory() as session:
+        personal_target_id = _personal_broadcast_target_id(target)
+        if body.survey_id is not None and not await survey_matches_preview(
+            session, body.survey_id, revision
+        ):
+            return _error(409, "survey_changed")
         promo_error = await _validate_broadcast_promo_codes(
             session, broadcast_promo_codes(resolved_buttons)
         )
         if promo_error is not None:
             return promo_error
         stored_image = await persist_message_image(session, image)
-        personal_target_id = _personal_broadcast_target_id(target)
         if personal_target_id is not None:
             audit_text = text or next(iter(texts.values()), "") or "[image]"
             await message_log_dal.create_message_log_no_commit(
@@ -693,6 +704,7 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
             actor_id=actor_id,
             target=target,
             targets=targets,
+            survey_id=body.survey_id,
             user_ids=user_ids,
             channels=channels,
             exclude_blocked_telegram=exclude_blocked_telegram,
@@ -788,35 +800,52 @@ async def admin_broadcast_audience_counts_route(request: web.Request) -> web.Res
 
     settings: Settings = get_settings(request)
     service = request.app.get("audience_segmentation_service")
+    local_only = request.query.get("scope") == "local"
+    platforms_unavailable = True
+    platforms = {}
     if isinstance(service, AudienceSegmentationService):
-        try:
-            platforms = await service.platform_groups()
-            audiences = service.audiences(platforms)
-        except AudienceUnavailableError:
-            logger.warning("Device platform audiences unavailable while loading broadcast counts")
-            platforms = {}
-            audiences = service.audiences()
-            audiences.append(
-                AudienceDefinition(
-                    target="device-platforms-unavailable",
-                    label_key="broadcast_platforms_unavailable",
-                    fallback_label="Could not load devices from the panel",
-                    order=600,
-                    available=False,
-                    group_label_key="broadcast_audience_group_platforms",
-                    group_fallback_label="Registered device platform",
+        if not local_only:
+            try:
+                platforms = await service.platform_groups()
+                platforms_unavailable = service.panel_service is None
+            except AudienceUnavailableError:
+                logger.warning(
+                    "Device platform audiences unavailable while loading broadcast counts"
                 )
-            )
-        counts = await service.counts(platforms)
+        audiences = service.audiences(platforms)
+        audiences.extend(await service.saved_audiences())
+        counts = await service.counts(platforms, local_only=local_only)
     else:
         async_session_factory: sessionmaker = get_session_factory(request)
-        panel_service = _resolve_panel_service(request)
+        panel_service = None if local_only else _resolve_panel_service(request)
         counts = await _load_broadcast_audience_counts(
             settings,
             async_session_factory,
             panel_service,
         )
         audiences = []
+        platforms = {}
+
+    if not platforms and not local_only:
+        audiences.append(
+            AudienceDefinition(
+                target="device-platforms-unavailable"
+                if platforms_unavailable
+                else "device-platforms-empty",
+                label_key="broadcast_platforms_unavailable"
+                if platforms_unavailable
+                else "broadcast_platforms_empty",
+                fallback_label=(
+                    "Could not load devices from the panel"
+                    if platforms_unavailable
+                    else "No registered devices with a reported platform"
+                ),
+                order=600,
+                available=False,
+                group_label_key="broadcast_audience_group_platforms",
+                group_fallback_label="Registered device platform",
+            )
+        )
 
     return _ok(
         AdminBroadcastAudienceCountsOut(

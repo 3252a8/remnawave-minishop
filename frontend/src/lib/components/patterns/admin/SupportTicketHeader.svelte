@@ -6,12 +6,19 @@
   type PatchableKey = "category" | "priority" | "status";
   type Props = {
     ticket: SupportTicketLike | null;
+    categoryOptions: { value: string; label: string }[];
     at?: TranslateFn;
     onPatch?: (updates: Partial<Record<PatchableKey, string>>) => void;
     onClose?: () => void;
   };
 
-  let { ticket, at = (key) => key, onPatch = () => {}, onClose = () => {} }: Props = $props();
+  let {
+    ticket,
+    categoryOptions,
+    at = (key) => key,
+    onPatch = () => {},
+    onClose = () => {},
+  }: Props = $props();
 
   const statusOptions = $derived(
     ["open", "awaiting_user", "awaiting_admin", "resolved", "closed"].map((item) => ({
@@ -25,12 +32,12 @@
       label: at(`support_priority_${item}`, {}, item),
     }))
   );
-  const categoryOptions = $derived(
-    ["billing", "technical", "account", "other"].map((item) => ({
-      value: item,
-      label: at(`support_category_${item}`, {}, item),
-    }))
-  );
+  const ticketCategoryOptions = $derived.by(() => {
+    const category = ticket?.category;
+    return category && !categoryOptions.some((option) => option.value === category)
+      ? [...categoryOptions, { value: category, label: category }]
+      : categoryOptions;
+  });
   function patch(key: PatchableKey, value: string) {
     if (!ticket || ticket[key] === value) return;
     onPatch({ [key]: value });
@@ -59,7 +66,7 @@
       <AdminField label={at("support_category", {}, "Category")}>
         <AdminSelect
           value={ticket.category}
-          items={categoryOptions}
+          items={ticketCategoryOptions}
           ariaLabel={at("support_category", {}, "Category")}
           onValueChange={(value) => patch("category", value)}
         />

@@ -23,6 +23,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from bot.handlers.user.subscription import core_status, core_topup
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
@@ -203,6 +204,131 @@ class HwidDeviceTopupInputTests(unittest.IsolatedAsyncioTestCase):
 
 
 class HwidDeviceTopupBehaviourTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stale_bot_device_buttons_stop_before_checkout_during_balance_renewal(self):
+        callbacks = (
+            ("hwid_devices:list", core_topup.hwid_devices_list_callback),
+            ("hwid_devices:list:s:bot", core_topup.hwid_devices_list_callback),
+            ("hwid_devices:package:standard:1", core_topup.hwid_devices_package_callback),
+            ("hwid_devices:renewal_package:standard:1", core_topup.hwid_devices_package_callback),
+        )
+        i18n = SimpleNamespace(gettext=lambda _lang, key, **_kwargs: key)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir, _tariffs_config_payload())
+            for data, handler in callbacks:
+                with self.subTest(data=data):
+                    callback = SimpleNamespace(
+                        from_user=SimpleNamespace(id=42),
+                        data=data,
+                        message=SimpleNamespace(edit_text=AsyncMock()),
+                        answer=AsyncMock(),
+                    )
+                    service = SimpleNamespace(
+                        get_active_subscription_details=AsyncMock(
+                            return_value={
+                                "tariff_key": "standard",
+                                "max_devices": 3,
+                                "balance_recurrence_active": True,
+                            }
+                        ),
+                        quote_hwid_device_topup=AsyncMock(return_value=None),
+                    )
+                    with patch.object(
+                        core_topup, "require_telegram_account_id", AsyncMock(return_value=42)
+                    ):
+                        await handler(
+                            callback=callback,
+                            i18n_data={"i18n_instance": i18n},
+                            settings=settings,
+                            subscription_service=service,
+                            session=AsyncMock(),
+                        )
+
+                    callback.answer.assert_awaited_once_with(
+                        "device_topup_balance_recurrence_active", show_alert=True
+                    )
+                    callback.message.edit_text.assert_not_awaited()
+                    service.quote_hwid_device_topup.assert_not_awaited()
+
+    async def test_bot_device_menu_tracks_balance_renewal(self):
+        i18n = SimpleNamespace(gettext=lambda _lang, key, **_kwargs: key)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir, _tariffs_config_payload())
+            for balance_recurrence in (True, False):
+                with self.subTest(balance_recurrence=balance_recurrence):
+                    message = SimpleNamespace(answer=AsyncMock())
+                    service = SimpleNamespace(
+                        get_active_subscription_details=AsyncMock(
+                            return_value={
+                                "user_id": "panel-uuid",
+                                "tariff_key": "standard",
+                                "max_devices": 3,
+                                "balance_recurrence_active": balance_recurrence,
+                            }
+                        )
+                    )
+                    with (
+                        patch.object(core_status, "_event_user_id", AsyncMock(return_value=42)),
+                        patch.object(
+                            core_status.device_name_dal,
+                            "get_device_names",
+                            AsyncMock(return_value={}),
+                        ),
+                    ):
+                        await core_status.my_devices_command_handler(
+                            message,
+                            {"i18n_instance": i18n},
+                            settings,
+                            SimpleNamespace(get_user_devices=AsyncMock(return_value=[])),
+                            service,
+                            AsyncMock(),
+                            None,
+                        )
+
+                    text = message.answer.await_args.args[0]
+                    markup = message.answer.await_args.kwargs["reply_markup"]
+                    callbacks = [b.callback_data for row in markup.inline_keyboard for b in row]
+                    self.assertEqual("hwid_devices:list" in callbacks, not balance_recurrence)
+                    self.assertEqual(
+                        "device_topup_balance_recurrence_active" in text, balance_recurrence
+                    )
+
+    async def test_checkout_quote_rejects_standalone_devices_during_balance_renewal(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir, _tariffs_config_payload())
+            service = _make_service(settings)
+            for provider in ("user_balance", "partner_balance", "admin"):
+                for renewal in (False, True):
+                    with self.subTest(provider=provider, renewal=renewal):
+                        sub = _make_sub()
+                        sub.provider = provider
+                        sub.auto_renew_enabled = True
+                        sub.balance_renewal_provider = "user_balance"
+                        sub.balance_renewal_tariff_key = "standard"
+                        sub.balance_renewal_duration_days = 30
+                        with (
+                            patch(
+                                "bot.services.subscription_service_impl.devices.user_dal.get_user_by_id",
+                                AsyncMock(return_value=_make_user()),
+                            ),
+                            patch(
+                                "bot.services.subscription_service_impl.devices.subscription_dal.get_active_subscription_by_user_id",
+                                AsyncMock(return_value=sub),
+                            ),
+                            patch.object(
+                                service, "_hwid_topup_validity_window", AsyncMock(return_value=None)
+                            ) as validity_window,
+                        ):
+                            quote = await service.quote_hwid_device_topup(
+                                session=AsyncMock(),
+                                user_id=42,
+                                device_count=1,
+                                tariff_key="standard",
+                                renewal=renewal,
+                            )
+
+                        self.assertIsNone(quote)
+                        validity_window.assert_not_awaited()
+
     async def test_quote_rejects_when_devices_section_is_disabled(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             settings = _make_settings(

@@ -1,6 +1,6 @@
 /** Runtime descriptors from verified packages. The host owns their metadata. */
 
-import { Key, Sparkles, TrendingUp, Zap } from "$components/ui/icons.js";
+import { Key, ShieldX, Sparkles, TrendingUp, Zap } from "$components/ui/icons.js";
 import {
   ADMIN_SECTION_TABS,
   ADMIN_USER_DETAIL_PANELS,
@@ -62,6 +62,7 @@ let runtimeTabs: AdminSectionTabDescriptor[] = [];
 let runtimePanels: AdminUserDetailPanelDescriptor[] = [];
 let runtimeSlots: AdminUiSlotDescriptor[] = [];
 let runtimeStyles: HTMLLinkElement[] = [];
+let runtimeSignature: string | undefined;
 
 function removeOwned<T>(registry: T[], previous: T[]) {
   const owned = new Set(previous);
@@ -72,6 +73,7 @@ const RUNTIME_ICONS: Record<string, unknown> = {
   key: Key,
   zap: Zap,
   "trending-up": TrendingUp,
+  "shield-x": ShieldX,
 };
 
 function validView(plugin: RuntimePlugin, view: RuntimeView): boolean {
@@ -99,6 +101,29 @@ function common(plugin: RuntimePlugin, view: RuntimeView, namespaced = false) {
 }
 
 export function registerRuntimeExtensions(plugins: readonly RuntimePlugin[]): void {
+  // Object key order can vary between responses. Array order controls precedence.
+  const signature = JSON.stringify(plugins, (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, record[key]])
+    );
+  });
+  if (
+    signature === runtimeSignature &&
+    runtimeSections.every((section) => ADMIN_SECTIONS.includes(section)) &&
+    runtimeGroups.every((group) => ADMIN_SECTION_GROUPS.includes(group)) &&
+    runtimeTabs.every((tab) => ADMIN_SECTION_TABS.includes(tab)) &&
+    runtimePanels.every((panel) => ADMIN_USER_DETAIL_PANELS.includes(panel)) &&
+    runtimeSlots.every((slot) => ADMIN_UI_SLOTS.includes(slot)) &&
+    runtimeStyles.every((style) => style.parentNode === document.head)
+  ) {
+    return;
+  }
+
+  runtimeSignature = undefined;
   removeRuntimeAdminSections(runtimeSections);
   removeOwned(ADMIN_SECTION_GROUPS, runtimeGroups);
   removeOwned(ADMIN_SECTION_TABS, runtimeTabs);
@@ -183,6 +208,7 @@ export function registerRuntimeExtensions(plugins: readonly RuntimePlugin[]): vo
         sectionId: view.target.split(".")[1],
         target: view.target,
         placement: view.placement || "after",
+        icon: view.icon ? RUNTIME_ICONS[view.icon] : undefined,
         component: PluginHost,
       };
       if (!ADMIN_UI_SLOTS.some((existing) => existing.id === descriptor.id)) {
@@ -199,12 +225,11 @@ export function registerRuntimeExtensions(plugins: readonly RuntimePlugin[]): vo
       runtimeStyles.push(link);
     }
   }
-  runtimeSections = sections.filter(
-    (section) => !ADMIN_SECTIONS.some((existing) => existing.id === section.id)
-  );
-  addRuntimeAdminSections(runtimeSections);
+  addRuntimeAdminSections(sections);
+  runtimeSections = sections.filter((section) => ADMIN_SECTIONS.includes(section));
   ADMIN_SECTION_GROUPS.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   ADMIN_SECTION_TABS.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   ADMIN_USER_DETAIL_PANELS.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  runtimeSignature = signature;
   adminExtensionRevision.update((value) => value + 1);
 }

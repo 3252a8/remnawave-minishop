@@ -8,9 +8,16 @@ from types import SimpleNamespace
 from typing import Any, Protocol
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
+from sqlalchemy import and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
+from bot.services.telegram_notifications import (
+    mark_telegram_notifications_status,
+    telegram_notification_status_from_error,
+)
 from bot.services.user_notification_policy import (
     UserNotificationCategory,
     telegram_recipient,
@@ -20,6 +27,7 @@ from bot.services.user_notification_policy import (
 )
 from config.settings import Settings
 from db.dal import tariff_dal, user_dal
+from db.models import Subscription
 
 PREMIUM_WARNING_LEVEL_OFFSET = 1000
 # Single warning per premium billing period when usage reached or exceeded the quota.
@@ -136,6 +144,17 @@ def fmt_bytes(value: int) -> str:
     return f"{size:.1f} TB"
 
 
+def tracked_subscription_filter() -> ColumnElement[bool]:
+    """Include finite trial grants even when the global trial quota is unlimited."""
+    return or_(
+        Subscription.tariff_key.is_not(None),
+        and_(
+            Subscription.premium_baseline_bytes > 0,
+            or_(Subscription.provider == "trial", Subscription.status_from_panel == "TRIAL"),
+        ),
+    )
+
+
 async def resolve_flexible_limit_baseline(
     session: AsyncSession,
     *,
@@ -199,7 +218,7 @@ class TrafficWarningEmailSender(Protocol):
         kind: str,
         warning_key: str,
         audit_content: str,
-    ) -> None: ...
+    ) -> bool: ...
 
 
 async def deliver_traffic_warning(
@@ -218,12 +237,19 @@ async def deliver_traffic_warning(
     warning_key: str,
     logger: logging.Logger,
     telegram_failure_message: str,
-) -> None:
+) -> bool:
+    """Send a traffic warning and tell whether it may be recorded as sent.
+
+    It may when the warning reached the user, failed for good (the bot is
+    blocked, the chat needs /start) or has no channel to go to. A transient
+    Telegram failure (network, flood control) that left the user without it
+    returns ``False``, so the next worker pass sends it again.
+    """
     try:
         user = await user_dal.get_user_by_id(session, user_id)
     except Exception:
         logger.exception("Failed to load user %s for traffic notification policy", user_id)
-        return
+        return False
     if iscoroutine(user):
         user.close()
         user = None
@@ -241,7 +267,9 @@ async def deliver_traffic_warning(
         user,
         telegram_available=bot is not None and chat_id is not None,
     )
+    telegram_retry = False
     if plan.telegram and bot and chat_id is not None:
+        observed_at = datetime.now(UTC)
         try:
             await bot.send_message(
                 chat_id,
@@ -249,6 +277,28 @@ async def deliver_traffic_warning(
                 reply_markup=markup,
                 parse_mode="HTML",
             )
+        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+            status = telegram_notification_status_from_error(exc)
+            if status:
+                await mark_telegram_notifications_status(
+                    session,
+                    user_id,
+                    status,
+                    checked_at=observed_at,
+                    telegram_id=chat_id,
+                )
+                logger.warning(
+                    "Skipping %s traffic warning for unreachable Telegram user %s: %s",
+                    kind,
+                    user_id,
+                    exc,
+                )
+            else:
+                logger.exception(telegram_failure_message, user_id)
+        except Exception:
+            logger.exception(telegram_failure_message, user_id)
+            telegram_retry = True
+        else:
             await audit_logger(
                 session,
                 target_user_id=user_id,
@@ -257,9 +307,8 @@ async def deliver_traffic_warning(
                 recipient=str(chat_id),
                 content=audit_content,
             )
-        except Exception:
-            logger.exception(telegram_failure_message, user_id)
 
+    email_sent = False
     if plan.email or (
         user_notification_channel_selected(
             settings,
@@ -272,7 +321,7 @@ async def deliver_traffic_warning(
             "email",
         )
     ):
-        await email_sender(
+        email_sent = await email_sender(
             session,
             user_id=user_id,
             subject_key=subject_key,
@@ -281,3 +330,5 @@ async def deliver_traffic_warning(
             warning_key=warning_key,
             audit_content=audit_content,
         )
+    # Retrying after a delivered email would send that email twice.
+    return not telegram_retry or email_sent

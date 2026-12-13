@@ -1007,11 +1007,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   color: #ffffff !important;
 }
 
-.theme-key-windows95 .install-qr-divider {
-  color: #404040;
-  opacity: 1;
-}
-
 .theme-key-windows95 .install-feature-star.attention-dot {
   background: #ffff00 !important;
   border: 1px solid #000000;

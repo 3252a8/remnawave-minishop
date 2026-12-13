@@ -5435,8 +5435,15 @@ def test_shop_recurring_charge_creates_one_cycle_payment_and_finalizes_it(
     assert cycle_args.kwargs["months"] == 1
     assert cycle_args.kwargs["sale_mode"] == "subscription@pro"
     assert cycle_args.kwargs["entitlement_context_snapshot"] == '{"version":1}'
-    assert cycle_args.kwargs["checkout_bundle_snapshot"] == ('{"version":1,"addons":[]}')
-    assert cycle_args.kwargs["checkout_bundle_hash"] == "b" * 64
+    # A renewal charges only the recurring part and names the current subscription.
+    assert json.loads(cycle_args.kwargs["checkout_bundle_snapshot"]) == {
+        "version": 1,
+        "addons": [],
+        "addons_amount": 0,
+        "addons_stars": 0,
+        "active_context": None,
+    }
+    assert cycle_args.kwargs["checkout_bundle_hash"] is None
     assert cycle_payment.is_auto_renew is True
     success_request = mocks.finalize.await_args.args[0]
     assert success_request.payment is cycle_payment
@@ -5449,6 +5456,97 @@ def test_shop_recurring_charge_creates_one_cycle_payment_and_finalizes_it(
     assert event.status == "processed"
     assert event.payment_id == cycle_payment.payment_id
     mocks.set_auto_renew.assert_awaited_once_with(session, 501, True)
+
+
+def test_shop_recurring_charge_names_the_current_subscription_in_its_bundle(
+    monkeypatch,
+) -> None:
+    session = _FakeSession()
+    service = _service(session=session)
+    initial_payment = _shop_payment(
+        status="succeeded",
+        amount=129.0,
+        checkout_base_amount=99.0,
+        sale_mode="subscription@pro",
+        tariff_key="pro",
+        months=1,
+        purchased_gb=None,
+    )
+    first_checkout_end = datetime(2026, 11, 1, tzinfo=UTC)
+    initial_payment.checkout_bundle_snapshot = json.dumps(
+        {
+            "version": 2,
+            "items": [
+                {
+                    "kind": "devices",
+                    "extra_units": 2,
+                    "amount": 50.0,
+                    "future_amount": 30.0,
+                    "stars_amount": 0,
+                    "future_stars_amount": 0,
+                    "immediate_amount": 20.0,
+                    "immediate_stars_amount": 0,
+                    "immediate_applies": True,
+                }
+            ],
+            "addons_amount": 50.0,
+            "addons_stars": 0,
+            "active_context": {
+                "subscription_id": 501,
+                "tariff_key": "pro",
+                "end_at": first_checkout_end.isoformat(),
+            },
+        }
+    )
+    cycle_payment = _shop_payment(
+        payment_id=86,
+        status="pending_tribute",
+        amount=99.0,
+        sale_mode="subscription@pro",
+        tariff_key="pro",
+        months=1,
+        purchased_gb=None,
+        provider_payment_id="placeholder",
+    )
+    event = _shop_event(event_name="shop_order_charge_success")
+    mocks = _install_shop_mocks(
+        monkeypatch,
+        service,
+        payment=initial_payment,
+        event=event,
+        cycle_payment=cycle_payment,
+    )
+    mocks.claim.return_value = cycle_payment
+    current_end = datetime(2026, 12, 1, tzinfo=UTC)
+    mocks.active_subscription.return_value = SimpleNamespace(
+        subscription_id=501,
+        provider="tribute",
+        tariff_key="pro",
+        end_date=current_end,
+    )
+    webhook_payload = _shop_charge_payload(amount=9900, first_period_amount=12900)
+    webhook_payload["memberStatus"] = "active"
+    webhook_payload["memberExpiresAt"] = EXPIRES_AT.isoformat()
+
+    response = asyncio.run(
+        service.handle_verified_webhook(
+            SimpleNamespace(),
+            _verified_event_payload("shop_order_charge_success", webhook_payload),
+        )
+    )
+
+    assert response.status == 200
+    snapshot = json.loads(mocks.ensure_cycle.await_args.kwargs["checkout_bundle_snapshot"])
+    assert snapshot["active_context"] == {
+        "subscription_id": 501,
+        "tariff_key": "pro",
+        "end_at": current_end.isoformat(),
+    }
+    item = snapshot["items"][0]
+    assert item["amount"] == 30.0
+    assert item["immediate_amount"] == 0.0
+    assert item["immediate_applies"] is False
+    assert snapshot["addons_amount"] == 30.0
 
 
 def test_shop_delayed_recurring_charge_grants_access_without_reenabling_after_cancel(

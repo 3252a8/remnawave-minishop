@@ -7,6 +7,7 @@ opaque-origin mock preview in the theme library. All paths require current conse
 """
 
 import asyncio
+import hashlib
 from pathlib import Path
 
 from aiohttp import web
@@ -18,6 +19,7 @@ from config.theme_packages.effects_runtime import active_effect, effect_asset
 from config.theme_packages.models import PackageError, ThemeEffectsOut
 from db.dal import user_dal
 
+from .assets_theme import _request_etag_matches
 from .common import _require_user_id
 from .contract_schemas import user_contract
 from .response_helpers import json_response
@@ -103,15 +105,20 @@ async def theme_effect_asset_route(request: web.Request) -> web.Response:
         )
     except (PackageError, OSError, ValueError):
         raise web.HTTPNotFound() from None
-    return web.Response(
-        body=body,
-        content_type=content_type,
-        headers={
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-            "Referrer-Policy": "no-referrer",
-        },
-    )
+    # active_effect has just checked the package against its digest, so the
+    # digest and the path name the content. The browser asks this route before
+    # every use, and consent, revocation and the emergency switch still apply.
+    version = f"{effect.digest}/{request.match_info['path']}".encode()
+    headers = {
+        "Cache-Control": "private, no-cache",
+        "ETag": f'"{hashlib.sha256(version).hexdigest()}"',
+        "Vary": "Authorization, Cookie",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    }
+    if _request_etag_matches(request, headers["ETag"]):
+        return web.Response(status=304, headers=headers)
+    return web.Response(body=body, content_type=content_type, headers=headers)
 
 
 register_contract(

@@ -5,6 +5,7 @@
 
   type Props = {
     ticket: SupportTicketLike;
+    categoryLabel?: string;
     active?: boolean;
     currentLang?: string;
     at?: TranslateFn;
@@ -13,6 +14,7 @@
 
   let {
     ticket,
+    categoryLabel = ticket?.category || "-",
     currentLang = "en",
     active = false,
     at = (key) => key,
@@ -31,9 +33,6 @@
   );
   const avatarUrl = $derived(user?.avatar_url || user?.photo_url || "");
   const avatarInitials = $derived(computeInitials(user));
-  const categoryLabel = $derived(
-    at(`support_category_${ticket?.category}`, {}, ticket?.category || "-")
-  );
   // Waiting on the admin needs action; waiting on the user is a calm open state.
   const statusVariant = $derived(
     ticket?.status === "closed" || ticket?.status === "resolved"

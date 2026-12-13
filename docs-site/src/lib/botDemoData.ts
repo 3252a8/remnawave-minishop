@@ -1,6 +1,8 @@
 import { withDemoIdentities } from '../../../frontend/src/lib/webapp/demoIdentities';
 import { DEMO_AUTO_RENEW_SUBSCRIPTION } from '../../../frontend/src/lib/webapp/previewMock/devMock';
 
+import { referralStats } from '../../../frontend/src/lib/webapp/referralStats';
+
 type RecordData = Record<string, unknown>;
 type Language = 'ru' | 'en';
 
@@ -194,6 +196,8 @@ export function botDemoData(
     },
     referral: {
       telegram: text(referral.bot_link), webapp: text(referral.webapp_link),
+      received: referralStats({received_bonus_days: 14, ...referral}).received,
+      totals: {regular_bytes: 2 * 1024 ** 3, premium_bytes: 1024 ** 3, balance: {RUB: 7500}},
       invited: numeric(referral.invited_count), paid: numeric(referral.purchased_count),
       bonuses: rows(referral.bonus_details).map((row) => ({
         tariff: text(row.tariff_key),
@@ -229,6 +233,8 @@ export function botDemoData(
     logs: rows(sourceData.adminLogs).map((log) => ({
       date: text(log.timestamp), userId: numeric(log.user_id),
       event: text(log.event_type), text: text(log.content),
+      // Terms of a reward line, as the admin logs API attaches them; the bot words them.
+      reward: log.reward,
       actor: text(log.telegram_username) || text(log.telegram_first_name) || text(log.email) || String(log.user_id ?? ''),
     })),
     promos: rows(sourceData.promos).map((promo) => ({
@@ -246,6 +252,7 @@ export function botDemoData(
       const metrics = record(advertisement.stats);
       return {
         id: numeric(advertisement.id), source: text(advertisement.source), param: text(advertisement.start_param),
+        editableCost: text(advertisement.spend_source, 'legacy') === 'legacy' && !advertisement.archived_at,
         cost: numeric(advertisement.cost), starts: numeric(metrics.users), trials: numeric(metrics.trial_activations),
         payers: numeric(metrics.payments), revenue: numeric(metrics.revenue), active: advertisement.is_active === true,
       };

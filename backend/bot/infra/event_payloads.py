@@ -154,6 +154,26 @@ class SubscriptionExtendedPayload(SubscriptionCreatedPayload):
     EVENT_NAME: ClassVar[str] = "subscription.extended"
 
 
+class SubscriptionTariffChangedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "subscription.tariff_changed"
+
+    user_id: int
+    subscription_id: int
+    previous_tariff_key: str | None
+    tariff_key: str | None
+    trigger: Literal["activation", "extension", "switch"]
+
+
+class UserBannedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "user.banned"
+
+    user_id: int
+
+
+class UserUnbannedPayload(UserBannedPayload):
+    EVENT_NAME: ClassVar[str] = "user.unbanned"
+
+
 class TrialActivatedPayload(EventPayload):
     EVENT_NAME: ClassVar[str] = "trial.activated"
 
@@ -293,6 +313,20 @@ class PromoCodeAppliedPayload(EventPayload):
     regular_traffic_gb: float = 0
     premium_traffic_gb: float = 0
     new_end_date: datetime | None = None
+
+
+class RewardGrantedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "reward.granted"
+
+    grant_id: int
+    user_id: int
+    source: str
+    days: int
+    regular_bytes: int
+    premium_bytes: int
+    permanent: bool
+    amount_minor: int
+    currency: str
 
 
 class ReferralBonusGrantedPayload(EventPayload):

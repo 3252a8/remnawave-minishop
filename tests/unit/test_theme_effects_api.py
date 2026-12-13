@@ -64,7 +64,16 @@ def test_user_asset_requires_current_consent_and_admin_runtime_setting(
             assert response.status == 200
             assert response.content_type == "text/javascript"
             assert response.headers["X-Content-Type-Options"] == "nosniff"
-            assert "no-store" in response.headers["Cache-Control"]
+            assert response.headers["Cache-Control"] == "private, no-cache"
+            assert response.headers["Vary"] == "Authorization, Cookie"
+            etag = response.headers["ETag"]
+            # The browser asks before every use; an unchanged adapter is not resent.
+            response = await client.get(
+                path, headers={"Authorization": "Bearer user", "If-None-Match": f"W/{etag}"}
+            )
+            assert response.status == 304
+            assert await response.read() == b""
+            assert response.headers["ETag"] == etag
             # The appearance setting controls normal privileged storefront sessions.
             response = await client.get(
                 "/api/theme-effects", headers={"Authorization": "Bearer admin"}
@@ -100,6 +109,11 @@ def test_user_asset_requires_current_consent_and_admin_runtime_setting(
                 assert (await response.json())["effect"] is None
             assert (await client.get(path, headers={"Authorization": "Bearer user"})).status == 404
             assert (await client.get(path, headers={"Authorization": "Bearer admin"})).status == 404
+            # A copy in the browser does not outlive the revocation either.
+            response = await client.get(
+                path, headers={"Authorization": "Bearer user", "If-None-Match": etag}
+            )
+            assert response.status == 404
 
     asyncio.run(scenario())
 

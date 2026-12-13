@@ -6,6 +6,7 @@ export function emptyCheckoutPromoQuote() {
     checkoutPromoDiscountPercent: 0,
     checkoutPromoAppliesTo: "all",
     checkoutPromoMinSubscriptionDays: null,
+    checkoutPromoExactSubscriptionDays: null,
     checkoutPromoMinTrafficGb: null,
   };
 }
@@ -20,6 +21,7 @@ export function suggestedCheckoutPromoPatch(
   return {
     checkoutPromoInput: code,
     checkoutPromoAutoApply: true,
+    checkoutPromoSuggested: true,
     checkoutPromoAppliedCode: "",
     checkoutPromoStatus: "",
     checkoutPromoIsError: false,

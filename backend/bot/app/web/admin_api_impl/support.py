@@ -32,10 +32,12 @@ from bot.app.web.support_schemas import (
     AdminSupportUserOut,
     AdminSupportUserSnapshotOut,
     EmptyObjectOut,
+    SupportCategoryOut,
     SupportMessageButtonOut,
     SupportTicketOut,
     SupportTypingIn,
 )
+from bot.app.web.webapp.payloads import SupportCategory
 from bot.services.broadcast_personalization import (
     known_shortcodes,
     load_broadcast_contexts,
@@ -55,7 +57,7 @@ from bot.services.support_message_buttons import (
 )
 from bot.services.support_presence import is_support_typing, set_support_typing
 from bot.services.support_service import TicketNotFound
-from db.dal import support_dal, user_dal
+from db.dal import partner_dal, support_dal, user_dal
 from db.models import SupportTicket, SupportTicketMessage, User
 
 from .auth import (
@@ -100,7 +102,7 @@ class AdminTicketPatchPayload(BaseModel):
 
     status: Literal["open", "awaiting_user", "awaiting_admin", "resolved", "closed"] | None = None
     priority: Literal["low", "normal", "high", "urgent"] | None = None
-    category: Literal["billing", "technical", "account", "other"] | None = None
+    category: SupportCategory | None = None
     assigned_admin_id: int | None = None
 
 
@@ -112,10 +114,11 @@ register_contract(
                 "tickets": {
                     "type": "array",
                     "items": schema_ref(AdminSupportTicketOut),
-                }
+                },
+                "plugin_categories": {"type": "array", "items": schema_ref(SupportCategoryOut)},
             }
         ),
-        models=(AdminSupportTicketOut, AdminSupportUserOut, EmptyObjectOut),
+        models=(AdminSupportTicketOut, AdminSupportUserOut, EmptyObjectOut, SupportCategoryOut),
     ),
 )
 register_contract(
@@ -197,6 +200,15 @@ register_contract(
     "admin_support_stats_route",
     RouteContract(
         response_schema=ok_envelope_with({"stats": schema_ref(AdminSupportStatsOut)}),
+        query_parameters=(
+            {
+                "name": "include_partner_attention",
+                "in": "query",
+                "required": False,
+                "description": "Include pending partner applications and payouts when set to 1.",
+                "schema": {"type": "string", "enum": ["0", "1"], "default": "0"},
+            },
+        ),
         models=(AdminSupportStatsOut,),
     ),
 )
@@ -272,6 +284,7 @@ async def admin_support_tickets_route(request: web.Request) -> web.Response:
                 }
                 for ticket in tickets
             ],
+            "plugin_categories": SupportCategoryOut.plugin_options(),
         }
     )
 
@@ -500,4 +513,7 @@ async def admin_support_stats_route(request: web.Request) -> web.Response:
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
         stats = await support_dal.admin_stats(session)
+        if request.query.get("include_partner_attention") == "1":
+            attention = await partner_dal.attention_counts(session)
+            stats = {**stats, "partner_attention_total": attention["total"]}
     return _ok({"stats": stats})

@@ -19,14 +19,16 @@ a {
 /* The home artwork deliberately uses the immersive fullscreen canvas. Every
    other customer screen keeps Telegram's transparent header out of its content. */
 .phone-screen.home-screen {
-  padding-top: max(16px, env(safe-area-inset-top, 0px));
+  padding-top: max(16px, var(--system-safe-area-top));
 }
 
 /* One vertical rhythm for every cabinet screen; screens do not set their own. */
 .content {
   display: grid;
   gap: 12px;
-  animation: section-enter 0.22s ease-out both;
+  /* backwards, not both: a transform left after the animation turns the section
+     into the containing block of every position: fixed descendant (plugin dialogs). */
+  animation: section-enter 0.22s ease-out backwards;
 }
 
 .content.with-nav {
@@ -265,7 +267,7 @@ a {
 .sub-status {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--home-status-gap, 12px);
   color: var(--accent);
 }
 
@@ -345,14 +347,14 @@ a {
 
   .sub-status {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-columns: var(--home-status-icon-column, 34px) minmax(0, 1fr);
     align-items: center;
-    gap: 8px 10px;
+    gap: 8px var(--home-status-gap, 10px);
   }
 
   .sub-status-icon {
-    width: 30px;
-    height: 30px;
+    width: var(--home-status-icon-size, 30px);
+    height: var(--home-status-icon-size, 30px);
   }
 
   .sub-status h2 {
@@ -875,7 +877,7 @@ a {
 
 .device-card-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
   gap: 11px;
 }
@@ -887,32 +889,27 @@ a {
 }
 
 .device-card-head strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 14px;
 }
 
 .device-card-head .device-name-row {
-  display: flex;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 6px;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
-.device-card-head .device-name-row strong {
-  min-width: 0;
+.device-name-row small {
+  grid-column: 1;
 }
 
-.device-card-head .device-client-label {
-  display: inline;
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.device-card-head .device-client-label::before {
-  content: var(--separator, "·");
-  margin-inline: 4px;
+.device-card-head .device-name-row .btn {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 36px;
+  height: 36px;
+  background: var(--surface-muted);
 }
 
 .device-card-head small,
@@ -920,7 +917,8 @@ a {
 .device-meta small,
 .devices-empty-card small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
   line-height: 1.3;
 }
 
@@ -955,10 +953,6 @@ a {
   gap: 12px;
 }
 
-.device-card-head {
-  grid-template-columns: 38px minmax(0, 1fr);
-}
-
 .device-icon {
   display: grid;
   width: 38px;
@@ -976,28 +970,48 @@ a {
 }
 
 .device-meta div {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 6px;
 }
 
 .device-meta strong,
 .device-meta code {
-  overflow: hidden;
   color: var(--text);
   font-size: 12px;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .device-meta code {
   font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: -0.02em;
 }
 
 .device-disconnect-button,
 .device-danger-button {
   border-color: var(--danger-border);
   color: var(--danger-text);
+}
+
+/* Placeholder cards while the list loads: the lines take the height of the
+   text they stand for (the name row is as tall as the rename button), and the
+   block below stands for the full-width disconnect button. */
+.device-placeholder-line {
+  display: grid;
+  min-height: 14px;
+  align-items: center;
+}
+
+.device-placeholder-name {
+  min-height: 36px;
+}
+
+.device-placeholder-action {
+  height: 46px;
 }
 
 .devices-empty-card {
@@ -1021,7 +1035,7 @@ a {
 
 .action-stack {
   display: grid;
-  gap: 8px;
+  gap: var(--home-block-gap, 8px);
 }
 
 .bottom-action {
@@ -1181,7 +1195,7 @@ a {
 
 .security-email-source-logos > :not(:first-child) {
   margin-left: -7px;
-  filter: drop-shadow(0 0 2px var(--surface));
+  filter: drop-shadow(0 0 2px var(--panel));
 }
 
 .security-status {
@@ -1635,7 +1649,7 @@ a {
 }
 
 .checkout-addon-unavailable {
-  color: var(--warning-text, #fbbf24);
+  color: var(--warning-text);
   padding: 0 2px 2px;
 }
 
@@ -1766,6 +1780,11 @@ a {
 
 .payment-method-select-check {
   color: var(--accent);
+}
+
+/* bits-ui marks only the chosen option with `data-selected`; the tick belongs to it alone. */
+.payment-method-select-item:not([data-selected]) .payment-method-select-check {
+  visibility: hidden;
 }
 
 .option-list {
@@ -2582,7 +2601,7 @@ a {
 
 .referral-stat {
   display: grid;
-  align-content: start;
+  grid-template-rows: 1fr auto;
   gap: 4px;
   min-width: 0;
   padding: 10px 11px;
@@ -2870,6 +2889,18 @@ a {
 
 .settings-group > .settings-row strong {
   font-size: 14px;
+}
+
+.settings-group > .settings-row :is(strong, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+@media (hover: hover) {
+  .settings-group > button.settings-row:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
 }
 
 .settings-admin-block {
@@ -3167,10 +3198,6 @@ a {
   background: var(--warning-soft);
 }
 
-.home-layout > .telegram-notifications-card {
-  align-self: end;
-}
-
 .telegram-notifications-dot {
   top: 9px;
   right: 9px;
@@ -3247,8 +3274,11 @@ a {
   transform: none;
 }
 
-.bottom-nav button.attention-wrap {
-  padding-right: 6px;
+.bottom-nav button:focus-visible,
+.settings-row:focus-visible,
+.settings-row:has(> button:focus-visible) {
+  outline: 2px solid var(--accent-readable, var(--accent));
+  outline-offset: -2px;
 }
 
 .bottom-nav {
@@ -3305,7 +3335,7 @@ a {
 
 .bottom-nav button {
   display: grid;
-  grid-template-rows: 22px minmax(0, 12px);
+  grid-template-rows: var(--nav-rows, 22px minmax(0, 12px));
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -3336,13 +3366,14 @@ a {
 }
 
 .bottom-nav .bottom-nav-label {
-  display: block;
+  display: var(--nav-label, block);
   width: 100%;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.1;
 }
 
@@ -3350,56 +3381,31 @@ a {
   display: none !important;
 }
 
+/* Keep text under five common destinations when there is room. Denser
+   plugin menus and small screens keep the compact icon layout. */
 @media (max-width: 460px) {
-  .bottom-nav.bottom-nav-many {
+  .bottom-nav.bottom-nav-many,
+  .bottom-nav.bottom-nav-five {
     height: 58px;
     min-height: 58px;
   }
 
-  .bottom-nav.bottom-nav-many button {
-    grid-template-rows: 1fr;
-    gap: 0;
-    padding: 0 2px;
+  .bottom-nav.bottom-nav-five .nav-attention-dot {
+    top: 5px;
+    right: calc(50% - 17px);
   }
-
+  .bottom-nav.bottom-nav-many {
+    --nav-rows: 1fr;
+  }
   .bottom-nav.bottom-nav-many .bottom-nav-label {
     display: none;
-  }
-
-  .bottom-nav.bottom-nav-many .nav-attention-dot {
-    top: 8px;
-    right: calc(50% - 18px);
-  }
-
-  .bottom-nav.bottom-nav-many .nav-badge-floating {
-    top: 6px;
-    right: calc(50% - 24px);
   }
 }
 
-@media (max-width: 380px) {
-  .bottom-nav.bottom-nav-many {
-    min-height: 58px;
-  }
-
-  .bottom-nav.bottom-nav-many button {
-    grid-template-rows: 1fr;
-    gap: 0;
-    padding: 0 2px;
-  }
-
-  .bottom-nav.bottom-nav-many .bottom-nav-label {
-    display: none;
-  }
-
-  .bottom-nav.bottom-nav-many .nav-attention-dot {
-    top: 8px;
-    right: calc(50% - 18px);
-  }
-
-  .bottom-nav.bottom-nav-many .nav-badge-floating {
-    top: 6px;
-    right: calc(50% - 24px);
+@media (max-width: 379px) {
+  .bottom-nav.bottom-nav-five {
+    --nav-rows: 1fr;
+    --nav-label: none;
   }
 }
 
@@ -3407,36 +3413,26 @@ a {
   .bottom-nav {
     height: 56px;
     min-height: 56px;
-  }
-
-  .bottom-nav button {
-    grid-template-rows: 1fr;
-    gap: 0;
-    padding: 0 2px;
-  }
-
-  .bottom-nav .bottom-nav-label {
-    display: none;
-  }
-
-  .bottom-nav .nav-attention-dot {
-    top: 8px;
-    right: calc(50% - 18px);
-  }
-
-  .bottom-nav .nav-badge-floating {
-    top: 6px;
-    right: calc(50% - 24px);
+    --nav-rows: 1fr;
+    --nav-label: none;
   }
 }
 
 .home-layout {
   display: grid;
   height: calc(100dvh - 34px);
-  grid-template-rows: minmax(0, 1fr) auto;
+  --home-brand-min-height: min(8rem, 22dvh);
+  grid-template-rows: minmax(var(--home-brand-min-height), 1fr) auto;
   gap: 18px;
   padding-bottom: var(--bottom-nav-clearance);
-  animation: section-enter 0.24s ease-out both;
+  animation: section-enter 0.24s ease-out backwards;
+}
+
+@media (max-width: 1023px) {
+  .home-layout > .home-bottom {
+    padding-bottom: var(--bottom-nav-clearance);
+    margin-bottom: calc(-1 * var(--bottom-nav-clearance));
+  }
 }
 
 .login-brand.home-brand {
@@ -3464,7 +3460,11 @@ a {
 }
 
 .app-shell .home-brand .brand-mark.brand-mark-xl {
-  width: min(calc(6rem * var(--home-logo-scale-effective, 1)), 100cqh, 100cqw);
+  width: min(
+    calc(6rem * var(--home-logo-width-effective, 1)),
+    calc(100cqh * var(--home-logo-width-effective, 1) / var(--home-logo-scale-effective, 1)),
+    100cqw
+  );
   height: min(calc(6rem * var(--home-logo-scale-effective, 1)), 100cqh, 100cqw);
   font-size: min(calc(4.375rem * var(--home-logo-scale-effective, 1)), 70cqh, 70cqw);
 }
@@ -3476,9 +3476,33 @@ a {
 }
 
 .home-bottom {
+  --home-block-gap: 10px;
   display: grid;
-  gap: 10px;
+  gap: var(--home-block-gap);
   align-self: end;
+  --home-status-inset: 11px;
+  --home-status-icon-size: 23px;
+  --home-status-icon-column: var(--home-status-icon-size);
+  --home-status-gap: 12px;
+}
+.home-bottom.compact-home {
+  --home-status-inset: 12px;
+  --home-status-gap: 9px;
+}
+@media (max-width: 1023px) {
+  .home-bottom:not(.compact-home) {
+    --home-status-icon-size: 30px;
+    --home-status-icon-column: 34px;
+    --home-status-gap: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .home-bottom.compact-home {
+    --home-status-inset: 10px;
+  }
+}
+.home-bottom > section.status-card {
+  padding-inline-start: var(--home-status-inset);
 }
 
 .auth-screen {
@@ -3533,7 +3557,7 @@ a {
   padding: 12px;
   border: 1px dashed var(--border);
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--card) 78%, var(--accent) 22%);
+  background: color-mix(in srgb, var(--panel) 78%, var(--accent) 22%);
 }
 
 .dev-login-heading {
@@ -4352,7 +4376,7 @@ a {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     min-height: 100dvh;
-    padding: max(32px, env(safe-area-inset-top, 0px)) var(--desktop-page-gutter) 42px
+    padding: max(32px, var(--system-safe-area-top)) var(--desktop-page-gutter) 42px
       calc(var(--desktop-rail-width) + var(--desktop-page-gutter));
   }
 
@@ -4362,7 +4386,6 @@ a {
     width: min(100%, 680px);
     height: calc(100dvh - 74px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
     justify-self: center;
     gap: clamp(24px, 4vh, 52px);
     max-width: none;
@@ -4395,8 +4418,8 @@ a {
   .app-shell .home-brand .brand-mark.brand-mark-lg,
   .app-shell .home-brand .brand-mark.brand-mark-xl {
     width: min(
-      calc(clamp(180px, 18vw, 260px) * var(--home-logo-scale-effective, 1)),
-      100cqh,
+      calc(clamp(180px, 18vw, 260px) * var(--home-logo-width-effective, 1)),
+      calc(100cqh * var(--home-logo-width-effective, 1) / var(--home-logo-scale-effective, 1)),
       100cqw
     );
     height: min(
@@ -4415,7 +4438,7 @@ a {
     align-self: end;
     width: min(100%, 560px);
     justify-self: center;
-    gap: 12px;
+    --home-block-gap: 12px;
   }
 
   /* Top header (brand on settings/invite/devices) becomes a flat strip. */
@@ -4618,10 +4641,6 @@ a {
     grid-column: 1 / -1;
   }
 
-  /* Devices: the phone layout stacks full-width cards, which leaves a column of
-     tall, mostly empty boxes on desktop. Lay the list out as a card grid, put
-     the facts into chips side by side, and pin the action to the bottom edge so
-     the cards in a row stay aligned. */
   .devices-summary-actions {
     display: flex;
     align-items: center;
@@ -4640,7 +4659,7 @@ a {
   }
 
   .device-card {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-content: start;
     gap: 14px;
     padding: 16px;
     transition:
@@ -4655,8 +4674,11 @@ a {
   .device-card .device-card-head {
     grid-template-columns: 46px minmax(0, 1fr);
     gap: 12px;
-    /* Room for the corner disconnect button. */
-    padding-right: 48px;
+  }
+
+  .device-card:has(.device-disconnect-button) .device-card-head,
+  .device-card-placeholder .device-card-head {
+    padding-right: 46px;
   }
 
   /* Desktop: disconnect is a square trash button in the card's top-right
@@ -4670,6 +4692,10 @@ a {
     height: 38px;
     min-height: 38px;
     padding: 0;
+  }
+
+  .device-card .device-placeholder-action {
+    display: none;
   }
 
   .device-card .device-disconnect-label {
@@ -4693,33 +4719,13 @@ a {
 
   .device-card .device-card-head strong {
     font-size: 15px;
-  }
-
-  .device-card .device-card-head small {
-    justify-self: start;
-    max-width: 100%;
-    overflow: hidden;
-    padding: 2px 8px;
-    border: 1px solid var(--surface-subtle-border);
-    border-radius: 999px;
-    background: var(--surface-subtle);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
   }
 
   .device-meta {
-    align-content: start;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .device-meta > div {
-    gap: 3px;
-    min-width: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--surface-subtle-border);
-    border-radius: var(--radius-inner);
-    background: var(--surface-subtle);
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
   }
 
   /* Empty/inactive states keep their generous vertical spacing while spanning
@@ -4729,14 +4735,6 @@ a {
     margin-inline: 0;
     padding: 30px 22px;
     gap: 10px;
-  }
-
-  /* The chips only exist on desktop, so their light-tone tint lives here too
-     (mirrors the .trial-card-facts override in base.css). */
-  .theme-light .device-meta > div,
-  .theme-light .device-card .device-card-head small {
-    border-color: rgba(15, 23, 42, 0.12);
-    background: rgba(15, 23, 42, 0.025);
   }
 
   /* Wider modals on desktop. */

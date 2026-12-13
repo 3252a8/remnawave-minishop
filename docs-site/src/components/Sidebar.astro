@@ -1,0 +1,32 @@
+---
+import Default from '@astrojs/starlight/components/Sidebar.astro'
+---
+<div class="mobile-shortcuts">
+  <a href="/demo/home">Веб-демо</a>
+  <a href="/demo/bot/">Демо бота</a>
+  <a href="/changelog/">Изменения</a>
+</div>
+<Default />
+<style>
+  .mobile-shortcuts { display: none; }
+  @media (max-width: 49.99rem) {
+    .mobile-shortcuts {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 1.15rem;
+      padding-bottom: .65rem;
+      margin-bottom: .8rem;
+      border-bottom: 1px solid var(--sl-color-hairline);
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      color: var(--sl-color-white);
+      font-size: .9rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    a:is(:hover, :focus-visible) { color: var(--minishop-brand); }
+  }
+</style>

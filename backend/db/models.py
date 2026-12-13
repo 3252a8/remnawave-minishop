@@ -14,15 +14,17 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    select,
     text,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import column_property, relationship
 from sqlalchemy.sql import func
 
 from db import cleaned_trial_models as cleaned_trial_models
 from db import provider_mandate_models, subscription_notification_models
+from db.audience_snapshot import AudienceSnapshot as AudienceSnapshot
 from db.base import Base
-from db.subscription_renewal_columns import SubscriptionRenewalColumns
+from db.subscription_model import Subscription as Subscription
 from db.user_account_identity_columns import UserAccountIdentityColumns
 from db.user_notification_preference_columns import UserNotificationPreferenceColumns
 from db.user_telegram_state_columns import UserTelegramStateColumns
@@ -47,6 +49,16 @@ class User(
     language_code = Column(String, default="ru")
     registration_date = Column(DateTime(timezone=True), server_default=func.now())
     is_banned = Column(Boolean, default=False)
+    inactive_device_cleanup = Column(Boolean, nullable=False, default=False, server_default="false")
+    suspended_subscription_id = column_property(
+        select(Subscription.subscription_id)
+        .where(Subscription.user_id == user_id, Subscription.suspended_at.is_not(None))
+        .correlate_except(Subscription)
+        .scalar_subquery(),
+        expire_on_flush=False,
+        deferred=True,
+        raiseload=True,
+    )
     panel_user_uuid = Column(String, nullable=True, unique=True, index=True)
     managed_panel_tariff_tag = Column(String(255), nullable=True)
     referral_code = Column(String(64), nullable=True, unique=True, index=True)
@@ -54,6 +66,7 @@ class User(
     lifetime_used_traffic_bytes = Column(BigInteger, nullable=True)
     lifetime_used_traffic_synced_at = Column(DateTime(timezone=True), nullable=True)
     trial_eligibility_reset_at = Column(DateTime(timezone=True), nullable=True)
+    referral_reward_balance = Column(Boolean, nullable=False, default=False, server_default="false")
     referral_welcome_bonus_claimed_at = Column(DateTime(timezone=True), nullable=True)
     period_accrual_reserved_until = Column(DateTime(timezone=True), nullable=True)
 
@@ -146,71 +159,6 @@ class UserPanelSquadOverride(Base):
     note = Column(Text, nullable=True)
 
     user = relationship("User", back_populates="panel_squad_overrides")
-
-
-class Subscription(SubscriptionRenewalColumns, Base):
-    __tablename__ = "subscriptions"
-    __table_args__ = (
-        Index("ix_subscriptions_is_active_end_date", "is_active", "end_date"),
-        Index("ix_subscriptions_user_id_is_active", "user_id", "is_active"),
-    )
-
-    subscription_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    panel_user_uuid = Column(String, nullable=False, index=True)
-    panel_subscription_uuid = Column(String, unique=True, index=True, nullable=True)
-    install_share_token = Column(String(32), unique=True, index=True, nullable=True)
-    install_share_panel_short_uuid = Column(String(64), nullable=True)
-    start_date = Column(DateTime(timezone=True), nullable=True)
-    end_date = Column(DateTime(timezone=True), nullable=False, index=True)
-    duration_months = Column(Integer, nullable=True)
-    duration_days = Column(Integer, nullable=True)
-    period_semantics = Column(String(32), nullable=True)
-    is_active = Column(Boolean, default=True, index=True)
-    status_from_panel = Column(String, nullable=True)
-    traffic_limit_bytes = Column(BigInteger, nullable=True)
-    traffic_used_bytes = Column(BigInteger, nullable=True)
-    last_connected_at = Column(DateTime(timezone=True), nullable=True)
-    last_notification_sent = Column(DateTime(timezone=True), nullable=True)
-    provider = Column(String, nullable=True)
-    skip_notifications = Column(Boolean, default=False)
-    # Trial and registration/referral-bonus subscriptions can be only a few
-    # days long, so multi-day "ending soon" reminders would fire almost as soon
-    # as they are granted. The notification worker treats this as a guard for
-    # genuinely short grants only; long or later extended rows still receive
-    # the local fallback reminder spectrum.
-    suppress_early_expiry_notifications = Column(Boolean, nullable=False, default=False)
-    tariff_key = Column(String, nullable=True, index=True)
-    tariff_binding_source = Column(String(32), nullable=True, index=True)
-    tariff_bound_at = Column(DateTime(timezone=True), nullable=True)
-    tariff_binding_note = Column(String(255), nullable=True)
-    gift_terms_snapshot = Column(Text, nullable=True)
-    tier_baseline_bytes = Column(BigInteger, nullable=True)
-    topup_balance_bytes = Column(BigInteger, nullable=False, default=0)
-    premium_baseline_bytes = Column(BigInteger, nullable=False, default=0)
-    premium_topup_balance_bytes = Column(BigInteger, nullable=False, default=0)
-    premium_topup_used_bytes = Column(BigInteger, nullable=False, default=0)
-    premium_used_bytes = Column(BigInteger, nullable=False, default=0)
-    premium_is_limited = Column(Boolean, nullable=False, default=False, index=True)
-    premium_period_start_at = Column(DateTime(timezone=True), nullable=True)
-    premium_unlimited_override = Column(Boolean, nullable=False, default=False, index=True)
-    premium_bonus_bytes = Column(BigInteger, nullable=False, default=0)
-    regular_bonus_bytes = Column(BigInteger, nullable=False, default=0)
-    regular_unlimited_override = Column(Boolean, nullable=False, default=False, index=True)
-    period_start_at = Column(DateTime(timezone=True), nullable=True)
-    traffic_period_lifetime_start_bytes = Column(BigInteger, nullable=True)
-    traffic_topup_accounting_state = Column(Text, nullable=True)
-    is_throttled = Column(Boolean, nullable=False, default=False, index=True)
-    effective_monthly_price_rub = Column(Numeric, nullable=True)
-    hwid_device_limit = Column(Integer, nullable=True)
-    hwid_device_limit_is_override = Column(Boolean, nullable=False, default=False)
-    extra_hwid_devices = Column(Integer, nullable=False, default=0)
-    tariff_managed_squad_uuids = Column(Text, nullable=True)
-
-    user = relationship("User", back_populates="subscriptions")
-
-    def __repr__(self) -> str:
-        return f"<Subscription(id={self.subscription_id}, user_id={self.user_id}, panel_uuid='{self.panel_user_uuid}', ends='{self.end_date}')>"  # noqa: E501
 
 
 class AutoRenewCycle(Base):
@@ -399,6 +347,9 @@ class Payment(Base):
     hwid_traffic_bonus_bytes = Column(BigInteger, nullable=True)
     promo_code_id = Column(Integer, ForeignKey("promo_codes.promo_code_id"), nullable=True)
     promo_effect_summary = Column(String, nullable=True)
+    partner_first_purchase_promo = Column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     promo_bonus_days = Column(Integer, nullable=True)
     promo_regular_traffic_gb = Column(Numeric(12, 3), nullable=True)
     promo_premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
@@ -407,6 +358,9 @@ class Payment(Base):
     promo_traffic_multiplier = Column(Numeric(6, 3), nullable=True)
     promo_applies_to = Column(String(32), nullable=True)
     promo_min_subscription_months = Column(Integer, nullable=True)
+    promo_max_uses_per_user = Column(
+        Integer().evaluates_none(), nullable=True, default=1, server_default="1"
+    )
     promo_min_subscription_days = Column(Integer, nullable=True)
     promo_subscription_tariff_key = Column(String, nullable=True)
     promo_exact_subscription_days = Column(Integer, nullable=True)
@@ -437,6 +391,11 @@ class Payment(Base):
     reversed_by_admin_id = Column(BigInteger, nullable=True)
     reversal_note = Column(String(500), nullable=True)
     promo_usage_restored = Column(Boolean, nullable=False, default=False)
+    # Income registered in LKNPD: "sending" is claimed before the call, so a
+    # repeated delivery never registers the same income twice.
+    lknpd_receipt_status = Column(String(16), nullable=True)
+    lknpd_receipt_uuid = Column(String(64), nullable=True)
+    lknpd_receipt_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
     user = relationship("User", back_populates="payments")
@@ -717,6 +676,9 @@ class SubscriptionNotification(Base):
 
 
 class TariffChange(Base):
+    promo_code_id = Column(
+        Integer, ForeignKey("promo_codes.promo_code_id", ondelete="SET NULL"), nullable=True
+    )
     __tablename__ = "tariff_changes"
 
     change_id = Column(Integer, primary_key=True, autoincrement=True)
@@ -873,11 +835,26 @@ class RollyPaySubscription(Base):
 
 class PromoCode(Base):
     __tablename__ = "promo_codes"
+    __table_args__ = (
+        Index(
+            "uq_promo_active_partner",
+            "partner_id",
+            unique=True,
+            postgresql_where=text("partner_enabled AND is_active AND archived_at IS NULL"),
+            sqlite_where=text("partner_enabled AND is_active AND archived_at IS NULL"),
+        ),
+    )
+    partner_id = Column(
+        BigInteger, ForeignKey("partner_profiles.partner_id", ondelete="RESTRICT"), nullable=True
+    )
+    partner_enabled = Column(Boolean, nullable=False, default=False, server_default="false")
     promo_code_id = Column(Integer, primary_key=True, autoincrement=True)
     code = Column(String, unique=True, nullable=False, index=True)
     bonus_days = Column(Integer, nullable=False)
     regular_traffic_gb = Column(Numeric(12, 3), nullable=True)
     premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
+    balance_amount_minor = Column(BigInteger, nullable=True)
+    balance_currency = Column(String(16), nullable=True)
     discount_percent = Column(Numeric(5, 2), nullable=True)
     duration_multiplier = Column(Numeric(6, 3), nullable=True)
     traffic_multiplier = Column(Numeric(6, 3), nullable=True)
@@ -886,12 +863,19 @@ class PromoCode(Base):
     min_subscription_months = Column(Integer, nullable=True)
     min_subscription_days = Column(Integer, nullable=True)
     subscription_tariff_key = Column(String, nullable=True)
+    target_tariff_key = Column(String(128), nullable=True)
     exact_subscription_days = Column(Integer, nullable=True)
     min_traffic_gb = Column(Numeric(10, 2), nullable=True)
     origin = Column(String(32), nullable=False, default="admin")
     owner_plugin_id = Column(String(64), nullable=True)
+    # Issuance attribution does not grant the issuer control over redemption.
+    issuer_plugin_id = Column(String(64), nullable=True)
+    issuance_reason = Column(String(128), nullable=True)
     # Set only for a code minted for one customer; NULL means a shared code.
     user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
+    max_uses_per_user = Column(
+        Integer().evaluates_none(), nullable=True, default=1, server_default="1"
+    )
     max_activations = Column(Integer, nullable=False)
     current_activations = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
@@ -908,6 +892,8 @@ class PromoCode(Base):
 
 
 class PromoCodeActivation(Base):
+    from_tariff_key = Column(String(128), nullable=True)
+    to_tariff_key = Column(String(128), nullable=True)
     __tablename__ = "promo_code_activations"
 
     activation_id = Column(Integer, primary_key=True, autoincrement=True)
@@ -919,6 +905,8 @@ class PromoCodeActivation(Base):
     bonus_days = Column(Integer, nullable=True)
     regular_traffic_gb = Column(Numeric(12, 3), nullable=True)
     premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
+    balance_amount_minor = Column(BigInteger, nullable=True)
+    balance_currency = Column(String(16), nullable=True)
     discount_percent = Column(Numeric(5, 2), nullable=True)
     duration_multiplier = Column(Numeric(6, 3), nullable=True)
     traffic_multiplier = Column(Numeric(6, 3), nullable=True)
@@ -932,6 +920,7 @@ class PromoCodeActivation(Base):
     granted_gb = Column(Float, nullable=True)
     granted_regular_traffic_gb = Column(Numeric(12, 3), nullable=True)
     granted_premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
+    is_repeat_use = Column(Boolean, nullable=False, default=False, server_default="false")
     is_manual_override = Column(Boolean, nullable=False, default=False)
     # A historical standard redemption retained beside another account's
     # standard redemption at merge. This is provenance, not a new grant or a
@@ -948,8 +937,16 @@ class PromoCodeActivation(Base):
             "promo_code_id",
             "user_id",
             unique=True,
-            postgresql_where=and_(is_manual_override.is_(False), merged_from_user_id.is_(None)),
-            sqlite_where=and_(is_manual_override.is_(False), merged_from_user_id.is_(None)),
+            postgresql_where=and_(
+                is_manual_override.is_(False),
+                merged_from_user_id.is_(None),
+                is_repeat_use.is_(False),
+            ),
+            sqlite_where=and_(
+                is_manual_override.is_(False),
+                merged_from_user_id.is_(None),
+                is_repeat_use.is_(False),
+            ),
         ),
     )
 
@@ -962,11 +959,14 @@ from db import broadcast_models as broadcast_models  # noqa: E402
 from db import device_models as device_models  # noqa: E402
 from db import extension_models as extension_models  # noqa: E402
 from db import gift_models as gift_models  # noqa: E402
+from db import home_banner_model as home_banner_model  # noqa: E402
 from db import legacy_import_models as legacy_import_models  # noqa: E402
 from db import message_image_models as message_image_models  # noqa: E402
 from db import partner_models as partner_models  # noqa: E402
 from db import referral_accrual_models as referral_accrual_models  # noqa: E402
+from db import reward_models as reward_models  # noqa: E402
 from db import subscription_access_rotation_models as access_rotation_models  # noqa: E402
+from db import survey_models as survey_models  # noqa: E402
 from db import wata_models as wata_models  # noqa: E402
 
 AdAttribution = activity_models.AdAttribution

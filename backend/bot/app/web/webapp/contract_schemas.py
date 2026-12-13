@@ -53,12 +53,16 @@ class WebappBootstrapConfigOut(HttpResponseModel):
     primary_color: str | None = Field(default=None, alias="primaryColor")
     user_theme_mode_enabled: bool = Field(alias="userThemeModeEnabled")
     admin_theme_effects_enabled: bool = Field(default=False, alias="adminThemeEffectsEnabled")
+    user_theme_effects_toggle_enabled: bool = Field(
+        default=False, alias="userThemeEffectsToggleEnabled"
+    )
     compact_home_enabled: bool = Field(alias="compactHomeEnabled")
     compact_login_enabled: bool = Field(alias="compactLoginEnabled")
     checkout_addon_value_animation_enabled: bool = Field(alias="checkoutAddonValueAnimationEnabled")
     checkout_addon_editor_expanded_by_default: bool = Field(
         alias="checkoutAddonEditorExpandedByDefault"
     )
+    referral_bonus_list_collapsible: bool = Field(alias="referralBonusListCollapsible")
     themes_catalog: dict[str, Any] = Field(default_factory=dict, alias="themesCatalog")
     themes_dir: str = Field(alias="themesDir")
     theme_preview_key: str = Field(alias="themePreviewKey")
@@ -204,6 +208,7 @@ PAYMENT_METHOD_SCHEMA: dict[str, Any] = {
         "id": STRING_SCHEMA,
         "name": STRING_SCHEMA,
         "icon": STRING_SCHEMA,
+        "icon_url": STRING_SCHEMA,
         "min_amount": NUMBER_SCHEMA,
         "minimum_amount": NUMBER_SCHEMA,
         "minimum_amount_text": STRING_SCHEMA,
@@ -548,6 +553,7 @@ WEBAPP_USER_SCHEMA: dict[str, Any] = {
         "username": NULLABLE_STRING_SCHEMA,
         "email": NULLABLE_STRING_SCHEMA,
         "email_verified": BOOLEAN_SCHEMA,
+        "checkout_email_required": BOOLEAN_SCHEMA,
         "notification_email": NULLABLE_STRING_SCHEMA,
         "notification_preferences": {
             "type": "object",
@@ -591,6 +597,36 @@ WEBAPP_USER_SCHEMA: dict[str, Any] = {
         "first_name": NULLABLE_STRING_SCHEMA,
         "language_code": STRING_SCHEMA,
         "is_admin": BOOLEAN_SCHEMA,
+        "login_method_rewards": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "method",
+                    "status",
+                    "requires_purchase",
+                    "days",
+                    "regular_gb",
+                    "premium_gb",
+                    "amount_minor",
+                    "currency",
+                ],
+                "properties": {
+                    "method": STRING_SCHEMA,
+                    "status": {
+                        "type": "string",
+                        "enum": ["available", "awaiting_payment", "pending", "applied", "failed"],
+                    },
+                    "requires_purchase": BOOLEAN_SCHEMA,
+                    "days": INTEGER_SCHEMA,
+                    "regular_gb": NUMBER_SCHEMA,
+                    "premium_gb": NUMBER_SCHEMA,
+                    "amount_minor": INTEGER_SCHEMA,
+                    "currency": STRING_SCHEMA,
+                },
+            },
+        },
         "external_identities": {
             "type": "array",
             "items": {
@@ -627,6 +663,8 @@ WEBAPP_SUBSCRIPTION_SCHEMA: dict[str, Any] = {
     "properties": {
         "active": BOOLEAN_SCHEMA,
         "status": STRING_SCHEMA,
+        "grace_until": NULLABLE_STRING_SCHEMA,
+        "grace_banner_appearance": STRING_SCHEMA,
         "end_date": NULLABLE_STRING_SCHEMA,
         "end_date_text": NULLABLE_STRING_SCHEMA,
         "days_left": INTEGER_SCHEMA,
@@ -695,23 +733,36 @@ WEBAPP_SUBSCRIPTION_SCHEMA: dict[str, Any] = {
         "provider": NULLABLE_STRING_SCHEMA,
     },
 }
-REFERRAL_BONUS_DETAIL_SCHEMA: dict[str, Any] = {
+REFERRAL_BONUS_PERIOD_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
         "id": STRING_SCHEMA,
-        "type": STRING_SCHEMA,
         "tariff_key": STRING_SCHEMA,
         "tariff_name": STRING_SCHEMA,
         "months": INTEGER_SCHEMA,
+        "duration_days": INTEGER_SCHEMA,
         "title": STRING_SCHEMA,
+        "inviter_balance_minor": INTEGER_SCHEMA,
+        "referee_balance_minor": INTEGER_SCHEMA,
         "inviter_days": INTEGER_SCHEMA,
         "friend_days": INTEGER_SCHEMA,
+        "traffic": OBJECT_MAP_SCHEMA,
+    },
+}
+REFERRAL_BONUS_DETAIL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        **REFERRAL_BONUS_PERIOD_SCHEMA["properties"],
+        "type": STRING_SCHEMA,
+        "tariff_keys": {"type": "array", "items": STRING_SCHEMA},
+        "tariff_names": {"type": "array", "items": STRING_SCHEMA},
         "inviter_min_days": INTEGER_SCHEMA,
         "inviter_max_days": INTEGER_SCHEMA,
         "friend_min_days": INTEGER_SCHEMA,
         "friend_max_days": INTEGER_SCHEMA,
-        "details": {"type": "array", "items": OBJECT_MAP_SCHEMA},
+        "details": {"type": "array", "items": REFERRAL_BONUS_PERIOD_SCHEMA},
     },
 }
 WEBAPP_REFERRAL_SCHEMA: dict[str, Any] = {
@@ -725,6 +776,20 @@ WEBAPP_REFERRAL_SCHEMA: dict[str, Any] = {
         "purchased_count": INTEGER_SCHEMA,
         "received_bonus_days": NULLABLE_INTEGER_SCHEMA,
         "received_bonus_since": NULLABLE_STRING_SCHEMA,
+        "reward_choice": NULLABLE_STRING_SCHEMA,
+        "reward_currency": NULLABLE_STRING_SCHEMA,
+        "referee_reward_currency": NULLABLE_STRING_SCHEMA,
+        "welcome_premium_gb": NUMBER_SCHEMA,
+        "received_reward_totals": {
+            "type": ["object", "null"],
+            "additionalProperties": False,
+            "properties": {
+                "days": INTEGER_SCHEMA,
+                "regular_bytes": INTEGER_SCHEMA,
+                "premium_bytes": INTEGER_SCHEMA,
+                "balance": {"type": "object", "additionalProperties": INTEGER_SCHEMA},
+            },
+        },
         "welcome_bonus_days": INTEGER_SCHEMA,
         "welcome_bonus_without_telegram_enabled": BOOLEAN_SCHEMA,
         "welcome_bonus_requires_telegram": BOOLEAN_SCHEMA,
@@ -780,6 +845,7 @@ WEBAPP_SETTINGS_SCHEMA: dict[str, Any] = {
         "support_url": NULLABLE_STRING_SCHEMA,
         "server_status_url": NULLABLE_STRING_SCHEMA,
         "support_tickets_enabled": BOOLEAN_SCHEMA,
+        "admin_on_start": BOOLEAN_SCHEMA,
         "support_ticket_max_body_length": INTEGER_SCHEMA,
         "support_ticket_max_subject_length": INTEGER_SCHEMA,
         "traffic_mode": BOOLEAN_SCHEMA,

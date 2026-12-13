@@ -215,6 +215,9 @@ async function appHtml() {
     />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#03070b" />
+    <link rel="manifest" href="${runtimeBase}/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="${runtimeBase}/default-brand/favicons/19b2a242e5b7bc2d/icon-180.png" />
     <title>remnawave-minishop demo</title>
     <link
       id="app-favicon"
@@ -252,6 +255,8 @@ const [, , , , bundleChunkNames] = await Promise.all([
   copyRuntimeAsset("subscription_webapp_admin.js"),
   copyRuntimeAsset("subscription_webapp_admin.css"),
   copyBundleChunks(),
+  copyRuntimeAsset("webapp-sw.js"),
+  writeFile(path.join(runtimeDir,"manifest.webmanifest"),JSON.stringify({name:"Minishop Demo", short_name:"Minishop Demo",id:runtimeBase+"/home",start_url:runtimeBase+"/home",scope:runtimeBase+"/",display:"standalone",icons:[192,512].map(size=>({src:runtimeBase+"/default-brand/favicons/19b2a242e5b7bc2d/icon-"+size+".png",sizes:size+"x"+size,type:"image/png"}))})) ,
   copyDirectory(
     path.join(templatesDir, "default-brand"),
     path.join(runtimeDir, "default-brand"),

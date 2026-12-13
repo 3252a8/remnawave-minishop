@@ -201,7 +201,7 @@
 
   .admin-inline-error {
     margin: 0;
-    color: var(--admin-danger, #ef4444);
+    color: var(--danger);
     font-size: 0.75rem;
   }
 </style>

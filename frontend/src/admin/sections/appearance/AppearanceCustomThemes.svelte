@@ -17,6 +17,7 @@
 
   let {
     at,
+    prepareLogoPreview,
     customThemes = [],
     activeKey = "",
     themesSaving = false,
@@ -38,10 +39,8 @@
     customThemeTransparencyNumber,
     setCustomThemeRadius,
     setCustomThemeTransparency,
-    isThemeHomeLogoScaleDirty,
     homeLogoScale,
     themeLogoScaleSelectHandler,
-    themeLogoScaleInputHandler,
     customThemeTokenValue,
     customThemePickerHex,
     themeCssPickerHex,
@@ -54,6 +53,7 @@
     toggleAdminTheme,
   }: {
     at: TranslateFn;
+    prepareLogoPreview: (key: string, variant: ThemeVariant) => string;
     customThemes?: ThemeEntry[];
     activeKey?: string;
     themesSaving?: boolean;
@@ -82,22 +82,12 @@
     customThemeTransparencyNumber: (theme: ThemeEntry, variant?: ThemeVariant) => number;
     setCustomThemeRadius: (theme: ThemeEntry, value: unknown, variant?: ThemeVariant) => void;
     setCustomThemeTransparency: (theme: ThemeEntry, value: unknown, variant?: ThemeVariant) => void;
-    isThemeHomeLogoScaleDirty: (
-      theme: ThemeEntry | null | undefined,
-      mode: LogoMode,
-      variant?: string | null
-    ) => boolean;
     homeLogoScale: (theme: ThemeEntry, mode: LogoMode, variant?: ThemeVariant) => number;
     themeLogoScaleSelectHandler: (
       theme: ThemeEntry,
       mode: LogoMode,
       variant?: ThemeVariant
     ) => SelectCallback;
-    themeLogoScaleInputHandler: (
-      theme: ThemeEntry,
-      mode: LogoMode,
-      variant?: ThemeVariant
-    ) => (event: Event) => void;
     customThemeTokenValue: (theme: ThemeEntry, key: string, variant?: ThemeVariant) => unknown;
     customThemePickerHex: (
       theme: ThemeEntry,
@@ -136,6 +126,7 @@
       {@const selectedVariant = selectedThemeVariant(selectedVariants[theme.key], variant)}
       {@const tokens = customThemeTokens(theme, selectedVariant)}
       <AppearanceDefaultThemeEditor
+        {prepareLogoPreview}
         {at}
         defaultTheme={theme}
         defaultVariant={variant}
@@ -166,13 +157,10 @@
           setCustomThemeTransparency(theme, value, selectedVariant)}
         defaultTransparencyInputHandler={(event) =>
           setCustomThemeTransparency(theme, inputValue(event), selectedVariant)}
-        {isThemeHomeLogoScaleDirty}
         defaultHomeLogoScale={(mode, _theme, nextVariant) =>
           homeLogoScale(theme, mode, nextVariant ?? selectedVariant)}
         defaultLogoScaleSelectHandler={(mode, nextVariant) =>
           themeLogoScaleSelectHandler(theme, mode, nextVariant ?? selectedVariant)}
-        defaultLogoScaleInputHandler={(mode, nextVariant) =>
-          themeLogoScaleInputHandler(theme, mode, nextVariant ?? selectedVariant)}
         defaultTokenValue={(key) => customThemeTokenValue(theme, key, selectedVariant)}
         pickerHex={(value) => customThemePickerHex(theme, value, selectedVariant)}
         defaultColorInputHandler={(key) => (event) =>

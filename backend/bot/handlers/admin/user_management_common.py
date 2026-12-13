@@ -74,20 +74,24 @@ async def _find_user_by_admin_input(
     return None
 
 
-def _admin_user_reference_label(user: User | None, fallback_user_id: int | None = None) -> str:
-    if user is None:
-        return "ID —" if fallback_user_id is not None else "N/A"
-
+def _admin_user_name(user: User) -> str:
+    """Name, @username or email of a user; empty when none is known. Not HTML-quoted."""
     first_name = sanitize_display_name(user.first_name) if user.first_name else ""
     last_name = sanitize_display_name(user.last_name) if user.last_name else ""
     full_name = f"{first_name} {last_name}".strip()
     if full_name:
-        label = full_name
-    elif user.username:
-        label = username_for_display(user.username, with_at=True)
-    elif user.email:
-        label = user.email
-    else:
+        return full_name
+    if user.username:
+        return username_for_display(user.username, with_at=True)
+    return str(user.email or "")
+
+
+def _admin_user_reference_label(user: User | None, fallback_user_id: int | None = None) -> str:
+    if user is None:
+        return "ID —" if fallback_user_id is not None else "N/A"
+
+    label = _admin_user_name(user)
+    if not label:
         return f"ID {getattr(user, 'minishop_id', None) or '—'}"
     return f"{label} · ID {getattr(user, 'minishop_id', None) or '—'}"
 

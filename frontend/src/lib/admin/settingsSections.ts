@@ -669,6 +669,25 @@ function semanticFieldGroup(
   group: SettingsSubsection,
   field: AdminSettingField
 ): Omit<SemanticFieldGroup, "fields"> | null {
+  if (field.key === "LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION") {
+    return fieldGroupMeta(
+      "link_reward_timing",
+      "settings_group_link_reward_timing",
+      "Reward timing for all sign-in methods"
+    );
+  }
+  if (
+    section.id === "login_methods" &&
+    field.key.startsWith(`LINK_REWARD_${group.id.toUpperCase()}_`)
+  ) {
+    return fieldGroupMeta(
+      "link_reward",
+      "settings_group_link_reward",
+      "First link reward",
+      "settings_group_link_reward_hint",
+      "Awarded once when a user adds this sign-in method to an existing account."
+    );
+  }
   if (section?.id === "payments" && group?.id === "YooKassa") {
     if (
       field.key.startsWith("PAYMENT_YOOKASSA_SBP_") ||

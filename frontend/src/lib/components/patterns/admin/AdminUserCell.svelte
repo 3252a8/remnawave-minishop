@@ -8,6 +8,7 @@
     initials?: string;
     avatarUrl?: string;
     details?: Snippet;
+    onopen?: () => void;
   };
 
   let {
@@ -17,6 +18,7 @@
     initials = "",
     avatarUrl = "",
     details,
+    onopen,
   }: Props = $props();
 
   // Minishop ids share a long prefix, so the tail is what tells rows apart;
@@ -24,7 +26,15 @@
   const shortId = $derived(compactUserId(idText));
 </script>
 
-<!-- Avatar plus name/secondary/id stack for user cells in admin tables. -->
+{#snippet identity()}
+  <span class="admin-user-cell-name">{name}</span>
+  {#if secondary}<span class="admin-user-cell-secondary">{secondary}</span>{/if}
+  {#if idText}
+    <span class="admin-user-cell-id" title={shortId === idText ? undefined : idText}>{shortId}</span
+    >
+  {/if}
+{/snippet}
+
 <div class="admin-user-cell" class:with-details={Boolean(details)}>
   <span class="admin-avatar admin-avatar-sm">
     {#if avatarUrl}
@@ -34,14 +44,12 @@
     {/if}
   </span>
   <div class="admin-user-cell-text">
-    <span class="admin-user-cell-name">{name}</span>
-    {#if secondary}
-      <span class="admin-user-cell-secondary">{secondary}</span>
-    {/if}
-    {#if idText}
-      <span class="admin-user-cell-id" title={shortId === idText ? undefined : idText}
-        >{shortId}</span
+    {#if onopen}
+      <button type="button" class="identity" aria-label={name} onclick={onopen}
+        >{@render identity()}</button
       >
+    {:else}
+      {@render identity()}
     {/if}
     {@render details?.()}
   </div>
@@ -74,6 +82,31 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .identity {
+    display: grid;
+    gap: 2px;
+    align-content: center;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .identity:hover .admin-user-cell-name {
+    color: var(--accent-readable, var(--accent));
+    text-decoration: underline;
+  }
+
+  .identity:focus-visible {
+    outline: 2px solid var(--admin-ring);
+    outline-offset: 2px;
   }
 
   .admin-user-cell-secondary {

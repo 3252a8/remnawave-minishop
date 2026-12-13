@@ -15,7 +15,7 @@ from bot.services.trial_days import (
     normalize_trial_days_strategy,
 )
 from config.tariff_checkout import serialize_checkout_addons
-from config.tariffs_config import default_currency_key_for_settings
+from config.tariffs_config import Tariff, default_currency_key_for_settings
 
 from .billing_sale_modes import _sale_mode_base, _sale_mode_tariff_key
 
@@ -337,7 +337,7 @@ def build_checkout_bundle(
     payment_payload: Any,
     method: str,
     pricing_context: CheckoutPricingContext | None = None,
-    tariff_access_code: str | None = None,
+    authorized_tariff: Tariff | None = None,
 ) -> tuple[Any, CheckoutBundle]:
     if _sale_mode_base(base_quote.sale_mode) != "subscription":
         if any(
@@ -361,11 +361,12 @@ def build_checkout_bundle(
                 "Checkout add-ons are not available for this subscription",
             )
         return base_quote, CheckoutBundle()
-    tariff = tariffs_config.require_for_user(
-        tariff_key,
-        pricing_context.active_tariff_key if pricing_context else None,
-        tariff_access_code,
-    )
+    tariff = authorized_tariff
+    if tariff is None or tariff.key != tariff_key:
+        tariff = tariffs_config.require_for_user(
+            tariff_key,
+            pricing_context.active_tariff_key if pricing_context else None,
+        )
     options = serialize_checkout_addons(
         tariff,
         default_currency=default_currency_key_for_settings(settings),

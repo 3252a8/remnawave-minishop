@@ -1,13 +1,20 @@
 ﻿<script lang="ts">
-  import { getUsersStore } from "$lib/admin/context";
+  import {
+    directoryFilterOptions,
+    panelFilterOptions,
+    premiumFilterOptions,
+  } from "$lib/admin/directoryFilterOptions";
+  import { getTariffsStore, getUsersStore } from "$lib/admin/context";
   import { onMount } from "svelte";
   import { trafficOfLabel } from "../../lib/admin/format.js";
   import { TableHandler } from "@vincjo/datatables";
   import UsersView from "./users/UsersView.svelte";
   import type { AdminUser } from "../../lib/admin/stores/usersStore";
-  import { USERS_PAGE_SIZE } from "../../lib/admin/stores/usersStoreState";
+  import { BLACKLIST_STATUS_EXTENSION } from "$lib/admin/stores/usersStoreState";
   import {
     normalizeUsersRouteFilters,
+    USERS_ADVANCED_FILTER_KEYS,
+    type UsersAdvancedFilters,
     type UsersBuiltInFilterKey,
     type UsersExtensionSelections,
     type UsersRouteFilters,
@@ -33,6 +40,7 @@
   type ComponentCallback = () => void;
   type FilterPatch = Partial<Record<UsersBuiltInFilterKey, string>> & {
     usersExtensionFilters?: UsersExtensionSelections;
+    usersAdvancedFilters?: UsersAdvancedFilters;
   };
   type FilterChip = { key: string; label: string; value: string };
   type UsersSectionProps = {
@@ -76,6 +84,7 @@
   }: UsersSectionProps = $props();
 
   const usersStore = getUsersStore();
+  const tariffsStore = getTariffsStore();
   let graphRoute = $state(userRelationshipsRoute());
   function closeGraph(): void {
     const url = new URL(window.location.href);
@@ -90,6 +99,8 @@
   const users = $derived(usersState.users);
   const usersTotal = $derived(usersState.usersTotal);
   const usersPage = $derived(usersState.usersPage);
+  const usersPageSize = $derived(usersState.usersPageSize);
+  const usersAdvancedFilters = $derived(usersState.usersAdvancedFilters);
   const usersQuery = $derived(usersState.usersQuery);
   const usersFilter = $derived(usersState.usersFilter);
   const usersPanelStatus = $derived(usersState.usersPanelStatus);
@@ -105,6 +116,9 @@
   const usersLoading = $derived(usersState.usersLoading);
   const userBalanceEnabled = $derived(usersState.userBalanceEnabled);
   const partnerBalanceEnabled = $derived(usersState.partnerBalanceEnabled);
+  const partnerBalanceStorageKey = "minishop.admin.users.showPartnerBalance";
+  let showPartnerBalance = $state(false);
+  const partnerBalanceVisible = $derived(partnerBalanceEnabled && showPartnerBalance);
   const balanceCurrency = $derived(usersState.balanceCurrency);
   const balanceCurrencyScale = $derived(usersState.balanceCurrencyScale);
 
@@ -113,41 +127,9 @@
   });
 
   let usersFilterSheetOpen = $state(false);
-  const usersPageCount = $derived(
-    Math.max(1, Math.ceil(Number(usersTotal || 0) / USERS_PAGE_SIZE))
-  );
+  const usersPageCount = $derived(Math.max(1, Math.ceil(Number(usersTotal || 0) / usersPageSize)));
 
-  const USERS_FILTER_OPTIONS = $derived([
-    { value: "all", label: at("filter_all", {}, "All") },
-    { value: "active", label: at("filter_not_banned", {}, "Not banned") },
-    { value: "banned", label: at("filter_banned", {}, "Banned") },
-    { value: "active_today", label: at("filter_active_today", {}, "Registered today") },
-    { value: "referred", label: at("filter_referred", {}, "Referred users") },
-    {
-      value: "active_subscription",
-      label: at("filter_active_subscription", {}, "With active subscription"),
-    },
-    { value: "paid", label: at("stats_label_paid_subs", {}, "Paid users") },
-    { value: "free", label: at("stats_label_free_users", {}, "With free subscription") },
-    { value: "trial", label: at("stats_label_trial_users", {}, "With trial subscription") },
-    {
-      value: "inactive_subscription",
-      label: at("filter_inactive_subscription", {}, "Without active subscription"),
-    },
-    {
-      value: "expired_subscription",
-      label: at("filter_expired_subscription", {}, "With expired subscription"),
-    },
-    {
-      value: "unmapped_tariff",
-      label: at("filter_unmapped_tariff", {}, "Active subscription without tariff"),
-    },
-    { value: "tg_linked", label: at("filter_tg_linked", {}, "With Telegram") },
-    { value: "no_tg", label: at("filter_no_tg", {}, "No Telegram") },
-    { value: "email_linked", label: at("filter_email_linked", {}, "With email") },
-    { value: "no_email", label: at("filter_no_email", {}, "No email") },
-    { value: "panel_linked", label: at("filter_panel_linked", {}, "With panel") },
-  ] satisfies SelectOption[]);
+  const USERS_FILTER_OPTIONS = $derived(directoryFilterOptions(at));
 
   const SORT_COLUMNS = {
     user: { asc: "name_asc", desc: "name_desc", defaultDirection: "asc" },
@@ -176,24 +158,9 @@
     registration: { asc: "registered_asc", desc: "registered_desc", defaultDirection: "desc" },
   } satisfies Record<string, SortColumn>;
 
-  const USERS_PANEL_STATUS_OPTIONS = $derived([
-    { value: "all", label: at("panel_status_all", {}, "All statuses") },
-    { value: "active", label: at("status_active", {}, "active") },
-    { value: "expired", label: at("status_expired", {}, "expired") },
-    { value: "limited", label: at("status_limited", {}, "limited") },
-  ] satisfies SelectOption[]);
+  const USERS_PANEL_STATUS_OPTIONS = $derived(panelFilterOptions(at));
 
-  const USERS_PREMIUM_TRAFFIC_OPTIONS = $derived([
-    { value: "all", label: at("premium_traffic_filter_all", {}, "All") },
-    { value: "none", label: at("premium_traffic_filter_none", {}, "No tariff limit") },
-    {
-      value: "unlimited",
-      label: at("premium_traffic_filter_unlimited", {}, "Unlimited (override)"),
-    },
-    { value: "good", label: at("premium_traffic_filter_good", {}, "Premium: OK") },
-    { value: "warn", label: at("premium_traffic_filter_warn", {}, "Premium: low") },
-    { value: "critical", label: at("premium_traffic_filter_critical", {}, "Premium: depleted") },
-  ] satisfies SelectOption[]);
+  const USERS_PREMIUM_TRAFFIC_OPTIONS = $derived(premiumFilterOptions(at));
 
   function optionLabel(options: SelectOption[], value: string): string {
     return options.find((item) => item.value === value)?.label || value;
@@ -206,6 +173,7 @@
       usersPremiumTraffic: patch.usersPremiumTraffic ?? usersPremiumTraffic,
       usersTariffFilter: patch.usersTariffFilter ?? usersTariffFilter,
       usersExtensionFilters: patch.usersExtensionFilters ?? usersExtensionFilters,
+      usersAdvancedFilters: patch.usersAdvancedFilters ?? usersAdvancedFilters,
     });
     usersStore.updateState({ ...filters, usersPage: 0 });
     onUsersFiltersChange(filters);
@@ -244,10 +212,18 @@
       usersPremiumTraffic: "all",
       usersTariffFilter: "all",
       usersExtensionFilters: {},
+      usersAdvancedFilters: {},
     });
   }
 
   function clearUsersFilter(key: string): void {
+    const advancedKey = USERS_ADVANCED_FILTER_KEYS.find((candidate) => candidate === key);
+    if (advancedKey) {
+      updateUsersFilterState({
+        usersAdvancedFilters: { ...usersAdvancedFilters, [advancedKey]: "" },
+      });
+      return;
+    }
     switch (key) {
       case "usersFilter":
       case "usersPanelStatus":
@@ -277,59 +253,72 @@
     return trafficOfLabel(pt.used_bytes, pt.limit_bytes);
   }
 
+  function setShowPartnerBalance(visible: boolean): void {
+    showPartnerBalance = visible;
+    try {
+      localStorage.setItem(partnerBalanceStorageKey, String(visible));
+    } catch {
+      // The current view still works when browser storage is unavailable.
+    }
+  }
+
   const userTableColumns: UserTableColumn[] = $derived([
-    { key: "user", label: at("user", {}, "User"), width: "200px", sort: SORT_COLUMNS.user },
-    { key: "tariff", label: at("users_col_tariff", {}, "Tariff / trial"), width: "144px" },
+    { key: "user", label: at("user", {}, "User"), width: "150px", sort: SORT_COLUMNS.user },
+    { key: "tariff", label: at("users_col_tariff", {}, "Tariff"), width: "104px" },
     ...(userBalanceEnabled
-      ? [{ key: "userBalance", label: at("users_col_user_balance", {}, "Balance"), width: "118px" }]
+      ? [{ key: "userBalance", label: at("users_col_user_balance", {}, "Balance"), width: "82px" }]
       : []),
-    ...(partnerBalanceEnabled
+    ...(partnerBalanceVisible
       ? [
           {
             key: "partnerBalance",
-            label: at("users_col_partner_balance", {}, "Partner balance"),
-            width: "136px",
+            label: at("users_col_partner_balance", {}, "Partner"),
+            width: "84px",
           },
         ]
       : []),
     {
       key: "premium",
-      width: "128px",
+      width: "94px",
       label: at("premium_traffic_filter_label", {}, "Premium traffic"),
       sort: SORT_COLUMNS.premium,
     },
     {
       key: "paymentsTotal",
-      width: "112px",
+      width: "82px",
       label: at("users_col_payments_total", {}, "Paid total"),
       sort: SORT_COLUMNS.paymentsTotal,
     },
     {
       key: "paymentsCount",
-      width: "96px",
+      width: "76px",
       label: at("users_col_payments_count", {}, "Payments"),
       sort: SORT_COLUMNS.paymentsCount,
     },
     {
       key: "invited",
-      width: "124px",
-      label: at("users_col_invited", {}, "Invited"),
+      width: "68px",
+      label: at("users_col_invited", {}, "Refs"),
       sort: SORT_COLUMNS.invited,
     },
-    { key: "status", label: at("status", {}, "Status"), width: "104px", sort: SORT_COLUMNS.status },
+    { key: "status", label: at("status", {}, "Status"), width: "94px", sort: SORT_COLUMNS.status },
     {
       key: "subscriptionExpires",
-      width: "112px",
+      width: "90px",
       label: at("users_col_subscription_expires", {}, "Expires"),
       sort: SORT_COLUMNS.subscriptionExpires,
     },
     {
       key: "registration",
-      width: "122px",
+      width: "108px",
       label: at("users_col_registration", {}, "Registered"),
       sort: SORT_COLUMNS.registration,
     },
-    ...usersExtensionColumns.map(({ id, label }) => ({ key: id, label, width: "144px" })),
+    ...usersExtensionColumns.map(({ id, label }) => ({
+      key: id,
+      label,
+      width: id === BLACKLIST_STATUS_EXTENSION ? "40px" : "144px",
+    })),
   ]);
 
   function sortState(column: SortColumn | undefined): "none" | "ascending" | "descending" {
@@ -408,9 +397,20 @@
         },
         usersTariffFilter !== "all" && {
           key: "usersTariffFilter",
-          label: at("users_col_tariff", {}, "Tariff / trial"),
+          label: at("users_filter_tariff", {}, "Tariff / trial"),
           value: optionLabel(USERS_TARIFF_OPTIONS, usersTariffFilter),
         },
+        ...USERS_ADVANCED_FILTER_KEYS.map((key) => {
+          const value = usersAdvancedFilters[key];
+          if (!value) return false;
+          const display =
+            key === "payments"
+              ? at(value === "paid" ? "users_advanced_paid" : "users_advanced_unpaid")
+              : key === "squad"
+                ? (tariffsStore.panelSquads.find(({ uuid }) => uuid === value)?.name ?? value)
+                : value;
+          return { key, label: at(`users_advanced_${key}`), value: display };
+        }),
         ...usersExtensionFilterOptions.map((filter) => {
           const option = filter.options.find(
             ({ value }) => value === usersExtensionFilters[filter.id]
@@ -423,6 +423,11 @@
   const activeUsersFilterCount = $derived(activeUserFilterChips.length);
 
   onMount(() => {
+    try {
+      showPartnerBalance = localStorage.getItem(partnerBalanceStorageKey) === "true";
+    } catch {
+      // The default applies when browser storage is unavailable.
+    }
     usersStore.loadUsers();
     const syncGraphRoute = () => {
       graphRoute = userRelationshipsRoute();
@@ -461,11 +466,18 @@
     {usersExtensionFilters}
     {updateUsersExtensionFilter}
     {usersQuery}
+    usersAppliedQuery={usersState.usersAppliedQuery}
     {usersTotal}
     {usersPage}
     {usersPageCount}
     {usersLoading}
-    {USERS_PAGE_SIZE}
+    {usersPageSize}
+    {usersAdvancedFilters}
+    squadItems={tariffsStore.panelSquads.map(({ uuid, name }) => ({ value: uuid, label: name }))}
+    squadLoading={tariffsStore.panelSquadsLoading}
+    loadSquads={tariffsStore.loadPanelSquads}
+    updateAdvancedFilters={(usersAdvancedFilters) =>
+      updateUsersFilterState({ usersAdvancedFilters })}
     {USERS_FILTER_OPTIONS}
     {USERS_PANEL_STATUS_OPTIONS}
     {USERS_PREMIUM_TRAFFIC_OPTIONS}
@@ -474,6 +486,8 @@
     {activeUserFilterChips}
     {userBalanceEnabled}
     {partnerBalanceEnabled}
+    {partnerBalanceVisible}
+    {setShowPartnerBalance}
     {updateUsersFilter}
     {updateUsersPanelStatus}
     {updateUsersPremiumTraffic}

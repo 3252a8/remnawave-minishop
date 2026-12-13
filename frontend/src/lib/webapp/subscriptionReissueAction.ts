@@ -1,4 +1,5 @@
 import type { BillingActions } from "./billingActions";
+import { requestErrorMessage } from "./requestErrors";
 
 type LoadData = (options: { fresh?: boolean; preserveView?: boolean }) => Promise<unknown>;
 type Translate = (key: string) => string;
@@ -13,10 +14,6 @@ type SubscriptionReissueActionDeps = {
   showToast: (message: unknown) => void;
   t: Translate;
 };
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
 
 export function createSubscriptionReissueAction({
   billing,
@@ -56,12 +53,12 @@ export function createSubscriptionReissueAction({
       await loadData({ fresh: true, preserveView: true });
       await refreshDevices();
     } catch (error: unknown) {
-      const errorRecord = asRecord(error);
-      if (errorRecord.error === "subscription_not_active") {
-        showToast(t("wa_subscription_reissue_requires_subscription"));
-      } else {
-        showToast(errorRecord.message || t("wa_subscription_reissue_failed"));
-      }
+      showToast(
+        requestErrorMessage(error, t, {
+          fallbackKey: "wa_subscription_reissue_failed",
+          codeKeys: { subscription_not_active: "wa_subscription_reissue_requires_subscription" },
+        })
+      );
     } finally {
       setBusy(false);
     }

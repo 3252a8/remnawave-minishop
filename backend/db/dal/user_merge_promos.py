@@ -19,6 +19,7 @@ async def merge_promo_activation_history(session: AsyncSession, source: User, ta
     target_standard_promos = select(PromoCodeActivation.promo_code_id).where(
         PromoCodeActivation.user_id == target_user_id,
         PromoCodeActivation.is_manual_override.is_(False),
+        PromoCodeActivation.is_repeat_use.is_(False),
         PromoCodeActivation.merged_from_user_id.is_(None),
     )
     await session.execute(
@@ -26,6 +27,7 @@ async def merge_promo_activation_history(session: AsyncSession, source: User, ta
         .where(
             PromoCodeActivation.user_id == source_user_id,
             PromoCodeActivation.is_manual_override.is_(False),
+            PromoCodeActivation.is_repeat_use.is_(False),
             PromoCodeActivation.merged_from_user_id.is_(None),
             PromoCodeActivation.promo_code_id.in_(target_standard_promos),
         )

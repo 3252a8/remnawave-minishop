@@ -1,44 +1,45 @@
 <script lang="ts">
-  import { Input } from "$components/ui/index.js";
-  import { Sliders, X, UsersRound } from "$components/ui/icons.js";
-  import Dialog from "$components/ui/dialog.svelte";
+  import { Checkbox, Input } from "$components/ui/index.js";
+  import { ShieldX, Sliders, X, UsersRound } from "$components/ui/icons.js";
+  import { tick, type ComponentProps } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { Label } from "$components/ui/primitives.js";
   import {
-    AdminBadge,
     AdminButton,
     AdminEmptyState,
-    AdminPagination,
     AdminSelect,
     AdminListToolbar,
-    AdminSortHeader,
-    AdminTable,
     AdminTableSkeleton,
-    AdminUserCell,
-    AdminSubscriptionPlan,
-    VirtualTableRows,
   } from "$components/patterns/admin/index.js";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type {
     AdminUserExtensionColumn,
     AdminUserExtensionFilter,
+    BulkSelectionUser,
   } from "$lib/admin/stores/usersStoreState";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
-  import type { UsersExtensionSelections } from "$lib/admin/usersRouteFilters";
+  import { BLACKLIST_STATUS_EXTENSION, USERS_PAGE_SIZE } from "$lib/admin/stores/usersStoreState";
+  import type {
+    UsersAdvancedFilters,
+    UsersExtensionSelections,
+  } from "$lib/admin/usersRouteFilters";
+  import type {
+    BulkUserAction,
+    BulkUserActionResult,
+  } from "$lib/admin/stores/usersStoreBulkActions";
+  import UsersListPagination from "./UsersListPagination.svelte";
+  import UserAdvancedFilters from "./UserAdvancedFilters.svelte";
+  import UsersDesktopTable from "./UsersDesktopTable.svelte";
   import UserMobileCard from "./UserMobileCard.svelte";
+  import UserBulkActionDialog from "./UserBulkActionDialog.svelte";
+  import UserBulkActionBar from "./UserBulkActionBar.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type SelectOption = { value: string; label: string };
-  type SortColumn = {
-    asc: string;
-    desc: string;
-    defaultDirection: "asc" | "desc";
-  };
-  type UserTableColumn = {
-    key: string;
-    label: string;
-    width: string;
-    sort?: SortColumn;
-  };
+  type UsersTableSorting = Pick<
+    ComponentProps<typeof UsersDesktopTable>,
+    "userTableColumns" | "sortState" | "sortTitle" | "toggleUsersSortForColumn"
+  >;
   type ComponentCallback = () => void;
   type FilterChip = { key: string; label: string; value: string };
   const ALL_EXTENSION_OPTIONS = "*";
@@ -54,6 +55,7 @@
     updateState: (patch: Record<string, unknown>) => void;
     loadUsers: () => void | Promise<void>;
     openUser: (user: AdminUser) => void;
+    selectMatchingUsers: () => Promise<BulkSelectionUser[] | null>;
   };
   type UsersTableBridge = { rows: readonly AdminUser[] };
 
@@ -74,11 +76,17 @@
     usersExtensionFilters,
     updateUsersExtensionFilter,
     usersQuery,
+    usersAppliedQuery,
     usersTotal,
     usersPage,
     usersPageCount,
     usersLoading,
-    USERS_PAGE_SIZE,
+    usersPageSize,
+    usersAdvancedFilters,
+    updateAdvancedFilters,
+    squadItems,
+    squadLoading,
+    loadSquads,
     USERS_FILTER_OPTIONS,
     USERS_PANEL_STATUS_OPTIONS,
     USERS_PREMIUM_TRAFFIC_OPTIONS,
@@ -87,6 +95,8 @@
     activeUserFilterChips,
     userBalanceEnabled,
     partnerBalanceEnabled,
+    partnerBalanceVisible,
+    setShowPartnerBalance,
     updateUsersFilter,
     updateUsersPanelStatus,
     updateUsersPremiumTraffic,
@@ -129,11 +139,17 @@
     usersExtensionFilters: UsersExtensionSelections;
     updateUsersExtensionFilter: (id: string, value: string) => void;
     usersQuery: string;
+    usersAppliedQuery: string;
     usersTotal: number;
     usersPage: number;
     usersPageCount: number;
     usersLoading: boolean;
-    USERS_PAGE_SIZE: number;
+    usersPageSize: number;
+    usersAdvancedFilters: UsersAdvancedFilters;
+    updateAdvancedFilters: (filters: UsersAdvancedFilters) => void;
+    squadItems: SelectOption[];
+    squadLoading: boolean;
+    loadSquads: () => void | Promise<void>;
     USERS_FILTER_OPTIONS: SelectOption[];
     USERS_PANEL_STATUS_OPTIONS: SelectOption[];
     USERS_PREMIUM_TRAFFIC_OPTIONS: SelectOption[];
@@ -142,6 +158,8 @@
     activeUserFilterChips: FilterChip[];
     userBalanceEnabled: boolean;
     partnerBalanceEnabled: boolean;
+    partnerBalanceVisible: boolean;
+    setShowPartnerBalance: (visible: boolean) => void;
     updateUsersFilter: ComponentCallback;
     updateUsersPanelStatus: ComponentCallback;
     updateUsersPremiumTraffic: ComponentCallback;
@@ -153,10 +171,6 @@
     clearUsersFilter: (key: string) => void;
     handleUsersSearchInput: (event: Event) => void;
     handleUsersSearchKeydown: (event: KeyboardEvent) => void;
-    userTableColumns: UserTableColumn[];
-    sortState: (column: SortColumn | undefined) => "none" | "ascending" | "descending";
-    sortTitle: (column: SortColumn) => string;
-    toggleUsersSortForColumn: (column: UserTableColumn) => void;
     resolvedAvatarUrl: (user: AdminUser) => string;
     panelStatusBadge: (user: AdminUser) => { label?: string; variant?: AdminBadgeVariant };
     userInitials: (user: AdminUser) => string;
@@ -167,28 +181,135 @@
     rowPaymentsTotal: (user: AdminUser) => string;
     rowBalance: (user: AdminUser, source: "user" | "partner") => string;
     fmtDateShort: (value: string | null | undefined) => string;
-  } = $props();
-  const columnWidths = $derived(userTableColumns.map((column) => column.width));
+  } & UsersTableSorting = $props();
+  const mobile = new MediaQuery("max-width: 720px", false);
+  const columnWidths = $derived(["40px", ...userTableColumns.map((column) => column.width)]);
+  const blacklistFilter = $derived(
+    usersExtensionFilterOptions.find(({ id }) => id === BLACKLIST_STATUS_EXTENSION)
+  );
+  const selectionScope = $derived(
+    JSON.stringify([
+      usersAppliedQuery,
+      usersFilter,
+      usersPanelStatus,
+      usersPremiumTraffic,
+      usersTariffFilter,
+      usersExtensionFilters,
+      usersAdvancedFilters,
+    ])
+  );
+  type UserId = BulkSelectionUser["user_id"];
+  type Selection = { scope: string; users: Map<UserId, BulkSelectionUser> };
+  let selection = $state.raw<Selection>({ scope: "", users: new Map() });
+  let bulkAction = $state.raw<{ type: BulkUserAction["type"]; users: BulkSelectionUser[] } | null>(
+    null
+  );
+  let selectingMatching = $state(false);
+  let bulkTrigger: HTMLElement | null = null;
+  let list: HTMLDivElement | undefined = $state();
+  const selectedUsers = $derived(
+    selection.scope === selectionScope ? selection.users : new Map<UserId, BulkSelectionUser>()
+  );
+  const pageSelectionCount = $derived(
+    usersTable.rows.filter(({ user_id }) => selectedUsers.has(user_id)).length
+  );
+  const pageSelected = $derived(
+    pageSelectionCount > 0 && pageSelectionCount === usersTable.rows.length
+  );
+  const selectionBusy = $derived(usersLoading || selectingMatching);
+
+  $effect(() => {
+    if (selection.scope !== selectionScope) {
+      selection = { scope: selectionScope, users: new Map() };
+    }
+  });
+
+  function openFilters() {
+    if (!squadItems.length && !squadLoading) void loadSquads();
+    usersFilterSheetOpen = true;
+  }
+
+  function toggleUser(user: AdminUser, checked: boolean) {
+    const users = new Map(selectedUsers);
+    if (checked) users.set(user.user_id, user);
+    else users.delete(user.user_id);
+    selection = { scope: selectionScope, users };
+  }
+
+  function togglePage() {
+    const users = new Map(selectedUsers);
+    for (const user of usersTable.rows) {
+      if (pageSelected) users.delete(user.user_id);
+      else users.set(user.user_id, user);
+    }
+    selection = { scope: selectionScope, users };
+  }
+
+  async function selectMatching() {
+    if (selectionBusy) return;
+    const scope = selectionScope;
+    selectingMatching = true;
+    try {
+      const users = await usersStore.selectMatchingUsers();
+      if (users && scope === selectionScope) {
+        selection = { scope, users: new Map(users.map((user) => [user.user_id, user])) };
+      }
+    } finally {
+      selectingMatching = false;
+    }
+  }
+
+  function openBulkAction(type: BulkUserAction["type"], trigger: HTMLElement | null) {
+    if (!selectedUsers.size || selectionBusy) return;
+    bulkTrigger = trigger;
+    bulkAction = { type, users: Array.from(selectedUsers.values()) };
+  }
+
+  async function closeBulkAction(results: readonly BulkUserActionResult[]) {
+    const users = new Map(selectedUsers);
+    for (const result of results) {
+      if (result.status !== "rejected") users.delete(result.userId);
+    }
+    selection = { scope: selectionScope, users };
+    bulkAction = null;
+    await tick();
+    if (bulkTrigger?.isConnected) bulkTrigger.focus();
+    else {
+      const checkboxes = list?.querySelectorAll<HTMLElement>("[data-users-select-page]");
+      Array.from(checkboxes ?? [])
+        .find((checkbox) => checkbox.getClientRects().length)
+        ?.focus();
+    }
+    bulkTrigger = null;
+  }
 </script>
 
-{#snippet renderExtensionFilters()}
-  {#each usersExtensionFilterOptions as filter (filter.id)}
-    {@const selected = filter.options.find(
-      ({ value }) => value === usersExtensionFilters[filter.id]
-    )}
+{#snippet blacklistIcon()}
+  <ShieldX size={16} />
+{/snippet}
+
+{#snippet renderExtensionSelect(filter: AdminUserExtensionFilter, compact = false)}
+  {@const selected = filter.options.find(({ value }) => value === usersExtensionFilters[filter.id])}
+  <AdminSelect
+    value={selected?.value ?? ALL_EXTENSION_OPTIONS}
+    items={[
+      { value: ALL_EXTENSION_OPTIONS, label: at("filter_all", {}, "All") },
+      ...filter.options,
+    ]}
+    class={compact && selected ? "admin-users-blacklist-active" : "admin-toolbar-select"}
+    ariaLabel={filter.label}
+    align={compact ? "end" : "start"}
+    triggerIcon={compact ? blacklistIcon : undefined}
+    onValueChange={(value) =>
+      updateUsersExtensionFilter(filter.id, value === ALL_EXTENSION_OPTIONS ? "" : value)}
+  />
+{/snippet}
+
+{#snippet renderExtensionFilters(includeBlacklist: boolean)}
+  {#each usersExtensionFilterOptions.filter(({ id }) => includeBlacklist || id !== BLACKLIST_STATUS_EXTENSION) as filter (filter.id)}
     <Label.Root class="admin-toolbar-field admin-users-filter-field">
       <span class="admin-toolbar-field-label">{filter.label}</span>
-      <AdminSelect
-        value={selected?.value ?? ALL_EXTENSION_OPTIONS}
-        items={[
-          { value: ALL_EXTENSION_OPTIONS, label: at("filter_all", {}, "All") },
-          ...filter.options,
-        ]}
-        class="admin-toolbar-select"
-        ariaLabel={filter.label}
-        onValueChange={(value) =>
-          updateUsersExtensionFilter(filter.id, value === ALL_EXTENSION_OPTIONS ? "" : value)}
-      />
+      {@render renderExtensionSelect(filter)}
     </Label.Root>
   {/each}
 {/snippet}
@@ -229,17 +350,17 @@
       onValueChange={updateUsersPremiumTraffic}
     />
   </Label.Root>
-  {@render renderExtensionFilters()}
+  {@render renderExtensionFilters(true)}
 {/snippet}
 
 {#snippet renderTariffFilter()}
   <Label.Root class="admin-toolbar-field admin-users-filter-field">
-    <span class="admin-toolbar-field-label">{at("users_col_tariff", {}, "Tariff / trial")}</span>
+    <span class="admin-toolbar-field-label">{at("users_filter_tariff", {}, "Tariff / trial")}</span>
     <AdminSelect
       value={usersTariffFilter}
       items={USERS_TARIFF_OPTIONS}
       class="admin-toolbar-select"
-      ariaLabel={at("users_col_tariff", {}, "Tariff / trial")}
+      ariaLabel={at("users_filter_tariff", {}, "Tariff / trial")}
       onValueChange={updateUsersTariffFilter}
     />
   </Label.Root>
@@ -267,11 +388,28 @@
   {/if}
 {/snippet}
 
+{#snippet filterButton()}
+  <AdminButton
+    variant={activeUsersFilterCount ? "primary" : "default"}
+    class="admin-users-filter-toggle"
+    aria-label={activeUsersFilterCount ? undefined : at("users_filters_open", {}, "Open filters")}
+    aria-haspopup="dialog"
+    aria-expanded={usersFilterSheetOpen}
+    onclick={openFilters}
+  >
+    <Sliders size={15} />
+    {activeUsersFilterCount
+      ? at("users_filters_count", { count: activeUsersFilterCount }, "Filters ({count})")
+      : at("filters", {}, "Filters")}
+  </AdminButton>
+{/snippet}
+
 <AdminListToolbar
   total={usersTotal}
   totalLabel={at("total", {}, "Total")}
   mobileFilterMode="dialog"
   columns={4}
+  filterBasis={blacklistFilter ? "420px" : undefined}
   class="admin-users-toolbar"
 >
   {#snippet search()}
@@ -292,28 +430,20 @@
         usersStore.loadUsers();
       }}>{at("find", {}, "Find")}</AdminButton
     >
+    {#if !mobile.current}{@render filterButton()}{/if}
   {/snippet}
   {#snippet mobileFilters()}
-    <AdminButton
-      variant={activeUsersFilterCount ? "primary" : "default"}
-      class="admin-users-filter-toggle"
-      aria-label={activeUsersFilterCount ? undefined : at("users_filters_open", {}, "Open filters")}
-      aria-haspopup="dialog"
-      aria-expanded={usersFilterSheetOpen}
-      onclick={() => {
-        usersFilterSheetOpen = true;
-      }}
-    >
-      <Sliders size={15} />
-      {activeUsersFilterCount
-        ? at("users_filters_count", { count: activeUsersFilterCount }, "Filters ({count})")
-        : at("filters", {}, "Filters")}
-    </AdminButton>
+    {#if mobile.current}{@render filterButton()}{/if}
   {/snippet}
   {#snippet actions()}
-    <AdminButton data-admin-action="open-relationships-graph" onclick={onOpenGraph}>
-      <UsersRound size={15} />{at("relationships_open", {}, "Referral graph")}
-    </AdminButton>
+    <div class="admin-users-graph-actions">
+      <AdminButton data-admin-action="open-relationships-graph" onclick={onOpenGraph}>
+        <UsersRound size={15} />{at("relationships_open", {}, "Referral graph")}
+      </AdminButton>
+      {#if blacklistFilter}
+        {@render renderExtensionSelect(blacklistFilter, true)}
+      {/if}
+    </div>
   {/snippet}
   {#snippet filters()}
     {@render renderTariffFilter()}
@@ -351,7 +481,7 @@
         onValueChange={updateToolbarPremiumTraffic}
       />
     </Label.Root>
-    {@render renderExtensionFilters()}
+    {@render renderExtensionFilters(false)}
   {/snippet}
   {#snippet footer()}
     {@render renderActiveUserFilterChips()}
@@ -365,49 +495,70 @@
   {/snippet}
 </AdminListToolbar>
 
-<Dialog
-  open={usersFilterSheetOpen}
-  class="admin-dialog admin-users-filter-dialog"
-  title={at("users_filters_title", {}, "User filters")}
-  description={at(
-    "users_filters_description",
-    {},
-    "Refine the user list without leaving the table."
-  )}
-  closeLabel={at("close_menu", {}, "Close menu")}
-  onclose={() => {
-    usersFilterSheetOpen = false;
-  }}
->
-  <div class="admin-users-filter-sheet-body">
-    <div class="admin-users-filter-fields admin-users-filter-fields-sheet">
-      {@render renderUserFilterControls()}
-    </div>
-    {@render renderActiveUserFilterChips()}
-    <div class="admin-users-filter-sheet-actions">
-      <AdminButton
-        variant="ghost"
-        disabled={activeUsersFilterCount === 0}
-        onclick={resetUsersFilters}
-      >
-        {at("reset", {}, "Reset")}
-      </AdminButton>
-      <AdminButton
-        variant="primary"
-        onclick={() => {
-          usersFilterSheetOpen = false;
-        }}
-      >
-        {at("done", {}, "Done")}
-      </AdminButton>
-    </div>
-  </div>
-</Dialog>
+{#if usersFilterSheetOpen}
+  <UserAdvancedFilters
+    {at}
+    {currentLang}
+    {squadItems}
+    {squadLoading}
+    {activeUsersFilterCount}
+    initialFilters={usersAdvancedFilters}
+    basicFilters={renderUserFilterControls}
+    activeChips={renderActiveUserFilterChips}
+    onreset={resetUsersFilters}
+    onapply={(filters) => {
+      if (JSON.stringify(filters) !== JSON.stringify(usersAdvancedFilters))
+        updateAdvancedFilters(filters);
+    }}
+    onclose={() => (usersFilterSheetOpen = false)}
+  >
+    {#snippet displayOptions()}
+      {#if partnerBalanceEnabled}
+        <label class="admin-users-display-option">
+          <Checkbox checked={partnerBalanceVisible} onCheckedChange={setShowPartnerBalance} />
+          {at("users_show_partner_balance", {}, "Show partner balance")}
+        </label>
+      {/if}
+    {/snippet}
+  </UserAdvancedFilters>
+{/if}
 
-<div class="admin-users-table-wrap" aria-busy={usersLoading}>
+{#snippet selectPage(id?: string)}
+  <Checkbox
+    class="admin-users-select-checkbox"
+    {id}
+    data-users-select-page
+    checked={pageSelected}
+    indeterminate={pageSelectionCount > 0 && !pageSelected}
+    ariaLabel={at("users_bulk_select_page")}
+    disabled={selectionBusy}
+    onCheckedChange={togglePage}
+  />
+{/snippet}
+
+<div class="admin-users-table-wrap" aria-busy={usersLoading} bind:this={list}>
+  {#if usersTable.rows.length}
+    <div class="mobile-page-select">
+      {@render selectPage("admin-users-mobile-page-select")}
+      <Label.Root for="admin-users-mobile-page-select">
+        {at("users_bulk_select_page")}
+      </Label.Root>
+    </div>
+  {/if}
+  {#if selectedUsers.size}
+    <UserBulkActionBar
+      {at}
+      count={selectedUsers.size}
+      busy={selectionBusy}
+      matchingCount={usersTotal > selectedUsers.size ? usersTotal : 0}
+      onmatching={selectMatching}
+      onclear={() => (selection = { scope: selectionScope, users: new Map() })}
+      onaction={openBulkAction}
+    />
+  {/if}
   {#if usersLoading && !usersTable.rows.length}
     <AdminTableSkeleton
-      headers={userTableColumns.map((column) => column.label)}
+      headers={["", ...userTableColumns.map((column) => column.label)]}
       rows={USERS_PAGE_SIZE}
       rowHeight={76}
       preserveRowHeightOnMobile
@@ -419,145 +570,34 @@
       ><span class="admin-muted">{at("users_empty", {}, "No users found")}</span></AdminEmptyState
     >
   {:else}
-    <AdminTable class="admin-users-table" {columnWidths}>
-      <thead>
-        <tr>
-          {#each userTableColumns as column (column.key)}
-            <th aria-sort={column.sort ? sortState(column.sort) : undefined}>
-              {#if column.sort}
-                <AdminSortHeader
-                  label={column.label}
-                  state={sortState(column.sort)}
-                  title={sortTitle(column.sort)}
-                  onclick={() => toggleUsersSortForColumn(column)}
-                />
-              {:else}
-                {column.label}
-              {/if}
-            </th>
-          {/each}
-        </tr>
-      </thead>
-      <VirtualTableRows
-        rows={usersTable.rows}
-        colspan={userTableColumns.length}
-        rowHeight={76}
-        getKey={(user) => user.user_id}
-      >
-        {#snippet children(user)}
-          {@const avatar = resolvedAvatarUrl(user)}
-          {@const badge = panelStatusBadge(user)}
-          <tr
-            class="is-clickable"
-            role="button"
-            tabindex="0"
-            data-user-id={user.user_id}
-            onclick={() => onOpenUserCard(user)}
-            onkeydown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onOpenUserCard(user);
-              }
-            }}
-          >
-            <td
-              class="admin-users-cell-user admin-cell-primary"
-              data-label={at("user", {}, "User")}
-            >
-              <AdminUserCell
-                name={userDisplayName(user)}
-                secondary={userSecondaryName(user)}
-                idText={user.minishop_id || ""}
-                initials={userInitials(user)}
-                avatarUrl={avatar}
-              />
-            </td>
-            <td
-              class="admin-users-cell-tariff"
-              data-label={at("users_col_tariff", {}, "Tariff / trial")}
-            >
-              <AdminSubscriptionPlan plan={user.subscription_plan} {at} {currentLang} />
-            </td>
-            {#if userBalanceEnabled}
-              <td
-                class="admin-users-cell-money"
-                data-label={at("users_col_user_balance", {}, "Balance")}
-              >
-                <span class="admin-user-balance-value">{rowBalance(user, "user")}</span>
-              </td>
-            {/if}
-            {#if partnerBalanceEnabled}
-              <td
-                class="admin-users-cell-money"
-                data-label={at("users_col_partner_balance", {}, "Partner balance")}
-              >
-                <span class="admin-user-balance-value">{rowBalance(user, "partner")}</span>
-              </td>
-            {/if}
-            <td
-              class="admin-users-cell-premium"
-              data-label={at("premium_traffic_filter_label", {}, "Premium traffic")}
-            >
-              {#if user.premium_traffic && user.premium_traffic.state !== "none"}
-                <AdminBadge
-                  variant={premiumTrafficBadgeVariant(user.premium_traffic)}
-                  class="admin-user-premium-badge"
-                >
-                  {premiumTrafficBadgeText(user.premium_traffic)}
-                </AdminBadge>
-              {:else}
-                <span class="admin-user-premium-placeholder"
-                  >{at("premium_traffic_na", {}, "—")}</span
-                >
-              {/if}
-            </td>
-            <td
-              class="admin-users-cell-money"
-              data-label={at("users_col_payments_total", {}, "Paid total")}
-            >
-              <span class="admin-user-balance-value">{rowPaymentsTotal(user)}</span>
-            </td>
-            <td
-              class="admin-users-cell-counter"
-              data-label={at("users_col_payments_count", {}, "Payments")}
-            >
-              <span class="admin-user-counter">
-                <span>{user.payments_count ?? 0}</span>
-              </span>
-            </td>
-            <td
-              class="admin-users-cell-counter"
-              data-label={at("users_col_invited", {}, "Invited")}
-            >
-              <span class="admin-user-counter">
-                <UsersRound size={13} />
-                <span>{user.invited_users_count ?? 0}</span>
-              </span>
-            </td>
-            <td data-label={at("status", {}, "Status")}>
-              <AdminBadge variant={badge.variant}>{badge.label}</AdminBadge>
-            </td>
-            <td
-              class="admin-users-cell-date admin-cell-mono"
-              data-label={at("users_col_subscription_expires", {}, "Expires")}
-            >
-              {fmtDateShort(user.subscription_expires_at || user.panel_status_expired_at)}
-            </td>
-            <td
-              class="admin-users-cell-date admin-cell-mono"
-              data-label={at("users_col_registration", {}, "Registered")}
-            >
-              {fmtDateShort(user.registration_date)}
-            </td>
-            {#each usersExtensionColumns as column (column.id)}
-              <td class="admin-users-cell-extension" data-label={column.label}>
-                {user.extension_values?.[column.id] ?? "—"}
-              </td>
-            {/each}
-          </tr>
-        {/snippet}
-      </VirtualTableRows>
-    </AdminTable>
+    <UsersDesktopTable
+      {at}
+      {currentLang}
+      rows={usersTable.rows}
+      {userTableColumns}
+      {columnWidths}
+      {sortState}
+      {sortTitle}
+      {toggleUsersSortForColumn}
+      {selectPage}
+      isSelected={(userId) => selectedUsers.has(userId)}
+      {selectionBusy}
+      onselect={toggleUser}
+      onopen={onOpenUserCard}
+      {userBalanceEnabled}
+      {partnerBalanceVisible}
+      {usersExtensionColumns}
+      {resolvedAvatarUrl}
+      {panelStatusBadge}
+      {userInitials}
+      {userDisplayName}
+      {userSecondaryName}
+      {premiumTrafficBadgeVariant}
+      {premiumTrafficBadgeText}
+      {rowPaymentsTotal}
+      {rowBalance}
+      {fmtDateShort}
+    />
 
     <ul class="admin-users-mobile-list">
       {#each usersTable.rows as user (user.user_id)}
@@ -566,6 +606,9 @@
           {currentLang}
           {user}
           onopen={() => onOpenUserCard(user)}
+          selected={selectedUsers.has(user.user_id)}
+          selectionDisabled={usersLoading}
+          onselect={(checked) => toggleUser(user, checked)}
           {resolvedAvatarUrl}
           {panelStatusBadge}
           {userInitials}
@@ -576,7 +619,7 @@
           {rowPaymentsTotal}
           {rowBalance}
           {userBalanceEnabled}
-          {partnerBalanceEnabled}
+          partnerBalanceEnabled={partnerBalanceVisible}
           extensionColumns={usersExtensionColumns}
           {fmtDateShort}
         />
@@ -585,25 +628,52 @@
   {/if}
 </div>
 
-<AdminPagination
+{#if bulkAction}
+  <UserBulkActionDialog
+    {at}
+    {currentLang}
+    type={bulkAction.type}
+    users={bulkAction.users}
+    onclose={closeBulkAction}
+  />
+{/if}
+
+<UsersListPagination
+  {at}
   page={usersPage}
   pageCount={usersPageCount}
+  pageSize={usersPageSize}
   total={usersTotal}
-  pageLabel={at("page_short", {}, "Page")}
-  ofLabel={at("pagination_of", {}, "of")}
-  totalLabel={at("total", {}, "Total")}
-  jumpLabel={at("page_short", {}, "Page")}
-  jumpAriaLabel={at("pagination_jump_aria", {}, "Go to page")}
-  goLabel={at("pagination_go", {}, "Go")}
-  prevLabel={at("back", {}, "Back")}
-  nextLabel={at("next", {}, "Next")}
+  disabled={usersLoading}
   onPageChange={(page) => {
     usersStore.updateState({ usersPage: page });
+    usersStore.loadUsers();
+  }}
+  onPageSizeChange={(size) => {
+    usersStore.updateState({ usersPageSize: size, usersPage: 0 });
     usersStore.loadUsers();
   }}
 />
 
 <style>
+  .admin-users-graph-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .admin-users-graph-actions :global(.admin-users-blacklist-active) {
+    --control-border: var(--accent);
+    color: var(--accent);
+  }
+
+  .admin-users-display-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
   .admin-users-tariff-hint {
     margin: 0;
     color: var(--admin-muted);
@@ -683,23 +753,6 @@
     outline: none;
   }
 
-  .admin-users-filter-fields-sheet,
-  .admin-users-filter-sheet-body {
-    display: grid;
-    gap: 12px;
-  }
-
-  .admin-users-filter-sheet-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-    padding-top: 2px;
-  }
-
-  :global(.admin-users-filter-dialog) {
-    width: min(100%, 420px);
-  }
-
   .admin-users-table-wrap :global(.admin-table-wrap) {
     overflow-x: auto;
   }
@@ -714,74 +767,33 @@
     display: none;
   }
 
+  .mobile-page-select {
+    display: none;
+  }
+
   @media (min-width: 721px) {
     .admin-users-table-wrap :global(.admin-users-table :is(th, td)) {
       padding-inline: 8px;
     }
   }
 
-  .admin-users-cell-premium {
-    white-space: nowrap;
-  }
-
-  .admin-users-cell-premium :global(.admin-user-premium-badge) {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .admin-user-premium-placeholder {
-    color: var(--admin-dim);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .admin-users-cell-money,
-  .admin-users-cell-counter {
-    white-space: nowrap;
-  }
-
-  .admin-user-balance-value {
-    color: var(--admin-text);
-    font-size: 12px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .admin-user-counter {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--admin-text);
-    font-size: 12px;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .admin-user-counter :global(svg) {
-    color: var(--admin-muted);
-    flex: 0 0 auto;
-  }
-
-  .admin-users-cell-date {
-    white-space: nowrap;
-    font-size: 12px;
-    color: var(--admin-muted);
-  }
-
-  .admin-users-cell-extension {
-    overflow-wrap: anywhere;
-  }
-
-  .admin-users-table-wrap :global(.admin-users-table tbody tr.is-clickable:focus-visible) {
-    outline: 2px solid var(--admin-ring);
-    outline-offset: -2px;
-  }
-
   @media (max-width: 720px) {
+    .mobile-page-select {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px 6px;
+      color: var(--admin-muted);
+      font-size: 13px;
+    }
+
+    .mobile-page-select :global(label) {
+      display: flex;
+      align-items: center;
+      min-height: 32px;
+      cursor: pointer;
+    }
+
     :global(.admin-users-search-button) {
       min-width: 0;
       padding-inline: 10px;
@@ -799,22 +811,6 @@
 
     .admin-users-filter-chip-text {
       max-width: min(250px, calc(100vw - 96px));
-    }
-
-    :global(.dialog:has(.admin-users-filter-dialog)) {
-      align-items: end;
-      padding: max(12px, var(--content-safe-area-top)) var(--content-safe-area-right)
-        var(--content-safe-area-bottom) var(--content-safe-area-left);
-    }
-
-    :global(.admin-users-filter-dialog) {
-      width: 100%;
-      max-height: min(82dvh, 620px, var(--dialog-available-height));
-      padding: 16px;
-      border-right: 0;
-      border-bottom: 0;
-      border-left: 0;
-      border-radius: 18px 18px 0 0;
     }
 
     .admin-users-table-wrap

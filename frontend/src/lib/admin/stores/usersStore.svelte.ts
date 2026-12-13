@@ -3,9 +3,11 @@ import { createAdminPerfSpan } from "../adminPerfMarks";
 import { userDisplayName } from "../users.js";
 import { snapshotForPayload } from "./snapshotForPayload.svelte";
 import {
+  KEEP_TRIAL_KEY,
   copyText,
   draftStateFromSubscription as _draftStateFromSubscription,
   isCurrentUserRequest,
+  isTrialSubscription,
   openingUserModalState,
   pushUserPath,
   resolvePathContext,
@@ -15,9 +17,10 @@ import { defineRawStateProperty } from "./rawStateProperty";
 import { AdminUsersError, createUsersStoreQueries } from "./usersStoreQueries";
 import { createUsersStoreSquadOverrideActions } from "./usersStoreSquadOverrides";
 import { createUsersStoreHwidResetAction } from "./usersStoreHwidReset";
-import { createUsersStoreSubscriptionReissueAction } from "./usersStoreSubscriptionReissue";
+import { createUsersStoreSubscriptionActions } from "./usersStoreSubscriptionActions";
 import { createUsersStoreNotificationPreferenceActions } from "./usersStoreNotificationPreferences";
 import { createUsersStoreBalanceActions } from "./usersStoreBalanceActions";
+import { createUsersStoreBulkActions } from "./usersStoreBulkActions";
 import { buildAdminUserActionPath, buildAdminUserPath } from "../../webapp/publicApi";
 import {
   USERS_PAGE_SIZE,
@@ -89,6 +92,7 @@ export function createUsersStore({
     queryUserLogs,
     queryUserReferrals,
     queryUsers,
+    loadMatchingUsers,
   } = createUsersStoreQueries({ api, at, queryClient });
 
   function applyState(updater: (snapshot: AdminStoreState) => AdminStoreState): void {
@@ -168,7 +172,10 @@ export function createUsersStore({
       next.userExtendMode = "days";
       next.userExtendDays = 30;
       next.userExtendEndDate = "";
-      next.userExtendTariffKey = draft.tariffKey || s.userExtendTariffKey || "";
+      next.userExtendTariffKey = isTrialSubscription(sub)
+        ? KEEP_TRIAL_KEY
+        : draft.tariffKey ||
+          (s.userExtendTariffKey === KEEP_TRIAL_KEY ? "" : s.userExtendTariffKey);
     }
     if (resetTariffAction) {
       next.userTariffActionKey = draft.tariffKey;
@@ -228,7 +235,7 @@ export function createUsersStore({
   async function loadUsers({ refresh = false }: { refresh?: boolean } = {}) {
     const requestId = ++_loadUsersRequestId;
     const perf = createAdminPerfSpan("users");
-    applyState((s) => ({ ...s, usersLoading: true }));
+    applyState((s) => ({ ...s, usersLoading: true, usersAppliedQuery: s.usersQuery }));
     const s = readStateSnapshot();
 
     try {
@@ -251,6 +258,8 @@ export function createUsersStore({
         void perf.renderSettled();
       }
     } catch (error) {
+      if (requestId !== _loadUsersRequestId) return;
+      applyState((st) => ({ ...st, users: [], usersTotal: 0 }));
       const message = loadUserErrorMessage(error);
       if (message) onToast(message);
     } finally {
@@ -295,7 +304,7 @@ export function createUsersStore({
           _pathContext = null;
           return { ...s, ...closedUserModalState() };
         });
-        if (shouldShowError) onToast(adminErrorMessage(error.payload, at, "load_failed"));
+        if (shouldShowError) onToast(loadUserErrorMessage(error));
         if (shouldClearPath && !opts.skipPush) _pushUserPath(null);
       } else {
         onToast(loadUserErrorMessage(error));
@@ -322,7 +331,7 @@ export function createUsersStore({
       return res;
     } catch (error) {
       if (error instanceof AdminUsersError) {
-        onToast(adminErrorMessage(error.payload, at, "load_failed"));
+        onToast(loadUserErrorMessage(error));
         return error.payload;
       }
       onToast(loadUserErrorMessage(error));
@@ -372,11 +381,7 @@ export function createUsersStore({
       });
     } catch (error) {
       if (requestId !== _userLogsRequestId) return;
-      if (error instanceof AdminUsersError) {
-        onToast(adminErrorMessage(error.payload, at));
-      } else {
-        onToast(loadUserErrorMessage(error));
-      }
+      onToast(loadUserErrorMessage(error));
     } finally {
       if (requestId === _userLogsRequestId) {
         applyState((st) => ({ ...st, userLogsLoading: false }));
@@ -426,11 +431,7 @@ export function createUsersStore({
       });
     } catch (error) {
       if (requestId !== _userReferralsRequestId) return;
-      if (error instanceof AdminUsersError) {
-        onToast(adminErrorMessage(error.payload, at));
-      } else {
-        onToast(loadUserErrorMessage(error));
-      }
+      onToast(loadUserErrorMessage(error));
     } finally {
       if (requestId === _userReferralsRequestId) {
         applyState((st) => ({ ...st, userReferralsLoading: false }));
@@ -508,7 +509,8 @@ export function createUsersStore({
 
   async function sendTelegramProfileLink() {
     const s = readStateSnapshot();
-    if (!s.openedUser) return;
+    // A second click while the first request runs would send the admin a second Telegram message.
+    if (!s.openedUser || s.userActionBusy) return;
     applyState((st) => ({ ...st, userActionBusy: true }));
     try {
       const res = await api(
@@ -547,8 +549,12 @@ export function createUsersStore({
       };
       if (byDate) body.end_date = s.userExtendEndDate;
       else body.days = days;
-      if (s.userExtendTariffKey) body.tariff_key = s.userExtendTariffKey;
-      if (s.userApplyTariffHwidLimit) body.apply_tariff_hwid_limit = true;
+      if (s.userExtendTariffKey === KEEP_TRIAL_KEY) {
+        body.keep_tariff = true;
+      } else {
+        if (s.userExtendTariffKey) body.tariff_key = s.userExtendTariffKey;
+        if (s.userApplyTariffHwidLimit) body.apply_tariff_hwid_limit = true;
+      }
       const res = await api(buildAdminUserActionPath(s.openedUser.user_id, "extend"), {
         method: "POST",
         body: JSON.stringify(body),
@@ -936,8 +942,10 @@ export function createUsersStore({
   };
   const squadOverrideActions = createUsersStoreSquadOverrideActions(userActionDependencies);
   const hwidResetActions = createUsersStoreHwidResetAction(userActionDependencies);
-  const subscriptionReissueActions =
-    createUsersStoreSubscriptionReissueAction(userActionDependencies);
+  const subscriptionActions = createUsersStoreSubscriptionActions({
+    ...userActionDependencies,
+    refreshUsersList: () => (_activeRef === "users" ? loadUsers({ refresh: true }) : undefined),
+  });
   const notificationPreferenceActions =
     createUsersStoreNotificationPreferenceActions(userActionDependencies);
   const balanceActions = createUsersStoreBalanceActions({
@@ -950,6 +958,7 @@ export function createUsersStore({
     invalidateUsersQueries,
     setActive,
     loadUsers,
+    selectMatchingUsers: () => loadMatchingUsers(readStateSnapshot(), onToast),
     openUser,
     closeUser,
     copyToClipboard,
@@ -965,9 +974,10 @@ export function createUsersStore({
     saveTrafficStrategy,
     saveHwidDeviceLimit,
     grantTraffic,
+    ...createUsersStoreBulkActions(api, invalidateUsersQueries, () => loadUsers({ refresh: true })),
     ...balanceActions,
     ...squadOverrideActions,
-    ...subscriptionReissueActions,
+    ...subscriptionActions,
     ...hwidResetActions,
     ...notificationPreferenceActions,
     loadUserLogs,

@@ -29,6 +29,9 @@ class SettingField:
     webhook_hint_i18n_key: str | None = None
     webhook_hint: str = ""
     allow_empty: bool = False
+    # An int amount stored in minor units of the personal balance currency; the admin UI
+    # shows and accepts it in major units, while env and API values stay in minor units.
+    money_minor: bool = False
 
 
 TRAFFIC_STRATEGY_CHOICES: tuple[tuple[str, str], ...] = (

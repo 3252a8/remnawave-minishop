@@ -19,6 +19,7 @@ from bot.services.traffic_topup_accounting import consume_topup_overflow
 from bot.utils.date_utils import month_start
 from bot.utils.traffic_reset import previous_traffic_reset, traffic_period_starts_match
 from config.settings import Settings
+from config.tariffs_config import Tariff
 from db.dal import tariff_dal
 from db.models import Subscription
 from db.tariff_squad_sync import (
@@ -45,6 +46,14 @@ from .tariff_worker_shared import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _external_matches(payload: dict, snapshot: dict | None) -> bool:
+    if "externalSquadUuid" not in payload:
+        return True
+    if not snapshot or "externalSquadUuid" not in snapshot:
+        return False
+    return (snapshot["externalSquadUuid"] or None) == (payload["externalSquadUuid"] or None)
 
 
 class TariffWorkerPremiumMixin(
@@ -110,7 +119,7 @@ class TariffWorkerPremiumMixin(
             kind: str,
             warning_key: str,
             audit_content: str,
-        ) -> None: ...
+        ) -> bool: ...
         def _traffic_notice_channels_available(self) -> bool: ...
         def _traffic_reset_notice_is_reassuring(
             self, used_bytes: int, limit_bytes: int
@@ -328,6 +337,8 @@ class TariffWorkerPremiumMixin(
                     session,
                     user_id=int(sub.user_id),
                     panel_user_uuid=sub.panel_user_uuid,
+                    external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                    previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                     managed_internal_squads=managed_squads,
                     override_detection_managed_internal_squads=(override_detection_managed_squads),
                     panel_user_snapshot=panel_user_dict,
@@ -335,6 +346,9 @@ class TariffWorkerPremiumMixin(
                     fetch_panel_snapshot=False,
                     include_internal_squads=True,
                     source="premium_squad_limit",
+                    subscription=sub,
+                    tariff=tariff if isinstance(tariff, Tariff) else None,
+                    include_premium=not should_limit,
                 )
             ),
         }
@@ -355,12 +369,16 @@ class TariffWorkerPremiumMixin(
 
         current_known, current_set = self._panel_active_squad_uuid_set(panel_user_dict)
         if current_known:
-            current_mismatch = desired_set != current_set
+            current_mismatch = desired_set != current_set or not _external_matches(
+                effective_payload, panel_user_dict
+            )
             if not current_mismatch:
                 panel_needs_update = False
                 panel_squads_confirmed = True
             elif panel_view == "list":
-                if self._premium_squad_match_cache_is_fresh(squad_match_cache_key):
+                if _external_matches(
+                    effective_payload, panel_user_dict
+                ) and self._premium_squad_match_cache_is_fresh(squad_match_cache_key):
                     panel_needs_update = False
                     panel_squads_confirmed = True
                 else:
@@ -378,6 +396,12 @@ class TariffWorkerPremiumMixin(
                                     session,
                                     user_id=int(sub.user_id),
                                     panel_user_uuid=sub.panel_user_uuid,
+                                    external_default_uuid=getattr(
+                                        tariff, "external_squad_uuid", None
+                                    ),
+                                    previous_external_uuid=getattr(
+                                        sub, "tariff_managed_external_uuid", None
+                                    ),
                                     managed_internal_squads=managed_squads,
                                     override_detection_managed_internal_squads=(
                                         override_detection_managed_squads
@@ -387,6 +411,9 @@ class TariffWorkerPremiumMixin(
                                     fetch_panel_snapshot=False,
                                     include_internal_squads=True,
                                     source="premium_squad_limit",
+                                    subscription=sub,
+                                    tariff=tariff if isinstance(tariff, Tariff) else None,
+                                    include_premium=not should_limit,
                                 )
                             ),
                         }
@@ -397,7 +424,9 @@ class TariffWorkerPremiumMixin(
                             sub.panel_user_uuid,
                             desired_set,
                         )
-                        if desired_set != full_set:
+                        if desired_set != full_set or not _external_matches(
+                            effective_payload, full_panel_user
+                        ):
                             panel_needs_update = True
                             panel_update_reasons.append("activeInternalSquads_mismatch")
                         else:
@@ -499,7 +528,9 @@ class TariffWorkerPremiumMixin(
             previous_period_start=previous_premium_period_start,
             traffic_strategy=effective_strategy,
         )
-        if self._queue_premium_squad_mutation(mutation_plan):
+        if _external_matches(
+            effective_payload, panel_user_for_report
+        ) and self._queue_premium_squad_mutation(mutation_plan):
             return
         updated_panel_user = await self.panel_service.update_user_details_on_panel(
             sub.panel_user_uuid,
@@ -536,6 +567,8 @@ class TariffWorkerPremiumMixin(
                     session,
                     user_id=int(sub.user_id),
                     panel_user_uuid=sub.panel_user_uuid,
+                    external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                    previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                     managed_internal_squads=managed_squads,
                     override_detection_managed_internal_squads=(override_detection_managed_squads),
                     panel_user_snapshot=panel_user_dict,
@@ -543,6 +576,9 @@ class TariffWorkerPremiumMixin(
                     fetch_panel_snapshot=False,
                     include_internal_squads=True,
                     source="tariff_squad_sync",
+                    subscription=sub,
+                    tariff=tariff if isinstance(tariff, Tariff) else None,
+                    include_premium=False,
                 )
             ),
         }
@@ -554,12 +590,18 @@ class TariffWorkerPremiumMixin(
         current_known, current_set = self._panel_active_squad_uuid_set(panel_user_dict)
         panel_user_for_report = panel_user_dict
         panel_view_for_report = panel_view
-        if current_known and desired_set == current_set:
+        if (
+            current_known
+            and desired_set == current_set
+            and _external_matches(effective_payload, panel_user_dict)
+        ):
             self._remember_premium_squad_match(squad_match_cache_key)
             remember_subscription_tariff_managed_squads(sub, tariff)
             return
         if current_known and panel_view == "list":
-            if self._premium_squad_match_cache_is_fresh(squad_match_cache_key):
+            if _external_matches(
+                effective_payload, panel_user_dict
+            ) and self._premium_squad_match_cache_is_fresh(squad_match_cache_key):
                 remember_subscription_tariff_managed_squads(sub, tariff)
                 return
             full_panel_user = await self._get_full_panel_user_for_squad_confirmation(
@@ -577,6 +619,8 @@ class TariffWorkerPremiumMixin(
                         session,
                         user_id=int(sub.user_id),
                         panel_user_uuid=sub.panel_user_uuid,
+                        external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                        previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                         managed_internal_squads=managed_squads,
                         override_detection_managed_internal_squads=(
                             override_detection_managed_squads
@@ -586,6 +630,9 @@ class TariffWorkerPremiumMixin(
                         fetch_panel_snapshot=False,
                         include_internal_squads=True,
                         source="tariff_squad_sync",
+                        subscription=sub,
+                        tariff=tariff if isinstance(tariff, Tariff) else None,
+                        include_premium=False,
                     )
                 ),
             }
@@ -596,7 +643,7 @@ class TariffWorkerPremiumMixin(
                 sub.panel_user_uuid,
                 desired_set,
             )
-            if desired_set == full_set:
+            if desired_set == full_set and _external_matches(effective_payload, full_panel_user):
                 self._remember_premium_squad_match(squad_match_cache_key)
                 remember_subscription_tariff_managed_squads(sub, tariff)
                 return
@@ -619,7 +666,9 @@ class TariffWorkerPremiumMixin(
             effective_payload=effective_payload,
             squad_match_cache_key=squad_match_cache_key,
         )
-        if self._queue_premium_squad_mutation(mutation_plan):
+        if _external_matches(
+            effective_payload, panel_user_for_report
+        ) and self._queue_premium_squad_mutation(mutation_plan):
             return
         updated_panel_user = await self.panel_service.update_user_details_on_panel(
             sub.panel_user_uuid,

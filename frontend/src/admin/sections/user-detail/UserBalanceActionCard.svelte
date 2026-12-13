@@ -20,6 +20,7 @@
     type BalanceTarget,
   } from "./userBalanceControls.js";
   import type { BadgeVariant, SelectOption, TranslateFn } from "./userDetailTypes";
+  import { createOperationKey } from "$lib/operationKey.js";
 
   let {
     at,
@@ -155,6 +156,11 @@
     return `${prefix}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
   }
 
+  // A retry of the same values after a lost response replays on the server instead of
+  // applying twice; the key changes with the values and after a confirmed save.
+  const adjustmentKey = createOperationKey(() => operationKey("admin-balance"));
+  const conversionKey = createOperationKey(() => operationKey("admin-balance-conversion"));
+
   function amountInputValue(amountMinor: number): string {
     const fixed = (amountMinor / amountFactor).toFixed(currencyScale);
     return currencyScale > 0 ? fixed.replace(/\.?0+$/, "") : fixed;
@@ -198,14 +204,18 @@
 
   async function submitAdjustment() {
     if (!adjustmentValid) return;
-    const saved = await usersStore.adjustUserBalance({
+    const request = {
       target: adjustmentTarget,
       mode: adjustmentMode,
       amount: Number(adjustmentAmount),
       reason: adjustmentReason.trim(),
-      idempotency_key: operationKey("admin-balance"),
+    };
+    const saved = await usersStore.adjustUserBalance({
+      ...request,
+      idempotency_key: adjustmentKey.forValues([adjustmentContextUserId, request]),
     });
     if (saved) {
+      adjustmentKey.reset();
       adjustmentAmount = "";
       adjustmentReason = "";
     }
@@ -213,13 +223,17 @@
 
   async function submitConversion() {
     if (!conversionValid) return;
-    const saved = await usersStore.convertUserBalance({
+    const request = {
       direction: conversionDirection,
       amount: Number(conversionAmount),
       reason: conversionReason.trim(),
-      idempotency_key: operationKey("admin-balance-conversion"),
+    };
+    const saved = await usersStore.convertUserBalance({
+      ...request,
+      idempotency_key: conversionKey.forValues([adjustmentContextUserId, request]),
     });
     if (saved) {
+      conversionKey.reset();
       conversionAmount = "";
       conversionReason = "";
     }
@@ -575,7 +589,7 @@
     padding: 12px;
     border: 1px solid var(--admin-border);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--admin-surface-2) 88%, var(--admin-surface-1));
+    background: color-mix(in srgb, var(--admin-surface-2) 88%, var(--admin-surface));
   }
   .balance-section-block {
     align-content: start;
@@ -583,18 +597,15 @@
   .balance-summary-tile {
     width: 100%;
     appearance: none;
-    background: color-mix(in srgb, var(--admin-surface-1) 82%, transparent);
+    background: color-mix(in srgb, var(--admin-surface) 82%, transparent);
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition:
-      border-color 0.16s ease,
-      background-color 0.16s ease;
+    transition: border-color 0.16s ease;
   }
   .balance-summary-tile:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--accent) 32%, var(--admin-border));
-    background: color-mix(in srgb, var(--accent) 4%, var(--admin-surface-1));
   }
   .balance-summary-tile:focus-visible {
     outline: none;
@@ -606,7 +617,6 @@
   }
   .balance-summary-tile.is-selected {
     border-color: color-mix(in srgb, var(--accent) 48%, var(--admin-border));
-    background: color-mix(in srgb, var(--accent) 7%, var(--admin-surface-1));
   }
   .balance-block-heading,
   .balance-history-title {

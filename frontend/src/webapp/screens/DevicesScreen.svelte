@@ -12,6 +12,8 @@
   import Button from "$components/ui/button.svelte";
   import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import Card from "$components/ui/card.svelte";
+  import Skeleton from "$components/ui/skeleton.svelte";
+  import { rememberDevicesCount, rememberedDevicesCount } from "$lib/webapp/devicesCountMemory";
   import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
   import {
     DeviceGlyph,
@@ -37,6 +39,8 @@
   } from "$lib/webapp/types.js";
 
   type Props = {
+    /** The signed-in account: the device count is remembered per account. */
+    account?: string;
     devicesBusy?: boolean;
     devicesData?: DevicesData;
     devicesErrorCode?: string;
@@ -53,6 +57,7 @@
   };
 
   let {
+    account = "",
     devicesBusy = false,
     devicesData = {},
     devicesErrorCode = "",
@@ -69,6 +74,13 @@
   }: Props = $props();
 
   const deviceList = $derived(Array.isArray(devicesData?.devices) ? devicesData.devices : []);
+  // The first visit after a start draws as many placeholder cards as the list
+  // had last time on this device, instead of a one-line card the list replaces.
+  const placeholderCount = $derived(rememberedDevicesCount(account));
+  $effect(() => {
+    if (devicesLoaded && !devicesIsError && !devicesStatus)
+      rememberDevicesCount(account, deviceList.length);
+  });
   const hasDevices = $derived(deviceList.length > 0);
   const subscriptionNotActiveError = $derived(
     devicesErrorCode === "subscription_not_active" || devicesStatus === "Subscription is not active"
@@ -104,14 +116,16 @@
 
   // A renamed device keeps its model visible next to the platform.
   function deviceSubtitle(device: DeviceView): string {
-    const platform = [
-      device.device_type === "router" ? t("wa_devices_type_router") : "",
-      String(device.platform_label || ""),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    if (device.custom_name) return [device.default_name, platform].filter(Boolean).join(" · ");
-    return platform || t("wa_devices_platform_unknown");
+    return (
+      [
+        device.custom_name ? device.default_name : "",
+        deviceClientLabel(device.user_agent),
+        device.device_type === "router" ? t("wa_devices_type_router") : "",
+        device.platform_label,
+      ]
+        .filter(Boolean)
+        .join(" · ") || t("wa_devices_platform_unknown")
+    );
   }
 </script>
 
@@ -186,7 +200,32 @@
     </Card>
   {/if}
 
-  {#if devicesBusy && !devicesLoaded}
+  {#if devicesBusy && !devicesLoaded && placeholderCount}
+    <div class="devices-list" role="status" aria-busy="true" aria-label={t("wa_devices_loading")}>
+      {#each Array.from({ length: placeholderCount }, (_, index) => index) as index (index)}
+        <Card class="device-card device-card-placeholder" aria-hidden="true">
+          <div class="device-card-head">
+            <div class="device-icon"><Skeleton width="24px" height="24px" /></div>
+            <span>
+              <span class="device-placeholder-line device-placeholder-name"
+                ><Skeleton variant="title" /></span
+              >
+              <span class="device-placeholder-line"><Skeleton variant="short" /></span>
+            </span>
+          </div>
+          <div class="device-meta">
+            {#each [0, 1] as row (row)}
+              <div>
+                <span class="device-placeholder-line"><Skeleton variant="tiny" /></span>
+                <span class="device-placeholder-line"><Skeleton variant="short" /></span>
+              </div>
+            {/each}
+          </div>
+          <Skeleton class="device-placeholder-action" />
+        </Card>
+      {/each}
+    </div>
+  {:else if devicesBusy && !devicesLoaded}
     <EmptyCard>{t("wa_devices_loading")}</EmptyCard>
   {:else if showInactiveDevicesNotice}
     <EmptyCard class="devices-empty-card devices-inactive-card">
@@ -210,44 +249,39 @@
   {:else}
     <div class="devices-list">
       {#each deviceList as device (device.token || device.index)}
-        {@const clientLabel = deviceClientLabel(device.user_agent)}
         {@const deviceContext = { device: Object.freeze({ ...device }) }}
         <UserExtensionPoint target="user.devices.card" context={deviceContext}>
           <Card class="device-card">
             <UserExtensionPoint target="user.devices.card.header" context={deviceContext}>
               <div class="device-card-head">
                 <div class="device-icon"><DeviceGlyph {device} size={24} /></div>
-                <span>
-                  <span class="device-name-row">
-                    <strong
-                      >{device.display_name ||
-                        t("wa_device_fallback_name", { index: device.index })}{#if clientLabel}<span
-                          class="device-client-label">{clientLabel}</span
-                        >{/if}</strong
+                <span class="device-name-row">
+                  <strong
+                    >{device.display_name ||
+                      t("wa_device_fallback_name", { index: device.index })}</strong
+                  >
+                  {#if device.token}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      data-webapp-action="open-device-rename"
+                      onclick={() => openDeviceRenameDialog(device)}
+                      aria-label={t("wa_devices_rename")}
+                      title={t("wa_devices_rename")}
                     >
-                    {#if device.token}
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        data-webapp-action="open-device-rename"
-                        onclick={() => openDeviceRenameDialog(device)}
-                        aria-label={t("wa_devices_rename")}
-                        title={t("wa_devices_rename")}
-                      >
-                        <Pencil size={15} />
-                      </Button>
-                    {/if}
-                  </span>
+                      <Pencil size={15} />
+                    </Button>
+                  {/if}
                   <small>{deviceSubtitle(device)}</small>
                 </span>
               </div>
             </UserExtensionPoint>
             <UserExtensionPoint target="user.devices.card.details" context={deviceContext}>
               <div class="device-meta">
-                {#if device.last_connected_at_text || device.created_at_text}
+                {#if device.last_connected_at_text}
                   <div>
                     <span>{t("wa_devices_last_connected_at")}</span>
-                    <strong>{device.last_connected_at_text || device.created_at_text}</strong>
+                    <strong>{device.last_connected_at_text}</strong>
                   </div>
                 {/if}
                 {#if device.hwid_short}

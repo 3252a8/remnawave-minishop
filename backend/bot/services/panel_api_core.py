@@ -6,7 +6,9 @@ from types import TracebackType
 from typing import Any
 
 import aiohttp
+from pydantic_core import from_json
 
+from bot.infra.performance import performance_phase
 from bot.services.panel_api_compat import (
     PanelApiCompatibility,
     compatible_panel_user_reference,
@@ -25,6 +27,48 @@ from config.settings_models import PanelSettings
 logger = logging.getLogger(__name__)
 
 _ENDPOINT_LOG_LABELS = endpoint_log_labels()
+_NODE_STATS_MIN_BYTES = 4 * 1024
+_BULK_JSON_MIN_BYTES = {
+    PanelApiOperation.NODE_STATS: _NODE_STATS_MIN_BYTES,
+    PanelApiOperation.NODE_BANDWIDTH: _NODE_STATS_MIN_BYTES,
+    PanelApiOperation.NODE_USER_BANDWIDTH: _NODE_STATS_MIN_BYTES,
+    PanelApiOperation.NODES_USER_BANDWIDTH: _NODE_STATS_MIN_BYTES,
+    PanelApiOperation.NODES_USER_USAGE: _NODE_STATS_MIN_BYTES,
+    PanelApiOperation.USERS_STREAM: 64 * 1024,
+    PanelApiOperation.USERS_LIST: 64 * 1024,
+}
+
+
+def _decode_panel_json(body: str | bytes, operation: PanelApiOperation | None) -> Any:
+    if (
+        operation is not None
+        and (minimum := _BULK_JSON_MIN_BYTES.get(operation)) is not None
+        and len(body) >= minimum
+    ):
+        try:
+            return from_json(body, cache_strings="keys", allow_inf_nan=False)
+        except ValueError:
+            # Keep stdlib handling for unusual strings, non-finite numbers and
+            # malformed responses, including the existing JSONDecodeError details.
+            pass
+    return json.loads(body.decode("utf-8") if isinstance(body, bytes) else body)
+
+
+async def _panel_response_body(
+    response: aiohttp.ClientResponse, operation: PanelApiOperation | None, log_full_response: bool
+) -> str | bytes:
+    if (
+        operation is not None
+        and (minimum := _BULK_JSON_MIN_BYTES.get(operation)) is not None
+        and response.status == 200
+        and not log_full_response
+        and not logger.isEnabledFor(logging.DEBUG)
+        and getattr(response, "charset", "") in (None, "utf-8", "utf8", "UTF-8")
+    ):
+        raw = await response.read()
+        if len(raw) >= minimum and raw.startswith((b"{", b"[")):
+            return raw
+    return await response.text()
 
 
 def _endpoint_log_label(
@@ -107,6 +151,7 @@ class PanelApiCoreMixin:
             ),
             settings=settings,
             namespace="panel:all_users",
+            bulk_json=True,
         )
 
     async def __aenter__(self) -> "PanelApiCoreMixin":
@@ -486,7 +531,7 @@ class PanelApiCoreMixin:
                 method.upper(), url_for_request, headers=headers, **kwargs
             ) as response:
                 response_status = response.status
-                response_text = await response.text()
+                response_text = await _panel_response_body(response, operation, log_full_response)
                 logger.info(
                     "metric panel_request_total=1 panel_latency_seconds=%.3f "
                     "panel_response_bytes=%s method=%s endpoint=%s status=%s",
@@ -571,7 +616,8 @@ class PanelApiCoreMixin:
                             "details": {"content_type": content_type or None},
                         }
                     try:
-                        data = json.loads(response_text)
+                        with performance_phase("panel_json_cpu", clock=time.thread_time):
+                            data = _decode_panel_json(response_text, operation)
                         if isinstance(data, dict):
                             return data
                         return {"status": "success", "code": response_status, "data": data}

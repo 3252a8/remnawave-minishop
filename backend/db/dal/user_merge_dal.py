@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import delete, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy.orm import undefer
 
 from bot.infra.event_payloads import AccountMergedPayload
 from db.transaction_events import defer_event_until_commit
@@ -141,6 +142,7 @@ async def _lock_users_for_merge(
     stmt = (
         select(User)
         .where(User.user_id.in_(user_ids))
+        .options(undefer(User.suspended_subscription_id))
         .order_by(User.user_id)
         .execution_options(populate_existing=True)
         .with_for_update()
@@ -171,7 +173,10 @@ async def merge_users(
     if not source or not target:
         raise ValueError("Both source and target users are required for merge.")
     source_minishop_id = getattr(source, "minishop_id", None)
-    if bool(getattr(source, "is_banned", False)) or bool(getattr(target, "is_banned", False)):
+    if any(
+        getattr(user, "is_banned", False) or getattr(user, "suspended_subscription_id", None)
+        for user in (source, target)
+    ):
         raise UserMergeConflictError(
             "Access denied",
             message_key="wa_auth_access_denied",
@@ -456,6 +461,10 @@ async def merge_users(
 
     # An opt-out on either identity wins. Account linking must never silently
     # re-enable a channel that the person already disabled.
+    target.inactive_device_cleanup = bool(
+        getattr(target, "inactive_device_cleanup", False)
+        and getattr(source, "inactive_device_cleanup", False)
+    )
     for preference_attr in (
         "marketing_notifications_email_enabled",
         "marketing_notifications_telegram_enabled",
@@ -491,6 +500,13 @@ async def merge_users(
         )
     if not target.channel_subscription_verified_for and source.channel_subscription_verified_for:
         target.channel_subscription_verified_for = source.channel_subscription_verified_for
+    if (
+        getattr(source, "channel_first_verified_telegram_id", None) is not None
+        and source.channel_first_verified_telegram_id == target.telegram_id
+        and getattr(target, "channel_first_verified_telegram_id", None) != target.telegram_id
+    ):
+        target.channel_first_verified_for = source.channel_first_verified_for
+        target.channel_first_verified_telegram_id = source.channel_first_verified_telegram_id
     source_tg_status = str(getattr(source, "telegram_notifications_status", None) or "unknown")
     target_tg_status = str(getattr(target, "telegram_notifications_status", None) or "unknown")
     if (source_tg_status == "enabled" and target_tg_status != "enabled") or (
@@ -591,6 +607,15 @@ async def merge_users(
     from .extension_accounts_dal import merge as merge_extension_accounts
 
     await merge_extension_accounts(session, source_user_id, target_user_id)
+    from .home_banner_dal import merge_dismissals
+    from .login_reward_dal import merge_link_history
+    from .reward_dal import merge_grants
+    from .survey_dal import merge_votes
+
+    await merge_votes(session, source_user_id, target_user_id)
+    await merge_dismissals(session, source_user_id, target_user_id)
+    await merge_link_history(session, source_user_id, target_user_id)
+    await merge_grants(session, source_user_id, target_user_id)
     await merge_promo_activation_history(session, source, target)
     await reassign_invitation_relations(session, source_user_id, target_user_id)
     await session.execute(

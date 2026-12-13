@@ -17,6 +17,8 @@ class UserTelegramStateColumns:
     )
     telegram_notifications_enabled_at = Column(DateTime(timezone=True), nullable=True)
     telegram_notifications_blocked_at = Column(DateTime(timezone=True), nullable=True)
+    channel_first_verified_for = Column(BigInteger, nullable=True)
+    channel_first_verified_telegram_id = Column(BigInteger, nullable=True)
     channel_subscription_verified = Column(Boolean, nullable=True)
     channel_subscription_checked_at = Column(DateTime(timezone=True), nullable=True)
     channel_subscription_observation_order = Column(

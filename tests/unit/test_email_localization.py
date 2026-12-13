@@ -44,6 +44,8 @@ def _settings(
     return SimpleNamespace(
         DEFAULT_LANGUAGE=default_language,
         EMAIL_CODE_TTL_SECONDS=600,
+        WEBAPP_FAVICON_USE_CUSTOM=False,
+        WEBAPP_FAVICON_URL="",
         WEBAPP_LOGO_URL="",
         WEBAPP_PRIMARY_COLOR=primary_color,
         WEBAPP_TITLE="Mini Shop",

@@ -94,21 +94,32 @@ export function checkoutPromoMatchesPlan(
   plan: BillingPlan | null,
   appliesTo: string,
   minSubscriptionDays: number | null,
-  minTrafficGb: number | null
+  minTrafficGb: number | null,
+  exactSubscriptionDays: number | null = null
 ): boolean {
   const saleMode = checkoutPlanSaleMode(plan);
   const scope = String(appliesTo || "all").toLowerCase();
   if (scope !== "all" && scope !== saleMode) return false;
 
-  const minimumDays = Number(minSubscriptionDays || 0);
-  if (saleMode === "subscription" && minimumDays > 0) {
-    return Number(billingDurationDays(plan) || 0) >= minimumDays;
+  if (saleMode === "subscription") {
+    return checkoutPromoMatchesSubscriptionPeriod(plan, minSubscriptionDays, exactSubscriptionDays);
   }
   const minimumTrafficGb = Number(minTrafficGb || 0);
   if ((saleMode === "traffic" || saleMode === "traffic_topup") && minimumTrafficGb > 0) {
     return Number(plan?.traffic_gb || plan?.months || 0) >= minimumTrafficGb;
   }
   return true;
+}
+
+export function checkoutPromoMatchesSubscriptionPeriod(
+  plan: BillingPlan | null,
+  minDays: number | null,
+  exactDays: number | null
+): boolean {
+  if (checkoutPlanSaleMode(plan) !== "subscription") return true;
+  const days = billingDurationDays(plan);
+  if (exactDays !== null && days !== exactDays) return false;
+  return minDays === null || Number(days || 0) >= minDays;
 }
 
 export function discountedCheckoutPlan(

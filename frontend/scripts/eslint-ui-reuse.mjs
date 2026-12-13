@@ -61,8 +61,65 @@ function literalAttribute(node, name) {
     : "";
 }
 
+// Admin lists reuse the shared pagination and user cell; these two were rebuilt by hand in
+// the audiences screen and had to be redone in review (CONTRIBUTING.md §4.1).
+const handPagination = [
+  /\{\s*[\w.]*page\s*\+\s*1\s*\}\s*\/\s*\{/i,
+  /\bat\(\s*["'](?:prev|next)_page["']/,
+];
+
+const listParts = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      pagination:
+        'Use AdminPagination for paged lists (page numbers, jump, total), not "Back · 1 / 15 · Next" buttons. See CONTRIBUTING.md §4.1.',
+      userName:
+        "Pass name={userDisplayName(user)} to AdminUserCell so Telegram users show their name and email-only users their email, as in Users.",
+    },
+  },
+  create(context) {
+    const filename = context.filename.replaceAll("\\", "/");
+    if (!filename.includes("/src/admin/")) return {};
+    let usesPagination = false;
+    return {
+      SvelteElement(node) {
+        if (node.kind !== "component") return;
+        const name = context.sourceCode.getText(node.name);
+        if (name === "AdminPagination") usesPagination = true;
+        if (name !== "AdminUserCell") return;
+        const attribute = node.startTag.attributes.find(
+          (item) => item.type === "SvelteAttribute" && item.key.name === "name"
+        );
+        const expression = attribute?.value?.[0]?.expression;
+        const helper =
+          expression?.type === "CallExpression" &&
+          expression.callee.type === "Identifier" &&
+          expression.callee.name === "userDisplayName";
+        if (!helper) context.report({ node: node.startTag, messageId: "userName" });
+      },
+      "Program:exit"(node) {
+        if (usesPagination) return;
+        const text = context.sourceCode.getText();
+        for (const pattern of handPagination) {
+          const match = pattern.exec(text);
+          if (!match) continue;
+          context.report({
+            node,
+            loc: context.sourceCode.getLocFromIndex(match.index),
+            messageId: "pagination",
+          });
+          return;
+        }
+      },
+    };
+  },
+};
+
 export default {
   rules: {
+    "list-parts": listParts,
     "native-controls": {
       meta: {
         type: "problem",

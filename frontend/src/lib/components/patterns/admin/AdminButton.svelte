@@ -1,5 +1,26 @@
-<script lang="ts">
+<script module lang="ts">
   import { cva } from "class-variance-authority";
+
+  const buttonVariants = cva("admin-btn", {
+    variants: {
+      variant: {
+        default: "",
+        primary: "admin-btn-primary",
+        ghost: "admin-btn-ghost",
+        danger: "admin-btn-danger",
+        dangerSoft: "admin-btn-danger-soft",
+        icon: "admin-btn-icon",
+      },
+      size: {
+        default: "",
+        sm: "admin-btn-sm",
+        icon: "admin-btn-icon",
+      },
+    },
+  });
+</script>
+
+<script lang="ts">
   import { cn } from "$lib/utils.js";
   import { controlSizeClass, type ControlSize } from "$components/ui/controlSize";
   import type { Snippet } from "svelte";
@@ -32,28 +53,6 @@
     children,
     ...restProps
   }: Props = $props();
-
-  const buttonVariants = cva("admin-btn", {
-    variants: {
-      variant: {
-        default: "",
-        primary: "admin-btn-primary",
-        ghost: "admin-btn-ghost",
-        danger: "admin-btn-danger",
-        dangerSoft: "admin-btn-danger-soft",
-        icon: "admin-btn-icon",
-      },
-      size: {
-        default: "",
-        sm: "admin-btn-sm",
-        icon: "admin-btn-icon",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  });
 </script>
 
 <button

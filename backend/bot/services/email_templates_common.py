@@ -148,10 +148,18 @@ def _theme_accent(settings: Settings) -> str:
         return primary
 
 
+def _email_mark_url(settings: Settings) -> str:
+    if settings.WEBAPP_FAVICON_USE_CUSTOM:
+        custom = (settings.WEBAPP_FAVICON_URL or "").strip()
+        if custom:
+            return custom
+    return (settings.WEBAPP_LOGO_URL or "").strip()
+
+
 def _public_logo_url(settings: Settings) -> str | None:
     """Email recipients can't reach the in-app /webapp-logo proxy, so only a
     stored public https URL can be used directly. Anything else is dropped."""
-    raw = (settings.WEBAPP_LOGO_URL or "").strip()
+    raw = _email_mark_url(settings)
     if not raw:
         return None
     parsed = urlsplit(raw)
@@ -171,7 +179,15 @@ def _uploaded_logo_filename(url: str) -> str | None:
 
 
 def _inline_uploaded_logo(settings: Settings) -> EmailInlineImage | None:
-    filename = _uploaded_logo_filename((settings.WEBAPP_LOGO_URL or "").strip())
+    url = _email_mark_url(settings)
+    filename = _uploaded_logo_filename(url)
+    mark = re.fullmatch(
+        r"/webapp-favicon/([0-9a-f]{16})/(icon-180\.png|apple-touch-icon\.png)", url
+    )
+    directory = _uploaded_logo_dir()
+    if mark:
+        directory = directory.parent / "favicons" / mark.group(1)
+        filename = mark.group(2)
     if not filename:
         return None
 
@@ -180,7 +196,7 @@ def _inline_uploaded_logo(settings: Settings) -> EmailInlineImage | None:
         return None
 
     try:
-        uploads_dir = _uploaded_logo_dir().resolve()
+        uploads_dir = directory.resolve()
         logo_path = (uploads_dir / filename).resolve()
         logo_path.relative_to(uploads_dir)
         body = logo_path.read_bytes()

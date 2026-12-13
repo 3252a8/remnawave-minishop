@@ -1016,9 +1016,18 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 _tariffs_config_payload(),
                 tmpdir,
                 TRIAL_ENABLED=True,
-                TRIAL_DURATION_DAYS=3,
-                TRIAL_TRAFFIC_LIMIT_GB=7,
-                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=3,
+                TRIAL_DURATION_DAYS=9,
+                TRIAL_TRAFFIC_LIMIT_GB=20,
+                TRIAL_PREMIUM_TRAFFIC_LIMIT_GB=0,
+                TRIAL_HWID_DEVICE_LIMIT=1,
+                TRIAL_TELEGRAM_DURATION_DAYS=5,
+                TRIAL_TELEGRAM_TRAFFIC_LIMIT_GB=2,
+                TRIAL_TELEGRAM_PREMIUM_TRAFFIC_LIMIT_GB=3,
+                TRIAL_TELEGRAM_HWID_DEVICE_LIMIT=2,
+                TRIAL_EMAIL_DURATION_DAYS=2,
+                TRIAL_EMAIL_TRAFFIC_LIMIT_GB=7,
+                TRIAL_EMAIL_PREMIUM_TRAFFIC_LIMIT_GB=1,
+                TRIAL_EMAIL_HWID_DEVICE_LIMIT=4,
                 TRIAL_SQUAD_UUIDS="main-squad",
                 TRIAL_PREMIUM_SQUAD_UUIDS="premium-squad",
             )
@@ -1033,13 +1042,17 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 user_id=42,
                 telegram_id=42,
                 panel_user_uuid="panel-user",
-                email=None,
+                email="trial@example.test",
                 username="trial-user",
                 first_name="Trial",
                 last_name="User",
             )
 
             with (
+                patch(
+                    "db.dal.reward_dal.permanent_traffic",
+                    AsyncMock(return_value=(5 * GIB, 2 * GIB)),
+                ),
                 patch(
                     "bot.services.subscription_service_impl.trial.user_dal.lock_user_by_id",
                     AsyncMock(return_value=db_user),
@@ -1056,14 +1069,22 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 result = await service.activate_trial_subscription(session, user_id=42)
 
             self.assertTrue(result["activated"])
+            self.assertEqual(result["days"], 5)
+            self.assertEqual(result["traffic_gb"], 7)
             sub_payload = upsert_subscription.await_args.args[1]
             self.assertIsNone(sub_payload.get("tariff_key"))
-            self.assertEqual(sub_payload["traffic_limit_bytes"], 7 * GIB)
+            self.assertEqual(sub_payload["tier_baseline_bytes"], 7 * GIB)
+            self.assertEqual(sub_payload["hwid_device_limit"], 4)
+            self.assertEqual(sub_payload["traffic_limit_bytes"], 12 * GIB)
+            self.assertEqual(sub_payload["regular_bonus_bytes"], 5 * GIB)
+            self.assertEqual(sub_payload["premium_bonus_bytes"], 2 * GIB)
             self.assertEqual(sub_payload["premium_baseline_bytes"], 3 * GIB)
             self.assertEqual(sub_payload["premium_topup_balance_bytes"], 0)
             self.assertEqual(sub_payload["premium_used_bytes"], 0)
 
             panel_payload = service.panel_service.update_user_details_on_panel.await_args.args[1]
+            self.assertEqual(panel_payload["hwidDeviceLimit"], 4)
+            self.assertEqual(panel_payload["trafficLimitBytes"], 12 * GIB)
             self.assertEqual(panel_payload["activeInternalSquads"], ["main-squad", "premium-squad"])
 
     async def test_activate_trial_panel_exception_rolls_back_without_commit(self):
@@ -1440,6 +1461,7 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
         for expired, trial_days_strategy in cases:
             with (
                 self.subTest(expired=expired, trial_days_strategy=trial_days_strategy),
+                patch("db.dal.reward_dal.permanent_traffic", AsyncMock(return_value=(0, 0))),
                 tempfile.TemporaryDirectory() as tmpdir,
             ):
                 payload = _tariffs_config_payload()
@@ -1858,6 +1880,10 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                     AsyncMock(),
                 ),
                 patch(
+                    "bot.services.subscription_service_impl.traffic.tariff_dal.clear_period_warnings",
+                    AsyncMock(return_value=0),
+                ) as clear_warnings,
+                patch(
                     "bot.services.subscription_service_impl.traffic.record_subscription_panel_activity",
                     AsyncMock(),
                 ),
@@ -1879,6 +1905,7 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
             self.assertEqual(payload["traffic_limit_bytes"], 60 * GIB)
             self.assertEqual(payload["tier_baseline_bytes"], 0)
             self.assertEqual(payload["tariff_key"], "traffic")
+            clear_warnings.assert_awaited_once_with(session, 8)
             create_options = service._get_or_create_panel_user_link_details.await_args.kwargs[
                 "create_options"
             ]
@@ -2420,6 +2447,134 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
         self.assertEqual(purchase_kwargs["purchased_devices"], 1)
         self.assertEqual(purchase_kwargs["valid_from"], current_end)
 
+    async def test_tribute_term_carries_days_of_the_replaced_provider_across_renewals(self):
+        now = datetime.now(UTC)
+        carried = timedelta(days=20)
+        month = timedelta(days=30)
+        tribute_end = now + month
+        # current provider, current end, remembered Tribute end, Tribute's new end,
+        # expected local end, expected remembered Tribute end
+        cases = (
+            # The remaining days of another provider are added to Tribute's term once.
+            ("yookassa", now + carried, None, tribute_end, tribute_end + carried, tribute_end),
+            # A renewal keeps them instead of cutting the end back to Tribute's end.
+            (
+                "tribute",
+                tribute_end + carried,
+                tribute_end,
+                tribute_end + month,
+                tribute_end + month + carried,
+                tribute_end + month,
+            ),
+            # A late renewal carries only the local days still ahead.
+            (
+                "tribute",
+                now + timedelta(days=15),
+                now - timedelta(days=5),
+                tribute_end,
+                tribute_end + timedelta(days=15),
+                tribute_end,
+            ),
+            # Days left from an earlier Tribute term are Tribute's own, not carried.
+            ("tribute", now + carried, None, tribute_end, tribute_end, tribute_end),
+            # A delayed earlier period moves neither end back.
+            (
+                "tribute",
+                tribute_end + carried,
+                tribute_end,
+                tribute_end - month,
+                tribute_end + carried,
+                tribute_end,
+            ),
+            # A Tribute payment without a term of its own (a product) keeps the
+            # remembered Tribute end, so its days also survive the next renewal.
+            (
+                "tribute",
+                tribute_end + carried,
+                tribute_end,
+                None,
+                add_months(tribute_end + carried, 1),
+                tribute_end,
+            ),
+        )
+        for current_provider, current_end, remembered, provider_end, end, anchor in cases:
+            with (
+                self.subTest(provider=current_provider, remembered=remembered, end=provider_end),
+                tempfile.TemporaryDirectory() as tmpdir,
+            ):
+                service = _make_service(_make_settings(_tariffs_config_payload(), tmpdir))
+                service._get_or_create_panel_user_link_details = AsyncMock(
+                    return_value=("panel-user", "short-uuid", "short", False)
+                )
+                _configure_persisted_panel_echo(service)
+                service._send_payment_success_email = AsyncMock()
+                current_sub = SimpleNamespace(
+                    subscription_id=10,
+                    start_date=now - month,
+                    end_date=current_end,
+                    provider=current_provider,
+                    provider_period_end_at=remembered,
+                    tariff_key="standard",
+                    topup_balance_bytes=0,
+                    extra_hwid_devices=0,
+                    premium_topup_balance_bytes=0,
+                    premium_topup_used_bytes=0,
+                    premium_used_bytes=0,
+                    premium_period_start_at=None,
+                    regular_bonus_bytes=0,
+                    regular_unlimited_override=False,
+                )
+                db_user = SimpleNamespace(
+                    user_id=42,
+                    panel_user_uuid="panel-user",
+                    telegram_id=42,
+                    username="alice",
+                    email=None,
+                    language_code="en",
+                )
+                with (
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.user_dal.get_user_by_id",
+                        AsyncMock(return_value=db_user),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.payment_dal.get_payment_by_db_id",
+                        AsyncMock(return_value=SimpleNamespace()),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.subscription_dal.get_active_subscription_by_user_id",
+                        AsyncMock(return_value=current_sub),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.subscription_dal.deactivate_other_active_subscriptions",
+                        AsyncMock(),
+                    ),
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.subscription_dal.upsert_subscription",
+                        AsyncMock(return_value=SimpleNamespace(subscription_id=10)),
+                    ) as upsert_subscription,
+                    patch(
+                        "bot.services.subscription_service_impl.lifecycle.tariff_dal.get_hwid_device_entitlement_summary",
+                        AsyncMock(return_value={"active_devices": 0, "active_until": None}),
+                    ),
+                ):
+                    await service.activate_subscription(
+                        session=AsyncMock(),
+                        user_id=42,
+                        months=1,
+                        payment_amount=150,
+                        payment_db_id=99,
+                        provider="tribute",
+                        sale_mode="subscription@standard",
+                        authoritative_end_at=provider_end,
+                    )
+
+                sub_payload = upsert_subscription.await_args.args[1]
+                # Carried days count from the activation moment, a few ms after `now`.
+                self.assertAlmostEqual(sub_payload["end_date"], end, delta=timedelta(seconds=30))
+                self.assertLessEqual(sub_payload["end_date"], end)
+                self.assertEqual(sub_payload["provider_period_end_at"], anchor)
+
     async def test_fixed_day_order_ignores_callback_months_and_current_catalog_periods(self):
         for days, is_gift in ((7, False), (365, False), (7, True), (365, True)):
             with tempfile.TemporaryDirectory() as tmpdir:
@@ -2574,12 +2729,16 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             updated_sub = SimpleNamespace(
                 subscription_id=10,
                 end_date=datetime.now(UTC) + timedelta(days=7),
-                traffic_limit_bytes=100 * GIB,
+                traffic_limit_bytes=105 * GIB,
                 tariff_key="standard",
                 hwid_device_limit=3,
             )
 
             with (
+                patch(
+                    "db.dal.reward_dal.permanent_traffic",
+                    AsyncMock(return_value=(5 * GIB, 2 * GIB)),
+                ),
                 patch(
                     "bot.services.subscription_service_impl.lifecycle.user_dal.get_user_by_id",
                     AsyncMock(return_value=SimpleNamespace(user_id=42)),
@@ -2607,8 +2766,10 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
 
             sub_payload = upsert_subscription.await_args.args[1]
             self.assertEqual(sub_payload["tariff_key"], "standard")
-            self.assertEqual(sub_payload["traffic_limit_bytes"], 100 * GIB)
+            self.assertEqual(sub_payload["traffic_limit_bytes"], 105 * GIB)
             self.assertEqual(sub_payload["tier_baseline_bytes"], 100 * GIB)
+            self.assertEqual(sub_payload["regular_bonus_bytes"], 5 * GIB)
+            self.assertEqual(sub_payload["premium_bonus_bytes"], 2 * GIB)
             self.assertEqual(sub_payload["premium_baseline_bytes"], 25 * GIB)
             self.assertEqual(sub_payload["hwid_device_limit"], 3)
             self.assertEqual(sub_payload["provider"], "promo")
@@ -2616,7 +2777,7 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             create_options = service._get_or_create_panel_user_link_details.await_args.kwargs[
                 "create_options"
             ]
-            self.assertEqual(create_options.default_traffic_limit_bytes, 100 * GIB)
+            self.assertEqual(create_options.default_traffic_limit_bytes, 105 * GIB)
             self.assertEqual(create_options.default_traffic_limit_strategy, "WEEK")
             self.assertEqual(
                 create_options.specific_squad_uuids,
@@ -2625,7 +2786,7 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(create_options.hwid_device_limit, 3)
 
             panel_payload = service.panel_service.update_user_details_on_panel.await_args.args[1]
-            self.assertEqual(panel_payload["trafficLimitBytes"], 100 * GIB)
+            self.assertEqual(panel_payload["trafficLimitBytes"], 105 * GIB)
             self.assertEqual(panel_payload["trafficLimitStrategy"], "WEEK")
             self.assertEqual(panel_payload["hwidDeviceLimit"], 3)
             self.assertEqual(

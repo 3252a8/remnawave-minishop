@@ -17,6 +17,21 @@ afterEach(() => {
 });
 
 describe("createApiClient", () => {
+  it("lets a background request fall back without clearing the session", async () => {
+    const onUnauthorized = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: false, error: "unauthorized" }, { status: 401 }))
+    );
+    const client = createApiClient({ onUnauthorized });
+    await expect(client.api("/theme-effects", { background: true })).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    await client.api("/theme-effects");
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
   it("preserves private Mini App access in catalog and Stars payment requests", async () => {
     const accessCode = "ab".repeat(16);
     const checkout = parseCheckoutDeeplink({ telegramStartParam: `checkout_${accessCode}` });
@@ -149,7 +164,11 @@ describe("createApiClient", () => {
     expect((fetchCalls[0][1].headers as Headers).get("Authorization")).toBe("Bearer session-token");
   });
 
-  it("aborts stalled authenticated API requests", async () => {
+  it.each([
+    ["/me", 25],
+    ["/admin/plugins/preview", 660_000],
+    ["/admin/plugins/repository/stage", 370_000],
+  ] as const)("aborts a stalled request to %s after %i ms", async (path, timeout) => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(
       (_url, options) =>
@@ -162,10 +181,12 @@ describe("createApiClient", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const client = createApiClient({ requestTimeoutMs: 25 });
-    const request = client.api("/me");
+    const request = client.api(path);
     const rejection = expect(request).rejects.toMatchObject({ name: "TimeoutError" });
 
-    await vi.advanceTimersByTimeAsync(25);
+    await vi.advanceTimersByTimeAsync(timeout - 1);
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     await rejection;
   });
 });

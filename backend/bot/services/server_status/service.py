@@ -241,6 +241,7 @@ class ServerStatusService:
                     sources=[StatusSource(provider=result.provider, status=result.status)],
                     groups=result.groups,
                     incidents=result.incidents,
+                    maintenance=result.maintenance,
                 )
                 await self._write_cache(fingerprint, now, status)
                 return status

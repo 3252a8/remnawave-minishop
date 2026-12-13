@@ -1,18 +1,24 @@
 import contextlib
 import logging
+import re
+from html import escape
 
-from aiogram import F, Router, types
+from aiogram import Bot, F, Router, types
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.inline.admin_keyboards import get_admin_back_keyboard
+from bot.keyboards.inline.admin_keyboards import get_ad_card_keyboard, get_admin_back_keyboard
 from bot.middlewares.confirmation import edit_confirmation
 from bot.middlewares.i18n import JsonI18n
+from bot.services.advertising.audit import audit
+from bot.services.telegram_account import require_telegram_account_id
 from bot.states.admin_states import AdminStates
 from bot.utils.callback_answer import callback_data, callback_message
 from config.settings import Settings
 from db.dal import ad_dal
+from db.models import AdCampaign
 
 logger = logging.getLogger(__name__)
 
@@ -106,9 +112,52 @@ async def ads_list_pagination(
         await callback.answer()
 
 
+async def _ad_card(
+    session: AsyncSession,
+    camp: AdCampaign,
+    back_page: int,
+    current_lang: str,
+    i18n: JsonI18n,
+    settings: Settings,
+) -> tuple[str, types.InlineKeyboardMarkup]:
+    _ = lambda key, **kw: i18n.gettext(current_lang, key, **kw)
+    try:
+        stats = await ad_dal.get_campaign_stats(session, int(camp.ad_campaign_id))
+    except Exception:
+        stats = {"starts": 0, "trials": 0, "payers": 0, "revenue": 0.0}
+
+    text = _(
+        "admin_ads_card",
+        id=camp.ad_campaign_id,
+        source=escape(str(camp.source)),
+        start_param=escape(str(camp.start_param)),
+        cost=f"{camp.cost:.2f}",
+        active=_("csv_yes") if camp.is_active else _("csv_no"),
+        starts=stats["starts"],
+        trials=stats["trials"],
+        payers=stats["payers"],
+        revenue=f"{stats['revenue']:.2f}",
+    )
+
+    keyboard = get_ad_card_keyboard(
+        i18n,
+        current_lang,
+        int(camp.ad_campaign_id),
+        back_page,
+        edit_cost=settings.ADVERTISING_ENABLED
+        and camp.spend_source == "legacy"
+        and camp.archived_at is None,
+    )
+    return text, keyboard
+
+
 @router.callback_query(F.data.startswith("admin_ads:card:"))
 async def show_ad_card(
-    callback: types.CallbackQuery, settings: Settings, i18n_data: dict, session: AsyncSession
+    callback: types.CallbackQuery,
+    settings: Settings,
+    i18n_data: dict,
+    session: AsyncSession,
+    state: FSMContext | None = None,
 ) -> None:
     current_lang = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
     i18n: JsonI18n | None = i18n_data.get("i18n_instance")
@@ -117,6 +166,8 @@ async def show_ad_card(
         await callback.answer("Language error.", show_alert=True)
         return
 
+    if state is not None and await state.get_state() == AdminStates.editing_ad_cost.state:
+        await state.clear()
     parts = callback_data(callback).split(":")
     try:
         camp_id = int(parts[2])
@@ -129,27 +180,7 @@ async def show_ad_card(
     if not camp:
         await callback.answer(_("admin_ads_not_found"), show_alert=True)
         return
-    try:
-        stats = await ad_dal.get_campaign_stats(session, camp_id)
-    except Exception:
-        stats = {"starts": 0, "trials": 0, "payers": 0, "revenue": 0.0}
-
-    text = _(
-        "admin_ads_card",
-        id=camp.ad_campaign_id,
-        source=camp.source,
-        start_param=camp.start_param,
-        cost=f"{camp.cost:.2f}",
-        active=_("csv_yes") if camp.is_active else _("csv_no"),
-        starts=stats["starts"],
-        trials=stats["trials"],
-        payers=stats["payers"],
-        revenue=f"{stats['revenue']:.2f}",
-    )
-
-    from bot.keyboards.inline.admin_keyboards import get_ad_card_keyboard
-
-    reply_markup = get_ad_card_keyboard(i18n, current_lang, camp.ad_campaign_id, back_page)
+    text, reply_markup = await _ad_card(session, camp, back_page, current_lang, i18n, settings)
     try:
         await callback_message(callback).edit_text(
             text, reply_markup=reply_markup, parse_mode="HTML"
@@ -158,6 +189,101 @@ async def show_ad_card(
     except Exception as e:
         logger.error("Failed to show ad card: %s", e)
         await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_ads:cost:"))
+async def ads_cost_prompt(
+    callback: types.CallbackQuery,
+    settings: Settings,
+    i18n_data: dict,
+    session: AsyncSession,
+    state: FSMContext,
+) -> None:
+    lang = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
+    i18n: JsonI18n = i18n_data["i18n_instance"]
+    match = re.fullmatch(r"admin_ads:cost:(\d+):(\d+)", callback_data(callback))
+    if not match or not callback.message or not settings.ADVERTISING_ENABLED:
+        await callback.answer(i18n.gettext(lang, "error_try_again"), show_alert=True)
+        return
+    campaign_id, page = map(int, match.groups())
+    camp = await ad_dal.get_campaign_by_id(session, campaign_id)
+    if camp is None or camp.spend_source != "legacy" or camp.archived_at is not None:
+        await callback.answer(i18n.gettext(lang, "admin_ads_cost_unavailable"), show_alert=True)
+        return
+    cancel = get_admin_back_keyboard(
+        lang, i18n, f"admin_ads:card:{campaign_id}:{page}", "cancel_button"
+    )
+    prompt = callback_message(callback)
+    await prompt.edit_text(i18n.gettext(lang, "admin_ads_edit_cost_prompt"), reply_markup=cancel)
+    await state.set_state(AdminStates.editing_ad_cost)
+    await state.set_data(
+        {
+            "campaign_id": campaign_id,
+            "page": page,
+            "previous_cost": float(camp.cost),
+            "prompt_message_id": prompt.message_id,
+        }
+    )
+    await callback.answer()
+
+
+@router.message(StateFilter(AdminStates.editing_ad_cost), F.text)
+async def ads_cost_save(
+    message: types.Message,
+    settings: Settings,
+    i18n_data: dict,
+    session: AsyncSession,
+    state: FSMContext,
+    bot: Bot | None = None,
+) -> None:
+    lang = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
+    i18n: JsonI18n = i18n_data["i18n_instance"]
+    value = (message.text or "").strip().replace(",", ".")
+    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", value) or float(value) > 100_000_000:
+        await message.answer(i18n.gettext(lang, "admin_ads_edit_cost_invalid"))
+        return
+    data = await state.get_data()
+    campaign_id = data.get("campaign_id")
+    if (
+        not settings.ADVERTISING_ENABLED
+        or not isinstance(campaign_id, int)
+        or not message.from_user
+    ):
+        await state.clear()
+        await message.answer(i18n.gettext(lang, "admin_ads_cost_unavailable"))
+        return
+    actor = await require_telegram_account_id(session, message.from_user.id)
+    camp = await session.get(AdCampaign, campaign_id, with_for_update=True)
+    if (
+        camp is None
+        or camp.spend_source != "legacy"
+        or camp.archived_at is not None
+        or camp.cost != data.get("previous_cost")
+    ):
+        await state.clear()
+        await message.answer(i18n.gettext(lang, "admin_ads_cost_unavailable"))
+        return
+    cost = float(value)
+    if cost != camp.cost:
+        audit(
+            session,
+            campaign_id,
+            actor,
+            "campaign.updated",
+            {"before": {"cost": camp.cost}, "after": {"cost": cost}},
+        )
+        camp.cost = cost
+    card, keyboard = await _ad_card(session, camp, data["page"], lang, i18n, settings)
+    await session.commit()
+    await state.clear()
+    await message.answer(card, reply_markup=keyboard, parse_mode="HTML")
+    prompt_id = data.get("prompt_message_id")
+    if bot is not None and isinstance(prompt_id, int):
+        # The edit is over: the prompt's Cancel button has nothing left to cancel.
+        with contextlib.suppress(TelegramAPIError):
+            await bot.edit_message_reply_markup(
+                chat_id=message.chat.id, message_id=prompt_id, reply_markup=None
+            )
 
 
 @router.callback_query(F.data.startswith("admin_ads:delete:"))

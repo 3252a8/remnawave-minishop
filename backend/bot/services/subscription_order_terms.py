@@ -2,9 +2,10 @@
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from bot.services.registration_invite_gate import referral_program_enabled
 from config.subscription_periods import days_to_legacy_months, sale_mode_duration_days
 from config.tariffs_config import Tariff
 
@@ -16,6 +17,14 @@ class SubscriptionOrderTerms:
     inviter_days: int
     referee_days: int
     legacy_limits: dict[str, int | None] | None = None
+    referee_balance_currency: str | None = None
+
+    @property
+    def referee_balance_minor(self) -> int:
+        if not self.referee_balance_currency or not self.tariff:
+            return 0
+        period = self.tariff.period_for_days(self.duration_days)
+        return self.tariff.referral_referee_balance_minor.get(str(period), 0)
 
 
 def subscription_limits(
@@ -55,6 +64,73 @@ def paid_period_end(
     return start + timedelta(days=days)
 
 
+# Providers that report the end of their own term, counted from their own billing
+# date rather than from the local subscription end.
+PROVIDER_TERM_PROVIDERS = frozenset({"tribute"})
+
+
+def provider_term_end(
+    provider_end: datetime,
+    *,
+    period_start: datetime,
+    now: datetime,
+    renews_provider_term: bool,
+    previous_provider_end: datetime | None,
+) -> datetime:
+    """Place days the subscription already has on top of a provider's own term.
+
+    A payment that replaces another provider adds the days a regular payment would
+    start after (the remaining term, a pending accrual) to the provider's end once.
+    A renewal of the provider's term keeps the days the subscription has beyond the
+    provider's previous end, or beyond now once that end has passed, so the new
+    provider end never cuts them back. Without a remembered provider end nothing is
+    carried, as before.
+    """
+    if not renews_provider_term:
+        base = now
+    elif previous_provider_end is not None:
+        base = max(previous_provider_end, now)
+    else:
+        base = period_start
+    return max(period_start, provider_end + max(timedelta(0), period_start - base))
+
+
+def activation_period_end(
+    provider: str,
+    subscription: object,
+    *,
+    start: datetime,
+    days: int,
+    authoritative_end: datetime | None,
+    now: datetime,
+    bonus_days: int,
+) -> tuple[datetime, datetime | None]:
+    """Return the local end and the provider term to keep for later renewals."""
+    provider_key = str(provider or "").strip().lower()
+    if provider_key not in PROVIDER_TERM_PROVIDERS:
+        return paid_period_end(start, days, authoritative_end, bonus_days), None
+    renews_provider_term = (
+        str(getattr(subscription, "provider", "") or "").strip().lower() == provider_key
+    )
+    previous_provider_end: datetime | None = (
+        getattr(subscription, "provider_period_end_at", None) if renews_provider_term else None
+    )
+    if previous_provider_end is not None and previous_provider_end.tzinfo is None:
+        previous_provider_end = previous_provider_end.replace(tzinfo=UTC)
+    if authoritative_end is None:
+        # A payment without a provider end preserves the previous renewal anchor.
+        return paid_period_end(start, days, None, bonus_days), previous_provider_end
+    provider_end = max(previous_provider_end or authoritative_end, authoritative_end)
+    local_end = provider_term_end(
+        authoritative_end,
+        period_start=start,
+        now=now,
+        renews_provider_term=renews_provider_term,
+        previous_provider_end=previous_provider_end,
+    )
+    return paid_period_end(start, days, local_end, bonus_days), provider_end
+
+
 def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
     days = sale_mode_duration_days(sale_mode)
     if days is None or sale_mode.split("@", 1)[0].split("|", 1)[0] != "subscription":
@@ -65,6 +141,7 @@ def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
     except AttributeError:
         config = None
     tariff = config.get(key) if config is not None and key else None
+    referee_currency = None
     if tariff is not None:
         if "gift" in sale_mode.split("|")[1:]:
             tariff = tariff.model_copy(
@@ -79,6 +156,13 @@ def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
         period = tariff.period_for_days(days)
         inviter = tariff.referral_inviter_bonus_days(period) if period is not None else 0
         referee = tariff.referral_referee_bonus_days(period) if period is not None else 0
+        if (
+            tariff.referral_referee_balance_minor.get(str(period), 0)
+            and "gift" not in sale_mode.split("|")[1:]
+            and referral_program_enabled(settings)
+            and settings.balance_settings.enabled
+        ):
+            referee_currency = settings.balance_settings.currency
     else:
         alias = days_to_legacy_months(days)
         try:
@@ -93,6 +177,7 @@ def freeze_subscription_terms(settings: Any, sale_mode: str) -> str | None:
             "tariff": tariff.model_dump(mode="json") if tariff is not None else None,
             "inviter_days": int(inviter or 0),
             "referee_days": int(referee or 0),
+            **({"referee_balance_currency": referee_currency} if referee_currency else {}),
             **(
                 {
                     "legacy_limits": {
@@ -126,4 +211,5 @@ def read_subscription_terms(payment: Any) -> SubscriptionOrderTerms | None:
         int(data["inviter_days"]),
         int(data["referee_days"]),
         data.get("legacy_limits"),
+        data.get("referee_balance_currency"),
     )

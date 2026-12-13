@@ -15,6 +15,7 @@
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { DateFormatter, TranslateFn, UserLogRow } from "./userDetailTypes";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
+  import { journalContentText } from "$lib/admin/rewardLog";
 
   type Props = {
     at: TranslateFn;
@@ -136,7 +137,7 @@
                 class="admin-cell-wrap admin-user-log-content"
                 data-label={at("content", {}, "Content")}
               >
-                {entry.content || ""}
+                {journalContentText(entry, at)}
               </td>
             </tr>
           {/each}

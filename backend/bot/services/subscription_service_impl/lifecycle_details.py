@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.services.balance_recurring import active_balance_recurrence
 from bot.services.panel_activity import (
     panel_status_means_active,
     record_subscription_panel_activity,
@@ -30,11 +31,14 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
     async def get_active_subscription_details(
         self, session: AsyncSession, user_id: int, *, prefer_local: bool = False
     ) -> dict[str, Any] | None:
-        db_user = await user_dal.get_user_by_id(session, user_id)
+        db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
         if not db_user or not db_user.panel_user_uuid:
             logger.info(
                 "User %s not found in DB or no panel_user_uuid for 'my_subscription'.", user_id
             )
+            return None
+
+        if getattr(db_user, "suspended_subscription_id", None):
             return None
 
         panel_user_uuid = db_user.panel_user_uuid
@@ -111,6 +115,15 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
                 {"lifetime_used_traffic_bytes": panel_lifetime_used},
             )
 
+        if not local_active_sub and str(panel_user_data.get("status", "")).upper() == "ACTIVE":
+            # Never import panel-only grace access into a paid checkout or an extension.
+            latest = await subscription_dal.get_latest_subscription_by_user_id(
+                session, user_id, panel_user_uuid
+            )
+            if getattr(latest, "grace_until", None) and not getattr(
+                latest, "grace_finished_at", None
+            ):
+                return None
         if local_active_sub:
             await record_subscription_panel_activity(session, local_active_sub, panel_user_data)
             update_payload_local = {}
@@ -372,6 +385,7 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             "traffic_used_bytes": panel_traffic_used,
             "traffic_limit_strategy": traffic_limit_strategy,
             "tariff_key": local_active_sub.tariff_key if local_active_sub else None,
+            "balance_recurrence_active": active_balance_recurrence(local_active_sub),
             "tariff_name": tariff.name(db_user.language_code or self.settings.DEFAULT_LANGUAGE)
             if tariff
             else None,

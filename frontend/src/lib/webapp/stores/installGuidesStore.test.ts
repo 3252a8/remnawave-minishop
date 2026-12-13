@@ -15,12 +15,12 @@ function makeStore(api = vi.fn()) {
 
 describe("installGuidesStore", () => {
   it("retries a failed request when the install screen is reopened", async () => {
-    const api = vi.fn().mockRejectedValueOnce(new Error("Network unavailable"));
+    const api = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"));
     api.mockResolvedValueOnce(available);
     const store = makeStore(api);
 
     await store.load();
-    expect(store.error).toBe("Network unavailable");
+    expect(store.error).toBe("wa_network_error");
     await store.load();
 
     expect(api).toHaveBeenCalledTimes(2);
@@ -73,5 +73,25 @@ describe("installGuidesStore", () => {
     resolve(available);
     await Promise.all([retry, concurrent]);
     expect(store.enabled).toBe(true);
+  });
+});
+
+describe("installGuidesStore failure texts", () => {
+  it("translates a server failure instead of the client's error text", async () => {
+    const showToast = vi.fn();
+    const failure = Object.assign(new Error("service_unavailable"), {
+      status: 502,
+      payload: { ok: false, error: "panel_unavailable", message: "Panel service unavailable" },
+    });
+    const store = createInstallGuidesStore({
+      api: vi.fn().mockRejectedValue(failure),
+      t: (key) => key,
+      showToast,
+    });
+
+    await store.load();
+
+    expect(store.error).toBe("wa_install_unavailable");
+    expect(showToast).toHaveBeenCalledWith("wa_install_unavailable");
   });
 });

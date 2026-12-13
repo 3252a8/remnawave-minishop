@@ -162,6 +162,23 @@
         </article>
       {/each}
     </section>
+    {#if selectedPartner.assignedPromo}
+      {@const offer = selectedPartner.assignedPromo}
+      <article class="admin-card partners-promo-card">
+        <header>
+          <strong>{at("partner_promo_heading")}</strong>
+          <AdminBadge variant={offer.available ? "success" : "muted"}
+            >{at(offer.available ? "enabled" : "disabled")}</AdminBadge
+          >
+        </header>
+        <div class="partners-promo-body">
+          <div class="partners-promo-code"
+            ><code>{offer.code}</code><AdminBadge variant="muted">{offer.percent}%</AdminBadge></div
+          >
+          <p>{at(offer.available ? "promo_partner_hint" : "partner_promo_unavailable")}</p>
+        </div>
+      </article>
+    {/if}
     <article class="admin-card partners-links-card">
       <header>
         <strong>{at("partners_personal_links", {}, "Partner links")}</strong>

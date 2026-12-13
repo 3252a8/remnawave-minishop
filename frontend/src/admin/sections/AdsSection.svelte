@@ -20,10 +20,11 @@
     AdminTableSkeleton,
   } from "$components/patterns/admin/index.js";
   import { adConversionCount, adRegistrationCount } from "$lib/admin/adStats";
+  import { moneySymbol } from "$lib/admin/format";
   import type { components } from "../../lib/api/openapi.generated";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import { Tabs } from "$components/ui/primitives.js";
-  import { ArrowRight, RefreshCw } from "$components/ui/icons.js";
+  import { ArrowRight, Megaphone, RefreshCw } from "$components/ui/icons.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Ad = components["schemas"]["AdOut"];
@@ -33,10 +34,12 @@
     at,
     fmtMoney,
     appRepositoryUrl = "https://dev.minishop.minidoc.cc/",
+    onOpenUserCard,
   }: {
     at: TranslateFn;
     fmtMoney: (value: number, currency?: string | null) => string;
     appRepositoryUrl?: string;
+    onOpenUserCard?: (userId: number) => void;
   } = $props();
 
   const ADS_PAGE_SIZE = 10;
@@ -49,7 +52,9 @@
   let status = $state("all");
   let since = $state("");
   let until = $state("");
+  let hasAppliedFilters = $state(false);
   function filter(page = 0) {
+    hasAppliedFilters = Boolean(query.trim() || status !== "all" || since || until);
     void adsStore.loadAds(page, {
       search: query,
       status,
@@ -141,7 +146,7 @@
   ]);
 
   onMount(() => {
-    adsStore.loadAds();
+    filter();
   });
 
   function setAdsSort(sort: string): void {
@@ -171,6 +176,7 @@
 <div class="ads-page">
   {#if selectedCampaign !== null}
     <AdWorkspace
+      {onOpenUserCard}
       campaignId={selectedCampaign}
       documentationUrl={appRepositoryUrl}
       {at}
@@ -190,7 +196,7 @@
       </Tabs.List>
     </Tabs.Root>
     {#if view === "unassigned"}
-      <AdUnassignedPanel {at} />
+      <AdUnassignedPanel {at} {onOpenUserCard} />
     {:else}
       <AdminListToolbar
         total={adsStore.adsTotal}
@@ -271,10 +277,26 @@
           {...adTableLayout}
         />
       {:else if !ads.length}
-        <AdminEmptyState tone="card"
-          ><span class="admin-muted">{at("ads_empty", {}, "No campaigns found")}</span
-          ></AdminEmptyState
-        >
+        {#if !adsStore.adsError}
+          <AdminEmptyState
+            tone="card"
+            title={at(hasAppliedFilters ? "ads_empty_filtered" : "ads_empty")}
+          >
+            {#snippet icon()}<Megaphone size={22} />{/snippet}
+            {#snippet actions()}
+              {#if hasAppliedFilters}
+                <AdminButton size="sm" onclick={resetFilters}>{at("reset_filters")}</AdminButton>
+              {:else}
+                <AdminButton
+                  size="sm"
+                  variant="primary"
+                  onclick={() => adsStore.setCreateOpen(true)}
+                  >{at("ads_create_button")}</AdminButton
+                >
+              {/if}
+            {/snippet}
+          </AdminEmptyState>
+        {/if}
       {:else}
         <AdminTable class="ads-campaign-table" {...adTableLayout}>
           <thead
@@ -440,7 +462,7 @@
       description={at("ads_create_accounting_hint")}
     >
       <AdminFormGrid>
-        <AdminField label={at("ad_label_cost")}
+        <AdminField label={at("ad_label_cost", { currency: moneySymbol("RUB") })}
           ><Input
             type="number"
             step="0.01"
@@ -491,7 +513,7 @@
 >
   <div class="admin-dialog-content" data-dialog-content>
     {#if adPurchasesLoading}
-      <div style="padding: 24px; text-align: center; color: var(--admin-muted-fg);">
+      <div style="padding: 24px; text-align: center; color: var(--admin-muted);">
         {at("loading", {}, "Loading...")}
       </div>
     {:else if !adPurchasesList.length}

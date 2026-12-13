@@ -34,6 +34,14 @@ from .broadcast_shortcodes import (
     admin_broadcast_preview_route,
     admin_broadcast_shortcodes_route,
 )
+from .client_audiences import admin_client_audience_route
+from .core_updates import (
+    admin_core_apply_route,
+    admin_core_changes_route,
+    admin_core_check_route,
+    admin_core_preference_route,
+    admin_core_updates_route,
+)
 from .documents import (
     admin_document_create_route,
     admin_document_delete_route,
@@ -57,8 +65,14 @@ from .information_pages import (
 from .logs import (
     admin_logs_route,
 )
+from .marketing_audiences import (
+    admin_audience_members_route,
+    admin_audience_save_route,
+    admin_audiences_route,
+)
 from .message_targets import admin_message_targets_route
 from .panel import (
+    admin_panel_external_squads_route,
     admin_panel_internal_squads_route,
 )
 from .partners import (
@@ -118,6 +132,7 @@ from .settings import (
 )
 from .stats import (
     admin_me_route,
+    admin_panel_stats_route,
     admin_stats_route,
 )
 from .support import (
@@ -187,6 +202,7 @@ from .users import (
     admin_user_message_route,
     admin_user_notification_preferences_route,
     admin_user_premium_override_route,
+    admin_user_referral_preference_route,
     admin_user_referrals_route,
     admin_user_regular_traffic_override_route,
     admin_user_reset_trial_route,
@@ -199,19 +215,35 @@ from .users import (
     admin_user_traffic_strategy_route,
     admin_users_list_route,
 )
-from .users_devices import admin_user_device_disconnect_route, admin_user_devices_route
+from .users_devices import (
+    admin_user_device_disconnect_route,
+    admin_user_device_edit_route,
+    admin_user_devices_route,
+)
 from .users_merge import admin_user_merge_route
 from .users_merge_context import admin_user_merge_context_route
+from .users_suspension import admin_user_subscription_suspension_route
+from .users_traffic_reset import admin_user_traffic_reset_route
 
 
 def setup_admin_routes(app: web.Application) -> None:
+    from bot.app.web.home_banners import setup_banner_routes
+
+    from .payment_icons import setup_payment_icon_routes
     from .plugin_packages import setup_plugin_packages
     from .theme_library import setup_theme_jobs, setup_theme_library
 
+    setup_banner_routes(app.router)
     setup_theme_jobs(app)
     setup_theme_library(app.router)
     setup_plugin_packages(app.router)
+    setup_payment_icon_routes(app.router)
     router = app.router
+    router.add_get("/api/admin/core-updates", admin_core_updates_route)
+    router.add_post("/api/admin/core-updates/check", admin_core_check_route)
+    router.add_post("/api/admin/core-updates/changes", admin_core_changes_route)
+    router.add_put("/api/admin/core-updates/notifications", admin_core_preference_route)
+    router.add_post("/api/admin/core-updates/apply", admin_core_apply_route)
     router.add_get("/api/admin/telegram-menu", admin_telegram_menu_route)
     router.add_put("/api/admin/telegram-menu", admin_telegram_menu_save_route)
     router.add_post("/api/admin/telegram-menu/preview", admin_telegram_menu_preview_route)
@@ -229,6 +261,7 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_post("/api/admin/roles", admin_role_grant_route)
     router.add_delete("/api/admin/roles/{user_id:\\d+}/{role}", admin_role_revoke_route)
     router.add_get("/api/admin/stats", admin_stats_route)
+    router.add_get("/api/admin/stats/panel", admin_panel_stats_route)
     router.add_get("/api/admin/health", admin_health_route)
 
     router.add_get("/api/admin/partners/attention", admin_partner_attention_route)
@@ -314,8 +347,16 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/users/relationships", admin_user_relationships_route)
     router.add_get("/api/admin/users/{user_id:-?\\d+|ms_[a-fA-F0-9]+}", admin_user_detail_route)
     router.add_get("/api/admin/users/{user_id:-?\\d+}/referrals", admin_user_referrals_route)
+    router.add_patch(
+        "/api/admin/users/{user_id:-?\\d+}/referral-preference",
+        admin_user_referral_preference_route,
+    )
     router.add_get("/api/admin/users/{user_id:-?\\d+}/avatar", admin_user_avatar_route)
     router.add_post("/api/admin/users/{user_id:-?\\d+}/ban", admin_user_ban_route)
+    router.add_post(
+        "/api/admin/users/{user_id:-?\\d+}/subscription-suspension",
+        admin_user_subscription_suspension_route,
+    )
     router.add_post("/api/admin/users/{user_id:-?\\d+}/merge", admin_user_merge_route)
     router.add_get(
         "/api/admin/users/{user_id:-?\\d+}/merge-context", admin_user_merge_context_route
@@ -356,6 +397,9 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/users/{user_id:-?\\d+}/hwid-devices", admin_user_devices_route)
     router.add_get("/api/admin/users/{user_id:-?\\d+}/note", admin_user_note_get_route)
     router.add_put("/api/admin/users/{user_id:-?\\d+}/note", admin_user_note_put_route)
+    router.add_put(
+        "/api/admin/users/{user_id:-?\\d+}/hwid-devices/edit", admin_user_device_edit_route
+    )
     router.add_post(
         "/api/admin/users/{user_id:-?\\d+}/hwid-devices/disconnect",
         admin_user_device_disconnect_route,
@@ -399,6 +443,9 @@ def setup_admin_routes(app: web.Application) -> None:
         admin_user_traffic_grant_route,
     )
     router.add_delete("/api/admin/users/{user_id:-?\\d+}", admin_user_delete_route)
+    router.add_post(
+        "/api/admin/users/{user_id:-?\\d+}/traffic-reset", admin_user_traffic_reset_route
+    )
 
     router.add_get("/api/admin/payments", admin_payments_list_route)
     router.add_get("/api/admin/payments/{payment_id:\\d+}", admin_payment_detail_route)
@@ -439,6 +486,25 @@ def setup_admin_routes(app: web.Application) -> None:
     )
 
     router.add_get("/api/admin/broadcast/audience-counts", admin_broadcast_audience_counts_route)
+    router.add_get("/api/admin/audiences", admin_audiences_route)
+    router.add_post("/api/admin/audiences", admin_audience_save_route)
+    router.add_post("/api/admin/audiences/members", admin_audience_members_route)
+    router.add_post("/api/admin/broadcast/client-audiences", admin_client_audience_route)
+    from .surveys import (
+        admin_survey_audience_route,
+        admin_survey_close_route,
+        admin_survey_edit_route,
+        admin_survey_options_route,
+        admin_survey_publish_route,
+        admin_surveys_route,
+    )
+
+    router.add_get("/api/admin/surveys/options", admin_survey_options_route)
+    router.add_get("/api/admin/surveys", admin_surveys_route)
+    router.add_post("/api/admin/surveys", admin_survey_publish_route)
+    router.add_post("/api/admin/surveys/edit", admin_survey_edit_route)
+    router.add_post("/api/admin/surveys/audience", admin_survey_audience_route)
+    router.add_post("/api/admin/surveys/close", admin_survey_close_route)
     router.add_get("/api/admin/broadcast/shortcodes", admin_broadcast_shortcodes_route)
     router.add_get("/api/admin/message/targets", admin_message_targets_route)
     router.add_post("/api/admin/broadcast/preview", admin_broadcast_preview_route)
@@ -505,4 +571,5 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_post("/api/admin/backups/upload", admin_backups_upload_route)
     router.add_post("/api/admin/backups/restore", admin_backups_restore_route)
     router.add_get("/api/backup-restore-status/{job_id}", backup_restore_status_route)
+    router.add_get("/api/admin/panel/external-squads", admin_panel_external_squads_route)
     router.add_get("/api/admin/panel/internal-squads", admin_panel_internal_squads_route)

@@ -7,13 +7,20 @@ import {
   buildTrialActivatePath,
   unwrap,
 } from "../publicApi";
-import { formatPromoEffectSummary } from "../promoEffectSummary.js";
+import { formatPromoBalanceAmount, formatPromoEffectSummary } from "../promoEffectSummary.js";
+import {
+  formatPromoTariffSuccess,
+  promoTariffPreviewFromPayload,
+  type PromoTariffPreview,
+} from "../promoTariffPreview.js";
+import { failedRequestEnvelope, requestErrorMessage } from "../requestErrors.js";
 import type { TermUnitLabel } from "../types.js";
 import { createTrialCaptchaStore, type TrialCaptchaStore } from "./trialCaptchaStore.svelte.js";
 
 type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 type MaybeRecord = Record<string, unknown>;
-export type PromoDeeplinkStatus = "" | "activated" | "already_used" | "invalid" | "error";
+export type PromoDeeplinkStatus =
+  "" | "confirm_tariff" | "activated" | "already_used" | "invalid" | "error";
 export type PromoDeeplinkContext = { modalOpened?: boolean };
 export type ActionsState = {
   trialCaptcha: TrialCaptchaStore;
@@ -29,6 +36,7 @@ export type ActionsState = {
   promoDeeplinkCode: string;
   promoDeeplinkMessage: string;
   promoDeeplinkEffectSummary: string;
+  promoDeeplinkTariffPreview: PromoTariffPreview | null;
   trialBusy: boolean;
   trialActivationResult: Extract<TrialActivateResponse, { ok: true }> | null;
   trialActivationError: string;
@@ -40,9 +48,13 @@ type ActionsStoreDeps = {
   loadData: (options?: LoadDataOptions & Record<string, unknown>) => Promise<unknown>;
   maybeShowActivationSuccessDialog: (context?: Record<string, unknown>) => Promise<boolean>;
   termUnitLabel: TermUnitLabel;
-  startCheckoutPromo?: (code: string) => void;
+  /** The reader's language, for dates the cabinet formats itself. */
+  currentLang?: () => string;
+  startCheckoutPromo?: (code: string, options?: CheckoutPromoOptions) => void;
   prefillCheckoutPromo?: (code: string) => void;
 };
+/** planId: the checkout plan to open (a banner's offer); otherwise checkout's usual choice. */
+export type CheckoutPromoOptions = { planId?: string | null };
 export type ActionsStore = ActionsState & {
   setPromoCode(value: string): void;
   setPromoFieldError(value: string): void;
@@ -50,7 +62,11 @@ export type ActionsStore = ActionsState & {
   applyPromo(): Promise<void>;
   openPromoCheckout(): void;
   handlePromoDeeplink(code: string, context?: PromoDeeplinkContext): Promise<void>;
+  /** Opens checkout with the code applied, on the given plan when there is one. */
+  openCheckoutWithPromo(code: string, planId?: string | null): void;
   closePromoDeeplink(): void;
+  saveRewardChoice(choice: "days" | "balance"): Promise<boolean>;
+  confirmTariffUpgrade(): Promise<void>;
   claimReferralWelcomeBonus(): Promise<void>;
   activateTrial(): Promise<void>;
 };
@@ -63,6 +79,25 @@ function stringField(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** Trial refusals whose `message` the server already wrote in the reader's language. */
+const TRIAL_TRANSLATED_CODES = [
+  "trial_feature_disabled",
+  "trial_already_had_subscription_or_trial",
+  "user_not_found_for_trial",
+  "trial_activation_failed",
+  "trial_activation_failed_db",
+  "trial_activation_failed_panel_link",
+  "trial_activation_failed_panel_update",
+  "trial_captcha_required",
+  "trial_captcha_unavailable",
+  "trial_captcha_rate_limited",
+  "trial_captcha_expired",
+  "trial_captcha_invalid",
+] as const;
+
+/** A refused code: only this 4xx reply carries text the server translated for the reader. */
+const PROMO_REFUSED_CODE = "promo_apply_failed";
+
 export function createActionsStore({
   api,
   t,
@@ -70,6 +105,7 @@ export function createActionsStore({
   loadData,
   maybeShowActivationSuccessDialog,
   termUnitLabel,
+  currentLang = () => "ru",
   startCheckoutPromo = () => {},
   prefillCheckoutPromo = () => {},
 }: ActionsStoreDeps) {
@@ -87,6 +123,7 @@ export function createActionsStore({
     promoDeeplinkCode: "",
     promoDeeplinkMessage: "",
     promoDeeplinkEffectSummary: "",
+    promoDeeplinkTariffPreview: null,
     trialBusy: false,
     trialActivationResult: null,
     trialActivationError: "",
@@ -96,7 +133,10 @@ export function createActionsStore({
     applyPromo,
     openPromoCheckout,
     handlePromoDeeplink,
+    openCheckoutWithPromo,
     closePromoDeeplink,
+    saveRewardChoice,
+    confirmTariffUpgrade,
     claimReferralWelcomeBonus,
     activateTrial,
   });
@@ -119,7 +159,7 @@ export function createActionsStore({
   }
 
   function trialActivationFailureMessage(error: unknown) {
-    const errorRecord = asRecord(error);
+    const errorRecord = failedRequestEnvelope(error);
     if (errorRecord.error === "trial_oauth_required" || errorRecord.message === "oauth_required") {
       return t(
         "wa_trial_oauth_required_error",
@@ -134,11 +174,14 @@ export function createActionsStore({
     ) {
       return t("wa_trial_telegram_required_error", {}, "Link Telegram to activate the trial.");
     }
-    return stringField(errorRecord.message) || t("wa_trial_activation_failed");
+    return requestErrorMessage(error, t, {
+      fallbackKey: "wa_trial_activation_failed",
+      translatedCodes: TRIAL_TRANSLATED_CODES,
+    });
   }
 
   function referralWelcomeFailureMessage(error: unknown) {
-    const errorRecord = asRecord(error);
+    const errorRecord = failedRequestEnvelope(error);
     if (
       errorRecord.error === "referral_welcome_telegram_required" ||
       errorRecord.message === "telegram_required" ||
@@ -150,7 +193,16 @@ export function createActionsStore({
         "Link Telegram to claim the referral bonus."
       );
     }
-    return stringField(errorRecord.message) || t("wa_referral_welcome_claim_failed");
+    return requestErrorMessage(error, t, { fallbackKey: "wa_referral_welcome_claim_failed" });
+  }
+
+  function promoFailureMessage(error: unknown) {
+    // A server failure (5xx) repeats the code with English text, so it is not trusted.
+    const refused = !(error instanceof Error);
+    return requestErrorMessage(error, t, {
+      fallbackKey: "wa_promo_activation_failed",
+      translatedCodes: refused ? [PROMO_REFUSED_CODE] : [],
+    });
   }
 
   async function applyPromo() {
@@ -172,6 +224,7 @@ export function createActionsStore({
       });
       const responsePayload = unwrap(response);
       const payloadRecord = asRecord(responsePayload);
+      if (showTariffPreview(payloadRecord, code)) return;
       if (payloadRecord.requires_checkout === true) {
         const summary = formatPromoEffectSummary(payloadRecord, { t, termUnitLabel });
         state.promoCheckoutCode = stringField(payloadRecord.code) || code;
@@ -184,13 +237,18 @@ export function createActionsStore({
       }
       state.promoCode = "";
       const endDateText = stringField(payloadRecord.end_date_text);
-      state.promoStatus = endDateText
-        ? t("wa_promo_activated_until", { date: endDateText })
-        : t("wa_promo_activated");
+      const balanceAmount = formatPromoBalanceAmount(payloadRecord, currentLang());
+      state.promoStatus = balanceAmount
+        ? t("wa_promo_balance_credited", { amount: balanceAmount })
+        : payloadRecord.target_tariff_key
+          ? formatPromoTariffSuccess(payloadRecord, t, currentLang())
+          : endDateText
+            ? t("wa_promo_activated_until", { date: endDateText })
+            : t("wa_promo_activated");
       state.promoIsError = false;
       await loadData({ fresh: true });
     } catch (error: unknown) {
-      const message = stringField(asRecord(error).message) || t("wa_promo_activation_failed");
+      const message = promoFailureMessage(error);
       state.promoStatus = message;
       state.promoIsError = true;
       state.promoFieldError = message;
@@ -205,25 +263,59 @@ export function createActionsStore({
     startCheckoutPromo(code);
   }
 
+  let previewTarget = "";
+
+  function showTariffPreview(payload: Record<string, unknown>, code: string) {
+    if (!payload.requires_confirmation) return false;
+    previewTarget = stringField(payload.target_tariff_key);
+    openPromoDeeplinkDialog(
+      "confirm_tariff",
+      code,
+      stringField(payload.message),
+      "",
+      promoTariffPreviewFromPayload(payload)
+    );
+    return true;
+  }
+
+  async function confirmTariffUpgrade() {
+    if (state.promoBusy || !previewTarget || state.promoDeeplinkStatus !== "confirm_tariff") return;
+    state.promoBusy = true;
+    try {
+      await activatePromoDeeplinkCode(state.promoDeeplinkCode, "", previewTarget);
+    } finally {
+      state.promoBusy = false;
+    }
+  }
+
   function openPromoDeeplinkDialog(
     status: PromoDeeplinkStatus,
     code: string,
     message = "",
-    effectSummary = ""
+    effectSummary = "",
+    tariffPreview: PromoTariffPreview | null = null
   ) {
     state.promoDeeplinkOpen = true;
     state.promoDeeplinkStatus = status;
     state.promoDeeplinkCode = code;
     state.promoDeeplinkMessage = message;
     state.promoDeeplinkEffectSummary = effectSummary;
+    state.promoDeeplinkTariffPreview = tariffPreview;
   }
 
   function closePromoDeeplink() {
+    previewTarget = "";
     state.promoDeeplinkOpen = false;
     state.promoDeeplinkStatus = "";
     state.promoDeeplinkCode = "";
     state.promoDeeplinkMessage = "";
     state.promoDeeplinkEffectSummary = "";
+    state.promoDeeplinkTariffPreview = null;
+  }
+
+  function openCheckoutWithPromo(code: string, planId: string | null = null) {
+    const value = code.trim();
+    if (value) startCheckoutPromo(value, { planId });
   }
 
   async function handlePromoDeeplink(code: string, context: PromoDeeplinkContext = {}) {
@@ -267,51 +359,75 @@ export function createActionsStore({
         resolvedCode,
         message || t("wa_promo_activation_failed", {}, "Failed to activate promo code")
       );
-    } catch (error: unknown) {
+    } catch {
+      // The status check never answers with translated text; its own hint covers a lost
+      // connection and offers the manual way.
       openPromoDeeplinkDialog(
         "error",
         trimmed,
-        stringField(asRecord(error).message) ||
-          t(
-            "wa_promo_deeplink_check_failed",
-            {},
-            "Check your connection and try again — or enter the code manually on the home screen."
-          )
+        t(
+          "wa_promo_deeplink_check_failed",
+          {},
+          "Check your connection and try again — or enter the code manually on the home screen."
+        )
       );
     }
   }
 
-  async function activatePromoDeeplinkCode(code: string, effectSummary: string) {
+  async function activatePromoDeeplinkCode(
+    code: string,
+    effectSummary: string,
+    confirmedTarget?: string
+  ) {
     try {
-      const payload: PostPayload<"/api/promo/apply"> = { code };
+      const payload = {
+        code,
+        ...(confirmedTarget ? { confirmed_target: confirmedTarget } : {}),
+      } satisfies PostPayload<"/api/promo/apply">;
       const response = await api(buildPromoApplyPath(), {
         method: "POST",
         body: JSON.stringify(payload),
       });
       const responsePayload = asRecord(unwrap(response));
+      if (showTariffPreview(responsePayload, code)) return;
       if (responsePayload.requires_checkout === true) {
         // Race: the code switched to checkout-only between check and apply.
         startCheckoutPromo(stringField(responsePayload.code) || code);
         return;
       }
       const endDateText = stringField(responsePayload.end_date_text);
+      const balanceAmount = formatPromoBalanceAmount(responsePayload, currentLang());
       openPromoDeeplinkDialog(
         "activated",
         code,
-        endDateText
-          ? t("wa_promo_activated_until", { date: endDateText })
-          : t("wa_promo_activated"),
-        effectSummary
+        balanceAmount
+          ? t("wa_promo_balance_credited", { amount: balanceAmount })
+          : responsePayload.target_tariff_key
+            ? formatPromoTariffSuccess(responsePayload, t, currentLang())
+            : endDateText
+              ? t("wa_promo_activated_until", { date: endDateText })
+              : t("wa_promo_activated"),
+        balanceAmount ? "" : effectSummary
       );
       await loadData({ fresh: true });
     } catch (error: unknown) {
-      // Race (used up / deactivated meanwhile) or transport failure: the
-      // backend message explains it best.
-      openPromoDeeplinkDialog(
-        "invalid",
-        code,
-        stringField(asRecord(error).message) || t("wa_promo_activation_failed")
-      );
+      // Race (used up / deactivated meanwhile): the refusal the server translated explains
+      // it best; a server or transport failure gets a translated text instead.
+      openPromoDeeplinkDialog("invalid", code, promoFailureMessage(error));
+    }
+  }
+
+  async function saveRewardChoice(choice: "days" | "balance") {
+    try {
+      const response = await api("/referral/preference", {
+        method: "POST",
+        body: JSON.stringify({ choice } satisfies PostPayload<"/api/referral/preference">),
+      });
+      if (!response?.ok) return false;
+      await loadData({ fresh: true });
+      return true;
+    } catch {
+      return false;
     }
   }
 

@@ -41,6 +41,7 @@ from bot.payment_providers.yookassa import (
     _resolve_yookassa_activation_amounts,
 )
 from config.settings import Settings
+from config.tariffs_config import TariffsConfig
 
 _LEGACY_PROVIDER_FILES = [
     "backend/bot/services/yookassa_service.py",
@@ -425,6 +426,64 @@ def test_subscription_callback_uses_current_server_price():
     assert quoted_parts.months == 1
     assert quoted_parts.price == 299
     assert quoted_parts.sale_mode == "subscription@standard"
+
+
+@pytest.mark.parametrize(
+    ("active_key", "provider", "allowed"),
+    [
+        ("standard", "stars", False),
+        ("old_premium", "stars", True),
+        ("standard", "trial", True),
+        ("traffic", "stars", True),
+    ],
+)
+def test_period_payment_quote_preserves_valid_transitions(active_key, provider, allowed):
+    catalog = TariffsConfig.model_validate(
+        {
+            "default_tariff": "standard",
+            "tariffs": [
+                {
+                    "key": "standard",
+                    "names": {"en": "Standard"},
+                    "billing_model": "period",
+                    "monthly_gb": 100,
+                    "enabled_periods": [1],
+                    "prices_rub": {"1": 100},
+                },
+                {
+                    "key": "premium",
+                    "names": {"en": "Premium"},
+                    "billing_model": "period",
+                    "monthly_gb": 500,
+                    "enabled_periods": [1],
+                    "legacy_keys": ["old_premium"],
+                    "prices_rub": {"1": 299},
+                },
+                {
+                    "key": "traffic",
+                    "names": {"en": "Traffic"},
+                    "billing_model": "traffic",
+                    "traffic_packages": {"rub": [{"gb": 50, "price": 400}]},
+                },
+            ],
+        }
+    )
+    with patch(
+        "bot.payment_providers.shared.callbacks.subscription_dal."
+        "get_active_subscription_by_user_id",
+        AsyncMock(return_value=SimpleNamespace(tariff_key=active_key, provider=provider)),
+    ):
+        parts, _ = asyncio.run(
+            quote_hwid_callback_parts(
+                session=AsyncMock(),
+                user_id=42,
+                parts=PaymentCallbackParts(months=1, price=299, sale_mode="subscription@premium"),
+                subscription_service=SimpleNamespace(),
+                settings=SimpleNamespace(tariffs_config=catalog),
+            )
+        )
+
+    assert (parts is not None) is allowed
 
 
 def test_subscription_callback_revalidates_promo_before_adding_hwid_price():

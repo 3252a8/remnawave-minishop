@@ -33,6 +33,8 @@
   } from "$lib/admin/appearanceOptions";
   import "./AppearanceSection.css";
   import AppearanceLibrary from "./appearance/AppearanceLibrary.svelte";
+  import HomeLogoPreview from "./appearance/HomeLogoPreview.svelte";
+  import HomeBannersPanel from "./appearance/HomeBannersPanel.svelte";
   import AppearanceBrandCard from "./appearance/AppearanceBrandCard.svelte";
   import AppearanceDefaultThemeEditor from "./appearance/AppearanceDefaultThemeEditor.svelte";
   import AppearanceCustomThemes from "./appearance/AppearanceCustomThemes.svelte";
@@ -75,6 +77,7 @@
     "WEBAPP_COMPACT_LOGIN_ENABLED",
     "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
     "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+    "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
     "WEBAPP_LOGO_URL",
     "WEBAPP_FAVICON_URL",
     "WEBAPP_FAVICON_USE_CUSTOM",
@@ -200,6 +203,17 @@
       descriptionFallback: "Open the tariff parameter editor when checkout is shown.",
       enabled: checkoutAddonEditorExpandedByDefault,
       onChange: setCheckoutAddonEditorExpandedByDefault,
+    },
+    {
+      key: "referral-bonus-list",
+      labelKey: "settings_field_webapp_referral_bonus_list_collapsible_label",
+      labelFallback: "Collapse referral bonuses",
+      descriptionKey: "settings_field_webapp_referral_bonus_list_collapsible_description",
+      descriptionFallback:
+        "In Bonuses, hide the plan list until the user expands it. Turn this off to always show the list.",
+      enabled: boolAppearanceSettingValue("WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", true),
+      onChange: (enabled: boolean) =>
+        settingsStore.markDirty("WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", enabled),
     },
   ]);
 
@@ -342,20 +356,6 @@
 
   function isDefaultVariantDirty(): boolean {
     return isThemePropertyDirty(defaultTheme, "active_variant");
-  }
-
-  function isThemeHomeLogoScaleDirty(
-    theme: ThemeEntry | null | undefined,
-    mode: LogoMode,
-    variant: string | null = null
-  ): boolean {
-    if (!theme) return false;
-    const savedTheme = savedThemeByKey(theme.key);
-    if (!savedTheme) return false;
-    return (
-      Number(themesStore.resolveThemeHomeLogoScale(theme, mode, variant)) !==
-      Number(themesStore.resolveThemeHomeLogoScale(savedTheme, mode, variant))
-    );
   }
 
   function fontItemsWithCurrent(items: FontOption[], value: unknown): FontOption[] {
@@ -596,21 +596,6 @@
     setDefaultTransparency(inputValue(event), variant);
   }
 
-  function defaultLogoScaleInputHandler(
-    mode: LogoMode,
-    variant: ThemeVariant = defaultEditorVariant
-  ): (event: Event) => void {
-    return (event) => setDefaultHomeLogoScale(mode, inputValue(event), variant);
-  }
-
-  function themeLogoScaleInputHandler(
-    theme: ThemeEntry,
-    mode: LogoMode,
-    variant = themeVariant(theme)
-  ): (event: Event) => void {
-    return (event) => setThemeHomeLogoScale(theme, mode, inputValue(event), variant);
-  }
-
   function defaultTokenInputHandler(
     tokenKey: string,
     variant: ThemeVariant = defaultEditorVariant
@@ -750,6 +735,14 @@
     return url.toString();
   }
 
+  function prepareLogoPreview(key: string, variant: ThemeVariant): string {
+    const catalog = clonePreviewCatalog();
+    const selected = catalog.themes.find((theme) => theme.key === key);
+    if (selected) selected.active_variant = variant;
+    writeThemePreviewDraft(catalog, key);
+    return themePreviewUrl(key);
+  }
+
   function previewTheme(event: MouseEvent, theme: ThemeEntry): void {
     event.stopPropagation();
     writeThemePreviewDraft(clonePreviewCatalog(), theme.key);
@@ -797,6 +790,7 @@
 
 {#snippet defaultEditor()}
   <AppearanceDefaultThemeEditor
+    {prepareLogoPreview}
     {at}
     {defaultTheme}
     {defaultVariant}
@@ -823,10 +817,8 @@
     {defaultRadiusInputHandler}
     {defaultTransparencyRangeHandler}
     {defaultTransparencyInputHandler}
-    {isThemeHomeLogoScaleDirty}
     {defaultHomeLogoScale}
     {defaultLogoScaleSelectHandler}
-    {defaultLogoScaleInputHandler}
     {defaultTokenValue}
     {pickerHex}
     {defaultColorInputHandler}
@@ -840,6 +832,7 @@
 
 {#snippet customEditor(themeKey: string)}
   <AppearanceCustomThemes
+    {prepareLogoPreview}
     {at}
     customThemes={customThemes.filter((theme) => !themeKey || theme.key === themeKey)}
     {activeKey}
@@ -871,10 +864,8 @@
     {themeCssVariableInputHandler}
     {isThemePropertyDirty}
     {toggleAdminTheme}
-    {isThemeHomeLogoScaleDirty}
     {homeLogoScale}
     {themeLogoScaleSelectHandler}
-    {themeLogoScaleInputHandler}
     {previewThemeClickHandler}
   />
 {/snippet}
@@ -904,5 +895,26 @@
     onsave={saveAppearance}
     onpreview={previewTheme}
     oncapture={captureTheme}
+  />
+  {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
+    {@const variant = themeVariant(theme)}
+    <HomeLogoPreview
+      {at}
+      prepare={() => prepareLogoPreview(theme.key, variant)}
+      height={(mode) => homeLogoScale(theme, mode, variant)}
+      width={(mode) =>
+        Number(
+          customThemeTokens(theme, variant)["home_logo_width_" + mode] ??
+            homeLogoScale(theme, mode, variant)
+        )}
+      setHeight={(mode, value) => setThemeHomeLogoScale(theme, mode, value, variant)}
+      setWidth={(mode, value) =>
+        setCustomThemeToken(theme, "home_logo_width_" + mode, String(value), variant)}
+    />
+  {/each}
+  <HomeBannersPanel
+    {at}
+    {currentLang}
+    homeUrl={() => themePreviewUrl(themesCatalog.default_theme || DEFAULT_THEME_KEY)}
   />
 {/if}

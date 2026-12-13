@@ -119,6 +119,13 @@ export async function loadPartnerProgram(api: Api): Promise<PartnerProgramPrevie
     ? await Promise.all(currencies.map((currency) => loadCurrencyActivity(api, currency)))
     : [];
   return {
+    assignedPromo: profile?.assigned_promo
+      ? {
+          code: profile.assigned_promo.code,
+          percent: profile.assigned_promo.discount_percent,
+          available: profile.assigned_promo.available,
+        }
+      : undefined,
     applicationMaxLength: overview.application_message_max_length,
     applicationState:
       application?.status === "pending"
@@ -175,6 +182,10 @@ export async function loadPartnerProgram(api: Api): Promise<PartnerProgramPrevie
             type: method.type as "bank_card" | "sbp" | "crypto",
             currency: method.debit_currency,
             minimum: major(method.min_amount_minor, method.currency_scale),
+            maximum:
+              method.max_amount_minor == null
+                ? null
+                : major(method.max_amount_minor, method.currency_scale),
             enabled: method.enabled,
             networks: method.networks.map((network) => ({
               id: network.id,

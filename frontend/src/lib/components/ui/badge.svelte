@@ -38,10 +38,15 @@
 </span>
 
 <style>
+  /* A badge that wraps to two lines keeps the corners of a one-line pill
+     (half of one line plus the vertical padding and border) instead of
+     turning into a stadium. */
   .admin-cn-badge-wrap {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
+    border-radius: calc(0.5em + 5px);
+    border-radius: calc(0.5lh + 5px);
   }
 </style>

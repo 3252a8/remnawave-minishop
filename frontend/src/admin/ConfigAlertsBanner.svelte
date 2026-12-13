@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getHealthStore } from "$lib/admin/context";
-  import { RefreshCw, TriangleAlert } from "$components/ui/icons.js";
+  import { ChevronRight, RefreshCw, TriangleAlert } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
   import type { HealthAlert } from "../lib/admin/stores/healthStore";
 
@@ -9,14 +9,19 @@
   let {
     at = (key, _params = {}, fallback = "") => fallback || key,
     section = "stats",
+    desktop,
     onNavigate = () => {},
   }: {
     at?: TranslateFn;
     section?: string;
+    desktop: boolean;
     onNavigate?: (section: string) => void;
   } = $props();
 
   const healthStore = getHealthStore();
+  let expandedAlert = $state<HealthAlert["id"] | null>(null);
+  let listWidth = $state(0);
+  let rowWidths = $state<Record<HealthAlert["id"], number>>({});
 
   const MESSAGE_FALLBACKS: Record<string, string> = {
     data_dir_missing:
@@ -92,6 +97,17 @@
   const errorCount = $derived(visibleAlerts.filter((alert) => alert.severity === "error").length);
 </script>
 
+{#snippet message(alert: HealthAlert)}
+  <span class="admin-config-alert-dot" aria-hidden="true"></span>
+  <span class="admin-config-alert-text">{alertText(alert)}</span>
+{/snippet}
+
+{#snippet actions(destinations: string[])}
+  {#each destinations as id (id)}
+    <AdminButton size="sm" onclick={() => onNavigate(id)}>{sectionLabel(id)}</AdminButton>
+  {/each}
+{/snippet}
+
 {#if visibleAlerts.length}
   <div
     class="admin-config-alerts"
@@ -106,6 +122,7 @@
       </span>
       {#if isDashboard}
         <AdminButton
+          size="sm"
           onclick={() => healthStore.loadHealth({ refresh: true })}
           disabled={healthLoading}
         >
@@ -114,23 +131,52 @@
         </AdminButton>
       {/if}
     </div>
-    <ul class="admin-config-alerts-list">
+    <ul class="admin-config-alerts-list" bind:clientWidth={listWidth}>
       {#each visibleAlerts as alert (alert.id)}
+        {@const destinations = isDashboard ? alert.sections : []}
+        {@const single = destinations.length === 1 ? destinations[0] : undefined}
+        {@const expanded = !single && expandedAlert === alert.id}
+        {@const inline = desktop && listWidth > 0 && rowWidths[alert.id] <= listWidth}
         <li class="admin-config-alert admin-config-alert-{alert.severity}">
-          <span class="admin-config-alert-dot" aria-hidden="true"></span>
-          <span class="admin-config-alert-text">{alertText(alert)}</span>
-          {#if isDashboard && (alert.sections || []).length}
-            <span class="admin-config-alert-links">
-              {#each alert.sections as sectionId (sectionId)}
-                <button
-                  type="button"
-                  class="admin-config-alert-link"
-                  onclick={() => onNavigate(sectionId)}
-                >
-                  {sectionLabel(sectionId)}
-                </button>
-              {/each}
-            </span>
+          {#if desktop && destinations.length}
+            <!-- Keep the intrinsic width observable when translations or available space change. -->
+            <div class:admin-config-measure={!inline} inert={!inline}>
+              <div
+                class="admin-config-alert-row admin-config-inline"
+                bind:offsetWidth={rowWidths[alert.id]}
+              >
+                {@render message(alert)}
+                <div class="admin-config-alert-links">{@render actions(destinations)}</div>
+              </div>
+            </div>
+          {/if}
+          {#if !destinations.length}
+            <div class="admin-config-alert-row">{@render message(alert)}</div>
+          {:else if !inline}
+            <button
+              type="button"
+              class="admin-config-alert-row"
+              title={single ? sectionLabel(single) : undefined}
+              aria-expanded={single ? undefined : expanded}
+              aria-controls={expanded ? "admin-config-destinations" : undefined}
+              onclick={() => {
+                if (single) onNavigate(single);
+                else expandedAlert = expanded ? null : alert.id;
+              }}
+            >
+              {@render message(alert)}
+              {#if single}<span class="sr-only">{sectionLabel(single)}</span>{/if}
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+            {#if expanded}
+              <div
+                id="admin-config-destinations"
+                class="admin-config-alert-links admin-accordion-content"
+                data-state="open"
+              >
+                {@render actions(destinations)}
+              </div>
+            {/if}
           {/if}
         </li>
       {/each}

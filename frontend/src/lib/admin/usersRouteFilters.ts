@@ -41,16 +41,50 @@ export type UsersTariffFilter =
   "all" | "trial" | "no_subscription" | "no_tariff" | `tariff:${string}`;
 export type UsersExtensionSelections = Record<string, string>;
 
+export const USER_DATE_RANGES = [
+  { title: "users_advanced_registration", from: "registered_from", to: "registered_to" },
+  { title: "users_advanced_expiry", from: "expires_from", to: "expires_to" },
+] as const;
+
+export const USERS_ADVANCED_FILTER_KEYS = [
+  "registered_from",
+  "registered_to",
+  "expires_from",
+  "expires_to",
+  "payments",
+  "squad",
+  "platform",
+  "device",
+  "client",
+] as const;
+export type UsersAdvancedFilterKey = (typeof USERS_ADVANCED_FILTER_KEYS)[number];
+export type UsersAdvancedFilters = Partial<Record<UsersAdvancedFilterKey, string>>;
+
+export function normalizeUsersAdvancedFilters(
+  filters: UsersAdvancedFilters = {}
+): UsersAdvancedFilters {
+  const result: UsersAdvancedFilters = {};
+  for (const key of USERS_ADVANCED_FILTER_KEYS) {
+    const value = filters[key]?.trim();
+    if (value) result[key] = value;
+  }
+  return result;
+}
+
 export type UsersRouteFilters = {
   usersFilter: UsersFilter;
   usersPanelStatus: UsersPanelStatusFilter;
   usersPremiumTraffic: UsersPremiumTrafficFilter;
   usersTariffFilter: UsersTariffFilter;
   usersExtensionFilters: UsersExtensionSelections;
+  usersAdvancedFilters: UsersAdvancedFilters;
 };
-export type UsersBuiltInFilterKey = Exclude<keyof UsersRouteFilters, "usersExtensionFilters">;
+export type UsersBuiltInFilterKey = Exclude<
+  keyof UsersRouteFilters,
+  "usersExtensionFilters" | "usersAdvancedFilters"
+>;
 type UsersFilterInput = Partial<Record<UsersBuiltInFilterKey, unknown>> &
-  Partial<Pick<UsersRouteFilters, "usersExtensionFilters">>;
+  Partial<Pick<UsersRouteFilters, "usersExtensionFilters" | "usersAdvancedFilters">>;
 
 export const DEFAULT_USERS_ROUTE_FILTERS: UsersRouteFilters = {
   usersFilter: "all",
@@ -58,6 +92,7 @@ export const DEFAULT_USERS_ROUTE_FILTERS: UsersRouteFilters = {
   usersPremiumTraffic: "all",
   usersTariffFilter: "all",
   usersExtensionFilters: {},
+  usersAdvancedFilters: {},
 };
 
 export function normalizeUsersTariffFilter(value: unknown): UsersTariffFilter {
@@ -97,6 +132,7 @@ export function normalizeUsersRouteFilters(filters: UsersFilterInput): UsersRout
     ),
     usersTariffFilter: normalizeUsersTariffFilter(filters.usersTariffFilter),
     usersExtensionFilters: filters.usersExtensionFilters ?? {},
+    usersAdvancedFilters: normalizeUsersAdvancedFilters(filters.usersAdvancedFilters),
   };
 }
 
@@ -107,6 +143,9 @@ export function readUsersRouteFilters(search: string | URLSearchParams): UsersRo
     usersPanelStatus: params.get(USERS_PANEL_STATUS_QUERY_PARAM),
     usersPremiumTraffic: params.get(USERS_PREMIUM_TRAFFIC_QUERY_PARAM),
     usersTariffFilter: params.get(USERS_TARIFF_QUERY_PARAM),
+    usersAdvancedFilters: Object.fromEntries(
+      USERS_ADVANCED_FILTER_KEYS.map((key) => [key, params.get(`users_${key}`) || ""])
+    ),
     usersExtensionFilters: Object.fromEntries(
       params.getAll(USERS_EXTENSION_FILTER_QUERY_PARAM).flatMap((selection) => {
         const separator = selection.indexOf("=");
@@ -158,6 +197,11 @@ export function writeUsersRouteFilters(
     if (value === defaultValue) params.delete(key);
     else params.set(key, value);
   }
+  for (const key of USERS_ADVANCED_FILTER_KEYS) {
+    const value = normalized.usersAdvancedFilters[key];
+    if (value) params.set(`users_${key}`, value);
+    else params.delete(`users_${key}`);
+  }
   writeUsersExtensionFilters(params, normalized.usersExtensionFilters);
   return params;
 }
@@ -169,6 +213,9 @@ export function usersRouteFiltersEqual(a: UsersRouteFilters, b: UsersRouteFilter
     a.usersPanelStatus === b.usersPanelStatus &&
     a.usersPremiumTraffic === b.usersPremiumTraffic &&
     a.usersTariffFilter === b.usersTariffFilter &&
+    USERS_ADVANCED_FILTER_KEYS.every(
+      (key) => a.usersAdvancedFilters[key] === b.usersAdvancedFilters[key]
+    ) &&
     extensions.length === Object.keys(b.usersExtensionFilters).length &&
     extensions.every(([id, value]) => b.usersExtensionFilters[id] === value)
   );

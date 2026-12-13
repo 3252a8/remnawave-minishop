@@ -31,6 +31,10 @@ export function normalizeDayTariff(source: RecordValue): RecordValue {
     "prices_stars",
     "referral_bonus_days_inviter",
     "referral_bonus_days_referee",
+    "referral_inviter_balance_minor",
+    "referral_referee_balance_minor",
+    "referral_traffic_inviter",
+    "referral_traffic_referee",
   ]) {
     if (field in tariff) tariff[field] = convert(tariff[field]);
   }
@@ -92,6 +96,10 @@ export function preserveInactivePeriodMetadata(tariff: RecordValue, original: Re
     "prices_stars",
     "referral_bonus_days_inviter",
     "referral_bonus_days_referee",
+    "referral_inviter_balance_minor",
+    "referral_referee_balance_minor",
+    "referral_traffic_inviter",
+    "referral_traffic_referee",
   ]) {
     tariff[field] = merge(original[field], tariff[field]);
   }

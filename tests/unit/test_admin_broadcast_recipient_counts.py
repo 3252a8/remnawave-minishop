@@ -7,11 +7,15 @@ from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
+from aiogram import Dispatcher
+from aiohttp.test_utils import make_mocked_request
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.admin_api_impl import broadcast as broadcast_routes
 from bot.app.web.admin_api_impl import user_broadcast_audiences as user_audience_routes
+from bot.app.web.webapp.application import create_subscription_webapp_application
 from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
 from bot.services.audience_segmentation import (
     AUDIENCE_WITHOUT_REQUIRED_CHANNEL,
@@ -20,13 +24,15 @@ from bot.services.audience_segmentation import (
 )
 from db.base import Base
 from db.broadcast_models import AdminBroadcast, AdminBroadcastDelivery, BroadcastAudienceExclusion
-from db.dal import broadcast_dal, telegram_state_dal
+from db.dal import broadcast_dal, telegram_state_dal, user_dal
 from db.models import AccountRole, Subscription, User
 from tests.support.settings_stub import settings_stub
 
 
 class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
+        from db.client_audience import ClientAudience, SavedAudience
+
         self.engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         self.addAsyncCleanup(self.engine.dispose)
         async with self.engine.begin() as connection:
@@ -39,6 +45,8 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
                     AdminBroadcast.__table__,
                     AdminBroadcastDelivery.__table__,
                     BroadcastAudienceExclusion.__table__,
+                    ClientAudience.__table__,
+                    SavedAudience.__table__,
                 ],
             )
         self.factory = async_sessionmaker(self.engine, expire_on_commit=False)
@@ -66,6 +74,78 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
                 ]
             )
             await session.commit()
+
+    async def test_base_audience_counts_match_individual_recipient_rules(self) -> None:
+        now = datetime.now(UTC)
+        async with self.factory.begin() as session:
+            for uid, active, days, status in (
+                (1, True, 2, "ACTIVE"),
+                (1, False, -1, "EXPIRED"),
+                (2, False, 2, None),
+                (3, False, 2, "DISABLED"),
+                (4, True, -2, "ACTIVE"),
+                (5, True, 1, None),
+                (6, False, 1, "eXpIrEd"),
+            ):
+                session.add(
+                    Subscription(
+                        user_id=uid,
+                        panel_user_uuid=str(uid),
+                        is_active=active,
+                        end_date=now + timedelta(days=days),
+                        status_from_panel=status,
+                    )
+                )
+            await session.flush()
+            observed = await user_dal.count_base_broadcast_audiences(session)
+            legacy = {
+                "all": await user_dal.count_all_active_users_for_broadcast(session),
+                "active": await user_dal.count_users_with_active_subscription_for_broadcast(
+                    session
+                ),
+                "inactive": await user_dal.count_users_without_active_subscription_for_broadcast(
+                    session
+                ),
+                "expired": await user_dal.count_users_with_expired_subscription_for_broadcast(
+                    session
+                ),
+                "never": await user_dal.count_users_without_any_subscription_for_broadcast(session),
+            }
+            self.assertEqual(observed, legacy)
+            self.assertEqual(
+                observed, {"all": 6, "active": 1, "inactive": 5, "expired": 3, "never": 1}
+            )
+
+    async def test_client_version_and_platform_must_match_the_same_registered_device(self) -> None:
+        from bot.services.client_version_audiences import device_client, version_key
+        from db.client_audience import ClientAudience
+
+        target = "client:happ:lt:2.10:os:android"
+        self.assertLess(version_key("v2.10-beta"), version_key("2.10.0"))
+        self.assertEqual(version_key("2.10.0"), version_key("2.10"))
+        self.assertEqual(device_client("RabbitHole/185")[1], version_key("185"))
+        panel = SimpleNamespace(get_user_devices=AsyncMock())
+        panel.get_user_devices.side_effect = lambda ref, **_: {
+            "11": [
+                {"hwid": "one", "platform": "Android", "userAgent": "Happ/2.9"},
+                {"hwid": "two", "platform": "Android", "userAgent": "Happ/3"},
+            ],
+            "22": [
+                {"hwid": "one", "platform": "iOS", "userAgent": "Happ/2.9"},
+                {"hwid": "two", "platform": "Android", "userAgent": "Happ/2.10"},
+                {"hwid": "three", "platform": "Android", "userAgent": "Happ"},
+            ],
+        }[ref]
+        async with self.factory.begin() as session:
+            for uid in (1, 2):
+                user = await session.get(User, uid)
+                assert user
+                user.panel_user_uuid = str(uid * 11)
+            session.add(ClientAudience(target=target))
+        service = AudienceSegmentationService(cast(Any, self.factory), panel_service=panel)
+        self.assertEqual(await service.resolve_targets([target]), [1])
+        self.assertEqual((await service.platform_groups())[target].user_ids, {1})
+        self.assertEqual(panel.get_user_devices.await_count, 2)
 
     async def test_registered_platforms_count_and_send_unique_eligible_users(self) -> None:
         panel = SimpleNamespace(get_user_devices=AsyncMock(), get_user_by_uuid_lookup=AsyncMock())
@@ -95,6 +175,39 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(AudienceUnavailableError):
             await service.resolve_targets(["all", "platform:ios"])
 
+    async def test_inventory_after_panel_upgrade_uses_only_confirmed_references(self) -> None:
+        from bot.services.device_platform_audiences import (
+            DeviceInventoryUnavailable,
+            visit_device_inventory,
+        )
+
+        owners = {f"former-{i}": {i} for i in range(32)}
+        legacy = "2b9fb219-f647-40f2-9cf1-0eb2e61305f0"
+        owners.update({"3": {910000002}, legacy: {90}})
+        panel = SimpleNamespace(
+            get_all_panel_users=AsyncMock(return_value=[{"id": 3}, {"uuid": legacy}]),
+            get_user_devices=AsyncMock(side_effect=lambda ref, **_: [{"hwid": "device-" + ref}]),
+            get_user_by_uuid_lookup=AsyncMock(),
+        )
+        devices = []
+        await visit_device_inventory(
+            panel, owners, lambda device, ids: devices.append((device["hwid"], ids))
+        )
+        self.assertEqual(devices, [("device-3", {910000002}), ("device-" + legacy, {90})])
+        panel.get_all_panel_users.assert_awaited_once_with(use_cache=False)
+        panel.get_user_by_uuid_lookup.assert_not_awaited()
+        panel.get_all_panel_users.return_value = None
+        with self.assertRaises(DeviceInventoryUnavailable):
+            await visit_device_inventory(panel, owners, lambda *_: None)
+
+        panel.get_user_devices.side_effect = None
+        panel.get_user_devices.return_value = None
+        panel.get_user_by_uuid_lookup.return_value = {"reference_incompatible": True}
+        await visit_device_inventory(panel, {"former": {42}}, lambda *_: self.fail())
+        panel.get_user_by_uuid_lookup.return_value = {"not_found": False}
+        with self.assertRaises(DeviceInventoryUnavailable):
+            await visit_device_inventory(panel, {"current": {90}}, lambda *_: None)
+
     async def test_platform_inventory_pages_collect_only_local_owners(self) -> None:
         async with self.factory.begin() as session:
             session.add_all(User(user_id=i, panel_user_uuid=str(i)) for i in range(50, 82))
@@ -115,6 +228,53 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
         )
         panel.get_hwid_devices_page.assert_awaited_with(start=1, size=500)
         panel.get_user_devices.assert_not_awaited()
+
+    async def test_webapp_discovery_returns_platforms_and_distinguishes_unavailable(self) -> None:
+        panel = SimpleNamespace(
+            get_user_devices=AsyncMock(),
+            get_user_by_uuid_lookup=AsyncMock(return_value={"not_found": False}),
+        )
+        async with self.factory.begin() as session:
+            user = await session.get(User, 1)
+            assert user
+            user.panel_user_uuid = "11"
+        settings = settings_stub()
+        factory = cast(sessionmaker, self.factory)
+        service = AudienceSegmentationService(factory, panel_service=panel, settings=settings)
+        app = create_subscription_webapp_application(
+            Dispatcher(audience_segmentation_service=service), None, settings, factory
+        )
+        request = make_mocked_request("GET", "/api/admin/broadcast/audience-counts", app=app)
+        with patch.object(broadcast_routes, "_require_admin_user_id", return_value=99):
+            local = make_mocked_request(
+                "GET", "/api/admin/broadcast/audience-counts?scope=local", app=app
+            )
+            local_response = await broadcast_routes.admin_broadcast_audience_counts_route(local)
+            data = json.loads(local_response.text or "")
+            self.assertEqual(data["counts"]["all"], 6)
+            self.assertFalse(
+                any("device-platforms-" in item["target"] for item in data["audiences"])
+            )
+            panel.get_user_devices.assert_not_awaited()
+            for devices, target, available, count in (
+                ([{"hwid": "phone", "platform": "iOS"}], "platform:ios", True, 1),
+                ([{"hwid": "phone", "platform": None}], "device-platforms-empty", False, None),
+                (None, "device-platforms-unavailable", False, None),
+            ):
+                with self.subTest(target=target):
+                    panel.get_user_devices.return_value = devices
+                    response = await broadcast_routes.admin_broadcast_audience_counts_route(request)
+                    data = json.loads(response.text or "")
+                    options = [
+                        item
+                        for item in data["audiences"]
+                        if item["group_label_key"] == "broadcast_audience_group_platforms"
+                    ]
+                    self.assertEqual(
+                        [(item["target"], item["available"]) for item in options],
+                        [(target, available)],
+                    )
+                    self.assertEqual(data["counts"].get(target), count)
 
     async def test_required_channel_audience_and_user_settings(self) -> None:
         channel_id = -1001234567890

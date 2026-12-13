@@ -1,5 +1,7 @@
+import asyncio
 import contextlib
 import logging
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from aiogram import Bot, F, Router, types
@@ -15,7 +17,7 @@ from bot.services.subscription_order_terms import freeze_subscription_terms
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import callback_message_or_none
 from config.settings import Settings
-from db.dal import payment_dal
+from db.dal import payment_dal, payment_reconciliation_dal
 
 from ..base import (
     PaymentProviderSpec,
@@ -57,6 +59,17 @@ else:
 
 logger = logging.getLogger(__name__)
 
+_INVOICE_TITLE_LIMIT = 32
+_PRE_CHECKOUT_DB_TIMEOUT_SECONDS = 3
+# Telegram never expires a Stars invoice, so the shop closes the ones that hold a code.
+PROMO_INVOICE_TTL_SECONDS = 30 * 60
+
+
+def _invoice_title(description: str) -> str:
+    if len(description) <= _INVOICE_TITLE_LIMIT:
+        return description
+    return description[: _INVOICE_TITLE_LIMIT - 1].rstrip() + "…"
+
 
 class StarsPresentation(ProviderEnvConfig):
     model_config = SettingsConfigDict(
@@ -93,7 +106,7 @@ class StarsService:
         self,
         session: AsyncSession,
         user_id: int,
-        months: int,
+        months: float,
         stars_price: int,
         description: str,
         chat_id: int,
@@ -147,12 +160,12 @@ class StarsService:
             logger.exception("Failed to create stars payment record")
             return None
 
-        payload = f"{db_payment_record.payment_id}:{months}:{sale_mode}"
+        payload = f"{db_payment_record.payment_id}:{format_number_for_payload(months)}:{sale_mode}"
         prices = [LabeledPrice(label=description, amount=stars_price)]
         try:
             await self.bot.send_invoice(
                 chat_id=chat_id,
-                title=description,
+                title=_invoice_title(description),
                 description=description,
                 payload=payload,
                 # Required to be empty for Telegram Stars (XTR) per Telegram Bot API.
@@ -164,6 +177,38 @@ class StarsService:
         except Exception:
             logger.exception("Failed to send Telegram Stars invoice")
             return None
+
+    async def expire_stale_promo_invoices(self, session: AsyncSession, *, limit: int = 100) -> int:
+        """Cancel unpaid invoices whose activation code must become available again.
+
+        ``handle_pre_checkout_query`` refuses a canceled invoice, so releasing the code
+        cannot lead to a second discounted purchase.
+        """
+        payment_ids = await payment_reconciliation_dal.lock_stale_promo_invoices(
+            session,
+            provider=SPEC.provider_key,
+            pending_status=SPEC.pending_status,
+            older_than_seconds=PROMO_INVOICE_TTL_SECONDS,
+            limit=limit,
+        )
+        canceled = 0
+        for payment_id in payment_ids:
+            try:
+                async with session.begin_nested():
+                    await payment_dal.update_payment_status_by_db_id(
+                        session,
+                        payment_id,
+                        "canceled",
+                        failure_kind="checkout_expired",
+                        suppress_failure_notification=True,
+                    )
+                canceled += 1
+            except Exception:
+                logger.exception("Failed to cancel expired Stars invoice %s.", payment_id)
+        await session.commit()
+        if canceled:
+            logger.info("Canceled %s expired Stars invoices holding a code.", canceled)
+        return canceled
 
     async def process_successful_payment(
         self,
@@ -314,7 +359,7 @@ async def pay_stars_callback_handler(
         session=session,
         user_id=account_user_id,
         chat_id=callback.from_user.id,
-        months=int(parts.months),
+        months=parts.months,
         stars_price=stars_price,
         description=payment_description,
         sale_mode=parts.sale_mode,
@@ -363,11 +408,55 @@ async def pay_stars_callback_handler(
     await safe_callback_answer(callback, translator("error_payment_gateway"), show_alert=True)
 
 
+async def _invoice_is_payable(session: AsyncSession, payment_id: int) -> bool:
+    """Refuse only an invoice the shop has canceled; anything else stays payable."""
+
+    payment = await payment_dal.get_payment_by_db_id_for_update(session, payment_id)
+    if payment is None or payment.provider != SPEC.provider_key:
+        return True
+    status = str(payment.status or "").strip().lower()
+    if status == SPEC.pending_status and payment.promo_code_id is not None:
+        # The charge follows within seconds: do not expire the invoice meanwhile.
+        payment.updated_at = datetime.now(UTC)
+    return status != "canceled"
+
+
 @router.pre_checkout_query()
-async def handle_pre_checkout_query(query: types.PreCheckoutQuery) -> None:
-    # Nothing else to do here; Telegram will show an error if not answered.
+async def handle_pre_checkout_query(
+    query: types.PreCheckoutQuery,
+    settings: Settings,
+    i18n_data: dict[str, Any],
+    session: AsyncSession,
+) -> None:
+    error_key = None
+    verification_failed = False
+    try:
+        payment_id = int(query.invoice_payload.split(":", 1)[0])
+    except ValueError:
+        pass  # The payload belongs to another invoice handler.
+    else:
+        try:
+            # Telegram expects an answer within 10 seconds, including any lock wait.
+            async with asyncio.timeout(_PRE_CHECKOUT_DB_TIMEOUT_SECONDS):
+                if not await _invoice_is_payable(session, payment_id):
+                    error_key = "payment_stars_invoice_expired"
+                await session.commit()
+        except Exception:
+            verification_failed = True
+            error_key = "error_payment_gateway"
+            logger.exception("Stars: failed to check the invoice before payment")
+
     with contextlib.suppress(Exception):
-        await query.answer(ok=True)
+        if error_key is None:
+            await query.answer(ok=True)
+        else:
+            translator = make_translator(
+                i18n_data.get("i18n_instance"),
+                i18n_data.get("current_language", settings.DEFAULT_LANGUAGE),
+            )
+            await query.answer(ok=False, error_message=translator(error_key))
+    if verification_failed:
+        await session.rollback()
 
 
 @router.message(F.successful_payment)
@@ -431,11 +520,12 @@ async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
         )
         payload_units = amounts.purchased_gb if amounts.traffic_sale else ctx.months
         payload = f"{payment.payment_id}:{format_number_for_payload(payload_units)}:{ctx.sale_mode}"
+        title = _invoice_title(ctx.description)
         prices = [LabeledPrice(label=ctx.description, amount=ctx.stars_price)]
         create_invoice_link = getattr(bot, "create_invoice_link", None)
         if callable(create_invoice_link):
             invoice_url = await create_invoice_link(
-                title=ctx.description,
+                title=title,
                 description=ctx.description,
                 payload=payload,
                 # Required to be empty for Telegram Stars (XTR) per Telegram Bot API.
@@ -454,7 +544,7 @@ async def create_webapp_payment(ctx: WebAppPaymentContext) -> web.Response:
 
         await bot.send_invoice(
             chat_id=ctx.user_id,
-            title=ctx.description,
+            title=title,
             description=ctx.description,
             payload=payload,
             provider_token="",

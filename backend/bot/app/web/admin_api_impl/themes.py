@@ -34,6 +34,7 @@ from bot.app.web.route_contracts import (
 from bot.app.web.webapp.cache_helpers import refresh_webapp_runtime_after_settings_change
 from bot.services.settings_override_service import update_overrides
 from config.settings import Settings
+from config.svg_icons import validated_svg
 from config.theme_packages.models import PackageError
 from config.theme_packages.registry import read_registry
 from config.webapp_themes_config import (
@@ -204,6 +205,16 @@ def _write_uploaded_logo(body: bytes, content_type: str = "", filename: str = ""
     ext = _detect_logo_extension(body, content_type, filename)
     if ext not in WEBAPP_LOGO_UPLOAD_CONTENT_TYPES:
         raise ValueError("unsupported image type")
+    if ext == ".svg":
+        body = validated_svg(body)
+    else:
+        try:
+            with Image.open(io.BytesIO(body)) as image:
+                if image.width * image.height > 16_000_000:
+                    raise ValueError("image exceeds pixel limit")
+                image.verify()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            raise ValueError("invalid raster logo") from exc
     digest = hashlib.sha256(body).hexdigest()[:16]
     safe_name = f"logo-{digest}{ext}"
     WEBAPP_UPLOADED_LOGO_DIR.mkdir(parents=True, exist_ok=True)
@@ -315,6 +326,8 @@ def _write_favicon_set(body: bytes, content_type: str = "", filename: str = "") 
         raise ValueError("favicon source must be a non-empty image up to 2 MiB")
 
     ext = _detect_logo_extension(body, content_type, filename)
+    if ext == ".svg":
+        body = validated_svg(body)
     digest = hashlib.sha256(body).hexdigest()[:16]
     target_dir = WEBAPP_FAVICON_DIR / digest
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -329,6 +342,8 @@ def _write_favicon_set(body: bytes, content_type: str = "", filename: str = "") 
 
     try:
         with Image.open(io.BytesIO(body)) as image:
+            if image.width * image.height > 16_000_000:
+                raise ValueError("image exceeds pixel limit")
             image.seek(0)
             source = ImageOps.exif_transpose(image).convert("RGBA")
     except (OSError, UnidentifiedImageError, ValueError) as exc:

@@ -221,6 +221,15 @@ class AdminUserFilter:
 
 
 @dataclass(frozen=True)
+class SupportTicketCategory:
+    """Plain-text category shown in the shared support interface."""
+
+    id: str
+    label: str
+    label_key: str | None = None
+
+
+@dataclass(frozen=True)
 class ExtensionContributions:
     guides: tuple[GuideProvider, ...] = ()
     resources: tuple[ResourceProvider, ...] = ()
@@ -236,3 +245,4 @@ class ExtensionContributions:
     login_providers: tuple[LoginProvider, ...] = ()
     admin_user_columns: tuple[AdminUserColumn, ...] = ()
     admin_user_filters: tuple[AdminUserFilter, ...] = ()
+    support_categories: tuple[SupportTicketCategory, ...] = ()

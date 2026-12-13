@@ -240,6 +240,22 @@ describe("tariffsStore", () => {
     expect(toasts).toEqual(["tariff_order_updated"]);
   });
 
+  it("reports a tariff save that the panel rejects with a 503", async () => {
+    const api = vi.fn(async () => {
+      throw Object.assign(new Error("service_unavailable"), {
+        status: 503,
+        payload: { ok: false, error: "panel_unavailable" },
+      });
+    });
+    const { store, toasts } = makeStore(api);
+    store.updateState({ tariffsCatalog: catalog([periodTariff(), periodTariff({ key: "b" })]) });
+
+    await store.moveTariff(1, 0);
+
+    expect(toasts).toEqual(["error_panel_service_unavailable"]);
+    expect(store.tariffsSaving).toBe(false);
+  });
+
   it("ignores tariff moves with out-of-range or identical indices", async () => {
     const api = vi.fn();
     const { store } = makeStore(api);

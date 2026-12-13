@@ -86,8 +86,8 @@
     border-radius: var(--radius-inner);
     display: grid;
     place-items: center;
-    color: var(--accent, #00b86b);
-    background: color-mix(in srgb, var(--accent, #00b86b) 13%, transparent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
   }
   .server-status-card-icon.status-problem {
     color: #d97706;

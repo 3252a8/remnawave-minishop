@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import type { TelegramWebApp } from "../src/lib/webapp/telegramRuntime.js";
 
 const locales = {
   ru: JSON.parse(readFileSync("../locales/ru.json", "utf8")),
@@ -10,18 +11,17 @@ async function configure(page: Page) {
   await page.addInitScript(() => {
     const browser = window as Window & { oauthOpenedUrls?: string[] };
     browser.oauthOpenedUrls = [];
-    window.Telegram = {
-      WebApp: {
-        initData: "signed-test-data",
-        platform: "android",
-        ready() {},
-        expand() {},
-        isVersionAtLeast: () => true,
-        onEvent() {},
-        offEvent() {},
-        openLink: (url: string) => browser.oauthOpenedUrls?.push(url),
-      },
-    };
+    const webApp = {
+      initData: "signed-test-data",
+      platform: "android",
+      ready() {},
+      expand() {},
+      isVersionAtLeast: () => true,
+      onEvent() {},
+      offEvent() {},
+      openLink: (url: string) => browser.oauthOpenedUrls?.push(url),
+    } satisfies TelegramWebApp;
+    Object.assign(window, { Telegram: { WebApp: webApp } });
   });
   await page.route("https://telegram.org/js/telegram-web-app.js*", (route) =>
     route.fulfill({ contentType: "application/javascript", body: "" })
@@ -128,5 +128,84 @@ for (const width of [390, 1440]) {
     }
     await expect(dialog.locator(".account-merge-form input")).toHaveValue("123456");
     await expect(dialog.locator("[data-external-oauth-browser-hint]")).toBeVisible();
+  });
+
+  test(`Mini App merge confirms Telegram with launch data at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await configure(page);
+    let confirmed = false;
+    const verified: unknown[] = [];
+    await page.route("**/api/account/merge/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/account/merge/telegram/verify") {
+        verified.push(route.request().postDataJSON());
+        confirmed = true;
+        return route.fulfill({ json: { ok: true } });
+      }
+      if (path !== "/api/account/merge/status") return route.fallback();
+      return route.fulfill({
+        json: {
+          ok: true,
+          providers: ["telegram"],
+          provider: "email",
+          email_available: false,
+          email: "",
+          target_confirmed: confirmed,
+        },
+      });
+    });
+    await page.goto("/settings/security?telegram_auth=account_merge_required&theme_preview=dark");
+    const dialog = page.locator(".account-merge-dialog");
+    await expect(dialog).toBeVisible();
+    const miniAppUrl = page.url();
+    await dialog.getByRole("button", { name: "Подтвердить через Telegram", exact: true }).click();
+    await expect(dialog.getByText(locales.ru.wa_account_merge_confirmed)).toBeVisible();
+    expect(verified).toEqual([{ init_data: "signed-test-data" }]);
+    expect(page.url()).toBe(miniAppUrl);
+    const opened = await page.evaluate(
+      () => (window as Window & { oauthOpenedUrls?: string[] }).oauthOpenedUrls
+    );
+    expect(opened).toEqual([]);
+  });
+
+  test(`Google link names the other account's email and merges in one step at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await configure(page);
+    const confirmations: unknown[] = [];
+    await page.route("**/api/account/merge/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/account/merge/confirm") {
+        confirmations.push(route.request().postDataJSON());
+        return route.fulfill({ json: { ok: true, user_id: 42 } });
+      }
+      if (path !== "/api/account/merge/status") return route.fallback();
+      return route.fulfill({
+        json: {
+          ok: true,
+          providers: ["google", "telegram"],
+          provider: "email",
+          source_email: "owner@gmail.com",
+          email_available: false,
+          email: "",
+          target_confirmed: true,
+        },
+      });
+    });
+    await page.goto(
+      "/settings/security?external_auth=google:account_merge_required&theme_preview=dark"
+    );
+    const dialog = page.locator(".account-merge-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByText(
+        locales.ru.wa_account_merge_source_email.replace("{email}", "owner@gmail.com")
+      )
+    ).toBeVisible();
+    await expect(dialog.getByText(locales.ru.wa_account_merge_confirmed)).toBeVisible();
+    await dialog.getByRole("button", { name: locales.ru.wa_account_merge_confirm }).click();
+    await expect(dialog.getByText(locales.ru.wa_account_merge_done)).toBeVisible();
+    expect(confirmations).toEqual([{}]);
   });
 }

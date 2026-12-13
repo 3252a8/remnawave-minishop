@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra import events
 from bot.infra.event_payloads import ReferralBonusGrantedPayload, TrialActivatedPayload
-from db.dal import subscription_dal, user_dal
+from bot.services.trial_terms import account_trial_terms
+from db.dal import reward_dal, subscription_dal, user_dal
 
 from ._typing import SubscriptionServiceMixinContract
 from .panel_identity import PanelUserCreateOptions
@@ -41,7 +42,7 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
         # Trial, referral-welcome, account-merge, and paid grants all mutate
         # the same entitlement.  Serialize them before checking history so two
         # simultaneous free-grant requests cannot both pass eligibility.
-        db_user = await user_dal.lock_user_by_id(session, user_id)
+        db_user = await user_dal.lock_user_by_id(session, user_id, with_suspension=True)
         if not db_user:
             logger.error("User %s not found in DB, cannot activate trial.", user_id)
             return {
@@ -50,7 +51,9 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
                 "message_key": "user_not_found_for_trial",
             }
 
-        if await self.has_trial_blocking_subscription(session, user_id):
+        if getattr(
+            db_user, "suspended_subscription_id", None
+        ) or await self.has_trial_blocking_subscription(session, user_id):
             return {
                 "eligible": False,
                 "activated": False,
@@ -62,24 +65,31 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
         welcome_bonus_days = await referral_welcome_trial_bonus_days(
             session, self.settings, db_user
         )
-        trial_days = self.settings.TRIAL_DURATION_DAYS + welcome_bonus_days
+        terms = await account_trial_terms(session, self.settings, db_user)
+        trial_days = terms.days + welcome_bonus_days
         start_date = datetime.now(UTC)
         end_date = start_date + timedelta(days=trial_days)
+        carried_regular, carried_premium = await reward_dal.permanent_traffic(session, user_id)
+        baseline = max(0, int(terms.traffic_gb * 1024**3))
+        trial_limit = baseline
+        if trial_limit:
+            trial_limit += carried_regular
         previous_panel_user_uuid = db_user.panel_user_uuid
         trial_squads = self._trial_all_panel_squad_uuids()
+        create_options = PanelUserCreateOptions(
+            default_expire_days=trial_days,
+            default_traffic_limit_bytes=trial_limit,
+            default_traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
+            hwid_device_limit=terms.devices,
+            specific_squad_uuids=tuple(trial_squads),
+            external_squad_uuid=self.settings.parsed_user_external_squad_uuid,
+            is_trial=True,
+        )
         panel_link = await self._get_or_create_panel_user_link(
             session,
             user_id,
             db_user,
-            create_options=PanelUserCreateOptions(
-                default_expire_days=trial_days,
-                default_traffic_limit_bytes=self.settings.trial_traffic_limit_bytes,
-                default_traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
-                hwid_device_limit=self.settings.TRIAL_HWID_DEVICE_LIMIT,
-                specific_squad_uuids=tuple(trial_squads),
-                external_squad_uuid=self.settings.parsed_user_external_squad_uuid,
-                is_trial=True,
-            ),
+            create_options=create_options,
         )
         panel_user_uuid = panel_link.panel_user_uuid
         panel_sub_link_id = panel_link.panel_subscription_uuid
@@ -104,7 +114,9 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             session, panel_user_uuid, panel_sub_link_id
         )
 
-        trial_premium_baseline_bytes = self._trial_premium_baseline_bytes()
+        trial_premium_baseline_bytes = (
+            max(0, int(terms.premium_gb * 1024**3)) if self._trial_premium_squad_uuids() else 0
+        )
         trial_sub_data = {
             "user_id": user_id,
             "panel_user_uuid": panel_user_uuid,
@@ -116,8 +128,12 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             "period_semantics": None,
             "is_active": True,
             "status_from_panel": "TRIAL",
-            "traffic_limit_bytes": self.settings.trial_traffic_limit_bytes,
-            "hwid_device_limit": self.settings.TRIAL_HWID_DEVICE_LIMIT,
+            "traffic_limit_bytes": trial_limit,
+            "tier_baseline_bytes": baseline,
+            "regular_bonus_bytes": carried_regular,
+            "premium_bonus_bytes": carried_premium,
+            "hwid_device_limit": terms.devices,
+            "hwid_device_limit_is_override": False,
             "premium_baseline_bytes": trial_premium_baseline_bytes,
             "premium_topup_balance_bytes": 0,
             "premium_topup_used_bytes": 0,
@@ -156,9 +172,9 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
                 panel_user_uuid=panel_user_uuid,
                 expire_at=end_date,
                 status="ACTIVE",
-                traffic_limit_bytes=self.settings.trial_traffic_limit_bytes,
+                traffic_limit_bytes=trial_limit,
                 traffic_limit_strategy=self.settings.TRIAL_TRAFFIC_STRATEGY,
-                hwid_device_limit=self.settings.TRIAL_HWID_DEVICE_LIMIT,
+                hwid_device_limit=terms.devices,
                 include_default_squads=False,
             )
             panel_update_payload.update(
@@ -167,6 +183,8 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
                     user_id=user_id,
                     panel_user_uuid=panel_user_uuid,
                     managed_internal_squads=trial_squads,
+                    trigger="activation",
+                    created_squads=create_options.squad_resolution,
                     include_internal_squads=bool(trial_squads),
                     source="trial_activation",
                 )
@@ -224,7 +242,14 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             confirmed_panel_user,
         )
 
-        if welcome_bonus_days:
+        from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
+        from bot.services.referral_welcome_trial import eligible_trial_welcome
+
+        if welcome_premium_gb(self.settings) and await eligible_trial_welcome(
+            session, self.settings, db_user
+        ):
+            await grant_welcome_traffic(session, self.settings, db_user)
+        elif welcome_bonus_days:
             db_user.referral_welcome_bonus_claimed_at = start_date
 
         from db.dal.ad_dal import mark_trial_activated
@@ -239,7 +264,7 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
                     user_id=user_id,
                     end_date=end_date,
                     days=trial_days,
-                    traffic_gb=self.settings.TRIAL_TRAFFIC_LIMIT_GB,
+                    traffic_gb=terms.traffic_gb,
                 )
             )
 
@@ -264,7 +289,7 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             "activated": True,
             "end_date": end_date,
             "days": trial_days,
-            "traffic_gb": self.settings.TRIAL_TRAFFIC_LIMIT_GB,
+            "traffic_gb": terms.traffic_gb,
             "panel_user_uuid": panel_user_uuid,
             "panel_short_uuid": final_panel_short_uuid,
             "subscription_url": final_subscription_url,

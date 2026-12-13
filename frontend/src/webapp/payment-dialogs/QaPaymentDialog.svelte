@@ -117,9 +117,9 @@
     width: fit-content;
     margin: 0;
     padding: 5px 9px;
-    border: 1px solid color-mix(in srgb, var(--accent, #00fe7a) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     border-radius: 999px;
-    color: var(--muted-foreground, #aeb7c5);
+    color: var(--muted);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.05em;

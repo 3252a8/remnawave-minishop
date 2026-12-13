@@ -19,6 +19,7 @@ describe("usersRouteFilters", () => {
       usersPremiumTraffic: "warn",
       usersTariffFilter: "all",
       usersExtensionFilters: {},
+      usersAdvancedFilters: {},
     });
   });
 

@@ -8,9 +8,10 @@ from typing import TYPE_CHECKING, Any, cast
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.text_decorations import html_decoration as hd
-from sqlalchemy import and_, or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.performance import performance_phase
 from bot.middlewares.i18n import JsonI18n
 from bot.services.message_audit import (
     log_user_message_delivery as log_user_message_delivery,
@@ -22,11 +23,11 @@ from bot.services.regular_topup_settlement import (
     regular_accounting_traffic_limit,
     settle_regular_topup,
 )
-from bot.services.subscription_order_terms import gift_tariff
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.subscription_service_impl.hwid_limits import resolve_hwid_base_limit
 from bot.services.subscription_service_impl.traffic import resolve_main_traffic_baseline
 from bot.utils.traffic_reset import (
+    aware_utc,
     panel_traffic_limit_strategy,
     previous_traffic_reset,
     traffic_accounting_period_start,
@@ -42,7 +43,7 @@ from db.dal.subscription_panel_identity_dal import relink_panel_subscriptions
 from db.dal.tariff_read_batch import clear_tariff_read_batch, prefetch_tariff_read_batch
 from db.models import Subscription
 
-from .tariff_worker_prefetch import PremiumPrefetchWorker, prefetch_premium_periods
+from .tariff_worker_prefetch import BatchTariffs, PremiumPrefetchWorker, prefetch_premium_periods
 from .tariff_worker_regular_tags import TariffWorkerRegularTagMixin
 from .tariff_worker_regular_warnings import _RegularTariff
 from .tariff_worker_shared import (
@@ -52,6 +53,7 @@ from .tariff_worker_shared import (
     PanelLimitPatchState,
     canonical_subscriptions_per_panel_user,
     record_panel_limit_drift,
+    tracked_subscription_filter,
 )
 
 logger = logging.getLogger(__name__)
@@ -81,7 +83,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         REGULAR_RESET_NOTICE_LEVEL: int
 
         def _is_trial_subscription(self, sub: Subscription) -> bool: ...
-        def _trial_premium_tariff(self) -> Any | None: ...
+        def _trial_premium_tariff(self, sub: Subscription | None = None) -> Any | None: ...
         async def _sync_premium_squad_limit(
             self,
             session: AsyncSession,
@@ -129,7 +131,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
             kind: str,
             warning_key: str,
             audit_content: str,
-        ) -> None: ...
+        ) -> bool: ...
         def _traffic_notice_channels_available(self) -> bool: ...
         def _traffic_reset_notice_is_reassuring(
             self, used_bytes: int, limit_bytes: int
@@ -151,18 +153,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         self._premium_node_usage_tick_cache = {}
         self._premium_usage_batch_tick_cache.clear()
         self._premium_usage_completion_tick = {}
-        tracked_subscriptions_filter = Subscription.tariff_key.is_not(None)
-        if self._trial_premium_tariff() is not None:
-            tracked_subscriptions_filter = or_(
-                tracked_subscriptions_filter,
-                and_(
-                    Subscription.tariff_key.is_(None),
-                    or_(
-                        Subscription.provider == "trial",
-                        Subscription.status_from_panel == "TRIAL",
-                    ),
-                ),
-            )
+        tracked_subscriptions_filter = tracked_subscription_filter()
         selection = (
             select(
                 Subscription.subscription_id, Subscription.panel_user_uuid, Subscription.end_date
@@ -173,6 +164,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
         result = await session.execute(
             selection.where(
                 Subscription.is_active == True,
+                Subscription.suspended_at.is_(None),
                 Subscription.end_date > now,
                 tracked_subscriptions_filter,
             ).order_by(Subscription.subscription_id.asc())
@@ -188,7 +180,8 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
 
         if isinstance(session, AsyncSession):
             await session.commit()
-        panel_users_by_uuid = await self._prefetch_panel_users_by_uuid(subs)
+        with performance_phase("panel_user_snapshot"):
+            panel_users_by_uuid = await self._prefetch_panel_users_by_uuid(subs)
         panel_view = "list" if panel_users_by_uuid is not None else "full_fetch"
         semaphore = asyncio.Semaphore(TARIFF_WORKER_PANEL_CONCURRENCY)
 
@@ -215,6 +208,7 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
             return {}
 
         for chunk_start in range(0, len(subs), TARIFF_WORKER_BATCH_SIZE):
+            tariffs = BatchTariffs(self.settings)
             chunk = subs[chunk_start : chunk_start + TARIFF_WORKER_BATCH_SIZE]
             if isinstance(session, AsyncSession):
                 # Keep only compact identities for the full scan. ORM state and
@@ -231,10 +225,11 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                 )
                 await session.commit()
             fetched_refs = {sub.subscription_id: sub.panel_user_uuid for sub in chunk}
+            fetched_at = datetime.now(UTC)
             panel_payloads = await asyncio.gather(*(_fetch_panel(s) for s in chunk))
             if isinstance(session, AsyncSession):
                 await prefetch_premium_periods(
-                    cast(PremiumPrefetchWorker, self), chunk, panel_payloads, now
+                    cast(PremiumPrefetchWorker, self), chunk, panel_payloads, now, tariffs
                 )
                 await acquire_subscription_background_sync_lock(session)
                 # Reload after network I/O and each committed batch. Entitlements
@@ -252,6 +247,8 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                     if sub.is_active
                     and sub.end_date > now
                     and sub.panel_user_uuid == fetched_refs[sub.subscription_id]
+                    # An administrator can reset the counter during the network read.
+                    and (aware_utc(sub.period_start_at) or fetched_at) <= fetched_at
                 }
             else:
                 current_ids = {sub.subscription_id for sub in chunk}
@@ -266,7 +263,8 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                         semaphore=semaphore,
                         confirmed_missing=panel_users_by_uuid is not None,
                     )
-            await prefetch_tariff_read_batch(session, chunk)
+            with performance_phase("entitlement_prefetch"):
+                await prefetch_tariff_read_batch(session, chunk)
             for sub, panel_data in zip(chunk, panel_payloads, strict=True):
                 if sub.subscription_id not in current_ids:
                     continue
@@ -276,14 +274,14 @@ class TariffWorkerRegularMixin(TariffWorkerRegularTagMixin):
                     not getattr(sub, "tariff_key", None) and self._is_trial_subscription(sub)
                 )
                 if trial_premium_subscription:
-                    tariff = self._trial_premium_tariff()
+                    tariff = self._trial_premium_tariff(sub)
                     if tariff is None:
                         continue
                 else:
                     try:
-                        tariff = gift_tariff(
-                            sub
-                        ) or self.settings.tariffs_config.require_configured(sub.tariff_key)
+                        tariff = tariffs.for_subscription(sub)
+                        if tariff is None:
+                            continue
                     except Exception:
                         continue
                 (

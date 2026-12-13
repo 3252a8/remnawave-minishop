@@ -31,6 +31,7 @@ const USER_BALANCE_PREVIEW_AMOUNT_MINOR = 128_450;
 
 function setUserBalanceScenario(enabled: boolean): void {
   const balance = DEV_MOCK.data.balance;
+  currentDemoBalance().enabled = enabled;
   const currencyScale = Number(balance.currency_scale || 2);
   const amountMinor = enabled ? USER_BALANCE_PREVIEW_AMOUNT_MINOR : 0;
   const amount = (amountMinor / 10 ** currencyScale).toFixed(currencyScale);
@@ -135,7 +136,11 @@ export function applyDemoDataset(): void {
     devices: DATASET.devices || DEV_MOCK.data.devices,
     plans: DATASET.plans || DEV_MOCK.data.plans,
     payment_methods: DATASET.paymentMethods || DEV_MOCK.data.payment_methods,
-    referral: DATASET.referral || DEV_MOCK.data.referral,
+    referral: {
+      ...DEV_MOCK.data.referral,
+      ...DATASET.referral,
+      bonus_details: DEV_MOCK.data.referral.bonus_details,
+    },
     tariff_change_options: DATASET.tariff_change_options || DEV_MOCK.data.tariff_change_options,
     topup_options: DATASET.topup_options || DEV_MOCK.data.topup_options,
     device_topup_options: DATASET.device_topup_options || DEV_MOCK.data.device_topup_options,
@@ -797,14 +802,22 @@ export function applyPreviewMock(kind: unknown): void {
   } else if (mode === "devices") {
     const baseDevices = DEV_MOCK.data.devices || {};
     const baseList = Array.isArray(baseDevices.devices) ? baseDevices.devices : [];
+    const ownerHwids = [
+      "D3MO15PR6DAC43C092BA7D168BA91F22",
+      "D3MOMAC1-508D-4D14-801A-6B438E44AB22",
+      "D3MOANDR205E8C93…4D2170D1BCDD10",
+    ];
     const devices = [
-      ...baseList,
+      ...baseList.map((device, index) => ({
+        ...device,
+        hwid_short: ownerHwids[index] ?? device.hwid_short,
+      })),
       {
         display_name: "iPad Pro",
         platform_label: "iPadOS 18.4",
         user_agent: "Streisand/1.6 CFNetwork",
         created_at_text: "18.05.2026 12:30",
-        hwid_short: "D3MOIPAD...7712AA",
+        hwid_short: "D3MOIPAD6210C84E32C4BB7D027712AA",
         token: "demo-device-ipad",
         can_disconnect: true,
       },
@@ -813,7 +826,7 @@ export function applyPreviewMock(kind: unknown): void {
         platform_label: "Windows 11",
         user_agent: "Hiddify/2.5.7",
         created_at_text: "21.05.2026 19:45",
-        hwid_short: "D3MOWIN...50CC91",
+        hwid_short: "D3MOWIN7A1467D0F0859C8543750CC91",
         token: "demo-device-windows",
         can_disconnect: true,
       },
@@ -822,7 +835,7 @@ export function applyPreviewMock(kind: unknown): void {
         platform_label: "Ubuntu 24.04",
         user_agent: "v2rayA/2.2.6",
         created_at_text: "24.05.2026 08:15",
-        hwid_short: "D3MOLNX...3F0BB4",
+        hwid_short: "D3MOLNXF879AB3C3…F7398B653F0BB4",
         token: "demo-device-linux",
         can_disconnect: true,
       },

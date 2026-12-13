@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { AdminBadge, AdminButton, AdminTable } from "$components/patterns/admin/index.js";
+  import {
+    AdminBadge,
+    AdminButton,
+    AdminEmptyState,
+    AdminTable,
+  } from "$components/patterns/admin/index.js";
   import { FileText } from "$components/ui/icons.js";
   import { Tabs } from "$components/ui/primitives.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
@@ -116,7 +121,7 @@
       </AdminTable>
     </div>
   {:else}
-    <p class="admin-muted">{at("user_no_payments", {}, "No payments")}</p>
+    <AdminEmptyState tone="card" title={at("user_no_payments", {}, "No payments")} />
   {/if}
 </Tabs.Content>
 
@@ -134,6 +139,11 @@
     table-layout: fixed;
   }
 
+  /* Two-word headers ("Main traffic") wrap instead of running into the next column. */
+  .admin-user-payments-table :global(.admin-user-payments-table-grid thead th) {
+    white-space: normal;
+  }
+
   .admin-user-payments-table :global(.admin-user-payment-col-id) {
     width: 108px;
   }
@@ -147,7 +157,7 @@
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-date) {
-    width: 132px;
+    width: 112px;
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-provider) {
@@ -155,7 +165,7 @@
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-description) {
-    width: 190px;
+    width: 176px;
   }
 
   .admin-user-payments-table :global(.admin-user-payment-col-discount) {

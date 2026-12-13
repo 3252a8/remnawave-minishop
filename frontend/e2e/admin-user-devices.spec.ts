@@ -27,6 +27,7 @@ async function seedSortCases(page: Page) {
                 ].map(([display_name, platform_label, user_agent, last_connected_at], index) => ({
                   ...devices[0],
                   index,
+                  token: index.toString(16).padStart(32, "0"),
                   display_name,
                   platform_label,
                   user_agent,
@@ -53,7 +54,9 @@ for (const width of [1440, 390]) {
     const knownFirst = ["Phone 2", "Phone 10", "Tablet", "Router"];
     const knownReversed = ["Phone 10", "Phone 2", "Tablet", "Router"];
     await expect(names).toHaveText(original);
-    await expect(panel.locator('td[data-label="Последнее подключение"]').nth(1)).toHaveText("—");
+    await expect(panel.locator('td[data-label="Последнее обновление подписки"]').nth(1)).toHaveText(
+      "—"
+    );
 
     const mobileSort = panel.getByRole("combobox", { name: "Сортировка" });
     const selectOption = async (label: string) => {
@@ -68,9 +71,9 @@ for (const width of [1440, 390]) {
       ],
       ["Платформа", knownFirst, knownReversed],
       ["Приложение подключения", knownFirst, knownReversed],
-      ["Последнее подключение", knownReversed, knownFirst],
+      ["Последнее обновление подписки", knownReversed, knownFirst],
     ] as const) {
-      const date = label === "Последнее подключение";
+      const date = label === "Последнее обновление подписки";
       const firstOrder = date ? descending : ascending;
       const nextOrder = date ? ascending : descending;
       if (width === 390) {
@@ -92,7 +95,7 @@ for (const width of [1440, 390]) {
     if (width === 390) await selectOption("Без сортировки");
     else
       await panel
-        .getByRole("button", { name: "Последнее подключение", exact: true })
+        .getByRole("button", { name: "Последнее обновление подписки", exact: true })
         .press("Enter");
     await expect(names).toHaveText(original);
   });
@@ -122,6 +125,14 @@ for (const width of [1440, 390]) {
     const total = await rows.count();
     const first = await rows.first().locator("strong").innerText();
     const second = await rows.nth(1).locator("strong").innerText();
+    const edit = rows.first().getByRole("button", { name: `Изменить ${first}` });
+    await edit.click();
+    const editor = page.getByRole("dialog", { name: "Редактирование устройства" });
+    await expect(editor.getByText("Исходное название устройства")).toBeVisible();
+    await expect(editor.locator("dd")).toHaveText(first);
+    await editor.locator("input").fill("Временное название");
+    await expect(editor.locator("dd")).toHaveText(first);
+    await editor.getByRole("button", { name: "Отмена", exact: true }).click();
     const remove = rows.first().getByRole("button", { name: `Удалить ${first}` });
     await remove.click();
     const dialog = page.getByRole("dialog", { name: "Удалить устройство?" });

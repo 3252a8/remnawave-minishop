@@ -613,5 +613,78 @@ def test_generic_finalizer_lets_the_tribute_subscription_webhook_through() -> No
 
     assert outcome is None
     subscription_service.activate_subscription.assert_awaited_once()
-    # The exempted path does not even take the entitlement lock.
-    lock_subscription.assert_not_awaited()
+    # The exemption skips only the live-recurrence rejection; the lock is still taken.
+    lock_subscription.assert_awaited_once()
+
+
+def test_tribute_subscription_checkout_context_is_checked_against_the_live_subscription() -> None:
+    """A Tribute order with add-ons names the subscription it was bought for."""
+
+    end_at = datetime(2026, 12, 1, tzinfo=UTC)
+    payment = _payment(sale_mode="subscription@pro", snapshot=None)
+    payment.subscription_duration_months = 1
+    payment.checkout_bundle_snapshot = json.dumps(
+        {
+            "version": 2,
+            "items": [],
+            "active_context": {
+                "subscription_id": 11,
+                "tariff_key": "pro",
+                "end_at": end_at.isoformat(),
+            },
+        }
+    )
+    subscription_service = SimpleNamespace(
+        activate_subscription=AsyncMock(side_effect=_ReachedActivation())
+    )
+    live = SimpleNamespace(
+        subscription_id=11,
+        tariff_key="pro",
+        provider="yookassa",
+        auto_renew_enabled=False,
+        end_date=end_at,
+    )
+
+    with (
+        patch("db.dal.gift_dal.activating_for_user", AsyncMock(return_value=None)),
+        patch(
+            "bot.payment_providers.shared.success.payment_dal.get_payment_by_db_id_for_update",
+            AsyncMock(return_value=payment),
+        ),
+        patch(
+            "bot.payment_providers.shared.success.user_dal.lock_user_by_id",
+            AsyncMock(return_value=SimpleNamespace(user_id=42)),
+        ),
+        patch(
+            "bot.payment_providers.shared.success."
+            "subscription_dal.get_active_subscription_by_user_id_for_update",
+            AsyncMock(return_value=live),
+        ),
+        patch(
+            "bot.payment_providers.shared.success.payment_dal.update_payment_status_by_db_id",
+            AsyncMock(return_value=payment),
+        ),
+    ):
+        asyncio.run(
+            finalize_successful_payment(
+                PaymentSuccessRequest(
+                    bot=SimpleNamespace(),
+                    settings=SimpleNamespace(DEFAULT_LANGUAGE="en"),
+                    i18n=SimpleNamespace(),
+                    session=AsyncMock(),
+                    subscription_service=subscription_service,
+                    referral_service=SimpleNamespace(),
+                    payment=payment,
+                    user_id=42,
+                    amount=100,
+                    currency="RUB",
+                    sale_mode="subscription@pro",
+                    months=1,
+                    traffic_amount=None,
+                    provider_subscription="tribute",
+                    provider_notification="tribute",
+                )
+            )
+        )
+
+    subscription_service.activate_subscription.assert_awaited_once()

@@ -1,5 +1,7 @@
 import { paged, queryParams, stringDate } from "../demoMockRuntime.js";
 import { DATASET, type DemoAdminUser, type DemoRecord } from "./dataset.js";
+import { demoAvatarUrl } from "../demoAvatars.js";
+import { demoPromos } from "./state.js";
 
 const PARTNER_COUNT = 6;
 const CLIENT_COUNT = 48;
@@ -201,6 +203,41 @@ const clientFixtures: ClientFixture[] = clientCandidates.map((user, index) => {
 });
 
 const partnersById = new Map(partnerFixtures.map((partner) => [partner.partnerId, partner]));
+
+/** The label and user the server sends with a partner's first-purchase code. */
+export function demoPartnerIdentity(partnerId: unknown): {
+  label: string;
+  user: {
+    user_id: number;
+    minishop_id: string;
+    first_name: string | null;
+    last_name: string | null;
+    username: string | null;
+    email: string | null;
+    avatar_url: string | null;
+    telegram_photo_url: string | null;
+  };
+} | null {
+  const partner = partnersById.get(Number(partnerId));
+  if (!partner) return null;
+  const user = partner.user;
+  const name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
+  const handle = user.username ? `@${user.username}` : "";
+  const avatar = demoAvatarUrl(user) || null;
+  return {
+    label: [name, handle].filter(Boolean).join(" · ") || handle || `#${partner.partnerId}`,
+    user: {
+      user_id: idOf(user),
+      minishop_id: String(user.minishop_id || ""),
+      first_name: user.first_name ? String(user.first_name) : null,
+      last_name: user.last_name ? String(user.last_name) : null,
+      username: user.username ? String(user.username) : null,
+      email: user.email ? String(user.email) : null,
+      avatar_url: avatar,
+      telegram_photo_url: avatar,
+    },
+  };
+}
 export function demoPartnerRelationships(): { source: number; target: number; kind: "partner" }[] {
   return clientFixtures.flatMap((client) => {
     const partner = partnersById.get(client.partnerId);
@@ -330,7 +367,20 @@ function balanceFor(partnerId: number): PartnerBalance {
 }
 
 function baseProfilePayload(partner: PartnerFixture): DemoRecord {
+  const offer = demoPromos().find(
+    (promo) => promo.partner_id === partner.partnerId && promo.partner_enabled && promo.is_active
+  );
   return {
+    assigned_promo: offer
+      ? {
+          code: offer.code,
+          discount_percent: Number(offer.discount_percent),
+          available:
+            partner.status === "active" &&
+            Number(offer.current_activations) < Number(offer.max_activations) &&
+            (!offer.valid_until || Date.parse(String(offer.valid_until)) > Date.now()),
+        }
+      : null,
     partner_id: partner.partnerId,
     user_id: idOf(partner.user),
     display_label: nameOf(partner.user),

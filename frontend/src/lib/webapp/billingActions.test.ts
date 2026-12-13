@@ -44,6 +44,55 @@ describe("billing error translation", () => {
       "translated:wa_checkout_quote_failed"
     );
   });
+
+  it("explains a suspended subscription for both quotes and payment creation", () => {
+    const failure = { error: "subscription_suspended", message: "Subscription suspended" };
+    const t = (key: string) => `translated:${key}`;
+    for (const key of ["wa_checkout_quote_failed", "wa_payment_create_failed"]) {
+      expect(billingErrorMessage(failure, t, key)).toBe("translated:wa_subscription_suspended");
+    }
+  });
+});
+
+describe("billing error transport failures", () => {
+  const t = (key: string) => `translated:${key}`;
+
+  it("says that the server could not be reached instead of transport or timeout text", () => {
+    for (const failure of [
+      new TypeError("Failed to fetch"),
+      new TypeError("Load failed"),
+      new Error("api_request_timeout"),
+    ]) {
+      expect(billingErrorMessage(failure, t)).toBe("translated:wa_network_error");
+      expect(billingErrorMessage(failure, t, "wa_balance_topup_failed")).toBe(
+        "translated:wa_network_error"
+      );
+    }
+  });
+
+  it("explains a server failure without a code with the translated failure", () => {
+    const failure = Object.assign(new Error("service_unavailable"), { status: 503, payload: {} });
+    expect(billingErrorMessage(failure, t)).toBe("translated:wa_payment_create_failed");
+    expect(billingErrorMessage(failure, t, "wa_balance_topup_failed")).toBe(
+      "translated:wa_balance_topup_failed"
+    );
+  });
+
+  it("reads the code of a 5xx or 429 reply from the thrown error", () => {
+    const failure = Object.assign(new Error("service_unavailable"), {
+      status: 503,
+      payload: { ok: false, error: "subscription_suspended", message: "Subscription suspended" },
+    });
+    expect(billingErrorMessage(failure, t)).toBe("translated:wa_subscription_suspended");
+  });
+
+  it("keeps the server reply text only for payment creation", () => {
+    const reply = { ok: false, error: "balance_topup_above_maximum", message: "Too large" };
+    expect(billingErrorMessage(reply, t)).toBe("Too large");
+    expect(billingErrorMessage(reply, t, "wa_balance_topup_failed")).toBe(
+      "translated:wa_balance_topup_failed"
+    );
+  });
 });
 
 describe("billingActions partner balance funding", () => {

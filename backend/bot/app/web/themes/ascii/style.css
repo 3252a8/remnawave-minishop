@@ -1294,11 +1294,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   color: var(--ascii-fg) !important;
 }
 
-.theme-key-ascii .install-qr-divider {
-  color: var(--ascii-fg) !important;
-  opacity: 0.72;
-}
-
 .theme-key-ascii .install-feature-star.attention-dot {
   background: var(--ascii-fg) !important;
   animation: ascii-caret 1s steps(1) infinite !important;

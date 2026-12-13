@@ -6,6 +6,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+from pydantic_core import from_json, to_json
+
 from config.settings import Settings
 
 redis_asyncio: Any
@@ -55,7 +57,7 @@ async def close_redis() -> None:
         _redis = None
 
 
-async def cache_get_json(settings: Settings, key: str) -> Any:
+async def cache_get_json(settings: Settings, key: str, *, bulk_json: bool = False) -> Any:
     redis = await get_redis(settings)
     if redis is None:
         return None
@@ -66,6 +68,12 @@ async def cache_get_json(settings: Settings, key: str) -> Any:
         return None
     if raw is None:
         return None
+    if bulk_json:
+        try:
+            return from_json(raw, cache_strings="keys", allow_inf_nan=False)
+        except ValueError:
+            # Preserve the stdlib behavior for nonstandard or corrupt cache entries.
+            pass
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
@@ -73,12 +81,18 @@ async def cache_get_json(settings: Settings, key: str) -> Any:
         return None
 
 
-async def cache_set_json(settings: Settings, key: str, value: Any, ttl_seconds: int) -> None:
+async def cache_set_json(
+    settings: Settings, key: str, value: Any, ttl_seconds: int, *, bulk_json: bool = False
+) -> None:
     redis = await get_redis(settings)
     if redis is None:
         return
     try:
-        await redis.set(key, json.dumps(value, ensure_ascii=False, default=str), ex=ttl_seconds)
+        # Only opt in for plain JSON data. Other caches rely on default=str.
+        encoded = (
+            to_json(value) if bulk_json else json.dumps(value, ensure_ascii=False, default=str)
+        )
+        await redis.set(key, encoded, ex=ttl_seconds)
     except Exception as exc:
         logger.warning("Redis cache set failed for key %s: %s", key, exc)
 

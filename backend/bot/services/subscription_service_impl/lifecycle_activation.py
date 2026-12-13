@@ -37,7 +37,7 @@ from ._typing import SubscriptionServiceMixinContract
 from .activation_topups import record_activation_topups
 from .entitlement_helpers import active_subscription_tariff_key as active_tariff_key
 from .sale_mode import parse_sale_mode_context
-from .traffic import resolve_main_traffic_baseline
+from .traffic import activation_traffic_baselines
 from .trial_traffic_reset import reset_trial_traffic_for_paid_activation
 
 logger = logging.getLogger(__name__)
@@ -243,9 +243,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             getattr(payment, "hwid_valid_until", None) if payment else None
         )
 
-        db_user = await user_dal.get_user_by_id(session, user_id)
-        if not db_user:
-            logger.error("User %s not found in DB for paid subscription activation.", user_id)
+        db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
+        if not db_user or getattr(db_user, "suspended_subscription_id", None):
+            logger.warning("Subscription activation unavailable for user %s.", user_id)
             return None
 
         previous_panel_user_uuid = getattr(db_user, "panel_user_uuid", None)
@@ -290,55 +290,18 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 session, user_id
             )
         current_active_is_trial = entitlement_helpers.subscription_is_trial(current_active_sub)
-        if checkout_grants.active_context_present:
-            from bot.payment_providers.shared.entitlement_context import (
-                preflight_payment_entitlement,
-            )
-
-            current_subscription_id = (
-                int(current_active_sub.subscription_id) if current_active_sub is not None else None
-            )
-            current_end_at = self._as_aware_utc(
-                getattr(current_active_sub, "end_date", None) if current_active_sub else None
-            )
-            if current_subscription_id != checkout_grants.active_subscription_id or (
-                current_end_at != checkout_grants.active_end_at
-                and not (
-                    allow_subscription_end_change
-                    and preflight_payment_entitlement(
-                        payment, current_active_sub, allow_subscription_end_change=True
-                    ).allowed
-                )
-            ):
-                logger.error(
-                    "Checkout quote became stale for payment %s: subscription=%s/%s end=%s/%s",
-                    payment_db_id,
-                    checkout_grants.active_subscription_id,
-                    current_subscription_id,
-                    checkout_grants.active_end_at,
-                    current_end_at,
-                )
-                return None
-        if (
-            checkout_grants.has_addons
-            and current_active_sub
-            and tariff
-            and not current_active_is_trial
+        if not entitlement_helpers.checkout_context_matches(
+            self,
+            checkout_grants,
+            current_active_sub,
+            current_active_is_trial,
+            tariff,
+            payment,
+            payment_db_id,
+            allow_subscription_end_change,
+            catalog=tariffs_config,
         ):
-            active_key = str(getattr(current_active_sub, "tariff_key", "") or "").strip()
-            active_tariff = (
-                tariff
-                if active_key == tariff.key
-                else (self._resolve_tariff(active_key) if active_key else None)
-            )
-            if active_tariff is None or active_tariff.key != tariff.key:
-                logger.error(
-                    "Subscription checkout cannot switch tariff for payment %s: %s -> %s",
-                    payment_db_id,
-                    active_key,
-                    tariff.key,
-                )
-                return None
+            return None
         previous_squad_subscription = current_active_sub
         current_billing_model = self._subscription_billing_model(current_active_sub)
         current_panel_used = getattr(current_active_sub, "traffic_used_bytes", None)
@@ -461,11 +424,14 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 )
                 promo_code_id_from_payment = None
 
-        final_end_date = order_terms.paid_period_end(
-            period_start_date,
-            duration_days_total,
-            self._as_aware_utc(authoritative_end_at),
-            applied_promo_bonus_days,
+        final_end_date, provider_period_end = order_terms.activation_period_end(
+            provider,
+            current_active_sub,
+            start=period_start_date,
+            days=duration_days_total,
+            authoritative_end=self._as_aware_utc(authoritative_end_at),
+            now=activation_at,
+            bonus_days=applied_promo_bonus_days,
         )
         if hwid_renewal_devices > 0 and hwid_renewal_valid_until and applied_promo_bonus_days:
             hwid_renewal_valid_until = hwid_renewal_valid_until + timedelta(
@@ -488,10 +454,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                     user_id,
                 )
         auto_renew_should_enable = await self._payment_auto_renew_enabled(
-            session,
-            user_id=user_id,
-            provider=provider,
-            payment=payment,
+            session, user_id=user_id, provider=provider, payment=payment
         )
 
         if current_active_sub and current_billing_model == "traffic":
@@ -539,25 +502,20 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             frozen_terms, tariff, self.settings
         )
         base_premium_bytes = tariff.premium_monthly_bytes if tariff else 0
-        if current_active_is_trial:
-            current_tier_bytes = int(base_tier_bytes or 0)
-        elif current_active_sub is not None and tariff is not None:
-            current_tier_bytes = await resolve_main_traffic_baseline(
-                session,
-                current_active_sub,
-                tariff,
-                at=activation_at,
-            )
-        else:
-            current_tier_bytes = int(
-                getattr(current_active_sub, "tier_baseline_bytes", 0) or base_tier_bytes or 0
-            )
-        current_premium_bytes = (
-            int(base_premium_bytes or 0)
-            if current_active_is_trial
-            else int(
-                getattr(current_active_sub, "premium_baseline_bytes", 0) or base_premium_bytes or 0
-            )
+        (
+            current_tier_bytes,
+            current_premium_bytes,
+            carried_regular,
+            carried_premium,
+        ) = await activation_traffic_baselines(
+            session,
+            user_id,
+            current_active_sub,
+            tariff,
+            activation_at,
+            current_active_is_trial,
+            base_tier_bytes,
+            base_premium_bytes,
         )
         selected_tier_bytes = (
             self.gb_to_bytes(checkout_grants.regular_limit_gb)
@@ -579,7 +537,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             current_active_sub is None or selected_premium_bytes > current_premium_bytes
         ):
             premium_baseline_bytes = selected_premium_bytes
-        premium_bonus_carry = int(getattr(current_active_sub, "premium_bonus_bytes", 0) or 0)
+        premium_bonus_carry = int(
+            getattr(current_active_sub, "premium_bonus_bytes", 0) or carried_premium
+        )
         if promo_premium_traffic_bytes > 0 or legacy_checkout_premium_bytes > 0:
             consumption = consume_topup_overflow(
                 balance_bytes=premium_topup_balance_bytes,
@@ -613,7 +573,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             if fixed_duration_days is not None
             else subscription_amount_for_pricing / max(1, months_int)
         )
-        regular_bonus_carry = int(getattr(current_active_sub, "regular_bonus_bytes", 0) or 0)
+        regular_bonus_carry = int(
+            getattr(current_active_sub, "regular_bonus_bytes", 0) or carried_regular
+        )
         regular_unl_carry = bool(getattr(current_active_sub, "regular_unlimited_override", False))
         premium_unl_carry = bool(getattr(current_active_sub, "premium_unlimited_override", False))
         traffic_limit_bytes = self._compute_main_traffic_limit_bytes(
@@ -660,6 +622,18 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             tariff,
             include_premium=not premium_is_limited,
         )
+        create_options = entitlement_helpers.panel_user_create_options(
+            final_end_date,
+            traffic_limit_bytes,
+            self._period_tariff_traffic_strategy(tariff),
+            effective_hwid_limit,
+            managed_squads,
+            self.settings.parsed_user_external_squad_uuid,
+            tariff.key if tariff else None,
+            tariff=tariff,
+            previous_subscription=previous_squad_subscription,
+            include_premium=not premium_is_limited,
+        )
         (
             panel_user_uuid,
             panel_sub_link_id,
@@ -669,15 +643,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             session,
             user_id,
             db_user,
-            create_options=entitlement_helpers.panel_user_create_options(
-                final_end_date,
-                traffic_limit_bytes,
-                self._period_tariff_traffic_strategy(tariff),
-                effective_hwid_limit,
-                managed_squads,
-                self.settings.parsed_user_external_squad_uuid,
-                tariff.key if tariff else None,
-            ),
+            create_options=create_options,
         )
         if not panel_user_uuid or not panel_sub_link_id:
             logger.error("Failed to ensure panel user for TG %s during paid subscription.", user_id)
@@ -695,6 +661,11 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             previous_managed_squads, _ = self._managed_panel_squad_uuids_for_subscription(
                 previous_squad_subscription
             )
+        previous_tariff_key = getattr(previous_squad_subscription, "tariff_key", None)
+        grace_internal = getattr(previous_squad_subscription, "grace_internal_squad_uuid", None)
+        grace_external = getattr(previous_squad_subscription, "grace_external_squad_uuid", None)
+        if grace_internal:
+            previous_managed_squads = [*previous_managed_squads, grace_internal]
         override_detection_managed_squads = list(
             dict.fromkeys([*previous_managed_squads, *(managed_squads or [])])
         )
@@ -723,6 +694,11 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             "panel_subscription_uuid": panel_sub_link_id,
             "start_date": subscription_start_date,
             "end_date": final_end_date,
+            "grace_until": None,
+            "grace_applied_at": None,
+            "grace_finished_at": None,
+            "grace_internal_squad_uuid": None,
+            "grace_external_squad_uuid": None,
             "duration_months": days_to_legacy_months(fixed_duration_days)
             if fixed_duration_days is not None
             else months_int,
@@ -736,6 +712,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             "status_from_panel": "ACTIVE",
             "traffic_limit_bytes": traffic_limit_bytes,
             "provider": provider,
+            "provider_period_end_at": provider_period_end,
             "gift_terms_snapshot": order_terms.gift_entitlement_snapshot(provider, payment),
             "skip_notifications": False,
             # A real payment restores the full reminder spectrum, clearing any
@@ -899,9 +876,18 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 session,
                 user_id=user_id,
                 panel_user_uuid=panel_user_uuid,
+                external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                previous_external_uuid=grace_external
+                or getattr(new_or_updated_sub, "tariff_managed_external_uuid", None),
                 managed_internal_squads=managed_squads,
                 override_detection_managed_internal_squads=(override_detection_managed_squads),
-                include_internal_squads=bool(tariff or managed_squads),
+                subscription=new_or_updated_sub,
+                tariff=tariff,
+                previous_tariff_key=previous_tariff_key,
+                trigger="activation",
+                include_premium=not premium_is_limited,
+                created_squads=create_options.squad_resolution,
+                include_internal_squads=bool(grace_internal or tariff or managed_squads),
                 source="paid_activation",
             )
         )
@@ -975,6 +961,18 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             provider=provider,
         )
 
+        new_or_updated_sub.tariff_managed_external_uuid = getattr(
+            tariff, "external_squad_uuid", None
+        )
+        if previous_squad_subscription is not None:
+            entitlement_helpers.defer_tariff_change(
+                session,
+                user_id,
+                new_or_updated_sub,
+                previous_tariff_key,
+                tariff.key if tariff else None,
+                "activation",
+            )
         return {
             "subscription_id": new_or_updated_sub.subscription_id,
             "end_date": final_end_date,

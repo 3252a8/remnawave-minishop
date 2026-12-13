@@ -1,5 +1,15 @@
-﻿<script lang="ts">
-  import { ArrowLeft, Check, ChevronsUpDown, Globe2, Menu } from "$components/ui/icons.js";
+<script lang="ts">
+  import {
+    ArrowLeft,
+    Check,
+    ChevronsUpDown,
+    Globe2,
+    Menu,
+    UserRound,
+    X,
+  } from "$components/ui/icons.js";
+  import SectionSkeleton from "$components/patterns/SectionSkeleton.svelte";
+  import { handleDialogFocusTrap } from "$lib/components/dialogFocusTrap.js";
   import { onDestroy, onMount, setContext } from "svelte";
   import { ADMIN_COMPOSITION, type AdminCompositionContext } from "./sections/compositionContext";
   import { MediaQuery } from "svelte/reactivity";
@@ -13,6 +23,7 @@
   import { getUsersStore } from "$lib/admin/context";
   import AdminSectionTabs from "./AdminSectionTabs.svelte";
   import ConfigAlertsBanner from "./ConfigAlertsBanner.svelte";
+  import CoreUpdateBanner from "./CoreUpdateBanner.svelte";
   import {
     dynamicComponent,
     loadDynamicComponent,
@@ -46,7 +57,9 @@
   type DateFormatter = (value: unknown) => string;
   type MoneyFormatter = (value: unknown, currency?: string | null) => string;
   type BadgeVariant = "success" | "danger" | "warning" | "muted";
-  type SupportStoreBridge = { stats?: { total_unread_admin?: number | null } | null };
+  type SupportStoreBridge = {
+    stats?: { total_unread_admin?: number | null; partner_attention_total?: number | null } | null;
+  };
   type LogsStoreBridge = { logsTotal?: number | null };
   type AdsStoreBridge = { setCreateOpen: (open: boolean) => void };
   type DocumentsStoreBridge = { openCreateDocument: () => void };
@@ -91,6 +104,8 @@
     NAV_GROUPS,
     onClose,
     onCloseUser,
+    onCloseUpdater,
+    onOpenUpdater,
     onExportPayments,
     onLanguageChange,
     onOpenPaymentUserCard,
@@ -118,6 +133,7 @@
     statsStore,
     supportStore,
     syncBusy,
+    updaterOpen,
     translationsDirtyCount,
     translationsSaving,
     translationsStore,
@@ -161,6 +177,8 @@
     NAV_GROUPS: NavGroup[];
     onClose: () => void;
     onCloseUser: () => void;
+    onCloseUpdater: () => void;
+    onOpenUpdater: (event: MouseEvent) => void;
     onExportPayments: () => void;
     onLanguageChange: (value: string, meta: LanguageChangeMeta) => void;
     onOpenPaymentUserCard: (userId: unknown) => void;
@@ -191,6 +209,7 @@
     statsStore: StatsStoreBridge;
     supportStore: SupportStoreBridge;
     syncBusy: boolean;
+    updaterOpen: boolean;
     translationsDirtyCount: number;
     translationsSaving: boolean;
     translationsStore: TranslationsStoreBridge;
@@ -285,47 +304,53 @@
     if (adminLanguageClickGuardArmed) setAdminLanguageMenuOpen(false);
   }
 
-  // The drawer is an overlay like any dialog, so the content behind it stops
-  // scrolling while it is open instead of tracking the finger under the scrim.
+  const drawer = new MediaQuery("max-width: 1023px", false);
+  let sidebar: HTMLElement;
+  let menuButton: HTMLButtonElement;
+
   $effect(() => {
     if (!sidebarOpen) return;
-    return lockPageScroll();
+    if (!drawer.current) {
+      sidebarOpen = false;
+      return;
+    }
+    const unlock = lockPageScroll();
+    const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
+    (current ?? sidebar.querySelector("button"))?.focus();
+    function onKeydown(event: KeyboardEvent) {
+      handleDialogFocusTrap(event, sidebar, () => (sidebarOpen = false));
+    }
+    sidebar.addEventListener("keydown", onKeydown);
+    return () => {
+      sidebar.removeEventListener("keydown", onKeydown);
+      unlock();
+      menuButton?.focus({ preventScroll: true });
+    };
   });
 
   onDestroy(() => {
     clearAdminLanguageClickGuard();
-    if (partnerAttentionTimer !== null) window.clearInterval(partnerAttentionTimer);
   });
 
   const partnerAttentionPreviewMode =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("partner_admin_scenario");
-  let partnerAttentionCount = $state(0);
-  let partnerAttentionTimer: number | null = null;
-
-  async function refreshPartnerAttention(): Promise<void> {
-    if (partnerAttentionPreviewMode) return;
-    try {
-      const response = (await api("/admin/partners/attention")) as Record<string, unknown>;
-      partnerAttentionCount =
-        Number(response.pending_applications || 0) + Number(response.open_withdrawals || 0);
-    } catch {
-      // The badge is advisory; the partner section still reports its own load errors.
-    }
-  }
+  let previewAttentionCount = $state(0);
+  const partnerAttentionCount = $derived(
+    partnerAttentionPreviewMode
+      ? previewAttentionCount
+      : supportStore.stats?.partner_attention_total || 0
+  );
 
   onMount(() => {
     if (partnerAttentionPreviewMode) {
-      // Keep the large preview dataset out of the live admin's first download.
+      // Keep scenario fixtures out of the production admin download.
       void import("$lib/admin/previewMock/partnerProgram.js").then(
         ({ pendingApplicationCount, openWithdrawalCount }) => {
-          partnerAttentionCount = pendingApplicationCount + openWithdrawalCount;
+          previewAttentionCount = pendingApplicationCount + openWithdrawalCount;
         }
       );
-      return;
     }
-    void refreshPartnerAttention();
-    partnerAttentionTimer = window.setInterval(() => void refreshPartnerAttention(), 30_000);
   });
   const composition: AdminCompositionContext = {
     get at() {
@@ -357,10 +382,11 @@
     },
   };
   setContext(ADMIN_COMPOSITION, composition);
-  const runtimeSectionEntry = $derived.by(() => {
+  const currentSection = $derived.by(() => {
     void $adminExtensionRevision;
-    return ADMIN_SECTIONS.find((section) => section.id === active)?.runtimeEntry || "";
+    return ADMIN_SECTIONS.find((section) => section.id === active);
   });
+  const sectionKey = $derived(active + ":" + (currentSection?.runtimeEntry ?? ""));
 </script>
 
 <div
@@ -372,6 +398,7 @@
     <button
       type="button"
       class="admin-sidebar-backdrop"
+      tabindex="-1"
       aria-label={at("close_menu", {}, "Close menu")}
       in:fade={sidebarBackdropFade()}
       out:fade={sidebarBackdropFade()}
@@ -388,32 +415,47 @@
       onclick={closeAdminLanguageFromGuard}
     ></button>
   {/if}
-  <aside class="admin-sidebar" aria-label={at("sidebar_navigation", {}, "Admin navigation")}>
+  <aside
+    bind:this={sidebar}
+    class="admin-sidebar"
+    inert={drawer.current && !sidebarOpen}
+    aria-label={at("sidebar_navigation", {}, "Admin navigation")}
+  >
     <div class="admin-sidebar-brand">
-      <BrandMark class="admin-brand-mark" {brand} />
+      <BrandMark
+        class="admin-brand-mark"
+        {brand}
+        logoUrl={appFaviconUseCustom ? appFaviconUrl : ""}
+      />
       <div>
         <strong class="admin-brand-title">{brandTitle}</strong>
         <small>{at("panel_title", {}, "Admin Panel")}</small>
       </div>
-      <AdminButton
-        variant="ghost"
-        size="icon"
-        onclick={onClose}
-        aria-label={at("exit", {}, "Exit")}
-      >
-        <ArrowLeft size={16} />
-      </AdminButton>
+      {#if drawer.current}
+        <AdminButton
+          size="icon"
+          aria-label={at("close_menu")}
+          onclick={() => (sidebarOpen = false)}
+        >
+          <X size={18} />
+        </AdminButton>
+      {/if}
     </div>
+    <button type="button" class="admin-nav-item" onclick={onClose}>
+      <UserRound size={16} />
+      <span>{at("user_cabinet")}</span>
+    </button>
 
-    {#each NAV_GROUPS as group}
+    {#each NAV_GROUPS as group (group.id)}
       <div class="admin-sidebar-section-label">{group.label}</div>
       <nav class="admin-nav" aria-label={group.label}>
-        {#each group.items as item}
+        {#each group.items as item (item.id)}
           {@const NavIcon = dynamicComponent(item.icon)}
           <button
             type="button"
             class="admin-nav-item"
             class:active={active === item.id}
+            aria-current={active === item.id ? "page" : undefined}
             data-admin-section={item.id}
             onfocus={() => warmSectionComponent(item)}
             onpointerenter={() => warmSectionComponent(item)}
@@ -421,7 +463,7 @@
           >
             <NavIcon size={16} />
             <span>{item.label}</span>
-            <span>
+            <span class="admin-nav-badge">
               {#if item.id === "support" && supportStore.stats?.total_unread_admin}
                 <AdminBadge variant="danger">
                   <span class="numeric-badge-value">{supportStore.stats.total_unread_admin}</span>
@@ -487,6 +529,7 @@
       {/if}
       <a
         class="admin-version-link"
+        tabindex="0"
         href={appRepositoryUrl}
         target="_blank"
         rel="noopener noreferrer"
@@ -498,12 +541,14 @@
     </div>
   </aside>
 
-  <section class="admin-content" data-scroll-container>
+  <section class="admin-content" inert={drawer.current && sidebarOpen} data-scroll-container>
     <header class="admin-header" class:is-user-detail={Boolean(usersStore.openedUser)}>
       <div style="display:flex; align-items:center; gap:12px; min-width:0;">
         <button
           type="button"
+          bind:this={menuButton}
           class="admin-mobile-toggle"
+          aria-expanded={sidebarOpen}
           onclick={() => (sidebarOpen = !sidebarOpen)}
           aria-label={at("menu", {}, "Menu")}
         >
@@ -545,6 +590,7 @@
           onCreateCode={() => promosStore.setCreateOpen(true)}
           onCreateDocument={documentsStore.openCreateDocument}
           {onExportPayments}
+          {onOpenUpdater}
           onSaveSettings={() => settingsStore.saveSettings(onSaveSettings)}
           onSaveTranslations={() => translationsStore.saveTranslations(onSaveTranslations)}
           onSyncStats={statsStore.triggerSync}
@@ -578,9 +624,7 @@
             {routePrefix}
           />
         {:else}
-          <div class="admin-section-loading" aria-busy="true" aria-live="polite">
-            {at("loading", {}, "Loading…")}
-          </div>
+          <SectionSkeleton admin label={at("loading")} />
         {/if}
       {/if}
       <div
@@ -588,8 +632,21 @@
         hidden={Boolean(usersStore.openedUser)}
         style:display={usersStore.openedUser ? "none" : undefined}
       >
-        <ConfigAlertsBanner {at} section={active} onNavigate={onSetActive} />
-        {#key `${active}:${runtimeSectionEntry}`}
+        <CoreUpdateBanner
+          {at}
+          {currentLang}
+          visible={active === "stats"}
+          open={active === "stats" && updaterOpen}
+          onopen={onOpenUpdater}
+          onclose={onCloseUpdater}
+        />
+        <ConfigAlertsBanner
+          {at}
+          section={active}
+          desktop={!drawer.current}
+          onNavigate={onSetActive}
+        />
+        {#key sectionKey}
           <div
             class="admin-section-stage"
             data-admin-active-section={active}
@@ -611,11 +668,10 @@
                   {@const ActiveSectionComponent = activeSectionComponent}
                   <ActiveSectionComponent
                     {api}
-                    runtimeViewId={ADMIN_SECTIONS.find((section) => section.id === active)
-                      ?.runtimeViewId}
-                    runtimeEntry={ADMIN_SECTIONS.find((section) => section.id === active)
-                      ?.runtimeEntry}
+                    runtimeViewId={currentSection?.runtimeViewId}
+                    runtimeEntry={currentSection?.runtimeEntry}
                     {at}
+                    {t}
                     {availableFeatures}
                     {brand}
                     {currentLang}
@@ -647,13 +703,7 @@
                     onNavigateSection={onSetActive}
                   />
                 {:else if activeSectionLoading}
-                  <div class="admin-section-loading" aria-busy="true" aria-live="polite">
-                    <span class="admin-skeleton admin-skeleton-line admin-skeleton-line-short"
-                    ></span>
-                    <span class="admin-skeleton admin-skeleton-line admin-skeleton-line-strong"
-                    ></span>
-                    <span class="admin-skeleton admin-skeleton-line"></span>
-                  </div>
+                  <SectionSkeleton admin label={at("loading")} />
                 {/if}
               {/snippet}
             </AdminSectionTabs>

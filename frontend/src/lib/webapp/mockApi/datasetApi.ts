@@ -1,7 +1,14 @@
+import { createDemoPromo } from "./promoCodes";
+import { mockAudienceHistory } from "./audienceHistory";
+import { demoPartnerIdentity } from "./partnerProgram";
+import { mockRenewalForecast } from "./renewalForecast";
+import { demoPaymentIconUpload } from "./paymentIconUpload";
+import { homeBannersResponse } from "./homeBanners";
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
+import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
 import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
@@ -16,25 +23,25 @@ import {
 import { demoProviderCurrencySupport } from "./providers";
 import { demoSettingsSections, persistDemoSettings } from "./settings";
 import {
-  demoAds,
   demoPromos,
   demoSettingsChanges,
+  storeDemoSettingsChanges,
   demoSupportMessages,
   demoSupportTickets,
   demoTariffs,
-  setDemoAds,
   setDemoPromos,
   setDemoTariffs,
 } from "./state";
 import { demoTranslationsPayload } from "./translations";
-import { demoTariffOptions, demoActiveTariffs } from "./subscriptionPlans";
+import { demoActiveTariffs } from "./subscriptionPlans";
 import { sortAdminRows, type AdminSortColumn, type AdminSortValue } from "$lib/admin/tableSort.js";
-import { USERS_EXTENSION_FILTER_QUERY_PARAM } from "$lib/admin/usersRouteFilters";
+import type { components } from "$lib/api/openapi.generated";
 import {
   demoInviteesForUser,
   demoSupportCounts,
   filterDemoSupportTickets,
   filterDemoUsers,
+  demoUsersList,
   userName,
   userSnapshotForTicket,
   withDemoAvatarTickets,
@@ -45,6 +52,7 @@ import {
 const demoInformationPages = new Map<string, string>();
 const demoDocuments = loadDemoDocuments();
 let demoBirthdayCampaign: Record<string, unknown> = { enabled: false, valid_days: 7, effects: {} };
+const promoSourceRank = { manual: 0, birthday: 1, plugin: 2, survey: 3, unknown: 4 };
 
 function demoSortValue(value: unknown): AdminSortValue {
   if (value == null || typeof value === "string" || typeof value === "number") return value;
@@ -64,13 +72,20 @@ export function demoApiResponse(
     normalizeLangCode = (value: unknown) => String(value || "ru"),
   } = context;
   const method = String(options.method || "GET").toUpperCase();
+  if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
+  const banners = homeBannersResponse(cleanPath, options);
+  if (banners !== undefined) return banners;
   const params = queryParams(path);
 
+  if (cleanPath === "/admin/stats/panel") {
+    return { ok: true, panel: clone(DATASET.stats?.panel ?? null) };
+  }
   if (cleanPath === "/admin/stats") {
     const stats = clone(DATASET.stats) as DemoRecord;
+    if (params.get("include_panel") === "false") delete stats.panel;
     const users = Object.fromEntries(
       Object.entries({
-        total_users: "all",
+        total_users: "active",
         active_today: "active_today",
         banned_users: "banned",
         referral_users: "referred",
@@ -85,7 +100,9 @@ export function demoApiResponse(
     return {
       ...stats,
       users,
+      audience_history: mockAudienceHistory(users.active_subscriptions),
       subscription_mrr: 42_750,
+      renewal_forecast: mockRenewalForecast(),
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,
       active_tariffs: demoActiveTariffs(),
@@ -123,10 +140,11 @@ export function demoApiResponse(
       ],
       checked_at: new Date().toISOString(),
       panel_compatibility: {
-        version: "3.4.10",
+        version: "3.4.11",
         generation: "rw3-numeric-user-id",
         support_status: "current",
         certified_versions: [
+          "3.4.11",
           "3.4.10",
           "3.4.9",
           "3.4.8",
@@ -257,34 +275,12 @@ export function demoApiResponse(
 
   if (cleanPath === "/admin/users/relationships") return demoUserRelationships();
   if (cleanPath === "/admin/users") {
-    const withExtension = new URLSearchParams(window.location.search).has("users_extensions_demo");
-    const extension = { id: "example:segment", label: "Demo segment" };
-    const staffSelected =
-      withExtension &&
-      params.getAll(USERS_EXTENSION_FILTER_QUERY_PARAM).includes(`${extension.id}=staff`);
-    const users = filterDemoUsers(params);
-    const filtered = staffSelected ? users.filter((user) => user.user_id === 910001) : users;
-    const page = paged(filtered, params, 25);
-    const items = withDemoAvatars(page.items);
-    return {
-      ok: true,
-      users: clone(
-        withExtension
-          ? items.map((user) => ({
-              ...user,
-              extension_values: { [extension.id]: user.user_id === 910001 ? "Staff" : null },
-            }))
-          : items
-      ),
-      ...(withExtension && {
-        extension_columns: [extension],
-        extension_filters: [{ ...extension, options: [{ value: "staff", label: "Staff" }] }],
-      }),
-      tariff_options: demoTariffOptions(),
-      total: page.total,
-      page: page.page,
-      page_size: page.pageSize,
-    };
+    return clone(
+      demoUsersList(
+        params,
+        new URLSearchParams(window.location.search).has("users_extensions_demo")
+      )
+    );
   }
   if (cleanPath.startsWith("/admin/users/")) {
     const parts = cleanPath.split("/");
@@ -441,19 +437,7 @@ export function demoApiResponse(
   }
   if (cleanPath === "/admin/promos") {
     if (method === "POST") {
-      const body = jsonBody(options);
-      demoPromos().unshift({
-        id: 3900 + demoPromos().length + 1,
-        code: body.code || "DEMO",
-        bonus_days: Number(body.bonus_days || 7),
-        max_activations: Number(body.max_activations || 1),
-        current_activations: 0,
-        is_active: true,
-        valid_until: new Date(Date.now() + Number(body.valid_days || 30) * 86400000).toISOString(),
-        created_at: new Date().toISOString(),
-        created_by_admin_id: DEV_MOCK.data.user?.id || DEV_MOCK.data.user?.user_id,
-      });
-      return { ok: true, promo: clone(demoPromos()[0]) };
+      return { ok: true, promo: clone(createDemoPromo(jsonBody(options))) };
     }
     const now = Date.now();
     const search = String(params.get("search") || "")
@@ -478,6 +462,7 @@ export function demoApiResponse(
       )
         return false;
       if (scope && String(promo.applies_to || "all").toLowerCase() !== scope) return false;
+      if (kind === "partner" && !promo.partner_id) return false;
       if (kind === "personal" && !promo.user_id) return false;
       if (kind === "shared" && promo.user_id) return false;
       const expired = Boolean(promo.valid_until) && Date.parse(String(promo.valid_until)) <= now;
@@ -496,6 +481,21 @@ export function demoApiResponse(
           desc: "code_desc",
           defaultDirection: "asc",
           value: (row) => demoSortValue(row.code),
+        },
+        {
+          asc: "source_asc",
+          desc: "source_desc",
+          defaultDirection: "asc",
+          value: (row) => {
+            const source = row.issuance_source as
+              components["schemas"]["PromoIssuanceSourceOut"] | undefined;
+            return [
+              promoSourceRank[source?.kind ?? "unknown"],
+              source?.plugin,
+              source?.reason ?? demoSortValue(row.origin),
+              demoSortValue(row.id),
+            ];
+          },
         },
         {
           asc: "type_asc",
@@ -563,9 +563,22 @@ export function demoApiResponse(
     );
     return {
       ok: true,
-      promos: clone(page.items),
+      promos: clone(
+        page.items.map((promo) => {
+          const payload = encodeURIComponent(`promo_${String(promo.code)}`);
+          const partner = promo.partner_id ? demoPartnerIdentity(promo.partner_id) : null;
+          return {
+            ...promo,
+            partner_label: partner?.label ?? null,
+            partner_user: partner?.user ?? null,
+            bot_link: `https://t.me/minishop_demo_bot?start=${payload}`,
+            webapp_link: `https://t.me/minishop_demo_bot?startapp=${payload}`,
+          };
+        })
+      ),
       total: page.total,
       owned_total: allPromos.filter((promo) => Boolean(promo.user_id)).length,
+      balance_currency: "RUB",
       page: page.page,
       page_size: page.pageSize,
     };
@@ -595,41 +608,16 @@ export function demoApiResponse(
       setDemoPromos(demoPromos().filter((item) => item.id !== id));
       return { ok: true };
     }
-    Object.assign(promo, jsonBody(options));
+    const body = jsonBody(options);
+    if ("balance_amount_minor" in body) {
+      body.balance_currency = body.balance_amount_minor ? promo.balance_currency || "RUB" : null;
+    }
+    Object.assign(promo, body);
     return { ok: true, promo: clone(promo) };
   }
 
-  if (cleanPath === "/admin/ads") {
-    if (method === "POST") {
-      const body = jsonBody(options);
-      demoAds().unshift({
-        id: 900 + demoAds().length + 1,
-        source: body.source || "demo",
-        start_param: body.start_param || "demo_campaign",
-        cost: Number(body.cost || 0),
-        is_active: true,
-        created_at: new Date().toISOString(),
-        stats: { users: 0, trial_activations: 0, payments: 0, revenue: 0 },
-      });
-      return { ok: true, campaign: clone(demoAds()[0]) };
-    }
-    return { ok: true, campaigns: clone(demoAds()), totals: clone(DATASET.adsTotals || {}) };
-  }
-  if (cleanPath.startsWith("/admin/ads/")) {
-    const parts = cleanPath.split("/");
-    const id = Number(parts[3]);
-    const campaign = demoAds().find((item) => item.id === id);
-    if (!campaign) return { ok: false, error: "not_found" };
-    if (parts[4] === "toggle") {
-      campaign.is_active = !campaign.is_active;
-      return { ok: true, campaign: clone(campaign) };
-    }
-    if (method === "DELETE") {
-      setDemoAds(demoAds().filter((item) => item.id !== id));
-      return { ok: true };
-    }
-    return { ok: true, campaign: clone(campaign) };
-  }
+  const advertising = advertisingCampaignsDemoResponse(cleanPath, method, options, clone);
+  if (advertising !== undefined) return advertising;
 
   if (cleanPath === "/admin/backups") {
     const backups = clone(DATASET.backups);
@@ -675,6 +663,10 @@ export function demoApiResponse(
     const body = jsonBody(options);
     const deletes = (body.deletes || []) as string[];
     for (const key of deletes) demoSettingsChanges.set(key, { deleted: true });
+    if (deletes.includes("WEBAPP_ADMIN_ON_START")) {
+      DEV_MOCK.data.settings.admin_on_start = true;
+      storeDemoSettingsChanges();
+    }
     persistDemoSettings((body.updates || {}) as DemoRecord);
     return {
       ok: true,
@@ -813,6 +805,14 @@ export function demoApiResponse(
     };
   }
 
+  if (cleanPath === "/admin/panel/external-squads")
+    return {
+      ok: true,
+      squads: [
+        { uuid: "18238ad3-c579-452b-a192-a0de0888d44c", name: "Standard" },
+        { uuid: "99e2880b-befa-45ca-9afd-ba383a6bff49", name: "Premium" },
+      ],
+    };
   if (cleanPath === "/admin/panel/internal-squads") {
     return {
       ok: true,
@@ -830,7 +830,7 @@ export function demoApiResponse(
     return { ok: true, applied: 1, reverted: 0, file_written: false };
   }
   if (cleanPath === "/admin/translations") {
-    return { ok: true, ...demoTranslationsPayload(clone) };
+    return { ok: true, ...demoTranslationsPayload(clone, params) };
   }
 
   if (cleanPath === "/admin/support/stats") return { ok: true, stats: demoSupportCounts() };

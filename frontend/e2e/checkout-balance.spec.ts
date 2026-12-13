@@ -1,6 +1,32 @@
 import { expect, test } from "@playwright/test";
 
+test("balance code link confirms the credited amount", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo/runtime/home?mock=checkout-balance-partial&startapp=promo_BALANCE150");
+  const dialog = page.getByRole("dialog", { name: "Промокод активирован" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/На личный баланс начислено.+150,50/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("balance-code-credited.png") });
+});
+
 for (const width of [390, 1280]) {
+  test(`activation link opens checkout with the adjusted price at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/demo/runtime/home?mock=checkout-balance-partial&startapp=promo_DEMO20");
+    const dialog = page.locator(".dialog-card.webapp-payment-dialog");
+    await expect(dialog).toBeVisible();
+    const code = dialog.locator(".checkout-promo-input");
+    await expect(code).toHaveValue("DEMO20");
+    await expect(code).toHaveAttribute("readonly", "");
+    await expect(dialog.locator(".payment-submit-button .promo-price-pair")).toBeVisible();
+    await expect(page).not.toHaveURL(/startapp=/);
+    await page.screenshot({ path: testInfo.outputPath(`activation-link-${width}.png`) });
+    await dialog.locator(".dialog-close-button").click();
+    await expect(dialog).toBeHidden();
+  });
+
   test(`code entry selects the first compatible method at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const errors: string[] = [];

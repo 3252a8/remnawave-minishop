@@ -19,6 +19,7 @@ export type UsersStoreBridge = {
   removeUserInternalSquadOverride: (squadUuid: string) => void | Promise<void>;
   refreshUserSquadOverrides: () => void | Promise<void>;
   saveUserExternalSquadOverride: () => void | Promise<void>;
+  updateReferralRewardChoice: (choice: "days" | "balance") => Promise<boolean>;
   updateUserNotificationPreferences: (preferences: NotificationPreferences) => void | Promise<void>;
 };
 

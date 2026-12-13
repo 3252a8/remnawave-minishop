@@ -1,16 +1,19 @@
-# Resolve the application version from .git at build time and emit a tiny
-# .build-version file. The .git tree is consumed in this throwaway stage and
-# never copied into the runtime image; only the tag + commit version string and
-# a low-cardinality build provenance marker ship. Non-main builds include the
-# branch name so they are visibly distinct from release builds. This matches the
-# runtime fallback chain in _resolve_app_version (REMNAWAVE_MINISHOP_VERSION env
-# > .build-version file > live git > "dev+unknown") so the admin sidebar always
-# shows a tag / sha even though the runtime images have no git tooling and no
-# .git tree.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS version-builder
+# Official builds receive verified Git metadata from CI. Only a local source
+# build needs Git or the checkout history in its build context.
+ARG VERSION_SOURCE=git
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS version-input-ci
+WORKDIR /repo
+
+FROM version-input-ci AS version-input-git
 COPY deploy/docker/retry_apk.sh /tmp/retry_apk.sh
 RUN sh /tmp/retry_apk.sh add --no-cache git
-WORKDIR /repo
+RUN --mount=type=bind,source=.git,target=/repo/.git \
+    git config --global --add safe.directory /repo && \
+    { git describe --tags --abbrev=0 2>/dev/null || true; } > /git-tag && \
+    { git rev-parse --short HEAD 2>/dev/null || true; } > /git-commit && \
+    { git symbolic-ref --quiet --short HEAD 2>/dev/null || true; } > /git-branch
+
+FROM version-input-${VERSION_SOURCE} AS version-builder
 ARG REMNAWAVE_MINISHOP_BRANCH=""
 ARG GIT_BRANCH=""
 ARG BRANCH_NAME=""
@@ -19,17 +22,14 @@ ARG CI_COMMIT_REF_NAME=""
 ARG REMNAWAVE_MINISHOP_BUILD_PROVENANCE="custom"
 ARG REMNAWAVE_MINISHOP_BUILD_TAG=""
 ARG REMNAWAVE_MINISHOP_BUILD_COMMIT=""
-RUN --mount=type=bind,source=.git,target=/repo/.git \
-    set -eu; \
+RUN set -eu; \
     tag="$REMNAWAVE_MINISHOP_BUILD_TAG"; \
     sha="$REMNAWAVE_MINISHOP_BUILD_COMMIT"; \
     branch="${REMNAWAVE_MINISHOP_BRANCH:-${GIT_BRANCH:-${BRANCH_NAME:-${GITHUB_REF_NAME:-${CI_COMMIT_REF_NAME:-}}}}}"; \
-    if [ -z "$sha" ]; then \
-        git config --global --add safe.directory /repo; \
-        if [ -z "$tag" ]; then tag=$(git describe --tags --abbrev=0 2>/dev/null || true); fi; \
-        if [ -z "$sha" ]; then sha=$(git rev-parse --short HEAD 2>/dev/null || true); fi; \
-        if [ -z "$branch" ]; then branch=$(git branch --show-current 2>/dev/null || true); fi; \
-        if [ -z "$branch" ]; then branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true); fi; \
+    if [ -z "$sha" ] && [ -f /git-commit ]; then \
+        sha=$(cat /git-commit); \
+        tag=${tag:-$(cat /git-tag)}; \
+        branch=${branch:-$(cat /git-branch)}; \
     fi; \
     case "$branch" in \
         refs/heads/*) branch="${branch#refs/heads/}" ;; \
@@ -62,7 +62,7 @@ RUN --mount=type=bind,source=.git,target=/repo/.git \
     printf '%s' "$provenance" > /build-provenance
 
 
-FROM ubuntu:24.04@sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5 AS python-dependencies
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python-dependencies
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -72,19 +72,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Reuse the publication nonce so Ubuntu security upgrades cannot stay cached
-# across published build attempts, just like the Alpine package refresh below.
+# The publisher rotates this cache key daily and forces a fresh release or retry.
 ARG REMNAWAVE_MINISHOP_APK_REFRESH=""
 
-# A 502 from an Ubuntu mirror fails the image build outright, so index refreshes
-# retry instead of taking the release down with them.
+# Ubuntu's minimal base has no CA bundle before the first APT install.
+COPY --from=version-input-ci /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
+# Use the Azure archive for amd64 builds and retry failed index downloads.
 RUN set -eux; \
     : "$REMNAWAVE_MINISHOP_APK_REFRESH"; \
+    sed -i -E 's#^URIs: http://(archive|security)\.ubuntu\.com/ubuntu/?$#URIs: https://azure.archive.ubuntu.com/ubuntu/#' \
+      /etc/apt/sources.list.d/ubuntu.sources; \
     printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
       > /etc/apt/apt.conf.d/99-minishop-retries; \
     apt_update_with_retries() { \
       for attempt in 1 2 3 4 5; do \
-        if apt-get update; then return 0; fi; \
+        if apt-get update --error-on=any; then return 0; fi; \
         echo "apt-get update failed (attempt ${attempt}/5), retrying" >&2; \
         sleep "$((attempt * 10))"; \
       done; \
@@ -95,49 +98,55 @@ RUN set -eux; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates \
       curl \
-      gnupg \
       python3.12 \
       python3.12-venv; \
     # CVE-2026-111497: require the fixed Noble Brotli decoder used by curl.
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libbrotli1)" ge '1.1.0-2ubuntu0.1'; \
     . /etc/os-release; \
     install -d /usr/share/postgresql-common/pgdg; \
+    # APT accepts the upstream ASCII-armored key directly.
     curl --fail --silent --show-error --location \
       --retry 4 --retry-all-errors --retry-max-time 150 --connect-timeout 15 --max-time 45 \
-      --output /tmp/pgdg-key.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
-    gpg --dearmor --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg /tmp/pgdg-key.asc; \
-    rm /tmp/pgdg-key.asc; \
-    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+      --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
       > /etc/apt/sources.list.d/pgdg.list; \
     apt_update_with_retries; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-client-17; \
     python3.12 -m venv "$VIRTUAL_ENV"; \
-    # Keep curl in the runtime image: it backs the container healthcheck. A
-    # spawned curl is far cheaper than booting a full Python interpreter every
-    # interval. Only gnupg (build-time key import) is purged here.
-    apt-get purge -y --auto-remove gnupg; \
+    # Python 3.12 seeds only pip. Keep Ubuntu's matching ensurepip module for
+    # new virtual environments, then supply the same pip wheel used below.
+    cp -a /usr/lib/python3.12/ensurepip /tmp/ensurepip; \
+    apt-get purge -y python3.12-venv python3-pip-whl python3-setuptools-whl; \
+    mv /tmp/ensurepip /usr/lib/python3.12/ensurepip; \
     rm -rf /var/lib/apt/lists/*
 
 RUN useradd -u 10001 -m appuser
 
 COPY backend/requirements.txt backend/requirements.txt
-COPY deploy/docker/refresh_pip_vendor.py /tmp/refresh_pip_vendor.py
-RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile --upgrade "pip==26.3" && \
-    pip install --no-compile --no-deps --only-binary=:all: --target /tmp/pip-vendor-fixes \
-      "setuptools==80.9.0" && \
-    pip install --no-compile -r backend/requirements.txt && \
-    python /tmp/refresh_pip_vendor.py /tmp/pip-vendor-fixes && \
-    rm -rf /tmp/pip-vendor-fixes /tmp/refresh_pip_vendor.py
+RUN --mount=type=bind,source=deploy/docker/refresh_pip_vendor.py,target=/tmp/refresh_pip_vendor.py \
+    --mount=type=cache,target=/root/.cache/pip \
+    set -eu; \
+    tools=/tmp/pip-wheel; \
+    pip_version=26.3; \
+    pip install --only-binary=:all: --no-compile --target "$tools" "wheel==0.48.0" "packaging==26.3"; \
+    pip download --only-binary=:all: --no-deps --dest "$tools" "pip==$pip_version"; \
+    PYTHONPATH="$tools" python -m wheel unpack --dest "$tools" "$tools"/pip-*.whl; \
+    python /tmp/refresh_pip_vendor.py "$tools/pip-$pip_version"; \
+    SOURCE_DATE_EPOCH=315532800 PYTHONPATH="$tools" python -m wheel pack --dest-dir "$tools" "$tools/pip-$pip_version"; \
+    pip install --no-index --no-deps --no-compile "$tools"/pip-*.whl; \
+    install -D -m 0644 -t /usr/share/python-wheels "$tools"/pip-*.whl; \
+    rm -rf "$tools"; \
+    python -m pip install --no-compile -r backend/requirements.txt; \
+    python -m pip check
 
 FROM python-dependencies AS python-base
 
-COPY locales ./locales
-COPY data ./data
-COPY backend ./backend
+COPY --link locales ./locales
+COPY --chown=appuser:appuser data ./data
 RUN mkdir -p /app/logs /app/data \
     && if [ ! -f /app/data/locales-overrides.json ]; then printf '{}\n' > /app/data/locales-overrides.json; fi \
-    && chown -R appuser:appuser /app/logs /app/data
+    && chown appuser:appuser /app/logs /app/data /app/data/locales-overrides.json
+COPY --link backend ./backend
 COPY --from=version-builder /build-version /app/.build-version
 COPY --from=version-builder /build-tag /app/.build-tag
 COPY --from=version-builder /build-commit /app/.build-commit
@@ -146,26 +155,32 @@ COPY --from=version-builder /build-provenance /app/.build-provenance
 USER appuser
 
 
-FROM node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS node-runtime
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS node-runtime
 
-FROM node-runtime AS frontend-builder
+FROM node-runtime AS blacklist-builder
 
 WORKDIR /app/frontend
 
-COPY frontend/package.json frontend/package-lock.json* ./
+COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
-    if [ -f package-lock.json ]; then npm ci; else npm install; fi
+    npm ci --no-audit --no-fund
 
+COPY frontend/plugins/blacklist ./plugins/blacklist
+COPY frontend/scripts/build-blacklist.mjs ./scripts/build-blacklist.mjs
+COPY backend/bot/plugins/builtin/blacklist ../backend/bot/plugins/builtin/blacklist
+RUN npm run build:blacklist
+
+FROM blacklist-builder AS frontend-builder
 COPY frontend ./
 COPY backend/config/defaults/svg_policy.json ../backend/config/defaults/svg_policy.json
-RUN mkdir -p ../backend/bot/app/web/templates
-
 RUN npm run build:webapp
 COPY backend/bot/app/web/templates/subscription_webapp.html ../backend/bot/app/web/templates/subscription_webapp.html
 RUN node ./scripts/prepare_nginx_assets.mjs --out ../frontend-nginx-dist
 
 
 FROM python-base AS backend
+
+COPY --link --from=blacklist-builder /app/backend/bot/plugins/builtin/blacklist/dist/ ./backend/bot/plugins/builtin/blacklist/dist/
 
 USER root
 
@@ -178,9 +193,8 @@ USER root
 # revalidate -> stale CSS and a broken-looking Mini App on iOS only. Pull the
 # freshly built assets (the same hashes the nginx image serves) into the image so
 # the shell emits immutable, cache-busting URLs.
-COPY --from=frontend-builder /app/backend/bot/app/web/templates/ ./backend/bot/app/web/templates/
-COPY deploy/docker/backend-entrypoint.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/backend-entrypoint.sh
+COPY --link --from=frontend-builder /app/backend/bot/app/web/templates/ ./backend/bot/app/web/templates/
+COPY --chmod=755 deploy/docker/backend-entrypoint.sh /usr/local/bin/
 ENTRYPOINT ["/usr/local/bin/backend-entrypoint.sh"]
 
 # GitHub source URL (disabled): https://github.com/3252a8/remnawave-minishop
@@ -193,7 +207,7 @@ EXPOSE 8080 8081
 CMD ["python", "backend/plugin_launcher.py", "backend"]
 
 
-FROM docker:29.9.3-cli@sha256:5a7af0dcb0e46c803efe9b45371dd21cb500e5b4453250394ac6f06d49b6e6f1 AS docker-test-tools
+FROM docker:29.10.1-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c AS docker-test-tools
 
 FROM python-dependencies AS qa-deps
 
@@ -204,6 +218,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
       bash \
       git \
+      libatomic1 \
       openssl \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-dev.txt /tmp/requirements-dev.txt
@@ -214,17 +229,22 @@ COPY --from=docker-test-tools /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-test-tools /usr/local/libexec/docker/cli-plugins /usr/local/libexec/docker/cli-plugins
 COPY --from=node-runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node --version && npm --version
 LABEL minishop.test.runtime="core" minishop.local.keep="true"
 WORKDIR /workspace
 CMD ["python", "-m", "pytest"]
 
 FROM qa-deps AS qa
-COPY . /workspace
+# Keep Git history out of the QA layer on supported Docker 25 builders too.
+RUN --mount=type=bind,target=/src \
+    find /src -mindepth 1 -maxdepth 1 ! -name .git -exec cp -a -t /workspace -- {} +
 CMD ["python", "-m", "pytest"]
 
 
 FROM python-base AS worker
+
+COPY --link --from=blacklist-builder /app/backend/bot/plugins/builtin/blacklist/dist/ ./backend/bot/plugins/builtin/blacklist/dist/
 
 # GitHub source URL (disabled): https://github.com/3252a8/remnawave-minishop
 LABEL org.opencontainers.image.source="https://gitlab.com/3252a8/remnawave-minishop" \
@@ -235,39 +255,32 @@ LABEL org.opencontainers.image.source="https://gitlab.com/3252a8/remnawave-minis
 CMD ["python", "backend/plugin_launcher.py", "worker"]
 
 
-FROM nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598 AS nginx-brotli-builder
+FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS nginx-brotli-builder
 
-# Refresh Alpine packages for every published source revision.
-ARG REMNAWAVE_MINISHOP_APK_REFRESH=""
+# Only the static module ships: it serves files compressed by the web build.
+# The pinned nginx base determines its ABI. Release builds refresh the tools.
 COPY deploy/docker/retry_apk.sh /tmp/retry_apk.sh
+RUN sh /tmp/retry_apk.sh add --no-cache gcc linux-headers make musl-dev pcre2-dev zlib-dev
 RUN set -eu; \
-    : "$REMNAWAVE_MINISHOP_APK_REFRESH"; \
-    sh /tmp/retry_apk.sh upgrade --no-cache; \
-    sh /tmp/retry_apk.sh add --no-cache \
-        build-base \
-        git \
-        linux-headers \
-        openssl-dev \
-        pcre2-dev \
-        wget \
-        zlib-dev; \
     nginx_version="$(nginx -v 2>&1 | sed 's#nginx version: nginx/##')"; \
     cd /tmp; \
-    wget -q "https://nginx.org/download/nginx-${nginx_version}.tar.gz"; \
-    tar -xzf "nginx-${nginx_version}.tar.gz"; \
-    git clone --branch v1.0.0rc --depth 1 --recurse-submodules \
-        https://github.com/google/ngx_brotli.git; \
+    curl -fsSL --retry 4 --retry-all-errors -o nginx.tar.gz "https://nginx.org/download/nginx-${nginx_version}.tar.gz"; \
+    tar -xzf nginx.tar.gz; \
+    curl -fsSL --retry 4 --retry-all-errors -o ngx_brotli.tar.gz \
+      https://codeload.github.com/google/ngx_brotli/tar.gz/25f86f0bac1101b6512135eac5f93c49c63609e3; \
+    echo 'd044ea1393d0a5cf6ddfaf44bd0f5df3e295ab8f02fd45be8da4c868524e0c93  ngx_brotli.tar.gz' | sha256sum -c -; \
+    mkdir ngx_brotli; tar -xzf ngx_brotli.tar.gz -C ngx_brotli --strip-components=1; \
     cd "nginx-${nginx_version}"; \
     ./configure \
         --with-compat \
         --with-cc-opt='-Wno-error=vla-parameter -Wno-error=unterminated-string-initialization' \
-        --add-dynamic-module=../ngx_brotli; \
+        --add-dynamic-module=../ngx_brotli/static; \
     make modules; \
     mkdir -p /brotli-modules; \
-    cp objs/ngx_http_brotli_static_module.so /brotli-modules/
+    strip -o /brotli-modules/ngx_http_brotli_static_module.so objs/ngx_http_brotli_static_module.so
 
 
-FROM nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598 AS frontend
+FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS frontend
 
 ARG REMNAWAVE_MINISHOP_APK_REFRESH=""
 COPY deploy/docker/retry_apk.sh /tmp/retry_apk.sh
@@ -281,15 +294,18 @@ COPY --from=nginx-brotli-builder /brotli-modules/ngx_http_brotli_static_module.s
 RUN set -eu; \
     : "$REMNAWAVE_MINISHOP_APK_REFRESH"; \
     sh /tmp/retry_apk.sh upgrade --no-cache; \
+    if apk info --installed 'libxml2<2.13.9-r5' >/dev/null; then \
+        echo 'The frontend requires the Alpine libxml2 security fix in 2.13.9-r5 or later.' >&2; exit 1; \
+    fi; \
+    if ! apk info --installed 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2' >/dev/null; then \
+        echo 'The frontend requires the Alpine OpenSSL security fix in 3.5.9-r2 or later.' >&2; exit 1; \
+    fi; \
     rm /tmp/retry_apk.sh; \
     sed -i '1i load_module modules/ngx_http_brotli_static_module.so;' /etc/nginx/nginx.conf
 COPY deploy/docker/frontend/nginx.conf /etc/nginx/minishop/default.conf.template
-COPY deploy/docker/frontend/00-startup-banner.sh /docker-entrypoint.d/00-startup-banner.sh
+COPY --chmod=755 deploy/docker/frontend/00-startup-banner.sh /docker-entrypoint.d/00-startup-banner.sh
 COPY deploy/docker/frontend/robots.txt /usr/share/nginx/html/robots.txt
-RUN set -eu; \
-    find /docker-entrypoint.d -type f -name '*.sh' -exec sed -i 's/\r$//' {} +; \
-    chmod +x /docker-entrypoint.d/00-startup-banner.sh
-COPY --from=frontend-builder /app/frontend-nginx-dist/ /usr/share/nginx/html/
+COPY --link --from=frontend-builder /app/frontend-nginx-dist/ /usr/share/nginx/html/
 COPY --from=version-builder /build-tag /build-tag
 COPY --from=version-builder /build-commit /build-commit
 

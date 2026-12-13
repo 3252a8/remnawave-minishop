@@ -367,6 +367,12 @@
   .admin-user-facts .admin-user-ref-row:has(.admin-user-ref-value small) {
     grid-column: 1 / -1;
   }
+  .admin-user-facts.admin-meta-list > .admin-user-reward-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-user-facts .admin-user-reward-row > .admin-btn {
+    width: 100%;
+  }
   .admin-user-facts.admin-meta-list > li {
     padding: 10px;
   }
@@ -778,13 +784,13 @@
   gap: 6px;
   flex-wrap: wrap;
 }
-.admin-user-log-content {
+.admin-table .admin-cell-wrap.admin-user-log-content {
   white-space: pre-wrap;
   word-break: break-word;
   max-width: 520px;
 }
 @media (max-width: 640px) {
-  .admin-user-log-content {
+  .admin-table .admin-cell-wrap.admin-user-log-content {
     max-width: 100%;
   }
 }

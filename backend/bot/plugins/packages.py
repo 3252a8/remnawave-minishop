@@ -32,9 +32,10 @@ from bot.utils.app_version import resolve_app_version_tag
 from config.theme_packages.paths import atomic_bytes, registry_lock
 
 from .capabilities import CORE_PLUGIN_CAPABILITIES
+from .shipped import BLACKLIST_ENTRY, BLACKLIST_ID, blacklist_installation, is_bundled
 
-MAX_ARCHIVE_BYTES = 96 * 1024 * 1024
-MAX_UNPACKED_BYTES = 384 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
+MAX_UNPACKED_BYTES = 1024 * 1024 * 1024
 MAX_FILES = 4096
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9-]{1,63}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -310,13 +311,21 @@ def _validate_manifest(manifest: dict[str, Any]) -> None:
                     raise PluginPackageError("invalid_frontend_manifest")
 
 
-def inspect_archive(root: Path, body: bytes) -> Candidate:
+def _sha256_file(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def inspect_archive(
+    root: Path, body: bytes | Path, *, image_public_key: str | None = None
+) -> Candidate:
     """Check an archive without importing code or running build hooks."""
-    if len(body) > MAX_ARCHIVE_BYTES:
+    size = body.stat().st_size if isinstance(body, Path) else len(body)
+    if size > MAX_ARCHIVE_BYTES:
         raise PluginPackageError("archive_too_large", status=413)
-    digest = hashlib.sha256(body).hexdigest()
+    digest = _sha256_file(body) if isinstance(body, Path) else hashlib.sha256(body).hexdigest()
     try:
-        archive = zipfile.ZipFile(io.BytesIO(body))
+        archive = zipfile.ZipFile(body if isinstance(body, Path) else io.BytesIO(body))
     except zipfile.BadZipFile as exc:
         raise PluginPackageError("invalid_zip") from exc
     with archive:
@@ -353,13 +362,28 @@ def inspect_archive(root: Path, body: bytes) -> Candidate:
         if names != set(expected_files) | {"plugin.json", "signatures/ed25519.sig"}:
             raise PluginPackageError("package_file_set_mismatch")
         for name, expected in expected_files.items():
-            if hashlib.sha256(archive.read(name)).hexdigest() != expected:
+            checksum = hashlib.sha256()
+            with archive.open(name) as stream:
+                while chunk := stream.read(256 * 1024):
+                    checksum.update(chunk)
+            if checksum.hexdigest() != expected:
                 raise PluginPackageError("package_file_hash_mismatch")
         embedded_key = manifest.get("publisher_public_key")
         if embedded_key is not None and not isinstance(embedded_key, str):
             raise PluginPackageError("invalid_publisher_key")
         pinned_key = _trust_keys(root).get(manifest["publisher"])
         key_base64 = pinned_key
+        if image_public_key is not None:
+            try:
+                raw_image_key = base64.b64decode(image_public_key, validate=True)
+                Ed25519PublicKey.from_public_bytes(raw_image_key)
+            except ValueError as exc:
+                raise PluginPackageError("invalid_publisher_key") from exc
+            if hashlib.sha256(raw_image_key).hexdigest() != manifest.get("publisher_fingerprint"):
+                raise PluginPackageError("image_publisher_key_mismatch")
+            if pinned_key is not None and pinned_key != image_public_key:
+                raise PluginPackageError("publisher_key_rotation_requires_recovery", status=409)
+            key_base64 = image_public_key
         if embedded_key is not None:
             try:
                 raw_key = base64.b64decode(embedded_key, validate=True)
@@ -373,6 +397,8 @@ def inspect_archive(root: Path, body: bytes) -> Candidate:
             key_base64 = embedded_key
         if not key_base64:
             return Candidate(digest, manifest, False, "publisher_not_trusted")
+        if archive.getinfo("signatures/ed25519.sig").file_size != 64:
+            raise PluginPackageError("invalid_package_signature")
         try:
             key = Ed25519PublicKey.from_public_bytes(base64.b64decode(key_base64, validate=True))
             key.verify(archive.read("signatures/ed25519.sig"), _canonical_manifest(manifest))
@@ -405,11 +431,18 @@ def _write_state(root: Path, state: dict[str, Any]) -> None:
 
 
 def stage_archive(
-    root: Path, body: bytes, actor: int, source: dict[str, str] | None = None
+    root: Path, body: bytes | Path, actor: int, source: dict[str, str] | None = None
 ) -> dict[str, Any]:
     candidate = inspect_archive(root, body)
     if not candidate.trusted:
         raise PluginPackageError(candidate.reason, status=403)
+    operation_id = _stage_archive(root, body, actor, source, candidate.digest)
+    return {"operation_id": operation_id, **candidate.public()}
+
+
+def _stage_archive(
+    root: Path, body: bytes | Path, actor: int, source: dict[str, str] | None, digest: str
+) -> str:
     operation_id = uuid.uuid4().hex
     with registry_lock(root):
         for existing_stage in (root / "staging").glob("*/operation.json"):
@@ -419,21 +452,54 @@ def stage_archive(
                 continue
             if (
                 existing.get("actor") == actor
-                and existing.get("digest") == candidate.digest
+                and existing.get("digest") == digest
                 and existing.get("source") == source
                 and existing.get("status") == "staged"
             ):
-                return {"operation_id": existing_stage.parent.name, **candidate.public()}
+                return existing_stage.parent.name
         stage = root / "staging" / operation_id
         stage.mkdir(parents=True, exist_ok=False)
-        atomic_bytes(stage / "package.zip", body)
-        atomic_bytes(
-            stage / "operation.json",
-            _canonical_manifest(
-                {"actor": actor, "digest": candidate.digest, "status": "staged", "source": source}
-            ),
-        )
-    return {"operation_id": operation_id, **candidate.public()}
+        try:
+            if isinstance(body, Path):
+                shutil.copyfile(body, stage / "package.zip")
+            else:
+                atomic_bytes(stage / "package.zip", body)
+            atomic_bytes(
+                stage / "operation.json",
+                _canonical_manifest(
+                    {
+                        "actor": actor,
+                        "digest": digest,
+                        "status": "staged",
+                        "source": source,
+                    }
+                ),
+            )
+        except OSError:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise
+    return operation_id
+
+
+def _install_verified_release(archive_path: Path, candidate: Candidate, release: Path) -> None:
+    if release.exists():
+        return
+    release.parent.mkdir(parents=True, exist_ok=True)
+    temporary = Path(tempfile.mkdtemp(prefix=".release-", dir=release.parent))
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            for name in candidate.manifest["files"]:
+                destination = temporary.joinpath(*PurePosixPath(name).parts)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(name) as stream, destination.open("wb") as output:
+                    shutil.copyfileobj(stream, output, length=256 * 1024)
+            signature = archive.read("signatures/ed25519.sig")
+        atomic_bytes(temporary / "plugin.json", _canonical_manifest(candidate.manifest))
+        atomic_bytes(temporary / "signatures/ed25519.sig", signature)
+        os.replace(temporary, release)
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
 
 
 def activate_staged(
@@ -460,12 +526,14 @@ def activate_staged(
         state = read_state(root)
         if state["generation"] != expected_generation:
             raise PluginPackageError("generation_conflict", status=409)
-        body = (stage / "package.zip").read_bytes()
-        candidate = inspect_archive(root, body)
+        archive_path = stage / "package.zip"
+        candidate = inspect_archive(root, archive_path)
         if candidate.digest != digest or not candidate.trusted:
             raise PluginPackageError("candidate_changed", status=409)
         plugin_id = candidate.manifest["id"]
         installed = state["installations"].get(plugin_id)
+        if installed and is_bundled(plugin_id, installed):
+            raise PluginPackageError("plugin_managed_by_image", status=409)
         if (
             installed
             and installed["publisher"] != candidate.manifest["publisher"]
@@ -481,23 +549,7 @@ def activate_staged(
         ):
             raise PluginPackageError("plugin_managed_by_image", status=409)
         release = root / "releases" / plugin_id / digest
-        if not release.exists():
-            release.parent.mkdir(parents=True, exist_ok=True)
-            temporary = Path(tempfile.mkdtemp(prefix=".release-", dir=release.parent))
-            try:
-                with zipfile.ZipFile(io.BytesIO(body)) as archive:
-                    for name in candidate.manifest["files"]:
-                        destination = temporary.joinpath(*PurePosixPath(name).parts)
-                        destination.parent.mkdir(parents=True, exist_ok=True)
-                        destination.write_bytes(archive.read(name))
-                    signature = archive.read("signatures/ed25519.sig")
-                atomic_bytes(temporary / "plugin.json", _canonical_manifest(candidate.manifest))
-                signature_path = temporary / "signatures" / "ed25519.sig"
-                atomic_bytes(signature_path, signature)
-                os.replace(temporary, release)
-            finally:
-                if temporary.exists():
-                    shutil.rmtree(temporary)
+        _install_verified_release(archive_path, candidate, release)
         state["installations"][plugin_id] = {
             "digest": digest,
             "version": candidate.manifest["version"],
@@ -565,6 +617,10 @@ def remove_plugin(root: Path, plugin_id: str, actor: int, generation: int) -> di
         if (entry.get("source") or {}).get("kind") == "image":
             raise PluginPackageError("image_plugin_cannot_remove", status=409)
         del state["installations"][plugin_id]
+        # Removing a legacy standalone copy reveals the disabled image version.
+        shipped = blacklist_installation() if plugin_id == BLACKLIST_ID else None
+        if shipped:
+            state["installations"][plugin_id] = dict(shipped)
         state["generation"] += 1
         state.setdefault("operations", []).append(
             {
@@ -587,6 +643,16 @@ def managed_entry_points(root: Path) -> list[metadata.EntryPoint]:
     for plugin_id, entry in sorted(read_state(root)["installations"].items()):
         if not entry["enabled"]:
             continue
+        if is_bundled(plugin_id, entry):
+            shipped = blacklist_installation()
+            if not shipped or entry["digest"] != shipped["digest"]:
+                raise PluginPackageError("image_package_backend_not_ready")
+            entry_points.append(
+                metadata.EntryPoint(
+                    name=BLACKLIST_ID, value=BLACKLIST_ENTRY, group="minishop.plugins"
+                )
+            )
+            continue
         release = root / "releases" / plugin_id / entry["digest"]
         manifest = _json_object((release / "plugin.json").read_bytes(), "invalid_plugin_manifest")
         _validate_manifest(manifest)
@@ -602,7 +668,7 @@ def managed_entry_points(root: Path) -> list[metadata.EntryPoint]:
             raise PluginPackageError("invalid_package_signature") from exc
         for name, digest in manifest["files"].items():
             path = release.joinpath(*PurePosixPath(name).parts)
-            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            if not path.is_file() or _sha256_file(path) != digest:
                 raise PluginPackageError("package_file_hash_mismatch")
         backend = release / "backend"
         if str(backend) not in sys.path:
@@ -621,12 +687,36 @@ def package_root() -> Path:
     return Path(os.environ.get("MINISHOP_PLUGIN_STORE", "data/plugin-store")).expanduser()
 
 
+def _select_bundled_blacklist(root: Path) -> None:
+    shipped = blacklist_installation()
+    if not shipped or metadata.entry_points(group="minishop.plugins", name=BLACKLIST_ID):
+        return
+    with registry_lock(root):
+        state = read_state(root)
+        previous = state["installations"].get(BLACKLIST_ID)
+        if previous and (
+            not is_bundled(BLACKLIST_ID, previous) or previous["digest"] == shipped["digest"]
+        ):
+            return
+        enabled = bool(previous and previous["enabled"])
+        state["installations"][BLACKLIST_ID] = {
+            **shipped,
+            "enabled": enabled,
+            "status": "pending_restart" if enabled else "installed",
+        }
+        if enabled:
+            state["generation"] += 1
+        _write_state(root, state)
+
+
 def bootstrap_image_package(root: Path, role: str) -> None:
     """Seed a signed package shipped inside a derivative image into the shared store.
 
     Only the backend image selects a generation. The worker verifies that its
     image carries the same archive before it can start work for that generation.
     """
+    if role == "backend":
+        _select_bundled_blacklist(root)
     archive_name = os.environ.get("MINISHOP_BUNDLED_PLUGIN_ARCHIVE")
     key_name = os.environ.get("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY")
     if not archive_name and not key_name:
@@ -634,36 +724,25 @@ def bootstrap_image_package(root: Path, role: str) -> None:
     if not archive_name or not key_name:
         raise PluginPackageError("incomplete_image_package")
     archive_path = Path(archive_name)
-    if archive_path.stat().st_size > MAX_ARCHIVE_BYTES:
-        raise PluginPackageError("archive_too_large", status=413)
-    body = archive_path.read_bytes()
-    preview = inspect_archive(root, body)
     public_key = Path(key_name).read_text(encoding="ascii").strip()
-    try:
-        raw_key = base64.b64decode(public_key, validate=True)
-    except ValueError as exc:
-        raise PluginPackageError("invalid_publisher_key") from exc
-    fingerprint = hashlib.sha256(raw_key).hexdigest()
-    if preview.manifest.get("publisher_fingerprint") != fingerprint:
-        raise PluginPackageError("image_publisher_key_mismatch")
-    plugin_id = preview.manifest["id"]
+    verified = inspect_archive(root, archive_path, image_public_key=public_key)
+    plugin_id = verified.manifest["id"]
+    publisher = verified.manifest["publisher"]
     if role == "worker":
         import time
 
         for _ in range(120):
             installed = read_state(root)["installations"].get(plugin_id)
-            if installed and installed["digest"] == preview.digest:
-                if not inspect_archive(root, body).trusted:
+            if installed and installed["digest"] == verified.digest:
+                if _trust_keys(root).get(publisher) != public_key:
                     raise PluginPackageError("image_package_not_trusted")
                 return
             time.sleep(0.5)
         raise PluginPackageError("image_package_backend_not_ready")
     if role != "backend":
         raise PluginPackageError("invalid_image_package_role")
-    trust_publisher(root, preview.manifest["publisher"], public_key, fingerprint)
-    verified = inspect_archive(root, body)
     if not verified.trusted:
-        raise PluginPackageError("image_package_not_trusted")
+        trust_publisher(root, publisher, public_key, verified.manifest["publisher_fingerprint"])
     state = read_state(root)
     installed = state["installations"].get(plugin_id)
     if installed and installed["digest"] == verified.digest:
@@ -671,11 +750,9 @@ def bootstrap_image_package(root: Path, role: str) -> None:
     if installed and (installed.get("source") or {}).get("kind") != "image":
         raise PluginPackageError("package_source_conflict", status=409)
     should_enable = installed["enabled"] if installed else True
-    operation = stage_archive(root, body, actor=0, source={"kind": "image"})
+    operation_id = _stage_archive(root, archive_path, 0, {"kind": "image"}, verified.digest)
     try:
-        state = activate_staged(
-            root, operation["operation_id"], verified.digest, 0, state["generation"]
-        )
+        state = activate_staged(root, operation_id, verified.digest, 0, state["generation"])
     except PluginPackageError as exc:
         if exc.code != "generation_conflict":
             raise

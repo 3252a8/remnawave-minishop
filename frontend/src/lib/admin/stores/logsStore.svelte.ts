@@ -1,4 +1,4 @@
-import { adminErrorMessage } from "../errors.js";
+import { adminLoadErrorMessage } from "../errors.js";
 import {
   buildAdminLogsPath,
   unwrap,
@@ -103,15 +103,13 @@ export function createLogsStore({
   async function requestLogs(page: number, filter: string, sort: string): Promise<LogsResponse> {
     const data = await api(logsPath(page, filter, sort));
     if (!isOkResponse(data)) {
-      throw new AdminLogsError(adminErrorMessage(data, at, "load_failed"), data);
+      throw new AdminLogsError(adminLoadErrorMessage(data, at), data);
     }
     return unwrap(data);
   }
 
   function loadErrorMessage(error: unknown): string {
-    if (error instanceof AdminLogsError) return adminErrorMessage(error.payload, at, "load_failed");
-    if (error instanceof Error) return error.message;
-    return String(error || "load_failed");
+    return adminLoadErrorMessage(error, at);
   }
 
   async function queryLogs(

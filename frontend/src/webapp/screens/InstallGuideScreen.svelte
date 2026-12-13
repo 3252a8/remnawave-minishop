@@ -14,7 +14,7 @@
     Share2,
     Smartphone,
   } from "$components/ui/icons.js";
-  import { AttentionDot, Spinner } from "$components/ui/index.js";
+  import { Spinner } from "$components/ui/index.js";
   import { Select } from "$components/ui/primitives.js";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
@@ -167,6 +167,9 @@
     selectedPlatform ? localized(selectedPlatform.displayName, selectedPlatform.key) : ""
   );
   const apps = $derived(selectedPlatform?.apps || []);
+  const appEntries = $derived(apps.map((app, index) => ({ app, index })));
+  const recommendedApps = $derived(appEntries.filter(({ app }) => app.featured));
+  const otherApps = $derived(appEntries.filter(({ app }) => !app.featured));
   $effect(() => {
     if (selectedAppIndex >= apps.length) selectedAppIndex = 0;
   });
@@ -174,7 +177,7 @@
   const selectedBlocks = $derived(Array.isArray(selectedApp?.blocks) ? selectedApp.blocks : []);
   const hasAppCard = $derived(apps.length > 0);
   const stepsDelayOffset = $derived(hasAppCard ? apps.length + 1 : 0);
-  const qrDelayIndex = $derived(stepsDelayOffset + selectedBlocks.length + 1);
+  const qrDelayIndex = $derived(stepsDelayOffset + selectedBlocks.length);
   const installStageStyle = $derived(
     `${stageHeightStyle} --motion-stage-duration:${STAGE_HEIGHT_ANIMATION_MS}ms;`
   );
@@ -303,6 +306,31 @@
   }
 </script>
 
+{#snippet appGrid(entries: typeof appEntries)}
+  <div
+    class="install-apps"
+    class:apps-mobile-remainder-one={entries.length % 2 === 1}
+    class:apps-remainder-one={entries.length % 3 === 1}
+    class:apps-remainder-two={entries.length % 3 === 2}
+  >
+    {#each entries as { app, index } (`${installAppId(app)}:${index}`)}
+      <button
+        class="install-app-button motion-enter-card"
+        class:active={selectedAppIndex === index}
+        style={installMotionStyle(index + 1)}
+        type="button"
+        aria-pressed={selectedAppIndex === index}
+        onclick={() => selectApp(index)}
+      >
+        {#if iconSvg(app.svgIconKey)}
+          <span class="install-svg" aria-hidden="true">{@html iconSvg(app.svgIconKey)}</span>
+        {/if}
+        <span>{app.name}</span>
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
 <main class="install-layout">
   <div class="install-topbar" class:public={publicMode}>
     {#if !publicMode}
@@ -315,7 +343,6 @@
           t("wa_install_title", {}, "Install")
         )}
       </h1>
-      <p>{t("wa_install_subtitle", {}, "Choose your platform and app.")}</p>
     </div>
     {#if installGuidesStore?.enabled && config && platforms.length}
       <div class="install-platform-topbar">
@@ -412,42 +439,26 @@
     >
       {#key selectedPlatformKey}
         {#if hasAppCard}
-          <section
-            class="install-selector-block motion-enter-card"
-            style={installMotionStyle(0)}
-            aria-label={t("wa_install_app", {}, "App")}
-          >
-            <div class="install-section-title">
-              <span>{t("wa_install_app", {}, "App")}</span>
-            </div>
-            <div
-              class="install-apps"
-              class:apps-mobile-remainder-one={apps.length % 2 === 1}
-              class:apps-remainder-one={apps.length % 3 === 1}
-              class:apps-remainder-two={apps.length % 3 === 2}
-            >
-              {#each apps as app, index (`${selectedPlatformKey}:${app.name}:${index}`)}
-                <button
-                  class="install-app-button attention-wrap motion-enter-card"
-                  class:active={selectedAppIndex === index}
-                  class:featured={app.featured}
-                  style={installMotionStyle(index + 1)}
-                  type="button"
-                  onclick={() => selectApp(index)}
-                >
-                  {#if app.featured}
-                    <AttentionDot class="install-feature-star" />
-                  {/if}
-                  {#if iconSvg(app.svgIconKey)}
-                    <span class="install-svg" aria-hidden="true"
-                      >{@html iconSvg(app.svgIconKey)}</span
-                    >
-                  {/if}
-                  <span>{app.name}</span>
-                </button>
-              {/each}
-            </div>
-          </section>
+          <Card class="install-app-picker" compact>
+            {#if recommendedApps.length}
+              <section class="install-selector-block" data-install-recommended>
+                <h2 class="install-section-title">
+                  {t("wa_install_recommended", {}, "Recommended")}
+                </h2>
+                {@render appGrid(recommendedApps)}
+              </section>
+            {/if}
+            {#if otherApps.length}
+              <section class="install-selector-block" data-install-other>
+                <h2 class="install-section-title">
+                  {recommendedApps.length
+                    ? t("wa_install_other_apps", {}, "Other apps")
+                    : t("wa_install_app", {}, "App")}
+                </h2>
+                {@render appGrid(otherApps)}
+              </section>
+            {/if}
+          </Card>
         {/if}
       {/key}
 
@@ -503,19 +514,8 @@
         {/key}
         {#if selectedConnectionLink && !publicMode}
           <div
-            class="install-qr-divider motion-enter-card"
-            style={installMotionStyle(qrDelayIndex, QR_DELAY_EXTRA_MS)}
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 240 18" preserveAspectRatio="none">
-              <path
-                d="M0 9 Q 4 2 8 9 T 16 9 T 24 9 T 32 9 T 40 9 T 48 9 T 56 9 T 64 9 T 72 9 T 80 9 T 88 9 T 96 9 T 104 9 T 112 9 T 120 9 T 128 9 T 136 9 T 144 9 T 152 9 T 160 9 T 168 9 T 176 9 T 184 9 T 192 9 T 200 9 T 208 9 T 216 9 T 224 9 T 232 9 T 240 9"
-              />
-            </svg>
-          </div>
-          <div
             class="install-subscription-motion motion-enter-card"
-            style={installMotionStyle(qrDelayIndex + 1, QR_DELAY_EXTRA_MS)}
+            style={installMotionStyle(qrDelayIndex, QR_DELAY_EXTRA_MS)}
           >
             <Card class="install-subscription-card">
               <div class="install-subscription-header">

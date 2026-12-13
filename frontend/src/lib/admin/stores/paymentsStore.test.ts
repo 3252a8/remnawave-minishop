@@ -60,3 +60,42 @@ describe("paymentsStore sorting", () => {
     expect(store.paymentsSort).toBe("amount_asc");
   });
 });
+
+describe("paymentsStore actions", () => {
+  function serviceError(status: number, error: string): Error {
+    return Object.assign(new Error("service_unavailable"), {
+      status,
+      payload: { ok: false, error },
+    });
+  }
+
+  it("shows the translated code that a 5xx apply or reverse carries", async () => {
+    const onToast = vi.fn();
+    const api = vi.fn(async (path: string) => {
+      if (path.endsWith("/reverse")) throw serviceError(502, "payment_reversal_panel_failed");
+      if (path.endsWith("/finalize")) throw serviceError(503, "payment_fulfillment_unavailable");
+      return { ok: true, payment: { payment_id: 5 } };
+    });
+    const store = createPaymentsStore({ api: api as never, onToast, at: (key) => key });
+    await store.openPayment(5, { skipPush: true });
+
+    await expect(store.reversePayment("reason", false)).resolves.toBe(false);
+    expect(onToast).toHaveBeenLastCalledWith("error_payment_reversal_panel_failed");
+    await expect(store.finalizePayment("reason", false)).resolves.toBe(false);
+    expect(onToast).toHaveBeenLastCalledWith("error_payment_fulfillment_unavailable");
+    expect(onToast).not.toHaveBeenCalledWith("service_unavailable");
+  });
+
+  it("falls back to a translated message for a rejected action without a code", async () => {
+    const onToast = vi.fn();
+    const api = vi.fn(async (path: string) =>
+      path.endsWith("/reverse") ? { ok: false } : { ok: true, payment: { payment_id: 5 } }
+    );
+    const at = (key: string) => `translated:${key}`;
+    const store = createPaymentsStore({ api: api as never, onToast, at });
+    await store.openPayment(5, { skipPush: true });
+
+    await expect(store.reversePayment("reason", false)).resolves.toBe(false);
+    expect(onToast).toHaveBeenLastCalledWith("translated:payment_reverse_failed");
+  });
+});

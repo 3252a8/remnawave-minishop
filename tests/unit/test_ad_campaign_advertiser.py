@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -10,6 +11,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.admin_api_impl import ads as admin_ads
+from bot.handlers.admin import ads as telegram_ads
 from bot.handlers.user import advertiser as advertiser_handler
 from db.activity_models import AdCampaign
 from db.dal import ad_dal
@@ -248,6 +250,111 @@ class AdminAdsAdvertiserRouteTests(IsolatedAsyncioTestCase):
             assert purchase["user_id"] == 50
             assert purchase["username"] == "buyer55"
             assert purchase["amount"] == 500.0
+
+
+class TelegramCampaignCostTests(IsolatedAsyncioTestCase):
+    async def test_save_checks_current_campaign_and_audits_only_a_real_change(self):
+        settings = SimpleNamespace(DEFAULT_LANGUAGE="en", ADVERTISING_ENABLED=True)
+        i18n = SimpleNamespace(gettext=lambda lang, key, **kwargs: key)
+        for source, previous, expected in (
+            ("legacy", 10, 12.25),
+            ("manual", 10, 10),
+            ("legacy", 9, 10),
+        ):
+            with self.subTest(source=source, previous=previous):
+                campaign = SimpleNamespace(cost=10.0, archived_at=None, spend_source=source)
+                session = AsyncMock(spec=AsyncSession)
+                session.get.return_value = campaign
+                state = AsyncMock()
+                state.get_data.return_value = {
+                    "campaign_id": 7,
+                    "page": 1,
+                    "previous_cost": previous,
+                    "prompt_message_id": 55,
+                }
+                message = SimpleNamespace(
+                    text="12,25",
+                    from_user=SimpleNamespace(id=42),
+                    chat=SimpleNamespace(id=42),
+                    answer=AsyncMock(),
+                )
+                bot = AsyncMock()
+                with (
+                    patch.object(
+                        telegram_ads, "require_telegram_account_id", AsyncMock(return_value=8)
+                    ),
+                    patch.object(telegram_ads, "_ad_card", AsyncMock(return_value=("card", None))),
+                ):
+                    await telegram_ads.ads_cost_save(
+                        message, settings, {"i18n_instance": i18n}, session, state, bot
+                    )
+                self.assertEqual(campaign.cost, expected)
+                if expected == 12.25:
+                    session.commit.assert_awaited_once()
+                    bot.edit_message_reply_markup.assert_awaited_once_with(
+                        chat_id=42, message_id=55, reply_markup=None
+                    )
+                    entry = session.add.call_args.args[0]
+                    self.assertEqual((entry.actor_id, entry.campaign_id), (8, 7))
+                    self.assertEqual(
+                        json.loads(entry.details_json),
+                        {"before": {"cost": 10}, "after": {"cost": 12.25}},
+                    )
+                else:
+                    session.add.assert_not_called()
+                    session.commit.assert_not_awaited()
+                    bot.edit_message_reply_markup.assert_not_awaited()
+
+    async def test_invalid_cost_keeps_the_prompt_and_its_cancel_button(self):
+        settings = SimpleNamespace(DEFAULT_LANGUAGE="en", ADVERTISING_ENABLED=True)
+        i18n = SimpleNamespace(gettext=lambda lang, key, **kwargs: key)
+        state = AsyncMock()
+        message = SimpleNamespace(text="12.345", chat=SimpleNamespace(id=42), answer=AsyncMock())
+        bot = AsyncMock()
+
+        await telegram_ads.ads_cost_save(
+            message, settings, {"i18n_instance": i18n}, AsyncMock(), state, bot
+        )
+
+        message.answer.assert_awaited_once_with("admin_ads_edit_cost_invalid")
+        state.clear.assert_not_awaited()
+        bot.edit_message_reply_markup.assert_not_awaited()
+
+    async def test_prompt_remembers_its_message_for_the_save_step(self):
+        settings = SimpleNamespace(DEFAULT_LANGUAGE="en", ADVERTISING_ENABLED=True)
+        i18n = SimpleNamespace(gettext=lambda lang, key, **kwargs: key)
+        campaign = SimpleNamespace(cost=10.0, archived_at=None, spend_source="legacy")
+        prompt = SimpleNamespace(message_id=55, edit_text=AsyncMock())
+        callback = SimpleNamespace(data="admin_ads:cost:7:1", message=prompt, answer=AsyncMock())
+        state = AsyncMock()
+        with patch.object(ad_dal, "get_campaign_by_id", AsyncMock(return_value=campaign)):
+            await telegram_ads.ads_cost_prompt(
+                callback, settings, {"i18n_instance": i18n}, AsyncMock(), state
+            )
+        state.set_data.assert_awaited_once_with(
+            {"campaign_id": 7, "page": 1, "previous_cost": 10.0, "prompt_message_id": 55}
+        )
+        self.assertEqual(prompt.edit_text.await_args.args, ("admin_ads_edit_cost_prompt",))
+
+    def test_campaign_cost_copy_uses_one_currency_notation(self):
+        locales = {
+            lang: json.loads(Path(f"locales/{lang}.json").read_text(encoding="utf-8"))
+            for lang in ("ru", "en")
+        }
+        flow = (
+            "admin_ads_overview",
+            "admin_ads_card",
+            "admin_ads_create_cost_prompt",
+            "admin_ads_created_success",
+            "admin_ads_edit_cost_prompt",
+            "admin_ads_edit_cost_invalid",
+        )
+        for key in flow:
+            self.assertIn("₽", locales["ru"][key], key)
+            self.assertNotRegex(locales["ru"][key], "RUB|руб", key)
+            self.assertIn("RUB", locales["en"][key], key)
+        for lang in ("ru", "en"):
+            self.assertTrue(locales[lang]["admin_ads_edit_cost"].startswith("✏️ "))
 
 
 class AdvertiserBotHandlerTests(IsolatedAsyncioTestCase):

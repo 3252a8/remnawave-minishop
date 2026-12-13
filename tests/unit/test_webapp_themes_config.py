@@ -253,6 +253,32 @@ class WebappThemesConfigTests(unittest.TestCase):
                 {"dark", "light", "windows95", "ascii", "neon"},
             )
 
+    def test_reading_the_catalog_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            themes_dir = Path(tmp) / "themes"
+            kwargs = {
+                "theme_dir": themes_dir,
+                "primary_accent": "#00fe7a",
+                "env_default_theme": None,
+            }
+            resolved_webapp_themes_catalog(**kwargs)  # seeds the built-in themes
+
+            def snapshot() -> dict[str, tuple[int, int]]:
+                return {
+                    path.relative_to(themes_dir).as_posix(): (
+                        path.stat().st_mtime_ns,
+                        path.stat().st_size,
+                    )
+                    for path in themes_dir.rglob("*")
+                    if path.is_file()
+                }
+
+            seeded = snapshot()
+            resolved_webapp_themes_catalog(**kwargs)
+            resolved_webapp_themes_catalog(**kwargs)
+
+            self.assertEqual(snapshot(), seeded)
+
     def test_env_default_overrides_descriptor_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             themes_dir = Path(tmp) / "themes"

@@ -15,8 +15,10 @@ from bot.plugins.extensions import ExtensionError, UserContext
 from bot.plugins.extensions.presentation import preferences
 from bot.plugins.extensions.registry import get_registry, split_key
 from bot.plugins.packages import generation_is_current, package_root, read_state
+from bot.plugins.shipped import release_directory
 from db.dal import user_dal
 
+from .assets_theme import _request_etag_matches
 from .common import _require_user_id
 from .contract_schemas import user_contract
 from .extension_schemas import ExtensionPluginOut, ExtensionRuntimeOut, ExtensionViewOut
@@ -50,7 +52,7 @@ async def extension_runtime_route(request: web.Request) -> web.Response:
                 continue
             try:
                 async with asyncio.timeout(5):
-                    release = package_root() / "releases" / owner / installation["digest"]
+                    release = release_directory(package_root(), owner, installation["digest"])
                     manifest = json.loads(
                         await asyncio.to_thread(
                             (release / "plugin.json").read_text, encoding="utf-8"
@@ -116,7 +118,7 @@ async def extension_asset_route(request: web.Request) -> web.Response:
             or any(part in {"", ".", ".."} or ":" in part for part in relative.split("/"))
         ):
             raise web.HTTPNotFound()
-        release = package_root() / "releases" / owner / digest
+        release = release_directory(package_root(), owner, digest)
         manifest = json.loads(
             await asyncio.to_thread((release / "plugin.json").read_text, encoding="utf-8")
         )
@@ -124,15 +126,26 @@ async def extension_asset_route(request: web.Request) -> web.Response:
         allowed = {frontend.get("entry"), *frontend.get("styles", []), *frontend.get("assets", [])}
         if relative not in allowed or f"frontend/{relative}" not in manifest["files"]:
             raise web.HTTPNotFound()
-        data = await asyncio.to_thread((release / "frontend" / relative).read_bytes)
-        if hashlib.sha256(data).hexdigest() != manifest["files"][f"frontend/{relative}"]:
+        expected = manifest["files"][f"frontend/{relative}"]
+        try:
+            data = await asyncio.to_thread((release / "frontend" / relative).read_bytes)
+        except FileNotFoundError:
+            raise web.HTTPNotFound() from None
+        if hashlib.sha256(data).hexdigest() != expected:
             raise web.HTTPServiceUnavailable()
+        headers = {
+            # The browser keeps its copy but asks this route before every use,
+            # so the checks above (enabled plugin, current version, listed file)
+            # still decide each time; an unchanged file is not sent again.
+            "Cache-Control": "private, no-cache",
+            "ETag": f'"{expected}"',
+            "Vary": "Authorization, Cookie",
+            "X-Content-Type-Options": "nosniff",
+        }
+        if _request_etag_matches(request, headers["ETag"]):
+            return web.Response(status=304, headers=headers)
         content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
-        return web.Response(
-            body=data,
-            content_type=content_type,
-            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-        )
+        return web.Response(body=data, content_type=content_type, headers=headers)
 
 
 async def extension_resource_route(request: web.Request) -> web.Response:

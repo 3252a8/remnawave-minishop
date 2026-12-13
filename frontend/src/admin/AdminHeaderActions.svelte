@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Download, Plus, RefreshCw, Save } from "$components/ui/icons.js";
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
-  import { requestSectionAction } from "$lib/admin/sectionActions.svelte";
+  import { getSectionCreate, requestSectionAction } from "$lib/admin/sectionActions.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type ActionCallback = () => unknown | Promise<unknown>;
@@ -13,6 +13,7 @@
     onCreateCode: ActionCallback;
     onCreateDocument: ActionCallback;
     onExportPayments: ActionCallback;
+    onOpenUpdater: (event: MouseEvent) => void;
     onSaveSettings: ActionCallback;
     onSaveTranslations: ActionCallback;
     onSyncStats: ActionCallback;
@@ -30,6 +31,7 @@
     onCreateCode,
     onCreateDocument,
     onExportPayments,
+    onOpenUpdater,
     onSaveSettings,
     onSaveTranslations,
     onSyncStats,
@@ -38,10 +40,20 @@
     translationsDirtyCount,
     translationsSaving,
   }: Props = $props();
+
+  const sectionCreate = $derived(getSectionCreate(active));
 </script>
 
 <div class="admin-header-actions">
   {#if active === "stats"}
+    <AdminButton
+      data-admin-action="check-updates"
+      title={at("core_update_check_action")}
+      onclick={onOpenUpdater}
+    >
+      <Download size={14} aria-hidden="true" />
+      <span class="admin-header-action-label">{at("core_update_check_action")}</span>
+    </AdminButton>
     <AdminButton data-admin-action="sync-stats" onclick={onSyncStats} disabled={syncBusy}>
       <RefreshCw size={14} />
       <span class="admin-header-action-label"
@@ -78,6 +90,21 @@
     </AdminButton>
   {/if}
   <!-- Every section creates from the page header with a verb + object label. -->
+  {#if sectionCreate}
+    <AdminButton
+      data-admin-action={`create-${sectionCreate.section}`}
+      variant="primary"
+      onclick={sectionCreate.run}
+    >
+      <Plus size={14} aria-hidden="true" />
+      <span class="admin-header-action-label">{sectionCreate.label}</span>
+      {#if sectionCreate.phoneLabel}
+        <span class="admin-header-action-phone-label" aria-hidden="true"
+          >{sectionCreate.phoneLabel}</span
+        >
+      {/if}
+    </AdminButton>
+  {/if}
   {#if active === "gifts"}
     <AdminButton
       data-admin-action="create-gift"

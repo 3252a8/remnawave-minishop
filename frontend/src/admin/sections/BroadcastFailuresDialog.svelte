@@ -219,7 +219,7 @@
   .broadcast-failures-note,
   .broadcast-failures-item p {
     margin: 0;
-    color: var(--admin-text-muted);
+    color: var(--admin-muted);
     font-size: 12px;
     line-height: 1.45;
   }
@@ -248,12 +248,12 @@
     gap: 4px 10px;
   }
   .broadcast-failures-item-head small {
-    color: var(--admin-text-dim);
+    color: var(--admin-dim);
   }
   .broadcast-failures-item code {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    color: var(--admin-text-muted);
+    color: var(--admin-muted);
   }
   .broadcast-failures-load-error {
     margin: 0;

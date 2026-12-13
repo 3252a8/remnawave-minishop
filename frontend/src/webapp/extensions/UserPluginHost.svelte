@@ -3,10 +3,12 @@
   import { Dialog, Button } from "$components/ui/index.js";
   import {
     createExtensionHost,
+    extensionPackageFilesMatch,
     type UserExtensionPlugin,
     type UserExtensionView,
     type ExtensionHost,
   } from "$lib/webapp/extensionHost";
+  import { retainExtensionStyles } from "$lib/webapp/extensionStyles";
   import type { ApiClient } from "$lib/webapp/publicApi";
 
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -39,7 +41,7 @@
   let module = $state<Module | null>(null);
   let instance: unknown;
   let instanceMounted = false;
-  let removeStyles = () => {};
+  let releaseStyles: (drop?: boolean) => void = () => {};
   let previousProps: PluginProps | null = null;
   let notice = $state("");
   let confirmation = $state("");
@@ -63,7 +65,7 @@
       /* Continue restoring Core. */
     }
     target?.replaceChildren();
-    removeStyles();
+    releaseStyles(true);
     resolveDialog(false);
   }
   const host = $derived(
@@ -99,23 +101,12 @@
 
   onMount(() => {
     let disposed = false;
-    const styles: HTMLLinkElement[] = [];
-    removeStyles = () => styles.forEach((link) => link.remove());
-    const prefix = `/api/extensions/assets/${plugin.id}/${plugin.digest}/`;
-    if (
-      !plugin.entry.startsWith(prefix) ||
-      plugin.styles?.some((path) => !path.startsWith(prefix))
-    ) {
+    if (!extensionPackageFilesMatch(plugin)) {
       status = "failed";
       return;
     }
-    for (const path of plugin.styles || []) {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = path;
-      document.head.appendChild(link);
-      styles.push(link);
-    }
+    // One document-wide <link> per stylesheet, kept between visits (extensionStyles.ts).
+    releaseStyles = retainExtensionStyles(plugin.styles || []);
     void import(/* @vite-ignore */ plugin.entry)
       .then((loaded: Module) => {
         if (disposed) return;
@@ -137,7 +128,7 @@
       } catch {
         /* Keep host navigation usable. */
       }
-      removeStyles();
+      releaseStyles();
       resolveDialog(false);
       module = null;
     };

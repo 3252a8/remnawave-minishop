@@ -13,7 +13,37 @@ import {
   tributeProductsFromRows,
 } from "./tariffDraft";
 
+const emptyPeriodRewards = {
+  inviter_balance_minor: "",
+  referee_balance_minor: "",
+  inviter_regular_gb: "",
+  inviter_premium_gb: "",
+  inviter_traffic_mode: "carry",
+  referee_regular_gb: "",
+  referee_premium_gb: "",
+  referee_traffic_mode: "carry",
+};
+
 describe("tariffDraft", () => {
+  it("keeps independent inviter and invitee balance amounts through period conversion and clearing", () => {
+    const tariff = {
+      key: "standard",
+      enabled_periods: [1, 3],
+      referral_inviter_balance_minor: { 1: 7500 },
+      referral_referee_balance_minor: { 1: 2500, 3: 999 },
+    };
+    const draft = draftFromTariff(tariff);
+    expect(draft.periodRows[0]).toMatchObject({
+      duration_days: 30,
+      inviter_balance_minor: 7500,
+      referee_balance_minor: 2500,
+    });
+    draft.periodRows[0].referee_balance_minor = "";
+    const saved = tariffFromDraft(draft);
+    expect(saved.referral_inviter_balance_minor).toEqual({ "30": 7500 });
+    expect(saved.referral_referee_balance_minor).toEqual({ "90": 999 });
+  });
+
   it("generates private tariff codes and preserves them only for hidden tariffs", () => {
     const accessCode = generateTariffAccessCode();
     expect(accessCode).toMatch(/^[a-f0-9]{32}$/);
@@ -213,6 +243,7 @@ describe("tariffDraft", () => {
     expect(draft.checkout_devices_stars_price_per_device).toBe(40);
     expect(draft.periodRows).toEqual([
       {
+        ...emptyPeriodRewards,
         duration_days: 30,
         rub: 200,
         stars: 90,
@@ -223,6 +254,7 @@ describe("tariffDraft", () => {
         tribute_subscription_id: "",
       },
       {
+        ...emptyPeriodRewards,
         duration_days: 90,
         rub: 550,
         stars: "",
@@ -312,6 +344,7 @@ describe("tariffDraft", () => {
 
     expect(draft.periodRows).toEqual([
       {
+        ...emptyPeriodRewards,
         duration_days: 30,
         rub: 200,
         stars: 90,

@@ -27,6 +27,7 @@ from bot.handlers.user.subscription import core_topup
 from bot.services.panel_api_service import PanelApiService
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
+from config.tariffs_config import TariffsConfig
 
 GIB = 1024**3
 
@@ -616,6 +617,73 @@ class SwitchTariffPanelFailureTests(unittest.IsolatedAsyncioTestCase):
 
 
 class TariffChangeCallbackTransactionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_old_buttons_for_unavailable_targets_expire(self):
+        config = TariffsConfig.model_validate(_tariffs_config_payload())
+        config.require("premium").enabled = False
+        settings = SimpleNamespace(DEFAULT_LANGUAGE="en", tariffs_config=config)
+        i18n_data = {
+            "i18n_instance": SimpleNamespace(gettext=lambda _language, key, **_kwargs: key)
+        }
+        subscription_service = AsyncMock()
+        session = AsyncMock()
+        with patch.object(core_topup, "require_telegram_account_id", return_value=42):
+            for tariff_key in ("premium", "removed"):
+                base = {
+                    "from_user": SimpleNamespace(id=42),
+                    "message": SimpleNamespace(edit_text=AsyncMock()),
+                }
+                for action in ("select", "confirm_apply", "confirm_pay", "pay"):
+                    with self.subTest(tariff=tariff_key, action=action):
+                        detail = {
+                            "select": "",
+                            "confirm_apply": ":d",
+                            "confirm_pay": ":10",
+                            "pay": ":10",
+                        }
+                        callback = SimpleNamespace(
+                            data=f"tariff_change:{action}:{tariff_key}{detail[action]}",
+                            answer=AsyncMock(),
+                            **base,
+                        )
+                        if action == "select":
+                            await core_topup.tariff_change_select_callback(
+                                callback, i18n_data, settings, subscription_service, session
+                            )
+                        elif action == "confirm_apply":
+                            await core_topup.tariff_change_confirm_apply_callback(
+                                callback, i18n_data, settings, subscription_service, session
+                            )
+                        elif action == "confirm_pay":
+                            await core_topup.tariff_change_confirm_pay_callback(
+                                callback, i18n_data, settings
+                            )
+                        else:
+                            await core_topup.tariff_change_pay_callback(
+                                callback, i18n_data, settings, session, subscription_service
+                            )
+                        callback.answer.assert_awaited_once_with(
+                            "telegram_confirmation_expired", show_alert=True
+                        )
+                        callback.message.edit_text.assert_not_awaited()
+        subscription_service.calculate_tariff_switch_options_with_hwid.assert_not_awaited()
+
+    async def test_retired_customer_switch_mode_expires(self):
+        callback = SimpleNamespace(
+            data="tariff_change:apply:premium:retired",
+            from_user=SimpleNamespace(id=42),
+            answer=AsyncMock(),
+        )
+        service = AsyncMock()
+        i18n_data = {
+            "i18n_instance": SimpleNamespace(gettext=lambda _language, key, **_kwargs: key)
+        }
+        with patch.object(core_topup, "require_telegram_account_id", return_value=42):
+            await core_topup.tariff_change_apply_callback(
+                callback, i18n_data, SimpleNamespace(DEFAULT_LANGUAGE="en"), service, AsyncMock()
+            )
+        service.switch_tariff_without_payment.assert_not_awaited()
+        callback.answer.assert_awaited_once_with("telegram_confirmation_expired", show_alert=True)
+
     async def test_callback_rolls_back_when_switch_returns_none(self):
         callback = SimpleNamespace(
             data="tariff_change:apply:premium:recalc_days",

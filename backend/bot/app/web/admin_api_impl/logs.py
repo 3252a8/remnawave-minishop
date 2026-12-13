@@ -5,17 +5,18 @@ from bot.app.web.context import (
     get_session_factory,
 )
 from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
+from bot.services.reward_journal import journal_reward, journal_rewards
 from db.dal import message_log_dal
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok, _serialize_log
-from .schemas import AdminLogsListOut, LogOut
+from .schemas import AdminLogsListOut, LogOut, LogRewardOut
 
 register_contract(
     "admin_logs_route",
     RouteContract(
         response_schema=ok_envelope_for(AdminLogsListOut),
-        models=(AdminLogsListOut, LogOut),
+        models=(AdminLogsListOut, LogOut, LogRewardOut),
     ),
 )
 
@@ -44,10 +45,12 @@ async def admin_logs_route(request: web.Request) -> web.Response:
                 session, page_size, page * page_size, sort=sort
             )
             total = await message_log_dal.count_all_message_logs(session)
+        # Reward lines carry their terms, so the panel can word them in the admin's language.
+        rewards = await journal_rewards(session, entries)
 
     return _ok(
         {
-            "logs": [_serialize_log(entry) for entry in entries],
+            "logs": [_serialize_log(entry, journal_reward(entry, rewards)) for entry in entries],
             "page": page,
             "page_size": page_size,
             "total": int(total or 0),

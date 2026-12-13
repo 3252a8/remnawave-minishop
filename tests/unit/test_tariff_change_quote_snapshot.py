@@ -86,6 +86,7 @@ class TariffChangeQuoteSnapshotTests(IsolatedAsyncioTestCase):
             require_configured=lambda key: tariffs[key],
         )
         settings = SimpleNamespace(
+            CHECKOUT_VERIFIED_EMAIL_REQUIRED=False,
             tariffs_config=config,
             DEFAULT_LANGUAGE="en",
         )

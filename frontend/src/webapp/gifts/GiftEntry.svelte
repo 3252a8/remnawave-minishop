@@ -3,18 +3,14 @@
   import { Gift, ArrowRight } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
   import type { Translate } from "$lib/webapp/types.js";
   import GiftCard from "./GiftCard.svelte";
   let { t, full = false, id }: { t: Translate; full?: boolean; id?: string } = $props();
   let copied = $state(false);
   async function copy(link: string) {
-    try {
-      await navigator.clipboard.writeText(link);
-      copied = true;
-    } catch {
-      copied = false;
-    }
+    copied = await copyTextToClipboard(link);
   }
 </script>
 

@@ -39,6 +39,7 @@ class WebAppSettings(BaseModel):
     compact_login_enabled: bool
     checkout_addon_value_animation_enabled: bool
     checkout_addon_editor_expanded_by_default: bool
+    referral_bonus_list_collapsible: bool
     logo_url: str | None
     favicon_use_custom: bool
     favicon_url: str | None
@@ -135,6 +136,8 @@ class SupportSettings(BaseModel):
 
 
 class ReferralSettings(BaseModel):
+    welcome_premium_gb: float = 0
+    inviter_balance_enabled: bool = False
     enabled: bool = True
     bonus_days_inviter_1_month: int | None
     bonus_days_inviter_3_months: int | None

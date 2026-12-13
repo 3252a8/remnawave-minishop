@@ -8,12 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.app.web.context import (
     get_optional_subscription_service,
 )
-from bot.infra.auto_renew import (
-    managed_recurring_service_for,
-    stop_provider_managed_recurrence,
-)
 from bot.infra.event_payloads import AccountTelegramLinkedPayload
-from bot.payment_providers.shared import service_manages_recurrence
+from bot.services.account_checkout_merge import (
+    delete_merged_source_panel_user,
+    merge_confirmed_accounts,
+)
+from bot.services.login_method_rewards import record_method
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.utils.text_sanitizer import sanitize_display_name, sanitize_username
 from config.settings import Settings
@@ -89,27 +89,12 @@ async def _delete_merged_source_panel_user(
     source_panel_uuid: str | None,
     final_panel_uuid: str | None,
 ) -> bool:
-    if not source_panel_uuid or not final_panel_uuid or source_panel_uuid == final_panel_uuid:
-        return True
-
     subscription_service: SubscriptionService | None = get_optional_subscription_service(request)
-    if not subscription_service or not subscription_service.panel_service:
-        return False
-
-    try:
-        return bool(
-            await subscription_service.panel_service.delete_user_from_panel(
-                source_panel_uuid,
-                log_response=False,
-            )
-        )
-    except Exception as exc:
-        logger.warning(
-            "Failed to delete merged source panel user %s: %s",
-            source_panel_uuid,
-            exc,
-        )
-        return False
+    return await delete_merged_source_panel_user(
+        subscription_service.panel_service if subscription_service else None,
+        source_panel_uuid=source_panel_uuid,
+        final_panel_uuid=final_panel_uuid,
+    )
 
 
 async def _merge_users_for_web(
@@ -121,53 +106,13 @@ async def _merge_users_for_web(
     reason: str,
     send_user_email: bool,
 ) -> User:
-    """Merge two users while keeping at most one recurring billing agreement."""
-
-    subscription_service: SubscriptionService | None = get_optional_subscription_service(request)
-
-    async def cancel_source_recurring(
-        merge_session: AsyncSession,
-        user_id: int,
-        subscription: Any,
-        managed_providers: tuple[str, ...],
-    ) -> bool:
-        try:
-            for provider in managed_providers:
-                managed_service = managed_recurring_service_for(
-                    subscription_service,
-                    provider,
-                )
-                if not service_manages_recurrence(managed_service):
-                    return False
-                if not await stop_provider_managed_recurrence(
-                    subscription_service,
-                    merge_session,
-                    user_id=user_id,
-                    provider=provider,
-                ):
-                    return False
-            if subscription is not None:
-                await subscription_dal.set_auto_renew(
-                    merge_session,
-                    int(subscription.subscription_id),
-                    False,
-                    stop_reason="account_merged",
-                )
-            return True
-        except Exception:
-            logger.exception(
-                "Failed to cancel recurring billing before merging user %s",
-                user_id,
-            )
-            return False
-
-    return await user_dal.merge_users(
+    return await merge_confirmed_accounts(
+        get_optional_subscription_service(request),
         session,
         source_user_id=source_user_id,
         target_user_id=target_user_id,
         reason=reason,
         send_user_email=send_user_email,
-        cancel_source_recurring=cancel_source_recurring,
     )
 
 
@@ -181,7 +126,8 @@ async def _sync_merged_panel_identity_for_user(
     session: AsyncSession | None = None,
 ) -> bool:
     # Remnawave keeps email/telegramId unique. Remove the losing panel identity
-    # before patching the surviving one so merged accounts can accept both IDs.
+    # before patching the surviving one so merged accounts can accept both IDs,
+    # but only after the surviving panel user is confirmed to exist.
     removed = await _delete_merged_source_panel_user(
         request,
         source_panel_uuid=source_panel_uuid,
@@ -283,6 +229,8 @@ async def _link_telegram_to_user(
     current_user = await user_dal.lock_user_by_id(session, current_user_id)
     if not current_user:
         raise ValueError("Current user not found.")
+    if current_user.is_banned:
+        return current_user
 
     if current_user.telegram_id and int(current_user.telegram_id) != telegram_id:
         raise UserMergeConflictError(
@@ -299,7 +247,11 @@ async def _link_telegram_to_user(
             code="account_merge_required",
         )
 
-    first_link = bool(current_user.email) and not _telegram_id_for_user(current_user)
+    new_method = not _telegram_id_for_user(current_user)
+    first_link = bool(current_user.email) and new_method
+    await record_method(
+        session, settings, current_user_id, "telegram", str(telegram_id), explicit_link=new_method
+    )
     _apply_telegram_profile_to_user(current_user, telegram_user, settings)
     await session.flush()
     await _sync_panel_identity_for_user(request, current_user)

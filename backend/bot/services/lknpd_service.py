@@ -1,10 +1,23 @@
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 
 from .lknpd_client import LknpdApiError, LknpdClient, PaymentType
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class LknpdIncome:
+    """Outcome of one income registration.
+
+    ``registered`` tells a confirmed registration apart from a failure even when
+    the service confirms the income without returning a receipt UUID.
+    """
+
+    registered: bool
+    receipt_uuid: str | None = None
 
 
 class LknpdService:
@@ -38,22 +51,22 @@ class LknpdService:
                 logger.exception("LKNPD authentication failed.")
                 return False
 
-    async def create_income_receipt(
+    async def register_income(
         self,
         *,
         item_name: str,
         amount: float,
         quantity: float = 1.0,
         operation_time: datetime | None = None,
-    ) -> str | None:
+    ) -> LknpdIncome:
         if not self.configured:
-            return None
+            return LknpdIncome(registered=False)
         if not await self._ensure_authenticated():
-            return None
+            return LknpdIncome(registered=False)
 
         client = self._client
         if client is None:
-            return None
+            return LknpdIncome(registered=False)
 
         try:
             receipt_uuid = await client.create_income(
@@ -63,12 +76,31 @@ class LknpdService:
                 payment_type=PaymentType.WIRE,
                 operation_time=operation_time,
             )
-            if not receipt_uuid:
-                logger.info("LKNPD receipt created without a UUID in response.")
-            return receipt_uuid if isinstance(receipt_uuid, str) else None
         except LknpdApiError:
             logger.exception("Failed to create LKNPD receipt.")
-            return None
+            return LknpdIncome(registered=False)
+        if not receipt_uuid:
+            logger.info("LKNPD receipt created without a UUID in response.")
+        return LknpdIncome(
+            registered=True,
+            receipt_uuid=receipt_uuid if isinstance(receipt_uuid, str) else None,
+        )
+
+    async def create_income_receipt(
+        self,
+        *,
+        item_name: str,
+        amount: float,
+        quantity: float = 1.0,
+        operation_time: datetime | None = None,
+    ) -> str | None:
+        income = await self.register_income(
+            item_name=item_name,
+            amount=amount,
+            quantity=quantity,
+            operation_time=operation_time,
+        )
+        return income.receipt_uuid
 
     async def close(self) -> None:
         return None

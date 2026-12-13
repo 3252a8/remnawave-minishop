@@ -26,7 +26,7 @@ from config.settings_models import (
 )
 from config.settings_protocol import _SettingsComputedMixinBase, computed_field
 from config.settings_validation import SettingsValidationMixin as SettingsValidationMixin
-from config.stars_pricing import apply_catalog_stars_rate, rub_to_stars
+from config.stars_pricing import apply_catalog_stars_rate, convert_rub_prices
 from config.support_links import normalize_support_link
 from config.tariff_config_utils import normalize_currency_key
 from config.tariffs_config import (
@@ -34,7 +34,8 @@ from config.tariffs_config import (
     default_payment_currency_code_for_settings,
     load_tariffs_config,
 )
-from config.webapp_themes_config import WebappThemesConfig, resolved_webapp_themes_catalog
+from config.webapp_themes_cache import cached_webapp_themes_catalog
+from config.webapp_themes_config import WebappThemesConfig
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,7 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
             checkout_addon_editor_expanded_by_default=(
                 self.WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT
             ),
+            referral_bonus_list_collapsible=self.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE,
             logo_url=self.WEBAPP_LOGO_URL,
             favicon_use_custom=self.WEBAPP_FAVICON_USE_CUSTOM,
             favicon_url=self.WEBAPP_FAVICON_URL,
@@ -161,6 +163,8 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
     @property
     def referral_settings(self) -> ReferralSettings:
         return ReferralSettings(
+            welcome_premium_gb=self.REFERRAL_WELCOME_PREMIUM_GB,
+            inviter_balance_enabled=self.REFERRAL_INVITER_BALANCE_ENABLED,
             enabled=self.REFERRAL_PROGRAM_ENABLED,
             bonus_days_inviter_1_month=self.REFERRAL_BONUS_DAYS_INVITER_1_MONTH,
             bonus_days_inviter_3_months=self.REFERRAL_BONUS_DAYS_INVITER_3_MONTHS,
@@ -433,10 +437,7 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
             and self.STARS_RUB_PER_STAR
             and normalize_currency_key(self.DEFAULT_CURRENCY_SYMBOL) == "rub"
         ):
-            options.update(
-                (months, rub_to_stars(price, self.STARS_RUB_PER_STAR))
-                for months, price in self.subscription_options.items()
-            )
+            options.update(convert_rub_prices(self.subscription_options, self.STARS_RUB_PER_STAR))
         return options
 
     @computed_field
@@ -487,10 +488,7 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
             self.STARS_RUB_PER_STAR
             and normalize_currency_key(self.DEFAULT_CURRENCY_SYMBOL) == "rub"
         ):
-            packages.update(
-                (gb, rub_to_stars(price, self.STARS_RUB_PER_STAR))
-                for gb, price in self.traffic_packages.items()
-            )
+            packages.update(convert_rub_prices(self.traffic_packages, self.STARS_RUB_PER_STAR))
         return packages
 
     @computed_field
@@ -525,7 +523,7 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
 
     @computed_field
     def webapp_themes_catalog(self) -> WebappThemesConfig:
-        return resolved_webapp_themes_catalog(
+        return cached_webapp_themes_catalog(
             primary_accent=self.WEBAPP_PRIMARY_COLOR or "#00fe7a",
             env_default_theme=self.WEBAPP_DEFAULT_THEME,
             theme_dir=self.WEBAPP_THEMES_DIR,

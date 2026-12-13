@@ -4,7 +4,11 @@ from unittest.mock import AsyncMock, patch
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra import events
 from bot.infra.event_payloads import AccountMergedPayload
+from bot.services.subscription_service_impl.entitlement_helpers import defer_tariff_change
+from db.dal.user_dal import defer_user_ban_event
+from db.models import Subscription
 from db.transaction_events import defer_event_until_commit
 
 
@@ -18,6 +22,41 @@ def payload(source: int = -1) -> AccountMergedPayload:
 
 
 class TransactionEventTests(IsolatedAsyncioTestCase):
+    async def test_plugins_observe_tariff_and_ban_changes_only_after_commit(self):
+        receive = AsyncMock()
+        names = (events.SUBSCRIPTION_TARIFF_CHANGED, events.USER_BANNED, events.USER_UNBANNED)
+        for name in names:
+            events.subscribe(name, receive)
+            self.addCleanup(events.unsubscribe, name, receive)
+
+        async with AsyncSession() as session:
+            await session.begin()
+            defer_user_ban_event(session, 42, False)
+            await session.rollback()
+            await session.begin()
+            subscription = Subscription(subscription_id=12)
+            defer_tariff_change(session, 42, subscription, "old", "new", "switch")
+            defer_tariff_change(session, 42, subscription, "new", "new", "switch")
+            defer_user_ban_event(session, 42, True)
+            receive.assert_not_awaited()
+            await session.commit()
+
+        self.assertEqual(receive.await_count, 2)
+        self.assertEqual(
+            receive.await_args_list[0].args,
+            (
+                events.SUBSCRIPTION_TARIFF_CHANGED,
+                {
+                    "user_id": 42,
+                    "subscription_id": 12,
+                    "previous_tariff_key": "old",
+                    "tariff_key": "new",
+                    "trigger": "switch",
+                },
+            ),
+        )
+        self.assertEqual(receive.await_args_list[1].args, (events.USER_BANNED, {"user_id": 42}))
+
     async def test_commit_awaits_delivery_and_session_reuse_does_not_repeat(self):
         delivered = []
 

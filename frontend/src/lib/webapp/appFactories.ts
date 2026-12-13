@@ -289,6 +289,11 @@ export function createAppFactories({
     getCsrfToken: () => shellState.csrfToken,
     getEmojiCacheScope: () => (getIsAdmin() ? String(getUser()?.id || "") : ""),
     getTariffAccessCode: () => tariffAccessCode,
+    onCheckoutEmailRequired: () =>
+      accountStore.openLinkEmailDialog(
+        String(getUser()?.email || ""),
+        t("wa_checkout_email_prompt")
+      ),
     onUnauthorized: () => {
       clearToken();
       showLogin();
@@ -449,7 +454,8 @@ export function createAppFactories({
     loadData,
     maybeShowActivationSuccessDialog: activation.maybeShowActivationSuccessDialog,
     termUnitLabel,
-    startCheckoutPromo: (code) => {
+    currentLang: getCurrentLang,
+    startCheckoutPromo: (code, options) => {
       shellState.activeTab = "home";
       shellState.screen = "home";
       syncAppSectionPath("home", true);
@@ -464,6 +470,7 @@ export function createAppFactories({
         {
           preferCheckout: true,
           selectDefaultTariff: true,
+          ...(options?.planId ? { preferredPlanId: options.planId } : {}),
         }
       );
       void billingStore.applyCheckoutPromo();

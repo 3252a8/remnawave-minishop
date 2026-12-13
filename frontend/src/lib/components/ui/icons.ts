@@ -49,6 +49,7 @@ export {
   Laptop,
   LayoutDashboard,
   LifeBuoy,
+  Link2,
   Lock,
   LockKeyhole,
   Mail,
@@ -59,6 +60,8 @@ export {
   MessageSquare,
   MessageSquarePlus,
   Monitor,
+  MoveHorizontal,
+  MoveVertical,
   Minus,
   Moon,
   MousePointerClick,
@@ -82,6 +85,7 @@ export {
   Share2,
   Shield,
   ShieldCheck,
+  ShieldX,
   SatelliteDish,
   Snowflake,
   Sliders,
@@ -109,3 +113,5 @@ export {
   X,
   Zap,
 } from "@lucide/svelte";
+
+export { default as TelegramOutline } from "./telegram-outline.svelte";

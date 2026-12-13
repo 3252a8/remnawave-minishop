@@ -2,7 +2,7 @@
 import { emailPreviews } from '../lib/emailPreviews.mjs';
 
 const defaultDemoSrc = '/demo/runtime/app/index.html?path=/home&mock=tariffs';
-const docsHref = '/getting-started/demo/';
+const docsHref = '/getting-started/overview/#демо-режим';
 ---
 
 <!doctype html>
@@ -17,7 +17,7 @@ const docsHref = '/getting-started/demo/';
     <meta name="theme-color" content="#05080f" />
     <link rel="icon" href="/favicon.png" sizes="any" />
     <link rel="icon" href="/favicon.webp" type="image/webp" />
-    <title>remnawave-minishop demo</title>
+    <title>Minishop · Демо</title>
     <style>
       :root {
         color-scheme: dark;
@@ -99,14 +99,14 @@ const docsHref = '/getting-started/demo/';
       .demo-topbar__state-label {
         flex: 0 0 auto;
         color: #94a3b8;
-        font-size: 0.78rem;
+        font-size: 0.875rem;
         font-weight: 650;
         line-height: 1;
       }
 
       .demo-topbar__state-select {
-        height: 2rem;
-        min-width: 13.25rem;
+        height: 2.5rem;
+        min-width: 0;
         max-width: 100%;
         border: 1px solid rgb(148 163 184 / 28%);
         border-radius: 8px;
@@ -128,9 +128,9 @@ const docsHref = '/getting-started/demo/';
       .demo-topbar__back {
         display: inline-flex;
         flex: 0 0 auto;
-        height: 2rem;
+        height: 2.5rem;
         align-items: center;
-        border: 1px solid rgb(0 254 122 / 45%);
+        border: 1px solid rgb(148 163 184 / 25%);
         border-radius: 8px;
         padding: 0 0.72rem;
         color: #f8fafc;
@@ -186,7 +186,7 @@ const docsHref = '/getting-started/demo/';
 
       .email-previews__eyebrow {
         color: #00fe7a;
-        font-size: 0.78rem;
+        font-size: 0.875rem;
         font-weight: 800;
         line-height: 1;
         text-transform: uppercase;
@@ -219,7 +219,7 @@ const docsHref = '/getting-started/demo/';
         padding: 0.42rem 0.6rem;
         background: rgb(15 23 42 / 62%);
         color: #dbeafe;
-        font-size: 0.78rem;
+        font-size: 0.875rem;
         font-weight: 650;
         line-height: 1;
         text-decoration: none;
@@ -267,7 +267,7 @@ const docsHref = '/getting-started/demo/';
         display: block;
         margin-top: 0.22rem;
         color: #94a3b8;
-        font-size: 0.78rem;
+        font-size: 0.875rem;
         line-height: 1.35;
       }
 
@@ -304,7 +304,15 @@ const docsHref = '/getting-started/demo/';
         background: #05070a;
       }
 
-      @media (max-width: 42rem) {
+      .demo-topbar__back[aria-current] {
+        color: #54ff9e;
+        border-color: rgb(0 254 122 / 35%);
+        background: rgb(0 254 122 / 10%);
+      }
+      .demo-topbar :focus-visible { outline: 2px solid #54ff9e; outline-offset: 2px; }
+      .email-previews__index a { display: inline-flex; align-items: center; min-height: 2.65rem; }
+      .email-preview { scroll-margin-top: 4.5rem; }
+      @media (max-width: 62rem) {
         body {
           display: block;
         }
@@ -326,7 +334,7 @@ const docsHref = '/getting-started/demo/';
         .demo-topbar__toggle {
           display: inline-grid;
           min-width: 2.75rem;
-          height: 2.25rem;
+          height: 2.6rem;
           place-items: center;
           pointer-events: auto;
           border: 1px solid rgb(0 254 122 / 35%);
@@ -338,7 +346,7 @@ const docsHref = '/getting-started/demo/';
           backdrop-filter: blur(12px);
           cursor: pointer;
           font: inherit;
-          font-size: 0.78rem;
+          font-size: 0.875rem;
           font-weight: 700;
           line-height: 1;
         }
@@ -353,24 +361,29 @@ const docsHref = '/getting-started/demo/';
           flex-wrap: wrap;
           gap: 0.55rem;
           align-items: center;
-          width: min(20rem, calc(100vw - 1.1rem));
-          padding: 0.38rem;
+          width: min(24rem, calc(100vw - 1.1rem));
+          max-height: calc(100dvh - 1.1rem);
+          overflow: auto;
+          padding: .8rem;
           pointer-events: auto;
           border: 1px solid rgb(148 163 184 / 22%);
           border-radius: 10px;
-          background: rgb(5 8 15 / 90%);
+          background: #090f1a;
           box-shadow: 0 16px 44px rgb(0 0 0 / 34%);
           backdrop-filter: blur(14px);
         }
 
         .demo-topbar__title {
           flex: 1 1 auto;
+          display: flex;
+          align-items: center;
+          min-height: 2.2rem;
           overflow: hidden;
         }
 
         .demo-topbar__title strong {
           overflow: hidden;
-          font-size: 0.78rem;
+          font-size: 0.875rem;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
@@ -389,24 +402,33 @@ const docsHref = '/getting-started/demo/';
         .demo-topbar__state-select {
           width: 100%;
           min-width: 0;
-          font-size: 0.78rem;
+          font-size: 0.875rem;
         }
 
         .demo-topbar__actions {
-          gap: 0.35rem;
+          order: 4;
+          display: flex;
+          flex-wrap: wrap;
+          width: 100%;
+          gap: .5rem;
         }
 
         .demo-topbar__back {
           display: inline-flex;
+          flex: 1 0 auto;
+          justify-content: center;
           border-color: rgb(0 254 122 / 35%);
           padding: 0 0.55rem;
-          font-size: 0.78rem;
+          font-size: 0.875rem;
         }
 
         .demo-topbar__hide {
           display: inline-grid;
-          width: 2rem;
-          height: 2rem;
+          position: absolute;
+          top: .5rem;
+          right: .5rem;
+          width: 2.5rem;
+          height: 2.5rem;
           place-items: center;
           border: 1px solid rgb(148 163 184 / 26%);
           border-radius: 8px;
@@ -459,11 +481,11 @@ const docsHref = '/getting-started/demo/';
       </button>
       <div class="demo-topbar__panel" id="demo-topbar-panel">
         <div class="demo-topbar__title">
-          <strong>remnawave-minishop demo</strong>
+          <strong>Minishop · Демо</strong>
         </div>
         <label class="demo-topbar__state">
-          <span class="demo-topbar__state-label">Состояние</span>
-          <select class="demo-topbar__state-select" aria-label="Состояние личного кабинета">
+          <span class="demo-topbar__state-label">Сценарий</span>
+          <select class="demo-topbar__state-select" aria-label="Сценарий демо">
             <option value="tariffs">По умолчанию</option>
             <option value="depleted">Трафик закончился</option>
             <option value="no-subscription">Нет подписки</option>
@@ -482,8 +504,11 @@ const docsHref = '/getting-started/demo/';
           </select>
         </label>
         <div class="demo-topbar__actions">
-          <a class="demo-topbar__back" href="/demo/bot/">Демо бота</a>
-          <a class="demo-topbar__back" href={docsHref}>К документации</a>
+          <a class="demo-topbar__back" href="/demo/home">Кабинет</a>
+          <a class="demo-topbar__back" href="/demo/admin/stats">Админка</a>
+          <a class="demo-topbar__back" href="/demo/bot/">Бот</a>
+          <a class="demo-topbar__back" href="/demo/emails">Письма</a>
+          <a class="demo-topbar__back" href={docsHref}>Документация</a>
           <button class="demo-topbar__hide" type="button" aria-label="Скрыть панель">
             ×
           </button>
@@ -493,7 +518,7 @@ const docsHref = '/getting-started/demo/';
     <iframe
       id="demo-frame"
       class="demo-frame"
-      title="remnawave-minishop static demo"
+      title="Демо Minishop"
       src={defaultDemoSrc}
       loading="eager"
     ></iframe>
@@ -505,12 +530,10 @@ const docsHref = '/getting-started/demo/';
     >
       <div class="email-previews__inner">
         <header class="email-previews__header">
-          <div class="email-previews__eyebrow">Email preview</div>
-          <h1 id="email-previews-title">Превью email-писем</h1>
+          <div class="email-previews__eyebrow">Уведомления</div>
+          <h1 id="email-previews-title">Письма клиентам</h1>
           <p>
-            Все транзакционные письма собраны на одной странице и подписаны по
-            сценарию отправки. HTML-превью генерируются теми же шаблонами,
-            которые отправляются пользователям.
+            Выберите событие, чтобы посмотреть письмо из шаблона магазина.
           </p>
         </header>
         <nav class="email-previews__index" aria-label="Навигация по email-письмам">
@@ -535,7 +558,7 @@ const docsHref = '/getting-started/demo/';
                   <div class="email-preview__frame-wrap">
                     <iframe
                       class="email-preview__frame"
-                      title={`Email preview: ${preview.title}`}
+                      title={`Письмо — ${preview.title}`}
                       srcdoc={preview.html}
                       loading="lazy"
                       sandbox="allow-scripts"

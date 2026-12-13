@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import cast
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.performance import performance_operation
@@ -15,15 +15,13 @@ from bot.services.panel_activity import (
 )
 from bot.services.panel_api_service import PanelApiService
 from bot.services.panel_identity_match import panel_origin_fingerprint
+from bot.utils.ttl_cache import AsyncTTLCache
 from config.settings import Settings
 from db.advisory_locks import (
     acquire_subscription_background_sync_lock,
     commit_subscription_background_sync_batch,
 )
-from db.dal import (
-    panel_sync_dal,
-    subscription_dal,
-)
+from db.dal import panel_sync_dal, subscription_dal
 from db.models import Subscription, User, UserEmailAddress
 
 from .sync_admin_common import (
@@ -59,7 +57,7 @@ from .sync_admin_relink import (
     bind_sync_panel_identity,
     finish_sync_panel_relink,
 )
-from .sync_admin_snapshot import capture_subscription_snapshot
+from .sync_admin_snapshot import capture_subscription_snapshot, deactivate_replaced_panel_rows
 from .sync_admin_summary import (
     include_last_connected_snapshot as _include_last_connected_snapshot,
 )
@@ -77,6 +75,7 @@ async def perform_sync(
     session: AsyncSession,
     settings: Settings,
     i18n_instance: JsonI18n,
+    verified_identities: AsyncTTLCache | None = None,
 ) -> dict:
     """Single-flight entry point — skips when another sync is already running."""
     if _sync_lock.locked():
@@ -94,6 +93,7 @@ async def perform_sync(
             session=session,
             settings=settings,
             i18n_instance=i18n_instance,
+            verified_identities=verified_identities,
         )
 
 
@@ -102,11 +102,9 @@ async def _perform_sync_impl(
     session: AsyncSession,
     settings: Settings,
     i18n_instance: JsonI18n,
+    verified_identities: AsyncTTLCache | None = None,
 ) -> dict:
-    """
-    Perform panel synchronization and return results
-    Returns dict with status, details, and sync statistics
-    """
+    """Synchronize panel records and return the status, details and counters."""
     panel_records_checked = 0
     users_found_in_db = 0
     users_updated = 0
@@ -576,6 +574,7 @@ async def _perform_sync_impl(
                             panel_user_dict,
                             existing_user,
                             desired_description,
+                            verified_identities,
                         )
                         current_description = panel_user_for_identity.get("description")
                         description_has_email = _description_contains_email(
@@ -629,12 +628,13 @@ async def _perform_sync_impl(
                         e_desc,
                     )
 
-                # Sync subscription data
+                owner = users_by_user_id.get(int(actual_user_id))
+                paused = getattr(owner, "suspended_subscription_id", None)
                 panel_expire_at_iso = panel_user_dict.get("expireAt")
                 panel_status = panel_user_dict.get("status", "UNKNOWN")
                 panel_last_connected_at = panel_user_last_connected_datetime(panel_user_dict)
 
-                if panel_expire_at_iso:
+                if panel_expire_at_iso and not paused:
                     try:
                         panel_expire_at = datetime.fromisoformat(
                             panel_expire_at_iso.replace("Z", "+00:00")
@@ -660,44 +660,23 @@ async def _perform_sync_impl(
                                 numeric_generation=numeric_generation,
                             )
 
+                            # Grace extends only the panel expiry. Paid dates stay authoritative.
+                            if (
+                                existing_sub_by_uuid is not None
+                                and getattr(existing_sub_by_uuid, "grace_until", None)
+                                and not getattr(existing_sub_by_uuid, "grace_finished_at", None)
+                            ):
+                                continue
+
                             # If the panel reports the subscription as ACTIVE, deactivate all other active subscriptions first  # noqa: E501
                             if panel_status_means_active(panel_status):
-                                deactivate_stmt = update(Subscription).where(
-                                    Subscription.panel_user_uuid == panel_uuid,
-                                    Subscription.is_active.is_(True),
+                                await deactivate_replaced_panel_rows(
+                                    session,
+                                    panel_uuid,
+                                    subscription_uuid_from_panel,
+                                    existing_sub_by_uuid,
+                                    subscription_snapshot,
                                 )
-                                if existing_sub_by_uuid is not None:
-                                    deactivate_stmt = deactivate_stmt.where(
-                                        Subscription.subscription_id
-                                        != existing_sub_by_uuid.subscription_id
-                                    )
-                                else:
-                                    deactivate_stmt = deactivate_stmt.where(
-                                        or_(
-                                            Subscription.panel_subscription_uuid
-                                            != subscription_uuid_from_panel,
-                                            Subscription.panel_subscription_uuid.is_(None),
-                                        )
-                                    )
-                                candidates = (
-                                    subscription_snapshot.active_by_panel.get(panel_uuid, [])
-                                    if subscription_snapshot is not None
-                                    else None
-                                )
-                                if candidates is None or any(
-                                    sub_id != getattr(existing_sub_by_uuid, "subscription_id", None)
-                                    for sub_id in candidates
-                                ):
-                                    if subscription_snapshot is not None:
-                                        deactivate_stmt = deactivate_stmt.where(
-                                            subscription_snapshot.siblings_filter(panel_uuid)
-                                        )
-                                    await session.execute(
-                                        deactivate_stmt.values(
-                                            is_active=False,
-                                            status_from_panel="INACTIVE",
-                                        )
-                                    )
 
                             if existing_sub_by_uuid:
                                 previous_subscription_uuid = str(

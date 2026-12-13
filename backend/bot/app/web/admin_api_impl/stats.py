@@ -13,12 +13,19 @@ import json
 
 
 from aiohttp import web
-from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
+from bot.app.web.route_contracts import (
+    RouteContract,
+    ok_envelope_for,
+    ok_envelope_with,
+    register_contract,
+)
 from bot.utils.message_queue import get_queue_manager
 from config.settings import Settings
 from config.tariffs_config import default_payment_currency_code_for_settings
 from datetime import datetime, timedelta, timezone, UTC
 from db.dal import panel_sync_dal, payment_dal, user_dal
+from db.dal.audience_snapshot_dal import audience_history
+from bot.services.renewal_forecast import read_forecast
 from db.dal.payment_reporting_dal import get_active_subscription_mrr, load_reporting_fee_rates
 from db.dal import user_subscription_plans
 from .payment_schemas import PaymentOut
@@ -52,8 +59,28 @@ register_contract(
 register_contract(
     "admin_stats_route",
     RouteContract(
+        query_parameters=(
+            {
+                "name": "include_panel",
+                "in": "query",
+                "required": False,
+                "schema": {"type": "boolean", "default": True},
+            },
+        ),
         response_schema=ok_envelope_for(AdminStatsOut),
         models=(AdminStatsOut, AdminPanelSyncOut, PaymentOut),
+    ),
+)
+register_contract(
+    "admin_panel_stats_route",
+    RouteContract(
+        response_schema=ok_envelope_with(
+            {
+                "panel": {
+                    "anyOf": [{"type": "object", "additionalProperties": True}, {"type": "null"}]
+                }
+            }
+        ),
     ),
 )
 
@@ -73,12 +100,20 @@ async def admin_stats_route(request: web.Request) -> web.Response:
     async_session_factory: sessionmaker = get_session_factory(request)
 
     currency = default_payment_currency_code_for_settings(settings)
-    payload = dict(await _load_admin_db_stats(settings, async_session_factory, currency))
-    payload["active_tariffs"] = admin_active_tariffs(settings, payload.pop("active_tariff_counts"))
-
-    panel_service = get_panel_service(request)
+    panel_service = (
+        get_panel_service(request)
+        if request.query.get("include_panel", "true").lower() != "false"
+        else None
+    )
+    db_stats = _load_admin_db_stats(settings, async_session_factory, currency)
     if panel_service is not None:
-        payload["panel"] = await _load_admin_panel_stats(request, settings, panel_service)
+        local, panel = await asyncio.gather(
+            db_stats, _load_admin_panel_stats(request, settings, panel_service)
+        )
+        payload = {**local, "panel": panel}
+    else:
+        payload = dict(await db_stats)
+    payload["active_tariffs"] = admin_active_tariffs(settings, payload.pop("active_tariff_counts"))
 
     queue_manager = get_queue_manager()
     if queue_manager:
@@ -95,20 +130,38 @@ async def admin_stats_route(request: web.Request) -> web.Response:
     return _ok(response)
 
 
+async def admin_panel_stats_route(request: web.Request) -> web.Response:
+    _require_admin_user_id(request)
+    panel_service = get_panel_service(request)
+    panel = (
+        await _load_admin_panel_stats(request, get_settings(request), panel_service)
+        if panel_service is not None
+        else None
+    )
+    return _ok({"panel": panel})
+
+
 async def _load_admin_db_stats(
     settings: Settings,
     async_session_factory: sessionmaker,
     currency: str,
 ) -> dict[str, Any]:
-    async with async_session_factory() as session:
-        rates = await load_reporting_fee_rates(session)
+    async def load_rates() -> dict[str, dict[str, float]]:
+        async with async_session_factory() as session:
+            return await load_reporting_fee_rates(session)
+
     cache = _admin_db_stats_cache(settings)
     if cache is None:
-        return await _load_admin_db_stats_uncached(async_session_factory, currency, rates)
+        return await _load_admin_db_stats_uncached(
+            async_session_factory, currency, await load_rates()
+        )
+    # Rates affect the report key. Share concurrent reads, but never cache rates across updates.
+    rates = await cache.coalesce(f"fees:{id(async_session_factory)}", load_rates)
     return cast(
         dict[str, Any],
         await cache.get_or_load(
-            f"db:subscription-mrr-v4:{currency}:{json.dumps(rates, sort_keys=True)}",
+            f"db:forecast-v8:{datetime.now(UTC):%Y-%m}:{currency}:"
+            f"{json.dumps(rates, sort_keys=True)}",
             lambda: _load_admin_db_stats_uncached(async_session_factory, currency, rates),
         ),
     )
@@ -119,6 +172,8 @@ async def _load_admin_db_stats_uncached(
 ) -> dict[str, Any]:
     async with async_session_factory() as session:
         now = datetime.now(UTC)
+        history = await audience_history(session)
+        forecast = await read_forecast(session, currency, now)
         user_stats = await user_dal.get_enhanced_user_statistics(session, now=now)
         active_tariff_counts = await user_subscription_plans.get_active_subscription_plan_counts(
             session, now=now
@@ -132,6 +187,8 @@ async def _load_admin_db_stats_uncached(
 
     return {
         "users": user_stats,
+        "audience_history": history,
+        "renewal_forecast": forecast,
         "active_tariff_counts": active_tariff_counts,
         "financial": financial_stats,
         "subscription_mrr": subscription_mrr,

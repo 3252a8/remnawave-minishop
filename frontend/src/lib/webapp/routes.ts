@@ -13,6 +13,7 @@ export type WebappSection =
   | "payment-history"
   | "notifications"
   | "security"
+  | "surveys"
   | "status"
   | "admin";
 
@@ -34,6 +35,7 @@ export function normalizeSection(value: unknown): WebappSection {
     section === "payment-history" ||
     section === "notifications" ||
     section === "security" ||
+    section === "surveys" ||
     section === "status" ||
     section === "admin"
   ) {
@@ -119,6 +121,7 @@ export function sectionFromPath(pathname: unknown, routePrefix: unknown = ""): W
   if (routePath === "/support" || routePath.startsWith("/support/")) return "support";
   if (inviteSubsectionFromPath(routePath)) return "invite";
   if (partnerSubsectionFromPath(routePath)) return "partner";
+  if (routePath === "/home/surveys") return "surveys";
   if (routePath === "/settings/notifications") return "notifications";
   if (routePath === "/settings/payments") return "payment-history";
   if (routePath === "/settings/security") return "security";
@@ -148,6 +151,12 @@ export function adminSectionFromPath(pathname: unknown, routePrefix: unknown = "
   const normalized = stripRoutePrefix(pathname, routePrefix).toLowerCase().replace(/\/+$/, "");
   const m = normalized.match(/^\/admin\/([a-z0-9_-]+)(?:\/.*)?$/);
   return normalizeAdminSection(m ? m[1] : "");
+}
+
+export const ADMIN_UPDATER_PATH = "/admin/stats/updater";
+
+export function isAdminUpdaterPath(pathname: unknown, routePrefix: unknown = ""): boolean {
+  return stripRoutePrefix(pathname, routePrefix).toLowerCase() === ADMIN_UPDATER_PATH;
 }
 
 function decodePathSegment(segment: string): string {
@@ -281,6 +290,8 @@ export function syncSectionPath(
     else if (adm === "settings" && settingsPath.length)
       targetPath = `/admin/settings/${settingsPath.map(encodeURIComponent).join("/")}`;
     else if (partnersDeepLink) targetPath = partnersDeepLink;
+    else if (adm === "stats" && isAdminUpdaterPath(window.location.pathname, routePrefix))
+      targetPath = ADMIN_UPDATER_PATH;
     else targetPath = `/admin/${adm}`;
   }
   if (normalized === "extensions") {

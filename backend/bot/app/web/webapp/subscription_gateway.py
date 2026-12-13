@@ -7,6 +7,7 @@ from aiohttp import web
 from multidict import CIMultiDict
 
 from bot.app.web.context import get_settings
+from bot.services.client_version_audiences import device_client
 from bot.services.remnawave_subscription_source import (
     RemnawaveSubscriptionSource,
     SubscriptionTransportError,
@@ -84,7 +85,7 @@ def _representation(request: web.Request) -> str:
     if views and views[0] == "page":
         return "page"
     ua = request.headers.get("User-Agent", "").lower()
-    if any(marker in ua for marker in _CLIENT_UA):
+    if device_client(ua)[0] or any(marker in ua for marker in _CLIENT_UA):
         return "subscription"
     if any(marker in ua for marker in _PREVIEW_UA):
         return "page"

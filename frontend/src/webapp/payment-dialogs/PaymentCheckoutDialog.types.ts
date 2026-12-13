@@ -27,6 +27,7 @@ export type PaymentCheckoutDialogProps = {
   inline?: boolean;
   gift?: boolean;
   giftDelivery?: Snippet;
+  verifyCheckoutEmail?: () => void;
   createPayment?: BalancePaymentAction;
   hasMultipleTariffs?: boolean;
   methods?: PaymentMethodView[];
@@ -60,6 +61,7 @@ export type PaymentCheckoutDialogProps = {
   checkoutPromoDiscountPercent?: number;
   checkoutPromoAppliesTo?: string;
   checkoutPromoMinSubscriptionDays?: number | null;
+  checkoutPromoExactSubscriptionDays?: number | null;
   checkoutPromoMinTrafficGb?: number | null;
   checkoutAddonPreset?: CheckoutAddonPreset | null;
   applyCheckoutPromo?: CheckoutPromoAction;

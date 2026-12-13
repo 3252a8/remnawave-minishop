@@ -26,6 +26,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         bonus_days: int = 0,
         regular_traffic_gb: float = 0,
         premium_traffic_gb: float = 0,
+        permanent_traffic: bool = False,
     ) -> dict[str, Any] | None:
         """Grant one standalone promo atomically to an existing subscription.
 
@@ -48,8 +49,24 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         tariff = (
             (gift_tariff(sub) or self._resolve_tariff(sub.tariff_key)) if sub.tariff_key else None
         )
-        if premium_gb > 0 and (tariff is None or not tariff.premium_squad_uuids):
-            return None
+        trial = subscription_is_trial(sub)
+        if premium_gb > 0:
+            available = (
+                self._trial_premium_squad_uuids()
+                if trial
+                else (tariff.premium_squad_uuids if tariff else ())
+            )
+            if not available:
+                return None
+
+        def grant_squads(limited: bool):
+            if trial:
+                return (
+                    self._trial_panel_squad_uuids()
+                    if limited
+                    else self._trial_all_panel_squad_uuids()
+                )
+            return self._panel_squads_for_tariff(tariff, include_premium=not limited)
 
         now = datetime.now(UTC)
         previous_end_date = sub.end_date
@@ -74,15 +91,28 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
             "extra_hwid_devices": int(sub.extra_hwid_devices or 0),
         }
 
-        new_topup_balance = previous_values["topup_balance_bytes"] + regular_bytes
+        regular_bonus = int(getattr(sub, "regular_bonus_bytes", 0) or 0)
+        premium_bonus = int(getattr(sub, "premium_bonus_bytes", 0) or 0)
+        if permanent_traffic:
+            previous_values.update(
+                regular_bonus_bytes=regular_bonus, premium_bonus_bytes=premium_bonus
+            )
+            regular_bonus += regular_bytes
+            premium_bonus += premium_bytes
+        new_topup_balance = previous_values["topup_balance_bytes"] + (
+            0 if permanent_traffic else regular_bytes
+        )
         new_regular_limit = previous_values["traffic_limit_bytes"]
         hwid_base_limit = previous_values["hwid_device_limit"]
         hwid_extra = previous_values["extra_hwid_devices"]
         hwid_effective_limit = self._effective_hwid_limit(hwid_base_limit, hwid_extra)
         if regular_bytes > 0:
             baseline = int(sub.tier_baseline_bytes or (tariff.monthly_bytes if tariff else 0) or 0)
-            regular_bonus = int(getattr(sub, "regular_bonus_bytes", 0) or 0)
-            regular_unlimited = bool(getattr(sub, "regular_unlimited_override", False))
+            if trial and sub.tier_baseline_bytes is None:
+                baseline = int(self.settings.trial_traffic_limit_bytes or 0)
+            regular_unlimited = bool(getattr(sub, "regular_unlimited_override", False)) or (
+                trial and baseline == 0
+            )
             traffic_used = int(getattr(sub, "traffic_used_bytes", 0) or 0)
             hwid_limits = await self._resolve_hwid_device_limits(session, sub, tariff)
             hwid_base_limit = hwid_limits.base
@@ -113,8 +143,9 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
             premium_baseline = int(
                 (tariff.premium_monthly_bytes if tariff else 0) or sub.premium_baseline_bytes or 0
             )
-            premium_bonus = max(0, int(getattr(sub, "premium_bonus_bytes", 0) or 0))
-            premium_topup_balance = int(sub.premium_topup_balance_bytes or 0) + premium_bytes
+            premium_topup_balance = int(sub.premium_topup_balance_bytes or 0) + (
+                0 if permanent_traffic else premium_bytes
+            )
             consumption = consume_topup_overflow(
                 balance_bytes=premium_topup_balance,
                 used_bytes=premium_topup_used,
@@ -129,12 +160,21 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 premium_topup_used,
                 premium_bonus,
             )
-            premium_is_limited = self._premium_access_should_be_limited(
-                tariff,
-                premium_limit_bytes=premium_limit,
-                premium_used_bytes=premium_used,
-                premium_unlimited_override=bool(getattr(sub, "premium_unlimited_override", False)),
-            )
+            if trial:
+                premium_is_limited = bool(
+                    premium_baseline
+                    and premium_used >= premium_limit
+                    and not getattr(sub, "premium_unlimited_override", False)
+                )
+            else:
+                premium_is_limited = self._premium_access_should_be_limited(
+                    tariff,
+                    premium_limit_bytes=premium_limit,
+                    premium_used_bytes=premium_used,
+                    premium_unlimited_override=bool(
+                        getattr(sub, "premium_unlimited_override", False)
+                    ),
+                )
         update_data: dict[str, Any] = {
             "end_date": new_end_date,
             "last_notification_sent": None if days > 0 else sub.last_notification_sent,
@@ -160,13 +200,12 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                     "premium_period_start_at": premium_period_start,
                 }
             )
+        if permanent_traffic:
+            update_data.update(regular_bonus_bytes=regular_bonus, premium_bonus_bytes=premium_bonus)
         updated_sub = await subscription_dal.update_subscription(
             session, sub.subscription_id, update_data
         )
-        managed_squads = self._panel_squads_for_tariff(
-            tariff,
-            include_premium=not premium_is_limited,
-        )
+        managed_squads = grant_squads(premium_is_limited)
         panel_payload = self._build_panel_update_payload(
             panel_user_uuid=db_user.panel_user_uuid,
             expire_at=new_end_date,
@@ -180,6 +219,8 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 session,
                 user_id=user_id,
                 panel_user_uuid=db_user.panel_user_uuid,
+                external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                 managed_internal_squads=managed_squads,
                 include_internal_squads=True,
                 source="promo_grant",
@@ -220,10 +261,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
             await subscription_dal.update_subscription(
                 session, sub.subscription_id, previous_values
             )
-            rollback_squads = self._panel_squads_for_tariff(
-                tariff,
-                include_premium=not previous_values["premium_is_limited"],
-            )
+            rollback_squads = grant_squads(previous_values["premium_is_limited"])
             rollback_panel_payload = self._build_panel_update_payload(
                 panel_user_uuid=db_user.panel_user_uuid,
                 expire_at=previous_end_date,
@@ -240,6 +278,8 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                     session,
                     user_id=user_id,
                     panel_user_uuid=db_user.panel_user_uuid,
+                    external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                    previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                     managed_internal_squads=rollback_squads,
                     include_internal_squads=True,
                     source="promo_grant_rollback",
@@ -270,7 +310,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 logger.exception(
                     "Failed to extend HWID purchases for promo grant of user %s", user_id
                 )
-        if regular_bytes > 0:
+        if regular_bytes > 0 and not permanent_traffic:
             await record_traffic_topup_best_effort(
                 session,
                 subscription_id=sub.subscription_id,
@@ -278,7 +318,7 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 purchased_bytes=regular_bytes,
                 kind="promo_topup",
             )
-        if premium_bytes > 0:
+        if premium_bytes > 0 and not permanent_traffic:
             await record_traffic_topup_best_effort(
                 session,
                 subscription_id=sub.subscription_id,
@@ -441,6 +481,8 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 session,
                 user_id=user_id,
                 panel_user_uuid=db_user.panel_user_uuid,
+                external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                 managed_internal_squads=managed_squads,
                 include_internal_squads=True,
                 source="regular_topup",
@@ -726,6 +768,8 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                     session,
                     user_id=user_id,
                     panel_user_uuid=db_user.panel_user_uuid,
+                    external_default_uuid=getattr(tariff, "external_squad_uuid", None),
+                    previous_external_uuid=getattr(sub, "tariff_managed_external_uuid", None),
                     managed_internal_squads=managed_squads,
                     include_internal_squads=True,
                     source="admin_regular_topup",

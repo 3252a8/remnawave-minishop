@@ -73,6 +73,7 @@ def _money_text(amount: Any, currency: str | None) -> str:
 def _promo_effects_for_update(promo: PromoCode, update_data: dict[str, Any]) -> PromoEffects:
     payload = {
         "bonus_days": promo.bonus_days,
+        "balance_amount_minor": getattr(promo, "balance_amount_minor", None),
         "discount_percent": promo.discount_percent,
         "duration_multiplier": promo.duration_multiplier,
         "traffic_multiplier": promo.traffic_multiplier,
@@ -249,8 +250,10 @@ async def get_promo_detail_text_and_keyboard(
     text = "\n".join(
         [
             _("admin_promo_card_title", code=promo.code),
-            _("admin_promo_card_bonus_days", days=promo.bonus_days),
-            f"Effect: {summarize_effects(effects)}",
+            _("admin_promo_effect_balance_value", amount=summarize_effects(effects).lstrip("+"))
+            if effects.has_balance_credit
+            else _("admin_promo_card_bonus_days", days=promo.bonus_days),
+            *([] if effects.has_balance_credit else [f"Effect: {summarize_effects(effects)}"]),
             f"Scope: {effects.applies_to}",
             f"Eligibility: {_threshold_text(effects)}",
             _(

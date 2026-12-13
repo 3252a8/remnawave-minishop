@@ -13,6 +13,7 @@
     total,
     totalLabel,
     columns = 3,
+    filterBasis,
     mobileColumns,
     mobileFilterMode = "inline",
     onsubmit,
@@ -28,6 +29,7 @@
     total?: number;
     totalLabel?: string;
     columns?: number;
+    filterBasis?: string;
     mobileColumns?: number;
     mobileFilterMode?: "inline" | "dialog";
     onsubmit?: (event: SubmitEvent) => void;
@@ -35,23 +37,19 @@
   } = $props();
 </script>
 
-{#snippet summary()}
-  <div class="admin-list-toolbar-summary">
-    <span>{totalLabel}</span><strong>{total}</strong>
-  </div>
-{/snippet}
-
 <form
   class={cn("admin-list-toolbar", className)}
+  class:single-row={Boolean(search && !filters && !metadata && (actions || total !== undefined))}
   data-mobile-filters={mobileFilterMode}
   style={`--toolbar-columns: ${columns}; --toolbar-mobile-columns: ${mobileColumns ?? Math.min(2, columns)}`}
+  style:--toolbar-filter-basis={filterBasis}
   onsubmit={(event) => {
     event.preventDefault();
     onsubmit?.(event);
   }}
 >
   {#if search}
-    <div class="admin-list-toolbar-search">
+    <div class="admin-list-toolbar-search" class:stacked={mobileFilters && total !== undefined}>
       <div class="admin-list-toolbar-input">{@render search()}</div>
       {@render searchActions?.()}
       {#if mobileFilters}<div class="admin-list-toolbar-mobile">{@render mobileFilters()}</div>{/if}
@@ -60,7 +58,11 @@
   {#if filters || actions || metadata || total !== undefined}
     <div class="admin-list-toolbar-controls" class:without-filters={!filters}>
       {#if filters}<div class="admin-list-toolbar-filters">{@render filters()}</div>{/if}
-      {#if total !== undefined}{@render summary()}{/if}
+      {#if total !== undefined}
+        <div class="admin-list-toolbar-summary">
+          <span>{totalLabel}</span><strong>{total}</strong>
+        </div>
+      {/if}
       {#if actions}<div class="admin-list-toolbar-actions">{@render actions()}</div>{/if}
       {#if metadata}<div class="admin-list-toolbar-metadata">{@render metadata()}</div>{/if}
     </div>
@@ -78,6 +80,12 @@
     border-radius: 12px;
     background: var(--admin-card-bg);
     box-shadow: var(--admin-card-shadow);
+  }
+  @media (min-width: 960px) {
+    .admin-list-toolbar.single-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
   }
   .admin-list-toolbar-search {
     display: flex;
@@ -109,7 +117,7 @@
     display: grid;
     grid-template-columns: repeat(var(--toolbar-columns), minmax(0, 1fr));
     align-items: end;
-    flex: 1 1 min(100%, 680px);
+    flex: 1 1 min(100%, var(--toolbar-filter-basis, 680px));
     gap: 12px;
     min-width: 0;
   }
@@ -163,8 +171,23 @@
       margin-left: 0;
       text-align: left;
     }
-    .admin-list-toolbar-controls:not(.without-filters) {
+    .admin-list-toolbar-search {
       flex-wrap: wrap;
+    }
+    .stacked .admin-list-toolbar-input {
+      flex-basis: 100%;
+    }
+    .stacked > :global(.admin-btn),
+    .stacked .admin-list-toolbar-mobile {
+      flex: 1;
+    }
+    .admin-list-toolbar-mobile :global(.admin-btn) {
+      width: 100%;
+    }
+    .admin-list-toolbar .admin-list-toolbar-search :global(.input),
+    .admin-list-toolbar .admin-list-toolbar-search :global(.admin-btn) {
+      height: 40px;
+      min-height: 40px;
     }
     .admin-list-toolbar-filters {
       flex-basis: 100%;

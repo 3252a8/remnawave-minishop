@@ -40,9 +40,14 @@ for (const width of [1440, 768, 390]) {
       });
     });
     await page.goto("/demo/runtime/admin/broadcast?theme_preview=dark");
-    const audience = page.locator(".broadcast-audience-control .admin-select-trigger");
+    const audience = page.getByRole("combobox", { name: "Аудитория", exact: true });
     await expect(audience).not.toContainText("...");
-    await audience.click();
+    if (width === 1440) {
+      await audience.focus();
+      await audience.press("ArrowDown");
+    } else {
+      await audience.click();
+    }
     await expect(page.getByText("Конкретный тариф", { exact: true })).toBeVisible();
     const hiddenPlan = page.getByRole("option", { name: "Archived plan (7)" });
     await expect(hiddenPlan).toBeVisible();
@@ -143,7 +148,7 @@ test("broadcast editor is compact and history uses a sortable detail table", asy
   await expect(scheduleControl.getByText("Отправить позже", { exact: true })).toHaveCount(0);
   const primaryControls = page.locator(
     [
-      ".broadcast-audience-control .admin-select-trigger",
+      '.broadcast-audience-control [role="combobox"][aria-label="Аудитория"]',
       '.broadcast-channels .broadcast-channel:first-child [role="checkbox"]',
       ".broadcast-language-control .message-locale-tab:first-child",
       ".broadcast-schedule-control .date-input",

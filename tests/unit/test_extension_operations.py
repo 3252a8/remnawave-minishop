@@ -270,11 +270,14 @@ class ExtensionOperationsTests(IsolatedAsyncioTestCase):
                     owner="test-owner",
                     user_id=1,
                     idempotency_key="code",
-                    reward=Reward(kind="codes", amount=7),
+                    reward=Reward(kind="codes", amount=7, reason="retention-7d"),
                 )
             rows = (await session.scalars(select(PromoCode))).all()
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0].max_activations, 1)
+            self.assertEqual(rows[0].issuer_plugin_id, "test-owner")
+            self.assertEqual(rows[0].issuance_reason, "retention-7d")
+            self.assertIsNone(rows[0].owner_plugin_id)
 
     async def test_payment_captures_event_delivery_before_worker_and_disable(self):
         await self.pay(await self.order())

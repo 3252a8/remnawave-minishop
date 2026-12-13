@@ -1,12 +1,55 @@
 """Trial-related runtime settings."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, BeforeValidator, Field
 from pydantic_settings import BaseSettings
+
+TRIAL_LOGIN_METHODS = ("email", "telegram", "google", "yandex", "discord", "passkey")
+
+
+def _blank_as_none(value: object) -> object:
+    return None if isinstance(value, str) and not value.strip() else value
+
+
+TrialDays = Annotated[int | None, Field(ge=1, le=36500), BeforeValidator(_blank_as_none)]
+TrialTraffic = Annotated[
+    float | None, Field(ge=0, le=1_000_000, allow_inf_nan=False), BeforeValidator(_blank_as_none)
+]
+TrialDevices = Annotated[int | None, Field(ge=0, le=2_147_483_647), BeforeValidator(_blank_as_none)]
 
 
 class TrialSettings(BaseSettings):
+    TRIAL_EMAIL_DURATION_DAYS: TrialDays = None
+    TRIAL_EMAIL_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_EMAIL_PREMIUM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_EMAIL_HWID_DEVICE_LIMIT: TrialDevices = None
+
+    TRIAL_TELEGRAM_DURATION_DAYS: TrialDays = None
+    TRIAL_TELEGRAM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_TELEGRAM_PREMIUM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_TELEGRAM_HWID_DEVICE_LIMIT: TrialDevices = None
+
+    TRIAL_GOOGLE_DURATION_DAYS: TrialDays = None
+    TRIAL_GOOGLE_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_GOOGLE_PREMIUM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_GOOGLE_HWID_DEVICE_LIMIT: TrialDevices = None
+
+    TRIAL_YANDEX_DURATION_DAYS: TrialDays = None
+    TRIAL_YANDEX_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_YANDEX_PREMIUM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_YANDEX_HWID_DEVICE_LIMIT: TrialDevices = None
+
+    TRIAL_DISCORD_DURATION_DAYS: TrialDays = None
+    TRIAL_DISCORD_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_DISCORD_PREMIUM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_DISCORD_HWID_DEVICE_LIMIT: TrialDevices = None
+
+    TRIAL_PASSKEY_DURATION_DAYS: TrialDays = None
+    TRIAL_PASSKEY_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_PASSKEY_PREMIUM_TRAFFIC_LIMIT_GB: TrialTraffic = None
+    TRIAL_PASSKEY_HWID_DEVICE_LIMIT: TrialDevices = None
+
     TRIAL_CAPTCHA_ENABLED: bool = Field(default=False)
     UNUSED_ACCOUNTS_CLEANUP_ENABLED: bool = Field(default=False)
     UNUSED_ACCOUNTS_NO_TRIAL_DAYS: int = Field(default=30, ge=1, le=3650)

@@ -91,23 +91,10 @@ def _has_paid_value(payment: Payment) -> bool:
     )
 
 
-async def paid_basis(
-    session: AsyncSession, sub: Subscription, service: SubscriptionService, now: datetime
-) -> tuple[Decimal | None, int | None, str | None]:
-    """A tariff price alone must never make a complimentary subscription spendable."""
-    if not sub.is_active or not sub.end_date or aware(sub.end_date) <= now:
-        return None, None, "subscription_required"
-    if not (int(sub.duration_days or 0) > 0 or int(sub.duration_months or 0) > 0):
-        return None, None, "duration_required"
-    provider = str(sub.provider or "").lower()
-    if active_balance_recurrence(sub) or (provider == "tribute" and sub.auto_renew_enabled):
-        return None, None, "recurring_conflict"
-    if (
-        provider in {"trial", "admin", "manual", "registration", "referral", "bonus"}
-        or str(sub.status_from_panel or "").upper() == "TRIAL"
-    ):
-        return None, None, "paid_subscription_required"
-    currency = payment_currency_code(default_currency_key_for_settings(service.settings))
+async def payment_for_active_period(
+    session: AsyncSession, sub: Subscription, now: datetime
+) -> Payment | None:
+    """Find positive funding whose recorded entitlement covers this subscription."""
     paid = await session.scalar(
         select(Payment)
         .where(
@@ -116,7 +103,16 @@ async def paid_basis(
             or_(
                 Payment.sale_mode == "subscription",
                 Payment.sale_mode.like("subscription@%"),
+                Payment.sale_mode.like("subscription|%"),
                 Payment.sale_mode.like("tariff_change@%"),
+                (
+                    Payment.sale_mode.is_(None)
+                    & (Payment.provider == sub.provider)
+                    & or_(
+                        Payment.subscription_duration_days > 0,
+                        Payment.subscription_duration_months > 0,
+                    )
+                ),
             ),
         )
         .order_by(Payment.payment_id.desc())
@@ -137,11 +133,9 @@ async def paid_basis(
             .limit(1)
         )
     if paid is None or not _has_paid_value(paid):
-        return None, None, "paid_subscription_required"
+        return None
     if paid.tariff_key and paid.tariff_key != sub.tariff_key:
-        return None, None, "paid_subscription_required"
-    if paid.currency != currency:
-        return None, None, "price_unavailable"
+        return None
     # Newer payments retain the funded period boundary. A later complimentary
     # extension must not turn an already expired paid period into spendable days.
     if paid.fulfillment_after_snapshot and not sub.gift_terms_snapshot:
@@ -154,9 +148,34 @@ async def paid_basis(
                 if item.get("subscription_id") == sub.subscription_id and item.get("end_date")
             ]
         except (TypeError, ValueError, AttributeError):
-            return None, None, "paid_subscription_required"
+            return None
         if not paid_ends or max(paid_ends) <= now or aware(sub.end_date) > max(paid_ends):
-            return None, None, "paid_subscription_required"
+            return None
+    return paid
+
+
+async def paid_basis(
+    session: AsyncSession, sub: Subscription, service: SubscriptionService, now: datetime
+) -> tuple[Decimal | None, int | None, str | None]:
+    """A tariff price alone must never make a complimentary subscription spendable."""
+    if not sub.is_active or not sub.end_date or aware(sub.end_date) <= now:
+        return None, None, "subscription_required"
+    if not (int(sub.duration_days or 0) > 0 or int(sub.duration_months or 0) > 0):
+        return None, None, "duration_required"
+    provider = str(sub.provider or "").lower()
+    if active_balance_recurrence(sub) or (provider == "tribute" and sub.auto_renew_enabled):
+        return None, None, "recurring_conflict"
+    if (
+        provider in {"trial", "admin", "manual", "registration", "referral", "bonus"}
+        or str(sub.status_from_panel or "").upper() == "TRIAL"
+    ):
+        return None, None, "paid_subscription_required"
+    currency = payment_currency_code(default_currency_key_for_settings(service.settings))
+    paid = await payment_for_active_period(session, sub, now)
+    if paid is None:
+        return None, None, "paid_subscription_required"
+    if paid.currency != currency:
+        return None, None, "price_unavailable"
     monthly = positive_decimal(sub.effective_monthly_price_rub)
     if monthly is None:
         duration = (
@@ -213,6 +232,7 @@ async def package_quote(
     sub: Subscription,
     selection: AddonSelection,
     now: datetime,
+    ends_by: datetime | None = None,
 ) -> tuple[Decimal | None, dict[str, Any]]:
     config = service.settings.tariffs_config
     if config is None or sub.tariff_key != selection.tariff_key:
@@ -229,6 +249,7 @@ async def package_quote(
             tariff_key=selection.tariff_key,
             currency=currency,
             now=now,
+            ends_by=ends_by,
         )
         return (
             (
@@ -260,6 +281,48 @@ async def package_quote(
     return None, {}
 
 
+async def days_quote(
+    session: AsyncSession,
+    service: SubscriptionService,
+    sub: Subscription,
+    selection: AddonSelection,
+    now: datetime,
+    daily: Decimal | None,
+) -> tuple[int | None, Decimal | None, dict[str, Any]]:
+    """Price an add-on and the whole days of the subscription that pay for it.
+
+    Devices last only until the end the spent days leave, so they are priced for
+    that window: the fewest days whose value covers the devices until the
+    shortened end. Traffic packages keep their fixed price.
+    """
+    price, hwid = await package_quote(session, service, sub, selection, now)
+    if price is None or not daily:
+        return None, price, hwid
+    days = int((price / daily).to_integral_value(rounding=ROUND_CEILING))
+    if selection.mode != "hwid_devices" or not sub.end_date:
+        return days, price, hwid
+    end = aware(sub.end_date)
+    try:
+        end - timedelta(days=days)
+    except OverflowError:
+        return days, price, hwid
+    # A shorter window never costs more, so the full-term price bounds the search
+    # and the predicate "these days pay for the window they leave" is monotonic.
+    best: tuple[int, Decimal, dict[str, Any]] | None = None
+    low, high = 1, days
+    while low <= high:
+        middle = (low + high) // 2
+        window_price, window_hwid = await package_quote(
+            session, service, sub, selection, now, ends_by=end - timedelta(days=middle)
+        )
+        if window_price is None or middle * daily < window_price:
+            low = middle + 1
+        else:
+            best = (middle, window_price, window_hwid)
+            high = middle - 1
+    return best or (days, price, hwid)
+
+
 async def attach_days_quotes(
     session: AsyncSession,
     service: SubscriptionService,
@@ -280,13 +343,8 @@ async def attach_days_quotes(
             plan.get("tariff_key"),
             plan.get("device_count") if mode == "hwid_devices" else plan.get("traffic_gb"),
         )
-        price, hwid = await package_quote(session, service, sub, selection, now)
+        days, price, hwid = await days_quote(session, service, sub, selection, now, daily)
         failure = reason or ("price_unavailable" if price is None else None)
-        days = (
-            int((price / daily).to_integral_value(rounding=ROUND_CEILING))
-            if price and daily
-            else None
-        )
         old_end = aware(sub.end_date) if sub.end_date else None
         try:
             new_end = old_end - timedelta(days=days) if old_end and days else None

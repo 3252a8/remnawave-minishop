@@ -28,7 +28,13 @@ const KNOWN_CLIENTS: readonly KnownClient[] = [
   { name: "Stash", pattern: clientPattern("stash") },
   { name: "Happ", pattern: clientPattern("happ") },
   { name: "Incy", pattern: clientPattern("incy") },
+  { name: "Prizrak", pattern: clientPattern("prizrak") },
 ];
+
+export const broadcastClients = KNOWN_CLIENTS.map(({ name }) => ({
+  name,
+  key: name.toLowerCase().replaceAll(" ", "-"),
+}));
 
 function label(name: string, version?: string): string {
   return version ? `${name} ${version}` : name;

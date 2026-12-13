@@ -371,16 +371,16 @@
     overflow: hidden;
     border-radius: 4px;
     background: var(--admin-surface-bg, var(--admin-card-bg));
-    accent-color: var(--admin-accent);
+    accent-color: var(--accent);
   }
   .pack-progress progress::-webkit-progress-bar {
     background: var(--admin-surface-bg, var(--admin-card-bg));
   }
   .pack-progress progress::-webkit-progress-value {
-    background: var(--admin-accent);
+    background: var(--accent);
   }
   .pack-progress progress::-moz-progress-bar {
-    background: var(--admin-accent);
+    background: var(--accent);
   }
   .pack-copy strong {
     overflow-wrap: anywhere;
@@ -426,14 +426,14 @@
     min-width: 0;
   }
   .library-message {
-    color: var(--admin-accent);
+    color: var(--accent-readable, var(--accent));
     background: var(--admin-surface-bg, var(--admin-card-bg));
     padding: 10px 12px;
     border-radius: 8px;
     font-size: 13px;
   }
   .library-message.error {
-    color: var(--admin-danger, #ef4444);
+    color: var(--danger);
     display: grid;
     justify-items: start;
     gap: 8px;

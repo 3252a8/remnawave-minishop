@@ -133,3 +133,34 @@ describe("devicesStore", () => {
     expect(store.deviceRenameOpen).toBe(true);
   });
 });
+
+describe("devicesStore failure texts", () => {
+  it("translates a failed device list and keeps the code of a 5xx reply", async () => {
+    const failure = Object.assign(new Error("service_unavailable"), {
+      status: 503,
+      payload: { ok: false, error: "panel_unavailable", message: "Panel service unavailable" },
+    });
+    const { store } = makeDevicesStore(vi.fn().mockRejectedValue(failure));
+
+    await store.loadDevices(true);
+
+    expect(store.devicesStatus).toBe("wa_devices_load_failed");
+    expect(store.devicesErrorCode).toBe("panel_unavailable");
+    expect(store.devicesIsError).toBe(true);
+  });
+
+  it("shows the common text when a disconnect cannot reach the server", async () => {
+    const { store, deps } = makeDevicesStore(
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
+    );
+    store.openDeviceDisconnectDialog({
+      token: "device-token",
+      display_name: "Phone",
+    } as unknown as Parameters<typeof store.openDeviceDisconnectDialog>[0]);
+
+    await store.disconnectDevice(true);
+
+    expect(deps.showToast).toHaveBeenCalledWith("wa_network_error");
+    expect(store.deviceConfirmOpen).toBe(true);
+  });
+});

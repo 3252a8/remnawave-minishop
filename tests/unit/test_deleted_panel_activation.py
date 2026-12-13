@@ -23,6 +23,46 @@ from tests.unit.test_subscription_service_behavior import (
 
 
 class DeletedPanelActivationTests(IsolatedAsyncioTestCase):
+    async def test_period_activation_refuses_a_different_active_tariff(self):
+        catalog = _tariffs_config_payload()
+        catalog["tariffs"].append(
+            {**catalog["tariffs"][0], "key": "premium", "prices_rub": {"1": 300}}
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            service = _make_service(_make_settings(catalog, tmpdir))
+            service._record_payment_context = AsyncMock()
+            service._apply_paid_panel_entitlement = AsyncMock()
+            active = SimpleNamespace(tariff_key="standard", provider="platega")
+            payment = SimpleNamespace(checkout_bundle_snapshot=None, is_auto_renew=False)
+            with (
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle_activation."
+                    "user_dal.get_user_by_id",
+                    AsyncMock(return_value=SimpleNamespace(panel_user_uuid="active-profile")),
+                ),
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle_activation."
+                    "payment_dal.get_payment_by_db_id",
+                    AsyncMock(return_value=payment),
+                ),
+                patch(
+                    "bot.services.subscription_service_impl.lifecycle_activation."
+                    "subscription_dal.get_active_subscription_by_user_id",
+                    AsyncMock(return_value=active),
+                ),
+            ):
+                result = await service.activate_subscription(
+                    session=AsyncMock(),
+                    user_id=42,
+                    months=1,
+                    payment_amount=300,
+                    payment_db_id=99,
+                    provider="platega",
+                    sale_mode="subscription@premium",
+                )
+            self.assertIsNone(result)
+            service._apply_paid_panel_entitlement.assert_not_awaited()
+
     async def test_replacement_keeps_remaining_period_and_retires_only_after_confirmation(self):
         for confirmed in (True, False):
             with self.subTest(confirmed=confirmed), tempfile.TemporaryDirectory() as tmpdir:

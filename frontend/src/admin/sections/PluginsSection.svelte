@@ -6,9 +6,10 @@
     AdminEmptyState,
     AdminListToolbar,
   } from "$components/patterns/admin/index.js";
-  import { Dialog, Input, Switch, Tabs } from "$components/ui/index.js";
+  import { Button, Dialog, Input, Switch, Tabs } from "$components/ui/index.js";
   import {
     ArrowLeft,
+    ExternalLink,
     Plus,
     RefreshCw,
     Search,
@@ -17,6 +18,7 @@
     Trash2,
     TriangleAlert,
   } from "$components/ui/icons.js";
+  import { adminLoadErrorMessage } from "$lib/admin/errors.js";
   import { builtApiPath } from "$lib/webapp/publicApi";
   import type { AdminApi } from "../adminStores";
   import PluginApplyDialog from "./PluginApplyDialog.svelte";
@@ -165,7 +167,12 @@
     try {
       await action();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message.replaceAll("_", " ") : String(cause);
+      // Only the plugin list is loaded here.
+      error = adminLoadErrorMessage(
+        cause,
+        at,
+        at("plugins_load_failed", {}, "Could not load the plugin list. Try again.")
+      );
     } finally {
       busy = false;
     }
@@ -173,7 +180,12 @@
 
   async function refreshInventory(): Promise<Inventory> {
     const result = await api("/admin/plugins");
-    if (!result?.ok) throw new Error(responseError(result, "plugins_unavailable"));
+    if (!result?.ok) {
+      // The reply travels with the error, so a known reason is shown translated.
+      throw Object.assign(new Error(responseError(result, "plugins_unavailable")), {
+        payload: result ?? {},
+      });
+    }
     inventory = result as unknown as Inventory;
     return inventory;
   }
@@ -343,6 +355,26 @@
         </div>
       {/snippet}
       {#snippet actions()}
+        <Button
+          variant="outline"
+          size="sm"
+          href="https://minishop.minidoc.cc/awesome-minishop/#plugins"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {at("plugins_community_catalog", {}, "Plugins in Awesome Minishop")}
+          <ExternalLink size={14} aria-hidden="true" />
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          href="https://cloud.minidoc.cc"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {at("plugins_get_pro", {}, "Get minishop PRO")}
+          <ExternalLink size={14} aria-hidden="true" />
+        </Button>
         <AdminButton size="sm" onclick={() => void run(load)} disabled={busy || applyBusy}
           ><RefreshCw size={14} />{at("btn_refresh", {}, "Refresh")}</AdminButton
         >
@@ -803,11 +835,11 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--danger, #ec4d62);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #ec4d62) 18%, transparent);
+    background: var(--danger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
   }
   .plugin-update-message {
-    color: var(--danger, #ec4d62) !important;
+    color: var(--danger) !important;
     font-weight: 650;
   }
   .plugin-card-body > p {
@@ -839,7 +871,7 @@
     background: var(--accent);
   }
   .plugin-state.pending .state-dot {
-    background: var(--warning, #d7a33b);
+    background: var(--warning);
   }
   .plugin-card-actions {
     padding-top: 12px;

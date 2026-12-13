@@ -1,7 +1,6 @@
 <script lang="ts">
   import Button from "$components/ui/button.svelte";
   import Input from "$components/ui/input.svelte";
-  import { LockKeyhole } from "$components/ui/icons.js";
   import {
     AnimatedPrice,
     EmptyCard,
@@ -50,6 +49,7 @@
     clearCheckoutPromo = () => {},
     setCheckoutPromoInput = () => {},
     payDisabled = false,
+    verifyCheckoutEmail,
     createPayment = () => {},
     scheduleBalanceRenewal,
     scheduleBalanceRenewalDisabled = false,
@@ -97,6 +97,7 @@
     clearCheckoutPromo?: () => unknown;
     setCheckoutPromoInput?: StringAction;
     payDisabled?: boolean;
+    verifyCheckoutEmail?: () => void;
     createPayment?: () => unknown;
     scheduleBalanceRenewal?: () => unknown;
     scheduleBalanceRenewalDisabled?: boolean;
@@ -204,7 +205,7 @@
   <Button
     variant="outline"
     class="wide"
-    onclick={scheduleBalanceRenewal}
+    onclick={verifyCheckoutEmail || scheduleBalanceRenewal}
     disabled={scheduleBalanceRenewalDisabled}
   >
     {t("wa_balance_schedule_renewal")}
@@ -212,16 +213,16 @@
 {/if}
 <Button
   class="wide bottom-action payment-submit-button"
-  onclick={createPayment}
+  onclick={verifyCheckoutEmail || createPayment}
   disabled={payDisabled}
 >
   {t("wa_pay")}
-  {#if partnerPrice}
+  {#if !verifyCheckoutEmail && partnerPrice}
     <span class="promo-price-pair">
       <s>{partnerPrice.base}</s>
       <b>{partnerPrice.discounted}</b>
     </span>
-  {:else if selectedPlan && !providerManagesPrice}
+  {:else if !verifyCheckoutEmail && selectedPlan && !providerManagesPrice}
     {#if promoPrice}
       <span class="promo-price-pair">
         <s
@@ -252,10 +253,9 @@
         updateIntervalMs={priceUpdateIntervalMs}
       />
     {/if}
-  {:else}
+  {:else if !verifyCheckoutEmail}
     {selectedPlan ? fallbackPrice : ""}
   {/if}
-  <LockKeyhole size={17} />
 </Button>
 
 <style>
@@ -266,7 +266,7 @@
 
   .wata-subscription-contacts p {
     margin: 0;
-    color: var(--muted-foreground);
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.4;
   }

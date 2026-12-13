@@ -300,8 +300,8 @@ def _serialize_ad(campaign: AdCampaign, totals: dict[str, Any] | None = None) ->
     return cast(dict[str, Any], AdOut.from_orm_ad(campaign, totals).model_dump(mode="json"))
 
 
-def _serialize_log(entry: MessageLog) -> dict[str, Any]:
-    return cast(dict[str, Any], LogOut.from_orm_log(entry).model_dump(mode="json"))
+def _serialize_log(entry: MessageLog, reward: Any = None) -> dict[str, Any]:
+    return cast(dict[str, Any], LogOut.from_orm_log(entry, reward).model_dump(mode="json"))
 
 
 def _tariffs_config_path(settings: Settings) -> Path:

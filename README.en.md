@@ -1,6 +1,11 @@
 # Remnawave Minishop
 
-![Remnawave Minishop](docs/remnawave-minishop.webp)
+<a href="https://minishop.minidoc.cc/demo/home">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/remnawave-minishop.webp">
+    <img alt="Minishop — devices, support, subscription renewal, active users and revenue charts" src="docs/minishop-tour.webp" width="100%">
+  </picture>
+</a>
 
 English contributor entry point. The Russian [README.md](README.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md) are canonical; this page is a compact map for setup,
@@ -77,7 +82,7 @@ installation-guide settings in the UI. See [docs/index.md](docs/index.md) for th
 
 ## Contributor Map
 
-The local and CI toolchain is Python 3.12 plus Node.js 22.
+The local and CI toolchain is Python 3.12 plus Node.js 26.
 
 Run the aggregate gate before pushing:
 

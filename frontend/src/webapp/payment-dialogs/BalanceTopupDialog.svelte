@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { createCheckoutPaymentFallback } from "$lib/webapp/checkoutPaymentFallback.svelte.js";
   import { paymentProviderUnavailable } from "$lib/webapp/paymentFallback.js";
+  import { billingErrorMessage } from "$lib/webapp/billingActions.js";
   import { methodsForPlan, methodSelectable } from "$lib/webapp/tariffs.js";
   import CheckoutPaymentFallback from "./CheckoutPaymentFallback.svelte";
   import Button from "$components/ui/button.svelte";
@@ -139,10 +140,7 @@
           body: JSON.stringify({ method: selectedMethod, amount: numericAmount }),
         })
       );
-      if (response.ok !== true) {
-        if (paymentProviderUnavailable(response)) throw response;
-        throw new Error(String(response.message || response.error || "balance_topup_failed"));
-      }
+      if (response.ok !== true) throw response;
       const outcome = paymentOutcome(response);
       if (outcome === "review" || outcome === "finalizing") {
         notice = t(
@@ -168,10 +166,9 @@
         reportUnavailable(method);
         return;
       }
-      error =
-        cause instanceof Error && cause.message !== "balance_topup_failed"
-          ? cause.message
-          : t("wa_balance_topup_failed", {}, "Could not create a top-up payment");
+      // Known codes get their own message; anything else, including transport errors and
+      // the server's English sentences, gets the translated top-up failure.
+      error = billingErrorMessage(cause, t, "wa_balance_topup_failed");
     } finally {
       busy = false;
     }

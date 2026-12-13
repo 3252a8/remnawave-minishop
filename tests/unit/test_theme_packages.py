@@ -526,10 +526,11 @@ def test_preview_uses_runtime_logo_units_and_inline_owner_tokens(tmp_path: Path)
     theme = WebappTheme.model_validate(
         {
             "key": "ocean",
-            "tokens": {"home_logo_scale": "125", "bg": "#abcdef"},
+            "tokens": {"home_logo_scale": "125", "home_logo_width_mobile": 180, "bg": "#abcdef"},
         }
     )
     document = render_preview(tmp_path, theme, "dark")
+    assert "--home-logo-width-mobile:1.8" in document
     assert "--home-logo-scale:1.25" in document
     assert 'style="' in document and "--bg:#abcdef" in document
     assert "THEME_KEY_PLACEHOLDER" not in document

@@ -14,6 +14,7 @@ from ..models import Payment, Subscription, User
 from .user_subscription_segments import (
     active_subscription_exists_for_user,
     active_subscription_segment_flags_sq,
+    expired_subscription_condition,
     expired_subscription_exists_for_user,
     subscription_segment_condition,
 )
@@ -33,6 +34,43 @@ async def count_all_active_users_for_broadcast(session: AsyncSession) -> int:
     stmt = select(func.count(User.user_id)).where(User.is_banned == False)
     result = await session.execute(stmt)
     return int(result.scalar_one() or 0)
+
+
+async def count_base_broadcast_audiences(session: AsyncSession) -> dict[str, int]:
+    """Count eligible users once, with one row per user's subscription history."""
+    now = datetime.now(UTC)
+    active = and_(Subscription.is_active.is_(True), Subscription.end_date > now)
+    flags = (
+        select(
+            Subscription.user_id,
+            func.max(case((active, 1), else_=0)).label("active"),
+            func.max(case((expired_subscription_condition(Subscription, now), 1), else_=0)).label(
+                "expired"
+            ),
+        )
+        .group_by(Subscription.user_id)
+        .subquery()
+    )
+    total, active_count, expired, never = (
+        await session.execute(
+            select(
+                func.count(User.user_id),
+                func.count().filter(flags.c.active == 1),
+                func.count().filter(and_(flags.c.active == 0, flags.c.expired == 1)),
+                func.count().filter(flags.c.user_id.is_(None)),
+            )
+            .select_from(User)
+            .outerjoin(flags, flags.c.user_id == User.user_id)
+            .where(User.is_banned.is_(False))
+        )
+    ).one()
+    return {
+        "all": total,
+        "active": active_count,
+        "inactive": total - active_count,
+        "expired": expired,
+        "never": never,
+    }
 
 
 async def get_email_recipients_for_broadcast(
@@ -144,28 +182,9 @@ async def get_all_users_with_panel_uuid(session: AsyncSession) -> list[User]:
     return list(result.scalars().all())
 
 
-async def get_enhanced_user_statistics(
-    session: AsyncSession, *, now: datetime | None = None
-) -> dict[str, Any]:
-    """Get comprehensive user statistics including active users, trial users, etc."""
-    from datetime import datetime
-
-    # Use timezone-aware UTC to avoid naive/aware comparison issues in SQL queries
-    now = now or datetime.now(UTC)
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-
-    user_counts_stmt = select(
-        func.count(User.user_id),
-        func.coalesce(func.sum(case((User.is_banned == True, 1), else_=0)), 0),
-        func.coalesce(func.sum(case((User.registration_date >= today_start, 1), else_=0)), 0),
-        func.coalesce(func.sum(case((User.referred_by_id.is_not(None), 1), else_=0)), 0),
-    )
-    user_counts = (await session.execute(user_counts_stmt)).one()
-    total_users = int(user_counts[0] or 0)
-    banned_users = int(user_counts[1] or 0)
-    active_today = int(user_counts[2] or 0)
-    referral_users = int(user_counts[3] or 0)
-
+async def active_subscription_counts(
+    session: AsyncSession, now: datetime
+) -> tuple[int, int, int, int]:
     active_subscription_flags_sq = active_subscription_segment_flags_sq(now)
     paid_segment = subscription_segment_condition("paid", active_subscription_flags_sq)
     trial_segment = subscription_segment_condition("trial", active_subscription_flags_sq)
@@ -178,13 +197,45 @@ async def get_enhanced_user_statistics(
         func.coalesce(func.sum(case((free_segment, 1), else_=0)), 0),
     )
     subscription_counts = (await session.execute(subscription_counts_stmt)).one()
-    active_subscription_users = int(subscription_counts[0] or 0)
-    paid_subs_users = int(subscription_counts[1] or 0)
-    trial_users = int(subscription_counts[2] or 0)
-    free_subscription_users = int(subscription_counts[3] or 0)
+    return (
+        int(subscription_counts[0]),
+        int(subscription_counts[1]),
+        int(subscription_counts[2]),
+        int(subscription_counts[3]),
+    )
 
+
+async def get_enhanced_user_statistics(
+    session: AsyncSession, *, now: datetime | None = None
+) -> dict[str, Any]:
+    """Get comprehensive user statistics including active users, trial users, etc."""
+    from datetime import datetime
+
+    # Use timezone-aware UTC to avoid naive/aware comparison issues in SQL queries
+    now = now or datetime.now(UTC)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    audience = User.is_banned.is_not(True)
+    user_counts_stmt = select(
+        func.count(User.user_id).filter(audience),
+        func.count(User.user_id).filter(User.is_banned.is_(True)),
+        func.count(User.user_id).filter(audience, User.registration_date >= today_start),
+        func.count(User.user_id).filter(audience, User.referred_by_id.is_not(None)),
+    )
+    user_counts = (await session.execute(user_counts_stmt)).one()
+    total_users = int(user_counts[0] or 0)
+    banned_users = int(user_counts[1] or 0)
+    active_today = int(user_counts[2] or 0)
+    referral_users = int(user_counts[3] or 0)
+
+    (
+        active_subscription_users,
+        paid_subs_users,
+        trial_users,
+        free_subscription_users,
+    ) = await active_subscription_counts(session, now)
     inactive_users = total_users - active_subscription_users
-    expired_subscription_users = await count_users_with_expired_subscription(session)
+    expired_subscription_users = await count_users_with_expired_subscription(session, now=now)
 
     return {
         "total_users": total_users,
@@ -338,12 +389,13 @@ async def count_users_without_any_subscription_for_broadcast(session: AsyncSessi
     return int(result.scalar_one() or 0)
 
 
-async def count_users_with_expired_subscription(session: AsyncSession) -> int:
-    """Count users who have an expired subscription and no currently active subscription."""
-    from datetime import datetime
-
-    now = datetime.now(UTC)
+async def count_users_with_expired_subscription(
+    session: AsyncSession, *, now: datetime | None = None
+) -> int:
+    """Count unblocked users with expired history and no currently active subscription."""
+    now = now or datetime.now(UTC)
     stmt = select(func.count(User.user_id)).where(
+        User.is_banned.is_not(True),
         expired_subscription_exists_for_user(now),
         ~active_subscription_exists_for_user(now),
     )

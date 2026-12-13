@@ -379,7 +379,13 @@ def resolve_provider_presentation(
         or _localized_default(spec.webapp_labels, lang, spec.webapp_label)
         or spec.label
     )
-    webapp_icon = _bare_setting_value(settings, spec, "WEBAPP_ICON") or spec.webapp_icon
+    from .icon_assets import payment_icon_url
+
+    selected_icon = _bare_setting_value(settings, spec, "WEBAPP_ICON") or spec.webapp_icon
+    icon_url = payment_icon_url(selected_icon, spec.logo_url)
+    webapp_icon = (
+        spec.webapp_icon if icon_url or selected_icon == "provider-logo" else selected_icon
+    )
     telegram_label_override = _localized_setting_value(
         settings,
         spec,
@@ -398,6 +404,7 @@ def resolve_provider_presentation(
     return PaymentProviderPresentation(
         webapp_label=webapp_label,
         webapp_icon=webapp_icon,
+        webapp_icon_url=icon_url,
         telegram_label=telegram_label,
         telegram_emoji=telegram_emoji,
         telegram_customized=bool(telegram_label_override or telegram_emoji_override),
@@ -725,13 +732,18 @@ def provider_webhook_metadata(spec: PaymentProviderSpec) -> dict[str, Any] | Non
         return None
     if not path:
         return None
-    return {
+    metadata = {
         "provider_id": spec.id,
         "provider_label": spec.label,
         "webhook_provider_id": webhook_spec.id,
         "webhook_path": path,
         "webhook_requires_base_url": bool(webhook_spec.webhook_requires_base_url),
     }
+    if webhook_spec.webhook_hint_i18n_key:
+        metadata["webhook_hint_i18n_key"] = webhook_spec.webhook_hint_i18n_key
+    if webhook_spec.webhook_hint:
+        metadata["webhook_hint"] = webhook_spec.webhook_hint
+    return metadata
 
 
 def provider_admin_metadata(spec: PaymentProviderSpec) -> dict[str, Any]:

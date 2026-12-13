@@ -2,22 +2,25 @@
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import cache
+from itertools import chain
 from typing import Any
 
-from sqlalchemy import event, select
+from sqlalchemy import Integer, Select, bindparam, event, false, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from db.models import (
     FlexibleTrafficLimit,
     HwidDevicePurchase,
     Subscription,
     TrafficTopup,
+    TrafficWarning,
     UserPanelSquadOverride,
 )
 
 _KEY = "tariff_read_batch"
-_MODELS = (FlexibleTrafficLimit, HwidDevicePurchase, TrafficTopup, UserPanelSquadOverride)
+_ENTITLEMENTS = (FlexibleTrafficLimit, HwidDevicePurchase, TrafficTopup)
 
 
 def utc(value: datetime) -> datetime:
@@ -34,6 +37,8 @@ class TariffReadBatch:
     hwid: dict[int, list[HwidDevicePurchase]] = field(default_factory=dict)
     topups: dict[int, list[TrafficTopup]] = field(default_factory=dict)
     overrides: list[UserPanelSquadOverride] = field(default_factory=list)
+    warning_periods: dict[int, datetime] = field(default_factory=dict)
+    warnings: dict[tuple[int, int], TrafficWarning] | None = None
 
     def active_limits(self, subscription_id: int, at: datetime) -> dict[str, int]:
         limits: dict[str, int] = {}
@@ -74,10 +79,7 @@ class TariffReadBatch:
 def current_tariff_read_batch(session: AsyncSession) -> TariffReadBatch | None:
     if not isinstance(session, AsyncSession):
         return None
-    batch = session.info.get(_KEY)
-    if any(isinstance(row, _MODELS) for row in session.new | session.dirty | session.deleted):
-        clear_tariff_read_batch(session)
-        return None
+    batch = _invalidate_pending_writes(session)
     if isinstance(batch, TariffReadBatch) and batch.transaction is session.get_transaction():
         return batch
     session.info.pop(_KEY, None)
@@ -89,12 +91,69 @@ def clear_tariff_read_batch(session: AsyncSession) -> None:
         session.info.pop(_KEY, None)
 
 
+def invalidate_user_overrides(session: AsyncSession, user_id: int) -> None:
+    if isinstance(session, AsyncSession):
+        batch = session.info.get(_KEY)
+        if isinstance(batch, TariffReadBatch):
+            batch.user_ids.discard(user_id)
+
+
+def _invalidate_pending_writes(session: Session | AsyncSession) -> TariffReadBatch | None:
+    batch = session.info.get(_KEY)
+    if not isinstance(batch, TariffReadBatch):
+        return None
+    for row in chain(session.new, session.dirty, session.deleted):
+        if isinstance(row, _ENTITLEMENTS):
+            session.info.pop(_KEY, None)
+            return None
+        if isinstance(row, TrafficWarning):
+            batch.warning_periods.pop(row.subscription_id, None)
+        if isinstance(row, UserPanelSquadOverride):
+            if row not in session.new and inspect(row).attrs.user_id.history.has_changes():
+                batch.user_ids.clear()
+            else:
+                batch.user_ids.discard(row.user_id)
+    return batch
+
+
 @event.listens_for(Session, "before_flush")
 def _invalidate_changed_entitlements(session: Session, context: Any, instances: Any) -> None:
-    if _KEY in session.info and any(
-        isinstance(row, _MODELS) for row in session.new | session.dirty | session.deleted
-    ):
-        session.info.pop(_KEY, None)
+    _invalidate_pending_writes(session)
+
+
+@cache
+def _entitlement_rows() -> Select[
+    tuple[FlexibleTrafficLimit, HwidDevicePurchase, TrafficTopup, UserPanelSquadOverride]
+]:
+    ids = bindparam("subscription_ids", type_=Integer, expanding=True)
+    limits = aliased(
+        FlexibleTrafficLimit,
+        select(FlexibleTrafficLimit)
+        .where(FlexibleTrafficLimit.subscription_id.in_(ids))
+        .subquery(),
+    )
+    devices = aliased(
+        HwidDevicePurchase,
+        select(HwidDevicePurchase).where(HwidDevicePurchase.subscription_id.in_(ids)).subquery(),
+    )
+    topups = aliased(
+        TrafficTopup, select(TrafficTopup).where(TrafficTopup.subscription_id.in_(ids)).subquery()
+    )
+    overrides = aliased(
+        UserPanelSquadOverride,
+        select(UserPanelSquadOverride)
+        .where(UserPanelSquadOverride.user_id.in_(bindparam("user_ids", expanding=True)))
+        .subquery(),
+    )
+    # Each source contributes independent ORM rows to the same result. ON FALSE
+    # keeps every row exactly once, even when several purchases share a subscription.
+    return (
+        select(limits, devices, topups, overrides)
+        .select_from(limits)
+        .join_from(limits, devices, false(), full=True)
+        .join_from(limits, topups, false(), full=True)
+        .join_from(limits, overrides, false(), full=True)
+    )
 
 
 async def prefetch_tariff_read_batch(session: AsyncSession, subs: list[Subscription]) -> None:
@@ -107,27 +166,24 @@ async def prefetch_tariff_read_batch(session: AsyncSession, subs: list[Subscript
         ids,
         {int(sub.user_id) for sub in subs},
         {str(sub.panel_user_uuid) for sub in subs},
+        warning_periods={
+            sub.subscription_id: sub.premium_period_start_at
+            for sub in subs
+            if sub.premium_period_start_at is not None
+        },
     )
-    flexible = await session.scalars(
-        select(FlexibleTrafficLimit).where(FlexibleTrafficLimit.subscription_id.in_(ids))
+    rows = await session.execute(
+        _entitlement_rows(), {"subscription_ids": sorted(ids), "user_ids": sorted(batch.user_ids)}
     )
-    for row in flexible:
-        batch.flexible.setdefault(row.subscription_id, []).append(row)
-    hwid = await session.scalars(
-        select(HwidDevicePurchase).where(HwidDevicePurchase.subscription_id.in_(ids))
-    )
-    for purchase in hwid:
-        batch.hwid.setdefault(purchase.subscription_id, []).append(purchase)
-    topups = await session.scalars(
-        select(TrafficTopup).where(TrafficTopup.subscription_id.in_(ids))
-    )
-    for topup in topups:
-        batch.topups.setdefault(topup.subscription_id, []).append(topup)
-    overrides = await session.scalars(
-        select(UserPanelSquadOverride)
-        .where(UserPanelSquadOverride.user_id.in_(batch.user_ids))
-        .order_by(UserPanelSquadOverride.override_id)
-    )
-    batch.overrides = list(overrides)
+    for limit, purchase, topup, override in rows:
+        if limit is not None:
+            batch.flexible.setdefault(limit.subscription_id, []).append(limit)
+        elif purchase is not None:
+            batch.hwid.setdefault(purchase.subscription_id, []).append(purchase)
+        elif topup is not None:
+            batch.topups.setdefault(topup.subscription_id, []).append(topup)
+        elif override is not None:
+            batch.overrides.append(override)
+    batch.overrides.sort(key=lambda row: int(row.override_id))
     batch.transaction = session.get_transaction()
     session.info[_KEY] = batch

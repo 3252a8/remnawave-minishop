@@ -1,4 +1,4 @@
-export type AdminBadgeVariant = "danger" | "muted" | "success" | "warning";
+export type AdminBadgeVariant = "danger" | "info" | "muted" | "success" | "warning";
 
 export type TranslateFn = (
   key: string,

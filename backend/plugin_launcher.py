@@ -8,6 +8,7 @@ belongs to the ordinary backend/worker images and watches their shared store.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -28,6 +29,8 @@ from bot.services.backup_restore_job import (
     write_job,
 )
 from config.settings import get_settings
+
+logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 0.5
 STOP_TIMEOUT_SECONDS = 30
@@ -128,9 +131,14 @@ def _handle_restore_job(
 def run(role: str) -> int:
     if role not in ROLE_COMMANDS:
         raise ValueError("unknown launcher role")
+    started = time.perf_counter()
+    logger.info("Startup: %s launcher preparing package", role)
     root = package_root()
     backup_dir = Path(get_settings().BACKUP_DIR).expanduser()
     bootstrap_image_package(root, role)
+    logger.info(
+        "Startup: %s launcher prepared package in %.2fs", role, time.perf_counter() - started
+    )
     child: subprocess.Popen[bytes] | None = None
     running_generation = -1
     safe_mode = False
@@ -192,6 +200,7 @@ def run(role: str) -> int:
                     else:
                         time.sleep(POLL_SECONDS)
                         continue
+                logger.info("Startup: %s launcher spawning application", role)
                 child = _start(ROLE_COMMANDS[role], desired, safe_mode=safe_mode)
                 running_generation = desired
                 observe_role(root, role, desired, "starting")
@@ -209,4 +218,5 @@ def run(role: str) -> int:
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("usage: plugin_launcher.py backend|worker")
+    logging.basicConfig(level=logging.INFO)
     raise SystemExit(run(sys.argv[1]))

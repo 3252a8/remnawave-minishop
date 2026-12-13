@@ -29,9 +29,9 @@ from bot.payment_providers.base import PaymentProviderPresentation, PaymentProvi
 from bot.services.activation_code_input import IssuedCodeString
 from bot.services.message_button_icons import validate_button_icon
 from bot.services.promo_effects import (
+    PROMO_BALANCE_MAX_MINOR,
     PROMO_TRAFFIC_GRANT_MAX_GB,
     PromoEffects,
-    summarize_effects,
     validate_effects,
 )
 from config.settings import Settings
@@ -67,6 +67,9 @@ from .activity_schemas import (
 from .activity_schemas import (
     LogOut as LogOut,
 )
+from .activity_schemas import (
+    LogRewardOut as LogRewardOut,
+)
 from .payment_schemas import (
     AdminPaymentFinalizeBody as AdminPaymentFinalizeBody,
 )
@@ -82,6 +85,9 @@ from .payment_schemas import (
 from .payment_schemas import (
     PaymentPurchaseOut as PaymentPurchaseOut,
 )
+from .promo_schemas import PromoIssuanceSourceOut as PromoIssuanceSourceOut
+from .promo_schemas import PromoOptionOut as PromoOptionOut
+from .promo_schemas import PromoOut as PromoOut
 from .schema_helpers import (
     display_label as _display_label,
 )
@@ -91,7 +97,14 @@ from .schema_helpers import (
 from .schema_helpers import (
     float_or_none as _float_or_none,
 )
-from .subscription_plan_schemas import AdminActiveTariffOut
+from .stats_schemas import AdminAudienceSnapshotOut as AdminAudienceSnapshotOut
+from .stats_schemas import AdminPanelSyncOut as AdminPanelSyncOut
+from .stats_schemas import AdminRenewalForecastOut as AdminRenewalForecastOut
+from .stats_schemas import AdminRenewalMonthOut as AdminRenewalMonthOut
+from .stats_schemas import AdminRenewalWindowOut as AdminRenewalWindowOut
+from .stats_schemas import AdminStatsOut as AdminStatsOut
+from .subscription_plan_schemas import AdminActiveTariffOut as AdminActiveTariffOut
+from .user_brief_schema import AdminUserBriefOut as AdminUserBriefOut
 from .user_schemas import (
     AdminSubscriptionOut as AdminSubscriptionOut,
 )
@@ -113,10 +126,13 @@ from .user_schemas import (
 
 
 class PromoCreateBody(HttpBodyModel):
+    partner_id: int | None = Field(default=None, gt=0)
+    partner_enabled: bool = False
     code: IssuedCodeString | None = None
     bonus_days: int = Field(default=0, ge=0)
     regular_traffic_gb: float = Field(default=0, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
     premium_traffic_gb: float = Field(default=0, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
+    balance_amount_minor: int = Field(default=0, ge=0, le=PROMO_BALANCE_MAX_MINOR, strict=True)
     discount_percent: float | None = Field(default=None, gt=0, le=100)
     duration_multiplier: float | None = Field(default=None, ge=1)
     traffic_multiplier: float | None = Field(default=None, ge=1)
@@ -124,9 +140,11 @@ class PromoCreateBody(HttpBodyModel):
     applies_to: str = "all"
     min_subscription_months: int | None = Field(default=None, gt=0)
     min_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
+    target_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     subscription_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     exact_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
     min_traffic_gb: float | None = Field(default=None, gt=0)
+    max_uses_per_user: int | None = Field(default=1, gt=0, le=2147483647, strict=True)
     max_activations: int = Field(gt=0)
     valid_days: Any = None
     origin: str = "admin"
@@ -148,7 +166,9 @@ class PromoCreateBody(HttpBodyModel):
 
     @model_validator(mode="after")
     def _validate_effects(self) -> PromoCreateBody:
-        validate_effects(self.to_effects())
+        effects = self.to_effects()
+        validate_effects(effects)
+        effects.validate_user_limit(self.max_uses_per_user)
         return self
 
     def to_effects(self) -> PromoEffects:
@@ -156,6 +176,7 @@ class PromoCreateBody(HttpBodyModel):
             bonus_days=int(self.bonus_days or 0),
             regular_traffic_gb=float(self.regular_traffic_gb or 0),
             premium_traffic_gb=float(self.premium_traffic_gb or 0),
+            balance_amount_minor=self.balance_amount_minor,
             discount_percent=self.discount_percent,
             duration_multiplier=float(self.duration_multiplier or 1.0),
             traffic_multiplier=float(self.traffic_multiplier or 1.0),
@@ -163,6 +184,7 @@ class PromoCreateBody(HttpBodyModel):
             applies_to=self.applies_to or "all",
             min_subscription_months=self.min_subscription_months,
             min_subscription_days=self.min_subscription_days,
+            target_tariff_key=self.target_tariff_key,
             subscription_tariff_key=self.subscription_tariff_key,
             exact_subscription_days=self.exact_subscription_days,
             min_traffic_gb=self.min_traffic_gb,
@@ -170,10 +192,15 @@ class PromoCreateBody(HttpBodyModel):
 
 
 class PromoUpdateBody(HttpBodyModel):
+    partner_id: int | None = Field(default=None, gt=0)
+    partner_enabled: bool | None = None
     is_active: Any = None
     bonus_days: int | None = Field(default=None, ge=0)
     regular_traffic_gb: float | None = Field(default=None, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
     premium_traffic_gb: float | None = Field(default=None, ge=0, le=PROMO_TRAFFIC_GRANT_MAX_GB)
+    balance_amount_minor: int | None = Field(
+        default=None, ge=0, le=PROMO_BALANCE_MAX_MINOR, strict=True
+    )
     discount_percent: float | None = Field(default=None, gt=0, le=100)
     duration_multiplier: float | None = Field(default=None, ge=1)
     traffic_multiplier: float | None = Field(default=None, ge=1)
@@ -181,9 +208,11 @@ class PromoUpdateBody(HttpBodyModel):
     applies_to: str | None = None
     min_subscription_months: int | None = Field(default=None, gt=0)
     min_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
+    target_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     subscription_tariff_key: str | None = Field(default=None, min_length=1, max_length=128)
     exact_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
     min_traffic_gb: float | None = Field(default=None, gt=0)
+    max_uses_per_user: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
     max_activations: int | None = Field(default=None, gt=0)
     origin: str | None = None
     valid_until: datetime | None = None
@@ -275,6 +304,7 @@ class ProviderCurrencySupportOut(HttpResponseModel):
     label: str
     telegram_label: str
     icon: str | None = None
+    icon_url: str | None = None
     enabled: bool
     configured: bool
     admin_only: bool
@@ -306,6 +336,7 @@ class ProviderCurrencySupportOut(HttpResponseModel):
             label=presentation.webapp_label or spec.label,
             telegram_label=presentation.telegram_label,
             icon=presentation.webapp_icon,
+            icon_url=presentation.webapp_icon_url,
             enabled=spec.is_effectively_enabled(settings),
             configured=spec.is_service_configured(app),
             admin_only=spec.is_admin_only_enabled(settings),
@@ -438,6 +469,7 @@ class AdminBroadcastButtonBody(HttpBodyModel):
 
 
 class AdminBroadcastBody(HttpBodyModel):
+    survey_id: int | None = Field(default=None, ge=1)
     text: Any = ""
     # One message per language code. ``text`` stays the caption written for
     # every language and is what a client that knows nothing about languages
@@ -481,6 +513,7 @@ class AdminBroadcastScheduleBody(HttpBodyModel):
 
 
 class AdminBroadcastPreviewBody(HttpBodyModel):
+    survey_id: int | None = Field(default=None, ge=1)
     text: Any = ""
     texts: dict[str, str] = Field(default_factory=dict)
     email_subject: Any = ""
@@ -571,6 +604,7 @@ class AdminUserExtendBody(HttpBodyModel):
     tariff_key: Any = None
     extend_hwid_devices: Any = None
     apply_tariff_hwid_limit: Any = False
+    keep_tariff: bool = False
 
 
 class AdminUserTariffBody(HttpBodyModel):
@@ -593,125 +627,9 @@ class AdminUserBalanceConversionBody(HttpBodyModel):
     idempotency_key: str = Field(default="", max_length=128)
 
 
-class PromoOptionOut(HttpResponseModel):
-    code: str
-    max_activations: int
-    current_activations: int
-    user_id: int | None = None
-
-    @classmethod
-    def from_orm_promo(cls, promo: Any) -> PromoOptionOut:
-        return cls(
-            code=str(promo.code),
-            max_activations=int(promo.max_activations),
-            current_activations=int(promo.current_activations or 0),
-            user_id=int(promo.user_id) if getattr(promo, "user_id", None) else None,
-        )
-
-
-class PromoOut(HttpResponseModel):
-    id: int
-    code: str
-    bot_link: str | None = None
-    webapp_link: str | None = None
-    bonus_days: int
-    regular_traffic_gb: float = 0
-    premium_traffic_gb: float = 0
-    discount_percent: float | None = None
-    duration_multiplier: float | None = None
-    traffic_multiplier: float | None = None
-    bonus_requires_payment: bool = False
-    applies_to: str
-    min_subscription_months: int | None = None
-    min_subscription_days: int | None = None
-    subscription_tariff_key: str | None = None
-    exact_subscription_days: int | None = None
-    min_traffic_gb: float | None = None
-    origin: str
-    effect_summary: str
-    max_activations: int
-    current_activations: int
-    is_active: bool
-    valid_until: datetime | None = None
-    created_at: datetime | None = None
-    created_by_admin_id: int | None = None
-    # Set by whoever issued the code for one customer; the sole personal
-    # signal. Read-only here: the admin API never assigns or clears an owner.
-    user_id: int | None = None
-    user_username: str | None = None
-    user_name: str | None = None
-
-    @classmethod
-    def from_orm_promo(
-        cls,
-        promo: Any,
-        *,
-        bot_link: str | None = None,
-        webapp_link: str | None = None,
-        owner: tuple[str | None, str | None] | None = None,
-    ) -> PromoOut:
-        effects = PromoEffects.from_model(promo)
-        return cls(
-            id=int(promo.promo_code_id),
-            code=promo.code,
-            bot_link=bot_link,
-            webapp_link=webapp_link,
-            bonus_days=int(promo.bonus_days),
-            regular_traffic_gb=effects.regular_traffic_gb,
-            premium_traffic_gb=effects.premium_traffic_gb,
-            discount_percent=effects.discount_percent,
-            duration_multiplier=(
-                effects.duration_multiplier if effects.duration_multiplier != 1.0 else None
-            ),
-            traffic_multiplier=(
-                effects.traffic_multiplier if effects.traffic_multiplier != 1.0 else None
-            ),
-            bonus_requires_payment=bool(effects.bonus_requires_payment),
-            applies_to=effects.applies_to,
-            min_subscription_months=effects.min_subscription_months,
-            min_subscription_days=effects.min_subscription_days,
-            subscription_tariff_key=effects.subscription_tariff_key,
-            exact_subscription_days=effects.exact_subscription_days,
-            min_traffic_gb=effects.min_traffic_gb,
-            origin=str(getattr(promo, "origin", None) or "admin"),
-            effect_summary=summarize_effects(effects),
-            max_activations=int(promo.max_activations),
-            current_activations=int(promo.current_activations or 0),
-            is_active=bool(promo.is_active),
-            valid_until=promo.valid_until,
-            created_at=promo.created_at,
-            created_by_admin_id=int(promo.created_by_admin_id)
-            if promo.created_by_admin_id
-            else None,
-            user_id=int(promo.user_id) if getattr(promo, "user_id", None) else None,
-            user_username=owner[0] if owner else None,
-            user_name=owner[1] if owner else None,
-        )
-
-
 class AdminMeOut(HttpResponseModel):
     user_id: int
     admin_ids: list[int]
-
-
-class AdminPanelSyncOut(HttpResponseModel):
-    status: str
-    last_sync_time: datetime | None = None
-    details: Any = None
-    users_processed: int
-    subscriptions_synced: int
-
-    @classmethod
-    def from_sync_status(cls, sync_status: Any) -> AdminPanelSyncOut:
-        return cls(
-            status=sync_status.status if sync_status else "never_run",
-            last_sync_time=sync_status.last_sync_time
-            if sync_status and sync_status.last_sync_time
-            else None,
-            details=sync_status.details if sync_status else None,
-            users_processed=sync_status.users_processed_from_panel if sync_status else 0,
-            subscriptions_synced=sync_status.subscriptions_synced if sync_status else 0,
-        )
 
 
 class PromoRevenueCurrencyOut(HttpResponseModel):
@@ -727,6 +645,8 @@ class PromoRevenueSummaryOut(HttpResponseModel):
 
 
 class PromoActivationOut(HttpResponseModel):
+    from_tariff_key: str | None = None
+    to_tariff_key: str | None = None
     activation_id: int
     promo_id: int
     user_id: int
@@ -746,6 +666,8 @@ class PromoActivationOut(HttpResponseModel):
     bonus_days: int | None = None
     regular_traffic_gb: float | None = None
     premium_traffic_gb: float | None = None
+    balance_amount_minor: int | None = None
+    balance_currency: str | None = None
     discount_percent: float | None = None
     duration_multiplier: float | None = None
     traffic_multiplier: float | None = None
@@ -795,6 +717,8 @@ class PromoActivationOut(HttpResponseModel):
             payment_sale_mode=loaded_payment.sale_mode if loaded_payment is not None else None,
             payment_description=loaded_payment.description if loaded_payment is not None else None,
             payment_created_at=loaded_payment.created_at if loaded_payment is not None else None,
+            from_tariff_key=getattr(activation, "from_tariff_key", None),
+            to_tariff_key=getattr(activation, "to_tariff_key", None),
             effect_summary=getattr(activation, "effect_summary", None),
             bonus_days=(
                 int(activation.bonus_days)
@@ -802,6 +726,8 @@ class PromoActivationOut(HttpResponseModel):
                 else None
             ),
             regular_traffic_gb=_float_or_none(getattr(activation, "regular_traffic_gb", None)),
+            balance_amount_minor=getattr(activation, "balance_amount_minor", None),
+            balance_currency=getattr(activation, "balance_currency", None),
             premium_traffic_gb=_float_or_none(getattr(activation, "premium_traffic_gb", None)),
             discount_percent=_float_or_none(getattr(activation, "discount_percent", None)),
             duration_multiplier=_float_or_none(getattr(activation, "duration_multiplier", None)),
@@ -850,24 +776,6 @@ class PromoActivationOut(HttpResponseModel):
                 getattr(activation, "granted_premium_traffic_gb", None)
             ),
         )
-
-
-class AdminStatsOut(HttpResponseModel):
-    users: dict[str, Any]
-    financial: dict[str, Any]
-    manual_maintenance_enabled: bool = False
-    subscription_mrr: float | None = Field(
-        default=None,
-        description=(
-            "Monthly run rate of active subscriptions in the reporting currency, before fees."
-        ),
-    )
-    panel_sync: AdminPanelSyncOut
-    recent_payments: list[PaymentOut]
-    currency_symbol: str
-    active_tariffs: list[AdminActiveTariffOut]
-    panel: dict[str, Any] | None = None
-    queue: dict[str, Any] | None = None
 
 
 class AdminPanelCompatibilityOut(HttpResponseModel):

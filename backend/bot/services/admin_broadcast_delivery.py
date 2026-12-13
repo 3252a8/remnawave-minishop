@@ -11,7 +11,10 @@ from aiogram.types import BufferedInputFile
 from sqlalchemy.orm import sessionmaker
 
 from bot.middlewares.i18n import JsonI18n
-from bot.services.audience_segmentation import AudienceSegmentationService
+from bot.services.audience_segmentation import (
+    AudienceSegmentationService,
+    audience_target_survey_id,
+)
 from bot.services.broadcast_email_service import (
     BroadcastEmailRecipient,
     schedule_broadcast_emails,
@@ -115,6 +118,14 @@ class AdminBroadcastDeliveryService:
     ) -> list[AdminBroadcastDelivery]:
         payloads: list[dict[str, Any]] = []
         async with self.session_factory() as session:
+            attached_id = getattr(broadcast, "survey_id", None)
+            survey_id = attached_id or audience_target_survey_id(str(broadcast.target))
+            if survey_id:
+                from db.survey_models import Survey
+
+                survey = await session.get(Survey, survey_id, with_for_update={"read": True})
+                if survey is None or survey.closed:
+                    raise ValueError("survey_unavailable")
             languages = await user_dal.get_language_codes_for_broadcast(session, user_ids)
             if "telegram" in channels:
                 for user_id, chat_id in await user_dal.get_telegram_recipients_for_broadcast(
@@ -142,6 +153,12 @@ class AdminBroadcastDeliveryService:
                             "language_code": language or languages.get(user_id),
                         }
                     )
+            if attached_id:
+                from bot.services.surveys import enroll_recipients
+
+                await enroll_recipients(
+                    session, attached_id, sorted({row["user_id"] for row in payloads})
+                )
             return await broadcast_dal.add_deliveries(session, broadcast, payloads)
 
     async def _queue_deliveries(

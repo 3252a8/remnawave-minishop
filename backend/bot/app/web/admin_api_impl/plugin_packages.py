@@ -7,10 +7,14 @@ import hashlib
 import json
 import logging
 import mimetypes
+import tempfile
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from aiohttp import BodyPartReader, web
+from anyio import open_file
 
 from bot.app.web.route_contracts import (
     BINARY_RESPONSE_SCHEMA,
@@ -37,6 +41,7 @@ from bot.plugins.packages import (
     stage_archive,
     trust_publisher,
 )
+from bot.plugins.shipped import release_directory
 from bot.plugins.sources import (
     check_ready_package_release,
     fetch_ready_package,
@@ -62,7 +67,8 @@ async def _json(request: web.Request) -> dict[str, Any]:
     return value
 
 
-async def _archive(request: web.Request) -> bytes:
+@asynccontextmanager
+async def _archive(request: web.Request) -> AsyncIterator[Path]:
     if request.content_length and request.content_length > MAX_ARCHIVE_BYTES + 65536:
         raise PluginPackageError("archive_too_large", status=413)
     try:
@@ -72,15 +78,18 @@ async def _archive(request: web.Request) -> bytes:
         raise PluginPackageError("archive_file_required") from exc
     if not isinstance(part, BodyPartReader) or part.name != "file":
         raise PluginPackageError("archive_file_required")
-    body = bytearray()
-    async with asyncio.timeout(120):
-        while chunk := await part.read_chunk(64 * 1024):
-            body.extend(chunk)
-            if len(body) > MAX_ARCHIVE_BYTES:
-                raise PluginPackageError("archive_too_large", status=413)
-        if await reader.next() is not None:
-            raise PluginPackageError("one_archive_required")
-    return bytes(body)
+    with tempfile.TemporaryDirectory(prefix="minishop-plugin-") as directory:
+        archive = Path(directory) / "package.zip"
+        size = 0
+        async with asyncio.timeout(600), await open_file(archive, "wb") as stream:
+            while chunk := await part.read_chunk(256 * 1024):
+                size += len(chunk)
+                if size > MAX_ARCHIVE_BYTES:
+                    raise PluginPackageError("archive_too_large", status=413)
+                await stream.write(chunk)
+            if await reader.next() is not None:
+                raise PluginPackageError("one_archive_required")
+        yield archive
 
 
 def guarded(handler: Any) -> Any:
@@ -110,7 +119,7 @@ async def admin_plugin_packages_route(request: web.Request) -> web.Response:
         if isinstance(source, dict) and source.get("kind") in {"github", "gitlab"}:
             summary["source"] = {**source, "ref": repository_tracking_ref(source)}
         try:
-            release = root / "releases" / plugin_id / installation["digest"]
+            release = release_directory(root, plugin_id, installation["digest"])
             manifest = json.loads((release / "plugin.json").read_text(encoding="utf-8"))
             name = manifest.get("name")
             description = manifest.get("description")
@@ -204,43 +213,49 @@ async def admin_plugin_updates_route(request: web.Request) -> web.Response:
 
 @guarded
 async def admin_plugin_preview_route(request: web.Request) -> web.Response:
-    body = await _archive(request)
-    result = await asyncio.to_thread(inspect_archive, package_root(), body)
+    async with _archive(request) as archive:
+        result = await asyncio.to_thread(inspect_archive, package_root(), archive)
     return _ok(result.public())
 
 
 @guarded
 async def admin_plugin_stage_route(request: web.Request) -> web.Response:
-    body = await _archive(request)
-    result = await asyncio.to_thread(stage_archive, package_root(), body, request["plugin_actor"])
+    async with _archive(request) as archive:
+        result = await asyncio.to_thread(
+            stage_archive, package_root(), archive, request["plugin_actor"]
+        )
     return _ok(result)
 
 
+@asynccontextmanager
 async def _repository_candidate(
     request: web.Request, *, pinned: bool = False
-) -> tuple[bytes, dict[str, str]]:
+) -> AsyncIterator[tuple[Path, dict[str, str]]]:
     body = await _json(request)
     url = body.get("url")
     ref = body.get("ref", "")
     commit = body.get("commit", "") if pinned else ""
     if not isinstance(url, str) or not isinstance(ref, str) or not isinstance(commit, str):
         raise PluginPackageError("invalid_request")
-    return await fetch_ready_package(url, ref, commit=commit)
+    with tempfile.TemporaryDirectory(prefix="minishop-plugin-") as directory:
+        archive = Path(directory) / "package.zip"
+        source = await fetch_ready_package(url, archive, ref, commit=commit)
+        yield archive, source
 
 
 @guarded
 async def admin_plugin_repository_preview_route(request: web.Request) -> web.Response:
-    archive, source = await _repository_candidate(request)
-    result = await asyncio.to_thread(inspect_archive, package_root(), archive)
+    async with _repository_candidate(request) as (archive, source):
+        result = await asyncio.to_thread(inspect_archive, package_root(), archive)
     return _ok({**result.public(), "source": source})
 
 
 @guarded
 async def admin_plugin_repository_stage_route(request: web.Request) -> web.Response:
-    archive, source = await _repository_candidate(request, pinned=True)
-    result = await asyncio.to_thread(
-        stage_archive, package_root(), archive, request["plugin_actor"], source
-    )
+    async with _repository_candidate(request, pinned=True) as (archive, source):
+        result = await asyncio.to_thread(
+            stage_archive, package_root(), archive, request["plugin_actor"], source
+        )
     return _ok({**result, "source": source})
 
 
@@ -322,7 +337,7 @@ def _active_frontends(root: Path) -> tuple[int, list[dict[str, Any]]]:
     for plugin_id, installation in state["installations"].items():
         if not installation["enabled"]:
             continue
-        release = root / "releases" / plugin_id / installation["digest"]
+        release = release_directory(root, plugin_id, installation["digest"])
         manifest = json.loads((release / "plugin.json").read_text(encoding="utf-8"))
         frontend = manifest.get("frontend")
         if not isinstance(frontend, dict):
@@ -365,7 +380,7 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
     relative = request.match_info["path"]
     state = await asyncio.to_thread(read_state, package_root())
     installation = state["installations"].get(plugin_id)
-    if not installation or not installation["enabled"] or installation["digest"] != digest:
+    if not installation or installation["digest"] != digest:
         raise PluginPackageError("plugin_asset_unavailable", status=404)
     if (
         not relative
@@ -373,16 +388,24 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
         or "\\" in relative
     ):
         raise PluginPackageError("plugin_asset_unavailable", status=404)
-    target = package_root() / "releases" / plugin_id / digest / "frontend" / relative
-    manifest_path = package_root() / "releases" / plugin_id / digest / "plugin.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    release = release_directory(package_root(), plugin_id, digest)
+    target = release / "frontend" / relative
+    manifest = json.loads((release / "plugin.json").read_text(encoding="utf-8"))
+    frontend = manifest.get("frontend")
+    content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
+    is_raster_preview = (
+        isinstance(frontend, dict)
+        and frontend.get("preview") == relative
+        and content_type in {"image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"}
+    )
+    if not installation["enabled"] and not is_raster_preview:
+        raise PluginPackageError("plugin_asset_unavailable", status=404)
     if f"frontend/{relative}" not in manifest["files"] or not target.is_file():
         raise PluginPackageError("plugin_asset_unavailable", status=404)
     data = await asyncio.to_thread(target.read_bytes)
     expected_digest = manifest["files"][f"frontend/{relative}"]
     if hashlib.sha256(data).hexdigest() != expected_digest:
         raise PluginPackageError("plugin_asset_corrupt", status=503)
-    content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
     cache_control = "private, immutable, max-age=31536000"
     etag = f'"{expected_digest}"'
     if _request_etag_matches(request, etag):

@@ -8,24 +8,27 @@
   } from "$lib/admin/supportReplyDraft";
   import { supportMessageImageUrls } from "$lib/messageImage";
   import { escapeHtml } from "$lib/richtext/escape";
+  import { supportCategoryOptions } from "$lib/webapp/supportCategories";
   import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { followTicketMessages } from "$lib/followTicketMessages";
   import { observeVisualViewport } from "$lib/visualViewport";
   import {
     AdminButton,
+    AdminEmptyState,
     AdminListToolbar,
     AdminField,
     AdminSelect,
-    SupportComposer,
     SupportInboxRow,
     SupportTicketHeader,
     SupportUserContextPanel,
     AdminKpiTile,
   } from "$components/patterns/admin/index.js";
+  import SupportComposer from "$components/patterns/admin/SupportComposer.svelte";
   import { TicketMessageBubble, TypingIndicator } from "$components/patterns/webapp/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import AdminExtensionPoint from "./AdminExtensionPoint.svelte";
+  import { dynamicComponent } from "../adminLazyComponents";
   import type { AdminSupportReplyButton, AdminSupportTicketContext } from "./extensionTypes";
   import { Input, ScrollArea, Skeleton } from "$components/ui/index.js";
   import { Info, MessageSquare, Sliders } from "$components/ui/icons.js";
@@ -42,6 +45,7 @@
 
   let {
     at = (key) => key,
+    t = (key, _params, fallback) => fallback || key,
     initialTicketId = null,
     currentLang = "en",
     panelStatusBadge,
@@ -50,6 +54,7 @@
     onOpenUserCard = () => {},
   }: {
     at?: TranslateFn;
+    t?: TranslateFn;
     initialTicketId?: number | string | null;
     currentLang?: string;
     panelStatusBadge?: (user: { panel_status: string }) => { label: string };
@@ -158,13 +163,14 @@
     { value: "high", label: at("support_priority_high", {}, "High") },
     { value: "urgent", label: at("support_priority_urgent", {}, "Urgent") },
   ]);
+  const categoryOptions = $derived(supportCategoryOptions(supportStore.pluginCategories, t));
   const categoryFilterOptions = $derived([
     { value: "all", label: at("support_filter_all_categories", {}, "All categories") },
-    { value: "billing", label: at("support_category_billing", {}, "Billing") },
-    { value: "technical", label: at("support_category_technical", {}, "Technical") },
-    { value: "account", label: at("support_category_account", {}, "Account") },
-    { value: "other", label: at("support_category_other", {}, "Other") },
+    ...categoryOptions,
   ]);
+  const categoryLabels = $derived(
+    new Map(categoryOptions.map(({ value, label }) => [value, label]))
+  );
   const sortOptions = $derived([
     { value: "importance_desc", label: at("support_sort_importance_desc", {}, "Most important") },
     { value: "updated_desc", label: at("sort_updated_desc", {}, "Newest activity") },
@@ -293,6 +299,41 @@
 
   function setFilterAndLoad(key: keyof SupportFilters, value: string): void {
     setFilter(key, value);
+    void supportStore.loadList();
+  }
+
+  const listFiltered = $derived(
+    Boolean(
+      String(ticketFilters.search || "").trim() || ticketFilters.priority || ticketFilters.category
+    )
+  );
+  const emptyTitle = $derived(
+    listFiltered
+      ? at("support_empty_filtered", {}, "Nothing matches the filters")
+      : ticketFilters.status === "closed"
+        ? at("support_empty_closed", {}, "No closed tickets")
+        : ticketFilters.status === "awaiting_admin"
+          ? at("support_empty_awaiting_admin", {}, "No tickets awaiting a reply")
+          : ticketFilters.status === "awaiting_user"
+            ? at("support_empty_awaiting_user", {}, "No tickets awaiting the user")
+            : at("support_empty_active", {}, "No open tickets")
+  );
+  const emptyHint = $derived(
+    listFiltered
+      ? at("support_empty_filtered_hint", {}, "Change the search or reset the filters.")
+      : ticketFilters.status === "closed"
+        ? at("support_empty_closed_hint", {}, "Tickets move here once they are closed.")
+        : at(
+            "support_empty_hint",
+            {},
+            "Requests users send from the bot and the mini app appear here."
+          )
+  );
+
+  function resetListFilters(): void {
+    setFilter("search", "");
+    setFilter("priority", "");
+    setFilter("category", "");
     void supportStore.loadList();
   }
 
@@ -468,13 +509,23 @@
         {/each}
       </div>
     {:else if !tickets.length}
-      <div class="admin-empty-state">{at("support_empty", {}, "No tickets yet")}</div>
+      <AdminEmptyState title={emptyTitle} description={emptyHint}>
+        {#snippet icon()}<MessageSquare size={20} />{/snippet}
+        {#snippet actions()}
+          {#if listFiltered}
+            <AdminButton onclick={resetListFilters}>
+              {at("reset_filters", {}, "Reset filters")}
+            </AdminButton>
+          {/if}
+        {/snippet}
+      </AdminEmptyState>
     {:else}
       <ScrollArea class="support-inbox-list" maxHeight="none">
         <div class="support-inbox-list-inner">
           {#each tickets as ticket (ticket.ticket_id)}
             <SupportInboxRow
               {ticket}
+              categoryLabel={categoryLabels.get(ticket.category)}
               active={openedTicketId === ticket.ticket_id}
               {currentLang}
               {at}
@@ -505,6 +556,7 @@
 {#snippet ticketInfo()}
   <SupportTicketHeader
     ticket={openedTicket}
+    {categoryOptions}
     {at}
     onPatch={patchTicketFromHeader}
     onClose={() => supportStore.closeTicket()}
@@ -530,19 +582,31 @@
       <h2>{modalTitle}</h2>
       <p>{modalDescription}</p>
     </div>
-    <AdminExtensionPoint target="admin.support.ticket.content">
-      {#snippet launcher(label)}
+    <AdminExtensionPoint target="admin.support.ticket.content" context={ticketExtensionContext}>
+      {#snippet launcher(label, launch)}
         {@const title = label || at("support_ticket_tools", {}, "Ticket tools")}
+        {@const LaunchIcon = launch.icon ? dynamicComponent(launch.icon) : null}
+        {@const name = launch.badge
+          ? at("support_ticket_tools_attention", { label: title }, `${title}: needs attention`)
+          : title}
         <AdminButton
-          class="support-extension-trigger"
-          {title}
-          aria-label={title}
+          class={LaunchIcon ? "support-extension-trigger is-icon" : "support-extension-trigger"}
+          size={LaunchIcon ? "icon" : undefined}
+          variant={LaunchIcon ? "ghost" : undefined}
+          title={name}
+          aria-label={name}
           aria-haspopup="dialog"
           onclick={(event) => {
             extensionTitle = title;
             mobilePanelTrigger = event.currentTarget as HTMLButtonElement;
             mobilePanel = "extensions";
-          }}><span>{title}</span></AdminButton
+          }}
+          >{#if LaunchIcon}<LaunchIcon size={17} />{:else}<span>{title}</span
+            >{/if}{#if launch.badge}<span
+              class="support-extension-badge"
+              data-tone={launch.badge}
+              aria-hidden="true"
+            ></span>{/if}</AdminButton
         >
       {/snippet}
     </AdminExtensionPoint>

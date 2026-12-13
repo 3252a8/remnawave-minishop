@@ -1,3 +1,4 @@
+import { paymentSettingImage } from "../paymentIconImage";
 import SETTINGS_MANIFEST_SECTIONS from "../settingsManifest.generated.json";
 import { DEV_MOCK } from "../previewMock.js";
 import { DATASET, type CloneFn, type DemoRecord, type DemoSettingsField } from "./dataset";
@@ -21,6 +22,8 @@ function demoSettingsValuesByKey(): Map<string, DemoSettingsField> {
 
 function demoRuntimeSettingValue(key: string): unknown {
   const values: DemoRecord = {
+    WEBAPP_ADMIN_ON_START: DEV_MOCK.data.settings.admin_on_start !== false,
+    LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION: true,
     USER_BALANCE_ENABLED: Boolean(DEV_MOCK.data.settings.user_balance_enabled),
     SUBSCRIPTION_DAYS_DEVICES_ENABLED: false,
     SUBSCRIPTION_DAYS_TRAFFIC_ENABLED: false,
@@ -35,6 +38,7 @@ function demoRuntimeSettingValue(key: string): unknown {
       DEV_MOCK.config.checkoutAddonValueAnimationEnabled ?? true,
     WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT:
       DEV_MOCK.config.checkoutAddonEditorExpandedByDefault ?? false,
+    WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE: DEV_MOCK.config.referralBonusListCollapsible ?? true,
     SERVER_STATUS_SHOW_ON_HOME: DEV_MOCK.config.serverStatusShowOnHome ?? false,
     TRIAL_WITHOUT_OAUTH_ENABLED: DEV_MOCK.config.trialWithoutOauthEnabled ?? true,
     TRIAL_CAPTCHA_ENABLED: Boolean(DEV_MOCK.data.settings.trial_captcha_enabled),
@@ -47,6 +51,7 @@ function demoRuntimeSettingValue(key: string): unknown {
       DEV_MOCK.config.referralProgramEnabled ??
       DEV_MOCK.data.settings?.referral_program_enabled ??
       true,
+    REFERRAL_WELCOME_PREMIUM_GB: DEV_MOCK.data.referral?.welcome_premium_gb ?? 0,
     REFERRAL_WELCOME_BONUS_DAYS:
       DEV_MOCK.config.referralWelcomeBonusDays ?? DEV_MOCK.data.referral?.welcome_bonus_days ?? 3,
     REFERRAL_WELCOME_BONUS_WITHOUT_TELEGRAM_ENABLED:
@@ -59,6 +64,8 @@ function demoRuntimeSettingValue(key: string): unknown {
     REFERRAL_GIFT_ACTIVATION_ENABLED: true,
     REFERRAL_WEBAPP_LINK_ENABLED: DEV_MOCK.config.referralWebappLinkEnabled ?? true,
     REFERRAL_TELEGRAM_LINK_ENABLED: DEV_MOCK.config.referralTelegramLinkEnabled ?? true,
+    SUBSCRIPTION_GRACE_ENABLED: false,
+    SUBSCRIPTION_GRACE_DAYS: 3,
     PARTNER_PROGRAM_ENABLED:
       DEV_MOCK.config.partnerProgramEnabled ??
       DEV_MOCK.data.settings?.partner_program_enabled ??
@@ -95,6 +102,7 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
         const runtimeValue = demoRuntimeSettingValue(field.key);
         if (typeof runtimeValue !== "undefined") field.value = runtimeValue;
       }
+      if (field.money_minor) field.currency = currentDemoBalance().currency;
       if (field.key === "PAYMENT_METHODS_DISPLAY_MODE") {
         field.value = demoRuntimeSettingValue(field.key) || "dropdown";
       }
@@ -114,6 +122,20 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
 }
 
 function applyDemoSettingToMock(key: string, value: unknown): void {
+  const provider = /^PAYMENT_(.+)_WEBAPP_ICON$/.exec(key)?.[1]?.toLowerCase();
+  if (provider) {
+    const item = DEV_MOCK.data.payment_methods.find((method) => method.id === provider);
+    if (item) {
+      const mark = provider.startsWith("yookassa")
+        ? "/provider-logos/yookassa.png"
+        : provider === "stripe"
+          ? "/provider-logos/stripe.png"
+          : "";
+      item.icon_url = paymentSettingImage(value, mark);
+      if (!item.icon_url && typeof value === "string" && value && value !== "provider-logo")
+        item.icon = value;
+    }
+  }
   if (key === "TRIAL_CAPTCHA_ENABLED")
     DEV_MOCK.data.settings.trial_captcha_enabled = Boolean(value);
   if (key === "USER_BALANCE_ENABLED") {
@@ -132,6 +154,7 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
   }
   if (key === "GIFTS_ENABLED") DEV_MOCK.config.giftsEnabled = Boolean(value);
   if (key === "WEBAPP_TITLE") DEV_MOCK.config.title = value || "";
+  if (key === "WEBAPP_ADMIN_ON_START") DEV_MOCK.data.settings.admin_on_start = value !== false;
   if (key === "WEBAPP_USER_THEME_MODE_ENABLED") {
     DEV_MOCK.config.userThemeModeEnabled = Boolean(value);
   }
@@ -155,6 +178,9 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
   }
   if (key === "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT") {
     DEV_MOCK.config.checkoutAddonEditorExpandedByDefault = Boolean(value);
+  }
+  if (key === "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE") {
+    DEV_MOCK.config.referralBonusListCollapsible = Boolean(value);
   }
   if (key === "SERVER_STATUS_SHOW_ON_HOME") {
     DEV_MOCK.config.serverStatusShowOnHome = Boolean(value);
@@ -199,6 +225,9 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
     const enabled = Boolean(value);
     DEV_MOCK.config.referralProgramEnabled = enabled;
     DEV_MOCK.data.settings.referral_program_enabled = enabled;
+  }
+  if (key === "REFERRAL_WELCOME_PREMIUM_GB") {
+    DEV_MOCK.data.referral.welcome_premium_gb = Number(value || 0);
   }
   if (key === "REFERRAL_WELCOME_BONUS_DAYS") {
     DEV_MOCK.config.referralWelcomeBonusDays = Number(value || 0);

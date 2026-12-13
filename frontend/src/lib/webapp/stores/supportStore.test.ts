@@ -86,13 +86,50 @@ describe("supportStore", () => {
     expect(api).toHaveBeenCalledOnce();
   });
 
-  it("keeps unexpected ticket detail failures visible to callers", async () => {
+  it("shows a retryable load failure instead of rejecting when a ticket fails to open", async () => {
     const { api, store } = makeSupportStore();
-    const failure = new Error("connection_failed");
-    api.mockRejectedValueOnce(failure);
+    api.mockRejectedValueOnce(new Error("connection_failed"));
 
-    await expect(store.openTicket(7, { skipPush: true })).rejects.toBe(failure);
+    await expect(store.openTicket(7, { skipPush: true })).resolves.toBeUndefined();
     expect(store.detailLoading).toBe(false);
+    expect(store.detailLoadFailed).toBe(true);
+    expect(store.openedTicket).toEqual({ ticket_id: 7, status: "open" });
+  });
+
+  it("tells a network blip apart from a missing ticket and recovers on retry", async () => {
+    const replies: Array<() => Promise<unknown>> = [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.resolve({ ok: true, ticket: { ticket_id: 8, status: "open" }, messages: [] }),
+      () => Promise.resolve({ ok: false, error: "not_found", message: "Ticket not found" }),
+    ];
+    const api = vi.fn(async (path: string) =>
+      path.startsWith("/support/tickets/") && !path.endsWith("/read")
+        ? (replies.shift() ?? (() => Promise.resolve({ ok: true })))()
+        : { ok: true, unread: 0 }
+    );
+    const showToast = vi.fn();
+    const store = createSupportStore({
+      api: api as unknown as ApiClient["api"],
+      apiBlob: vi.fn() as unknown as ApiClient["apiBlob"],
+      t: (key: string) => key,
+      showToast,
+    });
+
+    await store.openTicket(8, { skipPush: true });
+    expect(store.openedTicket).toBeNull();
+    expect(store.detailLoadFailed).toBe(true);
+    expect(showToast).not.toHaveBeenCalledWith("wa_support_not_found");
+
+    await store.openTicket(8, { skipPush: true });
+    expect(store.detailLoadFailed).toBe(false);
+    expect(store.openedTicket).toEqual({ ticket_id: 8, status: "open" });
+
+    store.closeTicketView({ skipPush: true });
+    await store.openTicket(9, { skipPush: true });
+    expect(store.openedTicket).toBeNull();
+    expect(store.detailLoadFailed).toBe(false);
+    expect(showToast).toHaveBeenCalledWith("wa_support_not_found");
+    store.closePolling();
   });
 
   it("handles maintenance in background unread hydration without replacing the held count", async () => {
@@ -161,6 +198,31 @@ describe("supportStore", () => {
     expect(replyCalls).toHaveLength(1);
     expect(results).toEqual([true, false]);
     expect(store.messages).toHaveLength(1);
+  });
+
+  it("translates a reply rate limit that arrives as a 429", async () => {
+    const api = vi.fn();
+    const showToast = vi.fn();
+    const store = createSupportStore({
+      api: api as unknown as ApiClient["api"],
+      apiBlob: vi.fn() as unknown as ApiClient["apiBlob"],
+      t: (key: string) => key,
+      showToast,
+    });
+    store.openedTicketId = 7;
+    api.mockRejectedValueOnce(
+      Object.assign(new Error("service_unavailable"), {
+        status: 429,
+        payload: { ok: false, error: "support_message_rate_limited", message: "limit" },
+      })
+    );
+    api.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(store.sendReply("Please help")).resolves.toBe(false);
+    await expect(store.sendReply("Please help")).resolves.toBe(false);
+
+    expect(showToast).toHaveBeenNthCalledWith(1, "wa_support_message_rate_limited");
+    expect(showToast).toHaveBeenNthCalledWith(2, "wa_support_send_failed");
   });
 
   it("signals typing without posting a ticket message", async () => {

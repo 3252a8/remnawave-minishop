@@ -64,6 +64,9 @@ from .contracts import (
     ResourceResult as ResourceResult,
 )
 from .contracts import (
+    SupportTicketCategory as SupportTicketCategory,
+)
+from .contracts import (
     UserContext as UserContext,
 )
 

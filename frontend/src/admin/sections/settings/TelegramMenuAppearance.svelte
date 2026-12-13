@@ -590,7 +590,7 @@
   .menu-introduction > :global(svg) {
     flex: 0 0 auto;
     margin-top: 1px;
-    color: var(--admin-accent);
+    color: var(--accent);
   }
   .preview-controls {
     display: grid;
@@ -648,8 +648,8 @@
     justify-content: flex-start;
   }
   .style-options :global(.style-choice[aria-pressed="true"]) {
-    border-color: var(--admin-accent);
-    background: color-mix(in srgb, var(--admin-accent) 8%, var(--admin-card-bg));
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--admin-card-bg));
   }
   .style-options :global(.style-choice svg) {
     margin-left: auto;
@@ -812,13 +812,13 @@
   .menu-notice {
     border-radius: 8px;
     padding: 12px;
-    color: var(--admin-accent);
+    color: var(--accent-readable, var(--accent));
     background: var(--admin-surface-bg, var(--admin-card-bg));
     font-size: 13px;
     line-height: 1.5;
   }
   .menu-notice.error {
-    color: var(--admin-danger, #ef4444);
+    color: var(--danger);
     display: grid;
     gap: 10px;
     justify-items: start;

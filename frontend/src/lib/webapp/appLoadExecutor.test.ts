@@ -168,6 +168,31 @@ describe("createAppLoadExecutor", () => {
     expect(shellState.data).toBeNull();
   });
 
+  it.each([
+    { pathname: "/", isAdmin: true, enabled: undefined, expected: "admin" },
+    { pathname: "/", isAdmin: true, enabled: false, expected: "home" },
+    { pathname: "/", isAdmin: false, enabled: true, expected: "home" },
+    { pathname: "/home", isAdmin: true, enabled: true, expected: "home" },
+    { pathname: "/settings", isAdmin: true, enabled: true, expected: "settings" },
+    { pathname: "/", isAdmin: true, enabled: true, checkout: true, expected: "home" },
+  ])(
+    "resolves the entry screen for %j",
+    async ({ pathname, isAdmin, enabled, checkout, expected }) => {
+      const { executor } = createDeps({
+        deps: {
+          dataClientLoadData: async () =>
+            createPayload({ user: { is_admin: isAdmin }, settings: { admin_on_start: enabled } }),
+          hasCheckoutEntry: () => Boolean(checkout),
+        },
+        state: { pathname },
+      });
+
+      await executor.loadData();
+
+      expect(shellState.screen).toBe(expected);
+    }
+  );
+
   it("loads app data and applies route, billing, support, and section effects", async () => {
     const payload = createPayload();
     const { billingState, deps, executor } = createDeps({
@@ -376,5 +401,43 @@ describe("createAppLoadExecutor", () => {
     expect(billingStore.loadTopupOptions).toHaveBeenCalledWith("premium");
     expect(billingStore.loadDeviceTopupOptions).toHaveBeenCalledOnce();
     expect(billingStore.loadTariffChangeOptions).toHaveBeenCalledOnce();
+  });
+
+  it("starts the customer startup requests with the first profile request", async () => {
+    const assign = vi.fn();
+    const startCustomerPrefetch = vi.fn(() => assign);
+    const calls: Array<[number, number]> = [];
+    const { deps, executor } = createDeps({
+      deps: {
+        startCustomerPrefetch,
+        dataClientLoadData: vi.fn(() => {
+          // Started before the profile request, assigned only after it.
+          calls.push([startCustomerPrefetch.mock.calls.length, assign.mock.calls.length]);
+          return Promise.resolve(createPayload({ user: { id: 42, is_admin: false } }));
+        }),
+      },
+    });
+
+    await executor.loadData();
+    expect(assign).toHaveBeenCalledWith("42");
+    expect(deps.dataClientLoadData).toHaveBeenCalledOnce();
+
+    await executor.loadData({ fresh: true });
+    expect(startCustomerPrefetch).toHaveBeenCalledOnce();
+    expect(calls).toEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+  });
+
+  it("does not start the customer startup requests for admin routes", async () => {
+    const startCustomerPrefetch = vi.fn(() => vi.fn());
+    const { executor } = createDeps({
+      deps: { startCustomerPrefetch },
+      state: { pathname: "/admin/users" },
+    });
+
+    await executor.loadData();
+    expect(startCustomerPrefetch).not.toHaveBeenCalled();
   });
 });

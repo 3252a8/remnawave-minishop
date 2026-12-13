@@ -1,3 +1,4 @@
+import { adminErrorMessage } from "./errors.js";
 import { fmtMoney } from "./format.js";
 import { DEFAULT_PARTNER_LIST_QUERY, type AdminPartnerListQuery } from "./partnerProgramApi.js";
 
@@ -48,6 +49,23 @@ export function partnerWithdrawalTransitionMessage(
     fail: ["partners_withdrawal_failed", "Withdrawal marked failed"],
   };
   return at(copy[status][0], {}, copy[status][1]);
+}
+
+const RAW_ERROR_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
+
+/**
+ * A partner action failure in the admin's language. Partner errors repeat their code as the
+ * message, so an untranslated code and a network failure fall back to the given text instead
+ * of reaching the admin as "partner_not_active" or "Failed to fetch".
+ */
+export function partnerAdminErrorMessage(
+  error: unknown,
+  at: TranslateFn,
+  fallback = at("partners_action_failed", {}, "Action failed")
+): string {
+  if (error instanceof TypeError) return fallback;
+  const message = adminErrorMessage(error, at, fallback);
+  return !message || RAW_ERROR_CODE.test(message) ? fallback : message;
 }
 
 export function partnerActionIdempotencyKey(prefix: string): string {

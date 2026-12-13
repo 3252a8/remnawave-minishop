@@ -72,6 +72,8 @@ class ExtensionPaymentMethodOut(HttpResponseModel):
     id: str
     label: str
     label_key: str = ""
+    icon: str | None = None
+    icon_url: str | None = None
 
 
 class ExtensionPaymentMethodsOut(HttpResponseModel):

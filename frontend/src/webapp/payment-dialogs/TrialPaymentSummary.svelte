@@ -43,7 +43,7 @@
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-inner);
-    background: var(--surface-soft, color-mix(in srgb, var(--surface) 92%, var(--primary)));
+    background: var(--panel-2);
   }
 
   .trial-payment-summary small {

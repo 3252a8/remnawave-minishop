@@ -44,6 +44,7 @@ MESSAGE_BUTTON_KINDS = (
     BUTTON_KIND_PROMO_BOT,
     BUTTON_KIND_PROMO_WEBAPP,
     BUTTON_KIND_WEBAPP_SECTION,
+    "survey_vote",
 )
 # Mini App screens an authored button may point at. "plans" opens checkout
 # with plan and period selection. The admin panel is deliberately absent:
@@ -328,6 +329,12 @@ def _resolve_button(
     mini_app_url: str | None,
     bot_username: str | None,
 ) -> MessageButton:
+    if button.kind == "survey_vote":
+        if not re.fullmatch(r"[1-9][0-9]{0,9}:(?:[0-3]|start)", str(button.section or "")):
+            raise MessageValidationError("invalid_survey_option")
+        return MessageButton(
+            label=label, url=mini_app_url or "", kind="survey_vote", section=button.section
+        )
     if button.kind in {BUTTON_KIND_URL, BUTTON_KIND_WEBAPP}:
         raw_url = str(button.url or "").strip()
         if not raw_url:
@@ -474,7 +481,8 @@ def resolve_message_buttons(
     before.
     """
 
-    if len(buttons) > MAX_MESSAGE_BUTTONS:
+    survey_count = sum(button.kind == "survey_vote" for button in buttons)
+    if len(buttons) - survey_count > MAX_MESSAGE_BUTTONS or survey_count > 4:
         raise MessageValidationError("too_many_buttons", str(MAX_MESSAGE_BUTTONS))
 
     resolved: list[MessageButton] = []
@@ -525,6 +533,8 @@ def _telegram_button(button: MessageButton) -> InlineKeyboardButton:
         if button.icon_custom_emoji_id
         else unicode_button_label(button.label, None, button.icon_emoji)
     )
+    if button.kind == "survey_vote":
+        return InlineKeyboardButton(text=text, callback_data=f"survey:{button.section}")
     if button.telegram_web_app_url:
         return InlineKeyboardButton(
             text=text,

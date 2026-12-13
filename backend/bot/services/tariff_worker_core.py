@@ -430,15 +430,15 @@ class TariffWorkerCoreMixin:
         kind: str,
         warning_key: str,
         audit_content: str,
-    ) -> None:
+    ) -> bool:
         try:
             user = await user_dal.get_user_by_id(session, user_id)
         except Exception:
             logger.exception("TariffTrafficWorker: failed to load user %s for email", user_id)
-            return
+            return False
         if not user:
-            return
-        await send_user_notification_email(
+            return False
+        return await send_user_notification_email(
             settings=self.settings,
             i18n=self.i18n,
             user=user,
@@ -454,6 +454,16 @@ class TariffWorkerCoreMixin:
             audit_event_type="email_traffic_warning_sent",
             audit_content=f"{audit_content} subject_key={subject_key} warning_key={warning_key}",
         )
+
+    async def subscription_grace_tick(self, session: AsyncSession) -> None:
+        from bot.services.subscription_grace import reconcile_grace
+
+        await reconcile_grace(session, self.subscription_service)
+
+    async def expired_external_squads_tick(self, session: AsyncSession) -> None:
+        from bot.services.tariff_external_expiry import restore_expired_external_squads
+
+        await restore_expired_external_squads(session, self.subscription_service)
 
     async def run(self) -> None:
         full_tick_seconds = max(1, int(self.settings.TARIFF_WORKER_TICK_SECONDS or 0))
@@ -476,6 +486,12 @@ class TariffWorkerCoreMixin:
                             await self._run_db_tick_with_retry(
                                 "traffic_period",
                                 self.traffic_period_tick,
+                            )
+                            await self._run_db_tick_with_retry(
+                                "subscription_grace", self.subscription_grace_tick
+                            )
+                            await self._run_db_tick_with_retry(
+                                "expired_external_squads", self.expired_external_squads_tick
                             )
                             await self._run_db_tick_with_retry(
                                 "panel_tariff_tag_cleanup",
@@ -577,9 +593,14 @@ class TariffWorkerCoreMixin:
         status = str(getattr(sub, "status_from_panel", "") or "").strip().upper()
         return provider == "trial" or status == "TRIAL"
 
-    def _trial_premium_tariff(self) -> _TrialPremiumTariff | None:
+    def _trial_premium_tariff(self, sub: Subscription | None = None) -> _TrialPremiumTariff | None:
         premium_squads = self.subscription_service._trial_premium_squad_uuids()
-        premium_baseline = self.subscription_service._trial_premium_baseline_bytes()
+        stored = getattr(sub, "premium_baseline_bytes", None)
+        premium_baseline = (
+            self.subscription_service._trial_premium_baseline_bytes()
+            if stored is None
+            else int(stored)
+        )
         if not premium_squads or premium_baseline <= 0:
             return None
         all_squads = self.subscription_service._trial_panel_squad_uuids()

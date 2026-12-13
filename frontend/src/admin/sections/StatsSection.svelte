@@ -8,33 +8,25 @@
   import {
     AdminDashboardGrid,
     AdminDashboardStack,
-    AdminChartEmptyState,
     AdminChartSkeleton,
     AdminEmptyState,
-    AdminRevenueCustomRangePopover,
-    AdminRevenueTabs,
     AdminKpiTile,
   } from "$components/patterns/admin/index.js";
   import MaintenanceStatus from "./MaintenanceStatus.svelte";
   import PaymentTable from "./PaymentTable.svelte";
   import StatsPanelDashboard from "./stats/StatsPanelDashboard.svelte";
+  import StatsAudienceChart from "./stats/StatsAudienceChart.svelte";
+  import StatsChartPanel from "./stats/StatsChartPanel.svelte";
+  import StatsRenewalForecast from "./stats/StatsRenewalForecast.svelte";
   import StatsTariffDistribution from "./stats/StatsTariffDistribution.svelte";
   import StatsSkeleton from "./stats/StatsSkeleton.svelte";
   import StatsSyncStrip from "./stats/StatsSyncStrip.svelte";
   import {
     aggregateRevenueSeries,
-    filterDailyByIsoRange,
-    filterRevenueByPreset,
     hasChartValues,
-    inclusiveDaySpan,
-    isRevenueGranularity,
-    isRevenuePreset,
-    REVENUE_GRANULARITIES,
-    REVENUE_PRESETS,
-    type RevenueGranularity,
     type RevenuePoint,
-    type RevenuePreset,
   } from "../../lib/admin/revenueSeriesAgg.js";
+  import { ChartRange, chartRangeBounds } from "$lib/admin/chartRange.svelte";
   import {
     computeRevenueKpis,
     growthBadgeVariant,
@@ -42,7 +34,6 @@
     parsePanelNodeTraffic,
     parsePanelSystem,
     type AdminStats,
-    type CustomRangeApply,
     type PanelNodeTraffic,
     type PanelStats,
     type PanelSystemMetrics,
@@ -58,8 +49,6 @@
   type FormatterFn = (value: unknown, currency?: string | null) => string;
   type DateFormatterFn = (value: unknown) => string;
   type AdminBadgeVariant = "success" | "danger" | "warning" | "muted";
-  type RevenueRangeMode = "preset" | "custom";
-  type IsoRange = { from: string; to: string };
   type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
 
   let {
@@ -88,12 +77,11 @@
   const rawStats: StatsState["stats"] = $derived(statsState.stats);
   const stats: AdminStats | null = $derived(rawStats as AdminStats | null);
   const statsError = $derived(statsState.statsError || "");
-  const statsLoading = $derived(Boolean(statsState.statsLoading));
   const showSkeleton = $derived(!stats && !statsError);
   const currency = $derived(stats?.currency_symbol || "RUB");
   const fin: AdminStats["financial"] = $derived(stats?.financial || {});
   const users: AdminStats["users"] = $derived(stats?.users || {});
-  const panelPayload: PanelStats | null = $derived(stats?.panel ?? null);
+  const panelPayload: PanelStats | null = $derived(statsState.panel);
   const panelMetrics: PanelSystemMetrics | null = $derived(
     panelPayload && !panelPayload.error ? parsePanelSystem(panelPayload) : null
   );
@@ -113,11 +101,7 @@
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("stats_scenario") === "empty_revenue";
 
-  let revenueRangeMode = $state<RevenueRangeMode>("preset");
-  let revenuePreset = $state<RevenuePreset>(14);
-  let revenueCustomIso = $state<IsoRange | null>(null);
-  let revenueGranularity = $state<RevenueGranularity>("day");
-  let revenueCustomPopoverOpen = $state(false);
+  const revenueRange = new ChartRange(14);
   let AdminRevenueChartComponent = $state<DynamicComponent | null>(null);
 
   const dailySeries: RevenuePoint[] = $derived(
@@ -127,25 +111,16 @@
         )
       : []
   );
-  const revenueBoundsIso: { min: string; max: string } | null = $derived(
-    dailySeries.length > 0
-      ? { min: dailySeries[0].date, max: dailySeries[dailySeries.length - 1].date }
-      : null
+  const revenueBoundsIso = $derived(chartRangeBounds(dailySeries));
+  const revenueDailyFiltered: RevenuePoint[] = $derived(
+    revenueRange.select(dailySeries, revenueBoundsIso)
   );
-
-  const revenueDailyFiltered: RevenuePoint[] = $derived.by(() => {
-    if (!dailySeries.length) return [];
-    if (revenueRangeMode === "custom" && revenueCustomIso) {
-      return filterDailyByIsoRange(dailySeries, revenueCustomIso.from, revenueCustomIso.to);
-    }
-    return filterRevenueByPreset(dailySeries, revenuePreset, revenueBoundsIso?.max);
-  });
 
   const netDailySeries: RevenuePoint[] = $derived(
     dailySeries.map((point) => ({ ...point, amount: netRevenue(point.amount, point.fees) }))
   );
   const revenueChartSeries: RevenuePoint[] = $derived(
-    aggregateRevenueSeries(revenueDailyFiltered, revenueGranularity).map((point) => ({
+    aggregateRevenueSeries(revenueDailyFiltered, revenueRange.granularity).map((point) => ({
       ...point,
       amount: netRevenue(point.amount, point.fees),
     }))
@@ -176,43 +151,6 @@
     if (revenueHasValues) loadRevenueChart();
   });
 
-  function setRevenuePreset(value: unknown): void {
-    const next = value === "all" ? "all" : Number(value);
-    if (!isRevenuePreset(next)) return;
-    revenueRangeMode = "preset";
-    revenuePreset = next;
-    revenueCustomPopoverOpen = false;
-  }
-
-  function onCustomRangeApply({ fromIso, toIso }: CustomRangeApply): void {
-    revenueRangeMode = "custom";
-    revenueCustomIso = { from: fromIso, to: toIso };
-  }
-
-  function setRevenueGranularity(next: unknown): void {
-    if (!isRevenueGranularity(next)) return;
-    revenueGranularity = next;
-  }
-
-  function revenuePeriodLabel(preset: RevenuePreset): string {
-    return at(`stats_revenue_period_${preset}`, {}, preset === "all" ? "All time" : `${preset}d`);
-  }
-
-  function revenueChartHintKey(): string {
-    if (revenueGranularity === "week") return "stats_revenue_chart_hint_week";
-    if (revenueGranularity === "month") return "stats_revenue_chart_hint_month";
-    if (revenueGranularity === "year") return "stats_revenue_chart_hint_year";
-    return "stats_revenue_chart_hint";
-  }
-
-  const revenueChartShortfall = $derived(
-    revenueRangeMode === "preset" && revenuePreset !== "all" && dailySeries.length < revenuePreset
-  );
-  const revenueCustomDaySpan = $derived(
-    revenueRangeMode === "custom" && revenueCustomIso
-      ? inclusiveDaySpan(revenueCustomIso.from, revenueCustomIso.to)
-      : 0
-  );
   const recentPaymentHeaders = $derived([
     at("id", {}, "ID"),
     at("user", {}, "User"),
@@ -276,7 +214,7 @@
   }
 
   onMount(() => {
-    void statsStore.loadStats({ refresh: true });
+    void statsStore.loadStats();
   });
 </script>
 
@@ -307,13 +245,27 @@
 
 <MaintenanceStatus {at} enabled={stats?.manual_maintenance_enabled === true} banner />
 
+{#snippet panelDashboard()}
+  <StatsPanelDashboard
+    {at}
+    loading={statsState.panelLoading && !panelPayload}
+    {panelPayload}
+    {panelMetrics}
+    {panelBw}
+    {panelNodeTraffic}
+    {panelNodesListedCount}
+  />
+{/snippet}
+
 {#if statsError}
   <AdminEmptyState>{at("stats_error", { error: statsError }, "")}</AdminEmptyState>
-{:else if showSkeleton}
+  {#if !stats}{@render panelDashboard()}{/if}
+{/if}
+{#if showSkeleton}
   <StatsSkeleton {at} headers={recentPaymentHeaders} />
 {:else if stats}
   <AdminDashboardStack>
-    <AdminDashboardGrid columns={3}>
+    <AdminDashboardGrid columns={4}>
       <Card.Root class="admin-stats-audience-card">
         <Card.Header>
           <Card.Description>{at("stats_label_users", {}, "")}</Card.Description>
@@ -321,9 +273,9 @@
             <button
               type="button"
               class="admin-stats-user-filter admin-stats-user-filter--count"
-              data-admin-user-filter="all"
-              aria-label={userFilterActionLabel(at("filter_all", {}, "All"))}
-              onclick={() => onOpenUsersFilter("all")}>{users.total_users ?? 0}</button
+              data-admin-user-filter="active"
+              aria-label={userFilterActionLabel(at("filter_not_banned", {}, "Not banned"))}
+              onclick={() => onOpenUsersFilter("active")}>{users.total_users ?? 0}</button
             >
           </Card.Title>
           <Card.Action>
@@ -339,16 +291,6 @@
         </Card.Header>
         <Card.Footer class="admin-cn-card-footer--stack">
           <div class="admin-cn-card-footer-primary">
-            <button
-              type="button"
-              class="admin-stats-user-filter"
-              data-admin-user-filter="banned"
-              aria-label={userFilterActionLabel(at("filter_banned", {}, "Banned"))}
-              onclick={() => onOpenUsersFilter("banned")}
-              >{at("stats_trend_banned", { count: users.banned_users ?? 0 }, "")}</button
-            >
-          </div>
-          <div class="admin-cn-card-footer-muted">
             <button
               type="button"
               class="admin-stats-user-filter"
@@ -385,7 +327,7 @@
           </Card.Action>
         </Card.Header>
         <Card.Footer class="admin-cn-card-footer--stack">
-          <div class="admin-cn-card-footer-primary">
+          <div class="admin-cn-card-footer-primary admin-stats-segments">
             <button
               type="button"
               class="admin-stats-user-filter"
@@ -394,7 +336,6 @@
               onclick={() => onOpenUsersFilter("paid")}
               >{at("stats_trend_paid", { count: users.paid_subscriptions ?? 0 }, "")}</button
             >
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               class="admin-stats-user-filter"
@@ -403,7 +344,6 @@
               onclick={() => onOpenUsersFilter("free")}
               >{at("stats_trend_free", { count: users.free_subscription_users ?? 0 }, "")}</button
             >
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               class="admin-stats-user-filter"
@@ -462,19 +402,78 @@
           <div class="admin-cn-card-footer-muted">{at("stats_card_inactive_caption", {}, "")}</div>
         </Card.Footer>
       </Card.Root>
+
+      <Card.Root class="admin-stats-audience-card">
+        <Card.Header>
+          <Card.Description>{at("stats_label_banned", {}, "")}</Card.Description>
+          <Card.Title>
+            <button
+              type="button"
+              class="admin-stats-user-filter admin-stats-user-filter--count"
+              data-admin-user-filter="banned"
+              aria-label={userFilterActionLabel(at("filter_banned", {}, "Banned"))}
+              onclick={() => onOpenUsersFilter("banned")}>{users.banned_users ?? 0}</button
+            >
+          </Card.Title>
+        </Card.Header>
+        <Card.Footer class="admin-cn-card-footer-muted"
+          >{at("stats_banned_caption", {}, "")}</Card.Footer
+        >
+      </Card.Root>
     </AdminDashboardGrid>
 
-    {#if stats.active_tariffs}
-      <StatsTariffDistribution
-        {at}
-        {currentLang}
-        rows={stats.active_tariffs}
-        onOpenTariff={(filter) => onOpenUsersFilter("active_subscription", filter)}
-      />
-    {/if}
+    <Card.Root class="admin-audience-overview">
+      <StatsAudienceChart rows={stats.audience_history ?? []} {at} {currentLang} />
+
+      {#if stats.active_tariffs}
+        <StatsTariffDistribution
+          {at}
+          {currentLang}
+          rows={stats.active_tariffs}
+          onOpenTariff={(filter) => onOpenUsersFilter("active_subscription", filter)}
+        />
+      {/if}
+    </Card.Root>
 
     <Card.Root>
       <Card.Content>
+        <StatsChartPanel
+          chartId="revenue"
+          {at}
+          {currentLang}
+          range={revenueRange}
+          bounds={revenueBoundsIso}
+          title={at("stats_revenue_net_label")}
+          subtitle={at("stats_revenue_currency", { currency })}
+          daysAvailable={dailySeries.length}
+          bucketCount={revenueChartSeries.length}
+          hasValues={revenueHasValues}
+          emptyLabel={at("stats_revenue_no_chart", {}, "No data yet")}
+          periodAriaLabel={at("stats_revenue_chart_aria", {}, "")}
+          granularityAriaLabel={at("stats_revenue_granularity_aria", {}, "")}
+          plotHeight={REVENUE_CHART_MAX_CSS_HEIGHT}
+        >
+          {#snippet chart()}
+            {#if AdminRevenueChartComponent}
+              <AdminRevenueChartComponent
+                series={revenueChartSeries}
+                plotHeight={REVENUE_CHART_MAX_CSS_HEIGHT}
+                {fmtMoney}
+                {currency}
+                locale={currentLang}
+                granularity={revenueRange.granularity}
+                legendTimeLabel={at("stats_revenue_chart_uplot_time", {}, "Time")}
+                legendValueLabel={at("stats_revenue_net_short")}
+                legendGrossLabel={at("stats_revenue_gross_label")}
+                legendFeeLabel={at("stats_revenue_fees_label")}
+                legendDeltaLabel={at("stats_revenue_chart_uplot_delta", {}, "Change")}
+              />
+            {:else}
+              <AdminChartSkeleton plotHeight={REVENUE_CHART_MAX_CSS_HEIGHT} />
+            {/if}
+          {/snippet}
+        </StatsChartPanel>
+
         <AdminDashboardGrid class="admin-revenue-summary">
           <AdminKpiTile
             class="admin-revenue-kpi admin-revenue-kpi--mrr"
@@ -486,6 +485,7 @@
                 })}
             hint={at("stats_subscription_mrr_hint")}
           />
+          <StatsRenewalForecast forecast={stats.renewal_forecast} {currentLang} {at} />
           {@render revenueKpi(
             at("stats_revenue_selected_period"),
             revenueDailyFiltered.length ? chartRangeSum : null,
@@ -501,104 +501,6 @@
             )}</AdminKpiTile
           >
         </AdminDashboardGrid>
-
-        <div class="admin-revenue-chart">
-          <div class="admin-revenue-chart-head">
-            <div>
-              <div class="admin-revenue-chart-title">{at("stats_revenue_net_label")}</div>
-              <p class="admin-revenue-chart-hint admin-muted">
-                {at("stats_revenue_currency", { currency })}
-              </p>
-            </div>
-            <div class="admin-revenue-chart-toolbar">
-              <AdminRevenueTabs
-                value={revenueRangeMode === "preset" ? String(revenuePreset) : ""}
-                items={REVENUE_PRESETS.map((preset) => ({
-                  value: String(preset),
-                  label: revenuePeriodLabel(preset),
-                }))}
-                ariaLabel={at("stats_revenue_chart_aria", {}, "")}
-                onValueChange={setRevenuePreset}
-              />
-              <AdminRevenueCustomRangePopover
-                bind:open={revenueCustomPopoverOpen}
-                minIso={revenueBoundsIso?.min ?? ""}
-                maxIso={revenueBoundsIso?.max ?? ""}
-                committedFrom={revenueCustomIso?.from ?? ""}
-                committedTo={revenueCustomIso?.to ?? ""}
-                title={at("stats_revenue_custom_range_title", {}, "")}
-                triggerLabel={at("stats_revenue_period_custom", {}, "Custom")}
-                applyLabel={at("stats_revenue_custom_range_apply", {}, "Apply")}
-                locale={currentLang}
-                isActive={revenueRangeMode === "custom"}
-                onApply={onCustomRangeApply}
-              />
-            </div>
-          </div>
-          <AdminRevenueTabs
-            value={revenueGranularity}
-            items={REVENUE_GRANULARITIES.map((value) => ({
-              value,
-              label: at(`stats_revenue_granularity_${value}`, {}, value),
-            }))}
-            ariaLabel={at("stats_revenue_granularity_aria", {}, "")}
-            variant="granularity"
-            onValueChange={setRevenueGranularity}
-          />
-          <p class="admin-revenue-chart-hint admin-muted">{at(revenueChartHintKey(), {}, "")}</p>
-          {#if revenueHasValues}
-            <div class="admin-revenue-chart-meta admin-muted">
-              {#if revenueGranularity !== "day"}
-                <span
-                  >{at(
-                    "stats_revenue_chart_bucket_count",
-                    { count: revenueChartSeries.length },
-                    ""
-                  )}</span
-                >
-              {/if}
-              {#if revenueChartShortfall}
-                <span
-                  >{at(
-                    "stats_revenue_chart_days_available",
-                    { count: dailySeries.length },
-                    ""
-                  )}</span
-                >
-              {:else if revenueRangeMode === "custom" && revenueCustomDaySpan > 0}
-                <span
-                  >{at("stats_revenue_chart_custom_span", { days: revenueCustomDaySpan }, "")}</span
-                >
-              {/if}
-            </div>
-            <div class="admin-revenue-svg-frame admin-revenue-svg-frame--chart">
-              {#if AdminRevenueChartComponent}
-                <AdminRevenueChartComponent
-                  series={revenueChartSeries}
-                  plotHeight={REVENUE_CHART_MAX_CSS_HEIGHT}
-                  {fmtMoney}
-                  {currency}
-                  locale={currentLang}
-                  granularity={revenueGranularity}
-                  legendTimeLabel={at("stats_revenue_chart_uplot_time", {}, "Time")}
-                  legendValueLabel={at("stats_revenue_net_short")}
-                  legendGrossLabel={at("stats_revenue_gross_label")}
-                  legendFeeLabel={at("stats_revenue_fees_label")}
-                  legendDeltaLabel={at("stats_revenue_chart_uplot_delta", {}, "Change")}
-                />
-              {:else}
-                <AdminChartSkeleton plotHeight={REVENUE_CHART_MAX_CSS_HEIGHT} />
-              {/if}
-            </div>
-          {:else}
-            <div class="admin-revenue-svg-frame admin-revenue-svg-frame--chart">
-              <AdminChartEmptyState
-                label={at("stats_revenue_no_chart", {}, "No data yet")}
-                plotHeight={REVENUE_CHART_MAX_CSS_HEIGHT}
-              />
-            </div>
-          {/if}
-        </div>
 
         <div class="admin-revenue-kpis">
           <AdminKpiTile
@@ -665,14 +567,7 @@
       </Card.Content>
     </Card.Root>
 
-    <StatsPanelDashboard
-      {at}
-      {panelPayload}
-      {panelMetrics}
-      {panelBw}
-      {panelNodeTraffic}
-      {panelNodesListedCount}
-    />
+    {@render panelDashboard()}
 
     <StatsSyncStrip {at} {stats} {fmtDateShort} />
 
@@ -686,9 +581,7 @@
         <PaymentTable
           {at}
           payments={recentPayments}
-          loading={statsLoading}
           sort={recentPaymentsSort}
-          skeletonRows={5}
           emptyLabel={at("no_data", {}, "")}
           {fmtDate}
           {fmtMoney}
@@ -723,6 +616,11 @@
     transition:
       color 140ms ease,
       text-decoration-color 140ms ease;
+  }
+
+  .admin-stats-segments {
+    flex-wrap: wrap;
+    gap: 4px 12px;
   }
 
   .admin-stats-user-filter:hover {

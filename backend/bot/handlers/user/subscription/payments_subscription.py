@@ -129,12 +129,15 @@ async def select_subscription_period_callback_handler(
                 sale_mode,
                 promo_id_token(promo_quote.promo_code_id),
             )
-            text_content = _with_checkout_promo_notice(
-                text_content,
-                get_text,
-                promo_available=True,
-                promo_enabled=True,
-            )
+        text_content = await _with_checkout_promo_notice(
+            text_content,
+            get_text,
+            promo_available=promo_quote is not None,
+            promo_enabled=True,
+            session=session,
+            settings=settings,
+            user_id=account_user_id,
+        )
     elif not traffic_mode:
         sale_mode = sale_mode_with_token(sale_mode, PROMO_DISABLED_TOKEN)
     reply_markup = get_payment_method_keyboard(

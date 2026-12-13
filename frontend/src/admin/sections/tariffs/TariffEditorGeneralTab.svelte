@@ -14,6 +14,7 @@
   import { buildCheckoutMiniAppUrl, buildCheckoutUrl } from "$lib/webapp/deeplinks.js";
   import type { PanelSquad, TariffDraft, TariffsCatalog } from "$lib/admin/stores/tariffsStore";
   import {
+    addableSquadOptions,
     addDraftSquad,
     conversionCurrencyLabel as formatConversionCurrencyLabel,
     defaultCurrencyCode as getDefaultCurrencyCode,
@@ -35,7 +36,15 @@
     { value: "period", label: at("tariff_model_period_label", {}, "Period") },
     { value: "traffic", label: at("tariff_model_traffic_label", {}, "Traffic") },
   ]);
-  const panelSquadOptions: SelectOption[] = $derived(toPanelSquadOptions(panelSquads));
+  const baseSquadOptions: SelectOption[] = $derived(
+    addableSquadOptions(panelSquads, tariffDraft.squadUuids)
+  );
+  const externalSquadOptions = $derived.by(() => {
+    const items = toPanelSquadOptions(tariffsState.externalSquads || []);
+    const value = tariffDraft.externalSquadUuid;
+    if (value && !items.some((item) => item.value === value)) items.push({ value, label: value });
+    return [{ value: "inherit", label: at("tariff_external_inherit") }, ...items];
+  });
   const defaultCurrencyCode = $derived(getDefaultCurrencyCode(tariffsCatalog));
   const conversionCurrencyLabel = $derived(formatConversionCurrencyLabel(at, defaultCurrencyCode));
   const dayConversionFields = $derived([
@@ -352,8 +361,17 @@
       "Remnawave resources assigned to every subscription on this tariff."
     )}
   >
+    <AdminSettingCard title={at("tariff_external_label")} description={at("tariff_external_hint")}>
+      <AdminSelect
+        value={tariffDraft.externalSquadUuid || "inherit"}
+        items={externalSquadOptions}
+        ariaLabel={at("tariff_external_label")}
+        onValueChange={(value) =>
+          setDraftField("externalSquadUuid", value === "inherit" ? "" : value)}
+      />
+    </AdminSettingCard>
     <AdminSettingCard
-      title={at("tariff_label_squads", {}, "Base Internal Squads")}
+      title={at("tariff_label_squads", {}, "Internal squads")}
       description={panelSquadsLoading
         ? at("loading_squads", {}, "Loading list from panel...")
         : at(
@@ -366,7 +384,8 @@
       <div class="tariff-setting-control-stack">
         <AdminSelect
           bind:value={tariffsStore.selectedBaseSquad}
-          items={panelSquadOptions}
+          items={baseSquadOptions}
+          disabled={!baseSquadOptions.length}
           placeholder={at("btn_add_squad", {}, "Add squad")}
           ariaLabel={at("btn_add_squad", {}, "Add squad")}
           onValueChange={addBaseSquad}

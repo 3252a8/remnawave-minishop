@@ -2,9 +2,13 @@ import json
 from html.parser import HTMLParser
 from types import SimpleNamespace
 
-from bot.app.web.webapp.assets_theme import _initial_theme_for_request
+from bot.app.web.webapp.assets_theme import (
+    WEBAPP_THEME_SCHEME_COOKIE,
+    _initial_theme_for_request,
+    _initial_theme_tokens,
+)
 from bot.app.web.webapp.html_payload import image_preload_markup, json_script_payload
-from config.webapp_themes_config import builtin_webapp_themes_config
+from config.webapp_themes_config import WebappThemesConfig, builtin_webapp_themes_config
 
 
 def test_logo_preload_cannot_create_attributes_or_elements() -> None:
@@ -37,3 +41,52 @@ def test_initial_theme_is_identical_with_or_without_a_preview_link() -> None:
         SimpleNamespace(query={"theme_preview": "windows95"}), catalog
     )
     assert preview == ordinary
+
+
+def _scheme_request(scheme: str) -> SimpleNamespace:
+    return SimpleNamespace(query={}, cookies={WEBAPP_THEME_SCHEME_COOKIE: scheme})
+
+
+def test_initial_theme_follows_the_scheme_the_mini_app_rendered() -> None:
+    catalog = builtin_webapp_themes_config("#abcdef")
+    default = _initial_theme_for_request(SimpleNamespace(query={}), catalog, user_theme_mode=True)
+    light = _initial_theme_for_request(_scheme_request("light"), catalog, user_theme_mode=True)
+
+    assert default.active_variant == "dark"
+    assert light.key == default.key
+    assert light.active_variant == "light"
+    assert _initial_theme_tokens(light, "#abcdef")["color_scheme"] == "light"
+    assert (
+        _initial_theme_tokens(light, "#abcdef")["bg"]
+        != _initial_theme_tokens(default, "#abcdef")["bg"]
+    )
+
+
+def test_initial_theme_ignores_the_scheme_when_customers_cannot_choose() -> None:
+    catalog = builtin_webapp_themes_config("#abcdef")
+    default = _initial_theme_for_request(SimpleNamespace(query={}), catalog)
+
+    assert _initial_theme_for_request(_scheme_request("light"), catalog) == default
+    for value in ("auto", "LIGHT; Path=/", ""):
+        assert (
+            _initial_theme_for_request(_scheme_request(value), catalog, user_theme_mode=True)
+            == default
+        )
+
+
+def test_initial_theme_keeps_a_theme_without_both_variants() -> None:
+    catalog = WebappThemesConfig(
+        default_theme="custom",
+        themes=[
+            {
+                "key": "custom",
+                "enabled": True,
+                "default": True,
+                "tokens": {"color_scheme": "dark", "bg": "#101010"},
+                "variants": {"dark": {"bg": "#000000"}},
+            }
+        ],
+    )
+    theme = _initial_theme_for_request(_scheme_request("light"), catalog, user_theme_mode=True)
+
+    assert _initial_theme_tokens(theme, "#abcdef")["bg"] == "#000000"

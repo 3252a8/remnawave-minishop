@@ -14,13 +14,14 @@ from bot.app.web.context import (
     get_settings,
     get_subscription_service,
 )
+from bot.services.checkout_email import checkout_email_missing
 from bot.services.subscription_days_purchase import purchase_with_days
 from bot.services.subscription_days_quotes import AddonSelection, SubscriptionDaysError
 from db.dal import user_dal
 from db.models import User
 
 from .billing_quotes import _localized_payment_description
-from .common import _json_error
+from .common import _invalidate_webapp_user_caches, _json_error
 from .payloads import WebAppPaymentCreatePayload
 from .response_helpers import json_response
 
@@ -74,6 +75,10 @@ async def create_subscription_days_payment(
         user = await user_dal.get_user_by_id(session, user_id)
         if user is None or user.is_banned:
             return _json_error(403, "access_denied", "Access denied")
+        if await checkout_email_missing(session, get_settings(request), user):
+            return _json_error(
+                403, "checkout_email_required", "Verify your account email to continue"
+            )
         description = _localized_payment_description(
             i18n=get_i18n(request),
             lang=user.language_code or get_settings(request).DEFAULT_LANGUAGE,
@@ -110,6 +115,7 @@ async def create_subscription_days_payment(
             return _json_error(
                 502, "subscription_days_panel_failed", "The purchase could not be completed"
             )
+    await _invalidate_webapp_user_caches(get_settings(request), user_id, include_devices=True)
     return json_response(
         {
             "ok": True,

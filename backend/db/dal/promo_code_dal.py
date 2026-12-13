@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
+from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation
 from db.models import Payment, PromoCode, PromoCodeActivation, User
 
 logger = logging.getLogger(__name__)
@@ -199,9 +200,12 @@ def _promo_management_filters(
     search: str | None,
     status: str | None,
     scope: str | None,
+    partner_only: bool = False,
 ) -> list[Any]:
     now = datetime.now(UTC)
     filters: list[Any] = [PromoCode.archived_at == None, *_promo_owner_filter(personal)]
+    if partner_only:
+        filters.append(PromoCode.partner_id.is_not(None))
     normalized_search = str(search or "").strip().lower()
     if normalized_search:
         escaped_search = _escaped_like_fragment(normalized_search)
@@ -240,6 +244,21 @@ def _promo_management_filters(
     return filters
 
 
+async def assigned_partner_promo(session: AsyncSession, partner_id: int) -> PromoCode | None:
+    return await session.scalar(
+        select(PromoCode)
+        .where(
+            PromoCode.partner_id == partner_id,
+            PromoCode.partner_enabled.is_(True),
+            PromoCode.is_active.is_(True),
+            PromoCode.archived_at.is_(None),
+            PromoCode.user_id.is_(None),
+        )
+        .order_by(PromoCode.promo_code_id.desc())
+        .limit(1)
+    )
+
+
 async def get_all_promo_codes_with_details(
     session: AsyncSession,
     limit: int = 50,
@@ -250,6 +269,7 @@ async def get_all_promo_codes_with_details(
     search: str | None = None,
     status: str | None = None,
     scope: str | None = None,
+    partner_only: bool = False,
 ) -> list[PromoCode]:
     """Get all promo codes (active and inactive) with pagination for management"""
     has_bonus = func.coalesce(PromoCode.bonus_days, 0) > 0
@@ -258,6 +278,7 @@ async def get_all_promo_codes_with_details(
     has_discount = func.coalesce(PromoCode.discount_percent, 0) > 0
     has_duration = func.coalesce(PromoCode.duration_multiplier, 1) > 1
     has_traffic = func.coalesce(PromoCode.traffic_multiplier, 1) > 1
+    has_balance_credit = func.coalesce(PromoCode.balance_amount_minor, 0) > 0
     effect_count = (
         case((has_bonus, 1), else_=0)
         + case((has_regular_traffic_grant, 1), else_=0)
@@ -270,6 +291,7 @@ async def get_all_promo_codes_with_details(
         (effect_count > 1, 2),
         (has_discount, 1),
         (or_(has_duration, has_traffic), 3),
+        (has_balance_credit, 4),
         else_=0,
     )
     status_rank = case(
@@ -281,8 +303,17 @@ async def get_all_promo_codes_with_details(
         (PromoCode.current_activations >= PromoCode.max_activations, 2),
         else_=3,
     )
+    issuer = func.coalesce(PromoCode.issuer_plugin_id, PromoCode.owner_plugin_id)
+    source_rank = case(
+        (or_(issuer.is_not(None), PromoCode.origin == "extension"), 2),
+        (PromoCode.origin == "admin", 0),
+        (PromoCode.origin.startswith("birthday-"), 1),
+        (PromoCode.origin.startswith("survey_", autoescape=True), 3),
+        else_=4,
+    )
     sort_columns: dict[str, tuple[Any, ...]] = {
         "code": (PromoCode.code,),
+        "source": (source_rank, issuer, func.coalesce(PromoCode.issuance_reason, PromoCode.origin)),
         "type": (type_rank,),
         "effect": (
             PromoCode.bonus_days,
@@ -291,6 +322,7 @@ async def get_all_promo_codes_with_details(
             PromoCode.discount_percent,
             PromoCode.duration_multiplier,
             PromoCode.traffic_multiplier,
+            PromoCode.balance_amount_minor,
         ),
         "scope": (PromoCode.applies_to,),
         "eligibility": (
@@ -320,6 +352,7 @@ async def get_all_promo_codes_with_details(
                 search=search,
                 status=status,
                 scope=scope,
+                partner_only=partner_only,
             )
         )
         .order_by(*order)
@@ -337,6 +370,7 @@ async def get_promo_codes_count(
     search: str | None = None,
     status: str | None = None,
     scope: str | None = None,
+    partner_only: bool = False,
 ) -> int:
     """Get total count of all promo codes"""
     stmt = select(func.count(PromoCode.promo_code_id)).where(
@@ -345,6 +379,7 @@ async def get_promo_codes_count(
             search=search,
             status=status,
             scope=scope,
+            partner_only=partner_only,
         )
     )
     result = await session.execute(stmt)
@@ -372,7 +407,11 @@ async def get_promo_activations_by_code_id(
         "amount": (Payment.amount,),
         "base": (PromoCodeActivation.base_amount,),
         "discount": (PromoCodeActivation.discount_amount,),
-        "grant": (PromoCodeActivation.granted_days, PromoCodeActivation.granted_gb),
+        "grant": (
+            PromoCodeActivation.granted_days,
+            PromoCodeActivation.granted_gb,
+            PromoCodeActivation.balance_amount_minor,
+        ),
         "effect": (PromoCodeActivation.effect_summary,),
         "status": (Payment.status,),
         "provider": (Payment.provider,),
@@ -698,7 +737,10 @@ async def consume_promo_activation(
     granted_gb: float | None = None,
     granted_regular_traffic_gb: float | None = None,
     granted_premium_traffic_gb: float | None = None,
+    balance_amount_minor: int | None = None,
+    balance_currency: str | None = None,
     allow_existing_user: bool = False,
+    user_limit: PromoUserLimit | None = None,
 ) -> PromoCodeActivation | None:
     """Atomically increment usage and record the activation in one transaction.
 
@@ -719,7 +761,17 @@ async def consume_promo_activation(
         existing_payment_id = int(getattr(existing_activation, "payment_id", 0) or 0)
         if payment_id is not None and existing_payment_id == int(payment_id):
             return existing_activation
-        if not allow_existing_user:
+        # A standalone grant must never be repeated, even for an inconsistent legacy row.
+        if payment_id is None:
+            return None
+        if user_limit is None:
+            promo = await get_promo_code_by_id(session, promo_code_id)
+            maximum = getattr(promo, "max_uses_per_user", 1)
+        else:
+            maximum = user_limit.maximum
+        if not allow_existing_user and not await can_repeat_activation(
+            session, promo_code_id, user_id, maximum
+        ):
             logger.info(
                 "User %s has already activated promo code %s. Activation ID: %s",
                 user_id,
@@ -767,7 +819,10 @@ async def consume_promo_activation(
         "granted_gb": granted_gb,
         "granted_regular_traffic_gb": granted_regular_traffic_gb,
         "granted_premium_traffic_gb": granted_premium_traffic_gb,
+        "balance_amount_minor": balance_amount_minor,
+        "balance_currency": balance_currency,
         "is_manual_override": bool(existing_activation and allow_existing_user),
+        "is_repeat_use": bool(existing_activation and not allow_existing_user),
         "activated_at": datetime.now(UTC),
     }
     activation = PromoCodeActivation(**activation_data)

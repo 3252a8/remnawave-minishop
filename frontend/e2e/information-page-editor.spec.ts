@@ -76,7 +76,7 @@ for (const platform of ["ios", "android"] as const) {
     const homeLink = page
       .locator(".information-page-topbar")
       .getByRole("link", { name: "Главная", exact: true });
-    await expect(homeLink).toHaveAttribute("href", "/demo/runtime/");
+    await expect(homeLink).toHaveAttribute("href", "/demo/runtime/home");
     await homeLink.click();
     await expect(root).toHaveAttribute("data-telegram-fullscreen", "true");
     await expect(page.locator(".bottom-nav")).toBeVisible();
@@ -320,7 +320,7 @@ for (const [scenario, device, viewport, telegram] of [
     await expect(page.locator(".admin-header h2", { hasText: "Документы" })).toHaveCount(1);
     await expect(
       page.locator(".admin-header small", {
-        hasText: "Публичные Markdown-страницы, видимость и юридические роли",
+        hasText: "Публикуйте справочные и юридические страницы",
       })
     ).toHaveCount(1);
     await expect(documents.locator(".documents-toolbar")).toHaveCount(0);

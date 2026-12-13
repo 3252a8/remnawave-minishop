@@ -564,6 +564,7 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
                 source_path.name,
             )
 
+    @patch.dict(os.environ, {"WEBAPP_USER_THEME_EFFECTS_TOGGLE_ENABLED": "true"})
     def test_webapp_bootstrap_exposes_server_status_url(self):
         settings = Settings(
             _env_file=None,
@@ -578,6 +579,7 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
             WEBAPP_ADMIN_THEME_EFFECTS_ENABLED=True,
             WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED=False,
             WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT=True,
+            WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE=False,
             SUPPORT_LINK="https://t.me/support",
             PRIVACY_POLICY_URL="https://example.com/privacy",
             USER_AGREEMENT_URL="https://example.com/agreement",
@@ -619,8 +621,10 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(payload["config"]["userThemeModeEnabled"])
         self.assertTrue(payload["config"]["compactHomeEnabled"])
         self.assertTrue(payload["config"]["adminThemeEffectsEnabled"])
+        self.assertFalse(payload["config"]["userThemeEffectsToggleEnabled"])
         self.assertFalse(payload["config"]["checkoutAddonValueAnimationEnabled"])
         self.assertTrue(payload["config"]["checkoutAddonEditorExpandedByDefault"])
+        self.assertFalse(payload["config"]["referralBonusListCollapsible"])
         self.assertEqual(
             request.app["webapp_settings_cache"]["data"]["server_status_url"],
             "https://status.example.com",

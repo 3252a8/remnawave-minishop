@@ -744,13 +744,13 @@
     box-shadow: var(--admin-card-shadow);
   }
   .relationships-node.selected {
-    border: 2px solid var(--admin-accent, #3b82f6);
+    border: 2px solid var(--accent);
   }
   .relationships-node.expired {
     opacity: 0.8;
   }
   .relationships-node:focus-visible {
-    outline: 3px solid var(--admin-accent, #3b82f6);
+    outline: 3px solid var(--accent);
     outline-offset: 3px;
   }
   .relationships-loading {

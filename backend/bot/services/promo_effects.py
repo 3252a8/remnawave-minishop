@@ -8,6 +8,8 @@ from typing import Any
 
 from config.subscription_periods import legacy_months_to_days
 
+from .partner_common import currency_scale, minor_to_decimal_string
+
 PROMO_APPLIES_TO_ALL = "all"
 PROMO_APPLIES_TO_SUBSCRIPTION = "subscription"
 PROMO_APPLIES_TO_TRAFFIC = "traffic"
@@ -26,6 +28,7 @@ ALLOWED_PROMO_SCOPES = frozenset(
 
 PROMO_TRAFFIC_GRANT_MIN_GB = 0.001
 PROMO_TRAFFIC_GRANT_MAX_GB = 1_000_000.0
+PROMO_BALANCE_MAX_MINOR = 10**15
 
 
 class PromoEffectsValidationError(ValueError):
@@ -78,9 +81,12 @@ class PromoEffects:
     applies_to: str = PROMO_APPLIES_TO_ALL
     min_subscription_months: int | None = None
     min_subscription_days: int | None = None
+    target_tariff_key: str | None = None
     subscription_tariff_key: str | None = None
     exact_subscription_days: int | None = None
     min_traffic_gb: float | None = None
+    balance_amount_minor: int = 0
+    balance_currency: str | None = None
 
     @classmethod
     def from_model(cls, promo: Any) -> PromoEffects:
@@ -96,6 +102,8 @@ class PromoEffects:
             bonus_days=max(0, int(getattr(promo, "bonus_days", 0) or 0)),
             regular_traffic_gb=regular_traffic_gb if regular_traffic_gb is not None else 0.0,
             premium_traffic_gb=premium_traffic_gb if premium_traffic_gb is not None else 0.0,
+            balance_amount_minor=int(getattr(promo, "balance_amount_minor", 0) or 0),
+            balance_currency=getattr(promo, "balance_currency", None),
             discount_percent=discount if discount and discount > 0 else None,
             duration_multiplier=duration_multiplier if duration_multiplier else 1.0,
             traffic_multiplier=traffic_multiplier if traffic_multiplier else 1.0,
@@ -103,6 +111,7 @@ class PromoEffects:
             applies_to=applies_to if applies_to in ALLOWED_PROMO_SCOPES else PROMO_APPLIES_TO_ALL,
             min_subscription_months=min_subscription_months,
             min_subscription_days=_optional_int(getattr(promo, "min_subscription_days", None)),
+            target_tariff_key=getattr(promo, "target_tariff_key", None),
             subscription_tariff_key=getattr(promo, "subscription_tariff_key", None),
             exact_subscription_days=_optional_int(getattr(promo, "exact_subscription_days", None)),
             min_traffic_gb=min_traffic_gb,
@@ -188,12 +197,21 @@ class PromoEffects:
         return self.bonus_days > 0 or self.has_traffic_grant
 
     @property
+    def has_balance_credit(self) -> bool:
+        return self.balance_amount_minor > 0
+
+    @property
     def has_checkout_effect(self) -> bool:
         return self.has_discount or self.has_multiplier
 
     @property
     def has_effect(self) -> bool:
-        return self.has_fixed_grant or self.has_checkout_effect
+        return (
+            bool(self.target_tariff_key)
+            or self.has_fixed_grant
+            or self.has_checkout_effect
+            or self.has_balance_credit
+        )
 
     @property
     def active_effect_count(self) -> int:
@@ -202,6 +220,7 @@ class PromoEffects:
                 self.bonus_days > 0,
                 self.regular_traffic_gb > 0,
                 self.premium_traffic_gb > 0,
+                self.has_balance_credit,
                 self.has_discount,
                 self.duration_multiplier > 1.0,
                 self.traffic_multiplier > 1.0,
@@ -213,13 +232,30 @@ class PromoEffects:
         return (
             self.bonus_days > 0
             and not self.has_traffic_grant
+            and not self.has_balance_credit
             and not self.has_discount
             and not self.has_multiplier
             and self.applies_to in {PROMO_APPLIES_TO_ALL, PROMO_APPLIES_TO_SUBSCRIPTION}
         )
 
     @property
+    def allows_repeat_purchases(self) -> bool:
+        return (
+            not self.can_apply_standalone
+            and (self.has_checkout_effect or self.bonus_requires_payment)
+            and (self.discount_percent or 0) < 100
+        )
+
+    def validate_user_limit(self, maximum: int | None) -> None:
+        if maximum is not None and (type(maximum) is not int or not 1 <= maximum <= 2147483647):
+            raise ValueError("invalid_activation_limit")
+        if maximum != 1 and not self.allows_repeat_purchases:
+            raise ValueError("repeat_requires_paid_purchase")
+
+    @property
     def can_apply_standalone(self) -> bool:
+        if self.target_tariff_key or self.has_balance_credit:
+            return True
         return (
             self.has_fixed_grant
             and not self.has_checkout_effect
@@ -229,6 +265,8 @@ class PromoEffects:
         )
 
     def applies_to_sale_mode(self, sale_mode_base: str) -> bool:
+        if self.target_tariff_key:
+            return sale_mode_base == "standalone"
         scope = sale_mode_bonus_scope(sale_mode_base)
         return self.applies_to == PROMO_APPLIES_TO_ALL or self.applies_to == scope
 
@@ -290,6 +328,25 @@ def validate_effects(
     max_traffic_multiplier: float = 12.0,
 ) -> None:
     errors: list[str] = []
+    if not 0 <= effects.balance_amount_minor <= PROMO_BALANCE_MAX_MINOR:
+        errors.append("invalid_promo_balance_amount")
+    if effects.has_balance_credit and (
+        effects.target_tariff_key
+        or effects.has_fixed_grant
+        or effects.has_checkout_effect
+        or effects.has_threshold
+        or effects.bonus_requires_payment
+        or effects.applies_to != PROMO_APPLIES_TO_ALL
+    ):
+        errors.append("promo_balance_exclusive")
+    if effects.target_tariff_key and (
+        effects.has_fixed_grant
+        or effects.has_checkout_effect
+        or effects.has_threshold
+        or effects.bonus_requires_payment
+        or effects.applies_to not in {"all", "subscription"}
+    ):
+        errors.append("promo_tariff_exclusive")
     if effects.applies_to not in ALLOWED_PROMO_SCOPES:
         errors.append("invalid_applies_to")
     if not effects.has_effect:
@@ -393,6 +450,14 @@ def validate_effects(
 
 
 def summarize_effects(effects: PromoEffects) -> str:
+    if effects.target_tariff_key:
+        return f"→ {effects.target_tariff_key}"
+    if effects.has_balance_credit:
+        currency = effects.balance_currency or ""
+        amount = minor_to_decimal_string(
+            effects.balance_amount_minor, scale=currency_scale(currency)
+        )
+        return f"+{amount} {currency}".rstrip()
     parts: list[str] = []
     if effects.discount_percent:
         parts.append(f"-{effects.discount_percent:g}%")

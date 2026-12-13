@@ -1,3 +1,4 @@
+import { readReferralTraffic, rewardRoles, writeReferralTraffic } from "./referralTrafficDraft";
 import {
   normalizeDayTariff,
   parseDurationDays,
@@ -28,6 +29,7 @@ export interface TariffDraft extends UnknownRecord {
   premiumNameRu: string;
   premiumNameEn: string;
   squadUuids: unknown;
+  externalSquadUuid: string;
   premiumSquadUuids: unknown;
   billing_model: string;
   enabled: boolean;
@@ -134,6 +136,7 @@ export function emptyTariffDraft(): TariffDraft {
     premiumNameRu: "",
     premiumNameEn: "",
     squadUuids: [],
+    externalSquadUuid: "",
     premiumSquadUuids: [],
     billing_model: "period",
     enabled: true,
@@ -361,6 +364,11 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     .filter((period) => Number.isFinite(period) && period > 0)
     .map((period) => ({
       duration_days: period,
+      ...readReferralTraffic(tariff, period),
+      referee_balance_minor:
+        Number(asRecord(tariff.referral_referee_balance_minor)[String(period)]) || "",
+      inviter_balance_minor:
+        Number(asRecord(tariff.referral_inviter_balance_minor)[String(period)]) || "",
       rub:
         (currency === "rub" ? rubPrices[String(period)] : undefined) ??
         defaultPrices?.[String(period)] ??
@@ -397,6 +405,7 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     premiumNameRu: premiumNames.ru || "",
     premiumNameEn: premiumNames.en || "",
     squadUuids: tariff.squad_uuids || [],
+    externalSquadUuid: String(tariff.external_squad_uuid || ""),
     premiumSquadUuids: tariff.premium_squad_uuids || [],
     billing_model: String(tariff.billing_model || "period"),
     enabled: tariff.enabled !== false,
@@ -597,6 +606,7 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
     descriptions,
     premium_names: premiumNames,
     squad_uuids: normalizeUuidList(draft.squadUuids),
+    external_squad_uuid: draft.externalSquadUuid || null,
     premium_squad_uuids: premiumSquadUuids,
     billing_model: draft.billing_model,
     enabled: Boolean(draft.enabled),
@@ -703,6 +713,17 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
     tariff.prices_stars = Object.fromEntries(
       rows.map((row) => [String(row.duration_days), row.stars || 0])
     );
+    for (const role of rewardRoles) {
+      const field = `${role}_balance_minor`;
+      const amounts = Object.fromEntries(
+        draft.periodRows
+          .filter((row) => Number(row[field]) > 0)
+          .map((row) => [String(row.duration_days), Number(row[field])])
+      );
+      if (Object.keys(amounts).length) tariff[`referral_${role}_balance_minor`] = amounts;
+      const terms = writeReferralTraffic(draft.periodRows, role);
+      if (Object.keys(terms).length) tariff[`referral_traffic_${role}`] = terms;
+    }
     tariff.referral_bonus_days_inviter = Object.fromEntries(
       rows
         .filter((row) => row.referral_inviter !== null)

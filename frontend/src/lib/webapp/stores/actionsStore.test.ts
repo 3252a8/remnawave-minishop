@@ -22,6 +22,54 @@ function makeActionsStore(overrides: TestOverrides = {}) {
 }
 
 describe("actionsStore", () => {
+  it("opens checkout from a banner with its code and, when given, its plan", () => {
+    const { deps, store } = makeActionsStore();
+    store.openCheckoutWithPromo(" START30 ", "standard:period:1");
+    store.openCheckoutWithPromo("SAVE10");
+    store.openCheckoutWithPromo("  ");
+    expect(deps.startCheckoutPromo.mock.calls).toEqual([
+      ["START30", { planId: "standard:period:1" }],
+      ["SAVE10", { planId: null }],
+    ]);
+  });
+
+  it("shows plan changes before spending the code and submits the displayed target once", async () => {
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        requires_confirmation: true,
+        target_tariff_key: "premium",
+        message: "Standard → Premium",
+        code: "UPGRADE",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        target_tariff_key: "premium",
+        target_tariff_name: "Premium",
+        end_date: "2026-12-30T21:30:00+00:00",
+        end_date_text: "30.12.2026 21:30",
+      });
+    const { store } = makeActionsStore({
+      api,
+      currentLang: () => "en",
+      t: (key: string, params: Record<string, unknown> = {}) =>
+        key === "wa_promo_tariff_success" ? `Plan changed to ${String(params.tariff)}` : key,
+    });
+    store.setPromoCode("UPGRADE");
+    await store.applyPromo();
+    expect(store.promoDeeplinkStatus).toBe("confirm_tariff");
+    expect(api).toHaveBeenCalledTimes(1);
+    await Promise.all([store.confirmTariffUpgrade(), store.confirmTariffUpgrade()]);
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({
+      code: "UPGRADE",
+      confirmed_target: "premium",
+    });
+    expect(store.promoDeeplinkStatus).toBe("activated");
+    expect(store.promoDeeplinkMessage).toBe("Plan changed to Premium");
+  });
+
   it("opens checkout for checkout-only promo codes", async () => {
     const { deps, store } = makeActionsStore({
       api: vi.fn().mockResolvedValue({
@@ -122,7 +170,7 @@ describe("actionsStore", () => {
       promoDeeplinkOpen: true,
       promoDeeplinkStatus: "activated",
       promoDeeplinkCode: "GIFT7",
-      promoDeeplinkEffectSummary: "+7 days",
+      promoDeeplinkEffectSummary: "+7 days of subscription time",
     });
     expect(deps.loadData).toHaveBeenCalledWith({ fresh: true });
     expect(deps.startCheckoutPromo).not.toHaveBeenCalled();
@@ -142,7 +190,7 @@ describe("actionsStore", () => {
       })
       .mockResolvedValueOnce({ ok: true });
     const translations: Record<string, string> = {
-      wa_promo_effect_bonus_days: "+{value} {unit}",
+      wa_promo_effect_bonus_days: "+{value} {unit} подписки",
       wa_promo_effect_regular_traffic: "+{value} ГБ обычного трафика",
       wa_promo_effect_premium_traffic: "+{value} ГБ премиум-трафика",
     };
@@ -155,7 +203,7 @@ describe("actionsStore", () => {
     await store.handlePromoDeeplink("gift3");
 
     expect(store.promoDeeplinkEffectSummary).toBe(
-      "+3 дня, +5.5 ГБ обычного трафика, +2 ГБ премиум-трафика"
+      "+3 дня подписки, +5.5 ГБ обычного трафика, +2 ГБ премиум-трафика"
     );
   });
 
@@ -213,7 +261,8 @@ describe("actionsStore", () => {
 
   it("shows an error dialog when the status check fails", async () => {
     const { store } = makeActionsStore({
-      api: vi.fn().mockRejectedValue(new Error("network down")),
+      api: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      t: (key: string) => key,
     });
 
     await store.handlePromoDeeplink("gift7");
@@ -221,7 +270,7 @@ describe("actionsStore", () => {
     expect(store).toMatchObject({
       promoDeeplinkOpen: true,
       promoDeeplinkStatus: "error",
-      promoDeeplinkMessage: "network down",
+      promoDeeplinkMessage: "wa_promo_deeplink_check_failed",
     });
   });
 
@@ -229,7 +278,7 @@ describe("actionsStore", () => {
     const api = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, status: "standalone", code: "GIFT7" })
-      .mockRejectedValueOnce(new Error("used up"));
+      .mockResolvedValueOnce({ ok: false, error: "promo_apply_failed", message: "Used up" });
     const { deps, store } = makeActionsStore({ api });
 
     await store.handlePromoDeeplink("gift7");
@@ -237,8 +286,95 @@ describe("actionsStore", () => {
     expect(store).toMatchObject({
       promoDeeplinkOpen: true,
       promoDeeplinkStatus: "invalid",
-      promoDeeplinkMessage: "used up",
+      promoDeeplinkMessage: "Used up",
     });
     expect(deps.loadData).not.toHaveBeenCalled();
+  });
+});
+
+describe("actionsStore failure texts", () => {
+  const t = (key: string) => key;
+
+  function serverFailure(status: number, payload: unknown): Error {
+    return Object.assign(new Error("service_unavailable"), { status, payload });
+  }
+
+  it("keeps the trial failure the server already translated, also from a 502", async () => {
+    const translated = "Translated trial failure";
+    const { store, deps } = makeActionsStore({
+      t,
+      api: vi.fn().mockRejectedValue(
+        serverFailure(502, {
+          ok: false,
+          error: "trial_activation_failed_panel_link",
+          message: translated,
+        })
+      ),
+    });
+    store.trialCaptcha.ensure = vi.fn(async () => true);
+
+    await store.activateTrial();
+
+    expect(store.trialActivationError).toBe(translated);
+    expect(deps.showToast).toHaveBeenCalledWith(translated);
+  });
+
+  it.each([
+    ["an unknown code", { ok: false, error: "access_denied", message: "Access denied" }],
+    ["a server failure", serverFailure(500, {})],
+  ])("translates a trial refusal with %s", async (_, failure) => {
+    const { store } = makeActionsStore({ t, api: vi.fn().mockRejectedValue(failure) });
+    store.trialCaptcha.ensure = vi.fn(async () => true);
+
+    await store.activateTrial();
+
+    expect(store.trialActivationError).toBe("wa_trial_activation_failed");
+  });
+
+  it("shows the common text when the trial request cannot reach the server", async () => {
+    const { store } = makeActionsStore({
+      t,
+      api: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    store.trialCaptcha.ensure = vi.fn(async () => true);
+
+    await store.activateTrial();
+
+    expect(store.trialActivationError).toBe("wa_network_error");
+  });
+
+  it("translates a failed invite bonus instead of the client's error text", async () => {
+    const { store, deps } = makeActionsStore({
+      t,
+      api: vi.fn().mockRejectedValue(
+        serverFailure(500, {
+          ok: false,
+          error: "referral_welcome_failed",
+          message: "Referral welcome bonus failed",
+        })
+      ),
+    });
+
+    await store.claimReferralWelcomeBonus();
+
+    expect(deps.showToast).toHaveBeenCalledWith("wa_referral_welcome_claim_failed");
+  });
+
+  it("keeps a refused promo code's translated reason but not a server failure", async () => {
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: "promo_apply_failed", message: "Code used up" })
+      .mockRejectedValueOnce(
+        serverFailure(500, { ok: false, error: "promo_apply_failed", message: "Promo failed" })
+      );
+    const { store } = makeActionsStore({ t, api });
+
+    store.setPromoCode("GIFT7");
+    await store.applyPromo();
+    expect(store.promoStatus).toBe("Code used up");
+
+    store.setPromoCode("GIFT7");
+    await store.applyPromo();
+    expect(store.promoStatus).toBe("wa_promo_activation_failed");
   });
 });

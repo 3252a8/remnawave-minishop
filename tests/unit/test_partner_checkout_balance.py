@@ -5,7 +5,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
 from aiohttp import web
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bot.app.web.webapp import billing_partner_checkout
 from bot.payment_providers.base import WebAppPaymentContext
@@ -17,6 +17,9 @@ from bot.services.partner_checkout_balance import (
 from bot.services.partner_program_worker import PartnerProgramWorker
 from bot.services.user_balance_service import UserBalanceService
 from config.settings import Settings
+from db.dal import partner_dal
+from db.models import User
+from db.partner_models import PartnerLedgerEntry, PartnerProfile
 
 
 class PartnerCheckoutBalanceQuoteTests(IsolatedAsyncioTestCase):
@@ -417,3 +420,107 @@ class PartnerCheckoutBalanceLifecycleTests(IsolatedAsyncioTestCase):
         update_status.assert_awaited_once_with(session, 17, "activation_failed")
         session.rollback.assert_awaited_once()
         session.commit.assert_awaited_once()
+
+
+async def _partner_ledger_session(scenario):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(
+                lambda c: User.metadata.create_all(
+                    c,
+                    tables=[User.__table__, PartnerProfile.__table__, PartnerLedgerEntry.__table__],
+                )
+            )
+        async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+            session.add(User(user_id=42))
+            session.add(
+                PartnerProfile(
+                    partner_id=7,
+                    user_id=42,
+                    status="active",
+                    partner_code="p7",
+                    display_label_snapshot="Partner",
+                )
+            )
+            await session.flush()
+            await scenario(session)
+    finally:
+        await engine.dispose()
+
+
+async def _post(session: AsyncSession, key: str, amount_minor: int, **values: object) -> None:
+    await partner_dal.create_ledger_entry(
+        session,
+        partner_id=7,
+        currency="RUB",
+        currency_scale=2,
+        amount_minor=amount_minor,
+        state="posted",
+        reference_type="test",
+        reference_id=key,
+        idempotency_key=key,
+        **values,
+    )
+
+
+async def _balances(session: AsyncSession) -> tuple[int, int]:
+    return (
+        await partner_dal.balance_minor(session, 7, "RUB"),
+        await partner_dal.withdrawable_balance_minor(session, 7, "RUB"),
+    )
+
+
+class PartnerCheckoutBalanceWithdrawableTests(IsolatedAsyncioTestCase):
+    async def test_checkout_spends_transferred_funds_before_withdrawable_commission(self) -> None:
+        async def scenario(session: AsyncSession) -> None:
+            await _post(session, "commission", 100_000, kind="commission_credit")
+            await _post(
+                session,
+                "transfer",
+                50_000,
+                kind="balance_conversion_in",
+                withdrawable_amount_minor=0,
+            )
+            allocation = PartnerCheckoutBalanceAllocation(7, "RUB", 2, 30_000, 30_000)
+
+            await PartnerCheckoutBalanceService.reserve(
+                session, payment_id=17, allocation=allocation
+            )
+            self.assertEqual(await _balances(session), (120_000, 100_000))
+
+            await PartnerCheckoutBalanceService.release(
+                session, payment_id=17, reason="checkout payment canceled"
+            )
+            self.assertEqual(await _balances(session), (150_000, 100_000))
+
+            await PartnerCheckoutBalanceService.reserve(
+                session,
+                payment_id=18,
+                allocation=PartnerCheckoutBalanceAllocation(7, "RUB", 2, 80_000, 80_000),
+            )
+            self.assertEqual(await _balances(session), (70_000, 70_000))
+
+        await _partner_ledger_session(scenario)
+
+    async def test_later_commission_stays_fully_withdrawable_after_spending_a_transfer(
+        self,
+    ) -> None:
+        async def scenario(session: AsyncSession) -> None:
+            await _post(
+                session,
+                "transfer",
+                50_000,
+                kind="balance_conversion_in",
+                withdrawable_amount_minor=0,
+            )
+            await PartnerCheckoutBalanceService.reserve(
+                session,
+                payment_id=17,
+                allocation=PartnerCheckoutBalanceAllocation(7, "RUB", 2, 30_000, 30_000),
+            )
+            await _post(session, "commission", 100_000, kind="commission_credit")
+
+            self.assertEqual(await _balances(session), (120_000, 100_000))
+
+        await _partner_ledger_session(scenario)

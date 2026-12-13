@@ -4,7 +4,12 @@ const digest = "a".repeat(64);
 const moduleSource = `
 export function mountView(view, target, props) {
   if (view === 'broken') throw new Error('fixture failure');
-  target.textContent = view;
+  target.textContent = view === 'empty-card' ? '' : view;
+  if (view === 'tool-card' || view === 'empty-card') {
+    const hidden = document.createElement('span');
+    hidden.hidden = true;
+    target.appendChild(hidden);
+  }
   target.dataset.testid = 'fixture-' + view;
   target.dataset.parent = props.context?.parent || props.context?.sectionId || '';
   return { target };
@@ -203,6 +208,8 @@ test("customer subsections keep their parent, direct links and failed replacemen
   page,
 }) => {
   const errors: string[] = [];
+  let pluginsEnabled = true;
+  await page.clock.install();
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/demo/runtime/**", async (route) => {
     if (route.request().resourceType() !== "document") return route.continue();
@@ -238,6 +245,13 @@ test("customer subsections keep their parent, direct links and failed replacemen
       placement: "after",
     },
     {
+      id: "empty-card",
+      view: "empty-card",
+      label: "Empty card",
+      target: "user.invite.cards",
+      placement: "after",
+    },
+    {
       id: "codes",
       view: "broken",
       label: "Replacement",
@@ -266,14 +280,16 @@ test("customer subsections keep their parent, direct links and failed replacemen
       response = {
         ok: true,
         generation: 1,
-        plugins: [
-          {
-            id: "sample",
-            digest,
-            entry: `/api/extensions/assets/sample/${digest}/index.js`,
-            views,
-          },
-        ],
+        plugins: pluginsEnabled
+          ? [
+              {
+                id: "sample",
+                digest,
+                entry: `/api/extensions/assets/sample/${digest}/index.js`,
+                views,
+              },
+            ]
+          : [],
       };
     if (path === "/api/support/tickets")
       response = { ok: true, tickets: [], total: 0, page: 0, pages: 1 };
@@ -283,6 +299,7 @@ test("customer subsections keep their parent, direct links and failed replacemen
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo/runtime/invite");
   await expect(page.getByTestId("fixture-tool-card")).toBeVisible();
+  await expect(page.getByTestId("fixture-empty-card").locator("..")).toBeHidden();
   expect(errors).toEqual([]);
   await expect(page.locator(".promo-heading")).toBeVisible();
   await expect(
@@ -302,6 +319,10 @@ test("customer subsections keep their parent, direct links and failed replacemen
   const navigation = await page.locator(".bottom-nav").boundingBox();
   expect(card && navigation && card.y + card.height <= navigation.y).toBe(true);
   await assertNoOverflow(page);
+  pluginsEnabled = false;
+  await page.clock.fastForward(30_100);
+  await expect(page.getByTestId("fixture-tool-card")).toHaveCount(0);
+  pluginsEnabled = true;
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/demo/runtime/extensions/sample/resources");
   await expect(page.getByTestId("fixture-resources")).toBeVisible();
@@ -378,5 +399,126 @@ test("admin tab-only packages add cards and restore direct subsection links", as
   await page.getByRole("tab", { name: "Поддержка", exact: true }).click();
   await expect(page.getByTestId("fixture-help-summary")).toBeVisible();
   await assertNoOverflow(page);
+  expect(errors).toEqual([]);
+});
+
+test("screen plugin blocks keep their place on the next start until the plugin list arrives", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  let runtimeDelay = 0;
+  let pluginsEnabled = true;
+  const blockModule = `
+export function mountView(view, target) {
+  const block = document.createElement('div');
+  block.dataset.testid = 'fixture-block';
+  block.style.height = '120px';
+  block.textContent = 'Block';
+  target.appendChild(block);
+  return { target };
+}
+export function unmountView(instance) { instance.target.textContent = ''; }
+`;
+  await page.route("**/demo/runtime/**", async (route) => {
+    if (route.request().resourceType() !== "document") return route.continue();
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      "</head>",
+      '<script id="webapp-config" type="application/json">{"title":"Test shop"}</script></head>'
+    );
+    await route.fulfill({ response, body });
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.startsWith("/api/extensions/assets/"))
+      return route.fulfill({ contentType: "text/javascript", body: blockModule });
+    let response: Record<string, unknown> = { ok: true };
+    if (path === "/api/auth/session")
+      response = { ok: true, authenticated: true, csrf_token: "fixture-csrf" };
+    if (path === "/api/me")
+      response = {
+        ok: true,
+        user: { id: 42, language_code: "ru", is_admin: false },
+        settings: { support_tickets_enabled: true, referral_program_enabled: false },
+        subscription: { active: false },
+        plans: [],
+        payment_methods: [],
+        referral: {},
+      };
+    if (path === "/api/extensions/runtime") {
+      if (runtimeDelay) await new Promise((resolve) => setTimeout(resolve, runtimeDelay));
+      response = {
+        ok: true,
+        generation: 1,
+        plugins: pluginsEnabled
+          ? [
+              {
+                id: "sample",
+                digest,
+                entry: `/api/extensions/assets/sample/${digest}/index.js`,
+                views: [
+                  {
+                    id: "block",
+                    view: "block",
+                    label: "Block",
+                    target: "user.home.cards",
+                    placement: "after",
+                  },
+                ],
+              },
+            ]
+          : [],
+      };
+    }
+    if (path === "/api/gifts") response = { ok: true, enabled: false, gifts: [] };
+    await route.fulfill({ json: response });
+  });
+  const remembered = () =>
+    page.evaluate(() =>
+      Object.keys(localStorage).some((key) => key.startsWith("minishop:extension-slots:"))
+    );
+  // Layout position and height, not the box: the section entrance animation
+  // moves the screen with a transform for a moment.
+  const layout = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((node) => {
+        let top = 0;
+        let item = node as HTMLElement | null;
+        while (item) {
+          top += item.offsetTop;
+          item = item.offsetParent as HTMLElement | null;
+        }
+        return { top, height: (node as HTMLElement).offsetHeight };
+      });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo/runtime/home");
+  const block = page.getByTestId("fixture-block");
+  await expect(block).toBeVisible();
+  await expect.poll(remembered).toBe(true);
+  const placed = await layout('[data-testid="fixture-block"]');
+
+  // The next start keeps the block's place until the plugin list allows it to run.
+  runtimeDelay = 1500;
+  await page.reload();
+  const reserve = page.locator(".extension-slot-reserve");
+  await expect(reserve).toHaveCount(1);
+  await expect(block).toHaveCount(0);
+  expect(await layout(".extension-slot-reserve")).toEqual(placed);
+  await expect(block).toBeVisible();
+  await expect(reserve).toHaveCount(0);
+  expect(await layout('[data-testid="fixture-block"]')).toEqual(placed);
+
+  // A plugin list without the block forgets its place.
+  runtimeDelay = 0;
+  pluginsEnabled = false;
+  await page.reload();
+  await expect.poll(remembered).toBe(false);
+  runtimeDelay = 1500;
+  await page.reload();
+  await expect(page.locator(".home-layout, .home-screen").first()).toBeVisible();
+  await expect(reserve).toHaveCount(0);
   expect(errors).toEqual([]);
 });
