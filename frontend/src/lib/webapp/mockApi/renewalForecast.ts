@@ -14,8 +14,26 @@ export function mockRenewalForecast() {
       { days: 90, external: "91700" },
     ],
     months: [
-      { month: month(0), automatic: "5400", manual: "3200", balance: "500", external: "8600" },
-      { month: month(1), automatic: "21500", manual: "9800", balance: "1500", external: "31300" },
+      {
+        month: month(0),
+        automatic: "5400",
+        manual: "3200",
+        balance: "500",
+        external: "8600",
+        received: "19700",
+        total: "28300",
+        fees: "2120",
+      },
+      {
+        month: month(1),
+        automatic: "21500",
+        manual: "9800",
+        balance: "1500",
+        external: "31300",
+        received: "0",
+        total: "31300",
+        fees: "2350",
+      },
     ],
   };
 }

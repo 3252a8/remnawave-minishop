@@ -95,7 +95,13 @@ from .schema_helpers import (
 from .schema_helpers import (
     float_or_none as _float_or_none,
 )
-from .subscription_plan_schemas import AdminActiveTariffOut
+from .stats_schemas import AdminAudienceSnapshotOut as AdminAudienceSnapshotOut
+from .stats_schemas import AdminPanelSyncOut as AdminPanelSyncOut
+from .stats_schemas import AdminRenewalForecastOut as AdminRenewalForecastOut
+from .stats_schemas import AdminRenewalMonthOut as AdminRenewalMonthOut
+from .stats_schemas import AdminRenewalWindowOut as AdminRenewalWindowOut
+from .stats_schemas import AdminStatsOut as AdminStatsOut
+from .subscription_plan_schemas import AdminActiveTariffOut as AdminActiveTariffOut
 from .user_brief_schema import AdminUserBriefOut
 from .user_schemas import (
     AdminSubscriptionOut as AdminSubscriptionOut,
@@ -760,26 +766,6 @@ class AdminMeOut(HttpResponseModel):
     admin_ids: list[int]
 
 
-class AdminPanelSyncOut(HttpResponseModel):
-    status: str
-    last_sync_time: datetime | None = None
-    details: Any = None
-    users_processed: int
-    subscriptions_synced: int
-
-    @classmethod
-    def from_sync_status(cls, sync_status: Any) -> AdminPanelSyncOut:
-        return cls(
-            status=sync_status.status if sync_status else "never_run",
-            last_sync_time=sync_status.last_sync_time
-            if sync_status and sync_status.last_sync_time
-            else None,
-            details=sync_status.details if sync_status else None,
-            users_processed=sync_status.users_processed_from_panel if sync_status else 0,
-            subscriptions_synced=sync_status.subscriptions_synced if sync_status else 0,
-        )
-
-
 class PromoRevenueCurrencyOut(HttpResponseModel):
     currency: str
     amount: float
@@ -924,56 +910,6 @@ class PromoActivationOut(HttpResponseModel):
                 getattr(activation, "granted_premium_traffic_gb", None)
             ),
         )
-
-
-class AdminAudienceSnapshotOut(HttpResponseModel):
-    date: str
-    total: int
-    paid: int
-    trial: int
-    free: int
-
-
-class AdminRenewalMonthOut(HttpResponseModel):
-    month: str
-    automatic: str
-    manual: str
-    balance: str
-    external: str
-
-
-class AdminRenewalWindowOut(HttpResponseModel):
-    days: int
-    external: str
-
-
-class AdminRenewalForecastOut(HttpResponseModel):
-    as_of: str
-    currency: str
-    months: list[AdminRenewalMonthOut]
-    rolling: list[AdminRenewalWindowOut] = Field(default_factory=list)
-    unknown: int
-    other_currency: int
-
-
-class AdminStatsOut(HttpResponseModel):
-    renewal_forecast: AdminRenewalForecastOut | None = None
-    audience_history: list[AdminAudienceSnapshotOut] = Field(default_factory=list)
-    users: dict[str, Any]
-    financial: dict[str, Any]
-    manual_maintenance_enabled: bool = False
-    subscription_mrr: float | None = Field(
-        default=None,
-        description=(
-            "Monthly run rate of active subscriptions in the reporting currency, before fees."
-        ),
-    )
-    panel_sync: AdminPanelSyncOut
-    recent_payments: list[PaymentOut]
-    currency_symbol: str
-    active_tariffs: list[AdminActiveTariffOut]
-    panel: dict[str, Any] | None = None
-    queue: dict[str, Any] | None = None
 
 
 class AdminPanelCompatibilityOut(HttpResponseModel):

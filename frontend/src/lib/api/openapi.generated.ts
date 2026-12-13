@@ -7717,12 +7717,33 @@ export interface components {
       automatic: string;
       /** Balance */
       balance: string;
-      /** External */
+      /**
+       * External
+       * @description Expected external payments, net of provider fees.
+       */
       external: string;
+      /**
+       * Fees
+       * @description Provider fees already deducted from the month.
+       * @default 0
+       */
+      fees: string;
       /** Manual */
       manual: string;
       /** Month */
       month: string;
+      /**
+       * Received
+       * @description Settled external renewals, net of provider fees.
+       * @default 0
+       */
+      received: string;
+      /**
+       * Total
+       * @description Settled and still expected external payments, net of fees.
+       * @default null
+       */
+      total: string | null;
     };
     /** AdminRenewalWindowOut */
     AdminRenewalWindowOut: {

@@ -6,7 +6,14 @@ from sqlalchemy import select
 
 from bot.services.partner_common import amount_to_minor
 from bot.utils.traffic_reset import aware_utc
-from db.models import Payment, PlategaSubscription, RollyPaySubscription, WataSubscription
+from db.dal import tribute_dal
+from db.models import (
+    Payment,
+    PlategaSubscription,
+    RollyPaySubscription,
+    TributeEntitlement,
+    WataSubscription,
+)
 from db.provider_mandate_models import ProviderMandate
 
 from .renewal_forecast_schedule import RenewalSchedule, add_months
@@ -23,7 +30,70 @@ def _terms(row, provider):
     return (0, months * multiplier) if months else None
 
 
+async def _tribute_schedule(session, sub, currency, scale):
+    """Next charge of the one live Tribute recurrence behind this subscription.
+
+    The charge date comes from Tribute: bonus days extend only the local access.
+    """
+    orders = (await session.execute(tribute_dal.active_shop_orders(sub.user_id).limit(2))).all()
+    if len(orders) > 1:
+        return None
+    entitlements = (
+        await session.execute(
+            select(TributeEntitlement, Payment)
+            # Keep unmatched entitlements in the ambiguity check.
+            .outerjoin(
+                Payment,
+                (Payment.provider == "tribute")
+                & (Payment.provider_payment_id == TributeEntitlement.last_event_fingerprint)
+                & (Payment.user_id == TributeEntitlement.user_id),
+            )
+            .where(
+                TributeEntitlement.user_id == sub.user_id,
+                TributeEntitlement.status == "active",
+            )
+            .limit(2)
+        )
+    ).all()
+    if len(entitlements) + len(orders) != 1:
+        return None
+    calendar_anchor = None
+    if orders:
+        payment, charged_at, status = orders[0]
+        if status != "processed":
+            return None
+        months = int(payment.subscription_duration_months or 0)
+        # The first payment may carry one-time extras; later charges use the base price.
+        amount = (
+            payment.amount if payment.checkout_base_amount is None else payment.checkout_base_amount
+        )
+        calendar_anchor = aware_utc(charged_at)
+        due = add_months(calendar_anchor, months)
+    else:
+        entitlement, payment = entitlements[0]
+        if payment is None:
+            return None
+        months = int(entitlement.duration_months or 0)
+        amount = payment.amount
+        due = aware_utc(entitlement.active_until)
+    if (
+        payment.status != "succeeded"
+        or payment.currency != currency
+        or payment.tariff_key != sub.tariff_key
+    ):
+        return None
+    return RenewalSchedule(
+        due,
+        amount_to_minor(amount, scale=scale),
+        True,
+        months=months,
+        calendar_anchor=calendar_anchor,
+    )
+
+
 async def managed_schedule(session, sub, provider, currency, scale):
+    if provider == "tribute":
+        return await _tribute_schedule(session, sub, currency, scale)
     if provider in {
         "cispay_subscription_card",
         "cispay_subscription_sbp",

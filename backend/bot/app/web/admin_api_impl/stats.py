@@ -160,7 +160,7 @@ async def _load_admin_db_stats(
     return cast(
         dict[str, Any],
         await cache.get_or_load(
-            f"db:forecast-v7:{datetime.now(UTC):%Y-%m}:{currency}:"
+            f"db:forecast-v8:{datetime.now(UTC):%Y-%m}:{currency}:"
             f"{json.dumps(rates, sort_keys=True)}",
             lambda: _load_admin_db_stats_uncached(async_session_factory, currency, rates),
         ),

@@ -193,17 +193,12 @@ async def get_shop_recurring_state(
     return None
 
 
-async def get_other_active_shop_order_uuid(
-    session: AsyncSession,
-    *,
-    user_id: int,
-    exclude_order_uuid: str | None = None,
-) -> str | None:
-    """Return another provider-confirmed active Shop recurrence for one user.
+def active_shop_orders(user_id: int):
+    """Select a user's active Shop orders and their last state-changing events.
 
     A succeeded payment alone is not enough: cancellation and terminal retry
-    webhooks do not rewrite it.  Rank only state-changing webhook receipts and
-    join their newest state to the durable originating payment.
+    webhooks do not rewrite it. Look up the latest receipt by order UUID so
+    the forecast does not rank the entire webhook history for each customer.
     """
 
     state_changing_event = or_(
@@ -219,50 +214,50 @@ async def get_other_active_shop_order_uuid(
             TributeShopWebhookEvent.status_reason == "charge_retry_3",
         ),
     )
-    ranked_states = (
-        select(
-            TributeShopWebhookEvent.order_uuid.label("order_uuid"),
-            TributeShopWebhookEvent.event_name.label("event_name"),
-            func.row_number()
-            .over(
-                partition_by=TributeShopWebhookEvent.order_uuid,
-                order_by=(
-                    TributeShopWebhookEvent.event_created_at.desc(),
-                    TributeShopWebhookEvent.event_id.desc(),
-                ),
-            )
-            .label("state_rank"),
-        )
+    latest = (
+        select(TributeShopWebhookEvent.event_id)
         .where(
+            TributeShopWebhookEvent.order_uuid == Payment.provider_payment_id,
             TributeShopWebhookEvent.status.in_(("processing", "processed")),
             state_changing_event,
         )
-        .subquery()
-    )
-    conditions = [
-        Payment.user_id == int(user_id),
-        func.lower(Payment.provider) == "tribute",
-        func.lower(Payment.status).in_(("succeeded", "succeeded_pending_finalization")),
-        or_(
-            Payment.sale_mode == "subscription",
-            Payment.sale_mode.like("subscription@%"),
-        ),
-        Payment.provider_payment_id == ranked_states.c.order_uuid,
-        ranked_states.c.state_rank == 1,
-        ranked_states.c.event_name.in_(("shop_order", "shop_order_charge_success")),
-    ]
-    if exclude_order_uuid:
-        conditions.append(Payment.provider_payment_id != str(exclude_order_uuid))
-    result = await session.execute(
-        select(Payment.provider_payment_id)
-        .join(
-            ranked_states,
-            Payment.provider_payment_id == ranked_states.c.order_uuid,
+        .order_by(
+            TributeShopWebhookEvent.event_created_at.desc(),
+            TributeShopWebhookEvent.event_id.desc(),
         )
-        .where(*conditions)
-        .order_by(Payment.payment_id.desc())
         .limit(1)
+        .correlate(Payment)
+        .scalar_subquery()
     )
+    return (
+        select(Payment, TributeShopWebhookEvent.event_created_at, TributeShopWebhookEvent.status)
+        .select_from(Payment)
+        .join(TributeShopWebhookEvent, TributeShopWebhookEvent.event_id == latest)
+        .where(
+            Payment.user_id == int(user_id),
+            func.lower(Payment.provider) == "tribute",
+            func.lower(Payment.status).in_(("succeeded", "succeeded_pending_finalization")),
+            or_(
+                Payment.sale_mode == "subscription",
+                Payment.sale_mode.like("subscription@%"),
+            ),
+            TributeShopWebhookEvent.event_name.in_(("shop_order", "shop_order_charge_success")),
+        )
+        .order_by(Payment.payment_id.desc())
+    )
+
+
+async def get_other_active_shop_order_uuid(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    exclude_order_uuid: str | None = None,
+) -> str | None:
+    """Return another provider-confirmed active Shop recurrence for one user."""
+    statement = active_shop_orders(user_id).with_only_columns(Payment.provider_payment_id)
+    if exclude_order_uuid:
+        statement = statement.where(Payment.provider_payment_id != str(exclude_order_uuid))
+    result = await session.execute(statement.limit(1))
     order_uuid = result.scalar_one_or_none()
     return str(order_uuid) if order_uuid else None
 
