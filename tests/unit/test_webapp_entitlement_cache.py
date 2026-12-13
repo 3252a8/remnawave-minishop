@@ -117,7 +117,8 @@ class WebAppEntitlementCacheTests(IsolatedAsyncioTestCase):
             ),
             patch.object(billing_options, "_active_tribute_recurrence", return_value=False),
         ):
-            return await billing_options.tariff_change_route(self.request)
+            response: web.Response = await billing_options.tariff_change_route(self.request)
+        return response
 
     async def _apply_code(self, result: object) -> web.Response:
         async def apply(*_args: object, **_kwargs: object) -> tuple[bool, object]:
@@ -136,7 +137,8 @@ class WebAppEntitlementCacheTests(IsolatedAsyncioTestCase):
                 return_value=SimpleNamespace(apply_promo_code=apply),
             ),
         ):
-            return await billing_subscription.apply_promo_route(self.request)
+            response: web.Response = await billing_subscription.apply_promo_route(self.request)
+        return response
 
     async def test_free_tariff_change_is_visible_at_once(self) -> None:
         self.assertEqual(await self._shown(), ("basic", "basic"))
