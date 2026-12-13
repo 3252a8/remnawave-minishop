@@ -21,7 +21,7 @@ from db.dal import user_dal
 from db.models import User
 
 from .billing_quotes import _localized_payment_description
-from .common import _json_error
+from .common import _invalidate_webapp_user_caches, _json_error
 from .payloads import WebAppPaymentCreatePayload
 from .response_helpers import json_response
 
@@ -115,6 +115,7 @@ async def create_subscription_days_payment(
             return _json_error(
                 502, "subscription_days_panel_failed", "The purchase could not be completed"
             )
+    await _invalidate_webapp_user_caches(get_settings(request), user_id, include_devices=True)
     return json_response(
         {
             "ok": True,
