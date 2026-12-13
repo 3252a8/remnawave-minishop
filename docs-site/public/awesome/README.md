@@ -17,6 +17,7 @@
 | `cyberpunk2077.webp` | <https://gitlab.com/wormy09/minishop-theme-cyberpunk2077/-/blob/main/cyberpunk2077/preview.webp> |
 | `luna.webp` | <https://github.com/not-omibranch/minishop-theme-luna/blob/b9226b9e1bf0b1837815a985ddaccbcf304f6126/preview-desktop.png> |
 | `kiro-push.webp` | <https://github.com/kiroproject/kiro-push/blob/78eac6b6bf5df86d82c6314f9e70df1b4dc0e8d8/docs/overview.webp> |
+| `minishop-giveaway.webp` | <https://github.com/Sechiko/minishop-giveaway/blob/08e0d0192c3b2dc7b33964e6c941020dedc53345/frontend/preview.webp> |
 
 `kiro-wheel.svg` и `ai-support.svg` — оригинальные иллюстративные обложки этого каталога,
 а не скриншоты проектов. Это также указано в альтернативном тексте изображений.
