@@ -4,8 +4,9 @@ from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, Date, and_, case, cast, func, literal, or_, select
+from sqlalchemy import ColumnElement, Date, and_, case, cast, exists, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from db.gift_models import SubscriptionGift
 from db.models import Payment, Subscription, User
@@ -68,6 +69,29 @@ def _external_revenue_filters(currency: str | None) -> list[ColumnElement[bool]]
     return filters
 
 
+def _reported_fee(
+    provider_fee_rates: Mapping[str, Mapping[str, float]] | None,
+) -> ColumnElement[float]:
+    """Recorded fee of a payment, or an estimate at the current rate when there is none."""
+    estimated_fee: ColumnElement[float] = literal(0.0)
+    if provider_fee_rates:
+        fallback = case(
+            {provider: rates.get("", 0) / 100 for provider, rates in provider_fee_rates.items()},
+            value=Payment.provider,
+            else_=0.0,
+        )
+        method_rates = [
+            (and_(Payment.provider == provider, Payment.provider_method == method), rate / 100)
+            for provider, rates in provider_fee_rates.items()
+            for method, rate in rates.items()
+            if method
+        ]
+        estimated_fee = Payment.amount * (
+            case(*method_rates, else_=fallback) if method_rates else fallback
+        )
+    return func.coalesce(Payment.provider_fee_amount, estimated_fee)
+
+
 async def _daily_revenue_series_utc(
     session: AsyncSession,
     days: int | None = 14,
@@ -127,23 +151,7 @@ async def get_financial_statistics(
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     periods = (today_start, today_start - timedelta(days=7), today_start - timedelta(days=30))
     filters = _external_revenue_filters(currency)
-    estimated_fee: ColumnElement[float] = literal(0.0)
-    if provider_fee_rates:
-        fallback = case(
-            {provider: rates.get("", 0) / 100 for provider, rates in provider_fee_rates.items()},
-            value=Payment.provider,
-            else_=0.0,
-        )
-        method_rates = [
-            (and_(Payment.provider == provider, Payment.provider_method == method), rate / 100)
-            for provider, rates in provider_fee_rates.items()
-            for method, rate in rates.items()
-            if method
-        ]
-        estimated_fee = Payment.amount * (
-            case(*method_rates, else_=fallback) if method_rates else fallback
-        )
-    fee = func.coalesce(Payment.provider_fee_amount, estimated_fee)
+    fee = _reported_fee(provider_fee_rates)
     revenue_row = (
         await session.execute(
             select(
@@ -225,6 +233,8 @@ def ranked_active_purchases(now: datetime, *, exclude_gifts: bool = False):
         select(
             Subscription.subscription_id.label("subscription_id"),
             Payment.currency.label("currency"),
+            Payment.provider.label("provider"),
+            Payment.provider_method.label("provider_method"),
             func.max(
                 case(
                     (Payment.funding_source.in_(("external", "internal_user_balance")), 1), else_=0
@@ -280,6 +290,54 @@ async def get_active_subscription_mrr(
     return float(result or 0)
 
 
+def _own_period_purchase(payment: Any) -> ColumnElement[bool]:
+    """A settled subscription purchase the customer made for their own access."""
+    mode = func.coalesce(payment.sale_mode, "subscription")
+    return and_(
+        payment.status == "succeeded",
+        payment.funding_source.in_(
+            ("external", "internal_user_balance", "internal_partner_balance")
+        ),
+        or_(mode == "subscription", mode.like("subscription@%"), mode.like("subscription|%")),
+        ~mode.like("%|gift"),
+        ~mode.like("%|gift|%"),
+        payment.amount > 0,
+    )
+
+
+async def get_renewal_revenue(
+    session: AsyncSession,
+    *,
+    currency: str,
+    since: datetime,
+    until: datetime,
+    provider_fee_rates: Mapping[str, Mapping[str, float]] | None = None,
+) -> tuple[float, float]:
+    """Amount and fees of external renewals settled in the period, without first purchases."""
+    earlier = aliased(Payment)
+    # A later edit of an old order moves ``updated_at``, so it cannot date the payment.
+    paid_at = func.coalesce(Payment.fulfilled_at, Payment.created_at)
+    earlier_paid_at = func.coalesce(earlier.fulfilled_at, earlier.created_at)
+    result = await session.execute(
+        select(func.sum(Payment.amount), func.sum(_reported_fee(provider_fee_rates))).where(
+            *_external_revenue_filters(currency),
+            _own_period_purchase(Payment),
+            paid_at >= since,
+            paid_at <= until,
+            exists().where(
+                earlier.user_id == Payment.user_id,
+                _own_period_purchase(earlier),
+                or_(
+                    earlier_paid_at < paid_at,
+                    and_(earlier_paid_at == paid_at, earlier.payment_id < Payment.payment_id),
+                ),
+            ),
+        )
+    )
+    amount, fees = result.one()
+    return float(amount or 0), float(fees or 0)
+
+
 async def get_user_total_paid(session: AsyncSession, user_id: int) -> float:
     result = await session.execute(
         select(func.sum(Payment.amount)).where(
@@ -308,6 +366,7 @@ __all__ = [
     "get_active_subscription_mrr",
     "get_financial_statistics",
     "get_referral_revenue",
+    "get_renewal_revenue",
     "get_user_total_paid",
     "load_reporting_fee_rates",
     "snapshot_payment_provider_fee",

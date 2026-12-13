@@ -939,7 +939,14 @@ class AdminRenewalMonthOut(HttpResponseModel):
     automatic: str
     manual: str
     balance: str
-    external: str
+    external: str = Field(description="Expected external payments, net of provider fees.")
+    received: str = Field(
+        default="0", description="Settled external renewals, net of provider fees."
+    )
+    total: str | None = Field(
+        default=None, description="Settled and still expected external payments, net of fees."
+    )
+    fees: str = Field(default="0", description="Provider fees already deducted from the month.")
 
 
 class AdminRenewalWindowOut(HttpResponseModel):

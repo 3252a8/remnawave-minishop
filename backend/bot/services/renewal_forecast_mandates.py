@@ -6,7 +6,15 @@ from sqlalchemy import select
 
 from bot.services.partner_common import amount_to_minor
 from bot.utils.traffic_reset import aware_utc
-from db.models import Payment, PlategaSubscription, RollyPaySubscription, WataSubscription
+from db.dal import tribute_dal
+from db.models import (
+    Payment,
+    PlategaSubscription,
+    RollyPaySubscription,
+    TributeEntitlement,
+    TributeShopWebhookEvent,
+    WataSubscription,
+)
 from db.provider_mandate_models import ProviderMandate
 
 from .renewal_forecast_schedule import RenewalSchedule, add_months
@@ -23,7 +31,79 @@ def _terms(row, provider):
     return (0, months * multiplier) if months else None
 
 
+async def _tribute_schedule(session, sub, currency, scale):
+    """Next charge of the one live Tribute recurrence behind this subscription.
+
+    The charge date comes from Tribute: bonus days extend only the local access.
+    """
+    shop_order = await tribute_dal.get_other_active_shop_order_uuid(
+        session, user_id=int(sub.user_id)
+    )
+    entitlements = (
+        await session.execute(
+            select(TributeEntitlement, Payment)
+            # An active entitlement always ends with a paid event, whose
+            # fingerprint is the identifier of that payment.
+            .outerjoin(
+                Payment,
+                (Payment.provider == "tribute")
+                & (Payment.provider_payment_id == TributeEntitlement.last_event_fingerprint)
+                & (Payment.user_id == TributeEntitlement.user_id),
+            )
+            .where(
+                TributeEntitlement.user_id == sub.user_id,
+                TributeEntitlement.status == "active",
+            )
+            .limit(2)
+        )
+    ).all()
+    if len(entitlements) + bool(shop_order) != 1:
+        return None
+    if shop_order:
+        charged = (
+            await session.execute(
+                select(Payment, TributeShopWebhookEvent.event_created_at)
+                .join(
+                    TributeShopWebhookEvent,
+                    TributeShopWebhookEvent.order_uuid == Payment.provider_payment_id,
+                )
+                .where(
+                    Payment.provider == "tribute",
+                    Payment.user_id == sub.user_id,
+                    Payment.provider_payment_id == shop_order,
+                    TributeShopWebhookEvent.status == "processed",
+                    TributeShopWebhookEvent.event_name.in_(
+                        ("shop_order", "shop_order_charge_success")
+                    ),
+                )
+                .order_by(TributeShopWebhookEvent.event_created_at.desc())
+                .limit(1)
+            )
+        ).first()
+        if charged is None:
+            return None
+        payment, charged_at = charged
+        months = int(payment.subscription_duration_months or 0)
+        # The first payment may carry one-time extras; later charges use the base price.
+        amount = (
+            payment.amount if payment.checkout_base_amount is None else payment.checkout_base_amount
+        )
+        due = add_months(aware_utc(charged_at), months)
+    else:
+        entitlement, payment = entitlements[0]
+        if payment is None:
+            return None
+        months = int(entitlement.duration_months or 0)
+        amount = payment.amount
+        due = aware_utc(entitlement.active_until)
+    if payment.currency != currency or payment.tariff_key != sub.tariff_key:
+        return None
+    return RenewalSchedule(due, amount_to_minor(amount, scale=scale), True, months=months)
+
+
 async def managed_schedule(session, sub, provider, currency, scale):
+    if provider == "tribute":
+        return await _tribute_schedule(session, sub, currency, scale)
     if provider in {
         "cispay_subscription_card",
         "cispay_subscription_sbp",

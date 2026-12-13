@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -20,7 +21,11 @@ from config.subscription_periods import checkout_duration_days
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.balance_renewal import BALANCE_RECURRING_PROVIDERS, renewal_provider
 from db.dal import partner_dal, user_balance_dal
-from db.dal.payment_reporting_dal import ranked_active_purchases
+from db.dal.payment_reporting_dal import (
+    get_renewal_revenue,
+    load_reporting_fee_rates,
+    ranked_active_purchases,
+)
 from db.models import Subscription, User
 from db.renewal_forecast import RenewalForecast
 
@@ -76,18 +81,33 @@ async def _schedule(session, service, sub, currency, scale):
     )
 
 
+def _fee_minor(amount, rates, provider, method):
+    by_method = rates.get(provider, {})
+    rate = by_method.get(method or "", by_method.get("", 0))
+    return amount_to_minor(Decimal(amount) * Decimal(str(rate)) / 100, scale=0)
+
+
 async def build_forecast(session, service, currency, now):
+    """Expected and settled renewals per month; external amounts are net of provider fees."""
     start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     next_month, month_end = add_months(start, 1), add_months(start, 2)
     horizons = {days: now + timedelta(days=days) for days in (30, 90)}
     stop = max(month_end, *horizons.values())
     rolling_external = dict.fromkeys(horizons, 0)
     scale = currency_scale(currency)
-    totals = {m: {"automatic": 0, "manual": 0, "balance": 0} for m in (start, next_month)}
+    totals = {
+        m: {"automatic": 0, "manual": 0, "balance": 0, "fees": 0} for m in (start, next_month)
+    }
+    fee_rates = await load_reporting_fee_rates(session)
     unknown = other_currency = 0
     purchases = ranked_active_purchases(now, exclude_gifts=True)
     statement = (
-        select(Subscription, purchases.c.currency)
+        select(
+            Subscription,
+            purchases.c.currency,
+            purchases.c.provider,
+            purchases.c.provider_method,
+        )
         .join(purchases, purchases.c.subscription_id == Subscription.subscription_id)
         .join(User, User.user_id == Subscription.user_id)
         .where(
@@ -99,7 +119,7 @@ async def build_forecast(session, service, currency, now):
         .order_by(Subscription.subscription_id)
     )
     result = await session.stream(statement.execution_options(yield_per=200))
-    async for sub, paid_currency in result:
+    async for sub, paid_currency, paid_provider, paid_method in result:
         if paid_currency != currency or paid_currency == "XTR":
             other_currency += 1
             continue
@@ -119,22 +139,42 @@ async def build_forecast(session, service, currency, now):
             unknown += 1
             continue
         for due, kind, amount in events:
+            # The next charge is expected through the provider of the last payment.
+            fee = (
+                0
+                if kind == "balance"
+                else _fee_minor(amount, fee_rates, paid_provider, paid_method)
+            )
             if due < month_end:
-                totals[start if due < next_month else next_month][kind] += amount
+                month = totals[start if due < next_month else next_month]
+                month[kind] += amount - fee
+                month["fees"] += fee
             if kind != "balance":
                 for days, end in horizons.items():
                     if due < end:
-                        rolling_external[days] += amount
-    months = [
-        {
-            "month": month.date().isoformat(),
-            **{
-                k: minor_to_decimal_string(v, scale=scale)
-                for k, v in {**values, "external": values["automatic"] + values["manual"]}.items()
-            },
+                        rolling_external[days] += amount - fee
+    # A settled renewal leaves the schedule, so the current month keeps it here.
+    revenue, revenue_fees = await get_renewal_revenue(
+        session, currency=currency, since=start, until=now, provider_fee_rates=fee_rates
+    )
+    received_fees = amount_to_minor(revenue_fees, scale=scale)
+    totals[start]["fees"] += received_fees
+    received = {start: amount_to_minor(revenue, scale=scale) - received_fees, next_month: 0}
+    months = []
+    for month, values in totals.items():
+        external = values["automatic"] + values["manual"]
+        amounts = {
+            **values,
+            "external": external,
+            "received": received[month],
+            "total": received[month] + external,
         }
-        for month, values in totals.items()
-    ]
+        months.append(
+            {
+                "month": month.date().isoformat(),
+                **{k: minor_to_decimal_string(v, scale=scale) for k, v in amounts.items()},
+            }
+        )
     return {
         "as_of": now.isoformat(),
         "currency": currency,

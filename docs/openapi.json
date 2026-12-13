@@ -5323,7 +5323,14 @@
             "type": "string"
           },
           "external": {
+            "description": "Expected external payments, net of provider fees.",
             "title": "External",
+            "type": "string"
+          },
+          "fees": {
+            "default": "0",
+            "description": "Provider fees already deducted from the month.",
+            "title": "Fees",
             "type": "string"
           },
           "manual": {
@@ -5333,6 +5340,25 @@
           "month": {
             "title": "Month",
             "type": "string"
+          },
+          "received": {
+            "default": "0",
+            "description": "Settled external renewals, net of provider fees.",
+            "title": "Received",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Settled and still expected external payments, net of fees.",
+            "title": "Total"
           }
         },
         "required": [

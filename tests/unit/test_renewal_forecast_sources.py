@@ -10,10 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from bot.services.renewal_forecast import _schedule, build_forecast
 from db.balance_models import UserBalanceLedgerEntry
 from db.models import (
+    AppSettingOverride,
     Payment,
     PlategaSubscription,
     RollyPaySubscription,
     Subscription,
+    TributeEntitlement,
+    TributeShopWebhookEvent,
     User,
     UserPaymentMethod,
     WataSubscription,
@@ -24,7 +27,7 @@ from db.provider_mandate_models import ProviderMandate
 @asynccontextmanager
 async def database(*extra_models):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    tables = [m.__table__ for m in (User, Subscription, Payment, *extra_models)]
+    tables = [m.__table__ for m in (User, Subscription, Payment, AppSettingOverride, *extra_models)]
     try:
         async with engine.begin() as conn:
             await conn.run_sync(lambda c: User.metadata.create_all(c, tables=tables))
@@ -242,6 +245,9 @@ def test_forecast_requires_a_usable_default_method_and_excludes_outgoing_gifts()
                     "manual": "25.50",
                     "external": "51.00",
                     "balance": "25.50",
+                    "received": "0.00",
+                    "total": "51.00",
+                    "fees": "0.00",
                 },
                 {
                     "month": "2027-01-01",
@@ -249,6 +255,9 @@ def test_forecast_requires_a_usable_default_method_and_excludes_outgoing_gifts()
                     "manual": "51.00",
                     "external": "76.50",
                     "balance": "0.00",
+                    "received": "0.00",
+                    "total": "76.50",
+                    "fees": "0.00",
                 },
             ]
             session.add(
@@ -269,5 +278,304 @@ def test_forecast_requires_a_usable_default_method_and_excludes_outgoing_gifts()
             assert all(
                 m["balance"] == m["automatic"] == "0.00" and m["manual"] == "76.50" for m in months
             )
+
+    asyncio.run(scenario())
+
+
+def tribute_entitlement(now, **fields):
+    return TributeEntitlement(
+        **{
+            "tribute_subscription_id": 7,
+            "tribute_period_id": 1,
+            "trb_user_id": "t10",
+            "telegram_user_id": 10,
+            "user_id": 10,
+            "tariff_key": "test",
+            "duration_months": 1,
+            "status": "active",
+            "active_until": now + timedelta(days=5),
+            "last_event_name": "renewed_subscription",
+            "last_event_created_at": now - timedelta(days=25),
+            "last_event_fingerprint": "paid",
+        }
+        | fields
+    )
+
+
+def test_tribute_creator_charges_follow_the_provider_date_and_price():
+    async def scenario():
+        now = datetime(2026, 12, 13, tzinfo=UTC)
+        sub = subscription(10, "tribute", now)
+        # Bonus days moved the local end; Tribute still charges on its own date.
+        sub.end_date = now + timedelta(days=60)
+        async with database(TributeEntitlement, TributeShopWebhookEvent) as session:
+            entitlement = tribute_entitlement(now)
+            session.add_all(
+                [
+                    User(user_id=10),
+                    sub,
+                    payment(10, "tribute", now, amount=200, provider_payment_id="paid"),
+                    entitlement,
+                ]
+            )
+            await session.commit()
+            sub = await session.get(Subscription, 10)
+            service = SimpleNamespace(quote_subscription_renewal=AsyncMock())
+            schedule = await _schedule(session, service, sub, "RUB", 2)
+            assert list(schedule.events(now, datetime(2027, 2, 1, tzinfo=UTC))) == [
+                (datetime(2026, 12, 18, tzinfo=UTC), "automatic", 20000),
+                (datetime(2027, 1, 18, tzinfo=UTC), "automatic", 20000),
+            ]
+            service.quote_subscription_renewal.assert_not_awaited()
+            assert await _schedule(session, service, sub, "USD", 2) is None
+
+            second = tribute_entitlement(now, tribute_subscription_id=8)
+            session.add(second)
+            await session.flush()
+            assert await _schedule(session, service, sub, "RUB", 2) is None
+            await session.delete(second)
+
+            entitlement.last_event_fingerprint = "unpaid"
+            await session.flush()
+            assert await _schedule(session, service, sub, "RUB", 2) is None
+
+    asyncio.run(scenario())
+
+
+def test_tribute_shop_charges_use_the_last_charge_and_the_regular_price():
+    async def scenario():
+        now = datetime(2026, 12, 13, tzinfo=UTC)
+
+        def event(name, at, **fields):
+            return TributeShopWebhookEvent(
+                fingerprint=name + at.isoformat(),
+                event_name=name,
+                order_uuid="order",
+                event_created_at=at,
+                event_sent_at=at,
+                status="processed",
+                **fields,
+            )
+
+        async with database(TributeEntitlement, TributeShopWebhookEvent) as session:
+            session.add_all(
+                [
+                    User(user_id=10),
+                    subscription(10, "tribute", now),
+                    payment(
+                        10,
+                        "tribute",
+                        now,
+                        amount=250,
+                        checkout_base_amount=200,
+                        provider_payment_id="order",
+                    ),
+                    event("shop_order", datetime(2026, 10, 20, tzinfo=UTC)),
+                    event("shop_order_charge_success", datetime(2026, 11, 20, tzinfo=UTC)),
+                ]
+            )
+            await session.commit()
+            sub = await session.get(Subscription, 10)
+            service = SimpleNamespace(quote_subscription_renewal=AsyncMock())
+            schedule = await _schedule(session, service, sub, "RUB", 2)
+            assert list(schedule.events(now, datetime(2027, 1, 1, tzinfo=UTC))) == [
+                (datetime(2026, 12, 20, tzinfo=UTC), "automatic", 20000)
+            ]
+            session.add(event("shop_order_cancelled", datetime(2026, 12, 1, tzinfo=UTC)))
+            await session.flush()
+            assert await _schedule(session, service, sub, "RUB", 2) is None
+
+    asyncio.run(scenario())
+
+
+def test_settled_renewals_stay_in_the_current_month():
+    async def scenario():
+        now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+        month = datetime(2026, 12, 1, tzinfo=UTC)
+        async with database() as session:
+            session.add_all(User(user_id=uid) for uid in range(1, 8))
+            rows = iter(range(1, 100))
+
+            def paid(uid, at, amount, **fields):
+                fields = {"funding_source": "external", "fulfilled_at": at} | fields
+                return payment(
+                    uid, "test", now, payment_id=next(rows), amount=amount, created_at=at, **fields
+                )
+
+            before = month - timedelta(days=20)
+            session.add_all(
+                [
+                    # The renewal counts, the purchase of the previous month does not.
+                    paid(1, before, 100),
+                    paid(1, month, 110.10),
+                    # A first purchase is not a renewal; the early one after it is.
+                    paid(2, month + timedelta(days=1), 70),
+                    paid(2, month + timedelta(days=2), 80.20),
+                    # An order without a fulfilment time keeps its own date after a later edit.
+                    paid(3, before, 10),
+                    paid(
+                        3,
+                        before + timedelta(days=1),
+                        11,
+                        fulfilled_at=None,
+                        updated_at=now - timedelta(days=1),
+                    ),
+                    # Gifts, top-ups, balance, other currencies and failures stay out.
+                    paid(4, before, 10),
+                    paid(4, now, 12, sale_mode="subscription@test|gift|days=30"),
+                    paid(4, now, 13, sale_mode="topup@test"),
+                    paid(4, now, 14, funding_source="internal_user_balance"),
+                    paid(4, now, 15, currency="USD"),
+                    paid(4, now, 16, status="failed"),
+                    # A gift bought for someone else does not make the first purchase a renewal.
+                    paid(5, before, 17, sale_mode="subscription@test|gift|days=30"),
+                    paid(5, now, 18),
+                    # An earlier purchase from the balance does.
+                    paid(6, before, 19, funding_source="internal_user_balance"),
+                    paid(6, now, 20),
+                    # Orders from before tariffs have no sale mode.
+                    paid(7, before, 21, sale_mode=None),
+                    paid(7, now, 22, sale_mode=None),
+                ]
+            )
+            await session.commit()
+            forecast = await build_forecast(session, SimpleNamespace(), "RUB", now)
+            current, following = forecast["months"]
+            assert (current["received"], current["external"], current["total"]) == (
+                "232.30",
+                "0.00",
+                "232.30",
+            )
+            assert (following["received"], following["total"]) == ("0.00", "0.00")
+
+    asyncio.run(scenario())
+
+
+def test_a_renewal_moves_between_expected_and_received_without_changing_the_total():
+    async def scenario():
+        now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+        async with database(UserPaymentMethod) as session:
+            session.add_all(
+                [
+                    User(user_id=1),
+                    subscription(1, "manual", now),
+                    payment(1, "manual", now, amount=200, funding_source="external"),
+                ]
+            )
+            await session.commit()
+            service = SimpleNamespace(
+                settings=SimpleNamespace(),
+                quote_subscription_renewal=AsyncMock(
+                    return_value=SimpleNamespace(
+                        currency="RUB", amount=200, months=1, sale_mode="subscription"
+                    )
+                ),
+                recurring_provider_services={},
+            )
+
+            async def current():
+                month = (await build_forecast(session, service, "RUB", now))["months"][0]
+                return month["received"], month["external"], month["total"]
+
+            assert await current() == ("0.00", "200.00", "200.00")
+            session.add(
+                payment(
+                    1,
+                    "manual",
+                    now,
+                    payment_id=2,
+                    amount=200,
+                    funding_source="external",
+                    fulfilled_at=now,
+                )
+            )
+            (await session.get(Subscription, 1)).end_date = now + timedelta(days=31)
+            await session.commit()
+            assert await current() == ("200.00", "0.00", "200.00")
+
+    asyncio.run(scenario())
+
+
+def test_provider_fees_are_deducted_from_received_and_expected_payments(monkeypatch):
+    async def rates(_session):
+        return {"platega": {"": 10.0, "sbp": 7.5}, "manual": {"": 50.0}}
+
+    monkeypatch.setattr("bot.services.renewal_forecast.load_reporting_fee_rates", rates)
+
+    async def scenario():
+        now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+        before = now - timedelta(days=19)
+        async with database(UserBalanceLedgerEntry) as session:
+            session.add_all(User(user_id=uid) for uid in range(1, 5))
+
+            def paid(payment_id, uid, at, amount, provider="platega", **fields):
+                return payment(
+                    uid,
+                    provider,
+                    now,
+                    payment_id=payment_id,
+                    amount=amount,
+                    fulfilled_at=at,
+                    **{"funding_source": "external"} | fields,
+                )
+
+            ended = [subscription(uid, "manual", now) for uid in (1, 2)]
+            for sub in ended:
+                sub.is_active = False
+            session.add_all(
+                [
+                    *ended,
+                    # The recorded fee wins over the current rate.
+                    paid(1, 1, before, 100),
+                    paid(2, 1, now, 200, provider_method="sbp", provider_fee_amount=4),
+                    # Without a record the method rate applies.
+                    paid(3, 2, before, 100),
+                    paid(4, 2, now, 200, provider_method="sbp"),
+                    # An expected payment goes through the provider that was paid last.
+                    subscription(3, "manual", now),
+                    paid(5, 3, before, 300, provider_method="sbp"),
+                    # A purchase from the balance has no fee.
+                    subscription(4, "user_balance", now),
+                    paid(6, 4, before, 300, "user_balance", funding_source="internal_user_balance"),
+                    UserBalanceLedgerEntry(
+                        user_id=4,
+                        currency="RUB",
+                        currency_scale=2,
+                        amount_minor=30000,
+                        kind="admin_adjustment",
+                        state="posted",
+                        reference_type="admin",
+                        reference_id="fees",
+                        idempotency_key="fees",
+                    ),
+                ]
+            )
+            await session.commit()
+            service = SimpleNamespace(
+                settings=SimpleNamespace(
+                    balance_settings=SimpleNamespace(enabled=True, currency="RUB")
+                ),
+                quote_subscription_renewal=AsyncMock(
+                    return_value=SimpleNamespace(
+                        currency="RUB", amount=300, months=1, sale_mode="subscription"
+                    )
+                ),
+                recurring_provider_services={},
+            )
+            forecast = await build_forecast(session, service, "RUB", now)
+            current = forecast["months"][0]
+            assert current == {
+                "month": "2026-12-01",
+                "automatic": "0.00",
+                "manual": "277.50",
+                "balance": "300.00",
+                "external": "277.50",
+                "received": "381.00",
+                "total": "658.50",
+                "fees": "41.50",
+            }
+            # The wallet covers one renewal; the next one is a purchase without a known fee.
+            assert forecast["months"][1]["external"] == "577.50"
+            assert forecast["rolling"][0] == {"days": 30, "external": "277.50"}
 
     asyncio.run(scenario())
