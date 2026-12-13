@@ -266,6 +266,8 @@ export function mountBotDemo(demo: HTMLElement) {
     element('admin-data-group').hidden = !bot.canAdmin;
     element('attachment').hidden = !bot.canAttach;
     attachmentInput.setAttribute('aria-label', bot.language === 'ru' ? 'Прикрепить файл' : 'Attach file');
+    element('selection').textContent = [scenarioSelect, roleSelect]
+      .map((select) => select.selectedOptions[0]?.textContent).join(' · ');
     element('scenario-description').textContent = bot.settings.description;
     if (!bot.settings.app && appMode.checked) commandsMode.checked = true;
     appMode.disabled = !bot.settings.app;

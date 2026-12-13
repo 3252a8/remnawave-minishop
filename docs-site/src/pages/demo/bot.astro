@@ -28,9 +28,9 @@ const directPromo = data.promos.find((promo) => promo.enabled && promo.bonus > 0
   <div class="bot-demo not-content" data-bot-demo data-messages={JSON.stringify(messages)} data-captcha={trialCaptcha}>
     <script is:inline type="application/json" data-fixtures set:html={fixturesJson}></script>
     <details class="bot-demo-options" data-demo-options open>
-      <summary>Настройки демо</summary>
+      <summary>Настройки демо <span data-selection></span></summary>
       <aside class="bot-demo-controls" aria-label="Настройки демо">
-        <p class="bot-demo-intro">Команда /start открывает главное меню, /tg — бот-меню, а /admin — панель администратора. Действия в чате выполняются на тестовых данных.</p>
+        <p class="bot-demo-intro">В чате используются тестовые данные. Выберите сценарий и роль, чтобы попробовать команды бота.</p>
 
         <label class="bot-demo-field">
           <span>Сценарий</span>
@@ -78,6 +78,11 @@ const directPromo = data.promos.find((promo) => promo.enabled && promo.bonus > 0
           </div>
         </fieldset>
 
+        <dl class="bot-demo-guide">
+          <div><dt>/start</dt><dd>Главное меню</dd></div>
+          <div><dt>/tg</dt><dd>Меню бота</dd></div>
+          <div><dt>/admin</dt><dd>Админ-панель</dd></div>
+        </dl>
         <details class="bot-demo-codes">
           <summary>Промокоды для проверки</summary>
           <p>{directPromo && <><code>{directPromo.code}</code> начисляет бонусные дни. </>}<code>{data.checkoutPromoCode}</code> даёт скидку при оплате в Mini App.</p>

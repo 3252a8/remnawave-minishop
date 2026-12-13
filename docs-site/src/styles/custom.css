@@ -47,6 +47,19 @@
   .minishop-icon[data-icon='star'] { --minishop-icon: url('lucide-static/icons/star.svg'); }
   .minishop-icon[data-icon='x'] { --minishop-icon: url('lucide-static/icons/x.svg'); }
 
+  .minishop-icon[data-icon='layers'] { --minishop-icon: url('lucide-static/icons/layers.svg'); }
+  .minishop-icon[data-icon='smartphone'] { --minishop-icon: url('lucide-static/icons/smartphone.svg'); }
+  .minishop-icon[data-icon='layout-dashboard'] { --minishop-icon: url('lucide-static/icons/layout-dashboard.svg'); }
+  .minishop-icon[data-icon='ticket'] { --minishop-icon: url('lucide-static/icons/ticket.svg'); }
+  .minishop-icon[data-icon='handshake'] { --minishop-icon: url('lucide-static/icons/handshake.svg'); }
+  .minishop-icon[data-icon='wallet'] { --minishop-icon: url('lucide-static/icons/wallet.svg'); }
+  .minishop-icon[data-icon='messages-square'] { --minishop-icon: url('lucide-static/icons/messages-square.svg'); }
+  .minishop-icon[data-icon='database-backup'] { --minishop-icon: url('lucide-static/icons/database-backup.svg'); }
+  .minishop-icon[data-icon='activity'] { --minishop-icon: url('lucide-static/icons/activity.svg'); }
+  .minishop-icon[data-icon='chart-no-axes-combined'] { --minishop-icon: url('lucide-static/icons/chart-no-axes-combined.svg'); }
+  .minishop-icon[data-icon='gift'] { --minishop-icon: url('lucide-static/icons/gift.svg'); }
+  .minishop-icon[data-icon='palette'] { --minishop-icon: url('lucide-static/icons/palette.svg'); }
+
   .sl-markdown-content .starlight-aside[aria-label='Друзья проекта'] {
     border: 1px solid var(--sl-color-asides-border);
     border-radius: 8px;
@@ -69,7 +82,16 @@
 
   header.backdrop-blur,
   mobile-starlight-toc nav {
+    background-color: var(--sl-color-bg);
     backdrop-filter: none;
+  }
+
+  .minishop-header-search dialog { border-radius: .9rem; }
+  .minishop-header-search .pagefind-ui__result-link { text-decoration-color: var(--minishop-brand); }
+  .minishop-header-search mark {
+    background: var(--minishop-brand-soft);
+    color: var(--minishop-brand-strong);
+    border-radius: .2rem;
   }
 
   .site-title,
@@ -117,7 +139,7 @@
     margin-left: auto;
   }
 
-  @media (min-width: 48rem) {
+  @media (min-width: 50rem) {
     .minishop-header-search {
       margin-left: 0;
     }
@@ -184,6 +206,8 @@
     z-index: 30;
     top: calc(100% + 0.55rem);
     right: 0;
+    max-height: calc(100dvh - var(--sl-nav-height) - 1rem);
+    overflow: auto;
     display: grid;
     min-width: min(17rem, calc(100vw - 2rem));
     gap: 0.25rem;
@@ -196,7 +220,7 @@
 
   .minishop-mobile-nav-link {
     display: flex;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     align-items: center;
     gap: 0.625rem;
     border-radius: 6px;
@@ -218,6 +242,11 @@
   }
 
   /* ---------- Sidebar ---------- */
+
+  .sidebar-content :is(a, summary) { scroll-margin-block: 1rem; }
+  @media (max-width: 49.99rem) {
+    .sidebar-content :is(a, summary) { padding-block: .6rem; }
+  }
 
   .sidebar-content a[aria-current='page'],
   .sidebar-content a[aria-current='page']:hover,
@@ -263,127 +292,6 @@
     }
   }
 
-  /* ---------- Hero ---------- */
-
-  .hero {
-    gap: clamp(2rem, 6vw, 4.5rem);
-    padding-block: clamp(3rem, 9vw, 6rem);
-  }
-
-  .hero > .hero-html:has(.minishop-hero-screenshot) {
-    order: 2;
-    width: min(100%, 90rem);
-    max-width: none;
-    min-width: 0;
-    margin-inline: auto;
-  }
-
-  .hero:has(.minishop-hero-screenshot) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .hero:has(.minishop-hero-screenshot) .stack {
-    align-items: center;
-    width: min(100%, 64rem);
-    min-width: 0;
-    margin-inline: auto;
-    text-align: center;
-  }
-
-  .hero:has(.minishop-hero-screenshot) .copy {
-    align-items: center;
-  }
-
-  .hero:has(.minishop-hero-screenshot) .tagline {
-    max-width: 40rem;
-    line-height: 1.55;
-  }
-
-  .hero:has(.minishop-hero-screenshot) .actions {
-    gap: 0.75rem;
-    justify-content: center;
-  }
-
-  .hero .actions > span {
-    display: flex;
-  }
-
-  .hero .actions a {
-    min-height: var(--minishop-control-height);
-    margin: 0;
-    border-radius: 10px;
-    padding: 0 1.25rem;
-    box-shadow: none;
-    font-weight: 600;
-    transform: none;
-  }
-
-  .hero .actions a[href='/demo/home'] {
-    border-color: var(--minishop-brand);
-    color: var(--minishop-brand-ink);
-    background: var(--minishop-brand);
-  }
-
-  .hero .actions a[href='/demo/home']:hover,
-  .hero .actions a[href='/demo/home']:focus-visible {
-    border-color: var(--minishop-brand-strong);
-    background: var(--minishop-brand-strong);
-  }
-
-  .hero .actions a[href='https://cloud.minidoc.cc'] {
-    border-color: color-mix(in srgb, var(--minishop-pro-accent) 55%, transparent);
-    color: var(--minishop-pro-accent-strong);
-    background: color-mix(in srgb, var(--minishop-pro-accent) 10%, transparent);
-  }
-
-  .hero .actions a[href='https://cloud.minidoc.cc']:hover,
-  .hero .actions a[href='https://cloud.minidoc.cc']:focus-visible {
-    border-color: var(--minishop-pro-accent);
-    background: color-mix(in srgb, var(--minishop-pro-accent) 18%, transparent);
-  }
-
-  .hero .actions a[href='/getting-started/setup/'] {
-    border-color: var(--minishop-border);
-  }
-
-  .hero .actions a[href='/getting-started/setup/']:hover,
-  .hero .actions a[href='/getting-started/setup/']:focus-visible {
-    background: var(--minishop-surface);
-  }
-
-  .hero img {
-    border: 1px solid var(--minishop-border);
-    border-radius: 12px;
-  }
-
-  .minishop-hero-screenshot {
-    display: block;
-    width: 100%;
-    max-width: none;
-    height: auto;
-  }
-
-  @media (max-width: 41.99rem) {
-    .hero:has(.minishop-hero-screenshot) .actions {
-      display: grid;
-      width: 100%;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.6rem;
-    }
-
-    .hero .actions a {
-      width: 100%;
-      justify-content: center;
-    }
-  }
-
-  @media (min-width: 50rem) {
-    .hero:has(.minishop-hero-screenshot) {
-      gap: clamp(2rem, 4vw, 3.5rem);
-      align-items: center;
-    }
-  }
-
   /* ---------- Home sections ---------- */
 
   .minishop-home,
@@ -398,7 +306,7 @@
     margin-top: 0;
   }
 
-  .sl-markdown-content .minishop-home + .minishop-home {
+  .sl-markdown-content :is(.minishop-home, .minishop-start) + .minishop-home {
     margin-top: clamp(2.75rem, 6vw, 4.5rem);
   }
 
@@ -507,17 +415,10 @@
     background: var(--minishop-surface-hover);
   }
 
-  .sl-markdown-content .minishop-feature-card--spotlight {
-    border-color: color-mix(in srgb, var(--minishop-brand) 35%, var(--minishop-border));
-  }
-
-  .sl-markdown-content .minishop-feature-index {
+  .sl-markdown-content .minishop-feature-card > .minishop-icon {
+    font-size: 1.45rem;
     color: var(--minishop-brand);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    line-height: 1.4;
-    text-transform: uppercase;
+    margin-bottom: 0.3rem;
   }
 
   .sl-markdown-content .minishop-feature-card h3 {
@@ -629,7 +530,7 @@
   .sl-markdown-content .minishop-start {
     display: grid;
     gap: clamp(1.5rem, 3vw, 2.25rem);
-    margin-top: clamp(3.5rem, 8vw, 6rem);
+    margin-top: 0;
   }
 
   .sl-markdown-content .minishop-start-grid {
@@ -642,43 +543,33 @@
   }
 
   .sl-markdown-content .minishop-start-grid li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
+    display: block;
     margin: 0;
     border-top: 1px solid var(--minishop-border);
-    padding: 1.25rem 0 0;
+    padding: 1.1rem 0 0;
   }
 
-  .sl-markdown-content .minishop-start-grid li > span {
-    color: var(--minishop-brand);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-  }
-
-  .sl-markdown-content .minishop-start-grid strong {
-    color: var(--sl-color-white);
+  .sl-markdown-content .minishop-start-grid li > a {
+    display: inline-block;
+    font-weight: 600;
     font-size: 1.1rem;
+    color: var(--sl-color-white);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--sl-color-gray-3);
+    text-underline-offset: .22em;
+  }
+
+  .sl-markdown-content .minishop-start-grid li > a:is(:hover, :focus-visible) {
+    color: var(--minishop-brand);
+    text-decoration-color: currentColor;
   }
 
   .sl-markdown-content .minishop-start-grid p {
-    margin: 0;
+    margin: .55rem 0 0;
     color: var(--sl-color-gray-2);
-    font-size: 0.9rem;
+    font-size: .95rem;
     line-height: 1.6;
-  }
-
-  .sl-markdown-content .minishop-start-grid a {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    margin-top: auto;
-    padding-top: 0.35rem;
-    color: var(--minishop-brand);
-    font-size: 0.88rem;
-    font-weight: 600;
-    text-decoration: none;
   }
 
   @media (min-width: 42rem) {
@@ -826,12 +717,68 @@
 
   /* ---------- Article content ---------- */
 
+  main:has(.sl-markdown-content) .sl-container > h1 {
+    text-wrap: balance;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+
   .sl-markdown-content :is(h2, h3) {
     letter-spacing: 0;
   }
 
-  .sl-markdown-content table {
-    font-size: 0.92rem;
+  .sl-markdown-content :is(p, li, td) > a:not([class], .minishop-start-grid a) {
+    color: var(--minishop-brand-strong);
+    text-underline-offset: .18em;
+    text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+  .sl-markdown-content :is(p, li, td) > a:not([class], .minishop-start-grid a):hover { text-decoration-color: currentColor; }
+
+  .sl-markdown-content table:not(:where(.not-content *)) {
+    font-size: .94rem;
+    border: 1px solid var(--minishop-border);
+    border-radius: .7rem;
+    overflow-x: auto;
+  }
+  .sl-markdown-content table:not(:where(.not-content *)) :is(th, td) { padding: .78rem .9rem; }
+  .sl-markdown-content table:not(:where(.not-content *)) th { background: var(--minishop-surface-hover); }
+  .sl-markdown-content table:not(:where(.not-content *)) tbody tr:nth-child(even) {
+    background: var(--minishop-surface);
+  }
+  .sl-markdown-content table:not(:where(.not-content *)) tbody tr:hover { background: var(--minishop-brand-soft); }
+
+  .sl-markdown-content div:has(> nova-code-copy-button) {
+    border-radius: .75rem;
+    background: var(--minishop-surface);
+    padding-right: 2.9rem;
+  }
+  .sl-markdown-content nova-code-copy-button {
+    opacity: 1;
+    background-color: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    width: 2.15rem;
+    height: 2.15rem;
+    padding: .45rem;
+    cursor: pointer;
+  }
+  .sl-markdown-content nova-code-copy-button:is(:focus-visible, :hover) {
+    color: var(--minishop-brand);
+    border-color: currentColor;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      body:has(.sidebar-content) header.backdrop-blur::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 -1px;
+        height: 2px;
+        background: var(--minishop-brand);
+        transform-origin: left;
+        animation: reading-progress linear both;
+        animation-timeline: scroll(root);
+      }
+      @keyframes reading-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    }
   }
 
   .sl-markdown-content code:not(:where(pre *)) {

@@ -1,108 +1,101 @@
 # Remnawave Minishop
 
-<section class="minishop-home" aria-labelledby="minishop-community-title">
+<section class="minishop-start" aria-labelledby="minishop-start-title">
   <header class="minishop-home-header">
-    <h2 id="minishop-community-title">Awesome Minishop</h2>
-    <p>Каталог проектов сообщества Remnawave Minishop. Здесь можно выбрать готовую тему, найти расширение или инструмент и открыть инструкцию автора.</p>
-    <a class="minishop-card-link" href="/awesome-minishop/">Открыть весь каталог <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></a>
+    <h2 id="minishop-start-title">Запуск магазина</h2>
   </header>
-  <div class="minishop-feature-grid">
-    <a class="minishop-feature-card" href="/awesome-minishop/#themes">
-      <h3>Темы</h3>
-      <p>Готовое оформление для Mini App и админки. У каждой темы есть превью и данные для установки.</p>
-      <span class="minishop-card-link">Смотреть темы <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
-    </a>
-    <a class="minishop-feature-card" href="/awesome-minishop/#plugins">
-      <h3>Плагины</h3>
-      <p>Расширения для новых возможностей магазина и автоматизации задач.</p>
-      <span class="minishop-card-link">Смотреть плагины <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
-    </a>
-    <a class="minishop-feature-card" href="/awesome-minishop/#tools">
-      <h3>Инструменты</h3>
-      <p>Утилиты сообщества для обслуживания и диагностики Minishop.</p>
-      <span class="minishop-card-link">Смотреть инструменты <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
-    </a>
-  </div>
+  <ol class="minishop-start-grid">
+    <li>
+      <a href="/demo/home">Откройте демо</a>
+      <p>Проверьте покупку в Mini App и посмотрите, как устроена админка.</p>
+    </li>
+    <li>
+      <a href="/getting-started/setup/">Разверните Minishop</a>
+      <p>Проверьте требования к серверу и запустите мастер установки.</p>
+    </li>
+    <li>
+      <a href="/getting-started/configuration/">Настройте продажи</a>
+      <p>Подключите Remnawave Panel, создайте тарифы и выберите способы оплаты.</p>
+    </li>
+  </ol>
 </section>
 
 <section class="minishop-home" aria-labelledby="minishop-features-title">
   <header class="minishop-home-header">
-    <span class="minishop-eyebrow">Возможности платформы</span>
-    <h2 id="minishop-features-title">Всё необходимое для продажи подписок Remnawave</h2>
-    <p>Minishop связывает Telegram, платежи и Remnawave Panel в одном готовом продукте — от первой покупки до продления и поддержки пользователя.</p>
+    <h2 id="minishop-features-title">Возможности магазина</h2>
   </header>
   <div class="minishop-feature-grid">
-    <a class="minishop-feature-card minishop-feature-card--spotlight" href="/features/subscriptions/">
-      <span class="minishop-feature-index">01 · Главное</span>
-      <h3>Продажи и полный жизненный цикл подписки</h3>
-      <p>Тарифы на срок и по трафику, гибкие лимиты при оформлении, отдельные несгораемые докупки, продление, premium-сквады и синхронизация с Remnawave Panel.</p>
+    <a class="minishop-feature-card" href="/features/subscriptions/">
+      <span class="minishop-icon" data-icon="layers" aria-hidden="true"></span>
+      <h3>Подписки и лимиты</h3>
+      <p>Задайте срок, объём трафика и правила продления. Синхронизируйте подписки с Remnawave Panel.</p>
       <span class="minishop-card-link">Управление подписками <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/web-app/">
-      <span class="minishop-feature-index">02</span>
-      <h3>Mini App и способы входа</h3>
-      <p>Личный кабинет с подпиской, трафиком, подключением, покупками и поддержкой. Вход через email, Telegram, Google, Яндекс или passkey.</p>
+      <span class="minishop-icon" data-icon="smartphone" aria-hidden="true"></span>
+      <h3>Личный кабинет</h3>
+      <p>Покажите клиенту срок подписки, остаток трафика и инструкции по подключению.</p>
       <span class="minishop-card-link">Возможности Mini App <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/admin-panel/">
-      <span class="minishop-feature-index">03</span>
-      <h3>Операционная админ-панель</h3>
-      <p>Пользователи, тарифы, платежи, рассылки, настройки, логи и обращения поддержки — без ручной правки конфигурации.</p>
-      <span class="minishop-card-link">Обзор админ-панели <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="layout-dashboard" aria-hidden="true"></span>
+      <h3>Админ-панель</h3>
+      <p>Проверяйте платежи, находите пользователей и меняйте настройки магазина.</p>
+      <span class="minishop-card-link">Обзор админки <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/promocodes/">
-      <span class="minishop-feature-index">04</span>
-      <h3>Промокоды, рефералы и уведомления</h3>
-      <p>Скидки, бонусные дни и постоянные обычные/premium GB, приглашения пользователей, оповещения об окончании подписки и достижении лимита трафика.</p>
+      <span class="minishop-icon" data-icon="ticket" aria-hidden="true"></span>
+      <h3>Промокоды</h3>
+      <p>Предложите скидку, бонусные дни или дополнительный трафик.</p>
       <span class="minishop-card-link">Настройка промокодов <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/partner-program/">
-      <span class="minishop-feature-index">05</span>
+      <span class="minishop-icon" data-icon="handshake" aria-hidden="true"></span>
       <h3>Партнёрская программа</h3>
-      <p>Заявки и отдельные ссылки, закрепление клиентов, комиссии, раздельные балансы, ручные выплаты и полная или частичная оплата покупок из баланса.</p>
-      <span class="minishop-card-link">Настроить партнёрскую программу <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <p>Принимайте заявки, выдавайте ссылки и рассчитывайте комиссии партнёров.</p>
+      <span class="minishop-card-link">Условия и выплаты <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/user-balance/">
-      <span class="minishop-feature-index">06</span>
+      <span class="minishop-icon" data-icon="wallet" aria-hidden="true"></span>
       <h3>Баланс пользователя</h3>
-      <p>Пополнение через платёжных провайдеров, полная и частичная оплата покупок, админские корректировки и безопасная конвертация с партнёрским балансом.</p>
-      <span class="minishop-card-link">Настроить пользовательский баланс <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <p>Разрешите клиентам пополнять баланс и оплачивать с него покупки.</p>
+      <span class="minishop-card-link">Настройка баланса <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/support/">
-      <span class="minishop-feature-index">07</span>
-      <h3>Поддержка внутри продукта</h3>
-      <p>Тикеты из Mini App, ответы администраторов, уведомления и история обращений в одном рабочем процессе.</p>
-      <span class="minishop-card-link">Поддержка/тикеты <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="messages-square" aria-hidden="true"></span>
+      <h3>Поддержка</h3>
+      <p>Соберите обращения клиентов в одном месте и отвечайте из админки.</p>
+      <span class="minishop-card-link">Работа с обращениями <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/backups/">
-      <span class="minishop-feature-index">08</span>
-      <h3>Развертывание и надежность</h3>
-      <p>Docker Compose, управляемые обновления, автоматические бэкапы, восстановление и готовые сценарии миграции.</p>
-      <span class="minishop-card-link">Бэкапы <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="database-backup" aria-hidden="true"></span>
+      <h3>Резервные копии</h3>
+      <p>Настройте расписание резервного копирования и проверьте восстановление данных.</p>
+      <span class="minishop-card-link">Резервное копирование <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/server-status/">
-      <span class="minishop-feature-index">09</span>
-      <h3>Статус серверов для пользователей</h3>
-      <p>Внешняя страница статуса или встроенные данные Uptime Kuma и xray-checker с кэшированием и показом последних доступных данных при сбое.</p>
-      <span class="minishop-card-link">Настроить статус серверов <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="activity" aria-hidden="true"></span>
+      <h3>Статус серверов</h3>
+      <p>Покажите пользователям доступность серверов в личном кабинете.</p>
+      <span class="minishop-card-link">Настройка статусов <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/advertising/">
-      <span class="minishop-feature-index">10</span>
-      <h3>Реклама и источники покупателей</h3>
-      <p>Кампании с отдельными ссылками и UTM, импорт расходов Telegram Ads и отчёты по обороту, ROAS и когортам — видно, какая реклама приводит покупателей.</p>
-      <span class="minishop-card-link">Настроить рекламу <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="chart-no-axes-combined" aria-hidden="true"></span>
+      <h3>Реклама</h3>
+      <p>Разделяйте трафик по кампаниям и отслеживайте источники покупок.</p>
+      <span class="minishop-card-link">Анализ кампаний <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/gifts/">
-      <span class="minishop-feature-index">11</span>
-      <h3>Подарочные подписки</h3>
-      <p>Покупатель оплачивает подписку в подарок и отправляет ссылку. Срок начинается при активации, а у неактивированного подарка нет срока годности.</p>
-      <span class="minishop-card-link">Как работают подарки <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="gift" aria-hidden="true"></span>
+      <h3>Подарки</h3>
+      <p>Предложите клиенту купить подписку для другого человека и отправить ссылку.</p>
+      <span class="minishop-card-link">Подарочные подписки <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
     <a class="minishop-feature-card" href="/features/webapp-themes/">
-      <span class="minishop-feature-index">12</span>
-      <h3>Темы и внешний вид</h3>
-      <p>Настройка без кода: пресеты, тёмный и светлый варианты, палитра, шрифты и логотип. Готовые темы устанавливаются из ZIP-архива или публичного репозитория.</p>
-      <span class="minishop-card-link">Настроить внешний вид <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+      <span class="minishop-icon" data-icon="palette" aria-hidden="true"></span>
+      <h3>Оформление</h3>
+      <p>Подберите тему для магазина и настройте внешний вид кабинета.</p>
+      <span class="minishop-card-link">Темы и оформление <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
     </a>
   </div>
   <div class="minishop-panel-row">
@@ -131,32 +124,29 @@
   </div>
 </section>
 
-<section class="minishop-start" aria-labelledby="minishop-start-title">
+<section class="minishop-home" aria-labelledby="minishop-community-title">
   <header class="minishop-home-header">
-    <span class="minishop-eyebrow">Быстрый старт</span>
-    <h2 id="minishop-start-title">От знакомства до работающего магазина</h2>
-    <p>Посмотрите готовый интерфейс, разверните стек и переходите к настройке продаж.</p>
+    <h2 id="minishop-community-title">Awesome Minishop</h2>
+    <p>Каталог проектов сообщества Remnawave Minishop. Здесь можно выбрать готовую тему, найти расширение или инструмент и открыть инструкцию автора.</p>
+    <a class="minishop-card-link" href="/awesome-minishop/">Открыть весь каталог <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></a>
   </header>
-  <ol class="minishop-start-grid">
-    <li>
-      <span>01</span>
-      <strong>Откройте демо</strong>
-      <p>Изучите Mini App и админ-панель без установки.</p>
-      <a href="/demo/home">Перейти в демо <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></a>
-    </li>
-    <li>
-      <span>02</span>
-      <strong>Разверните Minishop</strong>
-      <p>Запустите готовый Docker Compose стек по пошаговой инструкции.</p>
-      <a href="/getting-started/setup/">Открыть установку <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></a>
-    </li>
-    <li>
-      <span>03</span>
-      <strong>Настройте продажи</strong>
-      <p>Подключите Remnawave Panel, тарифы, платежи и внешний вид.</p>
-      <a href="/getting-started/configuration/">Перейти к настройке <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></a>
-    </li>
-  </ol>
+  <div class="minishop-feature-grid">
+    <a class="minishop-feature-card" href="/awesome-minishop/#themes">
+      <h3>Темы</h3>
+      <p>Готовое оформление для Mini App и админки. У каждой темы есть превью и данные для установки.</p>
+      <span class="minishop-card-link">Смотреть темы <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+    </a>
+    <a class="minishop-feature-card" href="/awesome-minishop/#plugins">
+      <h3>Плагины</h3>
+      <p>Расширения для новых возможностей магазина и автоматизации задач.</p>
+      <span class="minishop-card-link">Смотреть плагины <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+    </a>
+    <a class="minishop-feature-card" href="/awesome-minishop/#tools">
+      <h3>Инструменты</h3>
+      <p>Утилиты сообщества для обслуживания и диагностики Minishop.</p>
+      <span class="minishop-card-link">Смотреть инструменты <span class="minishop-icon" data-icon="arrow-right" aria-hidden="true"></span></span>
+    </a>
+  </div>
 </section>
 
 <section class="minishop-pro-home" aria-labelledby="minishop-pro-title">

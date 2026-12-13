@@ -1,0 +1,179 @@
+---
+import LinkButton from 'starlight-theme-nova/components/LinkButton.astro'
+import { previewScenes } from '../lib/previewScenes.mjs'
+
+const { entry } = Astro.locals.starlightRoute
+const { tagline, actions = [] } = entry.data.hero ?? {}
+---
+
+<div class="minishop-intro">
+  <div class="intro-copy">
+    <h1 id="_top" data-page-title>Remnawave <span>Minishop</span></h1>
+    <p>{tagline}</p>
+    <div class="intro-actions">
+      {actions.map(({ link, text, variant }) => (
+        <LinkButton href={link} variant={variant}>{text}</LinkButton>
+      ))}
+    </div>
+  </div>
+  <div class="tour" data-tour>
+    {previewScenes.map(({ user, admin, userLabel, adminLabel }, i) => (
+      <div class="scene" hidden={i !== 0}>
+        <a class="phone" href={`/demo/${user}`} title={userLabel}>
+          <img src={`/tour/${user}.webp`} width="430" height="932" alt={`Открыть демо Mini App. ${userLabel}`} loading={i ? 'lazy' : 'eager'} />
+        </a>
+        <a class="desktop" href={`/demo/admin/${admin}`} title={adminLabel}>
+          <img src={`/tour/admin-${admin}.webp`} width="1440" height="932" alt={`Открыть демо админки. ${adminLabel}`} loading={i ? 'lazy' : 'eager'} />
+        </a>
+      </div>
+    ))}
+    <div class="tour-controls" role="group" aria-label="Сценарии магазина" hidden>
+      {previewScenes.map(({ title }, i) => (
+        <button type="button" aria-pressed={i === 0}>{title}</button>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  const tour = document.querySelector<HTMLElement>('[data-tour]')
+  if (tour) {
+    const controls = tour.querySelector<HTMLElement>('.tour-controls')!
+    const scenes = tour.querySelectorAll<HTMLElement>('.scene')
+    const buttons = controls.querySelectorAll('button')
+    controls.hidden = false
+    buttons.forEach((button, index) => {
+      button.addEventListener('click', () => {
+        scenes.forEach((scene, i) => {
+          scene.hidden = i !== index
+          buttons[i].setAttribute('aria-pressed', String(i === index))
+        })
+      })
+    })
+  }
+</script>
+
+<style>
+  .minishop-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 0.79fr) minmax(0, 1.21fr);
+    gap: clamp(2rem, 4vw, 4rem);
+    align-items: center;
+    max-width: 76rem;
+    margin: auto;
+    padding: clamp(2.5rem, 5vw, 5rem) 0;
+  }
+  h1 {
+    margin: 0;
+    font-weight: 650;
+    font-size: clamp(2.8rem, 5.2vw, 4.65rem);
+    letter-spacing: -.042em;
+    line-height: 1.04;
+    color: var(--sl-color-white);
+  }
+  h1 span { display: block; color: var(--minishop-brand); }
+  p {
+    margin: 1.5rem 0 1.85rem;
+    color: var(--sl-color-gray-2);
+    font-size: clamp(1.05rem, 1.36vw, 1.24rem);
+    max-width: 39ch;
+    line-height: 1.58;
+    text-wrap: pretty;
+  }
+  .intro-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+  .intro-actions :global(a) {
+    min-height: 2.85rem;
+    border-radius: .55rem;
+    margin: 0;
+    padding: .6rem .9rem;
+    font-size: .95rem;
+    font-weight: 600;
+    box-shadow: none;
+    color: var(--sl-color-white);
+    border-color: var(--minishop-border);
+  }
+  .intro-actions :global(a:hover) { background: var(--minishop-surface-hover); }
+  .intro-actions :global(a[href='/demo/home']) {
+    color: var(--minishop-brand-ink);
+    background: var(--minishop-brand);
+    border-color: transparent;
+  }
+  .intro-actions :global(a[href='/demo/home']:hover) { background: var(--minishop-brand-strong); }
+  .intro-actions :global(a[href^='https://cloud']) { color: var(--minishop-pro-accent-strong); border: none; padding-inline: .35rem; }
+  .tour { min-width: 0; }
+  .scene {
+    position: relative;
+    aspect-ratio: 1.87;
+    margin-bottom: 1.75rem;
+  }
+  .scene a {
+    position: absolute;
+    display: block;
+    overflow: hidden;
+    border-radius: clamp(.5rem, 1vw, 1rem);
+    outline: 1px solid var(--minishop-border);
+    background: #060c14;
+  }
+  .desktop { top: 0; right: 0; width: 77%; }
+  .phone { bottom: 0; left: 0; width: 23.5%; z-index: 1; }
+  .scene img { width: 100%; height: auto; display: block; }
+  .scene a:is(:hover, :focus-visible) { outline: 2px solid var(--minishop-brand); outline-offset: 3px; z-index: 2; }
+  .tour-controls:not([hidden]) {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    column-gap: clamp(.85rem, 2vw, 1.7rem);
+  }
+  .tour-controls button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--sl-color-gray-2);
+    background: transparent;
+    padding: .6rem 0;
+    font: inherit;
+    font-size: .925rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .tour-controls button:hover { color: var(--sl-color-white); }
+  .tour-controls button[aria-pressed='true'] {
+    color: var(--sl-color-white);
+    border-color: var(--minishop-brand);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .scene:not([hidden]) { animation: reveal .24s ease-out; }
+    @keyframes reveal { from { opacity: .4; transform: translateY(5px); } }
+  }
+  @media (max-width: 62rem) {
+    .minishop-intro { grid-template-columns: minmax(0, 1fr); padding: 2rem 0; text-align: center; }
+    h1 span { display: inline; }
+    p { margin: 1rem auto 1.4rem; max-width: 47ch; }
+    .intro-actions { justify-content: center; }
+    .tour { width: min(100%, 38rem); margin: auto; }
+  }
+  @media (min-width: 62.01rem) and (max-width: 75rem) {
+    .intro-actions :global(a) { font-size: .875rem; padding-inline: .68rem; }
+  }
+  @media (max-width: 32rem) {
+    h1 { font-size: clamp(2.25rem, 11vw, 3rem); }
+    h1 span { display: block; }
+    p { font-size: 1rem; }
+    .intro-actions { gap: .4rem; }
+    .intro-actions :global(a) { font-size: .9rem; padding-inline: .7rem; }
+    .tour-controls:not([hidden]) { justify-content: space-between; column-gap: .3rem; }
+    .tour-controls button { min-height: 2.75rem; font-size: .875rem; }
+    .scene { margin-bottom: 1.2rem; }
+  }
+  @media (max-width: 21rem) {
+    .intro-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .intro-actions :global(a) { width: 100%; justify-content: center; }
+    .intro-actions :global(span:last-child) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 22.5rem) {
+    .tour-controls:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 23.75rem) {
+    .intro-actions :global(a) { font-size: .85rem; padding-inline: .5rem; }
+    .intro-actions :global(a[href^='https://cloud']) { padding-inline: .12rem; }
+  }
+</style>

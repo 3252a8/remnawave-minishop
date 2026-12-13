@@ -1,0 +1,12 @@
+{
+  "pagefind.clear_search": "Очистить поиск",
+  "pagefind.load_more": "Показать ещё",
+  "pagefind.search_label": "Поиск по документации",
+  "pagefind.filters_label": "Фильтры",
+  "pagefind.zero_results": "По запросу «[SEARCH_TERM]» ничего не найдено. Попробуйте другое слово.",
+  "pagefind.many_results": "Найдено по запросу «[SEARCH_TERM]» — [COUNT]",
+  "pagefind.one_result": "По запросу «[SEARCH_TERM]» найден один результат",
+  "pagefind.alt_search": "По запросу «[SEARCH_TERM]» ничего не найдено. Показаны результаты для «[DIFFERENT_TERM]».",
+  "pagefind.search_suggestion": "Ничего не найдено по запросу «[SEARCH_TERM]». Попробуйте другие варианты.",
+  "pagefind.searching": "Ищем «[SEARCH_TERM]»…"
+}
