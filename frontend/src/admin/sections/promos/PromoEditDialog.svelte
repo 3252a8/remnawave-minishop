@@ -12,10 +12,11 @@
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
   import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
+  import PromoUserLimitField from "./PromoUserLimitField.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
-  import type { PromoEffectKind } from "$lib/admin/promoEffectDraft";
+  import { allowsRepeatPurchases, type PromoEffectKind } from "$lib/admin/promoEffectDraft";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Promo = components["schemas"]["PromoOut"];
@@ -27,6 +28,7 @@
     | "is_active"
     | "applies_to"
     | "max_activations"
+    | "max_uses_per_user"
     | "valid_until"
     | "bonus_days"
     | "balance_amount_minor"
@@ -327,6 +329,14 @@
                     >
                   {/if}
                 </div>
+                {#if allowsRepeatPurchases(promoEditDraft)}
+                  <PromoUserLimitField
+                    {at}
+                    value={promoEditDraft.max_uses_per_user}
+                    dirty={editFieldDirty("max_uses_per_user")}
+                    onChange={(value) => promosStore.updateEditDraft({ max_uses_per_user: value })}
+                  />
+                {/if}
               </div>
             </section>
 
@@ -600,7 +610,8 @@
             <AdminButton onclick={closePromoEditor}>{at("btn_cancel", {}, "Cancel")}</AdminButton>
             <AdminButton
               variant="primary"
-              disabled={promoEditDraft.balance_amount_minor === -1}
+              disabled={promoEditDraft.balance_amount_minor === -1 ||
+                promoEditDraft.max_uses_per_user === 0}
               onclick={promosStore.savePromo}
             >
               {at("btn_save", {}, "Save")}

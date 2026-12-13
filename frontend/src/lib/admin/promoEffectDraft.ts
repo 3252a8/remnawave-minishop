@@ -4,6 +4,36 @@ import type { PromoEffectSource } from "./promoEffectDisplay";
 export type PromoDraft = Omit<components["schemas"]["PromoCreateBody"], "valid_days"> & {
   valid_days: number;
 };
+
+export function hasFixedGrant(promo: PromoEffectSource): boolean {
+  return (
+    Number(promo.bonus_days || 0) > 0 ||
+    Number(promo.regular_traffic_gb || 0) > 0 ||
+    Number(promo.premium_traffic_gb || 0) > 0
+  );
+}
+
+export function effectUsesCheckout(promo: PromoEffectSource): boolean {
+  return (
+    Boolean(promo.bonus_requires_payment) ||
+    Number(promo.discount_percent || 0) > 0 ||
+    Number(promo.duration_multiplier || 1) > 1 ||
+    Number(promo.traffic_multiplier || 1) > 1
+  );
+}
+
+export function allowsRepeatPurchases(
+  draft: PromoDraft | components["schemas"]["PromoUpdateBody"]
+): boolean {
+  return (
+    !draft.partner_enabled &&
+    !draft.balance_amount_minor &&
+    !draft.target_tariff_key &&
+    Number(draft.discount_percent || 0) < 100 &&
+    effectUsesCheckout(draft)
+  );
+}
+
 export type CreateNumberField =
   PromoEffectKind | "min_subscription_days" | "min_traffic_gb" | "max_activations" | "valid_days";
 export type PromoEffectKind =

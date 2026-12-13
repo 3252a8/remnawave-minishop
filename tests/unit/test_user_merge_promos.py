@@ -23,6 +23,9 @@ class _AsyncSessionAdapter:
     async def execute(self, statement: Any) -> Any:
         return self._session.execute(statement)
 
+    async def get(self, model: type[Any], key: Any) -> Any:
+        return self._session.get(model, key)
+
     def add(self, instance: Any) -> None:
         self._session.add(instance)
 

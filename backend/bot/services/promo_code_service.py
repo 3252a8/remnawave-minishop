@@ -21,6 +21,7 @@ from bot.services.reward_service import PROMO_CODE_REWARD_SOURCE, Reward, grant_
 from bot.services.subscription_days_quotes import payment_for_active_period
 from config.settings import Settings
 from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
+from db.dal.promo_usage_dal import can_repeat_activation
 from db.models import PromoCode
 
 from .subscription_service import SubscriptionService
@@ -164,6 +165,7 @@ class PromoCodeService:
         effects: PromoEffects,
         code: str | None,
         max_activations: int,
+        max_uses_per_user: int | None = 1,
         valid_until: datetime | None,
         origin: str,
         created_by_admin_id: int | None,
@@ -179,6 +181,7 @@ class PromoCodeService:
             max_duration_multiplier=max_duration_multiplier,
             max_traffic_multiplier=max_traffic_multiplier,
         )
+        effects.validate_user_limit(max_uses_per_user)
         if effects.has_balance_credit and not effects.balance_currency:
             raise ValueError("promo_balance_currency_required")
         normalized_origin = str(origin or "admin").strip()[:32] or "admin"
@@ -247,6 +250,7 @@ class PromoCodeService:
                 "issuer_plugin_id": issuer_plugin_id,
                 "issuance_reason": reason or None,
                 "max_activations": int(max_activations),
+                "max_uses_per_user": max_uses_per_user,
                 "valid_until": valid_until,
                 "created_by_admin_id": created_by_admin_id,
                 # Naming a customer is what makes the code personal.
@@ -384,7 +388,16 @@ class PromoCodeService:
         existing_activation = await promo_code_dal.get_user_activation_for_promo(
             session, promo_data.promo_code_id, user_id
         )
-        if existing_activation:
+        effects = PromoEffects.from_model(promo_data)
+        if existing_activation and (
+            not effects.allows_repeat_purchases
+            or not await can_repeat_activation(
+                session,
+                promo_data.promo_code_id,
+                user_id,
+                getattr(promo_data, "max_uses_per_user", 1),
+            )
+        ):
             activated_at = getattr(existing_activation, "activated_at", None)
             message, subscription_end = await self._already_used_message(
                 session, user_id, code_display, activated_at, _
@@ -397,7 +410,6 @@ class PromoCodeService:
                 subscription_end_date=subscription_end,
             )
 
-        effects = PromoEffects.from_model(promo_data)
         if effects.has_balance_credit and (problem := self._balance_problem(effects)):
             return PromoCodeStatus(
                 status=PROMO_STATUS_UNAVAILABLE, code=applied_code, message=_(problem)
@@ -516,7 +528,16 @@ class PromoCodeService:
         existing_activation = await promo_code_dal.get_user_activation_for_promo(
             session, promo_data.promo_code_id, user_id
         )
-        if existing_activation:
+        effects = PromoEffects.from_model(promo_data)
+        if existing_activation and (
+            not effects.allows_repeat_purchases
+            or not await can_repeat_activation(
+                session,
+                promo_data.promo_code_id,
+                user_id,
+                getattr(promo_data, "max_uses_per_user", 1),
+            )
+        ):
             message, _end = await self._already_used_message(
                 session,
                 user_id,
@@ -526,7 +547,6 @@ class PromoCodeService:
             )
             return False, message
 
-        effects = PromoEffects.from_model(promo_data)
         if confirmed_target and not effects.target_tariff_key:
             return False, _("promo_tariff_unavailable")
         if effects.target_tariff_key:

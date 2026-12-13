@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.infra.payment_events import sale_mode_base
 from bot.services.subscription_gifts import is_gift_sale
 from db.dal import gift_dal, payment_dal, promo_code_dal, subscription_dal
+from db.dal.promo_usage_dal import can_repeat_activation
 from db.models import (
     FlexibleTrafficLimit,
     HwidDevicePurchase,
@@ -227,6 +228,13 @@ async def payment_action_state(session: AsyncSession, payment: Payment) -> dict[
             activation is not None
             and int(getattr(activation, "payment_id", 0) or 0) != int(payment.payment_id)
         )
+        if promo_conflict:
+            promo_conflict = not await can_repeat_activation(
+                session,
+                int(payment.promo_code_id),
+                int(payment.user_id),
+                getattr(payment, "promo_max_uses_per_user", 1),
+            )
         if promo_conflict:
             warnings.append("promo_used_by_another_payment")
     if not (payment.provider_payment_id or payment.yookassa_payment_id):

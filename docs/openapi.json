@@ -16264,6 +16264,20 @@
             "title": "Max Activations",
             "type": "integer"
           },
+          "max_uses_per_user": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 1,
+            "title": "Max Uses Per User"
+          },
           "min_subscription_days": {
             "anyOf": [
               {
@@ -16755,6 +16769,18 @@
             "title": "Max Activations",
             "type": "integer"
           },
+          "max_uses_per_user": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 1,
+            "title": "Max Uses Per User"
+          },
           "min_subscription_days": {
             "anyOf": [
               {
@@ -17120,6 +17146,20 @@
             ],
             "default": null,
             "title": "Max Activations"
+          },
+          "max_uses_per_user": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Uses Per User"
           },
           "min_subscription_days": {
             "anyOf": [

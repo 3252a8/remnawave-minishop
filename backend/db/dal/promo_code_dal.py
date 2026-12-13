@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
+from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation
 from db.models import Payment, PromoCode, PromoCodeActivation, User
 
 logger = logging.getLogger(__name__)
@@ -739,6 +740,7 @@ async def consume_promo_activation(
     balance_amount_minor: int | None = None,
     balance_currency: str | None = None,
     allow_existing_user: bool = False,
+    user_limit: PromoUserLimit | None = None,
 ) -> PromoCodeActivation | None:
     """Atomically increment usage and record the activation in one transaction.
 
@@ -759,7 +761,17 @@ async def consume_promo_activation(
         existing_payment_id = int(getattr(existing_activation, "payment_id", 0) or 0)
         if payment_id is not None and existing_payment_id == int(payment_id):
             return existing_activation
-        if not allow_existing_user:
+        # A standalone grant must never be repeated, even for an inconsistent legacy row.
+        if payment_id is None:
+            return None
+        if user_limit is None:
+            promo = await get_promo_code_by_id(session, promo_code_id)
+            maximum = getattr(promo, "max_uses_per_user", 1)
+        else:
+            maximum = user_limit.maximum
+        if not allow_existing_user and not await can_repeat_activation(
+            session, promo_code_id, user_id, maximum
+        ):
             logger.info(
                 "User %s has already activated promo code %s. Activation ID: %s",
                 user_id,
@@ -810,6 +822,7 @@ async def consume_promo_activation(
         "balance_amount_minor": balance_amount_minor,
         "balance_currency": balance_currency,
         "is_manual_override": bool(existing_activation and allow_existing_user),
+        "is_repeat_use": bool(existing_activation and not allow_existing_user),
         "activated_at": datetime.now(UTC),
     }
     activation = PromoCodeActivation(**activation_data)

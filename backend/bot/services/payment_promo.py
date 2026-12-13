@@ -9,6 +9,7 @@ from bot.infra.promo_policies import PromoRedemptionContext, evaluate_promo_acce
 from bot.services.promo_effects import PromoEffects, summarize_effects
 from config.subscription_periods import legacy_months_to_days
 from db.dal import promo_code_dal
+from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,25 @@ async def consume_payment_promo(
     if existing is not None:
         if int(getattr(existing, "payment_id", 0) or 0) == int(payment_id):
             return True
-        if not allow_existing_user:
+        maximum = (
+            getattr(payment, "promo_max_uses_per_user", 1)
+            if payment is not None
+            else getattr(locked_promo, "max_uses_per_user", 1)
+        )
+        if (
+            payment is not None
+            and not allow_existing_user
+            and maximum != 1
+            and not (
+                (getattr(payment, "amount", None) or 0) > 0
+                or (getattr(payment, "user_balance_amount_minor", None) or 0) > 0
+                or (getattr(payment, "partner_balance_amount_minor", None) or 0) > 0
+            )
+        ):
+            raise PaymentPromoRedemptionError("Repeated use requires a paid purchase")
+        if not allow_existing_user and not await can_repeat_activation(
+            session, promo_code_id, user_id, maximum
+        ):
             raise PaymentPromoRedemptionError("Attached code was consumed by another payment")
 
     duration_days = (
@@ -152,6 +171,9 @@ async def consume_payment_promo(
         granted_regular_traffic_gb=granted_regular_traffic_gb,
         granted_premium_traffic_gb=granted_premium_traffic_gb,
         allow_existing_user=allow_existing_user,
+        user_limit=PromoUserLimit(getattr(payment, "promo_max_uses_per_user", 1))
+        if payment is not None
+        else None,
     )
     if activation is None:
         raise PaymentPromoRedemptionError("Attached code could not be consumed")

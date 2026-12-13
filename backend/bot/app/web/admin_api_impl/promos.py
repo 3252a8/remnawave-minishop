@@ -356,6 +356,7 @@ async def admin_promo_create_route(request: web.Request) -> web.Response:
                 effects=effects,
                 code=body.code,
                 max_activations=max_activations,
+                max_uses_per_user=body.max_uses_per_user,
                 valid_until=valid_until,
                 origin=body.origin,
                 created_by_admin_id=actor_id,
@@ -408,6 +409,8 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
     ):
         if field in fields_set:
             update_data[field] = getattr(body, field)
+    if "max_uses_per_user" in fields_set:
+        update_data["max_uses_per_user"] = body.max_uses_per_user
     if "max_activations" in fields_set and body.max_activations is not None:
         update_data["max_activations"] = int(body.max_activations)
     if "clear_valid_until" in fields_set and bool(body.clear_valid_until):
@@ -437,7 +440,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
         return _error(400, "invalid_subscription_tariff_key")
     async_session_factory: sessionmaker = get_session_factory(request)
     async with async_session_factory() as session:
-        current = await promo_code_dal.get_promo_code_by_id(session, promo_id)
+        current = await promo_code_dal.get_promo_code_by_id(session, promo_id, for_update=True)
         if not current:
             return _error(404, "not_found")
         if "balance_amount_minor" in update_data:
@@ -467,9 +470,9 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
             "exact_subscription_days",
             "min_traffic_gb",
         }
-        should_validate_effects = bool(effect_fields & update_data.keys()) or (
-            update_data.get("is_active") is True
-        )
+        should_validate_effects = bool(
+            (effect_fields | {"max_uses_per_user"}) & update_data.keys()
+        ) or (update_data.get("is_active") is True)
         if should_validate_effects:
             merged = {
                 "bonus_days": getattr(current, "bonus_days", 0),
@@ -490,8 +493,12 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
             }
             merged.update({key: value for key, value in update_data.items() if key in merged})
             try:
+                effects = PromoEffects.from_payload(merged)
+                effects.validate_user_limit(
+                    update_data.get("max_uses_per_user", getattr(current, "max_uses_per_user", 1))
+                )
                 validate_effects(
-                    PromoEffects.from_payload(merged),
+                    effects,
                     max_duration_multiplier=float(settings.PROMO_DURATION_MULTIPLIER_MAX),
                     max_traffic_multiplier=float(settings.PROMO_TRAFFIC_MULTIPLIER_MAX),
                 )

@@ -1,3 +1,4 @@
+import { createDemoPromo } from "./promoCodes";
 import { mockAudienceHistory } from "./audienceHistory";
 import { demoPartnerIdentity } from "./partnerProgram";
 import { mockRenewalForecast } from "./renewalForecast";
@@ -436,21 +437,7 @@ export function demoApiResponse(
   }
   if (cleanPath === "/admin/promos") {
     if (method === "POST") {
-      const body = jsonBody(options);
-      demoPromos().unshift({
-        id: 3900 + demoPromos().length + 1,
-        code: body.code || "DEMO",
-        bonus_days: Number(body.bonus_days ?? 7),
-        balance_amount_minor: Number(body.balance_amount_minor || 0),
-        balance_currency: body.balance_amount_minor ? "RUB" : null,
-        max_activations: Number(body.max_activations || 1),
-        current_activations: 0,
-        is_active: true,
-        valid_until: new Date(Date.now() + Number(body.valid_days || 30) * 86400000).toISOString(),
-        created_at: new Date().toISOString(),
-        created_by_admin_id: DEV_MOCK.data.user?.id || DEV_MOCK.data.user?.user_id,
-      });
-      return { ok: true, promo: clone(demoPromos()[0]) };
+      return { ok: true, promo: clone(createDemoPromo(jsonBody(options))) };
     }
     const now = Date.now();
     const search = String(params.get("search") || "")

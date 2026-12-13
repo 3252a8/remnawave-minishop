@@ -104,6 +104,24 @@ class PaymentFulfillmentTests(IsolatedAsyncioTestCase):
         self.assertTrue(state["manual_finalize_requires_promo_confirmation"])
         self.assertIn("promo_used_by_another_payment", state["manual_finalize_warnings"])
 
+    async def test_repeatable_promo_does_not_require_manual_override(self):
+        payment = _payment(promo_code_id=5, promo_max_uses_per_user=3)
+        with (
+            patch(
+                "bot.services.payment_fulfillment.promo_code_dal.get_user_activation_for_promo",
+                AsyncMock(return_value=SimpleNamespace(payment_id=76)),
+            ),
+            patch(
+                "bot.services.payment_fulfillment.can_repeat_activation",
+                AsyncMock(return_value=True),
+            ) as check_budget,
+        ):
+            session = AsyncMock()
+            state = await payment_action_state(session, payment)
+        self.assertFalse(state["manual_finalize_requires_promo_confirmation"])
+        self.assertNotIn("promo_used_by_another_payment", state["manual_finalize_warnings"])
+        check_budget.assert_awaited_once_with(session, 5, 42, 3)
+
     async def test_action_state_allows_reversal_only_with_snapshots(self):
         state = await payment_action_state(
             AsyncMock(),

@@ -165,6 +165,7 @@ class WebAppPaymentContext:
     promo_traffic_multiplier: float | None = None
     promo_applies_to: str | None = None
     promo_min_subscription_months: int | None = None
+    promo_max_uses_per_user: int | None = 1
     promo_min_subscription_days: int | None = None
     promo_subscription_tariff_key: str | None = None
     promo_exact_subscription_days: int | None = None

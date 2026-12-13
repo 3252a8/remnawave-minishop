@@ -358,6 +358,9 @@ class Payment(Base):
     promo_traffic_multiplier = Column(Numeric(6, 3), nullable=True)
     promo_applies_to = Column(String(32), nullable=True)
     promo_min_subscription_months = Column(Integer, nullable=True)
+    promo_max_uses_per_user = Column(
+        Integer().evaluates_none(), nullable=True, default=1, server_default="1"
+    )
     promo_min_subscription_days = Column(Integer, nullable=True)
     promo_subscription_tariff_key = Column(String, nullable=True)
     promo_exact_subscription_days = Column(Integer, nullable=True)
@@ -870,6 +873,9 @@ class PromoCode(Base):
     issuance_reason = Column(String(128), nullable=True)
     # Set only for a code minted for one customer; NULL means a shared code.
     user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
+    max_uses_per_user = Column(
+        Integer().evaluates_none(), nullable=True, default=1, server_default="1"
+    )
     max_activations = Column(Integer, nullable=False)
     current_activations = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
@@ -914,6 +920,7 @@ class PromoCodeActivation(Base):
     granted_gb = Column(Float, nullable=True)
     granted_regular_traffic_gb = Column(Numeric(12, 3), nullable=True)
     granted_premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
+    is_repeat_use = Column(Boolean, nullable=False, default=False, server_default="false")
     is_manual_override = Column(Boolean, nullable=False, default=False)
     # A historical standard redemption retained beside another account's
     # standard redemption at merge. This is provenance, not a new grant or a
@@ -930,8 +937,16 @@ class PromoCodeActivation(Base):
             "promo_code_id",
             "user_id",
             unique=True,
-            postgresql_where=and_(is_manual_override.is_(False), merged_from_user_id.is_(None)),
-            sqlite_where=and_(is_manual_override.is_(False), merged_from_user_id.is_(None)),
+            postgresql_where=and_(
+                is_manual_override.is_(False),
+                merged_from_user_id.is_(None),
+                is_repeat_use.is_(False),
+            ),
+            sqlite_where=and_(
+                is_manual_override.is_(False),
+                merged_from_user_id.is_(None),
+                is_repeat_use.is_(False),
+            ),
         ),
     )
 

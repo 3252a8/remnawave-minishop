@@ -1208,13 +1208,14 @@ for (const [device, viewport] of [
     await page.goto(
       `/demo/runtime/admin/promos?theme_preview=${device === "mobile" ? "light" : "dark"}`
     );
-    await page.getByRole("button", { name: "Создать промокод", exact: true }).click();
+    await page.getByRole("button", { name: "Создать код", exact: true }).click();
     const dialog = page.getByRole("dialog");
     const effect = dialog.getByRole("checkbox", { name: "Личный баланс", exact: true });
     const amount = dialog.getByRole("textbox", { name: "Сумма, RUB", exact: true });
     const create = dialog.getByRole("button", { name: "Создать", exact: true });
     await dialog.getByPlaceholder("AUTO").fill("CREDIT231");
     await effect.check();
+    await expect(dialog.getByRole("combobox", { name: "Применений на человека" })).toHaveCount(0);
     await expect(dialog.getByRole("checkbox", { name: "Бонусные дни", exact: true })).toBeHidden();
     await expect(create).toBeDisabled();
     await amount.fill("150,555");

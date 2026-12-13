@@ -1,3 +1,4 @@
+import { allowsRepeatPurchases } from "../promoEffectDraft";
 import { DEFAULT_PARTNER_LIST_QUERY, loadPartnerPage } from "../partnerProgramApi.js";
 import { legacyMonthsToDays } from "../../webapp/subscriptionPeriods";
 import { adminErrorMessage, adminLoadErrorMessage } from "../errors.js";
@@ -158,6 +159,7 @@ const defaultPromoDraft = (): PromoDraft => ({
   min_traffic_gb: null,
   origin: "admin",
   max_activations: 1,
+  max_uses_per_user: 1,
   valid_days: 30,
 });
 
@@ -182,6 +184,7 @@ const defaultPromoPatchDraft = (): PromoPatch => ({
   min_traffic_gb: null,
   origin: null,
   max_activations: null,
+  max_uses_per_user: 1,
   valid_until: null,
   clear_valid_until: null,
 });
@@ -209,6 +212,7 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
     min_traffic_gb: promo.min_traffic_gb,
     origin: promo.origin,
     max_activations: promo.max_activations,
+    max_uses_per_user: promo.max_uses_per_user === undefined ? 1 : promo.max_uses_per_user,
     valid_until: promo.valid_until,
     clear_valid_until: false,
   };
@@ -559,6 +563,7 @@ export function createPromosStore({
 
   function updateEditDraft(fields: Partial<PromoPatch>): void {
     state.promoEditDraft = { ...state.promoEditDraft, ...fields };
+    if (!allowsRepeatPurchases(state.promoEditDraft)) state.promoEditDraft.max_uses_per_user = 1;
   }
 
   async function copyToClipboard(
@@ -672,6 +677,7 @@ export function createPromosStore({
 
   function updateDraft(fields: Partial<PromoDraft>): void {
     state.promoDraft = { ...state.promoDraft, ...fields };
+    if (!allowsRepeatPurchases(state.promoDraft)) state.promoDraft.max_uses_per_user = 1;
   }
 
   return Object.assign(store, {

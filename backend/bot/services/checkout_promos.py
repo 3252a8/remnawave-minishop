@@ -37,6 +37,7 @@ class CheckoutPromoResult:
     charged_months: int | None
     charged_gb: float | None
     quoted_at: datetime
+    max_uses_per_user: int | None = 1
     charged_days: int | None = None
 
 
@@ -306,6 +307,13 @@ async def resolve_checkout_promo(
             traffic_gb=traffic_units,
         )
     )
+    maximum = getattr(promo, "max_uses_per_user", 1)
+    # Stacked reductions or currency rounding can turn a partial discount into a free order.
+    charge = effective.stars if method == "stars" else effective.amount
+    if maximum != 1 and not (charge and charge > 0):
+        return None, CheckoutPromoError(
+            400, "promo_code_not_applicable", "Repeated use requires a paid purchase"
+        )
     return (
         CheckoutPromoResult(
             promo_code_id=int(promo.promo_code_id),
@@ -321,6 +329,7 @@ async def resolve_checkout_promo(
             charged_days=checkout_duration_days(settings, payment_units, sale_mode),
             charged_gb=traffic_units,
             quoted_at=datetime.now(UTC),
+            max_uses_per_user=maximum,
         ),
         None,
     )
@@ -445,6 +454,7 @@ def checkout_promo_payment_fields(promo: CheckoutPromoResult | None) -> Mapping[
         return {}
     return {
         "promo_code_id": promo.promo_code_id,
+        "promo_max_uses_per_user": promo.max_uses_per_user,
         "promo_effect_summary": promo.effect_summary,
         "promo_bonus_days": promo.effects.bonus_days,
         "promo_regular_traffic_gb": promo.effects.regular_traffic_gb or None,

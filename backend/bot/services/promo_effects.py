@@ -239,6 +239,20 @@ class PromoEffects:
         )
 
     @property
+    def allows_repeat_purchases(self) -> bool:
+        return (
+            not self.can_apply_standalone
+            and (self.has_checkout_effect or self.bonus_requires_payment)
+            and (self.discount_percent or 0) < 100
+        )
+
+    def validate_user_limit(self, maximum: int | None) -> None:
+        if maximum is not None and (type(maximum) is not int or not 1 <= maximum <= 2147483647):
+            raise ValueError("invalid_activation_limit")
+        if maximum != 1 and not self.allows_repeat_purchases:
+            raise ValueError("repeat_requires_paid_purchase")
+
+    @property
     def can_apply_standalone(self) -> bool:
         if self.target_tariff_key or self.has_balance_credit:
             return True

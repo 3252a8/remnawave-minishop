@@ -13,6 +13,7 @@ from bot.services.partner_checkout_promos import (
 )
 from bot.services.promo_effects import PromoEffects
 from db.dal import promo_code_dal
+from db.dal.promo_usage_dal import can_repeat_activation
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,11 @@ async def _core_state_policy(ctx: PromoRedemptionContext) -> PromoRedemptionDeci
             ctx.payment_id
         ):
             return PromoRedemptionDecision.allow()
-        return PromoRedemptionDecision.deny("promo_code_already_used_by_user")
+        maximum = getattr(promo, "max_uses_per_user", 1)
+        if not ctx.effects.allows_repeat_purchases or not await can_repeat_activation(
+            ctx.session, int(promo.promo_code_id), ctx.user_id, maximum
+        ):
+            return PromoRedemptionDecision.deny("promo_code_already_used_by_user")
     has_pending = await promo_code_dal.user_has_pending_payment_with_promo(
         ctx.session,
         ctx.user_id,

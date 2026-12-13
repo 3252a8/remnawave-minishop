@@ -41,10 +41,12 @@
   import {
     formatAdminPromoEffect,
     formatAdminPromoEligibility,
+    type PromoEffectSource,
   } from "$lib/admin/promoEffectDisplay.js";
-  import type { PromoEffectSource } from "$lib/admin/promoEffectDisplay.js";
 
   import {
+    effectUsesCheckout,
+    hasFixedGrant,
     toggledEffectPatch,
     type CreateNumberField,
     type PromoDraft,
@@ -60,6 +62,7 @@
     | "is_active"
     | "applies_to"
     | "max_activations"
+    | "max_uses_per_user"
     | "valid_until"
     | "bonus_days"
     | "balance_amount_minor"
@@ -77,6 +80,7 @@
     "is_active",
     "applies_to",
     "max_activations",
+    "max_uses_per_user",
     "valid_until",
   ];
   const EFFECT_EDIT_FIELDS: readonly PromoEditField[] = [
@@ -308,23 +312,6 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  function hasFixedGrant(promo: PromoEffectSource): boolean {
-    return (
-      Number(promo.bonus_days || 0) > 0 ||
-      Number(promo.regular_traffic_gb || 0) > 0 ||
-      Number(promo.premium_traffic_gb || 0) > 0
-    );
-  }
-
-  function effectUsesCheckout(promo: PromoEffectSource): boolean {
-    return (
-      Boolean(promo.bonus_requires_payment) ||
-      Number(promo.discount_percent || 0) > 0 ||
-      Number(promo.duration_multiplier || 1) > 1 ||
-      Number(promo.traffic_multiplier || 1) > 1
-    );
-  }
-
   function comparableNumber(value: number | string | null | undefined): number | null {
     if (value == null || value === "") return null;
     const parsed = Number(value);
@@ -344,6 +331,10 @@
 
   function editFieldDirty(field: PromoEditField): boolean {
     if (!promoEditing) return false;
+    if (field === "max_uses_per_user") {
+      const { max_uses_per_user: previous = 1 } = promoEditing;
+      return promoEditDraft.max_uses_per_user !== previous;
+    }
     if (field === "balance_amount_minor") {
       return (
         (promoEditDraft.balance_amount_minor || 0) !== (promoEditing.balance_amount_minor || 0)
@@ -929,6 +920,7 @@
   onCodeInput={(code) => promosStore.updateDraft({ code })}
   onScopeChange={(scope) => promosStore.updateDraft(promoScopePatch(scope) as Partial<PromoDraft>)}
   onRestrictionsChange={(patch) => promosStore.updateDraft(patch)}
+  onUserLimitChange={(value) => promosStore.updateDraft({ max_uses_per_user: value })}
   onEffectEnabledChange={toggleCreateEffect}
   onNumberInput={updateCreateNumber}
   onBonusRequiresPaymentChange={setCreateBonusRequiresPayment}

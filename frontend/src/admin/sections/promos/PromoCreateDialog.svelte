@@ -5,6 +5,8 @@
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
   import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
+  import PromoUserLimitField from "./PromoUserLimitField.svelte";
+  import { allowsRepeatPurchases } from "$lib/admin/promoEffectDraft";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { CreateNumberField, PromoDraft, PromoEffectKind } from "$lib/admin/promoEffectDraft";
 
@@ -25,6 +27,7 @@
     onEffectEnabledChange: (kind: PromoEffectKind, checked: boolean) => void;
     onNumberInput: (field: CreateNumberField, value: string) => void;
     onScopeChange: (scope: string) => void;
+    onUserLimitChange: (value: number | null) => void;
     open: boolean;
     scopeItems: ScopeItem[];
     tariffItems: ScopeItem[];
@@ -45,6 +48,7 @@
     onEffectEnabledChange,
     onNumberInput,
     onScopeChange,
+    onUserLimitChange,
     open,
     scopeItems,
     tariffItems,
@@ -142,6 +146,13 @@
               />
             </AdminField>
           </div>
+          {#if allowsRepeatPurchases(draft)}
+            <PromoUserLimitField
+              {at}
+              value={draft.max_uses_per_user}
+              onChange={onUserLimitChange}
+            />
+          {/if}
         </div>
       </section>
 
@@ -256,7 +267,7 @@
       <AdminButton onclick={onClose}>{at("btn_cancel", {}, "Cancel")}</AdminButton>
       <AdminButton
         variant="primary"
-        disabled={creating || draft.balance_amount_minor === -1}
+        disabled={creating || draft.balance_amount_minor === -1 || draft.max_uses_per_user === 0}
         onclick={onCreate}
       >
         {at("btn_create", {}, "Create")}

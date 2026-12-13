@@ -12443,6 +12443,11 @@ export interface components {
       /** Max Activations */
       max_activations: number;
       /**
+       * Max Uses Per User
+       * @default 1
+       */
+      max_uses_per_user: number | null;
+      /**
        * Min Subscription Days
        * @default null
        */
@@ -12684,6 +12689,11 @@ export interface components {
       /** Max Activations */
       max_activations: number;
       /**
+       * Max Uses Per User
+       * @default 1
+       */
+      max_uses_per_user: number | null;
+      /**
        * Min Subscription Days
        * @default null
        */
@@ -12838,6 +12848,11 @@ export interface components {
        * @default null
        */
       max_activations: number | null;
+      /**
+       * Max Uses Per User
+       * @default null
+       */
+      max_uses_per_user: number | null;
       /**
        * Min Subscription Days
        * @default null
