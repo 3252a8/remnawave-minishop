@@ -15561,6 +15561,8 @@ export interface components {
       privacyPolicyUrl: string;
       /** Recommendedauthproviders */
       recommendedAuthProviders: string[];
+      /** Referralbonuslistcollapsible */
+      referralBonusListCollapsible: boolean;
       /** Registrationinviteonlyenabled */
       registrationInviteOnlyEnabled: boolean;
       /** Serverstatusinternal */

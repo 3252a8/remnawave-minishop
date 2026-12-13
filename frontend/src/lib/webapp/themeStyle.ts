@@ -183,9 +183,8 @@ export const THEME_PREVIEW_STORAGE_KEY = "rw_webapp_theme_preview_v1";
 export const THEME_PREVIEW_TTL_MS = 10 * 60 * 1000;
 
 /**
- * Resolve the referral bonus list behaviour token. Component behaviour cannot
- * come from theme CSS, so themes opt in through this token and the shell passes
- * the resolved mode down to the screen.
+ * The theme can expand individual tariff details. The appearance setting
+ * controls the disclosure around the entire list independently.
  */
 export function themeReferralBonusListMode(
   tokens: ThemeTokens | null | undefined

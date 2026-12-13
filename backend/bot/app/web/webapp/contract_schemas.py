@@ -62,6 +62,7 @@ class WebappBootstrapConfigOut(HttpResponseModel):
     checkout_addon_editor_expanded_by_default: bool = Field(
         alias="checkoutAddonEditorExpandedByDefault"
     )
+    referral_bonus_list_collapsible: bool = Field(alias="referralBonusListCollapsible")
     themes_catalog: dict[str, Any] = Field(default_factory=dict, alias="themesCatalog")
     themes_dir: str = Field(alias="themesDir")
     theme_preview_key: str = Field(alias="themePreviewKey")

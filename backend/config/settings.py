@@ -655,6 +655,7 @@ class Settings(
     )
     WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED: bool = Field(default=True)
     WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT: bool = Field(default=False)
+    WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE: bool = Field(default=True)
     WEBAPP_THEMES_DIR: str = Field(
         default="data/themes",
         description=(

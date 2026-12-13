@@ -650,6 +650,7 @@
       {themeSwitcherVisible}
       {setThemePreference}
       referralBonusListMode={themeView.referralBonusListMode}
+      referralBonusListCollapsible={cfg.referralBonusListCollapsible !== false}
       homeElementVisibility={themeView.homeElementVisibility}
       {currentTariffName}
       {devicesBusy}

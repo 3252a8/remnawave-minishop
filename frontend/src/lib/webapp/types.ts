@@ -116,6 +116,7 @@ export const FALLBACK_WEBAPP_CONFIG: WebappConfig = {
   compactHomeEnabled: false,
   checkoutAddonValueAnimationEnabled: true,
   checkoutAddonEditorExpandedByDefault: false,
+  referralBonusListCollapsible: true,
   supportUrl: "",
   telegramLoginBotId: 0,
   telegramLoginBotUsername: "",

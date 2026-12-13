@@ -196,6 +196,7 @@ DEFAULT_SETTINGS_VALUES: dict[str, Any] = {
     "WEBAPP_COMPACT_HOME_ENABLED": False,
     "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED": True,
     "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT": False,
+    "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE": True,
     "WEBAPP_SERVER_HOST": "0.0.0.0",
     "WEBAPP_SERVER_PORT": 8080,
     "WEBAPP_SESSION_SECRET": "test-session-secret",
@@ -275,6 +276,9 @@ class SettingsStub(SimpleNamespace):
             ),
             checkout_addon_editor_expanded_by_default=bool(
                 getattr(self, "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", False)
+            ),
+            referral_bonus_list_collapsible=bool(
+                getattr(self, "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", True)
             ),
             logo_url=getattr(self, "WEBAPP_LOGO_URL", None),
             favicon_use_custom=bool(getattr(self, "WEBAPP_FAVICON_USE_CUSTOM", False)),

@@ -1968,6 +1968,25 @@
         "updated_at": null
       },
       {
+        "key": "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+        "type": "bool",
+        "section": "appearance",
+        "section_order": 2,
+        "subsection": null,
+        "label": "Collapse referral bonuses",
+        "description": "In Bonuses, hide the plan list until the user expands it. Turn this off to always show the list.",
+        "i18n_label_key": "admin_settings_field_webapp_referral_bonus_list_collapsible_label",
+        "i18n_description_key": "admin_settings_field_webapp_referral_bonus_list_collapsible_description",
+        "i18n_subsection_key": null,
+        "i18n_placeholder_key": null,
+        "placeholder": "",
+        "optional": false,
+        "secret": false,
+        "value": "",
+        "overridden": false,
+        "updated_at": null
+      },
+      {
         "key": "WEBAPP_DEFAULT_THEME",
         "type": "string",
         "section": "appearance",

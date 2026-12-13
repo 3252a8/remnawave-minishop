@@ -1369,14 +1369,12 @@ test("device traffic bonuses stay legible on mobile", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("a theme can collapse the referral bonus list", async ({ page }) => {
+test("the referral list starts collapsed and can be reopened independently of tariff details", async ({
+  page,
+}) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
-
   await page.goto("/demo/runtime/invite?theme_preview=dark");
   await expect(page.locator(".referral-bonus-row").first()).toBeVisible();
-  await expect(page.locator(".referral-bonus-disclosure")).toHaveCount(0);
-
-  await page.goto("/demo/runtime/invite?theme_preview=ascii");
   const disclosure = page.locator(".referral-bonus-disclosure");
   const trigger = disclosure.locator(".referral-bonus-summary");
   await expect(disclosure).toHaveCount(1);
@@ -1392,6 +1390,36 @@ test("a theme can collapse the referral bonus list", async ({ page }) => {
   await expect(page.locator(".referral-bonus-row-nested")).toHaveCount(4);
   await expect(page.locator(".referral-bonus-row-nested").first()).toBeHidden();
 
+  await page.locator(".referral-tariff-summary").first().click();
+  await expect(page.locator(".referral-bonus-row-nested").first()).toBeVisible();
+  await trigger.press("Space");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(0);
+  await trigger.press("Enter");
+  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
+});
+
+test("disabling the appearance setting keeps the referral list visible even in a collapsing theme", async ({
+  page,
+}) => {
+  await page.setViewportSize(MOBILE_VIEWPORT);
+  await page.goto("/demo/runtime/admin/appearance?theme_preview=dark&lang=ru");
+  await page.locator(".appearance-preferences-trigger").click();
+  const toggle = page.getByRole("switch", { name: "Сворачивать список реферальных бонусов" });
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await page
+    .locator(".appearance-action-bar")
+    .getByRole("button", { name: "Сохранить", exact: true })
+    .click();
+  await expect(page.locator(".appearance-unsaved-note")).toBeHidden();
+  await page.reload();
+  await page.locator(".appearance-preferences-trigger").click();
+  await expect(toggle).not.toBeChecked();
+
+  await page.goto("/demo/runtime/invite?theme_preview=ascii");
+  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
+  await expect(page.locator(".referral-bonus-disclosure")).toHaveCount(0);
   await page.locator(".referral-tariff-summary").first().click();
   await expect(page.locator(".referral-bonus-row-nested").first()).toBeVisible();
 });

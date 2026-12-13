@@ -324,6 +324,15 @@ SETTINGS_MANIFEST: list[SettingField] = [
         optional=False,
     ),
     SettingField(
+        "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+        "bool",
+        "appearance",
+        "Collapse referral bonuses",
+        "In Bonuses, hide the plan list until the user expands it. "
+        "Turn this off to always show the list.",
+        optional=False,
+    ),
+    SettingField(
         "WEBAPP_DEFAULT_THEME",
         "string",
         "appearance",

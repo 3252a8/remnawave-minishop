@@ -386,11 +386,12 @@ def test_compact_login_toggles_are_localized():
         assert global_field["i18n_description_key"] in messages
 
 
-def test_checkout_addon_ux_toggles_are_appearance_settings():
+def test_webapp_behavior_toggles_are_appearance_settings():
     manifest = _manifest_by_key()
     for key in (
         "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
         "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+        "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
     ):
         field = manifest[key]
         assert field["type"] == "bool"

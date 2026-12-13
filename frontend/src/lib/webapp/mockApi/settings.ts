@@ -38,6 +38,7 @@ function demoRuntimeSettingValue(key: string): unknown {
       DEV_MOCK.config.checkoutAddonValueAnimationEnabled ?? true,
     WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT:
       DEV_MOCK.config.checkoutAddonEditorExpandedByDefault ?? false,
+    WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE: DEV_MOCK.config.referralBonusListCollapsible ?? true,
     SERVER_STATUS_SHOW_ON_HOME: DEV_MOCK.config.serverStatusShowOnHome ?? false,
     TRIAL_WITHOUT_OAUTH_ENABLED: DEV_MOCK.config.trialWithoutOauthEnabled ?? true,
     TRIAL_CAPTCHA_ENABLED: Boolean(DEV_MOCK.data.settings.trial_captcha_enabled),
@@ -177,6 +178,9 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
   }
   if (key === "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT") {
     DEV_MOCK.config.checkoutAddonEditorExpandedByDefault = Boolean(value);
+  }
+  if (key === "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE") {
+    DEV_MOCK.config.referralBonusListCollapsible = Boolean(value);
   }
   if (key === "SERVER_STATUS_SHOW_ON_HOME") {
     DEV_MOCK.config.serverStatusShowOnHome = Boolean(value);

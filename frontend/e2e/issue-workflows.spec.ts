@@ -474,6 +474,7 @@ for (const [device, viewport] of devices) {
       has: page.getByRole("textbox", { name: ru.wa_gift_link_webapp, exact: true }),
     });
     await expect(gift).toBeVisible();
+    await page.locator(".referral-bonus-summary").click();
     await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
     await expect(page.locator(".referral-tariff-dropdown").first()).toContainText(
       "Standard, Premium"

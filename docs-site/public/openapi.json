@@ -23423,6 +23423,10 @@
             "title": "Recommendedauthproviders",
             "type": "array"
           },
+          "referralBonusListCollapsible": {
+            "title": "Referralbonuslistcollapsible",
+            "type": "boolean"
+          },
           "registrationInviteOnlyEnabled": {
             "title": "Registrationinviteonlyenabled",
             "type": "boolean"
@@ -23504,6 +23508,7 @@
           "compactLoginEnabled",
           "checkoutAddonValueAnimationEnabled",
           "checkoutAddonEditorExpandedByDefault",
+          "referralBonusListCollapsible",
           "themesDir",
           "themePreviewKey",
           "logoUrl",

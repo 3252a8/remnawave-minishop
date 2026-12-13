@@ -39,6 +39,7 @@ class WebAppSettings(BaseModel):
     compact_login_enabled: bool
     checkout_addon_value_animation_enabled: bool
     checkout_addon_editor_expanded_by_default: bool
+    referral_bonus_list_collapsible: bool
     logo_url: str | None
     favicon_use_custom: bool
     favicon_url: str | None

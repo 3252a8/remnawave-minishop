@@ -4018,6 +4018,8 @@
   "admin_settings_field_webapp_checkout_addon_value_animation_enabled_label": "Анимация значений параметров тарифа",
   "admin_settings_field_webapp_checkout_addon_editor_expanded_by_default_description": "Открывает редактор параметров тарифа сразу при показе оформления.",
   "admin_settings_field_webapp_checkout_addon_editor_expanded_by_default_label": "Разворачивать параметры тарифа по умолчанию",
+  "admin_settings_field_webapp_referral_bonus_list_collapsible_description": "В разделе «Бонусы» список тарифов изначально свёрнут. Выключите, чтобы сразу показывать все тарифы.",
+  "admin_settings_field_webapp_referral_bonus_list_collapsible_label": "Сворачивать список реферальных бонусов",
   "admin_settings_field_webapp_logo_url_label": "URL логотипа",
   "admin_settings_field_webapp_favicon_use_custom_label": "Использовать отдельную favicon",
   "admin_settings_field_webapp_favicon_url_label": "URL отдельной favicon",

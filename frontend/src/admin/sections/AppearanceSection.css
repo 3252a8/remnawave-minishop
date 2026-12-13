@@ -855,37 +855,59 @@
 }
 
 @media (max-width: 720px) {
-  .appearance-brand-accordion-header {
-    align-items: flex-start;
-    flex-wrap: wrap;
+  .appearance-brand-accordion-trigger {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 8px;
+    padding: 0 0 12px;
   }
 
-  .appearance-brand-accordion-trigger {
-    padding-bottom: 8px;
+  .appearance-brand-accordion-copy,
+  .appearance-logo-grid .appearance-controls,
+  .appearance-logo-grid .appearance-control-card {
+    display: contents;
+  }
+
+  .appearance-brand-accordion-copy small {
+    grid-area: 2 / 1 / auto / -1;
   }
 
   .appearance-brand-accordion-actions {
-    width: 100%;
+    flex-wrap: wrap;
     justify-content: flex-end;
   }
 
   .appearance-logo-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
   }
 
   .appearance-logo-preview {
     grid-row: auto;
+    width: 100%;
     height: auto;
-    width: min(164px, 100%);
+    padding: 6px;
   }
 
-  .appearance-favicon-preview {
-    width: min(140px, 100%);
-    height: auto;
+  .appearance-favicon-grid {
+    padding-top: 16px;
+  }
+
+  .appearance-favicon-grid .appearance-switch {
+    grid-area: 1 / 1 / auto / -1;
   }
 
   .appearance-url-row {
-    grid-template-columns: 1fr;
+    grid-column: 1 / -1;
+  }
+
+  .appearance-url-row .appearance-control.input {
+    font-size: 16px;
+  }
+
+  .appearance-url-row .input::placeholder {
+    font-size: 13px;
   }
 
   .appearance-logo-scale-row {
@@ -938,5 +960,11 @@
     grid-template-areas:
       "key key"
       "picker value";
+  }
+}
+
+@media (max-width: 379px) {
+  .appearance-url-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

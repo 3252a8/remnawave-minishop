@@ -557,6 +557,7 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
             "checkoutAddonEditorExpandedByDefault": bool(
                 webapp_settings.checkout_addon_editor_expanded_by_default
             ),
+            "referralBonusListCollapsible": bool(webapp_settings.referral_bonus_list_collapsible),
             "themesCatalog": themes_payload,
             "themesDir": settings.WEBAPP_THEMES_DIR,
             "themePreviewKey": preview_key,

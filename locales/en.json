@@ -4018,6 +4018,8 @@
   "admin_settings_field_webapp_checkout_addon_value_animation_enabled_label": "Animate tariff parameter values",
   "admin_settings_field_webapp_checkout_addon_editor_expanded_by_default_description": "Open the tariff parameter editor when checkout is shown.",
   "admin_settings_field_webapp_checkout_addon_editor_expanded_by_default_label": "Expand tariff parameters by default",
+  "admin_settings_field_webapp_referral_bonus_list_collapsible_description": "In Bonuses, hide the plan list until the user expands it. Turn this off to always show the list.",
+  "admin_settings_field_webapp_referral_bonus_list_collapsible_label": "Collapse referral bonuses",
   "admin_settings_field_webapp_logo_url_label": "WebApp Logo URL",
   "admin_settings_field_webapp_favicon_use_custom_label": "Use separate favicon",
   "admin_settings_field_webapp_favicon_url_label": "Separate favicon URL",

@@ -90,6 +90,7 @@ test("the referral storefront shows the friend's balance only for eligible perio
     );
   });
   await page.goto("/demo/runtime/invite?theme_preview=dark&lang=ru");
+  await page.locator(".referral-bonus-summary").click();
   const grouped = page.locator(".referral-tariff-dropdown").first();
   const summary = grouped.locator("summary");
   if (!(await grouped.evaluate((el) => (el as HTMLDetailsElement).open))) await summary.click();

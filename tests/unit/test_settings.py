@@ -65,6 +65,11 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(configured.webapp_settings.compact_login_enabled)
         self.assertEqual(configured.webapp_wide_auth_providers, ["telegram", "passkey"])
 
+    def test_referral_bonus_list_is_collapsible_unless_disabled(self):
+        self.assertTrue(self._settings().webapp_settings.referral_bonus_list_collapsible)
+        configured = self._settings(WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE=False)
+        self.assertFalse(configured.webapp_settings.referral_bonus_list_collapsible)
+
     def test_checkout_addon_ux_defaults_and_overrides(self):
         defaults = self._settings().webapp_settings
         self.assertTrue(defaults.checkout_addon_value_animation_enabled)

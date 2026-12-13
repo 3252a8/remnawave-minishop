@@ -77,6 +77,7 @@
     "WEBAPP_COMPACT_LOGIN_ENABLED",
     "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
     "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+    "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
     "WEBAPP_LOGO_URL",
     "WEBAPP_FAVICON_URL",
     "WEBAPP_FAVICON_USE_CUSTOM",
@@ -202,6 +203,17 @@
       descriptionFallback: "Open the tariff parameter editor when checkout is shown.",
       enabled: checkoutAddonEditorExpandedByDefault,
       onChange: setCheckoutAddonEditorExpandedByDefault,
+    },
+    {
+      key: "referral-bonus-list",
+      labelKey: "settings_field_webapp_referral_bonus_list_collapsible_label",
+      labelFallback: "Collapse referral bonuses",
+      descriptionKey: "settings_field_webapp_referral_bonus_list_collapsible_description",
+      descriptionFallback:
+        "In Bonuses, hide the plan list until the user expands it. Turn this off to always show the list.",
+      enabled: boolAppearanceSettingValue("WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", true),
+      onChange: (enabled: boolean) =>
+        settingsStore.markDirty("WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", enabled),
     },
   ]);
 

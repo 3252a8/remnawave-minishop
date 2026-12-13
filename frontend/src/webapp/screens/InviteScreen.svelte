@@ -43,6 +43,7 @@
     referralProgramEnabled?: boolean;
     referralBonusDetails?: ReferralBonusDetail[];
     referralBonusListMode?: ReferralBonusListMode;
+    referralBonusListCollapsible?: boolean;
     saveRewardChoice?: (choice: "days" | "balance") => Promise<boolean>;
     referralOneBonusPerReferee?: boolean;
     referralWelcomeBonusDays?: number;
@@ -57,6 +58,7 @@
     referralProgramEnabled = true,
     referralBonusDetails = [],
     referralBonusListMode = "plain",
+    referralBonusListCollapsible = true,
     saveRewardChoice = async () => false,
     referralOneBonusPerReferee = false,
     referralWelcomeBonusDays = 0,
@@ -84,9 +86,6 @@
   const stats = $derived(referralStats(referral));
   const totals = $derived(referral?.received_reward_totals);
   const welcomePremium = $derived(Number(referral?.welcome_premium_gb || 0));
-  const periodBonusListCollapsible = $derived(referralBonusListMode !== "plain");
-  // Mirrors the traffic reset disclosure in HomeScreen.svelte: the theme picks
-  // the default state, the reader can still expand and collapse it by hand.
   const PERIOD_BONUS_LIST_ID = "referral-bonus-period-list";
   const PERIOD_BONUS_LIST_TRANSITION = { duration: 220 };
   let periodBonusListOpen = $state(false);
@@ -172,10 +171,6 @@
       }
     );
   }
-
-  $effect(() => {
-    periodBonusListOpen = referralBonusListMode === "expanded";
-  });
 
   function daysRange(minDays: unknown, maxDays: unknown): string {
     return t("wa_referral_bonus_range_days", {
@@ -397,7 +392,7 @@
                     >
                   </div>
                 {/if}
-                {#if referralBonusDetails.length && periodBonusListCollapsible}
+                {#if referralBonusDetails.length && referralBonusListCollapsible}
                   <div
                     class="referral-bonus-disclosure"
                     data-open={periodBonusListOpen ? "true" : undefined}

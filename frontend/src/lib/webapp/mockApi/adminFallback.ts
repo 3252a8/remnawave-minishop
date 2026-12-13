@@ -423,6 +423,11 @@ export function adminFallbackResponse(
           updates.WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT
         );
       }
+      if (Object.prototype.hasOwnProperty.call(updates, "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE")) {
+        DEV_MOCK.config.referralBonusListCollapsible = Boolean(
+          updates.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE
+        );
+      }
       if (Object.prototype.hasOwnProperty.call(updates, "SERVER_STATUS_SHOW_ON_HOME")) {
         DEV_MOCK.config.serverStatusShowOnHome = Boolean(updates.SERVER_STATUS_SHOW_ON_HOME);
       }
@@ -669,6 +674,13 @@ export function adminFallbackResponse(
               section: "appearance",
               label: "Expand tariff parameters by default",
               value: Boolean(DEV_MOCK.config.checkoutAddonEditorExpandedByDefault),
+            },
+            {
+              key: "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+              type: "bool",
+              section: "appearance",
+              label: "Collapse referral bonuses",
+              value: DEV_MOCK.config.referralBonusListCollapsible ?? true,
             },
             {
               key: "WEBAPP_LOGO_URL",

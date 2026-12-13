@@ -160,6 +160,7 @@ export const DEV_MOCK: PreviewMock = {
     wideAuthProviders: ["email"],
     checkoutAddonValueAnimationEnabled: true,
     checkoutAddonEditorExpandedByDefault: false,
+    referralBonusListCollapsible: true,
     privacyPolicyUrl: "https://example.com/privacy",
     userAgreementUrl: "https://example.com/agreement",
     currency: "RUB",
