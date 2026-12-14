@@ -804,14 +804,19 @@ def observe_role(root: Path, role: str, generation: int, status: str) -> None:
             "generation": generation,
             "status": status,
         }
-        if all(
+        active = all(
             state["observations"].get(name)
             == {"generation": state["generation"], "status": "active"}
             for name in ("backend", "worker")
-        ):
+        )
+        if active:
             for entry in state["installations"].values():
                 entry["status"] = "active" if entry["enabled"] else "disabled"
         _write_state(root, state)
+        if active and state.get("prepared_generation") == generation:
+            from .package_retention import prune_releases
+
+            prune_releases(root, state)
 
 
 def mark_generation(root: Path, generation: int, *, prepared: bool, error: str = "") -> None:

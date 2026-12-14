@@ -27,6 +27,7 @@ from bot.plugins.packages import (
     inspect_archive,
     managed_entry_points,
     mark_generation,
+    observe_role,
     read_state,
     remove_plugin,
     set_enabled,
@@ -319,6 +320,88 @@ def test_image_package_bootstrap_is_idempotent_across_roles(
     bootstrap_image_package(tmp_path, "backend")
     bootstrap_image_package(tmp_path, "worker")
     assert read_state(tmp_path)["installations"]["sample-plugin"]["enabled"] is False
+
+
+def test_existing_image_releases_are_pruned_only_after_both_roles_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    archive = tmp_path / "image.zip"
+    key = tmp_path / "publisher.pub"
+    key.write_bytes(base64.b64encode(private.public_key().public_bytes_raw()))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(archive))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(key))
+    releases = tmp_path / "releases/sample-plugin"
+    versions = [
+        _archive(private, files={"backend/sample_plugin_module.py": f"loaded = {n}\n".encode()})
+        for n in range(4)
+    ]
+    paths = [releases / hashlib.sha256(body).hexdigest() for body in versions]
+    for body in versions:
+        archive.write_bytes(body)
+        bootstrap_image_package(tmp_path, "backend")
+    # A downgrade and a repeated start must use the installation journal, not mtimes.
+    archive.write_bytes(versions[1])
+    bootstrap_image_package(tmp_path, "backend")
+    bootstrap_image_package(tmp_path, "backend")
+    bootstrap_image_package(tmp_path, "worker")
+    generation = read_state(tmp_path)["generation"]
+    mark_generation(tmp_path, generation, prepared=True)
+    observe_role(tmp_path, "backend", generation, "active")
+    observe_role(tmp_path, "worker", generation, "safe_mode")
+    observe_role(tmp_path, "worker", generation - 1, "active")
+    assert all(path.is_dir() for path in paths)
+    unknown = releases / ("f" * 64)
+    unknown.mkdir()
+    observe_role(tmp_path, "worker", generation, "active")
+    assert set(releases.iterdir()) == {paths[1], paths[3], unknown}
+    observe_role(tmp_path, "backend", generation, "active")
+    assert read_state(tmp_path)["generation"] == generation
+    assert set(releases.iterdir()) == {paths[1], paths[3], unknown}
+    archive.write_bytes(versions[0])
+    bootstrap_image_package(tmp_path, "backend")
+    mark_generation(tmp_path, generation + 1, prepared=True)
+    observe_role(tmp_path, "worker", generation + 1, "active")
+    observe_role(tmp_path, "backend", generation + 1, "active")
+    assert (paths[0] / "backend/sample_plugin_module.py").read_bytes() == b"loaded = 0\n"
+    assert set(releases.iterdir()) == {paths[0], paths[1], unknown}
+
+
+def test_disabled_package_retention_retries_detached_release_and_skips_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    _trust(tmp_path, private)
+    releases = tmp_path / "releases/sample-plugin"
+    paths = []
+    for generation in range(4):
+        body = _archive(
+            private, files={"backend/sample_plugin_module.py": f"loaded = {generation}\n".encode()}
+        )
+        staged = stage_archive(tmp_path, body, actor=7)
+        activate_staged(tmp_path, staged["operation_id"], staged["digest"], 7, generation)
+        paths.append(releases / staged["digest"])
+    outside = tmp_path / "outside"
+    paths[0].rename(outside)
+    try:
+        paths[0].symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory symlinks are unavailable")
+    mark_generation(tmp_path, 4, prepared=True)
+    observe_role(tmp_path, "backend", 4, "active")
+    with monkeypatch.context() as patch:
+
+        def busy(path: Path) -> None:
+            raise PermissionError(path)
+
+        patch.setattr("bot.plugins.package_retention.shutil.rmtree", busy)
+        observe_role(tmp_path, "worker", 4, "active")
+    assert not paths[1].exists()
+    assert (releases / f".retired-{paths[1].name}").is_dir()
+    observe_role(tmp_path, "worker", 4, "active")
+    assert set(releases.iterdir()) == {paths[0], paths[2], paths[3]}
+    assert paths[0].is_symlink() and (outside / "plugin.json").is_file()
+    assert read_state(tmp_path)["installations"]["sample-plugin"]["status"] == "disabled"
 
 
 def test_image_package_rejects_invalid_signature_before_pinning_publisher(
