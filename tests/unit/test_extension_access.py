@@ -154,6 +154,34 @@ def test_customer_assets_cannot_expose_administrative_bundle(registry, tmp_path)
             asyncio.run(extension_runtime.extension_asset_route(revalidation))
 
 
+def test_customer_assets_reject_a_redirected_frontend_directory(
+    registry, tmp_path, symlink_support
+):
+    registry.register("devices", "1", ExtensionContributions())
+    digest = "a" * 64
+    release = tmp_path / "releases/devices" / digest
+    release.mkdir(parents=True)
+    (release / "frontend").symlink_to(tmp_path, target_is_directory=True)
+    data = b"export const customer = true;"
+    (tmp_path / "customer.js").write_bytes(data)
+    manifest = {
+        "frontend": {"user": {"entry": "customer.js"}},
+        "files": {"frontend/customer.js": hashlib.sha256(data).hexdigest()},
+    }
+    (release / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+    state = {"installations": {"devices": {"enabled": True, "digest": digest}}}
+    request = SimpleNamespace(
+        match_info={"owner": "devices", "digest": digest, "path": "customer.js"}
+    )
+    with (
+        patch.object(extension_runtime, "user_context", context),
+        patch.object(extension_runtime, "package_root", return_value=tmp_path),
+        patch.object(extension_runtime, "read_state", return_value=state),
+        pytest.raises(web.HTTPNotFound),
+    ):
+        asyncio.run(extension_runtime.extension_asset_route(request))
+
+
 def test_resource_uses_server_identity_and_never_caches_private_data(registry):
     async def resolve(user, key):
         assert user.user_id == 42

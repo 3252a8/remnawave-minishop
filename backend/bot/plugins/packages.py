@@ -93,6 +93,19 @@ def _path(name: str) -> PurePosixPath:
     return path
 
 
+def read_frontend_asset(release: Path, relative: str) -> bytes | None:
+    """Read a manifest-approved asset only inside this release's frontend tree."""
+    try:
+        # Keep frontend itself inside the release even if it is replaced by a symlink.
+        frontend = release.resolve(strict=True) / "frontend"
+        target = (frontend / _path(relative)).resolve(strict=True)
+        if not target.is_relative_to(frontend) or not target.is_file():
+            return None
+        return target.read_bytes()
+    except (FileNotFoundError, NotADirectoryError, ValueError, RuntimeError):
+        return None
+
+
 def _canonical_manifest(manifest: dict[str, Any]) -> bytes:
     return json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
         "utf-8"

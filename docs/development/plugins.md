@@ -429,7 +429,9 @@ Push `refs/tags/vX.Y.Z` запускает release job. Он отклоняет 
 ZIP содержит `plugin.json`, `signatures/ed25519.sig`, файлы `backend/` и, при наличии интерфейса,
 `frontend/`. Для первой установки добавьте в `plugin.json` поле `publisher_public_key` —
 base64 от 32 байт открытого Ed25519-ключа. Поле `files` перечисляет SHA-256 каждого
-payload-файла. Подпись охватывает
+payload-файла. Для админки и кабинета Minishop отдаёт только перечисленные в `files`
+ресурсы из `frontend/`. Если символическая ссылка ведёт за пределы этого каталога,
+сервер возвращает HTTP 404. Подпись охватывает
 канонический JSON manifest: UTF-8, отсортированные ключи, разделители `,` и `:`, без пробелов.
 `publisher_fingerprint` — SHA-256 от 32 байт открытого Ed25519-ключа. В manifest указываются
 `schema_version: 1`, `id`, `version`, `publisher`, `plugin_api: 1`, `frontend_host_api: 1`,

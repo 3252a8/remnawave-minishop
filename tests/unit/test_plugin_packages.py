@@ -13,9 +13,12 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from bot.app.web.admin_api_impl import plugin_packages
 from bot.plugins.package_backup import snapshot_packages
 from bot.plugins.packages import (
     PluginPackageError,
@@ -218,6 +221,52 @@ def test_archive_rejects_case_collisions_and_bad_signature(tmp_path: Path) -> No
     other = Ed25519PrivateKey.generate()
     with pytest.raises(PluginPackageError, match="invalid_package_signature"):
         inspect_archive(tmp_path, _archive(other))
+
+
+def test_admin_assets_stay_inside_the_selected_frontend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, symlink_support: None
+) -> None:
+    digest = "a" * 64
+    installation = {"digest": digest, "enabled": False}
+    state = {"installations": {"sample-plugin": installation}}
+    monkeypatch.setattr(plugin_packages, "_require_admin_user_id", lambda _: 1)
+    monkeypatch.setattr(plugin_packages, "package_root", lambda: tmp_path)
+    monkeypatch.setattr(plugin_packages, "read_state", lambda _: state)
+    release = tmp_path / "releases/sample-plugin" / digest
+    assets = release / "frontend/assets"
+    assets.mkdir(parents=True)
+    data = b"sample"
+    (assets / "preview.png").write_bytes(data)
+    (assets / "unlisted.js").write_bytes(data)
+    (release / "outside.js").write_bytes(data)
+    (assets / "entry.js").symlink_to(release / "outside.js")
+    manifest = {
+        "frontend": {"preview": "assets/preview.png"},
+        "files": {
+            "frontend/assets/preview.png": hashlib.sha256(data).hexdigest(),
+            "frontend/assets/entry.js": hashlib.sha256(data).hexdigest(),
+        },
+    }
+    (release / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    async def fetch(path: str) -> int:
+        request = make_mocked_request(
+            "GET",
+            f"/api/admin/plugins/assets/sample-plugin/{digest}/{path}",
+            match_info={"plugin_id": "sample-plugin", "digest": digest, "path": path},
+        )
+        response: web.Response = await plugin_packages.admin_plugin_asset_route(request)
+        return response.status
+
+    assert asyncio.run(fetch("assets/preview.png")) == 200
+    installation["enabled"] = True
+    assert asyncio.run(fetch("assets/unlisted.js")) == 404
+    assert asyncio.run(fetch("assets/entry.js")) == 404
+    (assets / "entry.js").unlink()
+    (assets / "entry.js").write_bytes(data)
+    assert asyncio.run(fetch("assets/entry.js")) == 200
+    (assets / "entry.js").write_bytes(b"changed")
+    assert asyncio.run(fetch("assets/entry.js")) == 503
 
 
 def test_hidden_runtime_section_requires_boolean_flag(tmp_path: Path) -> None:
