@@ -12,6 +12,7 @@ from bot.middlewares.i18n import JsonI18n, get_i18n_instance
 from bot.services.device_topup_availability import resolve_device_topup_availability
 from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.subscription_service_impl.hwid_limits import resolve_hwid_base_limit
+from bot.services.trial_days import TRIAL_DAYS_START_FROM_PAYMENT
 from config.settings import Settings
 from config.subscription_periods import (
     checkout_duration_days,
@@ -55,6 +56,19 @@ class BasePaymentQuote:
     checkout_addon_stars: int = 0
     duration_days: int | None = None
     period_start: datetime | None = None
+
+
+def _known_period_start(context: CheckoutPricingContext | None) -> datetime | None:
+    """When the bought period starts, as the activation will decide it."""
+
+    if context is None:
+        return None
+    if (
+        context.complimentary_remaining_period
+        and context.trial_days_strategy == TRIAL_DAYS_START_FROM_PAYMENT
+    ):
+        return datetime.now(UTC)
+    return context.active_end_at
 
 
 def _subscription_effective_hwid_limit(
@@ -598,9 +612,7 @@ async def _resolve_base_payment_quote(
             checkout_addon_amount=bundle.addon_amount,
             checkout_addon_stars=bundle.addon_stars,
             duration_days=duration_days,
-            period_start=checkout_pricing_context.active_end_at
-            if checkout_pricing_context
-            else None,
+            period_start=_known_period_start(checkout_pricing_context),
         ),
         None,
     )

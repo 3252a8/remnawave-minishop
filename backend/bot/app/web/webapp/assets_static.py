@@ -11,6 +11,11 @@ from aiohttp import web
 from bot.app.web.context import (
     get_settings,
 )
+from bot.services.checkout_layout_schema import (
+    CHECKOUT_FIGURES,
+    CHECKOUT_OBJECTS,
+    CHECKOUT_PICTURES,
+)
 from config.settings import Settings
 
 from .asset_paths import APP_ROOT, ASSET_DIR
@@ -30,6 +35,24 @@ PROVIDER_LOGO_SOURCE_DIR = APP_ROOT / "frontend" / "public" / "provider-logos"
 FLAG_FONT_FILENAME = "TwemojiCountryFlags.woff2"
 FLAG_FONT_MAX_BYTES = 128 * 1024
 FLAG_FONT_SOURCE_PATH = APP_ROOT / "frontend" / "public" / "fonts" / FLAG_FONT_FILENAME
+CHECKOUT_FONT_FILENAMES = frozenset(
+    {
+        "Spectral.woff2",
+        "Manrope-Latin.woff2",
+        "Manrope-Cyrillic.woff2",
+        "IBMPlexMono-SemiBold-Latin.woff2",
+        "IBMPlexMono-SemiBold-Cyrillic.woff2",
+    }
+)
+CHECKOUT_FONT_SOURCE_DIR = APP_ROOT / "frontend" / "public" / "fonts"
+CHECKOUT_ART_SOURCE_DIR = APP_ROOT / "frontend" / "public" / "checkout-art"
+CHECKOUT_ART_FILENAMES = frozenset(
+    {"grain.webp"}
+    | {f"{name}-{tone}.webp" for name in CHECKOUT_PICTURES for tone in ("light", "dark")}
+)
+CHECKOUT_GLASS_NAMES = frozenset({*CHECKOUT_FIGURES, *CHECKOUT_OBJECTS})
+# "coin-rub-dark.webp", "ring-light-75.webp", "shield-dark.mp4": an object of the set first.
+CHECKOUT_GLASS_FILENAME = re.compile(r"([a-z0-9]+)(?:-[a-z0-9]+)+\.(webp|mp4)")
 _PROVIDER_LOGO_NAME_CHARS = frozenset(string.ascii_letters + string.digits + "_-")
 _PROVIDER_LOGO_NAME_MAX_LEN = 64
 
@@ -83,20 +106,74 @@ def _provider_logo_asset_path(filename: str) -> Path:
 
 
 async def flag_font_asset_route(request: web.Request) -> web.Response:
+    return _bundled_font_response(
+        request, FLAG_FONT_FILENAME, FLAG_FONT_SOURCE_PATH, "flag_font_not_found"
+    )
+
+
+async def checkout_font_asset_route(request: web.Request) -> web.Response:
+    """A font of purchase windows; only a template that asks for it loads it."""
+
+    filename = str(request.match_info.get("filename") or "")
+    if filename not in CHECKOUT_FONT_FILENAMES:
+        raise web.HTTPNotFound(text="checkout_font_not_found")
+    return _bundled_font_response(
+        request, filename, CHECKOUT_FONT_SOURCE_DIR / filename, "checkout_font_not_found"
+    )
+
+
+def _bundled_font_response(
+    request: web.Request, filename: str, source_path: Path, missing: str
+) -> web.Response:
     settings: Settings = get_settings(request)
     if not settings.WEBAPP_ENABLED:
         raise web.HTTPNotFound(text="webapp_disabled")
 
-    built_path = ASSET_DIR / "fonts" / FLAG_FONT_FILENAME
-    path = built_path if built_path.is_file() else FLAG_FONT_SOURCE_PATH
+    built_path = ASSET_DIR / "fonts" / filename
+    path = built_path if built_path.is_file() else source_path
     try:
         body = _read_template_binary_cached(path)
     except OSError:
-        raise web.HTTPNotFound(text="flag_font_not_found") from None
+        raise web.HTTPNotFound(text=missing) from None
     if not body or len(body) > FLAG_FONT_MAX_BYTES:
-        raise web.HTTPNotFound(text="flag_font_not_found")
+        raise web.HTTPNotFound(text=missing)
 
     response = web.Response(body=body, content_type="font/woff2")
+    response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+async def checkout_art_asset_route(request: web.Request) -> web.Response:
+    """A built-in checkout picture; its address carries the version of the file."""
+
+    settings: Settings = get_settings(request)
+    filename = str(request.match_info.get("filename") or "")
+    if not settings.WEBAPP_ENABLED or filename not in CHECKOUT_ART_FILENAMES:
+        raise web.HTTPNotFound(text="checkout_art_not_found")
+    return _checkout_art_response(filename, "image/webp")
+
+
+async def checkout_glass_asset_route(request: web.Request) -> web.Response:
+    """A still picture or a clip of a built-in glass object, versioned in the same way."""
+
+    settings: Settings = get_settings(request)
+    match = CHECKOUT_GLASS_FILENAME.fullmatch(str(request.match_info.get("filename") or ""))
+    if not settings.WEBAPP_ENABLED or not match or match[1] not in CHECKOUT_GLASS_NAMES:
+        raise web.HTTPNotFound(text="checkout_art_not_found")
+    content_type = "video/mp4" if match[2] == "mp4" else "image/webp"
+    return _checkout_art_response(f"glass/{match[0]}", content_type)
+
+
+def _checkout_art_response(filename: str, content_type: str) -> web.Response:
+    built_path = ASSET_DIR / "checkout-art" / filename
+    path = built_path if built_path.is_file() else CHECKOUT_ART_SOURCE_DIR / filename
+    try:
+        body = _read_template_binary_cached(path)
+    except OSError:
+        raise web.HTTPNotFound(text="checkout_art_not_found") from None
+
+    response = web.Response(body=body, content_type=content_type)
     response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response

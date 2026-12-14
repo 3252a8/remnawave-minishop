@@ -150,6 +150,18 @@
 .theme-key-ascii .method-card,
 .theme-key-ascii .settings-row,
 .theme-key-ascii .option-row,
+.theme-key-ascii .co-option,
+.theme-key-ascii .co-period-card,
+.theme-key-ascii .co-tariff-card,
+.theme-key-ascii .co-tile,
+.theme-key-ascii .co-current,
+.theme-key-ascii .co-pair-card,
+.theme-key-ascii .co-pair-choice button,
+.theme-key-ascii .co-changes,
+.theme-key-ascii .co-place,
+.theme-key-ascii .co-sum-after,
+.theme-key-ascii .co-sum-presets button,
+.theme-key-ascii .co-order,
 .theme-key-ascii .tariff-selected-card,
 .theme-key-ascii .tariff-action-card,
 .theme-key-ascii .tariff-warning-card,
@@ -236,6 +248,10 @@
 }
 
 .theme-key-ascii .btn:hover:not(:disabled),
+.theme-key-ascii .co-icon-button:hover,
+.theme-key-ascii .co-stepper-button:hover:not(:disabled),
+.theme-key-ascii .co-pair-choice button:hover,
+.theme-key-ascii .co-sum-presets button:hover:not(:disabled),
 .theme-key-ascii .admin-btn:hover:not(:disabled),
 .theme-key-ascii .admin-nav-item:hover,
 .theme-key-ascii .admin-tabs-trigger:hover,
@@ -262,6 +278,9 @@
 .theme-key-ascii .period-card.active,
 .theme-key-ascii .method-card.active,
 .theme-key-ascii .option-row.active,
+.theme-key-ascii .co-segmented button.is-active,
+.theme-key-ascii .co-pair-choice button.is-active,
+.theme-key-ascii .co-sum-presets button.is-active,
 .theme-key-ascii .support-new-ticket-button.active,
 .theme-key-ascii .support-status-tabs-trigger[data-state="active"],
 .theme-key-ascii .support-select-item[data-highlighted],
@@ -285,7 +304,7 @@
 
 /* Blinking caret-style focus ring. */
 @keyframes ascii-caret {
-  0%, 49% { outline-color: var(--ascii-fg); }
+  0%, 49% { outline-color: var(--ascii-caret, var(--ascii-fg)); }
   50%, 100% { outline-color: transparent; }
 }
 
@@ -296,6 +315,17 @@
 .theme-key-ascii .admin-revenue-period-btn:focus-visible,
 .theme-key-ascii .admin-mobile-toggle:focus-visible,
 .theme-key-ascii .language-select-trigger:focus-visible,
+.theme-key-ascii .co-option:focus-visible,
+.theme-key-ascii .co-period-card:focus-visible,
+.theme-key-ascii .co-tile:focus-visible,
+.theme-key-ascii .co-pair-choice button:focus-visible,
+.theme-key-ascii .co-sum-presets button:focus-visible,
+.theme-key-ascii .co-row-button:focus-visible,
+.theme-key-ascii .co-segmented button:focus-visible,
+.theme-key-ascii .co-icon-button:focus-visible,
+.theme-key-ascii .co-stepper-button:focus-visible,
+.theme-key-ascii .co-carousel-card:focus-visible .co-tariff-card,
+.theme-key-ascii .co-tariff-grid-item:focus-visible .co-tariff-card,
 .theme-key-ascii .install-platform-trigger:focus-visible,
 .theme-key-ascii .install-platform-trigger[data-state="open"],
 .theme-key-ascii .install-app-button:focus-visible,
@@ -753,6 +783,7 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 }
 
 /* Section heading prompt prefix. */
+.theme-key-ascii .checkout-block-caption::before,
 .theme-key-ascii .admin-card-head h2::before,
 .theme-key-ascii .admin-card-head h3::before,
 .theme-key-ascii .card > h2:first-child::before,
@@ -784,6 +815,9 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 
 /* ---------- Badges / chips ---------- */
 
+.theme-key-ascii .co-pill,
+.theme-key-ascii .co-save,
+.theme-key-ascii .co-tariff-label,
 .theme-key-ascii .admin-badge,
 .theme-key-ascii .admin-cn-badge {
   border: 1px solid var(--ascii-fg);
@@ -795,11 +829,17 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   letter-spacing: 0.04em;
 }
 
+.theme-key-ascii .co-pill::before,
+.theme-key-ascii .co-save::before,
+.theme-key-ascii .co-tariff-label::before,
 .theme-key-ascii .admin-badge::before,
 .theme-key-ascii .admin-cn-badge::before {
   content: "[";
 }
 
+.theme-key-ascii .co-pill::after,
+.theme-key-ascii .co-save::after,
+.theme-key-ascii .co-tariff-label::after,
 .theme-key-ascii .admin-badge::after,
 .theme-key-ascii .admin-cn-badge::after {
   content: "]";
@@ -875,6 +915,8 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 .theme-key-ascii .period-card.active svg.lucide,
 .theme-key-ascii .method-card.active svg.lucide,
 .theme-key-ascii .option-row.active svg.lucide,
+.theme-key-ascii .co-icon-button:hover svg.lucide,
+.theme-key-ascii .co-stepper-button:hover:not(:disabled) svg.lucide,
 .theme-key-ascii .admin-btn-primary svg.lucide,
 .theme-key-ascii .admin-nav-item.active svg.lucide,
 .theme-key-ascii .admin-tabs-trigger[data-state="active"] svg.lucide,
@@ -1390,8 +1432,9 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   border-radius: 0;
 }
 
-/* Render flag emoji as monochrome glyphs to stay in the console palette. */
-.theme-key-ascii .emoji-flag {
+/* Render flag emoji and tariff pictures as monochrome glyphs to stay in the console palette. */
+.theme-key-ascii .emoji-flag,
+.theme-key-ascii .co-picture {
   filter: grayscale(1) contrast(1.05);
 }
 
@@ -1528,4 +1571,559 @@ body:has(.theme-key-ascii) .app-toast {
   box-shadow: 0 0 0 1px var(--ascii-fg);
   font-family: "JetBrains Mono", "Cascadia Code", "Consolas", "Courier New",
     ui-monospace, monospace;
+}
+
+/* ============================================================
+ * Checkout templates (.checkout windows built of blocks). The
+ * shared sheet paints everything from the tokens below, so most
+ * boxes turn into 1px console frames on their own. What is chosen
+ * gets a double line and its name in reverse video; filled blocks
+ * are left to the pay button and to short switches.
+ * ============================================================ */
+
+/* A tariff's own colour has no place in a two-colour console. */
+.theme-key-ascii .checkout[data-window] {
+  --accent: var(--ascii-fg);
+  --accent-contrast: var(--ascii-bg);
+  --co-accent-ink: var(--ascii-fg);
+  --co-surface: var(--ascii-bg);
+  --co-sunken: var(--ascii-bg);
+  --co-ground: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-tariff-card,
+.theme-key-ascii .co-current {
+  --tc-accent: var(--ascii-fg);
+  --tc-ink: var(--ascii-bg);
+}
+
+/* These carry the tariff's colour in their own style attribute. */
+.theme-key-ascii .co-pair-card,
+.theme-key-ascii .co-pair-choice button {
+  --tariff-accent: var(--ascii-fg) !important;
+}
+
+/* A console has no light behind a window and no glow around a card. */
+.theme-key-ascii .co-backdrop {
+  display: none;
+}
+
+/* The boot line types itself in the corner where a full screen has its back button. */
+.theme-key-ascii.app-shell:has(.co-window:is([data-window="page"], [data-window="wide"]))::after {
+  visibility: hidden;
+}
+
+.theme-key-ascii .co-current.is-card,
+.theme-key-ascii .co-place.is-added {
+  box-shadow: none;
+}
+
+/* ---------- What is chosen ---------- */
+
+.theme-key-ascii .co-option.is-active,
+.theme-key-ascii .co-period-card.is-active,
+.theme-key-ascii .co-tariff-card.is-active,
+.theme-key-ascii .co-tile.is-active,
+.theme-key-ascii .co-pair-card.is-target {
+  border-color: var(--ascii-fg);
+  background: var(--ascii-bg);
+  color: var(--ascii-fg);
+  box-shadow:
+    inset 0 0 0 2px var(--ascii-bg),
+    inset 0 0 0 3px var(--ascii-fg);
+}
+
+.theme-key-ascii .co-option.is-active :is(b.co-option-title, .co-option-title > b),
+.theme-key-ascii .co-period-card.is-active .co-period-card-title,
+.theme-key-ascii .co-tariff-card.is-active .co-tariff-name,
+.theme-key-ascii .co-pair-card.is-target .co-pair-name,
+.theme-key-ascii .co-tile.is-active > :is(.co-tile-label, .co-tile-value):first-child,
+.theme-key-ascii .co-tile.is-active :is(
+  .co-period-card-title,
+  .co-period-featured-name > b,
+  .co-tile-title,
+  .co-tile-name
+) {
+  justify-self: start;
+  background: var(--ascii-fg);
+  box-shadow:
+    -3px 0 0 var(--ascii-fg),
+    3px 0 0 var(--ascii-fg);
+  color: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-pair-card.is-target .co-pair-name {
+  letter-spacing: 0;
+}
+
+/* Two classic pieces that templates may use keep their inverted tile. */
+.theme-key-ascii .checkout .period-card.active,
+.theme-key-ascii .checkout .method-card.active {
+  --accent: var(--ascii-bg);
+  --text: var(--ascii-bg);
+  --muted: var(--ascii-bg);
+  --co-accent-ink: var(--ascii-bg);
+  box-shadow: none;
+}
+
+/* The pay button: a block of light in a frame of its own. */
+.theme-key-ascii .checkout[data-window] .btn.payment-submit-button {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 3px var(--co-ground, var(--ascii-bg));
+}
+
+/* The filled check mark of a ticked box, and the arrow of a pay button that
+ * turns black on hover: the global rule above paints every glyph white. */
+.theme-key-ascii .checkout .ui-checkbox[data-state="checked"] {
+  border-color: var(--ascii-fg);
+  background: var(--ascii-fg);
+}
+
+.theme-key-ascii .checkout .ui-checkbox svg.lucide,
+.theme-key-ascii .co-place.is-added svg.lucide {
+  color: var(--ascii-bg) !important;
+  stroke: var(--ascii-bg) !important;
+}
+
+.theme-key-ascii .checkout .btn-primary:hover:not(:disabled) svg.lucide {
+  color: var(--ascii-fg) !important;
+  stroke: var(--ascii-fg) !important;
+}
+
+.theme-key-ascii .co-option-accent,
+.theme-key-ascii .co-saving,
+.theme-key-ascii .co-segmented button.is-active .co-saving {
+  color: inherit;
+  opacity: 1;
+}
+
+.theme-key-ascii .co-option:hover:not(:disabled):not(.is-active),
+.theme-key-ascii .co-period-card:hover:not(.is-active),
+.theme-key-ascii .co-tile:hover:not(:disabled):not(.is-active),
+.theme-key-ascii .co-segmented button:hover:not(.is-active),
+.theme-key-ascii .co-row-button:hover:not(:disabled) {
+  border-color: var(--ascii-fg);
+  background: var(--surface-hover);
+}
+
+/* A row that cannot be opened still says why ("not needed"): the words stay readable,
+ * without hatching under them. */
+.theme-key-ascii .checkout .co-row-button:disabled {
+  background: var(--ascii-bg);
+  color: var(--ascii-muted) !important;
+  opacity: 1;
+}
+
+/* A locked method says why it is locked: a dashed frame, no hatching under the words. */
+.theme-key-ascii .checkout .co-option:disabled,
+.theme-key-ascii .checkout .co-tile:disabled {
+  border-style: dashed;
+  border-color: var(--ascii-dim) !important;
+  background: var(--ascii-bg);
+  color: var(--ascii-muted) !important;
+}
+
+/* The focus caret blinks inside the option: the scroll area and the grouped
+ * rows clip anything drawn around it. */
+.theme-key-ascii .co-option:focus-visible,
+.theme-key-ascii .co-period-card:focus-visible,
+.theme-key-ascii .co-tile:focus-visible,
+.theme-key-ascii .co-row-button:focus-visible,
+.theme-key-ascii .co-segmented button:focus-visible,
+.theme-key-ascii .co-pair-choice button:focus-visible,
+.theme-key-ascii .co-sum-presets button:focus-visible,
+.theme-key-ascii .co-icon-button:focus-visible,
+.theme-key-ascii .co-stepper-button:focus-visible,
+.theme-key-ascii .co-carousel-card:focus-visible .co-tariff-card,
+.theme-key-ascii .co-tariff-grid-item:focus-visible .co-tariff-card {
+  --ascii-caret: currentColor;
+  outline-color: currentColor;
+  outline-offset: -5px;
+}
+
+/* Inside the double line of a chosen box the caret needs a gap of its own. */
+.theme-key-ascii :is(.co-option, .co-period-card, .co-tile).is-active:focus-visible,
+.theme-key-ascii :is(.co-carousel-card, .co-tariff-grid-item):focus-visible .co-tariff-card.is-active {
+  outline-offset: -8px;
+}
+
+/* ---------- Small parts ---------- */
+
+/* Radio mark: the same [x] box as a checkbox. */
+.theme-key-ascii .co-radio,
+.theme-key-ascii .co-option.is-active .co-radio {
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.theme-key-ascii .co-option.is-active .co-radio::after {
+  content: "x";
+  font-family: var(--font-mono);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Balance rows: a frame without the accent wash. */
+.theme-key-ascii .checkout .checkout-block .balance-discount,
+.theme-key-ascii .checkout .co-topup-current,
+.theme-key-ascii .checkout .co-topup-icon,
+.theme-key-ascii .checkout .balance-icon {
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .checkout:not([data-edges="lines"]) .co-topup-current {
+  border: 1px solid var(--ascii-fg);
+}
+
+/* Step bar and carousel dots: empty and filled character cells. */
+.theme-key-ascii .co-progress span {
+  height: 8px;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-carousel-dot {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-carousel-dot.is-active {
+  width: 26px;
+  background: var(--ascii-fg);
+}
+
+/* Short switches are as high as a finger needs. */
+.theme-key-ascii .co-segmented button {
+  min-height: 44px;
+}
+
+/* Monospaced prices are wide: the old and the new one may take two lines. */
+.theme-key-ascii .co-period-card .promo-price-pair {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.theme-key-ascii .checkout[data-align="center"] .co-period-card .promo-price-pair {
+  justify-content: center;
+}
+
+.theme-key-ascii .co-compare-table {
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-change + .co-change {
+  border-top-style: dashed;
+}
+
+/* The crossed-out price is told by its line; fading it too would hide the number. */
+.theme-key-ascii .checkout .promo-price-pair s {
+  opacity: 1;
+}
+
+/* ---------- Tariff cards ---------- */
+
+/* Monospaced lines fill a small card to its edge, where the lower corner is. */
+.theme-key-ascii .co-tariff-card.is-small .co-tariff-corner.is-bottom {
+  display: none;
+}
+
+.theme-key-ascii .co-tariff-picture,
+.theme-key-ascii .co-tariff-picture.is-empty {
+  background: none;
+}
+
+/* A limit that grew with an add-on has no colour of its own here: it is underlined. */
+.theme-key-ascii .co-figure.is-grown b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Two numbers side by side do not fit a narrow card in this print: each takes a
+ * line with its words after it. */
+@container (max-width: 200px) {
+  .theme-key-ascii .co-tariff-card .co-figures {
+    display: grid;
+    gap: 2px;
+  }
+
+  .theme-key-ascii .co-tariff-card .co-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1ch;
+  }
+
+  .theme-key-ascii .checkout[data-align="center"] .co-tariff-card .co-figure {
+    justify-content: center;
+  }
+
+  .theme-key-ascii .checkout[data-align="center"] .co-tariff-card .co-figure + .co-figure::before {
+    content: none;
+  }
+}
+
+/* The emblem: a letter in a box of double lines instead of rings. */
+.theme-key-ascii .co-emblem {
+  width: auto;
+  height: 66%;
+  margin: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+  box-shadow:
+    inset 0 0 0 3px var(--ascii-bg),
+    inset 0 0 0 4px var(--ascii-fg);
+}
+
+.theme-key-ascii :is(.co-tariff-thumb, .co-current.is-row) .co-emblem {
+  height: 84%;
+}
+
+.theme-key-ascii .co-emblem :is(g, .co-emblem-core) {
+  display: none;
+}
+
+.theme-key-ascii .co-emblem text {
+  fill: var(--ascii-fg);
+  font-family: var(--font-mono);
+  font-size: 130px;
+  transform: translateY(24px);
+}
+
+/* The gift ribbon: a line of the box drawing with a bow typed on it. */
+.theme-key-ascii .co-ribbon {
+  border-block: 1px solid var(--ascii-fg);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ascii-fg) 0,
+    var(--ascii-fg) 1px,
+    var(--ascii-bg) 1px,
+    var(--ascii-bg) 7px
+  );
+}
+
+.theme-key-ascii .co-ribbon svg {
+  display: none;
+}
+
+.theme-key-ascii .co-ribbon::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 0 1ch;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+  color: var(--ascii-fg);
+  content: ">o<";
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  translate: -50% -50%;
+}
+
+.theme-key-ascii .co-tariff-card.is-small .co-ribbon::after {
+  font-size: 15px;
+  line-height: 18px;
+}
+
+/* ---------- The customer's tariff and a tariff change ---------- */
+
+/* The tear line of the pass runs in dashes between two square notches. */
+.theme-key-ascii .co-current.is-card .co-current-term {
+  border-top: 1px dashed var(--ascii-fg);
+}
+
+.theme-key-ascii .co-current.is-card .co-current-term::before,
+.theme-key-ascii .co-current.is-card .co-current-term::after {
+  width: 10px;
+  border-width: 1px;
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-current.is-card .co-current-term::before {
+  left: -1px;
+}
+
+.theme-key-ascii .co-current.is-card .co-current-term::after {
+  right: -1px;
+}
+
+/* The same bar as everywhere: solid cells for what is left, a light shade for
+ * what the payment adds. */
+.theme-key-ascii .co-term-bar,
+.theme-key-ascii .co-current.is-card .co-term-bar {
+  height: 14px;
+  border: 1px solid var(--ascii-fg);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ascii-fg) 0,
+    var(--ascii-fg) 1px,
+    var(--ascii-bg) 1px,
+    var(--ascii-bg) 4px
+  );
+}
+
+.theme-key-ascii .co-term-bar::before {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ascii-fg) 0,
+    var(--ascii-fg) 6px,
+    var(--ascii-muted) 6px,
+    var(--ascii-muted) 7px
+  );
+  clip-path: inset(0 calc((1 - var(--co-term-now, 0)) * 100%) 0 0);
+  transform: none;
+}
+
+.theme-key-ascii .co-pair-card.is-current {
+  border-style: dashed;
+}
+
+.theme-key-ascii .co-pair-arrow {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+/* Two names in a row are a pair of [x] marks; three have no room for them and the
+ * chosen one is inverted, like a tab. */
+.theme-key-ascii .co-pair-choice[data-columns="2"] button::before {
+  content: "[ ] ";
+  content: "[ ] " / "";
+  white-space: pre;
+}
+
+.theme-key-ascii .co-pair-choice[data-columns="2"] button.is-active {
+  background: var(--ascii-bg);
+  box-shadow:
+    inset 0 0 0 2px var(--ascii-bg),
+    inset 0 0 0 3px var(--ascii-fg);
+  color: var(--ascii-fg);
+}
+
+.theme-key-ascii .co-pair-choice[data-columns="2"] button.is-active::before {
+  content: "[x] ";
+  content: "[x] " / "";
+}
+
+/* ---------- Devices of an add-on and the amount of a top-up ---------- */
+
+.theme-key-ascii .co-place.is-added {
+  background: var(--ascii-fg);
+}
+
+.theme-key-ascii .co-place.is-free {
+  border-style: dashed;
+  border-color: var(--ascii-dim);
+}
+
+.theme-key-ascii .co-place.is-free svg.lucide {
+  color: var(--ascii-dim) !important;
+  stroke: var(--ascii-dim) !important;
+}
+
+.theme-key-ascii .checkout .co-sum-field .input.co-sum-input:focus {
+  box-shadow: none;
+}
+
+/* ---------- Summary bar and the order of a wide window ---------- */
+
+.theme-key-ascii .co-window[data-bar].dialog-card > .dialog-footer {
+  background: var(--ascii-bg);
+}
+
+/* Monospaced words are wide: a smaller print keeps the tariff and the period on
+ * one line beside the button. */
+.theme-key-ascii .co-bar-copy b {
+  font-size: 13px;
+}
+
+.theme-key-ascii .co-bar-copy span {
+  font-size: 12px;
+}
+
+.theme-key-ascii .checkout[data-window] .checkout-block[data-view="bar"] > .payment-submit-button {
+  padding-inline: 16px;
+}
+
+/* The choices scroll away under the total: a dashed rule, not a fade. */
+.theme-key-ascii .co-order-pay {
+  padding-top: 14px;
+  border-top: 1px dashed var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-order-head {
+  border-bottom-style: dashed;
+}
+
+/* A sheet sits on the screen edge; the second shadow keeps covering the gap
+ * under it while its height animates. */
+.theme-key-ascii .dialog--sheet .checkout {
+  border-bottom: 0;
+  box-shadow: 0 160px 0 0 var(--ascii-bg);
+}
+
+/* ---------- Pictured windows (`backdrop: picture`) ----------
+ * The picture is the one colourful thing of the console; the header over its
+ * light top edge is written in ink, the cross included. */
+.theme-key-ascii .checkout[data-picture-light] .co-header.is-caption svg.lucide,
+.theme-key-ascii .checkout[data-picture-light] > .dialog-head > .dialog-close-button svg.lucide {
+  color: #04120e !important;
+  stroke: #04120e !important;
+}
+
+.theme-key-ascii .checkout .co-strip-cell.is-active .promo-price-pair :is(b, s) {
+  color: inherit;
+}
+
+.theme-key-ascii.app-shell:has(.co-window[data-window="split"])::after {
+  visibility: hidden;
+}
+
+/* ---------- Windows of thin lines (`surface.edges: lines`) ---------- */
+
+.theme-key-ascii .checkout[data-edges="lines"] .checkout-block .balance-discount {
+  background: transparent;
+}
+
+/* The choices do not run under the total here: one rule over it is enough. */
+.theme-key-ascii .co-window[data-window="split"] .co-order-pay {
+  border-top: 0;
+}
+
+/* Monospaced values are wider than the cell counts on: a name keeps its line. */
+.theme-key-ascii .co-strip-value {
+  font-size: clamp(
+    10px,
+    calc((100cqi * var(--co-span) / 12 - 17px) / (var(--co-chars, 7) * 0.61)),
+    calc(17px * var(--co-price-scale, 1))
+  );
+  letter-spacing: 0;
+}
+
+/* A locked method says why: no hatching under the words, and they are not faded. */
+.theme-key-ascii .checkout .co-strip-cell:disabled {
+  background: transparent;
+  color: var(--muted) !important;
+  border-color: var(--border) !important;
+}
+
+.theme-key-ascii .co-strip-cell:disabled:not(.is-active) {
+  opacity: 1;
+}
+
+.theme-key-ascii .co-strip-cell:disabled:not(.is-active) .co-strip-value {
+  color: inherit;
+}
+
+/* On paper the row about extra devices has no panel of its own under small print. */
+.theme-key-ascii .checkout[data-edges="lines"] .hwid-renewal-option {
+  background: transparent;
 }

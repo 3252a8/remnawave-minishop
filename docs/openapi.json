@@ -11005,6 +11005,258 @@
         "title": "CheckoutAddonsConfig",
         "type": "object"
       },
+      "CheckoutBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "badge": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "maximum": 120,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Badge"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "row",
+                  "card",
+                  "poster"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Current"
+          },
+          "expanded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expanded"
+          },
+          "figures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Figures"
+          },
+          "image_overflow": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image Overflow"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "maxProperties": 24,
+                "propertyNames": {
+                  "maxLength": 16,
+                  "minLength": 2
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "per_month": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Per Month"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result"
+          },
+          "ribbon": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ribbon"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scale"
+          },
+          "show": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "image",
+                    "description",
+                    "traffic",
+                    "devices",
+                    "locations",
+                    "premium",
+                    "from_price",
+                    "label",
+                    "corner"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 9,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Show"
+          },
+          "switcher": {
+            "anyOf": [
+              {
+                "enum": [
+                  "neighbours",
+                  "names"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Switcher"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "maxProperties": 24,
+                "propertyNames": {
+                  "maxLength": 16,
+                  "minLength": 2
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "type": {
+            "enum": [
+              "header",
+              "description",
+              "text",
+              "tariffs",
+              "limits",
+              "periods",
+              "compare",
+              "strategy",
+              "addons",
+              "amount",
+              "delivery",
+              "promo",
+              "balance",
+              "methods",
+              "summary",
+              "divider"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "View"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "CheckoutBlock",
+        "type": "object"
+      },
       "CheckoutDeviceAddonConfig": {
         "properties": {
           "enabled": {
@@ -11055,6 +11307,1318 @@
         "title": "CheckoutDeviceAddonConfig",
         "type": "object"
       },
+      "CheckoutLayout": {
+        "additionalProperties": false,
+        "description": "A complete template, as served to the Mini App and the admin editor.",
+        "properties": {
+          "animate_values": {
+            "default": true,
+            "title": "Animate Values",
+            "type": "boolean"
+          },
+          "backdrop": {
+            "default": "none",
+            "enum": [
+              "none",
+              "tariff",
+              "picture",
+              "object"
+            ],
+            "title": "Backdrop",
+            "type": "string"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Based On"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckoutBlock"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Blocks",
+            "type": "array"
+          },
+          "density": {
+            "enum": [
+              "compact",
+              "regular",
+              "relaxed"
+            ],
+            "title": "Density",
+            "type": "string"
+          },
+          "flow": {
+            "enum": [
+              "single",
+              "steps"
+            ],
+            "title": "Flow",
+            "type": "string"
+          },
+          "haptics": {
+            "default": "off",
+            "enum": [
+              "off",
+              "light",
+              "medium",
+              "heavy"
+            ],
+            "title": "Haptics",
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "motion": {
+            "enum": [
+              "smooth",
+              "subtle",
+              "none"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "name": {
+            "additionalProperties": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxProperties": 24,
+            "propertyNames": {
+              "maxLength": 16,
+              "minLength": 2
+            },
+            "title": "Name",
+            "type": "object"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "pattern": "^(?:tariff|/api/checkout-layouts/assets/([0-9a-f]{64})\\.(png|jpg|webp|svg)|builtin:(?:sphere|wave|ribbon|horizon|eclipse|sun|swirl|petals|smoke|fold|orbits|blocks|crystal|spark|globe|cube|crown|shield|planet|rocket|cloud|heart|star|atom|leaf|prism|bolt|infinity|lock|flame|gamepad|cup|server|play|key|tunnel|check|people|home|hourglass|nodes|pin|plane|mask|power|music|eye|hex|arrows|router|chip|signal1|signal2|signal3|signal|bars1|bars2|bars3|bars4|bars|ring|phones|coin|gift))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
+          },
+          "preselect": {
+            "enum": [
+              "last_paid",
+              "shortest",
+              "best_per_month",
+              "longest"
+            ],
+            "title": "Preselect",
+            "type": "string"
+          },
+          "scenarios": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CheckoutScenarioOverride"
+            },
+            "propertyNames": {
+              "enum": [
+                "first_purchase",
+                "renewal",
+                "tariff_change",
+                "addon",
+                "balance_topup",
+                "gift"
+              ]
+            },
+            "title": "Scenarios",
+            "type": "object"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "skip_single_choice": {
+            "title": "Skip Single Choice",
+            "type": "boolean"
+          },
+          "surface": {
+            "$ref": "#/components/schemas/CheckoutSurface"
+          },
+          "tariffs": {
+            "maxProperties": 60,
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$": {
+                "$ref": "#/components/schemas/CheckoutTariffAppearance"
+              }
+            },
+            "title": "Tariffs",
+            "type": "object"
+          },
+          "typography": {
+            "$ref": "#/components/schemas/CheckoutTypography"
+          },
+          "window": {
+            "$ref": "#/components/schemas/CheckoutWindowSpec"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "window",
+          "flow",
+          "skip_single_choice",
+          "preselect",
+          "motion",
+          "density",
+          "typography",
+          "tariffs",
+          "blocks",
+          "scenarios"
+        ],
+        "title": "CheckoutLayout",
+        "type": "object"
+      },
+      "CheckoutLayoutActiveBody": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "CheckoutLayoutActiveBody",
+        "type": "object"
+      },
+      "CheckoutLayoutActiveOut": {
+        "properties": {
+          "active_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Key"
+          }
+        },
+        "required": [
+          "active_key"
+        ],
+        "title": "CheckoutLayoutActiveOut",
+        "type": "object"
+      },
+      "CheckoutLayoutAssetOut": {
+        "properties": {
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "sha256"
+        ],
+        "title": "CheckoutLayoutAssetOut",
+        "type": "object"
+      },
+      "CheckoutLayoutCopyBody": {
+        "properties": {
+          "based_on": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+            "title": "Based On",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                "maxProperties": 24,
+                "propertyNames": {
+                  "maxLength": 16,
+                  "minLength": 2
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          }
+        },
+        "required": [
+          "based_on"
+        ],
+        "title": "CheckoutLayoutCopyBody",
+        "type": "object"
+      },
+      "CheckoutLayoutDraft": {
+        "additionalProperties": false,
+        "description": "A template as written or imported; missing fields come from `based_on`.",
+        "properties": {
+          "animate_values": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Animate Values"
+          },
+          "backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "tariff",
+                  "picture",
+                  "object"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Backdrop"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Based On"
+          },
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CheckoutBlock"
+                },
+                "maxItems": 30,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Blocks"
+          },
+          "density": {
+            "anyOf": [
+              {
+                "enum": [
+                  "compact",
+                  "regular",
+                  "relaxed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Density"
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "steps"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Flow"
+          },
+          "haptics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "light",
+                  "medium",
+                  "heavy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Haptics"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Key"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "smooth",
+                  "subtle",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Motion"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                "maxProperties": 24,
+                "propertyNames": {
+                  "maxLength": 16,
+                  "minLength": 2
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "pattern": "^(?:tariff|/api/checkout-layouts/assets/([0-9a-f]{64})\\.(png|jpg|webp|svg)|builtin:(?:sphere|wave|ribbon|horizon|eclipse|sun|swirl|petals|smoke|fold|orbits|blocks|crystal|spark|globe|cube|crown|shield|planet|rocket|cloud|heart|star|atom|leaf|prism|bolt|infinity|lock|flame|gamepad|cup|server|play|key|tunnel|check|people|home|hourglass|nodes|pin|plane|mask|power|music|eye|hex|arrows|router|chip|signal1|signal2|signal3|signal|bars1|bars2|bars3|bars4|bars|ring|phones|coin|gift))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
+          },
+          "preselect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "last_paid",
+                  "shortest",
+                  "best_per_month",
+                  "longest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preselect"
+          },
+          "scenarios": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CheckoutScenarioOverride"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "first_purchase",
+                    "renewal",
+                    "tariff_change",
+                    "addon",
+                    "balance_topup",
+                    "gift"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Scenarios"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "const": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Schema Version"
+          },
+          "skip_single_choice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skip Single Choice"
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutSurfaceOverride"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tariffs": {
+            "anyOf": [
+              {
+                "maxProperties": 60,
+                "patternProperties": {
+                  "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$": {
+                    "$ref": "#/components/schemas/CheckoutTariffAppearance"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tariffs"
+          },
+          "typography": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutTypographyOverride"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutWindowOverride"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "CheckoutLayoutDraft",
+        "type": "object"
+      },
+      "CheckoutLayoutImportOut": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/CheckoutLayoutItem"
+          },
+          "missing_pictures": {
+            "title": "Missing Pictures",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item",
+          "missing_pictures"
+        ],
+        "title": "CheckoutLayoutImportOut",
+        "type": "object"
+      },
+      "CheckoutLayoutItem": {
+        "properties": {
+          "based_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On"
+          },
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/CheckoutLayout"
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Name",
+            "type": "object"
+          },
+          "state": {
+            "default": "ok",
+            "enum": [
+              "ok",
+              "partial",
+              "broken"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "builtin",
+          "based_on",
+          "updated_at",
+          "layout"
+        ],
+        "title": "CheckoutLayoutItem",
+        "type": "object"
+      },
+      "CheckoutLayoutItemOut": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/CheckoutLayoutItem"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "title": "CheckoutLayoutItemOut",
+        "type": "object"
+      },
+      "CheckoutLayoutListOut": {
+        "properties": {
+          "active_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Key"
+          },
+          "layouts": {
+            "items": {
+              "$ref": "#/components/schemas/CheckoutLayoutItem"
+            },
+            "title": "Layouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "active_key",
+          "layouts"
+        ],
+        "title": "CheckoutLayoutListOut",
+        "type": "object"
+      },
+      "CheckoutLayoutSaveBody": {
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/CheckoutLayoutDraft"
+          }
+        },
+        "required": [
+          "layout"
+        ],
+        "title": "CheckoutLayoutSaveBody",
+        "type": "object"
+      },
+      "CheckoutLayoutUpdateBody": {
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/CheckoutLayoutDraft"
+          },
+          "replace_unread": {
+            "default": false,
+            "title": "Replace Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "layout"
+        ],
+        "title": "CheckoutLayoutUpdateBody",
+        "type": "object"
+      },
+      "CheckoutPicture": {
+        "description": "An uploaded picture of the store, without its bytes.",
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "used_in": {
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPictureTemplate"
+            },
+            "title": "Used In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "url",
+          "sha256",
+          "content_type",
+          "size",
+          "created_at",
+          "used_in"
+        ],
+        "title": "CheckoutPicture",
+        "type": "object"
+      },
+      "CheckoutPictureInUseOut": {
+        "properties": {
+          "error": {
+            "const": "checkout_picture_in_use",
+            "default": "checkout_picture_in_use",
+            "title": "Error",
+            "type": "string"
+          },
+          "ok": {
+            "const": false,
+            "default": false,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "used_in": {
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPictureTemplate"
+            },
+            "title": "Used In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "used_in"
+        ],
+        "title": "CheckoutPictureInUseOut",
+        "type": "object"
+      },
+      "CheckoutPictureListOut": {
+        "properties": {
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPicture"
+            },
+            "title": "Pictures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pictures"
+        ],
+        "title": "CheckoutPictureListOut",
+        "type": "object"
+      },
+      "CheckoutPictureTemplate": {
+        "description": "A template that shows a picture.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Name",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "active"
+        ],
+        "title": "CheckoutPictureTemplate",
+        "type": "object"
+      },
+      "CheckoutScenarioOverride": {
+        "additionalProperties": false,
+        "description": "One screen's own settings; a missing field takes the template's (first purchase) value.",
+        "properties": {
+          "animate_values": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Animate Values"
+          },
+          "backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "tariff",
+                  "picture",
+                  "object"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Backdrop"
+          },
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CheckoutBlock"
+                },
+                "maxItems": 30,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Blocks"
+          },
+          "density": {
+            "anyOf": [
+              {
+                "enum": [
+                  "compact",
+                  "regular",
+                  "relaxed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Density"
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "steps"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Flow"
+          },
+          "haptics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "light",
+                  "medium",
+                  "heavy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Haptics"
+          },
+          "hide": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "header",
+                    "description",
+                    "text",
+                    "tariffs",
+                    "limits",
+                    "periods",
+                    "compare",
+                    "strategy",
+                    "addons",
+                    "amount",
+                    "delivery",
+                    "promo",
+                    "balance",
+                    "methods",
+                    "summary",
+                    "divider"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hide"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "smooth",
+                  "subtle",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Motion"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "pattern": "^(?:tariff|/api/checkout-layouts/assets/([0-9a-f]{64})\\.(png|jpg|webp|svg)|builtin:(?:sphere|wave|ribbon|horizon|eclipse|sun|swirl|petals|smoke|fold|orbits|blocks|crystal|spark|globe|cube|crown|shield|planet|rocket|cloud|heart|star|atom|leaf|prism|bolt|infinity|lock|flame|gamepad|cup|server|play|key|tunnel|check|people|home|hourglass|nodes|pin|plane|mask|power|music|eye|hex|arrows|router|chip|signal1|signal2|signal3|signal|bars1|bars2|bars3|bars4|bars|ring|phones|coin|gift))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Picture"
+          },
+          "preselect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "last_paid",
+                  "shortest",
+                  "best_per_month",
+                  "longest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preselect"
+          },
+          "skip_single_choice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skip Single Choice"
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutSurfaceOverride"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "typography": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutTypographyOverride"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutWindowOverride"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "CheckoutScenarioOverride",
+        "type": "object"
+      },
+      "CheckoutSurface": {
+        "additionalProperties": false,
+        "properties": {
+          "corners": {
+            "default": "theme",
+            "enum": [
+              "theme",
+              "square"
+            ],
+            "title": "Corners",
+            "type": "string"
+          },
+          "edges": {
+            "default": "cards",
+            "enum": [
+              "cards",
+              "lines"
+            ],
+            "title": "Edges",
+            "type": "string"
+          },
+          "lead": {
+            "default": "print",
+            "enum": [
+              "print",
+              "plate"
+            ],
+            "title": "Lead",
+            "type": "string"
+          },
+          "object_motion": {
+            "default": "still",
+            "enum": [
+              "still",
+              "float"
+            ],
+            "title": "Object Motion",
+            "type": "string"
+          },
+          "palette": {
+            "default": "theme",
+            "enum": [
+              "theme",
+              "paper",
+              "studio"
+            ],
+            "title": "Palette",
+            "type": "string"
+          },
+          "tiles": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "glass"
+            ],
+            "title": "Tiles",
+            "type": "string"
+          }
+        },
+        "title": "CheckoutSurface",
+        "type": "object"
+      },
+      "CheckoutSurfaceOverride": {
+        "additionalProperties": false,
+        "properties": {
+          "corners": {
+            "anyOf": [
+              {
+                "enum": [
+                  "theme",
+                  "square"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Corners"
+          },
+          "edges": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cards",
+                  "lines"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Edges"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "enum": [
+                  "print",
+                  "plate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lead"
+          },
+          "object_motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "still",
+                  "float"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Object Motion"
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "enum": [
+                  "theme",
+                  "paper",
+                  "studio"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Palette"
+          },
+          "tiles": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plain",
+                  "glass"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tiles"
+          }
+        },
+        "title": "CheckoutSurfaceOverride",
+        "type": "object"
+      },
+      "CheckoutTariffAppearance": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Accent"
+          },
+          "corner": {
+            "anyOf": [
+              {
+                "maxLength": 2,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Corner"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "pattern": "^(?:/api/checkout-layouts/assets/([0-9a-f]{64})\\.(png|jpg|webp|svg)|builtin:(?:sphere|wave|ribbon|horizon|eclipse|sun|swirl|petals|smoke|fold|orbits|blocks|crystal|spark|globe|cube|crown|shield|planet|rocket|cloud|heart|star|atom|leaf|prism|bolt|infinity|lock|flame|gamepad|cup|server|play|key|tunnel|check|people|home|hourglass|nodes|pin|plane|mask|power|music|eye|hex|arrows|router|chip|signal1|signal2|signal3|signal|bars1|bars2|bars3|bars4|bars|ring|phones|coin|gift))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "maxProperties": 24,
+                "propertyNames": {
+                  "maxLength": 16,
+                  "minLength": 2
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          }
+        },
+        "title": "CheckoutTariffAppearance",
+        "type": "object"
+      },
       "CheckoutTrafficAddonConfig": {
         "properties": {
           "enabled": {
@@ -11064,6 +12628,206 @@
           }
         },
         "title": "CheckoutTrafficAddonConfig",
+        "type": "object"
+      },
+      "CheckoutTypography": {
+        "additionalProperties": false,
+        "properties": {
+          "card_align": {
+            "enum": [
+              "start",
+              "center"
+            ],
+            "title": "Card Align",
+            "type": "string"
+          },
+          "price": {
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ],
+            "title": "Price",
+            "type": "string"
+          },
+          "title": {
+            "enum": [
+              "s",
+              "m",
+              "l",
+              "xl"
+            ],
+            "title": "Title",
+            "type": "string"
+          },
+          "title_font": {
+            "default": "theme",
+            "enum": [
+              "theme",
+              "serif",
+              "grotesque"
+            ],
+            "title": "Title Font",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "price",
+          "card_align"
+        ],
+        "title": "CheckoutTypography",
+        "type": "object"
+      },
+      "CheckoutTypographyOverride": {
+        "additionalProperties": false,
+        "properties": {
+          "card_align": {
+            "anyOf": [
+              {
+                "enum": [
+                  "start",
+                  "center"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Card Align"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "enum": [
+                  "s",
+                  "m",
+                  "l",
+                  "xl"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "enum": [
+                  "s",
+                  "m",
+                  "l",
+                  "xl"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "title_font": {
+            "anyOf": [
+              {
+                "enum": [
+                  "theme",
+                  "serif",
+                  "grotesque"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title Font"
+          }
+        },
+        "title": "CheckoutTypographyOverride",
+        "type": "object"
+      },
+      "CheckoutWindowOverride": {
+        "additionalProperties": false,
+        "properties": {
+          "desktop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sheet",
+                  "center",
+                  "page",
+                  "wide",
+                  "split"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Desktop"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sheet",
+                  "center",
+                  "page"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phone"
+          }
+        },
+        "title": "CheckoutWindowOverride",
+        "type": "object"
+      },
+      "CheckoutWindowSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "desktop": {
+            "enum": [
+              "sheet",
+              "center",
+              "page",
+              "wide",
+              "split"
+            ],
+            "title": "Desktop",
+            "type": "string"
+          },
+          "phone": {
+            "enum": [
+              "sheet",
+              "center",
+              "page"
+            ],
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "desktop"
+        ],
+        "title": "CheckoutWindowSpec",
         "type": "object"
       },
       "Compatibility": {
@@ -23416,6 +25180,17 @@
             "title": "Checkoutaddonvalueanimationenabled",
             "type": "boolean"
           },
+          "checkoutLayout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "checkoutPlans": {
             "items": {
               "additionalProperties": true,
@@ -28334,6 +30109,501 @@
           }
         ],
         "summary": "Admin Broadcast Failures",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/checkout-layouts": {
+      "get": {
+        "operationId": "get_admin_checkout_layouts_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutLayoutListOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layouts",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_checkout_layout_copy_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutLayoutCopyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutLayoutItemOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layout Copy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/checkout-layouts/active": {
+      "put": {
+        "operationId": "put_admin_checkout_layout_active_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutLayoutActiveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutLayoutActiveOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layout Active",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/checkout-layouts/assets": {
+      "get": {
+        "operationId": "get_admin_checkout_pictures_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutPictureListOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Pictures",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_checkout_layout_asset_upload_route",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutLayoutAssetOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layout Asset Upload",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/checkout-layouts/assets/{sha256}": {
+      "delete": {
+        "operationId": "delete_admin_checkout_picture_delete_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "[0-9a-f]{64}",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keys of the templates that may lose the picture",
+            "in": "query",
+            "name": "confirmed",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Picture Delete",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/checkout-layouts/import": {
+      "post": {
+        "operationId": "post_admin_checkout_layout_import_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutLayoutSaveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutLayoutImportOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layout Import",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/checkout-layouts/{key}": {
+      "delete": {
+        "operationId": "delete_admin_checkout_layout_delete_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "[^{}/]+",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layout Delete",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "put_admin_checkout_layout_save_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "pattern": "[^{}/]+",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutLayoutUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CheckoutLayoutItemOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Checkout Layout Save",
         "tags": [
           "admin"
         ]
@@ -40884,6 +43154,54 @@
         ]
       }
     },
+    "/api/checkout-layouts/assets/{sha256}.{ext}": {
+      "get": {
+        "operationId": "get_checkout_layout_asset_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "pattern": "[0-9a-f]{64}",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ext",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "jpg",
+                "webp",
+                "svg"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Response"
+          }
+        },
+        "security": [],
+        "summary": "Checkout Layout Asset",
+        "tags": [
+          "checkout-layouts"
+        ]
+      }
+    },
     "/api/devices": {
       "get": {
         "operationId": "get_devices_route",
@@ -43829,6 +46147,9 @@
                         "subscription_purchase_description": {
                           "type": "string"
                         },
+                        "subscription_purchase_notice": {
+                          "type": "string"
+                        },
                         "subscription_reissue_enabled": {
                           "type": "boolean"
                         },
@@ -44388,6 +46709,18 @@
                         "is_throttled": {
                           "type": "boolean"
                         },
+                        "last_paid_duration_days": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "last_paid_tariff_key": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "link_mode": {
                           "type": "string"
                         },
@@ -44574,6 +46907,12 @@
                         "traffic_used_bytes": {
                           "type": [
                             "integer",
+                            "null"
+                          ]
+                        },
+                        "trial_days_strategy": {
+                          "type": [
+                            "string",
                             "null"
                           ]
                         }
@@ -47553,11 +49892,56 @@
                         "description": {
                           "type": "string"
                         },
+                        "effective_hwid_device_limit": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "hwid_device_limit": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "monthly_gb": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "premium_enabled": {
+                          "type": "boolean"
+                        },
+                        "premium_monthly_gb": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "premium_title": {
+                          "type": "string"
+                        },
+                        "premium_traffic_limit_strategy": {
+                          "type": "string"
+                        },
+                        "premium_unlimited": {
+                          "type": "boolean"
+                        },
                         "tariff_key": {
                           "type": "string"
                         },
                         "title": {
                           "type": "string"
+                        },
+                        "traffic_limit_strategy": {
+                          "type": "string"
+                        },
+                        "traffic_packages": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
                         }
                       },
                       "required": [

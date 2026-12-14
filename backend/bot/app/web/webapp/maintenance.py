@@ -24,6 +24,7 @@ _PUBLIC_PREFIXES = (
     "/api/auth/",
     "/api/admin/",
     "/api/theme-effects/assets/",
+    "/api/checkout-layouts/assets/",
     "/api/documents/",
     "/api/pages/",
 )

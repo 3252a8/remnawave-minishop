@@ -51,8 +51,11 @@ def subscription_purchase_description_text(settings: Settings, lang: str | None)
     language.
     """
     text = settings.subscription_purchase_description(lang)
-    if not text:
-        return ""
+    return localized_purchase_description(text, lang) if text else ""
+
+
+def localized_purchase_description(text: str, lang: str | None) -> str:
+    """The text itself, or the shipped default in the requested language."""
     unchanged_defaults = {
         DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_RU.strip(),
         DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_EN.strip(),

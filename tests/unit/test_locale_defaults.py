@@ -8,11 +8,16 @@ from typing import cast
 from bot.utils.locale_defaults import (
     SUBSCRIPTION_PURCHASE_DESCRIPTION_DEFAULT_KEY,
     TARIFF_PREMIUM_NAME_DEFAULT_KEY,
+    localized_purchase_description,
     subscription_purchase_description_text,
     tariff_premium_title,
     trial_premium_title,
 )
-from config.settings import DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_EN, Settings
+from config.settings import (
+    DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_EN,
+    DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_RU,
+    Settings,
+)
 from config.tariffs_config import Tariff
 
 
@@ -52,6 +57,14 @@ def test_operator_purchase_description_is_returned_verbatim() -> None:
     settings = _settings_with_description("Operator copy")
 
     assert subscription_purchase_description_text(settings, "ru") == "Operator copy"
+
+
+def test_purchase_description_for_the_admin_panel() -> None:
+    assert "подписку" in localized_purchase_description(
+        DEFAULT_SUBSCRIPTION_PURCHASE_DESCRIPTION_RU, "ru"
+    )
+    assert localized_purchase_description("", "ru") == ""
+    assert localized_purchase_description("Мой текст", "ru") == "Мой текст"
 
 
 def test_empty_purchase_description_stays_empty() -> None:

@@ -66,6 +66,19 @@ def test_flag_font_has_a_dedicated_static_route():
     assert _resolve("/fonts/TwemojiCountryFlags.woff2") == "flag_font_asset_route"
 
 
+def test_checkout_font_has_a_dedicated_static_route():
+    assert _resolve("/fonts/Spectral.woff2") == "checkout_font_asset_route"
+    assert _resolve("/fonts/Manrope-Cyrillic.woff2") == "checkout_font_asset_route"
+    assert _resolve("/fonts/IBMPlexMono-SemiBold-Latin.woff2") == "checkout_font_asset_route"
+
+
+def test_checkout_pictures_have_a_dedicated_static_route():
+    assert _resolve("/checkout-art/wave-dark.webp") == "checkout_art_asset_route"
+    assert _resolve("/checkout-art/grain.webp") == "checkout_art_asset_route"
+    assert _resolve("/checkout-art/glass/crystal-dark.webp") == "checkout_glass_asset_route"
+    assert _resolve("/checkout-art/glass/signal1-light.mp4") == "checkout_glass_asset_route"
+
+
 def test_information_pages_are_reached_only_after_fixed_webapp_routes():
     assert _resolve("/legal/terms") == "information_page_route"
     assert _resolve("/company/about") == "information_page_route"

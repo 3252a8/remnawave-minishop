@@ -1214,6 +1214,111 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/checkout-layouts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Checkout Layouts */
+    get: operations["get_admin_checkout_layouts_route"];
+    put?: never;
+    /** Admin Checkout Layout Copy */
+    post: operations["post_admin_checkout_layout_copy_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/active": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Checkout Layout Active */
+    put: operations["put_admin_checkout_layout_active_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/assets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Checkout Pictures */
+    get: operations["get_admin_checkout_pictures_route"];
+    put?: never;
+    /** Admin Checkout Layout Asset Upload */
+    post: operations["post_admin_checkout_layout_asset_upload_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/assets/{sha256}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Admin Checkout Picture Delete */
+    delete: operations["delete_admin_checkout_picture_delete_route"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Checkout Layout Import */
+    post: operations["post_admin_checkout_layout_import_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Checkout Layout Save */
+    put: operations["put_admin_checkout_layout_save_route"];
+    post?: never;
+    /** Admin Checkout Layout Delete */
+    delete: operations["delete_admin_checkout_layout_delete_route"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/core-updates": {
     parameters: {
       query?: never;
@@ -4108,6 +4213,23 @@ export interface paths {
     };
     /** Bootstrap */
     get: operations["get_bootstrap_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/checkout-layouts/assets/{sha256}.{ext}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Checkout Layout Asset */
+    get: operations["get_checkout_layout_asset_route"];
     put?: never;
     post?: never;
     delete?: never;
@@ -10193,6 +10315,116 @@ export interface components {
       premium_traffic?: components["schemas"]["CheckoutTrafficAddonConfig"];
       traffic?: components["schemas"]["CheckoutTrafficAddonConfig"];
     };
+    /** CheckoutBlock */
+    CheckoutBlock: {
+      /**
+       * Badge
+       * @default null
+       */
+      badge: ("auto" | "none") | number | null;
+      /**
+       * Current
+       * @default null
+       */
+      current: ("none" | "row" | "card" | "poster") | null;
+      /**
+       * Expanded
+       * @default null
+       */
+      expanded: boolean | null;
+      /**
+       * Figures
+       * @default null
+       */
+      figures: boolean | null;
+      /**
+       * Image Overflow
+       * @default null
+       */
+      image_overflow: boolean | null;
+      /**
+       * Label
+       * @default null
+       */
+      label: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Per Month
+       * @default null
+       */
+      per_month: boolean | null;
+      /**
+       * Result
+       * @default null
+       */
+      result: boolean | null;
+      /**
+       * Ribbon
+       * @default null
+       */
+      ribbon: boolean | null;
+      /**
+       * Scale
+       * @default null
+       */
+      scale: boolean | null;
+      /**
+       * Show
+       * @default null
+       */
+      show:
+        | (
+            | "image"
+            | "description"
+            | "traffic"
+            | "devices"
+            | "locations"
+            | "premium"
+            | "from_price"
+            | "label"
+            | "corner"
+          )[]
+        | null;
+      /**
+       * Switcher
+       * @default null
+       */
+      switcher: ("neighbours" | "names") | null;
+      /**
+       * Text
+       * @default null
+       */
+      text: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type:
+        | "header"
+        | "description"
+        | "text"
+        | "tariffs"
+        | "limits"
+        | "periods"
+        | "compare"
+        | "strategy"
+        | "addons"
+        | "amount"
+        | "delivery"
+        | "promo"
+        | "balance"
+        | "methods"
+        | "summary"
+        | "divider";
+      /**
+       * View
+       * @default null
+       */
+      view: string | null;
+    };
     /** CheckoutDeviceAddonConfig */
     CheckoutDeviceAddonConfig: {
       /**
@@ -10216,6 +10448,505 @@ export interface components {
        */
       stars_price_per_device: number | null;
     };
+    /**
+     * CheckoutLayout
+     * @description A complete template, as served to the Mini App and the admin editor.
+     */
+    CheckoutLayout: {
+      /**
+       * Animate Values
+       * @default true
+       */
+      animate_values: boolean;
+      /**
+       * Backdrop
+       * @default none
+       * @enum {string}
+       */
+      backdrop: "none" | "tariff" | "picture" | "object";
+      /**
+       * Based On
+       * @default null
+       */
+      based_on: string | null;
+      /** Blocks */
+      blocks: components["schemas"]["CheckoutBlock"][];
+      /**
+       * Density
+       * @enum {string}
+       */
+      density: "compact" | "regular" | "relaxed";
+      /**
+       * Flow
+       * @enum {string}
+       */
+      flow: "single" | "steps";
+      /**
+       * Haptics
+       * @default off
+       * @enum {string}
+       */
+      haptics: "off" | "light" | "medium" | "heavy";
+      /** Key */
+      key: string;
+      /**
+       * Motion
+       * @enum {string}
+       */
+      motion: "smooth" | "subtle" | "none";
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Preselect
+       * @enum {string}
+       */
+      preselect: "last_paid" | "shortest" | "best_per_month" | "longest";
+      /** Scenarios */
+      scenarios: {
+        [key: string]: components["schemas"]["CheckoutScenarioOverride"];
+      };
+      /**
+       * Schema Version
+       * @default 1
+       * @constant
+       */
+      schema_version: 1;
+      /** Skip Single Choice */
+      skip_single_choice: boolean;
+      surface?: components["schemas"]["CheckoutSurface"];
+      /** Tariffs */
+      tariffs: {
+        [key: string]: components["schemas"]["CheckoutTariffAppearance"];
+      };
+      typography: components["schemas"]["CheckoutTypography"];
+      window: components["schemas"]["CheckoutWindowSpec"];
+    };
+    /** CheckoutLayoutActiveBody */
+    CheckoutLayoutActiveBody: {
+      /** Key */
+      key: string | null;
+    };
+    /** CheckoutLayoutActiveOut */
+    CheckoutLayoutActiveOut: {
+      /** Active Key */
+      active_key: string | null;
+    };
+    /** CheckoutLayoutAssetOut */
+    CheckoutLayoutAssetOut: {
+      /** Sha256 */
+      sha256: string;
+      /** Url */
+      url: string;
+    };
+    /** CheckoutLayoutCopyBody */
+    CheckoutLayoutCopyBody: {
+      /** Based On */
+      based_on: string;
+      /**
+       * Name
+       * @default null
+       */
+      name: {
+        [key: string]: string;
+      } | null;
+    };
+    /**
+     * CheckoutLayoutDraft
+     * @description A template as written or imported; missing fields come from `based_on`.
+     */
+    CheckoutLayoutDraft: {
+      /**
+       * Animate Values
+       * @default null
+       */
+      animate_values: boolean | null;
+      /**
+       * Backdrop
+       * @default null
+       */
+      backdrop: ("none" | "tariff" | "picture" | "object") | null;
+      /**
+       * Based On
+       * @default null
+       */
+      based_on: string | null;
+      /**
+       * Blocks
+       * @default null
+       */
+      blocks: components["schemas"]["CheckoutBlock"][] | null;
+      /**
+       * Density
+       * @default null
+       */
+      density: ("compact" | "regular" | "relaxed") | null;
+      /**
+       * Flow
+       * @default null
+       */
+      flow: ("single" | "steps") | null;
+      /**
+       * Haptics
+       * @default null
+       */
+      haptics: ("off" | "light" | "medium" | "heavy") | null;
+      /**
+       * Key
+       * @default null
+       */
+      key: string | null;
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("smooth" | "subtle" | "none") | null;
+      /**
+       * Name
+       * @default null
+       */
+      name: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Preselect
+       * @default null
+       */
+      preselect: ("last_paid" | "shortest" | "best_per_month" | "longest") | null;
+      /**
+       * Scenarios
+       * @default null
+       */
+      scenarios: {
+        [key: string]: components["schemas"]["CheckoutScenarioOverride"];
+      } | null;
+      /**
+       * Schema Version
+       * @default null
+       */
+      schema_version: 1 | null;
+      /**
+       * Skip Single Choice
+       * @default null
+       */
+      skip_single_choice: boolean | null;
+      /** @default null */
+      surface: components["schemas"]["CheckoutSurfaceOverride"] | null;
+      /**
+       * Tariffs
+       * @default null
+       */
+      tariffs: {
+        [key: string]: components["schemas"]["CheckoutTariffAppearance"];
+      } | null;
+      /** @default null */
+      typography: components["schemas"]["CheckoutTypographyOverride"] | null;
+      /** @default null */
+      window: components["schemas"]["CheckoutWindowOverride"] | null;
+    };
+    /** CheckoutLayoutImportOut */
+    CheckoutLayoutImportOut: {
+      item: components["schemas"]["CheckoutLayoutItem"];
+      /** Missing Pictures */
+      missing_pictures: number;
+    };
+    /** CheckoutLayoutItem */
+    CheckoutLayoutItem: {
+      /** Based On */
+      based_on: string | null;
+      /** Builtin */
+      builtin: boolean;
+      /** Key */
+      key: string;
+      layout: components["schemas"]["CheckoutLayout"];
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+      /**
+       * State
+       * @default ok
+       * @enum {string}
+       */
+      state: "ok" | "partial" | "broken";
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /** CheckoutLayoutItemOut */
+    CheckoutLayoutItemOut: {
+      item: components["schemas"]["CheckoutLayoutItem"];
+    };
+    /** CheckoutLayoutListOut */
+    CheckoutLayoutListOut: {
+      /** Active Key */
+      active_key: string | null;
+      /** Layouts */
+      layouts: components["schemas"]["CheckoutLayoutItem"][];
+    };
+    /** CheckoutLayoutSaveBody */
+    CheckoutLayoutSaveBody: {
+      layout: components["schemas"]["CheckoutLayoutDraft"];
+    };
+    /** CheckoutLayoutUpdateBody */
+    CheckoutLayoutUpdateBody: {
+      layout: components["schemas"]["CheckoutLayoutDraft"];
+      /**
+       * Replace Unread
+       * @default false
+       */
+      replace_unread: boolean;
+    };
+    /**
+     * CheckoutPicture
+     * @description An uploaded picture of the store, without its bytes.
+     */
+    CheckoutPicture: {
+      /** Content Type */
+      content_type: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Sha256 */
+      sha256: string;
+      /** Size */
+      size: number;
+      /** Url */
+      url: string;
+      /** Used In */
+      used_in: components["schemas"]["CheckoutPictureTemplate"][];
+    };
+    /** CheckoutPictureInUseOut */
+    CheckoutPictureInUseOut: {
+      /**
+       * Error
+       * @default checkout_picture_in_use
+       * @constant
+       */
+      error: "checkout_picture_in_use";
+      /**
+       * Ok
+       * @default false
+       * @constant
+       */
+      ok: false;
+      /** Used In */
+      used_in: components["schemas"]["CheckoutPictureTemplate"][];
+    };
+    /** CheckoutPictureListOut */
+    CheckoutPictureListOut: {
+      /** Pictures */
+      pictures: components["schemas"]["CheckoutPicture"][];
+    };
+    /**
+     * CheckoutPictureTemplate
+     * @description A template that shows a picture.
+     */
+    CheckoutPictureTemplate: {
+      /** Active */
+      active: boolean;
+      /** Key */
+      key: string;
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+    };
+    /**
+     * CheckoutScenarioOverride
+     * @description One screen's own settings; a missing field takes the template's (first purchase) value.
+     */
+    CheckoutScenarioOverride: {
+      /**
+       * Animate Values
+       * @default null
+       */
+      animate_values: boolean | null;
+      /**
+       * Backdrop
+       * @default null
+       */
+      backdrop: ("none" | "tariff" | "picture" | "object") | null;
+      /**
+       * Blocks
+       * @default null
+       */
+      blocks: components["schemas"]["CheckoutBlock"][] | null;
+      /**
+       * Density
+       * @default null
+       */
+      density: ("compact" | "regular" | "relaxed") | null;
+      /**
+       * Flow
+       * @default null
+       */
+      flow: ("single" | "steps") | null;
+      /**
+       * Haptics
+       * @default null
+       */
+      haptics: ("off" | "light" | "medium" | "heavy") | null;
+      /**
+       * Hide
+       * @default null
+       */
+      hide:
+        | (
+            | "header"
+            | "description"
+            | "text"
+            | "tariffs"
+            | "limits"
+            | "periods"
+            | "compare"
+            | "strategy"
+            | "addons"
+            | "amount"
+            | "delivery"
+            | "promo"
+            | "balance"
+            | "methods"
+            | "summary"
+            | "divider"
+          )[]
+        | null;
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("smooth" | "subtle" | "none") | null;
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Preselect
+       * @default null
+       */
+      preselect: ("last_paid" | "shortest" | "best_per_month" | "longest") | null;
+      /**
+       * Skip Single Choice
+       * @default null
+       */
+      skip_single_choice: boolean | null;
+      /** @default null */
+      surface: components["schemas"]["CheckoutSurfaceOverride"] | null;
+      /** @default null */
+      typography: components["schemas"]["CheckoutTypographyOverride"] | null;
+      /** @default null */
+      window: components["schemas"]["CheckoutWindowOverride"] | null;
+    };
+    /** CheckoutSurface */
+    CheckoutSurface: {
+      /**
+       * Corners
+       * @default theme
+       * @enum {string}
+       */
+      corners: "theme" | "square";
+      /**
+       * Edges
+       * @default cards
+       * @enum {string}
+       */
+      edges: "cards" | "lines";
+      /**
+       * Lead
+       * @default print
+       * @enum {string}
+       */
+      lead: "print" | "plate";
+      /**
+       * Object Motion
+       * @default still
+       * @enum {string}
+       */
+      object_motion: "still" | "float";
+      /**
+       * Palette
+       * @default theme
+       * @enum {string}
+       */
+      palette: "theme" | "paper" | "studio";
+      /**
+       * Tiles
+       * @default plain
+       * @enum {string}
+       */
+      tiles: "plain" | "glass";
+    };
+    /** CheckoutSurfaceOverride */
+    CheckoutSurfaceOverride: {
+      /**
+       * Corners
+       * @default null
+       */
+      corners: ("theme" | "square") | null;
+      /**
+       * Edges
+       * @default null
+       */
+      edges: ("cards" | "lines") | null;
+      /**
+       * Lead
+       * @default null
+       */
+      lead: ("print" | "plate") | null;
+      /**
+       * Object Motion
+       * @default null
+       */
+      object_motion: ("still" | "float") | null;
+      /**
+       * Palette
+       * @default null
+       */
+      palette: ("theme" | "paper" | "studio") | null;
+      /**
+       * Tiles
+       * @default null
+       */
+      tiles: ("plain" | "glass") | null;
+    };
+    /** CheckoutTariffAppearance */
+    CheckoutTariffAppearance: {
+      /**
+       * Accent
+       * @default null
+       */
+      accent: string | null;
+      /**
+       * Corner
+       * @default null
+       */
+      corner: string | null;
+      /**
+       * Image
+       * @default null
+       */
+      image: string | null;
+      /**
+       * Label
+       * @default null
+       */
+      label: {
+        [key: string]: string;
+      } | null;
+    };
     /** CheckoutTrafficAddonConfig */
     CheckoutTrafficAddonConfig: {
       /**
@@ -10223,6 +10954,79 @@ export interface components {
        * @default false
        */
       enabled: boolean;
+    };
+    /** CheckoutTypography */
+    CheckoutTypography: {
+      /**
+       * Card Align
+       * @enum {string}
+       */
+      card_align: "start" | "center";
+      /**
+       * Price
+       * @enum {string}
+       */
+      price: "s" | "m" | "l" | "xl";
+      /**
+       * Title
+       * @enum {string}
+       */
+      title: "s" | "m" | "l" | "xl";
+      /**
+       * Title Font
+       * @default theme
+       * @enum {string}
+       */
+      title_font: "theme" | "serif" | "grotesque";
+    };
+    /** CheckoutTypographyOverride */
+    CheckoutTypographyOverride: {
+      /**
+       * Card Align
+       * @default null
+       */
+      card_align: ("start" | "center") | null;
+      /**
+       * Price
+       * @default null
+       */
+      price: ("s" | "m" | "l" | "xl") | null;
+      /**
+       * Title
+       * @default null
+       */
+      title: ("s" | "m" | "l" | "xl") | null;
+      /**
+       * Title Font
+       * @default null
+       */
+      title_font: ("theme" | "serif" | "grotesque") | null;
+    };
+    /** CheckoutWindowOverride */
+    CheckoutWindowOverride: {
+      /**
+       * Desktop
+       * @default null
+       */
+      desktop: ("sheet" | "center" | "page" | "wide" | "split") | null;
+      /**
+       * Phone
+       * @default null
+       */
+      phone: ("sheet" | "center" | "page") | null;
+    };
+    /** CheckoutWindowSpec */
+    CheckoutWindowSpec: {
+      /**
+       * Desktop
+       * @enum {string}
+       */
+      desktop: "sheet" | "center" | "page" | "wide" | "split";
+      /**
+       * Phone
+       * @enum {string}
+       */
+      phone: "sheet" | "center" | "page";
     };
     /** Compatibility */
     Compatibility: {
@@ -15564,6 +16368,8 @@ export interface components {
       checkoutAddonEditorExpandedByDefault: boolean;
       /** Checkoutaddonvalueanimationenabled */
       checkoutAddonValueAnimationEnabled: boolean;
+      /** @default null */
+      checkoutLayout: components["schemas"]["CheckoutLayout"] | null;
       /** Checkoutplans */
       checkoutPlans?: {
         [key: string]: unknown;
@@ -17866,6 +18672,245 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminBroadcastFailuresOut"];
+        };
+      };
+    };
+  };
+  get_admin_checkout_layouts_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutListOut"];
+        };
+      };
+    };
+  };
+  post_admin_checkout_layout_copy_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutCopyBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutItemOut"];
+        };
+      };
+    };
+  };
+  put_admin_checkout_layout_active_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutActiveBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutActiveOut"];
+        };
+      };
+    };
+  };
+  get_admin_checkout_pictures_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutPictureListOut"];
+        };
+      };
+    };
+  };
+  post_admin_checkout_layout_asset_upload_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutAssetOut"];
+        };
+      };
+    };
+  };
+  delete_admin_checkout_picture_delete_route: {
+    parameters: {
+      query?: {
+        /** @description Keys of the templates that may lose the picture */
+        confirmed?: string;
+      };
+      header?: never;
+      path: {
+        sha256: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_admin_checkout_layout_import_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutSaveBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutImportOut"];
+        };
+      };
+    };
+  };
+  put_admin_checkout_layout_save_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutUpdateBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutItemOut"];
+        };
+      };
+    };
+  };
+  delete_admin_checkout_layout_delete_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
         };
       };
     };
@@ -23607,6 +24652,29 @@ export interface operations {
       };
     };
   };
+  get_checkout_layout_asset_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sha256: string;
+        ext: "png" | "jpg" | "webp" | "svg";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": string;
+        };
+      };
+    };
+  };
   get_devices_route: {
     parameters: {
       query?: never;
@@ -24688,6 +25756,7 @@ export interface operations {
               server_status_url?: string | null;
               subscription_guides_enabled?: boolean;
               subscription_purchase_description?: string;
+              subscription_purchase_notice?: string;
               subscription_reissue_enabled?: boolean;
               support_ticket_max_body_length?: number;
               support_ticket_max_subject_length?: number;
@@ -24823,6 +25892,8 @@ export interface operations {
               install_share_token?: string | null;
               install_share_url?: string | null;
               is_throttled?: boolean;
+              last_paid_duration_days?: number | null;
+              last_paid_tariff_key?: string | null;
               link_mode?: string;
               max_devices?: number | null;
               panel_short_uuid?: string | null;
@@ -24863,6 +25934,7 @@ export interface operations {
               traffic_next_reset_text?: string | null;
               traffic_used?: string;
               traffic_used_bytes?: number | null;
+              trial_days_strategy?: string | null;
             };
             suggested_promo_code: string | null;
             support_unread_count: number;
@@ -26177,8 +27249,18 @@ export interface operations {
             current: {
               billing_model: string;
               description: string;
+              effective_hwid_device_limit?: number | null;
+              hwid_device_limit?: number | null;
+              monthly_gb?: number | null;
+              premium_enabled?: boolean;
+              premium_monthly_gb?: number | null;
+              premium_title?: string;
+              premium_traffic_limit_strategy?: string;
+              premium_unlimited?: boolean;
               tariff_key: string;
               title: string;
+              traffic_limit_strategy?: string;
+              traffic_packages?: number[];
             };
             /** @constant */
             ok: true;

@@ -17,7 +17,10 @@ from bot.app.web import subscription_webapp
 from bot.app.web.admin_api_impl import themes as admin_themes
 from bot.app.web.webapp import assets as webapp_assets
 from bot.app.web.webapp import assets_branding, assets_static, cache_helpers
-from bot.app.web.webapp.serializers_billing_options import _serialize_tariff_change_target
+from bot.app.web.webapp.serializers_billing_options import (
+    _serialize_tariff_change_target,
+    serialize_changed_tariff,
+)
 from bot.services import legal_document_links
 from config.settings import Settings
 from config.webapp_themes_config import WebappThemesConfig, builtin_webapp_themes_config
@@ -150,6 +153,14 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
                 {"mode": "period_to_traffic"},
                 "en",
             )
+
+        # The comparison of a tariff change reads the same limits from both sides.
+        current = serialize_changed_tariff(settings, config.require_configured("standard"), "en")
+        self.assertEqual(
+            current, {k: v for k, v in target.items() if k not in {"options", "actions"}}
+        )
+        self.assertEqual(current["effective_hwid_device_limit"], 5)
+        self.assertIn("premium_title", current)
 
         self.assertEqual([plan["tariff_key"] for plan in plans], ["standard", "traffic"])
         self.assertEqual(
@@ -1684,6 +1695,64 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 response.headers["Cache-Control"], "public, max-age=31536000, immutable"
             )
+
+    async def test_checkout_font_route_serves_the_bundled_fonts(self):
+        request = SimpleNamespace(app={"settings": SimpleNamespace(WEBAPP_ENABLED=True)})
+
+        for filename in assets_static.CHECKOUT_FONT_FILENAMES:
+            request.match_info = {"filename": filename}
+            # Without a frontend build the file of the repository is served.
+            with (
+                tempfile.TemporaryDirectory() as tmpdir,
+                patch.object(assets_static, "ASSET_DIR", Path(tmpdir)),
+            ):
+                response = await assets_static.checkout_font_asset_route(request)
+
+            self.assertEqual(response.content_type, "font/woff2")
+            self.assertTrue(response.body.startswith(b"wOF2"))
+            self.assertEqual(
+                response.headers["Cache-Control"], "public, max-age=31536000, immutable"
+            )
+
+        request.match_info = {"filename": "Unknown.woff2"}
+        with self.assertRaises(web.HTTPNotFound):
+            await assets_static.checkout_font_asset_route(request)
+
+        request.match_info = {"filename": "Spectral.woff2"}
+        request.app["settings"].WEBAPP_ENABLED = False
+        with self.assertRaises(web.HTTPNotFound):
+            await assets_static.checkout_font_asset_route(request)
+
+    async def test_checkout_art_route_serves_only_the_pictures_of_the_set(self):
+        def request(filename: str) -> SimpleNamespace:
+            return SimpleNamespace(
+                app={"settings": SimpleNamespace(WEBAPP_ENABLED=True)},
+                match_info={"filename": filename},
+            )
+
+        response = await assets_static.checkout_art_asset_route(request("wave-dark.webp"))
+        self.assertEqual(response.content_type, "image/webp")
+        self.assertEqual(response.body[:4], b"RIFF")
+        self.assertEqual(response.headers["Cache-Control"], "public, max-age=31536000, immutable")
+        for bad_name in ("wave.webp", "../fonts/x.webp", "unknown-dark.webp", ""):
+            with self.assertRaises(web.HTTPNotFound):
+                await assets_static.checkout_art_asset_route(request(bad_name))
+
+    async def test_checkout_glass_route_serves_stills_and_clips_of_the_set(self):
+        def request(filename: str) -> SimpleNamespace:
+            return SimpleNamespace(
+                app={"settings": SimpleNamespace(WEBAPP_ENABLED=True)},
+                match_info={"filename": filename},
+            )
+
+        still = await assets_static.checkout_glass_asset_route(request("ring-light-75.webp"))
+        self.assertEqual((still.content_type, still.body[:4]), ("image/webp", b"RIFF"))
+        clip = await assets_static.checkout_glass_asset_route(request("coin-rub-dark.mp4"))
+        self.assertEqual((clip.content_type, clip.body[4:8]), ("video/mp4", b"ftyp"))
+        self.assertEqual(clip.headers["Cache-Control"], "public, max-age=31536000, immutable")
+        for bad_name in ("wave-dark.webp", "crystal.webp", "../wave-dark.webp", "ring-9.webp", ""):
+            with self.assertRaises(web.HTTPNotFound):
+                await assets_static.checkout_glass_asset_route(request(bad_name))
 
     async def test_js_asset_route_sets_immutable_cache_control_for_minified_asset(self):
         with tempfile.TemporaryDirectory() as tmpdir:
