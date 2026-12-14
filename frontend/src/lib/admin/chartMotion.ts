@@ -58,6 +58,26 @@ export function morphChartData(
   return [to[0].slice(), fromY.map((value, index) => value + (toY[index] - value) * amount)];
 }
 
+type ValueScale = { min?: number | null; max?: number | null };
+
+/**
+ * Moves values from one y scale to another so they stay at the same height on screen.
+ * The axis switches to the target at once, and without this a chart of hundreds that
+ * becomes a chart of tens would start its animation above the plot.
+ */
+export function rescaleChartData(
+  data: ChartAlignedData,
+  from: ValueScale,
+  to: ValueScale
+): ChartAlignedData {
+  const fromMin = finiteNumber(from.min);
+  const toMin = finiteNumber(to.min);
+  const fromSpan = finiteNumber(from.max) - fromMin;
+  const toSpan = finiteNumber(to.max) - toMin;
+  if (fromSpan <= 0 || toSpan <= 0) return data;
+  return [data[0], data[1].map((value) => toMin + ((value - fromMin) / fromSpan) * toSpan)];
+}
+
 /** Grow payout columns with a small left-to-right stagger on first entry. */
 export function revealBarChartData(target: ChartAlignedData, progress: number): ChartAlignedData {
   const count = target[1].length;

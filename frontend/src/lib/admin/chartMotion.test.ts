@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { easeChartMotion, morphChartData, revealBarChartData } from "./chartMotion.js";
+import {
+  easeChartMotion,
+  morphChartData,
+  rescaleChartData,
+  revealBarChartData,
+} from "./chartMotion.js";
 
 describe("chart motion", () => {
   it("morphs differently sized area paths on stable target buckets", () => {
@@ -54,6 +59,16 @@ describe("chart motion", () => {
     expect(midway[0]).toBeGreaterThan(midway[1] / 2);
     expect(midway[1]).toBeGreaterThan(midway[2] / 3);
     expect(revealBarChartData(target, 1)).toEqual(target);
+  });
+
+  it("keeps the old shape at the same height when the axis changes", () => {
+    const data: [number[], number[]] = [
+      [1, 2],
+      [75, 150],
+    ];
+    expect(rescaleChartData(data, { min: 0, max: 150 }, { min: 0, max: 10 })[1]).toEqual([5, 10]);
+    expect(rescaleChartData(data, { min: 0, max: 0 }, { min: 0, max: 10 })).toBe(data);
+    expect(rescaleChartData(data, { min: 0, max: 150 }, {})).toBe(data);
   });
 
   it("keeps easing bounded", () => {

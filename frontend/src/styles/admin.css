@@ -1143,6 +1143,37 @@ button.admin-config-alert-row {
   color: var(--admin-muted);
 }
 
+/* Choosing a filter must not move the chart: the row is as tall as the filter button,
+   and on a phone the title gives way by taking two lines inside the same height. */
+.admin-revenue-chart-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.admin-revenue-chart-heading .admin-revenue-chart-title {
+  min-width: 0;
+  line-height: 13px;
+}
+
+.admin-btn.admin-btn-sm.admin-revenue-chart-filter {
+  flex: 0 0 auto;
+  gap: 5px;
+  max-width: min(50%, 260px);
+  height: 26px;
+  min-height: 0;
+  padding: 0 8px 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.admin-revenue-chart-filter > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .admin-revenue-period {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1282,6 +1313,10 @@ button.admin-config-alert-row {
 
 .admin-chart-tooltip-lane--with-fees {
   height: 106px;
+}
+
+.admin-chart-tooltip-lane--with-detail {
+  height: 90px;
 }
 
 .admin-chart-tooltip-breakdown {

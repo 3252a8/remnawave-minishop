@@ -96,16 +96,17 @@ export function demoApiResponse(
         inactive_users: "inactive_subscription",
         expired_subscription_users: "expired_subscription",
       }).map(([key, filter]) => [key, filterDemoUsers(new URLSearchParams({ filter })).length])
-    );
+    ) as Record<"active_subscriptions" | "trial_users" | "free_subscription_users", number>;
+    const activeTariffs = demoActiveTariffs();
     return {
       ...stats,
       users,
-      audience_history: mockAudienceHistory(users.active_subscriptions),
+      audience_history: mockAudienceHistory(users, activeTariffs),
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,
-      active_tariffs: demoActiveTariffs(),
+      active_tariffs: activeTariffs,
       financial: { ...(stats.financial as DemoRecord), ...adminGiftDemoStats() },
     };
   }

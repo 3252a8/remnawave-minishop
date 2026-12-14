@@ -6048,6 +6048,20 @@ export interface components {
       free: number;
       /** Paid */
       paid: number;
+      /**
+       * Tariffs
+       * @description Users outside the trial segment by tariff key; an empty key means no tariff. Absent when the day has no breakdown.
+       * @default null
+       */
+      tariffs: {
+        [key: string]: number;
+      } | null;
+      /**
+       * Tariffs Restored
+       * @description The breakdown was estimated from purchases after the fact.
+       * @default false
+       */
+      tariffs_restored: boolean;
       /** Total */
       total: number;
       /** Trial */

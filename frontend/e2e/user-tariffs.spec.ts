@@ -55,7 +55,9 @@ for (const width of [1440, 768, 390, 320]) {
     await useTariffStats(page, smallDistribution);
     await page.goto("/demo/runtime/admin/stats?theme_preview=dark");
     const card = page.locator(".admin-stats-tariffs");
-    const rows = card.locator(".admin-tariff-distribution-row");
+    const rows = card
+      .locator(".admin-tariff-distribution-row")
+      .filter({ hasNot: page.locator('[data-stats-audience-segment="all"]') });
     await expect(rows).toHaveCount(3);
     await expect(card.locator(".admin-tariff-distribution-toggle")).toHaveCount(0);
     await expect(rows.first()).toContainText("223");
@@ -68,10 +70,11 @@ for (const width of [1440, 768, 390, 320]) {
     );
     expect(boxes.every((box) => box.height >= 44)).toBe(true);
     if (width >= 768) {
-      expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+      expect(new Set(boxes.map((box) => box.top)).size).toBe(width === 768 ? 2 : 1);
       expect(boxes.every((box) => box.width < 400)).toBe(true);
     } else {
-      expect(new Set(boxes.map((box) => box.top)).size).toBe(3);
+      // Two columns while a name and its count still fit beside the arrow.
+      expect(new Set(boxes.map((box) => box.top)).size).toBe(width === 390 ? 2 : 3);
     }
     await card.screenshot({ path: testInfo.outputPath(`tariffs-${width}.png`) });
     await page.locator('[data-admin-tariff-filter="trial"]').click();
@@ -98,7 +101,9 @@ for (const width of [1440, 390]) {
     );
     await page.goto("/demo/runtime/admin/stats?theme_preview=light");
     const card = page.locator(".admin-stats-tariffs");
-    const rows = card.locator(".admin-tariff-distribution-row");
+    const rows = card
+      .locator(".admin-tariff-distribution-row")
+      .filter({ hasNot: page.locator('[data-stats-audience-segment="all"]') });
     const toggle = card.locator(".admin-tariff-distribution-toggle");
     await expect(rows).toHaveCount(6);
     await expect(rows.first()).toContainText(longName);
@@ -168,7 +173,10 @@ for (const width of [1440, 390]) {
       )
       .toBeGreaterThanOrEqual(15);
     const count = Number(
-      await row.locator(".admin-tariff-distribution-number strong").textContent()
+      await page
+        .locator('[data-stats-audience-segment="tariff:standard"]')
+        .locator(".admin-tariff-distribution-number strong")
+        .textContent()
     );
     await row.click();
     await expect(page).toHaveURL(/users_filter=active_subscription/);
@@ -198,5 +206,83 @@ for (const width of [1440, 390]) {
     );
     expect(overflow).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`audience cards narrow the chart and keep the page still at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.goto("/demo/runtime/admin/stats?theme_preview=dark");
+    const chart = page.locator('[data-stats-chart="audience"]');
+    const readout = chart.locator(".admin-chart-tooltip");
+    const cards = page.locator(".admin-stats-tariffs");
+    const card = (segment: string) => cards.locator(`[data-stats-audience-segment="${segment}"]`);
+    const count = (segment: string) =>
+      card(segment).locator(".admin-tariff-distribution-number strong").innerText();
+    const reset = chart.locator("[data-stats-audience-reset]");
+
+    await expect(readout).toContainText("Активные пользователи");
+    await expect(reset).toHaveCount(0);
+    const chartHeight = (await chart.boundingBox())!.height;
+
+    await card("tariff:standard").click();
+    await expect(card("tariff:standard")).toHaveAttribute("aria-pressed", "true");
+    await expect(reset).toContainText("Стандарт");
+    await expect(readout.locator("strong")).toHaveText(await count("tariff:standard"));
+    await expect(readout).toContainText("Доля активных");
+    await expect(cards).toContainText("восстановлена по платежам");
+    expect((await chart.boundingBox())!.height).toBeCloseTo(chartHeight, 0);
+    await expect(chart.locator("[data-chart-motion]")).toHaveAttribute("data-chart-motion", "idle");
+    if (width === 390) {
+      const gutter = await chart.evaluate(
+        (el) => el.querySelector<HTMLElement>(".u-over")?.offsetLeft
+      );
+      expect(gutter).toBeLessThanOrEqual(44);
+    }
+    await page.locator(".admin-audience-overview").screenshot({
+      path: testInfo.outputPath(`audience-tariff-${width}.png`),
+    });
+
+    // The last 7 days were recorded, not estimated.
+    await chart.getByRole("tab", { name: "7 дн.", exact: true }).click();
+    await expect(cards).not.toContainText("восстановлена по платежам");
+
+    // An empty tariff still gets a chart.
+    await card("no_tariff").click();
+    await expect(readout.locator("strong")).toHaveText("0");
+
+    // Trials stay chosen in the other view, tariffs do not.
+    await card("trial").click();
+    await cards.getByRole("tab", { name: "По типу", exact: true }).click();
+    await expect(card("trial")).toHaveAttribute("aria-pressed", "true");
+    await expect(reset).toContainText("Пробные");
+    await card("paid").click();
+    await expect(readout.locator("strong")).toHaveText(await count("paid"));
+    await cards.getByRole("tab", { name: "По тарифам", exact: true }).click();
+    await expect(reset).toHaveCount(0);
+    await expect(readout).toContainText("Активные пользователи");
+
+    await card("tariff:standard").click();
+    await reset.click();
+    await expect(card("tariff:standard")).toHaveAttribute("aria-pressed", "false");
+
+    // "All" is chosen until a part is, and brings everyone back.
+    await expect(card("all")).toHaveAttribute("aria-pressed", "true");
+    await card("tariff:standard").click();
+    await expect(card("all")).toHaveAttribute("aria-pressed", "false");
+    await card("all").click();
+    await expect(reset).toHaveCount(0);
+    await expect(readout.locator("strong")).toHaveText(await count("all"));
+    await card("all").click();
+    await expect(card("all")).toHaveAttribute("aria-pressed", "true");
+
+    // Every arrow opens the matching list.
+    await cards.getByRole("tab", { name: "По типу", exact: true }).click();
+    const paid = await count("paid");
+    await cards.locator('[data-admin-tariff-filter="paid"]').click();
+    await expect(page).toHaveURL(/users_filter=paid/);
+    await expect(page.locator(".admin-list-toolbar-summary strong")).toHaveText(paid);
   });
 }

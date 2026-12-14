@@ -7,6 +7,7 @@
     CHART_MORPH_DURATION_MS,
     CHART_REVEAL_DURATION_MS,
     morphChartData,
+    rescaleChartData,
     revealBarChartData,
     type ChartAlignedData,
   } from "$lib/admin/chartMotion.js";
@@ -53,6 +54,11 @@
     legendFeeLabel?: string;
     /** Readout: column header for the change against the previous point */
     legendDeltaLabel?: string;
+    /** Readout: an extra line under the value; hidden while `fmtDetail` returns nothing. */
+    legendDetailLabel?: string;
+    fmtDetail?: (point: RevenuePoint) => string;
+    /** Whole units such as users: no fractional axis steps, and zeros still get an axis. */
+    integer?: boolean;
     /** Line/area for revenue, bars for payout-like series. */
     variant?: "area" | "bar";
   };
@@ -69,6 +75,9 @@
     legendGrossLabel,
     legendFeeLabel,
     legendDeltaLabel = "Change",
+    legendDetailLabel,
+    fmtDetail,
+    integer = false,
     variant = "area",
   }: Props = $props();
 
@@ -117,6 +126,7 @@
     hoverIndex >= 0 && hoverIndex < points.length ? hoverIndex : points.length - 1
   );
   const activePoint = $derived(points[activeIndex] || null);
+  const activeDetail = $derived(activePoint ? fmtDetail?.(activePoint) || "" : "");
   const previousPoint = $derived(activeIndex > 0 ? points[activeIndex - 1] || null : null);
   const activeDelta = $derived(
     activePoint && previousPoint ? Number(activePoint.amount) - Number(previousPoint.amount) : null
@@ -177,15 +187,21 @@
     });
   }
 
+  const INTEGER_STEPS = Array.from({ length: 9 }, (_, power) =>
+    [1, 2, 5].map((step) => step * 10 ** power)
+  ).flat();
   const X_AXIS_FONT = "11px system-ui,Segoe UI,sans-serif";
+  const Y_AXIS_FONT = "10px system-ui,Segoe UI,sans-serif";
+  const Y_TICK_SIZE = 10;
+  const Y_LABEL_GAP = 8;
   const PLOT_RIGHT_PADDING = 12;
   let labelMeasure: CanvasRenderingContext2D | null | undefined;
 
-  function labelWidth(text: string): number {
+  function labelWidth(text: string, font = X_AXIS_FONT): number {
     if (labelMeasure === undefined)
       labelMeasure = document.createElement("canvas").getContext("2d");
     if (!labelMeasure) return text.length * 6.1;
-    labelMeasure.font = X_AXIS_FONT;
+    labelMeasure.font = font;
     return labelMeasure.measureText(text).width;
   }
 
@@ -320,17 +336,19 @@
     // frames the target x buckets, scales, axis labels, bbox, and bar widths
     // stay fixed, so only the series shape moves.
     const preparationToken = ++motionToken;
+    const { min, max } = u.scales.y;
     u.setData(target, true);
     queueMicrotask(() => {
       if (preparationToken !== motionToken || u !== plot) return;
-      const initialFrame = morphChartData(from, target, 0, variant);
+      const start = rescaleChartData(from, { min, max }, u.scales.y);
+      const initialFrame = morphChartData(start, target, 0, variant);
       u.setData(initialFrame, false);
       u.redraw(false, false);
       currentData = initialFrame;
       runMotion(
         CHART_MORPH_DURATION_MS,
         (progress) => {
-          const frame = morphChartData(from, target, progress, variant);
+          const frame = morphChartData(start, target, progress, variant);
           currentData = frame;
           u.setData(frame, false);
           u.redraw(false, false);
@@ -563,18 +581,19 @@
     return values.map((v) => fmtMoney(Number(v), currency));
   }
 
-  /** uPlot passes already-formatted tick strings; reserve enough gutter so amounts are not clipped */
-  function yAxisGutterWidth(_u: uPlot, values: string[] | null): number {
+  /** Keep a two-digit minimum so selecting an empty tariff doesn't shift the plot. */
+  function yAxisGutterWidth(u: uPlot, values: string[] | null): number {
+    if (integer && u.width <= 720) {
+      const widest = (values ?? []).reduce(
+        (max, value) => Math.max(max, labelWidth(value ?? "", Y_AXIS_FONT)),
+        labelWidth("00", Y_AXIS_FONT)
+      );
+      return Y_TICK_SIZE + Y_LABEL_GAP + Math.ceil(widest);
+    }
     const pad = 14;
     const charPx = 6.1;
     const maxChars = (values || []).reduce((m, v) => Math.max(m, String(v ?? "").length), 0);
     return Math.min(104, Math.max(58, Math.ceil(pad + maxChars * charPx)));
-  }
-
-  /** Axis `size`: height (x / bottom) or width (y / left) in CSS px — only customize the y gutter */
-  function axisBandSize(_u: uPlot, values: string[] | null, axisIdx: number): number {
-    if (axisIdx !== 1) return 32;
-    return yAxisGutterWidth(_u, values);
   }
 
   function trackCursor(u: uPlot): void {
@@ -658,7 +677,7 @@
             : {
                 range: (_u: uPlot, min: number, max: number) => [
                   Math.min(0, Number.isFinite(min) ? min : 0),
-                  Math.max(0, Number.isFinite(max) ? max : 0),
+                  Math.max(integer ? 1 : 0, Number.isFinite(max) ? max : 0),
                 ],
               },
       },
@@ -693,11 +712,12 @@
         },
         {
           stroke: muted,
-          size: axisBandSize,
-          gap: 8,
+          size: yAxisGutterWidth,
+          ...(integer ? { incrs: INTEGER_STEPS } : {}),
+          gap: Y_LABEL_GAP,
           grid: { show: true, stroke: border, width: 1 },
-          ticks: { stroke: border },
-          font: "10px system-ui,Segoe UI,sans-serif",
+          ticks: { stroke: border, size: Y_TICK_SIZE },
+          font: Y_AXIS_FONT,
           values: (_u: uPlot, ticks: number[]) => yAxisTickLabels(ticks),
         },
       ],
@@ -708,7 +728,9 @@
     if (!hostEl) return;
     const d = toAlignedData(series);
     const dataSignature = chartDataSignature(series);
-    const legendSig = `${legendTimeLabel}\0${legendValueLabel}\0${variant}`;
+    // The value label lives in the readout only. Rebuilding the plot for it would make
+    // the line jump to another series instead of morphing into it.
+    const legendSig = `${legendTimeLabel}\0${variant}`;
     if (!d) {
       stopMotion();
       plot?.destroy();
@@ -843,7 +865,11 @@
 
   <!-- A fixed-height lane keeps the layout stable. The card follows the active
        period only horizontally; its arrow remains aligned when clamped. -->
-  <div class="admin-chart-tooltip-lane" class:admin-chart-tooltip-lane--with-fees={legendFeeLabel}>
+  <div
+    class="admin-chart-tooltip-lane"
+    class:admin-chart-tooltip-lane--with-fees={legendFeeLabel}
+    class:admin-chart-tooltip-lane--with-detail={legendDetailLabel}
+  >
     <Plate
       bind:ref={tooltipEl}
       class="admin-chart-tooltip"
@@ -876,6 +902,12 @@
         <div class="admin-chart-tooltip-value admin-chart-tooltip-breakdown">
           <small>{legendFeeLabel}</small>
           <span>{fmtMoney(activePoint.fees ?? 0, currency)}</span>
+        </div>
+      {/if}
+      {#if activeDetail}
+        <div class="admin-chart-tooltip-value admin-chart-tooltip-breakdown">
+          <small>{legendDetailLabel}</small>
+          <span>{activeDetail}</span>
         </div>
       {/if}
       <span class="sr-only">{legendTimeLabel}</span>
