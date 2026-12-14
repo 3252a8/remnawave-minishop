@@ -3983,7 +3983,7 @@
   "admin_checkout_layout_flow_single": "Один экран",
   "admin_checkout_layout_flow_steps": "По шагам",
   "admin_checkout_layout_preselect_last_paid": "Прошлый тариф и срок",
-  "admin_checkout_layout_preselect_last_paid_hint": "Без прошлых оплат — первый срок в списке",
+  "admin_checkout_layout_preselect_last_paid_hint": "Без прошлых оплат — тариф по умолчанию и первый срок в списке",
   "admin_checkout_layout_preselect_shortest": "Самый короткий срок",
   "admin_checkout_layout_preselect_best_per_month": "Самый выгодный за месяц",
   "admin_checkout_layout_preselect_longest": "Самый длинный срок",

@@ -28,6 +28,14 @@ export function addonsChargedFromStart(
   return KINDS.some((kind) => costsMoney(addonOptionFor(definitions, kind, initial)));
 }
 
+/** Whether there is anything to add: without it the block and its heading stay away. */
+export function offersAddonChoice(definitions: AddonDefinitions, showPremium: boolean): boolean {
+  return KINDS.some(
+    (kind) =>
+      (kind !== "premium_traffic" || showPremium) && Boolean(definitions[kind]?.options?.length)
+  );
+}
+
 /** The selection a window opens with: the server's initial limits. */
 export function initialAddonSelection(definitions: AddonDefinitions): CheckoutAddonSelection {
   const units = (kind: CheckoutAddonKind) =>

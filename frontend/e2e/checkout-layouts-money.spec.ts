@@ -194,6 +194,19 @@ test.describe("settings", () => {
     await expect(window.locator(".co-period-row").first()).toHaveAttribute("aria-checked", "true");
   });
 
+  for (const layout of TEMPLATES.filter((key) => key !== "steps")) {
+    test(`${layout}: a tariff without add-ons leaves no empty block behind`, async ({ page }) => {
+      // "Standard" sells more premium traffic, "Premium" has nothing to add.
+      const window = await openCheckout(page, "checkout-tariffs", layout, "paid-limit");
+      await window.getByRole("radio", { name: /Стандарт/ }).click();
+      await expect(block(window, "addons")).toHaveCount(1);
+      await window.getByRole("radio", { name: /Премиум/ }).click();
+      await expect(block(window, "addons")).toHaveCount(0);
+      await expect(block(window, "periods")).toHaveCount(1);
+      await expect(window.getByText("Добавить к тарифу")).toHaveCount(0);
+    });
+  }
+
   test("a trial customer gets the purchase screen and an honest end date", async ({ page }) => {
     const window = await openCheckout(page, "checkout-tariffs", "showcase", "trial");
     await expect(page.locator('.checkout[data-scenario="first_purchase"]')).toBeVisible();

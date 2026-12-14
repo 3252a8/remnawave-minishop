@@ -1374,7 +1374,7 @@ test("a tariff block offers only what its view draws on the screen", async ({ pa
   await openTab(editor, "Поведение");
   const preselect = editor.getByRole("combobox", { name: "Что выбрано сразу" });
   await expect(preselect).toBeVisible();
-  await expect(editor.getByText("Без прошлых оплат — первый срок в списке")).toBeVisible();
+  await expect(editor.getByText("Без прошлых оплат — тариф по умолчанию")).toBeVisible();
   await openStep(editor, "tariff_change");
   await setView(editor, "tariffs", "grid");
   await expect.poll(facts).toEqual(all.filter((fact) => fact !== "from_price"));

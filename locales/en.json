@@ -3983,7 +3983,7 @@
   "admin_checkout_layout_flow_single": "One screen",
   "admin_checkout_layout_flow_steps": "Step by step",
   "admin_checkout_layout_preselect_last_paid": "Last paid tariff and period",
-  "admin_checkout_layout_preselect_last_paid_hint": "With no payments yet, the first period in the list",
+  "admin_checkout_layout_preselect_last_paid_hint": "With no payments yet, the default tariff and the first period in the list",
   "admin_checkout_layout_preselect_shortest": "Shortest period",
   "admin_checkout_layout_preselect_best_per_month": "Best price per month",
   "admin_checkout_layout_preselect_longest": "Longest period",

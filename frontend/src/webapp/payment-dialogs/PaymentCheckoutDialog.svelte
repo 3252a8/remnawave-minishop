@@ -19,6 +19,7 @@
     initialAddonSelection,
     limitFactsWithSelection,
     methodRefusesAddons,
+    offersAddonChoice,
     planWithAddons,
   } from "./checkoutAddonPolicy.js";
   import HwidRenewalOption from "./HwidRenewalOption.svelte";
@@ -602,6 +603,9 @@
       subscription.tariff_key !== selectedPlan?.tariff_key ||
       selectedPlan?.shop_premium_enabled !== false
   );
+  const addonChoice = $derived(
+    offersAddonChoice(checkoutAddonDefinitions(selectedPlan), showPremiumAddon)
+  );
   // A gift starts when the recipient activates it: no end date.
   const layoutEndText = $derived(
     (!gift && windows?.checkoutEndDateText(selectedPlan, subscription, quote.value)) || ""
@@ -706,8 +710,6 @@
       {t}
       onChange={updateCheckoutAddon}
     />
-  {:else if layoutView && !Object.keys(checkoutAddonDefinitions(selectedPlan)).length}
-    <!-- No add-ons to choose. -->
   {:else if selectedPlan && isSubscriptionPlan(selectedPlan)}
     <CheckoutAddonSliders
       addons={checkoutAddonDefinitions(selectedPlan)}
@@ -968,14 +970,14 @@
     limitsTitle={String(selectedTariff?.title || "")}
     periodCount={view.periodPlans.length}
     packages={windows.isTrafficPlan(selectedPlan)}
-    hasAddons={view.offersAddons && Object.keys(checkoutAddonDefinitions(selectedPlan)).length > 0}
+    hasAddons={view.offersAddons && addonChoice}
     periodsExtra={checkoutRenewalOption() || hwidRenewalNote() ? hwidRenewal : undefined}
     top={pendingCard}
     recap={layoutRecap()}
     barDetail={windows.checkoutBarDetail(selectedPlan, gift, layoutEndText, t)}
     barPrice={Boolean(verifyCheckoutEmail)}
     currentTerm={view.renewsOwnTariff ? renewalTerm() : undefined}
-    addons={checkoutTariffCard}
+    addons={addonChoice ? checkoutTariffCard : undefined}
     payment={layoutPayment}
   >
     {#snippet periods(block: ResolvedCheckoutBlock)}
