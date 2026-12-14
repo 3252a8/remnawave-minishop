@@ -25,6 +25,7 @@
   import PaymentMethodsOrderField from "./PaymentMethodsOrderField.svelte";
   import MinorMoneyField from "./MinorMoneyField.svelte";
   import BalanceSettingsLink from "./BalanceSettingsLink.svelte";
+  import CheckoutAppearanceLink from "./CheckoutAppearanceLink.svelte";
   import NotificationDeliveryMatrix from "./NotificationDeliveryMatrix.svelte";
   import MenuButtonsField from "./MenuButtonsField.svelte";
   import TelegramMenuAppearance from "./TelegramMenuAppearance.svelte";
@@ -952,6 +953,9 @@
                             {/if}
                             {#if section.id === "payments" && group.id === "balance"}
                               <BalanceSettingsLink {at} {onOpenSettingsPath} />
+                            {/if}
+                            {#if section.id === "payments" && group.id === "checkout"}
+                              <CheckoutAppearanceLink {at} {onNavigateSection} />
                             {/if}
                             {#if group.providerInfo}
                               {@render renderProviderInfo(group.providerInfo)}
