@@ -23,6 +23,7 @@
 
 - В образе фронтенда Nginx обновлён до [1.30.9](https://nginx.org/en/security_advisories.html)
   с исправлениями шести уязвимостей. Модуль Brotli собран для той же версии.
+  [dba92dda](https://gitlab.com/3252a8/remnawave-minishop/-/commit/dba92dda5713305734b49e4208b9622d37f6be66)
 
 ### При обновлении
 
