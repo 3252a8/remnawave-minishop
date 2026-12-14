@@ -1606,6 +1606,28 @@
             "title": "Paid",
             "type": "integer"
           },
+          "tariffs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Users outside the trial segment by tariff key; an empty key means no tariff. Absent when the day has no breakdown.",
+            "title": "Tariffs"
+          },
+          "tariffs_restored": {
+            "default": false,
+            "description": "The breakdown was estimated from purchases after the fact.",
+            "title": "Tariffs Restored",
+            "type": "boolean"
+          },
           "total": {
             "title": "Total",
             "type": "integer"

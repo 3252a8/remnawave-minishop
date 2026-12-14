@@ -39,6 +39,16 @@ class AdminAudienceSnapshotOut(HttpResponseModel):
     paid: int
     trial: int
     free: int
+    tariffs: dict[str, int] | None = Field(
+        default=None,
+        description=(
+            "Users outside the trial segment by tariff key; an empty key means no tariff. "
+            "Absent when the day has no breakdown."
+        ),
+    )
+    tariffs_restored: bool = Field(
+        default=False, description="The breakdown was estimated from purchases after the fact."
+    )
 
 
 class AdminRenewalMonthOut(HttpResponseModel):
