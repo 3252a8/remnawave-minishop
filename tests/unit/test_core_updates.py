@@ -458,6 +458,19 @@ def test_installer_profile_reuses_data_inside_the_deployment_volume(tmp_path, mo
     assert services["migrate"]["volumes"][0]["volume"] == {"subpath": "data", "nocopy": True}
 
 
+def test_host_selects_registry_only_for_exact_official_image_references():
+    host = host_executor()
+    backend = f"3252a8/remnawave-minishop-backend:{host.MARKER}"
+    assert host.image_registry("backend", backend) == "docker.io"
+    assert host.image_registry("migrate", f"docker.io/{backend}") == "docker.io"
+    assert host.image_registry("migrate", f"ghcr.io/{backend}") == "ghcr.io"
+    for image in (f"mirror.example/ghcr.io/{backend}", f"ghcr.io/{backend}-other"):
+        with pytest.raises(ValueError, match="Expected official Minishop images"):
+            host.image_registry("backend", image)
+    with pytest.raises(ValueError, match="Expected official Minishop images"):
+        host.image_registry("worker", backend)
+
+
 def test_host_uses_the_same_redis_database_and_namespace_as_the_application():
     host = host_executor()
     assert host.redis_settings(
