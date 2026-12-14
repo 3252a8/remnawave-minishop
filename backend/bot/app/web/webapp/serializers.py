@@ -275,21 +275,12 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             else 0
         )
         balance_payload = await UserBalanceService(settings).snapshot(session, user_id=user_id)
-        local_sub = (
-            await subscription_dal.get_active_subscription_by_user_id(
-                session,
-                user_id,
-                db_user.panel_user_uuid,
-            )
-            if db_user.panel_user_uuid
-            else None
+        active_sub, last_sub = await subscription_dal.get_active_and_last_subscriptions(
+            session, user_id, db_user.panel_user_uuid
         )
-        if not active and db_user.panel_user_uuid:
-            local_sub = await subscription_dal.get_latest_subscription_by_user_id(
-                session,
-                user_id,
-                db_user.panel_user_uuid,
-            )
+        # The panel also describes an ended subscription, so ``active`` alone does
+        # not mean there is a local one.
+        local_sub = active_sub if active else last_sub
         suggested_promo_code = await _suggested_checkout_promo(
             session,
             user_id=user_id,
@@ -348,7 +339,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             stars_subscription_options=cached["stars_subscription_options"],
             traffic_packages=cached["traffic_packages"],
             stars_traffic_packages=cached["stars_traffic_packages"],
-            assigned_tariff_key=local_sub.tariff_key if local_sub else None,
+            assigned_tariff_key=last_sub.tariff_key if last_sub else None,
             tariff_access_code=request_tariff_access_code(request),
         )
         await _attach_hwid_renewal_quotes_to_plans(
@@ -363,7 +354,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
         await attach_checkout_pricing_context_to_plans(
             session,
             settings,
-            local_sub=local_sub,
+            local_sub=active_sub,
             plans=plans_payload,
         )
         with performance_phase("avatar"):
@@ -528,6 +519,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             lang,
             install_share_token=install_share_token,
             auto_renew_chargeable=auto_renew_can_charge,
+            last_sub=last_sub,
         ),
         "referral": {
             "code": referral_code,
@@ -649,6 +641,7 @@ def _serialize_subscription(
     *,
     install_share_token: str | None = None,
     auto_renew_chargeable: bool = False,
+    last_sub: Any | None = None,
 ) -> dict[str, Any]:
     if lang is None:
         request = None
@@ -864,7 +857,7 @@ def _serialize_subscription(
             settings, local_sub
         ),
         "provider": getattr(local_sub, "provider", None),
-        **checkout_subscription_fields(settings, local_sub, is_trial=is_trial),
+        **checkout_subscription_fields(settings, local_sub or last_sub, is_trial=is_trial),
     }
 
 

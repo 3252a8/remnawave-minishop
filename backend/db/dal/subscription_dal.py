@@ -96,6 +96,22 @@ async def get_latest_subscription_by_user_id(
     return result.scalars().first()
 
 
+async def get_active_and_last_subscriptions(
+    session: AsyncSession, user_id: int, panel_user_uuid: str | None
+) -> tuple[Subscription | None, Subscription | None]:
+    """The subscription that works now and the last one the customer had.
+
+    They are the same row while a subscription is active; an ended one is only
+    the last. Both are empty without a panel account.
+    """
+
+    if not panel_user_uuid:
+        return None, None
+    active = await get_active_subscription_by_user_id(session, user_id, panel_user_uuid)
+    last = active or await get_latest_subscription_by_user_id(session, user_id, panel_user_uuid)
+    return active, last
+
+
 async def get_active_subscription_by_user_id_for_update(
     session: AsyncSession,
     user_id: int,
