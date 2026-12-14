@@ -275,21 +275,23 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             else 0
         )
         balance_payload = await UserBalanceService(settings).snapshot(session, user_id=user_id)
-        local_sub = (
-            await subscription_dal.get_active_subscription_by_user_id(
-                session,
-                user_id,
-                db_user.panel_user_uuid,
-            )
-            if db_user.panel_user_uuid
-            else None
+        active_sub, last_sub = await subscription_dal.get_active_and_last_subscriptions(
+            session, user_id, db_user.panel_user_uuid
         )
-        if not active and db_user.panel_user_uuid:
-            local_sub = await subscription_dal.get_latest_subscription_by_user_id(
-                session,
-                user_id,
-                db_user.panel_user_uuid,
-            )
+        (
+            referral_welcome_days,
+            referral_welcome_telegram_required_reason,
+        ) = await resolve_referral_welcome_state(
+            session,
+            settings,
+            db_user,
+            ordinary_referral_enabled_for_user=referral_program_enabled,
+            partner_client_eligible=partner_client_welcome_eligible,
+            has_subscription=last_sub is not None or bool(active),
+        )
+        # The panel also describes an ended subscription, so ``active`` alone does
+        # not mean there is a local one.
+        local_sub = active_sub if active else last_sub
         suggested_promo_code = await _suggested_checkout_promo(
             session,
             user_id=user_id,
@@ -348,7 +350,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             stars_subscription_options=cached["stars_subscription_options"],
             traffic_packages=cached["traffic_packages"],
             stars_traffic_packages=cached["stars_traffic_packages"],
-            assigned_tariff_key=local_sub.tariff_key if local_sub else None,
+            assigned_tariff_key=last_sub.tariff_key if last_sub else None,
             tariff_access_code=request_tariff_access_code(request),
         )
         await _attach_hwid_renewal_quotes_to_plans(
@@ -357,13 +359,13 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             user_id=user_id,
             settings=settings,
             active=active,
-            local_sub=local_sub,
+            local_sub=active_sub,
             plans=plans_payload,
         )
         await attach_checkout_pricing_context_to_plans(
             session,
             settings,
-            local_sub=local_sub,
+            local_sub=active_sub,
             plans=plans_payload,
         )
         with performance_phase("avatar"):
@@ -426,15 +428,6 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             await session.rollback()
 
     telegram_linked = _user_has_linked_telegram(db_user)
-    referral_welcome_days, referral_welcome_telegram_required_reason = (
-        resolve_referral_welcome_state(
-            settings,
-            db_user,
-            ordinary_referral_enabled_for_user=referral_program_enabled,
-            partner_client_eligible=partner_client_welcome_eligible,
-            has_active_subscription=bool(active),
-        )
-    )
     telegram_notifications_status = normalize_telegram_notification_status(
         getattr(db_user, "telegram_notifications_status", None)
     )
@@ -528,6 +521,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             lang,
             install_share_token=install_share_token,
             auto_renew_chargeable=auto_renew_can_charge,
+            last_sub=last_sub,
         ),
         "referral": {
             "code": referral_code,
@@ -649,6 +643,7 @@ def _serialize_subscription(
     *,
     install_share_token: str | None = None,
     auto_renew_chargeable: bool = False,
+    last_sub: Any | None = None,
 ) -> dict[str, Any]:
     if lang is None:
         request = None
@@ -691,13 +686,15 @@ def _serialize_subscription(
             int((end_date - datetime.now(UTC)).total_seconds()),
         )
 
+    # A fresh panel response can still contain the tariff and limits after expiry.
+    subscription_active = seconds_left > 0
     provider = str(getattr(local_sub, "provider", "") or "").strip().lower()
     local_status = (
         str(getattr(local_sub, "status_from_panel", "") or active.get("status_from_panel") or "")
         .strip()
         .upper()
     )
-    is_trial = provider == "trial" or local_status == "TRIAL"
+    is_trial = subscription_active and (provider == "trial" or local_status == "TRIAL")
     can_topup_regular_traffic = False
     can_topup_premium_traffic = False
     can_topup_traffic = False
@@ -705,7 +702,7 @@ def _serialize_subscription(
     premium_topup_always_available = False
     device_topup_availability = resolve_device_topup_availability(
         settings,
-        subscription_active=True,
+        subscription_active=subscription_active,
         tariff_key=active.get("tariff_key"),
         max_devices=active.get("max_devices"),
         subscription_is_trial=is_trial,
@@ -714,7 +711,7 @@ def _serialize_subscription(
 
     balance_recurrence = active_balance_recurrence(local_sub)
     can_topup_devices = device_topup_availability.allowed and not balance_recurrence
-    if settings.tariffs_config and active.get("tariff_key"):
+    if subscription_active and settings.tariffs_config and active.get("tariff_key"):
         try:
             tariff = settings.tariffs_config.require_configured(str(active.get("tariff_key")))
             packages = settings.tariffs_config.topup_packages_for(tariff)
@@ -750,7 +747,8 @@ def _serialize_subscription(
         extra_hwid_next_valid_from = extra_hwid_next_valid_from.replace(tzinfo=UTC)
     extra_hwid_count = _coerce_int_or_none(active.get("extra_hwid_devices")) or 0
     device_topup_renewal_available = bool(
-        extra_hwid_count > 0
+        subscription_active
+        and extra_hwid_count > 0
         and extra_hwid_valid_until
         and end_date
         and extra_hwid_valid_until < end_date
@@ -766,7 +764,7 @@ def _serialize_subscription(
         chargeable=auto_renew_chargeable,
     )
     return {
-        "active": seconds_left > 0,
+        "active": subscription_active,
         "status": active.get("status_from_panel") or "UNKNOWN",
         "end_date": end_date.isoformat() if end_date else None,
         "end_date_text": end_date.strftime("%d.%m.%Y %H:%M") if end_date else "N/A",
@@ -864,7 +862,7 @@ def _serialize_subscription(
             settings, local_sub
         ),
         "provider": getattr(local_sub, "provider", None),
-        **checkout_subscription_fields(settings, local_sub, is_trial=is_trial),
+        **checkout_subscription_fields(settings, local_sub or last_sub, is_trial=is_trial),
     }
 
 

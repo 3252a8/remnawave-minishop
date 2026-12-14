@@ -7,6 +7,7 @@ import {
   initialAddonSelection,
   limitFactsWithSelection,
   methodRefusesAddons,
+  offersAddonChoice,
   planWithAddons,
   type AddonDefinitions,
 } from "./checkoutAddonPolicy.js";
@@ -35,6 +36,17 @@ describe("add-ons of a purchase", () => {
     expect(addonsChargedFromStart(definitions, initial)).toBe(true);
     expect(addonsChargedFromStart(definitions, base)).toBe(false);
     expect(addonsChargedFromStart({}, initial)).toBe(false);
+  });
+
+  it("has a choice only when something can be added", () => {
+    expect(offersAddonChoice(definitions, true)).toBe(true);
+    // Premium traffic is all there is, and this customer does not see it.
+    expect(offersAddonChoice(definitions, false)).toBe(false);
+    expect(offersAddonChoice({}, true)).toBe(false);
+    const premium = definitions.premium_traffic!;
+    for (const options of [[], premium.options.slice(0, 1)]) {
+      expect(offersAddonChoice({ premium_traffic: { ...premium, options } }, true)).toBe(false);
+    }
   });
 
   it("adds the chosen limits to the price in both currencies", () => {
