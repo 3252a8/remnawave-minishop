@@ -82,6 +82,7 @@ from .chain_0153_subscription_provider_period_end import (
 from .chain_0154_home_banner_action import CHAIN_0154_HOME_BANNER_ACTION
 from .chain_0155_promo_per_user_limit import CHAIN_0155_PROMO_PER_USER_LIMIT
 from .chain_0156_audience_tariffs import CHAIN_0156_AUDIENCE_TARIFFS
+from .chain_0157_checkout_layouts import CHAIN_0157_CHECKOUT_LAYOUTS
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -163,4 +164,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0154_HOME_BANNER_ACTION,
     *CHAIN_0155_PROMO_PER_USER_LIMIT,
     *CHAIN_0156_AUDIENCE_TARIFFS,
+    *CHAIN_0157_CHECKOUT_LAYOUTS,
 ]

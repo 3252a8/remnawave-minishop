@@ -30,6 +30,7 @@ from bot.services.required_channel_diagnostics import check_required_channel
 from bot.services.settings_override_service import current_value, update_overrides
 from bot.services.telegram_bot_commands import BOT_MENU_SETTING_KEY, sync_telegram_bot_commands
 from bot.services.telegram_chat_menu import sync_telegram_chat_menu
+from bot.utils.locale_defaults import localized_purchase_description
 from config.menu_buttons import parse_menu_buttons, validate_menu_button_languages
 from config.settings import Settings
 from config.settings_telegram import TELEGRAM_CHAT_MENU_KEYS
@@ -124,6 +125,12 @@ register_contract(
 )
 
 
+_PURCHASE_DESCRIPTION_LANGUAGES = {
+    "SUBSCRIPTION_PURCHASE_DESCRIPTION_RU": "ru",
+    "SUBSCRIPTION_PURCHASE_DESCRIPTION_EN": "en",
+}
+
+
 async def admin_settings_get_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     settings: Settings = get_settings(request)
@@ -160,6 +167,11 @@ async def admin_settings_get_route(request: web.Request) -> web.Response:
         value = current_value(settings, key)
         if key == "SUBSCRIPTION_GRACE_DAYS" and value == 0:
             value = settings.subscription_grace_duration
+        if key in _PURCHASE_DESCRIPTION_LANGUAGES:
+            # The editor shows the text customers read, not the English placeholder.
+            value = localized_purchase_description(
+                str(value or ""), _PURCHASE_DESCRIPTION_LANGUAGES[key]
+            )
         is_secret = bool(field.get("secret"))
         stored_override = bool(override)
         overridden = stored_override

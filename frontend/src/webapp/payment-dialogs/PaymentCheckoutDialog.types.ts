@@ -1,4 +1,5 @@
 import type { CheckoutAddonPreset } from "$lib/webapp/deeplinks.js";
+import type { ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
 import type { Snippet } from "svelte";
 import type { ApiClient } from "$lib/webapp/publicApi.js";
 import type {
@@ -26,7 +27,8 @@ export type PaymentCheckoutDialogProps = {
   api: ApiClient["api"];
   inline?: boolean;
   gift?: boolean;
-  giftDelivery?: Snippet;
+  /** A gift's delivery: the classic window passes no block, a template its `delivery` block. */
+  giftDelivery?: Snippet<[ResolvedCheckoutBlock | null]>;
   verifyCheckoutEmail?: () => void;
   createPayment?: BalancePaymentAction;
   hasMultipleTariffs?: boolean;
@@ -46,6 +48,8 @@ export type PaymentCheckoutDialogProps = {
   singleTariffMode?: boolean;
   subscription?: SubscriptionView;
   subscriptionPurchaseDescription?: string;
+  /** The notice at the end of the description, for templates without a description block. */
+  subscriptionPurchaseNotice?: string;
   tariffCatalog?: TariffView[];
   tariffMode?: boolean;
   trafficMode?: boolean;
@@ -64,6 +68,9 @@ export type PaymentCheckoutDialogProps = {
   checkoutPromoExactSubscriptionDays?: number | null;
   checkoutPromoMinTrafficGb?: number | null;
   checkoutAddonPreset?: CheckoutAddonPreset | null;
+  /** The dialog was opened for exactly the selected plan (a link that names a period). */
+  planRequested?: boolean;
+  currentLang?: string;
   applyCheckoutPromo?: CheckoutPromoAction;
   backToTariffList?: VoidAction;
   clearCheckoutPromo?: VoidAction;

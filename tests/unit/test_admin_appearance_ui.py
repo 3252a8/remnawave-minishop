@@ -11,6 +11,10 @@ APPEARANCE_BRAND_CARD = (
 APPEARANCE_DEFAULT_THEME_EDITOR = (
     REPO_ROOT / "frontend/src/admin/sections/appearance/AppearanceDefaultThemeEditor.svelte"
 )
+CHECKOUT_CLASSIC_SCREEN = (
+    REPO_ROOT / "frontend/src/admin/sections/appearance/checkout/CheckoutClassicScreen.svelte"
+)
+CHECKOUT_STORE_SETTINGS = REPO_ROOT / "frontend/src/lib/admin/checkoutStoreSettings.svelte.ts"
 APPEARANCE_OPTIONS = REPO_ROOT / "frontend/src/lib/admin/appearanceOptions.ts"
 MOCK_ADMIN_FALLBACK = REPO_ROOT / "frontend/src/lib/webapp/mockApi/adminFallback.ts"
 
@@ -54,12 +58,23 @@ def test_appearance_exposes_user_theme_mode_toggle():
     assert '"WEBAPP_COMPACT_LOGIN_ENABLED"' in source
     assert '"settings_field_webapp_compact_login_enabled_label"' in source
     assert "onChange: setCompactLoginEnabled" in source
-    assert '"WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED"' in source
-    assert "onChange: setCheckoutAddonValueAnimationEnabled" in source
-    assert '"WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT"' in source
-    assert "onChange: setCheckoutAddonEditorExpandedByDefault" in source
     assert "<AppearanceBehaviorSettings" in source
     assert "onCheckedChange={setting.onChange}" in behavior
+
+
+def test_classic_checkout_settings_live_in_the_template_editor():
+    section = APPEARANCE_SECTION.read_text(encoding="utf-8")
+    screen = CHECKOUT_CLASSIC_SCREEN.read_text(encoding="utf-8")
+    store = CHECKOUT_STORE_SETTINGS.read_text(encoding="utf-8")
+
+    for key, setter in (
+        ("PAYMENT_METHODS_DISPLAY_MODE", "store.setMethodsMode"),
+        ("WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", "store.setValueAnimation"),
+        ("WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", "store.setAddonsExpanded"),
+    ):
+        assert f'"{key}"' in store
+        assert setter in screen
+        assert key not in section
 
 
 def test_theme_editor_exposes_universal_home_element_visibility_controls():

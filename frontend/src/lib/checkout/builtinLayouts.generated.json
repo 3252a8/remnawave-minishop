@@ -1,0 +1,970 @@
+{
+  "classic": {
+    "schema_version": 1,
+    "key": "classic",
+    "name": {
+      "en": "Classic"
+    },
+    "window": {
+      "phone": "center",
+      "desktop": "center"
+    },
+    "backdrop": "none",
+    "surface": {
+      "corners": "theme",
+      "edges": "cards",
+      "palette": "theme",
+      "lead": "print",
+      "tiles": "plain",
+      "object_motion": "still"
+    },
+    "flow": "single",
+    "skip_single_choice": true,
+    "preselect": "last_paid",
+    "motion": "smooth",
+    "animate_values": true,
+    "density": "regular",
+    "haptics": "off",
+    "typography": {
+      "title": "m",
+      "price": "m",
+      "card_align": "start",
+      "title_font": "theme"
+    },
+    "tariffs": {},
+    "blocks": [
+      {
+        "type": "header",
+        "view": "bar"
+      },
+      {
+        "type": "description",
+        "view": "plain"
+      },
+      {
+        "type": "tariffs",
+        "view": "list",
+        "show": ["description", "traffic", "devices", "from_price"]
+      },
+      {
+        "type": "limits",
+        "view": "list"
+      },
+      {
+        "type": "periods",
+        "view": "tiles",
+        "badge": "none",
+        "per_month": true
+      },
+      {
+        "type": "addons",
+        "view": "sliders"
+      },
+      {
+        "type": "methods",
+        "view": "select"
+      },
+      {
+        "type": "promo",
+        "view": "field"
+      },
+      {
+        "type": "balance",
+        "view": "checkbox"
+      },
+      {
+        "type": "summary",
+        "view": "inline"
+      }
+    ],
+    "scenarios": {},
+    "based_on": null
+  },
+  "steps": {
+    "schema_version": 1,
+    "key": "steps",
+    "name": {
+      "en": "Step by step"
+    },
+    "window": {
+      "phone": "sheet",
+      "desktop": "center"
+    },
+    "backdrop": "none",
+    "surface": {
+      "corners": "theme",
+      "edges": "cards",
+      "palette": "theme",
+      "lead": "print",
+      "tiles": "plain",
+      "object_motion": "still"
+    },
+    "flow": "steps",
+    "skip_single_choice": true,
+    "preselect": "last_paid",
+    "motion": "smooth",
+    "animate_values": true,
+    "density": "regular",
+    "haptics": "light",
+    "typography": {
+      "title": "m",
+      "price": "m",
+      "card_align": "start",
+      "title_font": "theme"
+    },
+    "tariffs": {},
+    "blocks": [
+      {
+        "type": "header",
+        "view": "bar"
+      },
+      {
+        "type": "tariffs",
+        "view": "list",
+        "show": ["description", "traffic", "devices", "from_price", "label"],
+        "current": "row"
+      },
+      {
+        "type": "description",
+        "view": "plain"
+      },
+      {
+        "type": "limits",
+        "view": "list"
+      },
+      {
+        "type": "periods",
+        "view": "list",
+        "badge": "auto",
+        "per_month": true
+      },
+      {
+        "type": "addons",
+        "view": "sliders",
+        "result": true
+      },
+      {
+        "type": "promo",
+        "view": "field"
+      },
+      {
+        "type": "balance",
+        "view": "checkbox"
+      },
+      {
+        "type": "methods",
+        "view": "list"
+      },
+      {
+        "type": "summary",
+        "view": "bar"
+      }
+    ],
+    "scenarios": {
+      "tariff_change": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "bar"
+          },
+          {
+            "type": "tariffs",
+            "view": "list",
+            "show": ["description", "traffic", "devices", "from_price", "label"]
+          },
+          {
+            "type": "compare",
+            "view": "changes"
+          },
+          {
+            "type": "strategy",
+            "view": "cards"
+          },
+          {
+            "type": "methods",
+            "view": "list"
+          },
+          {
+            "type": "summary",
+            "view": "bar"
+          }
+        ]
+      }
+    },
+    "based_on": null
+  },
+  "compact": {
+    "schema_version": 1,
+    "key": "compact",
+    "name": {
+      "en": "Compact"
+    },
+    "window": {
+      "phone": "sheet",
+      "desktop": "center"
+    },
+    "backdrop": "none",
+    "surface": {
+      "corners": "theme",
+      "edges": "cards",
+      "palette": "theme",
+      "lead": "print",
+      "tiles": "plain",
+      "object_motion": "still"
+    },
+    "flow": "single",
+    "skip_single_choice": true,
+    "preselect": "last_paid",
+    "motion": "smooth",
+    "animate_values": true,
+    "density": "regular",
+    "haptics": "light",
+    "typography": {
+      "title": "m",
+      "price": "l",
+      "card_align": "start",
+      "title_font": "theme"
+    },
+    "tariffs": {},
+    "blocks": [
+      {
+        "type": "header",
+        "view": "bar"
+      },
+      {
+        "type": "tariffs",
+        "view": "tabs",
+        "show": ["image", "description", "traffic", "devices", "from_price", "label"],
+        "current": "row"
+      },
+      {
+        "type": "limits",
+        "view": "inline"
+      },
+      {
+        "type": "periods",
+        "view": "switch",
+        "badge": "auto",
+        "per_month": true
+      },
+      {
+        "type": "addons",
+        "view": "stepper",
+        "result": true
+      },
+      {
+        "type": "promo",
+        "view": "row"
+      },
+      {
+        "type": "balance",
+        "view": "switch"
+      },
+      {
+        "type": "methods",
+        "view": "row"
+      },
+      {
+        "type": "description",
+        "view": "plain"
+      },
+      {
+        "type": "summary",
+        "view": "sticky"
+      }
+    ],
+    "scenarios": {
+      "tariff_change": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "bar"
+          },
+          {
+            "type": "tariffs",
+            "view": "tabs",
+            "show": ["description", "traffic", "devices", "from_price", "label"]
+          },
+          {
+            "type": "compare",
+            "view": "changes"
+          },
+          {
+            "type": "strategy",
+            "view": "tiles"
+          },
+          {
+            "type": "methods",
+            "view": "row"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ]
+      }
+    },
+    "based_on": null
+  },
+  "showcase": {
+    "schema_version": 1,
+    "key": "showcase",
+    "name": {
+      "en": "Showcase"
+    },
+    "window": {
+      "phone": "page",
+      "desktop": "wide"
+    },
+    "backdrop": "tariff",
+    "surface": {
+      "corners": "theme",
+      "edges": "cards",
+      "palette": "theme",
+      "lead": "print",
+      "tiles": "plain",
+      "object_motion": "still"
+    },
+    "flow": "single",
+    "skip_single_choice": true,
+    "preselect": "last_paid",
+    "motion": "smooth",
+    "animate_values": true,
+    "density": "regular",
+    "haptics": "light",
+    "typography": {
+      "title": "l",
+      "price": "l",
+      "card_align": "center",
+      "title_font": "theme"
+    },
+    "tariffs": {},
+    "blocks": [
+      {
+        "type": "header",
+        "view": "center"
+      },
+      {
+        "type": "tariffs",
+        "view": "carousel",
+        "show": ["image", "description", "traffic", "devices", "from_price", "label"],
+        "image_overflow": true,
+        "figures": true,
+        "current": "card",
+        "ribbon": true
+      },
+      {
+        "type": "limits",
+        "view": "hidden"
+      },
+      {
+        "type": "periods",
+        "view": "featured",
+        "badge": "auto",
+        "per_month": true
+      },
+      {
+        "type": "addons",
+        "view": "stepper",
+        "result": true
+      },
+      {
+        "type": "methods",
+        "view": "tiles"
+      },
+      {
+        "type": "promo",
+        "view": "row"
+      },
+      {
+        "type": "balance",
+        "view": "switch"
+      },
+      {
+        "type": "description",
+        "view": "plain"
+      },
+      {
+        "type": "summary",
+        "view": "bar"
+      }
+    ],
+    "scenarios": {
+      "tariff_change": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "center"
+          },
+          {
+            "type": "tariffs",
+            "view": "pair",
+            "show": ["image", "description", "traffic", "devices"],
+            "image_overflow": true
+          },
+          {
+            "type": "compare",
+            "view": "changes"
+          },
+          {
+            "type": "strategy",
+            "view": "tiles"
+          },
+          {
+            "type": "methods",
+            "view": "tiles"
+          },
+          {
+            "type": "summary",
+            "view": "bar"
+          }
+        ]
+      },
+      "addon": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "center"
+          },
+          {
+            "type": "addons",
+            "view": "cards",
+            "result": true
+          },
+          {
+            "type": "methods",
+            "view": "tiles"
+          },
+          {
+            "type": "promo",
+            "view": "row"
+          },
+          {
+            "type": "balance",
+            "view": "switch"
+          },
+          {
+            "type": "summary",
+            "view": "bar"
+          }
+        ]
+      },
+      "balance_topup": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "center"
+          },
+          {
+            "type": "amount",
+            "view": "hero"
+          },
+          {
+            "type": "methods",
+            "view": "tiles"
+          },
+          {
+            "type": "summary",
+            "view": "bar"
+          }
+        ]
+      },
+      "gift": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "center"
+          },
+          {
+            "type": "tariffs",
+            "view": "carousel",
+            "show": ["image", "description", "traffic", "devices", "from_price", "label"],
+            "image_overflow": true,
+            "figures": true,
+            "current": "card",
+            "ribbon": true
+          },
+          {
+            "type": "limits",
+            "view": "hidden"
+          },
+          {
+            "type": "periods",
+            "view": "featured",
+            "badge": "auto",
+            "per_month": true
+          },
+          {
+            "type": "delivery",
+            "view": "tiles"
+          },
+          {
+            "type": "addons",
+            "view": "stepper"
+          },
+          {
+            "type": "methods",
+            "view": "tiles"
+          },
+          {
+            "type": "promo",
+            "view": "row"
+          },
+          {
+            "type": "balance",
+            "view": "switch"
+          },
+          {
+            "type": "summary",
+            "view": "bar"
+          }
+        ]
+      }
+    },
+    "based_on": null
+  },
+  "poster": {
+    "schema_version": 1,
+    "key": "poster",
+    "name": {
+      "en": "Poster"
+    },
+    "window": {
+      "phone": "page",
+      "desktop": "split"
+    },
+    "backdrop": "picture",
+    "surface": {
+      "corners": "square",
+      "edges": "lines",
+      "palette": "paper",
+      "lead": "print",
+      "tiles": "plain",
+      "object_motion": "still"
+    },
+    "flow": "single",
+    "skip_single_choice": true,
+    "preselect": "last_paid",
+    "motion": "smooth",
+    "animate_values": true,
+    "density": "regular",
+    "haptics": "light",
+    "typography": {
+      "title": "l",
+      "price": "m",
+      "card_align": "start",
+      "title_font": "serif"
+    },
+    "tariffs": {},
+    "blocks": [
+      {
+        "type": "header",
+        "view": "caption"
+      },
+      {
+        "type": "tariffs",
+        "view": "poster",
+        "show": ["image", "description", "traffic", "devices", "premium", "label", "corner"],
+        "figures": true,
+        "current": "poster"
+      },
+      {
+        "type": "limits",
+        "view": "hidden"
+      },
+      {
+        "type": "periods",
+        "view": "strip",
+        "badge": "none",
+        "per_month": false
+      },
+      {
+        "type": "addons",
+        "view": "stepper"
+      },
+      {
+        "type": "methods",
+        "view": "strip"
+      },
+      {
+        "type": "promo",
+        "view": "row"
+      },
+      {
+        "type": "balance",
+        "view": "switch"
+      },
+      {
+        "type": "description",
+        "view": "plain"
+      },
+      {
+        "type": "summary",
+        "view": "sticky"
+      }
+    ],
+    "scenarios": {
+      "renewal": {
+        "picture": "builtin:blocks"
+      },
+      "tariff_change": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "tariffs",
+            "view": "poster",
+            "show": ["image", "label", "corner"],
+            "figures": true,
+            "current": "poster"
+          },
+          {
+            "type": "compare",
+            "view": "changes"
+          },
+          {
+            "type": "strategy",
+            "view": "strip"
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ]
+      },
+      "addon": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "addons",
+            "view": "strip",
+            "result": true
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "promo",
+            "view": "row"
+          },
+          {
+            "type": "balance",
+            "view": "switch"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ],
+        "picture": "builtin:orbits"
+      },
+      "balance_topup": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "amount",
+            "view": "strip"
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ],
+        "picture": "builtin:sun"
+      },
+      "gift": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "tariffs",
+            "view": "poster",
+            "show": ["image", "traffic", "devices", "label", "corner"],
+            "figures": false,
+            "current": "poster"
+          },
+          {
+            "type": "limits",
+            "view": "hidden"
+          },
+          {
+            "type": "periods",
+            "view": "strip",
+            "badge": "none",
+            "per_month": false
+          },
+          {
+            "type": "delivery",
+            "view": "strip"
+          },
+          {
+            "type": "addons",
+            "view": "stepper"
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "promo",
+            "view": "row"
+          },
+          {
+            "type": "balance",
+            "view": "switch"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ]
+      }
+    },
+    "based_on": null
+  },
+  "prism": {
+    "schema_version": 1,
+    "key": "prism",
+    "name": {
+      "en": "Prism"
+    },
+    "window": {
+      "phone": "page",
+      "desktop": "split"
+    },
+    "backdrop": "object",
+    "surface": {
+      "corners": "theme",
+      "edges": "lines",
+      "palette": "studio",
+      "lead": "plate",
+      "tiles": "glass",
+      "object_motion": "still"
+    },
+    "flow": "single",
+    "skip_single_choice": true,
+    "preselect": "last_paid",
+    "motion": "smooth",
+    "animate_values": true,
+    "density": "regular",
+    "haptics": "light",
+    "typography": {
+      "title": "l",
+      "price": "m",
+      "card_align": "start",
+      "title_font": "grotesque"
+    },
+    "tariffs": {},
+    "blocks": [
+      {
+        "type": "header",
+        "view": "caption"
+      },
+      {
+        "type": "tariffs",
+        "view": "poster",
+        "show": ["image", "description", "traffic", "devices", "label", "corner"],
+        "figures": true,
+        "current": "poster",
+        "switcher": "neighbours",
+        "scale": true
+      },
+      {
+        "type": "limits",
+        "view": "hidden"
+      },
+      {
+        "type": "periods",
+        "view": "strip",
+        "badge": "none",
+        "per_month": false
+      },
+      {
+        "type": "addons",
+        "view": "stepper"
+      },
+      {
+        "type": "methods",
+        "view": "strip"
+      },
+      {
+        "type": "promo",
+        "view": "row"
+      },
+      {
+        "type": "balance",
+        "view": "switch"
+      },
+      {
+        "type": "description",
+        "view": "plain"
+      },
+      {
+        "type": "summary",
+        "view": "sticky"
+      }
+    ],
+    "scenarios": {
+      "renewal": {
+        "picture": "builtin:ring"
+      },
+      "tariff_change": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "tariffs",
+            "view": "poster",
+            "show": ["image", "label", "corner"],
+            "figures": true,
+            "current": "poster",
+            "switcher": "neighbours",
+            "scale": false
+          },
+          {
+            "type": "compare",
+            "view": "changes"
+          },
+          {
+            "type": "strategy",
+            "view": "strip"
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ]
+      },
+      "addon": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "addons",
+            "view": "strip",
+            "scale": true,
+            "result": true
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "promo",
+            "view": "row"
+          },
+          {
+            "type": "balance",
+            "view": "switch"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ],
+        "picture": "builtin:phones"
+      },
+      "balance_topup": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "amount",
+            "view": "strip"
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ],
+        "picture": "builtin:coin"
+      },
+      "gift": {
+        "blocks": [
+          {
+            "type": "header",
+            "view": "caption"
+          },
+          {
+            "type": "tariffs",
+            "view": "poster",
+            "show": ["image", "traffic", "devices", "label", "corner"],
+            "figures": false,
+            "current": "poster",
+            "switcher": "neighbours",
+            "scale": false
+          },
+          {
+            "type": "limits",
+            "view": "hidden"
+          },
+          {
+            "type": "periods",
+            "view": "strip",
+            "badge": "none",
+            "per_month": false
+          },
+          {
+            "type": "delivery",
+            "view": "strip"
+          },
+          {
+            "type": "addons",
+            "view": "stepper"
+          },
+          {
+            "type": "methods",
+            "view": "strip"
+          },
+          {
+            "type": "promo",
+            "view": "row"
+          },
+          {
+            "type": "balance",
+            "view": "switch"
+          },
+          {
+            "type": "summary",
+            "view": "sticky"
+          }
+        ],
+        "picture": "builtin:gift"
+      }
+    },
+    "based_on": null
+  }
+}

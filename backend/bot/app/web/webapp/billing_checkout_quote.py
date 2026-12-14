@@ -11,6 +11,7 @@ from bot.app.web.webapp.auth import _require_user_id
 from bot.app.web.webapp.common import _json_error, _parse_model_payload
 from bot.app.web.webapp.payloads import WebAppSubscriptionQuotePayload
 from bot.services.checkout_addons import parse_checkout_bundle_snapshot
+from bot.services.referral_accruals import utc_date
 from bot.services.subscription_gifts import gift_payment_method_available
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.settings import Settings
@@ -217,8 +218,11 @@ async def subscription_quote_route(request: web.Request) -> web.Response:
                 ) or datetime.now(UTC)
                 if period_start.tzinfo is None:
                     period_start = period_start.replace(tzinfo=UTC)
+                # The activation also starts after days already reserved for this account.
+                reserved = utc_date(getattr(db_user, "period_accrual_reserved_until", None))
                 end_date = add_period_days(
-                    max(datetime.now(UTC), period_start), quote.duration_days + bonus_days
+                    max(datetime.now(UTC), period_start, reserved or period_start),
+                    quote.duration_days + bonus_days,
                 ).isoformat()
             except ValueError:
                 return _json_error(400, "invalid_plan", "Subscription end date is out of range")

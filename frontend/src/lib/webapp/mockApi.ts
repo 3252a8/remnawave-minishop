@@ -5,6 +5,7 @@ import { demoApiResponse } from "./mockApi/datasetApi";
 import { partnerProgramDemoResponse } from "./mockApi/partnerProgramResponse";
 import { webappFallbackResponse } from "./mockApi/webappFallback";
 import { giftsDemoResponse } from "./mockApi/giftsDemo";
+import { checkoutLayoutsResponse } from "./mockApi/checkoutLayouts";
 import { checkoutEmailDemo } from "./mockApi/checkoutEmail";
 import { advertisingDemoResponse } from "./mockApi/advertisingDemo";
 import { telegramMenuDemoResponse } from "./mockApi/telegramMenuDemo";
@@ -27,7 +28,7 @@ export async function mockApi(
     clone = defaultClone,
   } = context;
   await new Promise((resolve) => window.setTimeout(resolve, 120));
-  const cleanPath = String(path || "").split("?")[0];
+  const [cleanPath, query = ""] = String(path || "").split("?");
   const emailGate = checkoutEmailDemo(cleanPath, options);
   if (emailGate !== undefined) return emailGate;
   const supportImage =
@@ -79,6 +80,8 @@ export async function mockApi(
   if (cleanPath === "/theme-effects") return { ok: true, effect: null };
   const giftsResponse = giftsDemoResponse(cleanPath, options, path);
   if (giftsResponse !== undefined) return giftsResponse;
+  const checkoutLayouts = checkoutLayoutsResponse(cleanPath, options, query);
+  if (checkoutLayouts !== undefined) return checkoutLayouts;
   const resolvedContext: MockApiContext = { clone, currentLang, normalizeLangCode };
   const demoResponse = demoApiResponse(path, cleanPath, options, resolvedContext);
   if (

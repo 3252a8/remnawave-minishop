@@ -1,0 +1,1631 @@
+/*
+ * The picture behind a window and what is written over it: tariff posters, big
+ * sums, strips of choices and the split window of a computer.
+ */
+
+.checkout {
+  --co-art-line: #dff1ff;
+  --co-art-halo: #6fb4ff;
+  --co-picture-ink: #04120e;
+  --co-strip-ink: #cfe0ee;
+  --co-strip-value-ink: #fff;
+}
+
+/* The picture ------------------------------------------------------------- */
+
+.co-scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: inherit;
+  background: var(--co-ground);
+  pointer-events: none;
+}
+
+/* Two thirds of a picture stand above the words, the rest trails off behind them. */
+.co-scene-art {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--co-picture-end, 300px) * 1.462);
+  /* Too little of it left to be a picture: the ground alone is calmer. */
+  opacity: var(--co-picture-strength, 1);
+  mask-image: linear-gradient(var(--co-mask) 72%, transparent 97%);
+}
+
+.co-scene-page,
+.co-scene-before {
+  position: absolute;
+  inset: 0;
+}
+
+/* The box of a picture keeps its shape and covers the place it has: what does
+   not fit is cut, and its shapes still end over the words (--co-picture-lift). */
+.co-scene .co-art {
+  position: absolute;
+  top: calc(var(--co-picture-lift, 0px) * -1);
+  left: 50%;
+  width: max(100%, calc(var(--co-picture-end, 300px) * 0.92));
+  aspect-ratio: 390 / 620;
+  transform: translateX(-50%);
+}
+
+.co-scene-page {
+  transition:
+    transform var(--co-speed) var(--co-ease),
+    opacity var(--co-speed) ease,
+    visibility var(--co-speed);
+  will-change: transform, opacity;
+}
+
+.co-scene.is-dragging .co-scene-page {
+  transition: none;
+}
+
+.co-art img,
+.co-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.co-art-tiny {
+  transition: opacity 160ms linear;
+}
+
+.co-art-file {
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+
+.co-art.is-loaded .co-art-file {
+  opacity: 1;
+}
+
+/* Both are see-through: one over the other would be darker than the picture. */
+.co-art.is-loaded .co-art-tiny {
+  opacity: 0;
+}
+
+.co-art svg {
+  stroke: var(--co-art-line);
+  filter: drop-shadow(0 0 5px var(--co-art-halo));
+}
+
+.theme-light .co-art svg {
+  --co-art-line: #15130f;
+  filter: none;
+}
+
+/* On a card a picture of the set is a round window into it, without edges. */
+.co-picture.is-of-set {
+  overflow: hidden;
+  mask-image: radial-gradient(closest-side, var(--co-mask) 72%, transparent);
+}
+
+.is-of-set .co-art {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 118%;
+  aspect-ratio: 390 / 620;
+  transform: translate(-50%, -34%);
+}
+
+/* A glass object has no ground of its own: it stands whole over the words. */
+.co-art.is-glass {
+  position: absolute;
+  inset: 0;
+}
+
+.co-art.is-glass img {
+  object-fit: contain;
+}
+
+.co-scene .co-art.is-glass {
+  inset: calc(var(--content-safe-area-top, 0px) + 52px) 6% auto;
+  width: auto;
+  height: calc(max(0px, var(--co-picture-end, 300px) - 64px));
+  aspect-ratio: auto;
+  transform: none;
+}
+
+/* A picture of the shop has edges of its own: they melt into the ground. */
+.co-scene .co-art.is-own,
+.co-window .co-scene .co-art.is-own {
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+  transform: none;
+}
+
+.co-scene .co-art.is-own img {
+  object-position: 50% 30%;
+  mask-image: linear-gradient(var(--co-mask) 52%, transparent 82%);
+}
+
+.co-scene .co-art.is-own::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--content-safe-area-top, 0px) + 130px);
+  background: linear-gradient(
+    color-mix(in srgb, var(--co-ground) 82%, transparent) 45%,
+    transparent
+  );
+  content: "";
+}
+
+/* No words stand on a picture that starts under the header. */
+.co-window[data-scene="below"] .co-scene .co-art.is-own::after {
+  content: none;
+}
+
+/* The tariff that is being left: a pale shadow at the side of the new one. */
+.co-scene-before {
+  z-index: 1;
+  opacity: 0.55;
+  filter: grayscale(1) invert(1) brightness(1.1);
+  mask-image: radial-gradient(52% 30% at 0% 36%, var(--co-mask) 35%, transparent);
+}
+
+.theme-light .co-scene-before {
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+
+.co-scene-before .co-art svg {
+  display: none;
+}
+
+/* The light of the top edge where the picture is cut, and under Telegram's header. */
+.co-scene::before {
+  --co-under-header: var(--content-safe-area-top, 0px);
+  --co-light: var(--co-edge-light, transparent);
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(var(--co-under-header) * 2 + min(190px, var(--co-picture-cut, 0px) * 0.9));
+  /* It goes out slowly at both ends, or its lower edge is seen as a line. */
+  background: linear-gradient(
+    var(--co-light) calc(var(--co-under-header) * 0.7),
+    color-mix(in srgb, var(--co-light) 74%, transparent) calc(var(--co-under-header) * 0.6 + 22%),
+    color-mix(in srgb, var(--co-light) 30%, transparent) calc(var(--co-under-header) * 0.3 + 52%),
+    color-mix(in srgb, var(--co-light) 8%, transparent) 80%,
+    transparent
+  );
+  content: "";
+  opacity: 0.8;
+}
+
+.co-scene::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--co-grain) 0 0 / 96px;
+  content: "";
+  mix-blend-mode: overlay;
+  opacity: 0.7;
+}
+
+/* Words that scroll over the picture are read on the ground, not on it. */
+.co-scene-veil {
+  position: absolute;
+  inset: calc(var(--content-safe-area-top, 0px) + 60px) 0 0;
+  background: linear-gradient(transparent, var(--co-ground) 72px);
+  opacity: calc(var(--co-veil, 0) * 0.94);
+}
+
+/* A header in large print has the ground of the window, and the picture starts under it. */
+.co-window[data-scene="below"] .co-scene:not(.co-stage) {
+  top: var(--co-scene-top, 80px);
+  border-radius: 0;
+  /* A low place has no room for a long fade. */
+  mask-image: linear-gradient(
+    transparent,
+    var(--co-mask) min(48px, var(--co-picture-end, 300px) * 0.18)
+  );
+}
+
+.co-window[data-scene="below"] .co-scene:not(.co-stage)::before {
+  content: none;
+}
+
+.co-window[data-scene="below"][data-window="split"] .co-choices {
+  padding-top: calc(var(--co-scene-top, 80px) + 8px);
+}
+
+/* The pictures stand on the cards: of the one behind only its light is left. */
+.co-scene.is-bare:not(.co-stage)::before {
+  height: calc(var(--co-under-header) * 2 + 260px);
+}
+
+.co-window[data-bare]:not([data-window="split"]) .co-body {
+  padding-top: 14px;
+}
+
+/* In the half of a computer they stand in the middle, and scroll under the header. */
+.co-window[data-bare][data-window="split"] .co-choices {
+  justify-content: safe center;
+  margin-top: 70px;
+  padding-block: 14px 44px;
+}
+
+/* What has no colour of its own takes the window's, not the theme's. */
+.co-window[data-pictured][data-accent] {
+  --co-theme-accent: var(--co-accent);
+}
+
+/* Choices without words of their own over them (the steps after the first): the
+   picture is a strip of colour at the top and is gone before they start. */
+.co-window:has(.co-picture-room.is-small) .co-scene-art {
+  height: var(--co-picture-end, 120px);
+  mask-image: linear-gradient(var(--co-mask) 34%, transparent 94%);
+}
+
+/* Under anything but a poster's words the picture ends before it starts. */
+.co-window:has(.co-picture-room.is-apart) .co-scene-art {
+  height: var(--co-picture-end, 300px);
+  mask-image: linear-gradient(var(--co-mask) 46%, var(--co-mask-fade) 74%, transparent 98%);
+}
+
+/* More rows wait below the edge: the last one in sight fades out. */
+.co-window[data-pictured]:not([data-window="split"])
+  > .dialog-body-scroll
+  > .scroll-area__viewport {
+  mask-image: linear-gradient(var(--co-mask) calc(100% - 28px * var(--co-below, 0)), transparent);
+}
+
+/* An arrow says so too: the edge may fall between two rows, where nothing fades. */
+.co-window[data-pictured]:not([data-window="split"]) > .dialog-body-scroll::after {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  border: solid var(--text);
+  border-width: 0 2px 2px 0;
+  content: "";
+  opacity: clamp(0, (var(--co-below, 0) - 0.5) * 2, 0.8);
+  pointer-events: none;
+  rotate: 45deg;
+  translate: -50% 0;
+  transition: opacity 0.2s ease;
+}
+
+/* What stands in for the blocks or over them is read on the ground. */
+.co-window[data-pictured] .pending-payment-card {
+  background: color-mix(in srgb, var(--accent) 5%, var(--co-ground));
+}
+
+.co-window[data-pictured] .pending-payment-facts > span {
+  background: var(--co-ground);
+}
+
+.co-window[data-pictured] {
+  --co-edge: 24px;
+  --co-foot: max(26px, calc(var(--content-safe-area-bottom) + 8px));
+}
+
+.co-window[data-pictured][data-window="page"] {
+  padding: max(26px, calc(var(--content-safe-area-top) + 10px)) var(--co-edge) var(--co-foot);
+}
+
+.co-window[data-pictured][data-window="page"] > .dialog-body-scroll > .scroll-area__viewport {
+  container-type: size;
+}
+
+.co-window[data-pictured][data-bar].dialog-card {
+  padding-bottom: 0;
+}
+
+.co-window[data-pictured] .co-body {
+  padding-block: 0 2px;
+}
+
+.co-window[data-pictured].dialog-card > .dialog-body-scroll {
+  margin-top: 0;
+}
+
+/* Print is counted for the width it has: a window narrower than the screen says its own. */
+.co-window:has(.co-poster, .co-lead-piece):is([data-window="sheet"], [data-window="center"])
+  > .dialog-body-scroll
+  > .scroll-area__viewport {
+  container-type: inline-size;
+}
+
+/* Free of words, so that the picture is seen; posters turn here too. */
+.co-picture-room {
+  --co-room: 52.8cqh;
+  height: calc(230px - var(--co-room-cut, 0px));
+  touch-action: pan-y;
+}
+
+.co-window[data-window="page"] .co-picture-room {
+  height: calc(
+    max(96px, var(--co-room) - max(0px, 690px - 100cqh) * 0.35) - var(--co-room-cut, 0px)
+  );
+}
+
+.co-picture-room.is-small,
+.co-window[data-window="page"] .co-picture-room.is-small {
+  height: calc(90px - var(--co-room-cut, 0px));
+}
+
+.co-step:has(.checkout-block[data-block="compare"]) > .co-picture-room {
+  --co-room: 48.8cqh;
+}
+
+/* What the window is about ------------------------------------------------ */
+
+.co-lead-piece,
+.co-poster {
+  --co-lead-size: calc(46px * var(--co-lead-scale, 1));
+  --co-lead-room: calc(
+    (100cqi - 2 * var(--co-edge, 18px) - var(--co-side, 0px)) / var(--co-text-zoom, 1)
+  );
+  position: relative;
+  z-index: 0;
+  min-width: 0;
+  padding-bottom: calc(22px + var(--co-more));
+}
+
+/* The size of titles is chosen by the template; `l` is the print of a poster. */
+.checkout[data-title-size="s"] {
+  --co-lead-scale: 0.68;
+}
+
+.checkout[data-title-size="m"] {
+  --co-lead-scale: 0.83;
+}
+
+.checkout[data-title-size="xl"] {
+  --co-lead-scale: 1.18;
+}
+
+/* The small print of titles and captions goes along, in smaller steps. */
+.checkout[data-title-size="s"] {
+  --co-caption-scale: 0.9;
+}
+
+.checkout[data-title-size="m"] {
+  --co-caption-scale: 0.95;
+}
+
+.checkout[data-title-size="xl"] {
+  --co-caption-scale: 1.2;
+}
+
+.co-lead-head {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.co-lead-title {
+  display: block;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--co-title-font);
+  font-size: clamp(
+    calc(20px / var(--co-text-zoom, 1)),
+    calc(var(--co-lead-room) / (var(--co-chars, 8) * 0.645)),
+    var(--co-lead-size)
+  );
+  font-weight: var(--co-title-weight);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+  text-align: start;
+  text-shadow: var(--co-glow-text, none);
+}
+
+/* A number that rolls to its new value stays on its line. */
+.co-lead-title:has(number-flow-svelte) {
+  position: relative;
+  z-index: 0;
+  white-space: nowrap;
+}
+
+.co-lead-title number-flow-svelte {
+  margin-block: -0.25em;
+}
+
+.co-lead-arrow {
+  margin-inline: 0.12em;
+}
+
+.co-lead-tag {
+  flex: none;
+  max-width: 45%;
+  margin-bottom: 6px;
+  color: color-mix(in srgb, var(--co-accent-ink) 82%, var(--text));
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.45;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.co-lead-text {
+  position: relative;
+  margin: calc(8px + var(--co-more) * 0.3) 0 0;
+  color: color-mix(in srgb, var(--muted) 72%, var(--text));
+  font-family: var(--co-title-font);
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* The picture leaves the words of a piece that stands right under it: round them it
+   melts into the ground, which is there without it everywhere else. The melting is wide, so that neither an edge nor a shape of its own is seen. It lies in one
+   layer under all the words of the piece: nothing between the piece and the words
+   may make a layer of its own, or the ground of a line covers the name over it. */
+:where(.co-window[data-pictured]) .co-picture-room + * {
+  --co-word-ground: var(--co-ground);
+}
+
+.co-lead-title > span:not(.co-visually-hidden),
+.co-lead-text > span,
+.co-lead-tag,
+.co-poster .co-figure,
+.co-current-term.is-poster .co-current-date {
+  position: relative;
+}
+
+.co-lead-title > span:only-child::before,
+.co-lead-title:has(number-flow-svelte)::before,
+.co-lead-text > span::before,
+.co-lead-tag::before,
+.co-poster .co-figure::before,
+.co-current-term.is-poster .co-current-date::before {
+  position: absolute;
+  inset: calc(-14px * var(--co-melt, 1)) -30px -34px -60px;
+  z-index: -1;
+  background: var(--co-word-ground, transparent);
+  content: "";
+  /* With little room over the words it melts sooner: the header is right above. */
+  filter: blur(calc(22px * var(--co-melt, 1)));
+}
+
+.co-lead-tag::before,
+.co-current-term.is-poster .co-current-date::before {
+  inset: -20px -30px;
+  filter: blur(16px);
+}
+
+/* The line under a name is often longer than it and has a ground of its own. */
+.co-lead-text > span::before {
+  inset: -16px -56px -26px;
+  filter: none;
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      #0002 12px,
+      #0007 26px,
+      #000c 40px,
+      #000 56px,
+      #000 calc(100% - 56px),
+      #000c calc(100% - 40px),
+      #0007 calc(100% - 26px),
+      #0002 calc(100% - 12px),
+      transparent
+    ),
+    linear-gradient(transparent, #0005 8px, #000 22px, #000 calc(100% - 26px), transparent);
+  mask-composite: intersect;
+}
+
+/* With nothing but words under the title the choice below stands apart. */
+.co-lead-piece:not(:has(.co-current-term)) {
+  padding-bottom: calc(40px + var(--co-more) * 1.5);
+}
+
+/* Under rows it stands apart from them too. */
+.co-step
+  > :not(.co-picture-room)
+  + :is(.co-lead-piece, .checkout-block:has(> :is(.co-poster, .co-lead-piece))) {
+  margin-top: 24px;
+}
+
+/* Small cards have their captions over the pictures, not on them. */
+.co-window[data-pictured]
+  .co-tariff-grid:has(.has-marks)
+  .co-tariff-card.is-small.has-picture:not(.has-overflow) {
+  --tc-inset: 30px;
+}
+
+/* The caption of the chosen tariff, in its colour. */
+.co-tariff-tab-description .co-pill {
+  margin-right: 4px;
+  background: var(--co-accent, var(--co-hue, var(--accent)));
+  color: var(--co-accent-contrast, var(--accent-contrast));
+  vertical-align: 1px;
+}
+
+/* What the owner wrote on a tariff: its sign over its caption. */
+.co-mark i {
+  display: block;
+  font-family: var(--co-title-font);
+  font-size: 22px;
+  font-style: normal;
+  font-weight: var(--co-title-weight);
+  letter-spacing: 0;
+  line-height: 1.1;
+  text-transform: none;
+}
+
+/* Posters ----------------------------------------------------------------- */
+
+.co-poster {
+  touch-action: pan-y;
+}
+
+.co-poster-stack {
+  display: grid;
+  flex: 1;
+  align-items: end;
+  min-width: 0;
+}
+
+.co-poster-stack + .co-poster-stack,
+.co-lead-head + .co-poster-stack {
+  align-items: start;
+}
+
+.co-poster-page {
+  grid-area: 1 / 1;
+  min-width: 0;
+  /* What leaves is hidden only once it is gone, or it would go out in one frame. */
+  transition:
+    transform var(--co-speed) var(--co-ease),
+    opacity var(--co-speed) ease,
+    visibility var(--co-speed);
+}
+
+/* Words that take turns in one place: those that leave are gone before the next are read. */
+:is(.co-poster.is-plate, .co-poster[data-motion="fade"], .is-marks) .co-poster-page {
+  transition-duration: var(--co-speed), calc(var(--co-speed) * 0.6), 0s;
+  transition-delay: 0s, calc(var(--co-speed) * 0.3), 0s;
+}
+
+:is(.co-poster.is-plate, .co-poster[data-motion="fade"], .is-marks) .co-poster-page[aria-hidden] {
+  transition-duration: var(--co-speed), calc(var(--co-speed) * 0.4), calc(var(--co-speed) * 0.4);
+  transition-delay: 0s;
+}
+
+.co-poster.is-dragging .co-poster-page {
+  transition: none;
+}
+
+/* Words on a plate come later than the figure over them: a finger that takes it on its way
+   finds them half there, and they catch up instead of popping up. */
+.co-poster.is-plate.is-dragging .co-poster-page {
+  transition:
+    opacity 0.12s linear,
+    visibility 0.12s;
+  transition-delay: 0s;
+}
+
+/* The mark of a tariff that leaves does not take the colour of the next one at once. */
+.co-poster .co-lead-tag {
+  transition: color var(--co-speed) ease;
+}
+
+.co-poster .co-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px clamp(12px, 5cqi, 28px);
+  margin-top: calc(16px + var(--co-more) * 0.8);
+}
+
+.co-poster .co-figure {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  text-align: left;
+}
+
+.co-poster .co-figure b {
+  /* Rolling digits are a little higher than plain ones: every poster is as high. */
+  height: calc(1.1em * var(--co-text-zoom, 1));
+  color: var(--text);
+  font-size: clamp(20px, 6.8cqi, 26px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-shadow: var(--co-glow-text, none);
+}
+
+.co-poster .co-figure > span {
+  /* A long name of premium traffic takes two lines, not a row of its own. */
+  max-width: calc(90px * var(--co-text-zoom, 1));
+  color: color-mix(in srgb, var(--muted) 72%, var(--text));
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.co-poster-stack.is-marks {
+  flex: none;
+  max-width: 45%;
+  justify-items: end;
+}
+
+.is-marks .co-lead-tag {
+  display: block;
+  max-width: none;
+}
+
+/* The names of all tariffs: a strip to choose from, as the other choices have. */
+.co-names {
+  display: flex;
+  margin-top: calc(16px + var(--co-more) * 0.8);
+  border: 1px solid var(--border);
+  border-top-color: var(--border-strong);
+  border-radius: min(14px, var(--co-radius-tile));
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+
+.co-poster:has(> .co-names) {
+  padding-bottom: 14px;
+}
+
+/* The words of a poster have soft ground behind them. While posters turn it is drawn with
+   them, and must not wash over the names. */
+.co-poster > .co-names {
+  position: relative;
+  z-index: 1;
+}
+
+.co-names button {
+  flex: 1 0 auto;
+  max-width: 260px;
+  min-width: 44px;
+  min-height: max(44px, 44px + var(--co-more));
+  /* Four short names fit the narrowest phone without a scroll. */
+  padding: 0 clamp(5px, calc((100cqi - 300px) * 0.1), 12px);
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 55%, var(--text));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.co-names button:first-child {
+  border-left: 0;
+}
+
+.co-names button.is-active {
+  background: color-mix(in srgb, var(--co-selected) 18%, var(--co-ground, var(--bg)));
+  box-shadow: inset 0 3px 0 var(--co-selected);
+  color: var(--text);
+}
+
+.theme-light .checkout[data-palette="paper"] .co-names button.is-active {
+  background: var(--text);
+  box-shadow: inset 0 3px 0 var(--co-dot, var(--co-hue));
+  color: var(--co-ground);
+}
+
+.co-names button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
+}
+
+.co-names button.is-active:focus-visible {
+  outline-color: currentColor;
+}
+
+/* A longer row is cut where it goes on. */
+:is(.co-names, .co-segmented)[data-before] {
+  mask-image: linear-gradient(90deg, transparent, var(--co-mask) 34px);
+}
+
+:is(.co-names, .co-segmented)[data-after] {
+  mask-image: linear-gradient(270deg, transparent, var(--co-mask) 34px);
+}
+
+:is(.co-names, .co-segmented)[data-before][data-after] {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--co-mask) 34px calc(100% - 34px),
+    transparent
+  );
+}
+
+/* A renewal: the dates of the customer's tariff under its name. */
+.co-current-term.is-poster {
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.co-current-term.is-poster .co-current-date small {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--muted) 72%, var(--text));
+}
+
+.co-current-term.is-poster .co-current-date b {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+
+.co-current-term.is-poster .co-current-date.is-next b {
+  color: color-mix(in srgb, var(--co-accent-ink) 82%, var(--text));
+  text-shadow: var(--co-glow-text, none);
+}
+
+.co-current-arrow {
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1.3;
+}
+
+.co-current-term.is-poster .co-term-bar {
+  height: 10px;
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 5px);
+  opacity: 1;
+  mask-image: linear-gradient(
+    90deg,
+    #000 calc(var(--co-term-now, 0) * 100%),
+    #0004 calc(var(--co-term-now, 0) * 100%)
+  );
+}
+
+.co-current-term.is-poster .co-term-bar::before {
+  content: none;
+}
+
+/* Strips ------------------------------------------------------------------ */
+
+.checkout-block:has(> .co-strip) {
+  container-type: inline-size;
+}
+
+.co-strip {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  border-top: 1px solid var(--border-strong);
+  border-right: 1px solid var(--border);
+}
+
+.co-strip-cell {
+  --co-span: var(--co-span-wide, 3);
+  position: relative;
+  display: grid;
+  grid-column: span var(--co-span);
+  align-content: start;
+  min-width: 0;
+  min-height: 44px;
+  padding: calc(11px + var(--co-more) * 0.5) 4px calc(12px + var(--co-more) * 0.5) 11px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.co-strip-label {
+  overflow-wrap: anywhere;
+}
+
+.co-strip-label + .co-strip-value,
+.co-strip-mark + .co-strip-value {
+  margin-top: 3px;
+}
+
+.co-strip-value {
+  color: var(--text);
+  font-size: clamp(
+    calc(12px / var(--co-text-zoom, 1)),
+    calc((100cqi * var(--co-span) / 12 - 17px) / (var(--co-ems, 4) * var(--co-text-zoom, 1))),
+    calc(17px * var(--co-price-scale, 1))
+  );
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.co-strip-value .co-unit-price {
+  display: block;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.co-strip-value .promo-price-pair {
+  display: grid;
+  gap: 0;
+  justify-content: start;
+  justify-items: start;
+  text-align: left;
+}
+
+.co-strip-value .promo-price-pair s {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* On a filled cell both prices take its ink. */
+.checkout.co-window .co-strip .co-strip-cell.is-active .promo-price-pair :is(b, s) {
+  color: inherit;
+}
+
+.co-strip-mark {
+  position: absolute;
+  top: 11px;
+  right: 6px;
+  color: var(--co-accent-ink);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.co-strip-label:has(+ .co-strip-mark) {
+  padding-right: 30px;
+}
+
+.co-strip-hint {
+  font-size: 11px;
+}
+
+.co-strip-cell:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* The chosen cell is of the colour of everything chosen; on paper it is filled. */
+.co-strip-cell.is-active {
+  z-index: 1;
+  border-color: var(--co-selected);
+  background: color-mix(in srgb, var(--co-selected) 16%, var(--co-ground, var(--bg)));
+  /* The line on the right lies over the next cell's, or over the strip's own. */
+  box-shadow:
+    inset 0 1px 0 var(--co-selected),
+    1px 0 0 var(--co-selected);
+}
+
+/* As in the stage's styles: either file may come without the other. */
+@property --co-chosen {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.checkout[data-palette="paper"] .co-strip {
+  --co-chosen: var(--co-hue);
+  transition: --co-chosen var(--co-speed) ease;
+}
+
+.checkout[data-palette="paper"] .co-strip-cell.is-active {
+  z-index: 1;
+  border-color: var(--co-chosen);
+  background: color-mix(in srgb, var(--co-chosen) 16%, var(--co-ground));
+  /* The line on the right lies over the next cell's, or over the strip's own. The
+     glow is shorter than the window's margin, or the margin would cut it. */
+  box-shadow:
+    inset 0 1px 0 var(--co-chosen),
+    1px 0 0 var(--co-chosen),
+    0 0 18px color-mix(in srgb, var(--co-chosen) 42%, transparent);
+  color: var(--co-strip-ink);
+}
+
+.checkout[data-palette="paper"] .co-strip-cell.is-active .co-strip-value {
+  color: var(--co-strip-value-ink);
+}
+
+.checkout[data-palette="paper"] .co-strip-cell.is-active .co-strip-mark {
+  color: var(--co-hue-text);
+}
+
+.theme-light .checkout[data-palette="paper"] .co-strip-cell.is-active {
+  border-color: var(--text);
+  background: var(--text);
+  box-shadow: none;
+  --co-strip-ink: #d9d4c8;
+}
+
+.theme-light
+  .checkout[data-palette="paper"]
+  .co-strip-cell.is-active
+  :is(.co-strip-value, .co-strip-mark) {
+  color: var(--bg);
+}
+
+.co-strip-cell:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Four names in one word each need more room than four sums. */
+@container (max-width: 470px) {
+  .has-mark-under .co-strip-mark {
+    position: static;
+    order: 1;
+    margin-top: 2px;
+  }
+
+  .has-mark-under .co-strip-label:has(+ .co-strip-mark) {
+    padding-right: 0;
+  }
+
+  .has-long-word > .co-strip-cell {
+    --co-span: var(--co-span-middle, 4);
+  }
+}
+
+@container (max-width: 300px) {
+  .co-strip > .co-strip-cell {
+    --co-span: var(--co-span-narrow, 6);
+  }
+}
+
+/* So does large print of the phone itself. */
+.dialog[data-large-text] .co-strip > .co-strip-cell {
+  --co-span: var(--co-span-narrow, 6);
+}
+
+/* Cards of tariffs are no rows: what follows them, or the window's edge, keeps off. */
+.checkout[data-edges="lines"] .checkout-block[data-block="tariffs"]:not([data-view="poster"]) {
+  margin-bottom: 18px;
+}
+
+/* Two strips in a row need air, and so does a strip under rows and words. */
+.checkout[data-edges="lines"]
+  :not(.co-picture-room, [data-block="tariffs"])
+  + .checkout-block:has(> .co-strip) {
+  margin-top: calc(14px + var(--co-more) * 0.8);
+}
+
+/* A row under a strip in its own card is as far from it as the next card. */
+.checkout:not([data-edges="lines"]) .co-strip + .co-disclosure {
+  margin-top: calc(var(--co-gap) - 8px);
+}
+
+.co-strip-note {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.co-strip-note .is-crossed {
+  color: var(--danger);
+}
+
+.co-other-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+}
+
+.checkout .co-other-sum .ui-input,
+.checkout .co-other-sum input {
+  width: 46%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.co-other-sum:focus-within {
+  border-bottom-color: var(--text);
+}
+
+/* Header in small print ---------------------------------------------------- */
+
+.co-header.is-caption .co-header-row {
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 36px;
+}
+
+.co-header.is-caption .co-header-copy {
+  flex: 1;
+  gap: 0;
+}
+
+.checkout .co-header.is-caption :is(.co-title, .co-subtitle, .co-header-number) {
+  color: var(--text);
+  font-size: calc(10.5px * var(--co-caption-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.co-title-line {
+  position: relative;
+  display: block;
+  width: fit-content;
+}
+
+.checkout .co-header.is-caption .co-header-number {
+  flex: none;
+  letter-spacing: 0.06em;
+  text-align: right;
+}
+
+.checkout .co-header.is-caption .co-icon-button,
+.checkout .co-close.co-icon-button {
+  margin: -14px -13px -14px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+/* So do the small words of the header. */
+.co-window[data-pictured] .co-header.is-caption :is(.co-header-copy, .co-header-number) {
+  position: relative;
+  z-index: 0;
+}
+
+.co-window[data-pictured]
+  .co-header.is-caption
+  :is(.co-title-line, .co-subtitle, .co-header-number)::before {
+  position: absolute;
+  inset: -12px -20px;
+  z-index: -1;
+  background: var(--co-ground);
+  content: "";
+  filter: blur(14px);
+  opacity: 0.82;
+}
+
+/* Ink is read on the picture's own light, wherever that light ends. */
+.co-window[data-picture-light]
+  .co-header.is-caption
+  :is(.co-title-line, .co-subtitle, .co-header-number)::before {
+  background: var(--co-picture-light);
+  opacity: 0.5;
+}
+
+.co-header.is-caption :is(.co-title, .co-subtitle) {
+  position: relative;
+  justify-self: start;
+}
+
+/* The window's own cross looks the same. */
+.co-window[data-pictured] > .dialog-head > .dialog-close-button {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.co-window[data-picture-light] > .dialog-head > .dialog-close-button {
+  color: var(--co-picture-ink);
+}
+
+/* A picture may run under the cross and the way back: the ground shines through it there. */
+.co-window[data-pictured]:not([data-picture-light])
+  :is(.co-header.is-caption .co-icon-button, .dialog-close-button) {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--co-ground) 94%, transparent) 42%,
+    transparent
+  );
+}
+
+.checkout .co-header.is-caption .co-back.co-icon-button {
+  margin: -14px -4px -14px -14px;
+}
+
+/* A dark picture is light at the top: ink is read there, light is not. */
+.checkout[data-picture-light] .co-header.is-caption,
+.checkout[data-picture-light]
+  .co-header.is-caption
+  :is(.co-title, .co-subtitle, .co-header-number) {
+  color: var(--co-picture-ink);
+}
+
+/* Split window ------------------------------------------------------------- */
+
+.co-window[data-window="split"].dialog-card {
+  --co-edge: 40px;
+  --co-order-pad: 40px;
+  width: min(1180px, calc(100% - 32px));
+  max-width: none;
+  height: min(760px, calc(100% - 32px));
+  max-height: none;
+  padding: 0;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* The same on a full screen: the order keeps a readable width in its half. */
+.co-window[data-window="split"][data-screen].dialog-card {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.co-window[data-screen] .co-order {
+  --co-order-pad: max(40px, calc(24.5cqi - 290px));
+}
+
+.co-window[data-window="split"] > .dialog-head {
+  grid-area: head / 1 / foot / 1;
+  z-index: 1;
+  align-self: start;
+  width: 50.85%;
+  box-sizing: border-box;
+  padding: 34px 40px 0;
+  pointer-events: none;
+}
+
+.co-window[data-window="split"] > .dialog-body-scroll {
+  grid-area: head / 1 / foot / 1;
+  z-index: 2;
+  margin: 0;
+  max-height: none;
+}
+
+.co-window[data-window="split"] > .dialog-body-scroll > .scroll-area__viewport {
+  container-type: size;
+}
+
+.co-window[data-window="split"] .co-body {
+  width: 100%;
+  height: 100cqh;
+  grid-template-columns: 50.85% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.co-window[data-window="split"] .co-choices {
+  --co-picture-half: 50.85cqi;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  padding: 96px 40px 18px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.co-window[data-window="split"] .co-picture-room {
+  flex: 1 0 60px;
+  height: auto;
+}
+
+.co-window[data-window="split"] :is(.co-lead-piece, .co-poster) {
+  --co-lead-size: calc(82px * var(--co-lead-scale, 1));
+  --co-lead-room: calc((50.85cqi - 80px - var(--co-side, 0px)) / var(--co-text-zoom, 1));
+}
+
+.co-window[data-window="split"] .co-lead-text {
+  font-size: 19px;
+}
+
+.co-window[data-window="split"] .co-poster .co-figure b {
+  font-size: 34px;
+}
+
+/* Nothing to leave a place for: what is bought stands in the middle of its half. What is
+   higher than the half starts under the header and scrolls there. */
+.co-window[data-window="split"]:not([data-pictured]) .co-picture-room {
+  display: none;
+}
+
+.co-window[data-window="split"]:not([data-pictured]) .co-choices {
+  justify-content: safe center;
+  margin-top: 96px;
+  padding-block: 8px 48px;
+}
+
+.co-window[data-window="split"] .co-scene {
+  right: auto;
+  width: 50.85%;
+}
+
+.co-window[data-window="split"] .co-scene-veil {
+  display: none;
+}
+
+.co-window[data-window="split"] .co-order {
+  position: relative;
+  top: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 34px var(--co-order-pad) 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* What the blocks leave free is shared between them (`orderAir.ts`). */
+.co-window[data-window="split"]:not([data-edges="lines"]) .co-order {
+  gap: calc(18px + var(--co-more) * 0.5 + var(--co-air, 0px));
+}
+
+.co-window[data-window="split"][data-edges="lines"] .co-order {
+  gap: var(--co-air, 0px);
+}
+
+/*
+ * The rows of an order are a list with a line under each. After a row the total stands
+ * free: a line of its own would close an empty row. It keeps the line under tiles and
+ * words, and where the order scrolls under it.
+ */
+.co-window[data-window="split"][data-edges="lines"]
+  .co-order:not([data-long]):has(
+    [data-last]
+      > :is(.co-disclosure, .co-other-sum, .balance-discount, .co-gift-note, .is-card):last-child,
+    [data-last] > :is(.co-group, .co-changes) > :is(.co-group-row, .co-change):last-child
+  )
+  > .co-order-pay
+  .co-total {
+  border-top-color: transparent;
+}
+
+.co-window[data-window="split"] .co-order > * {
+  flex: none;
+}
+
+.co-window[data-window="split"] .co-order::after {
+  content: none;
+}
+
+.co-order-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.co-window[data-window="split"]
+  .checkout-block:has(> .co-strip)
+  + :is(.checkout-block, .co-row-group),
+.co-window[data-window="split"]
+  :is(.checkout-block, .co-row-group)
+  + .checkout-block:has(> .co-strip) {
+  margin-top: calc(20px + var(--co-more));
+}
+
+.co-window[data-window="split"] .co-order-pay {
+  position: sticky;
+  bottom: 0;
+  margin: auto calc(-1 * var(--co-order-pad)) 0;
+  padding: 24px var(--co-order-pad) calc(40px + var(--co-more) * 0.8);
+  background: linear-gradient(transparent, var(--co-ground) 24px);
+}
+
+/* The order is longer than the window: an arrow over the total says so. */
+.co-order[data-more] > .co-order-pay::before {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border: solid var(--text);
+  border-width: 0 2px 2px 0;
+  content: "";
+  opacity: 0.8;
+  rotate: 45deg;
+  translate: -50% 0;
+}
+
+.co-window[data-window="split"] .co-order-pay .co-total {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.co-window[data-window="split"] .co-total-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.co-window[data-window="split"] .co-total-price b {
+  font-size: calc(40px * var(--co-price-scale, 1));
+  line-height: 1;
+  text-shadow: var(--co-glow-text, none);
+}
+
+.co-window[data-window="split"] .co-order-pay .payment-submit-button {
+  min-height: 58px;
+  font-size: 16px;
+}
+
+/* A low computer window: the order keeps its rows in sight, the air gives way. */
+@media (max-height: 720px) {
+  .co-window[data-window="split"] .co-order {
+    padding-top: 22px;
+  }
+
+  .co-order-title {
+    margin-bottom: 8px;
+  }
+
+  .co-window[data-window="split"]
+    .checkout-block:has(> .co-strip)
+    + :is(.checkout-block, .co-row-group),
+  .co-window[data-window="split"]
+    :is(.checkout-block, .co-row-group)
+    + .checkout-block:has(> .co-strip) {
+    margin-top: 10px;
+  }
+
+  .co-window[data-window="split"] .co-order-pay {
+    padding-block: 20px 22px;
+  }
+
+  .co-window[data-window="split"] .co-order-pay .payment-submit-button {
+    min-height: 50px;
+  }
+
+  .co-window[data-window="split"] :is(.co-lead-piece, .co-poster) {
+    --co-lead-size: calc(60px * var(--co-lead-scale, 1));
+  }
+}
+
+@media (max-height: 640px) {
+  .co-window .co-step :is(.co-poster, .co-lead-piece, .co-lead-piece:not(:has(.co-current-term))) {
+    padding-bottom: 12px;
+  }
+
+  .co-window[data-window="split"][data-edges="lines"] {
+    --co-row: 40px;
+  }
+
+  .co-window[data-window="split"] .co-strip-cell {
+    padding-block: 7px 8px;
+  }
+
+  .co-window[data-window="split"] .co-total-price b {
+    font-size: calc(28px * var(--co-price-scale, 1));
+  }
+
+  .co-window[data-window="split"] .co-order-pay {
+    padding-block: 16px 16px;
+  }
+
+  .co-window[data-window="split"] .co-order-pay .co-total {
+    padding-top: 8px;
+  }
+}
+
+/* The smallest phones: the same rows with less air, so the choices need no scroll. */
+@media (max-height: 600px) and (max-width: 599px) {
+  .co-window[data-pictured] {
+    --co-row: 40px;
+    --co-foot: max(16px, calc(var(--content-safe-area-bottom) + 6px));
+  }
+
+  .co-window[data-pictured] :is(.co-lead-piece, .co-poster) {
+    --co-lead-size: calc(38px * var(--co-lead-scale, 1));
+  }
+
+  .co-window[data-pictured] .co-strip-cell {
+    padding-block: 7px 8px;
+  }
+
+  .co-window[data-pictured] .co-change {
+    min-height: 34px;
+    padding-block: 3px;
+  }
+
+  .co-window[data-pictured] .co-poster .co-figures {
+    margin-top: 10px;
+  }
+}
+
+/* A phone on its side: the words over the picture on the left, the choices
+   beside them, and the button under both. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .dialog:not(.dialog--contained)
+    > .co-window[data-pictured]:not([data-window="split"]):has(.co-step .co-lead-title) {
+    --co-foot: 10px;
+    --co-row: 36px;
+    width: min(100%, 860px);
+    max-height: calc(100dvh - 12px);
+    gap: 6px;
+    padding-top: max(10px, calc(var(--content-safe-area-top) + 6px));
+    padding-bottom: max(10px, var(--content-safe-area-bottom));
+
+    /* Two columns of their own need all the width. */
+    .co-body {
+      --co-side: var(--co-edge);
+      width: 100%;
+    }
+
+    .co-header.is-caption .co-header-row {
+      min-height: 30px;
+    }
+
+    > :is(.dialog-head, .dialog-footer),
+    > .dialog-footer > .checkout-block {
+      width: 100%;
+      max-width: none;
+    }
+
+    .co-step {
+      position: relative;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-auto-rows: max-content;
+      column-gap: 32px;
+      row-gap: 0;
+    }
+
+    .co-step > * {
+      grid-column: 2;
+    }
+
+    .co-step > .co-picture-room {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 40%;
+      height: 40px;
+    }
+
+    /* One cell beside all the rows: none of them stretches to its height. */
+    .co-step > :is(.co-lead-piece, .checkout-block:has(.co-lead-title)) {
+      grid-row: 1 / span 12;
+      grid-column: 1;
+      margin-top: 0;
+      padding-top: 40px;
+      --co-word-ground: var(--co-ground);
+    }
+
+    .co-step > :is(.co-lead-piece, .checkout-block:has(.co-lead-title)):has(.co-names) {
+      padding-top: 14px;
+      --co-word-ground: transparent;
+    }
+
+    .co-names {
+      margin-top: 8px;
+    }
+
+    :is(.co-lead-piece, .co-poster) {
+      --co-lead-size: calc(40px * var(--co-lead-scale, 1));
+      --co-lead-room: calc(
+        (41cqi - var(--co-edge) - 14px - var(--co-side, 0px)) / var(--co-text-zoom, 1)
+      );
+      padding-bottom: 8px;
+    }
+
+    .co-poster .co-figures {
+      margin-top: 8px;
+    }
+
+    .co-strip-cell {
+      padding-block: 6px 7px;
+    }
+
+    .co-strip-note {
+      padding-block: 6px;
+    }
+
+    /* Only to be read: lower rows leave the choice under them in sight. */
+    .co-change {
+      min-height: 28px;
+      padding-block: 1px;
+    }
+
+    .co-scene {
+      right: auto;
+      width: 46%;
+      border-radius: 0;
+      mask-image: linear-gradient(90deg, var(--co-mask) 64%, transparent);
+    }
+
+    .co-scene-art {
+      height: 100%;
+      mask-image: none;
+    }
+
+    .co-scene::before {
+      height: 110px;
+    }
+
+    /* The words start right under the header: the picture is gone before them. */
+    &:has(.co-names) .co-scene-art {
+      mask-image: linear-gradient(var(--co-mask) 24px, transparent 84px);
+    }
+
+    &:has(.co-names) .co-scene::before {
+      height: 84px;
+    }
+
+    .co-scene-veil {
+      display: none;
+    }
+
+    /* The middle of the column with the choices. */
+    > .dialog-body-scroll::after {
+      left: 71%;
+    }
+
+    .payment-submit-button {
+      min-height: 44px;
+    }
+
+    .co-header.is-caption .co-header-number::before {
+      content: none;
+    }
+
+    /* Only the left half has the light of a picture at its top. */
+    .dialog-close-button,
+    .co-header.is-caption :is(.co-header-number, .co-close) {
+      color: var(--text);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co-scene-page,
+  .co-poster-page {
+    transition:
+      opacity 0.16s ease,
+      visibility 0.16s;
+  }
+
+  :is(.co-poster.is-plate, .co-poster[data-motion="fade"], .is-marks) .co-poster-page {
+    transition-duration: 0.1s, 0s;
+    transition-delay: 0.06s, 0s;
+  }
+
+  :is(.co-poster.is-plate, .co-poster[data-motion="fade"], .is-marks) .co-poster-page[aria-hidden] {
+    transition-duration: 0.06s;
+    transition-delay: 0s;
+  }
+}

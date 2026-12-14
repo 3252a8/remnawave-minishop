@@ -1,9 +1,15 @@
+import { demoPurchaseDescription } from "./settings";
 import { demoReferralBalances } from "./referralBalances";
 import { homeBannersResponse } from "./homeBanners";
 import { restoreDemoSurveyBalance, surveyMock } from "./surveys";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
 import { DEV_MOCK } from "../previewMock.js";
-import { DEMO_CHECKOUT_MIN_TERM_CODE, DEMO_CHECKOUT_PROMO_CODE } from "../previewMock/checkoutDemo";
+import {
+  DEMO_CHECKOUT_FREE_CODE,
+  DEMO_CHECKOUT_MIN_TERM_CODE,
+  DEMO_CHECKOUT_TRAFFIC_CODE,
+  DEMO_CHECKOUT_PROMO_CODE,
+} from "../previewMock/checkoutDemo";
 import { billingDurationDays } from "../subscriptionPeriods";
 import { jsonBody } from "../demoMockRuntime.js";
 import {
@@ -609,10 +615,7 @@ export function webappFallbackResponse(
     }
     const language = normalizeLangCode(payload?.language || currentLang);
     DEV_MOCK.data.user.language_code = language;
-    DEV_MOCK.data.settings.subscription_purchase_description =
-      language === "en"
-        ? "By buying or renewing a subscription, you get access to a VPN/proxy service that helps protect your connection and keep your access stable."
-        : "Покупая или продлевая подписку, вы получаете доступ к VPN/прокси-сервису, который помогает защищать ваше соединение и поддерживать стабильный доступ к сети.";
+    DEV_MOCK.data.settings.subscription_purchase_description = demoPurchaseDescription(language);
     return { ok: true, language };
   }
   if (path === "/account/email/request" && String(options.method || "").toUpperCase() === "POST") {
@@ -691,8 +694,12 @@ export function webappFallbackResponse(
           }
         : { ok: false, error: reasonKey, message: reason };
     }
-    const discountPercent = promoCode ? 20 : 0;
+    const moreTraffic = promoCode === DEMO_CHECKOUT_TRAFFIC_CODE;
+    const free = promoCode === DEMO_CHECKOUT_FREE_CODE;
+    const discountPercent = free ? 100 : promoCode && !moreTraffic ? 20 : 0;
     const effective = Math.round(quote.subtotal * (1 - discountPercent / 100) * 100) / 100;
+    // As the server does: a price in Stars never goes below one, whatever the method.
+    const effectiveStars = free ? 1 : quote.stars ? Math.round(effective) : null;
     if (path.endsWith("quote-promo")) {
       if (!promoCode) {
         return { ok: true, valid: false };
@@ -705,10 +712,11 @@ export function webappFallbackResponse(
         promo_code_id: 2026,
         currency: quote.stars ? "XTR" : "RUB",
         discount_percent: discountPercent,
+        traffic_multiplier: moreTraffic ? 2 : null,
         base_amount: quote.subtotal,
         effective_amount: effective,
         base_stars: quote.stars ? quote.subtotal : null,
-        effective_stars: quote.stars ? Math.round(effective) : null,
+        effective_stars: effectiveStars,
         discount_amount: quote.subtotal - effective,
         effect_summary: "−20% на всю корзину",
         applies_to: "all",
@@ -729,7 +737,7 @@ export function webappFallbackResponse(
       effective_amount: effective,
       base_stars: quote.stars ? quote.baseAmount : null,
       addons_stars: quote.stars ? quote.addonsAmount : 0,
-      effective_stars: quote.stars ? Math.round(effective) : null,
+      effective_stars: effectiveStars,
       renewal_amount: quote.baseAmount,
       items: quote.items,
     };

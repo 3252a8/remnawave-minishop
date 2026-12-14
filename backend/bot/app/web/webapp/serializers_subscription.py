@@ -2,6 +2,43 @@ from datetime import UTC, datetime
 from typing import Any
 
 from bot.services.subscription_grace import visible_grace_until
+from config.settings import Settings
+from config.subscription_periods import legacy_months_to_days, positive_period
+
+
+def _paid_days(local_sub: Any) -> int | None:
+    """Length of the last paid period; null for trials, grants and traffic packages."""
+
+    try:
+        if days := getattr(local_sub, "duration_days", None):
+            return positive_period(days)
+        months = getattr(local_sub, "duration_months", None)
+        return legacy_months_to_days(months) if months else None
+    except ValueError:
+        return None
+
+
+def checkout_subscription_fields(
+    settings: Settings, local_sub: Any | None, *, is_trial: bool = False
+) -> dict[str, Any]:
+    """What the checkout templates need to know about the customer's subscription.
+
+    The tariff and length of the last paid period (both null when there is none)
+    and, on a trial, whether a purchase keeps the trial's remaining days.
+    """
+
+    duration_days = None if local_sub is None or is_trial else _paid_days(local_sub)
+    tariff_key = None
+    if duration_days:
+        key = str(getattr(local_sub, "tariff_key", None) or "").strip()
+        tariff = settings.tariffs_config.get(key) if key and settings.tariffs_config else None
+        # A renamed tariff answers to its old key; the client knows only the current one.
+        tariff_key = tariff.key if tariff else (key or None)
+    return {
+        "last_paid_tariff_key": tariff_key,
+        "last_paid_duration_days": duration_days,
+        "trial_days_strategy": settings.TRIAL_DAYS_STRATEGY if is_trial else None,
+    }
 
 
 def serialize_inactive_subscription(

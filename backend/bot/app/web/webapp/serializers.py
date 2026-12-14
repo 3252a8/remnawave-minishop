@@ -97,7 +97,7 @@ from .serializers_billing_options import (
 from .serializers_checkout import attach_checkout_pricing_context_to_plans
 from .serializers_payments import _serialize_pending_promo_payment
 from .serializers_plans import _serialize_plans
-from .serializers_subscription import serialize_inactive_subscription
+from .serializers_subscription import checkout_subscription_fields, serialize_inactive_subscription
 
 logger = logging.getLogger(__name__)
 
@@ -334,10 +334,12 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
         )
         lang = _normalize_language(db_user.language_code or settings.DEFAULT_LANGUAGE)
         purchase_description = subscription_purchase_description_text(settings, lang)
+        purchase_notice = ""
         if not suggested_promo_code and await partner_promo_exhausted(
             session, user_id, enabled=settings.PARTNER_PROGRAM_ENABLED
         ):
             notice = _localized_webapp_message(request, lang, "checkout_partner_promo_exhausted")
+            purchase_notice = notice
             purchase_description = "\n\n".join(filter(None, [purchase_description, notice]))
         plans_payload = _serialize_plans(
             settings,
@@ -617,6 +619,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "trial_traffic_limit_gb": terms.traffic_gb,
             "trial_traffic_strategy": settings.TRIAL_TRAFFIC_STRATEGY,
             "subscription_purchase_description": purchase_description,
+            "subscription_purchase_notice": purchase_notice,
             "subscription_guides_enabled": subscription_guides_available(settings),
             "email_auth_enabled": settings.email_auth_configured,
             "notification_preferences_enabled": bool(
@@ -662,7 +665,7 @@ def _serialize_subscription(
     if not active:
         payload = serialize_inactive_subscription(
             local_sub, remaining_text=_format_remaining(0, lang)
-        )
+        ) | checkout_subscription_fields(settings, local_sub)
         if payload["grace_until"]:
             from pydantic import ValidationError
 
@@ -861,6 +864,7 @@ def _serialize_subscription(
             settings, local_sub
         ),
         "provider": getattr(local_sub, "provider", None),
+        **checkout_subscription_fields(settings, local_sub, is_trial=is_trial),
     }
 
 

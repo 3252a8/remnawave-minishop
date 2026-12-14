@@ -86,6 +86,7 @@ backend/bot/app/web/templates/subscription_webapp_docs_demo.*.css.gz
 # Vite copies these from frontend assets during the image build.
 backend/bot/app/web/templates/provider-logos/
 backend/bot/app/web/templates/fonts/
+backend/bot/app/web/templates/checkout-art/
 
 # Split chunks, source maps and compressed variants are rebuilt in Docker too.
 bot/app/web/templates/subscription_webapp*.js*

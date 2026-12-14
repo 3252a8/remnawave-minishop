@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CircleQuestionMark } from "$components/ui/icons.js";
   import { Popover } from "$components/ui/primitives.js";
+  import { floatingLook, type FloatingLook } from "$lib/webapp/floatingLook.js";
 
   // A "?" button that opens the explanation on tap as well as on click:
   // tooltips never open on touch screens, so cabinet help uses this popover.
@@ -24,14 +25,26 @@
     contentClass = "",
     iconSize = 16,
   }: Props = $props();
+
+  let button = $state<HTMLElement | null>(null);
+  let look = $state.raw<FloatingLook>({});
 </script>
 
-<Popover.Root>
-  <Popover.Trigger class={`help-popover-trigger ${className}`.trim()} aria-label={label}>
+<Popover.Root
+  onOpenChange={(open) => {
+    if (open) look = floatingLook(button);
+  }}
+>
+  <Popover.Trigger
+    bind:ref={button}
+    class={`help-popover-trigger ${className}`.trim()}
+    aria-label={label}
+  >
     <CircleQuestionMark size={iconSize} />
   </Popover.Trigger>
   <Popover.Portal>
     <Popover.Content
+      {...look}
       class={`help-popover ${contentClass}`.trim()}
       side="top"
       sideOffset={8}

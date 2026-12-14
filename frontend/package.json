@@ -15,6 +15,8 @@
     "build:blacklist": "node scripts/build-blacklist.mjs",
     "build:webapp": "npm run build:blacklist && npm run build:webapp:svelte && npm run build:webapp:js",
     "build": "npm run build:webapp",
+    "generate:checkout-art": "node ./scripts/checkout-art/generate.mjs",
+    "generate:checkout-glass": "node ./scripts/checkout-glass/generate.mjs",
     "generate:readme-screenshot": "node ./scripts/generate-readme-screenshot.mjs",
     "screens": "node ./scripts/ui-screens/ui-screens.mjs",
     "generate:api-types": "npx --yes --package openapi-typescript@7.13.0 openapi-typescript ../docs/openapi.json -o src/lib/api/openapi.generated.ts && prettier --write src/lib/api/openapi.generated.ts",

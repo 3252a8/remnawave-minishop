@@ -1,0 +1,652 @@
+/*
+ * What the parts of a checkout window are made of. Every choice here is a field
+ * of the template (`surface`, `typography.title_font`) and works with any block
+ * view; without them the window keeps the theme's own look.
+ */
+
+/* Square corners ---------------------------------------------------------- */
+
+.checkout[data-corners="square"] {
+  --radius: 0px;
+  --radius-card: 0px;
+  --radius-control: 0px;
+  --radius-inner: 0px;
+  --co-radius-card: 0px;
+  --co-radius-tile: 0px;
+}
+
+.checkout[data-corners="square"]
+  :is(.btn, .co-icon-button, .co-pill, .co-segmented, .co-segmented button, .co-stepper-button) {
+  border-radius: 0;
+}
+
+/* Print of names and sums ------------------------------------------------- */
+
+.checkout {
+  --co-title-font: inherit;
+  --co-title-weight: 700;
+}
+
+/* The browser asks for the file only when a window has words in this font. */
+@font-face {
+  font-family: "Checkout Serif";
+  src: url("/fonts/Spectral.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* A theme names a serif font of its own in --checkout-serif-font. */
+.checkout[data-title-font="serif"] {
+  --co-title-font: var(
+    --checkout-serif-font,
+    "Checkout Serif",
+    "Palatino Linotype",
+    "Iowan Old Style",
+    "Noto Serif",
+    Georgia,
+    serif
+  );
+  --co-title-weight: 400;
+}
+
+/* The font has one weight: a drawn-on bold would smear it. */
+.checkout[data-title-font="serif"] .co-tariff-tabs button {
+  font-synthesis-weight: none;
+}
+
+/* The grotesque print is of the whole window; its smallest words stand in a line. */
+@font-face {
+  font-family: "Checkout Sans";
+  src: url("/fonts/Manrope-Latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0-2FF, U+2000-22FF;
+}
+
+@font-face {
+  font-family: "Checkout Sans";
+  src: url("/fonts/Manrope-Cyrillic.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+300-5FF, U+2116;
+}
+
+@font-face {
+  font-family: "Checkout Mono";
+  src: url("/fonts/IBMPlexMono-SemiBold-Latin.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0-2FF, U+2000-22FF;
+}
+
+@font-face {
+  font-family: "Checkout Mono";
+  src: url("/fonts/IBMPlexMono-SemiBold-Cyrillic.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+300-5FF, U+2116;
+}
+
+/* A theme with a print of its own names it in these two variables. */
+.checkout[data-title-font="grotesque"] {
+  --co-sans: var(--checkout-sans-font, "Checkout Sans", "Segoe UI", system-ui, sans-serif);
+  --co-mono: var(--checkout-mono-font, "Checkout Mono", ui-monospace, Consolas, monospace);
+  --co-title-font: var(--co-sans);
+  --co-title-weight: 800;
+  font-family: var(--co-sans);
+}
+
+.checkout[data-title-font="grotesque"] :is(button, input) {
+  font-family: inherit;
+}
+
+.checkout[data-title-font="grotesque"]
+  :is(
+    .co-lead-title,
+    .co-header:not(.is-caption) .co-title,
+    .dialog-title-block h2:not(.co-title),
+    .co-tariff-name,
+    .co-pair-name,
+    .co-current-name,
+    .co-order-head b,
+    .co-total-price b,
+    .co-sum-line
+  ) {
+  font-family: var(--co-title-font);
+  font-weight: var(--co-title-weight);
+  letter-spacing: -0.035em;
+}
+
+.checkout[data-title-font="grotesque"]
+  :is(
+    .co-header.is-caption :is(.co-title, .co-subtitle, .co-header-number),
+    .co-order-title,
+    .co-total-label,
+    .co-lead-tag,
+    .co-plate-note,
+    .co-plate-cell small,
+    .co-object-gain small,
+    .co-current-date small
+  ),
+.checkout[data-title-font="grotesque"][data-edges="lines"] .checkout-block-caption {
+  font-family: var(--co-mono);
+  font-weight: 600;
+}
+
+/* The window's title and a tariff's name wherever it is written. Small print and
+   the words of rows and buttons keep the theme's font. */
+.checkout[data-title-font="serif"]
+  :is(
+    .co-header:not(.is-caption) .co-title,
+    .dialog-title-block h2:not(.co-title),
+    .co-tariff-name,
+    .co-tariff-row .co-option-title b,
+    .co-tariff-tabs button,
+    .co-limits-inline > b,
+    .co-recap b:first-child,
+    .co-bar-copy b,
+    .co-pair-name,
+    .co-current-name,
+    .co-order-head b,
+    .co-total-price b,
+    .co-sum-line
+  ) {
+  font-family: var(--co-title-font);
+  font-weight: var(--co-title-weight);
+  letter-spacing: -0.015em;
+}
+
+/* Ink on paper, light on black ------------------------------------------- */
+
+.checkout.dialog-card[data-palette="paper"] {
+  /* The colour of the tariff or of the picture: tags and glow, never a fill. */
+  --co-hue: var(--co-accent, #7fb2ff);
+  --co-hue-text: color-mix(in srgb, var(--co-hue) var(--co-ink-mix), var(--text));
+  --bg: #040606;
+  --panel: #040606;
+  --panel-2: #0b1013;
+  --panel-3: #10171b;
+  --text: #eaf6ff;
+  --muted: #93a7b4;
+  --dim: #7b8f9c;
+  --surface-muted: #0b1013;
+  --border: #cfe8ff30;
+  --border-strong: #cfe8ff80;
+  --control-border: #cfe8ff80;
+  --accent: #eaf6ff;
+  --accent-contrast: #04080c;
+  --accent-readable: #eaf6ff;
+  --co-ground: #040606;
+  --co-surface: #040606;
+  --co-sunken: #0b1013;
+  --co-accent-ink: var(--co-hue-text);
+  /* In the dark what is chosen is lit by that colour, on paper it is in ink. */
+  --co-selected: var(--co-hue);
+  --co-selected-ink: var(--co-accent-contrast, #04080c);
+  --co-glow-text: 0 0 14px color-mix(in srgb, var(--co-hue) 85%, transparent), 0 0 2px #fff6;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.theme-light .checkout.dialog-card[data-palette="paper"] {
+  --bg: #ece8de;
+  --panel: #ece8de;
+  --panel-2: #e4dfd3;
+  --panel-3: #ddd7c9;
+  --text: #15130f;
+  --muted: #625d53;
+  --dim: #6b665b;
+  --surface-muted: #e4dfd3;
+  --border: #15130f38;
+  --border-strong: #15130f;
+  --control-border: #15130f80;
+  --accent: #15130f;
+  --accent-contrast: #ece8de;
+  --accent-readable: #15130f;
+  --co-ground: #ece8de;
+  --co-surface: #ece8de;
+  --co-sunken: #e4dfd3;
+  --co-selected: var(--accent);
+  --co-selected-ink: var(--accent-contrast);
+  --co-glow-text: none;
+}
+
+/* The button that cannot be pressed yet is of the same plain colour: the theme's gradient
+   would go at once when it can be, and the colour come after, with a dark flash between. */
+.checkout:is([data-palette="paper"], [data-palette="studio"]) .payment-submit-button:disabled {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.checkout[data-palette="paper"] .payment-submit-button:not(:disabled),
+.checkout[data-palette="paper"] .payment-submit-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--co-hue) 65%, transparent);
+}
+
+.theme-light .checkout[data-palette="paper"] .payment-submit-button:not(:disabled),
+.theme-light .checkout[data-palette="paper"] .payment-submit-button:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
+}
+
+/* A photo studio: grey-blue by day, a violet night in a dark theme ---------- */
+
+.checkout.dialog-card[data-palette="studio"] {
+  --co-hue: var(--co-accent, #8d7bff);
+  --co-hue-text: color-mix(in srgb, var(--co-hue) var(--co-ink-mix), var(--text));
+  --bg: #07050d;
+  --panel: #0d0a17;
+  --panel-2: #13101e;
+  --panel-3: #1a1627;
+  --text: #f1ecff;
+  --muted: #9f97ba;
+  --dim: #8f87aa;
+  --surface-muted: #13101e;
+  --border: #ffffff1f;
+  --border-strong: #ffffff33;
+  --control-border: #ffffff40;
+  --accent: #f4f0ff;
+  --accent-contrast: #0c0917;
+  --accent-readable: #f4f0ff;
+  --co-ground: #08060f;
+  --co-surface: #0d0a17;
+  --co-sunken: #13101e;
+  --co-cell: #ffffff0b;
+  --co-accent-ink: var(--co-hue-text);
+  --co-selected: var(--co-hue);
+  --co-selected-ink: var(--co-accent-contrast, #0c0917);
+  --co-sky: linear-gradient(#0a0714, #07050d 60%, #0b0716);
+  background: var(--co-sky);
+  color: var(--text);
+}
+
+.theme-light .checkout.dialog-card[data-palette="studio"] {
+  --co-studio-shadow: 0 12px 26px #17212a40;
+  --bg: #c3cfd6;
+  --panel: #dbe3e7;
+  --panel-2: #cfd9df;
+  --panel-3: #c3cfd6;
+  --text: #12181d;
+  --muted: #333f48;
+  --dim: #3a4750;
+  --surface-muted: #cfd9df;
+  --border: #12181d2b;
+  --border-strong: #12181d40;
+  --control-border: #12181d59;
+  --accent: #12181d;
+  --accent-contrast: #fff;
+  --accent-readable: #12181d;
+  --co-ground: #c3cfd6;
+  --co-surface: #dbe3e7;
+  --co-sunken: #cfd9df;
+  --co-cell: #ffffff5c;
+  --co-selected: var(--accent);
+  --co-selected-ink: var(--accent-contrast);
+  --co-sky: linear-gradient(#7c909d, #93a6b2 36%, #c3cfd6 60%, #dbe3e7);
+  background: var(--co-sky);
+}
+
+.checkout[data-palette="studio"] .payment-submit-button:not(:disabled),
+.checkout[data-palette="studio"] .payment-submit-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 10px 34px color-mix(in srgb, var(--co-hue) 40%, transparent);
+}
+
+.theme-light .checkout[data-palette="studio"] .payment-submit-button:not(:disabled) {
+  box-shadow: var(--co-studio-shadow);
+}
+
+/* Thin lines instead of cards --------------------------------------------- */
+
+.checkout[data-edges="lines"] {
+  --co-row: max(44px, 46px + var(--co-more));
+}
+
+.checkout[data-edges="lines"] .co-step,
+.checkout[data-edges="lines"] .co-order {
+  gap: 0;
+}
+
+.checkout[data-edges="lines"]
+  :is(.co-group, .co-disclosure, .co-changes, .co-row-group, .co-gift-note, .co-text) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.checkout[data-edges="lines"] .co-row-group {
+  gap: 0;
+}
+
+.checkout[data-edges="lines"] .co-row-group > .checkout-block {
+  background: transparent;
+}
+
+/* What is being paid for is a card here too: the first row keeps off it. */
+.checkout[data-edges="lines"] .co-recap {
+  margin-bottom: calc(10px + var(--co-more) * 0.5);
+}
+
+/* Every row has a line under it, except the last one before something else. */
+.checkout[data-edges="lines"]
+  :is(.co-group-row, .co-disclosure, .co-change, .co-other-sum, .balance-discount) {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.checkout[data-edges="lines"] .co-group-row + .co-group-row,
+.checkout[data-edges="lines"] .co-change + .co-change {
+  border-top: 0;
+}
+
+.checkout[data-edges="lines"] .co-group-row,
+.checkout[data-edges="lines"] .co-row-button {
+  padding-inline: 0;
+}
+
+.checkout[data-edges="lines"] .co-row-button {
+  min-height: max(44px, 45px + var(--co-more));
+}
+
+.checkout[data-edges="lines"] .co-change {
+  min-height: calc(46px + var(--co-more));
+  padding: calc(4px + var(--co-more) * 0.25) 0;
+}
+
+.checkout[data-edges="lines"] .co-disclosure-body {
+  padding: 4px 0 14px;
+}
+
+.checkout[data-edges="lines"] .co-row-group .checkout-block .balance-discount {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Words of a row are quiet, its value is not. */
+.checkout[data-edges="lines"]
+  :is(
+    .co-row-label,
+    .co-row-label.is-strong,
+    .co-change dt,
+    .co-group-row .co-option-main > b,
+    .balance-discount .balance-title-row,
+    .balance-discount .balance-title-row strong
+  ) {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 19px;
+}
+
+.checkout[data-edges="lines"] .co-row-value,
+.checkout[data-edges="lines"] .co-row-value.is-accent {
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* The value stands alone, but the arrow stays: it says that the row opens. */
+.checkout[data-edges="lines"] .co-row-value .co-method-icon {
+  display: none;
+}
+
+.checkout[data-edges="lines"] .co-row-value > svg:last-child {
+  color: var(--muted);
+}
+
+.checkout[data-edges="lines"] .co-change dd > svg {
+  width: 14px;
+  color: var(--muted);
+}
+
+.checkout[data-edges="lines"] .co-change-from {
+  font-size: 14px;
+}
+
+.checkout[data-edges="lines"] .co-change-to {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.checkout[data-edges="lines"] .co-change[data-tone="less"] .co-change-to {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* The rows speak for themselves: their caption is for a screen reader. */
+.checkout[data-edges="lines"] .checkout-block[data-block="compare"] > .checkout-block-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.checkout[data-edges="lines"] .co-stepper {
+  gap: 10px;
+  border: 0;
+  background: transparent;
+}
+
+.checkout[data-edges="lines"] .co-stepper-button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.checkout[data-edges="lines"] .co-stepper-button::after {
+  position: absolute;
+  inset: -7px;
+  content: "";
+}
+
+.checkout[data-edges="lines"] .co-stepper-button {
+  position: relative;
+}
+
+.checkout[data-edges="lines"] .checkout-block[data-block="description"],
+.checkout[data-edges="lines"] .checkout-block + .checkout-block[data-block="text"],
+.checkout[data-edges="lines"] .co-row-group + .checkout-block[data-block="text"] {
+  margin-top: calc(14px + var(--co-more) * 0.5);
+}
+
+/* Words in a card stand between two lines. */
+.checkout[data-edges="lines"] .co-text.is-card {
+  padding: calc(12px + var(--co-more) * 0.5) 0;
+  border-block: 1px solid var(--border);
+}
+
+/* The note of a gift and the balance with a checkbox are rows as well. */
+.checkout[data-edges="lines"] .co-gift-note,
+.checkout[data-edges="lines"] .co-step > .checkout-block > .balance-discount {
+  padding: calc(10px + var(--co-more) * 0.5) 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+
+/*
+ * Rows have their own air between the lines. Everything with edges of its own, and
+ * words that are no row, keeps off what stands above and, a little less, off a row
+ * under it: cards, tiles, switches, tables, fields and the button.
+ */
+.checkout[data-edges="lines"]
+  :where(
+    .checkout-block:not([data-block="tariffs"]):has(
+        > :is(
+          .co-option-list,
+          .co-tiles,
+          .co-segmented,
+          .co-period-switch,
+          .co-period-cards,
+          .period-grid,
+          .method-grid,
+          .payment-method-picker,
+          .checkout-promo-row,
+          .checkout-tariff-card,
+          .co-compare-table,
+          .co-compare-inline,
+          .co-limits-list,
+          .co-limits-inline,
+          .co-topup,
+          .co-sum
+        )
+      )
+  )
+  + :where(.checkout-block:not([data-block="description"]), .co-row-group) {
+  margin-top: calc(8px + var(--co-more) * 0.25);
+}
+
+.checkout[data-edges="lines"]
+  :not(.co-picture-room, [data-block="tariffs"])
+  + .checkout-block:is(
+    [data-block="summary"],
+    :has(
+      > :is(
+        .co-option-list,
+        .co-tiles,
+        .co-segmented,
+        .co-period-switch,
+        .co-period-cards,
+        .period-grid,
+        .method-grid,
+        .payment-method-picker,
+        .checkout-promo-row,
+        .checkout-tariff-card,
+        .co-compare-table,
+        .co-compare-inline,
+        .co-limits-list,
+        .co-limits-inline,
+        .co-topup,
+        .co-sum
+      )
+    )
+  ) {
+  margin-top: calc(14px + var(--co-more) * 0.5);
+}
+
+/* The button says what it does on the left and the price on the right. */
+.checkout[data-edges="lines"] .payment-submit-button {
+  justify-content: space-between;
+  min-height: calc(58px + var(--co-more) * 0.6);
+  padding-inline: 20px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Apart from the words, the price is as large as the other prices. */
+.checkout[data-edges="lines"]
+  .payment-submit-button
+  :is(
+    .promo-price-pair,
+    .co-pay-price:not(:has(number-flow-svelte)),
+    number-flow-svelte:not(.promo-price-pair *)
+  ) {
+  font-size: calc(1em * var(--co-price-scale, 1));
+}
+
+.checkout[data-edges="lines"] .checkout-block .payment-submit-button > svg:last-child {
+  display: none;
+}
+
+/* A caption over rows is as quiet as the words in them. */
+.checkout[data-edges="lines"][data-title-size] .checkout-block > .checkout-block-caption {
+  color: var(--muted);
+  font-size: calc(10.5px * var(--co-caption-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.checkout[data-edges="lines"][data-title-size] .checkout-block:has(> .checkout-block-caption) {
+  gap: 2px;
+  margin-top: 16px;
+}
+
+.checkout[data-edges="lines"][data-title-size]
+  :is(
+    .co-row-group:has(> .checkout-block:first-child > .checkout-block-caption),
+    .checkout-block[data-block="addons"]:has(> .checkout-block-caption)
+  ):not(:first-child) {
+  margin-top: 16px;
+}
+
+/* Over cards and tiles it stands a little off; the cells of a strip have their own air. */
+.checkout[data-edges="lines"]
+  .checkout-block-caption
+  ~ :is(
+    .co-option-list,
+    .co-tiles,
+    .co-tariff-grid,
+    .co-segmented,
+    .co-period-switch,
+    .co-period-cards,
+    .period-grid,
+    .method-grid,
+    .payment-method-picker,
+    .checkout-promo-row
+  ) {
+  margin-top: 8px;
+}
+
+.checkout[data-edges="lines"] .co-tiles + .co-text {
+  margin-top: 10px;
+}
+
+/* A chip is filled with the tariff's colour, whatever the palette. */
+.checkout:is([data-palette="paper"], [data-palette="studio"]) .co-tariff-row .co-pill {
+  color: var(--tariff-ink, var(--accent-contrast));
+}
+
+/* A chosen tab is what is chosen as any other: in ink on light paper. */
+.checkout:is([data-palette="paper"], [data-palette="studio"]) .co-tariff-tabs button.is-active {
+  background: var(--co-selected);
+  color: var(--co-selected-ink);
+}
+
+.checkout[data-edges="lines"][data-title-size] .checkout-block[data-block="compare"] {
+  margin-top: 0;
+}
+
+.checkout[data-edges="lines"] .co-order-pay .payment-submit-button {
+  justify-content: center;
+}
+
+.co-window[data-edges="lines"][data-bar].dialog-card > .dialog-footer {
+  border-top: 0;
+  background: transparent;
+}
+
+/* Lists opened over a window take its colours with them (`floatingLook`): the chosen
+   method is lit as everything chosen in it, and its name stands under the one above. */
+[data-checkout-look] .payment-method-select-item {
+  justify-content: flex-start;
+}
+
+[data-checkout-look] .payment-method-select-item > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-checkout-look]
+  :is(.payment-method-select-item, .balance-source-select-item)[data-highlighted] {
+  background: color-mix(in srgb, var(--co-selected) 16%, var(--surface-muted));
+}
+
+[data-checkout-look] :is(.payment-method-select-check, .balance-source-select-check) {
+  color: var(--co-selected);
+}

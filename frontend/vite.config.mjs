@@ -5,14 +5,21 @@ import tailwindcss from "@tailwindcss/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 import { accordionLifecycleFix } from "./scripts/vite-accordion-lifecycle.mjs";
+import { inlineCssMinify } from "./scripts/vite-inline-css-minify.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.resolve(__dirname, "src");
 const templateDir = path.resolve(__dirname, "../backend/bot/app/web/templates");
 
+// The build has one style sheet per bundle, loaded by everybody. The checkout
+// template editor is opened by few, so its components carry their styles.
+const ownStylesDir = path.resolve(srcDir, "admin/sections/appearance/checkout");
+
 function firstPartyRunesOptions({ filename }) {
   if (filename && path.resolve(filename).startsWith(srcDir)) {
-    return { runes: true };
+    return path.resolve(filename).startsWith(ownStylesDir)
+      ? { runes: true, css: "injected" }
+      : { runes: true };
   }
 }
 
@@ -56,6 +63,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       accordionLifecycleFix(),
+      inlineCssMinify(),
       tailwindcss(),
       svelte({
         dynamicCompileOptions: firstPartyRunesOptions,

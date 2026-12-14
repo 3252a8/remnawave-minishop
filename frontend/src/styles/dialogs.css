@@ -67,6 +67,76 @@
   }
 }
 
+/* Checkout windows: a bottom sheet and a full-screen page. */
+.dialog--contained {
+  position: absolute;
+  --dialog-available-height: calc(100% - var(--dialog-padding-top) - var(--dialog-padding-bottom));
+}
+
+.dialog--sheet {
+  align-items: end;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+}
+
+.dialog--sheet .dialog-card {
+  width: min(100%, 560px);
+  max-height: calc(100% - 24px);
+  padding-top: 26px;
+  padding-bottom: max(18px, var(--content-safe-area-bottom));
+  border-bottom: 0;
+  border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+  /* The second shadow continues the sheet below the screen edge, so a sheet
+     gliding to a shorter height never shows a gap under it. */
+  box-shadow:
+    0 -12px 40px rgb(0 0 0 / 0.45),
+    0 160px 0 0 color-mix(in srgb, var(--panel) 96%, var(--bg));
+}
+
+.dialog-sheet-handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  width: 72px;
+  height: 22px;
+  translate: -50% 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.dialog-sheet-handle::before {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  content: "";
+}
+
+.dialog--page {
+  padding: 0;
+}
+
+.dialog--page .dialog-backdrop {
+  background: var(--bg);
+}
+
+.dialog--page .dialog-card {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: max(16px, var(--content-safe-area-top)) max(20px, var(--content-safe-area-right))
+    max(18px, var(--content-safe-area-bottom)) max(20px, var(--content-safe-area-left));
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+}
+
 .dialog-body-scroll {
   min-height: 0;
   max-height: none;

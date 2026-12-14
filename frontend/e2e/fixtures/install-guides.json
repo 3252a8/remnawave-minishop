@@ -1,11 +1,5 @@
 {
-  "locales": [
-    "en",
-    "ru",
-    "zh",
-    "fa",
-    "fr"
-  ],
+  "locales": ["en", "ru", "zh", "fa", "fr"],
   "version": "1",
   "uiConfig": {
     "subscriptionInfoBlockType": "collapsed",

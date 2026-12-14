@@ -205,6 +205,25 @@ def _serialize_hwid_device_packages(
     return _attach_payment_methods_to_plans(settings, plans)
 
 
+def serialize_changed_tariff(settings: Settings, tariff: Any, lang: str) -> dict[str, Any]:
+    """Either side of a tariff change: what the tariff is and how much it includes."""
+
+    currency = default_currency_key_for_settings(settings)
+    return {
+        "tariff_key": tariff.key,
+        "title": tariff.name(lang),
+        "description": tariff.description(lang),
+        "billing_model": tariff.billing_model,
+        "monthly_gb": tariff.monthly_gb,
+        **serialize_tariff_limits(settings, tariff, lang),
+        "traffic_packages": [
+            package.gb for package in tariff.traffic_packages.for_currency(currency)
+        ]
+        if tariff.billing_model == "traffic" and tariff.traffic_packages
+        else [],
+    }
+
+
 def _serialize_tariff_change_target(
     settings: Settings,
     config: Any,
@@ -309,17 +328,7 @@ def _serialize_tariff_change_target(
             if key in payment_context:
                 action[key] = payment_context[key]
     return {
-        "tariff_key": tariff.key,
-        "title": tariff.name(lang),
-        "description": tariff.description(lang),
-        "billing_model": tariff.billing_model,
-        "monthly_gb": tariff.monthly_gb,
-        **serialize_tariff_limits(settings, tariff, lang),
-        "traffic_packages": [
-            package.gb for package in tariff.traffic_packages.for_currency(default_currency)
-        ]
-        if tariff.billing_model == "traffic" and tariff.traffic_packages
-        else [],
+        **serialize_changed_tariff(settings, tariff, lang),
         "options": options,
         "actions": actions,
     }

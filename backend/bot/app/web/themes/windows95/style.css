@@ -643,6 +643,20 @@
 .theme-key-windows95 .method-card,
 .theme-key-windows95 .settings-row,
 .theme-key-windows95 .option-row,
+.theme-key-windows95 .co-option,
+.theme-key-windows95 .co-period-card,
+.theme-key-windows95 .co-tariff-card,
+.theme-key-windows95 .co-tile,
+.theme-key-windows95 .co-current,
+.theme-key-windows95 .co-pair-card,
+.theme-key-windows95 .co-order,
+.theme-key-windows95 .co-group,
+.theme-key-windows95 .co-disclosure,
+.theme-key-windows95 .co-row-group,
+.theme-key-windows95 .co-recap,
+.theme-key-windows95 .co-text.is-card,
+.theme-key-windows95 .co-gift-note,
+.theme-key-windows95 .co-compare-chip,
 .theme-key-windows95 .tariff-selected-card,
 .theme-key-windows95 .tariff-action-card,
 .theme-key-windows95 .tariff-warning-card,
@@ -744,6 +758,11 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 }
 
 .theme-key-windows95 .btn,
+.theme-key-windows95 .co-icon-button,
+.theme-key-windows95 .co-stepper-button,
+.theme-key-windows95 .co-segmented button,
+.theme-key-windows95 .co-pair-choice button,
+.theme-key-windows95 .co-sum-presets button,
 .theme-key-windows95 .language-select-trigger,
 .theme-key-windows95 .bottom-nav button,
 .theme-key-windows95 .link-button,
@@ -801,6 +820,12 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 }
 
 .theme-key-windows95 .btn:active:not(:disabled),
+.theme-key-windows95 .co-icon-button:active:not(:disabled),
+.theme-key-windows95 .co-stepper-button:active:not(:disabled),
+.theme-key-windows95 .co-segmented button:active:not(:disabled),
+.theme-key-windows95 .co-tile:active:not(:disabled),
+.theme-key-windows95 .co-pair-choice button:active:not(:disabled),
+.theme-key-windows95 .co-sum-presets button:active:not(:disabled),
 .theme-key-windows95 .bottom-nav button:active {
   border-color: #404040 #ffffff #ffffff #404040;
   box-shadow:
@@ -813,6 +838,9 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 .theme-key-windows95 .period-card.active,
 .theme-key-windows95 .method-card.active,
 .theme-key-windows95 .option-row.active,
+.theme-key-windows95 .co-segmented button.is-active,
+.theme-key-windows95 .co-pair-choice button.is-active,
+.theme-key-windows95 .co-sum-presets button.is-active,
 .theme-key-windows95 .support-new-ticket-button.active,
 .theme-key-windows95 .support-status-tabs-trigger[data-state="active"],
 .theme-key-windows95 .support-select-item[data-highlighted],
@@ -1487,6 +1515,17 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .admin-revenue-period-btn:focus-visible,
 .theme-key-windows95 .admin-mobile-toggle:focus-visible,
 .theme-key-windows95 .language-select-trigger:focus-visible,
+.theme-key-windows95 .co-option:focus-visible,
+.theme-key-windows95 .co-period-card:focus-visible,
+.theme-key-windows95 .co-tile:focus-visible,
+.theme-key-windows95 .co-pair-choice button:focus-visible,
+.theme-key-windows95 .co-sum-presets button:focus-visible,
+.theme-key-windows95 .co-row-button:focus-visible,
+.theme-key-windows95 .co-segmented button:focus-visible,
+.theme-key-windows95 .co-icon-button:focus-visible,
+.theme-key-windows95 .co-stepper-button:focus-visible,
+.theme-key-windows95 .co-carousel-card:focus-visible .co-tariff-card,
+.theme-key-windows95 .co-tariff-grid-item:focus-visible .co-tariff-card,
 .theme-key-windows95 .install-platform-trigger:focus-visible,
 .theme-key-windows95 .install-platform-trigger[data-state="open"],
 .theme-key-windows95 .install-app-button:focus-visible,
@@ -1776,6 +1815,9 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 }
 
 /* Promo entry in checkout and on the tariff screen. */
+.theme-key-windows95 .co-pill,
+.theme-key-windows95 .co-save,
+.theme-key-windows95 .co-tariff-label,
 .theme-key-windows95 .checkout-promo-discount-marker,
 .theme-key-windows95 .promo-status-chip,
 .theme-key-windows95 .admin-header-count,
@@ -1959,4 +2001,717 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .admin-setting.is-search-highlighted {
   background: color-mix(in srgb, var(--accent) 16%, var(--admin-surface));
   box-shadow: inset 4px 0 0 var(--accent);
+}
+
+/* ---------- Checkout templates (.checkout windows built of blocks) ----------
+ * Rows, tiles, cards and groups are raised panels and buttons are raised
+ * buttons, both from the shared lists above; what follows only adds what those
+ * lists cannot say. What is chosen is pressed in and its name is highlighted,
+ * like an icon in a folder; only the pay button and short switches are filled
+ * with the colour whole. */
+
+/* --panel-3 and --bg are the dark grey and the wallpaper in this skin, so the
+ * default mix of them would paint murky rows. A tariff's colour used as text is
+ * kept close to the text colour: the panels are mid-grey, not white. Under the
+ * cards lies the window, not the wallpaper, also on a full screen. */
+.theme-key-windows95 .checkout[data-window] {
+  --co-surface: var(--panel);
+  --co-sunken: var(--panel-2);
+  --co-accent-ink: color-mix(in srgb, var(--accent) 35%, var(--text));
+  --co-ground: var(--panel);
+}
+
+/* Without a tariff colour the accent is the shop's own, which may be light:
+ * pick black or white ink by its lightness. */
+@supports (color: oklch(from red l c h)) {
+  .theme-key-windows95 .checkout[data-window]:not([data-accent]) {
+    --accent-contrast: oklch(from var(--accent) clamp(0, (0.62 - l) * 1000, 1) 0 0);
+  }
+
+  .theme-key-windows95 .dialog:has(> .checkout) {
+    --co-theme-ink: oklch(from var(--accent) clamp(0, (0.62 - l) * 1000, 1) 0 0);
+  }
+}
+
+/* 16 colours know no light behind a window and no glow around a card. */
+.theme-key-windows95 .co-backdrop {
+  display: none;
+}
+
+.theme-key-windows95 .checkout .btn-primary,
+.theme-key-windows95 .checkout .co-segmented button.is-active,
+.theme-key-windows95 .co-pair-choice button.is-active,
+.theme-key-windows95 .co-sum-presets button.is-active {
+  color: var(--accent-contrast);
+}
+
+/* Opening the amount selects it: white letters would vanish on a light accent. */
+.theme-key-windows95 .checkout[data-window] ::selection {
+  color: var(--accent-contrast);
+}
+
+.theme-key-windows95 .checkout .btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+/* The default button of a dialog: a black frame and the bevel inside it. */
+.theme-key-windows95 .checkout[data-window] .btn.payment-submit-button {
+  border-color: #000000;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 #404040,
+    inset -3px -3px 0 #808080;
+}
+
+.theme-key-windows95 .checkout[data-window] .btn.payment-submit-button:active:not(:disabled) {
+  box-shadow:
+    inset 2px 2px 0 #404040,
+    inset -2px -2px 0 #ffffff;
+}
+
+/* Two classic pieces that templates may use keep their filled tile. */
+.theme-key-windows95 .checkout .period-card.active,
+.theme-key-windows95 .checkout .method-card.active {
+  --text: var(--accent-contrast);
+  --muted: var(--accent-contrast);
+  --co-accent-ink: var(--accent-contrast);
+  color: var(--accent-contrast);
+}
+
+/* The discounted price is accent-coloured by default: on the accent itself it
+ * would vanish, and on grey it needs the darker ink. */
+.theme-key-windows95 .checkout .promo-price-pair b {
+  color: var(--co-accent-ink);
+}
+
+.theme-key-windows95 .checkout .payment-submit-button .promo-price-pair b {
+  color: inherit;
+}
+
+/* The crossed-out price is told by its line; fading it too would hide the number. */
+.theme-key-windows95 .checkout .promo-price-pair s {
+  opacity: 1;
+}
+
+/* The skin's buttons are lower than a finger; these are a screen's main choice. */
+.theme-key-windows95 .co-segmented button,
+.theme-key-windows95 .co-pair-choice button,
+.theme-key-windows95 .co-sum-presets button {
+  min-height: 44px;
+}
+
+/* ---------- What is chosen ---------- */
+
+.theme-key-windows95 .co-segmented button.is-active,
+.theme-key-windows95 .co-pair-choice button.is-active,
+.theme-key-windows95 .co-sum-presets button.is-active,
+.theme-key-windows95 .co-option.is-active,
+.theme-key-windows95 .co-option.is-active:hover:not(:disabled),
+.theme-key-windows95 .co-period-card.is-active,
+.theme-key-windows95 .co-tariff-card.is-active,
+.theme-key-windows95 .co-tile.is-active,
+.theme-key-windows95 .co-pair-card.is-target {
+  border-color: #404040 #ffffff #ffffff #404040;
+  box-shadow:
+    inset 1px 1px 0 #808080,
+    inset -1px -1px 0 #dfdfdf;
+}
+
+.theme-key-windows95 .co-option.is-active,
+.theme-key-windows95 .co-period-card.is-active,
+.theme-key-windows95 .co-tariff-card.is-active,
+.theme-key-windows95 .co-tile.is-active,
+.theme-key-windows95 .co-pair-card.is-target {
+  background: var(--panel-2);
+}
+
+.theme-key-windows95 .co-option.is-active :is(b.co-option-title, .co-option-title > b),
+.theme-key-windows95 .co-period-card.is-active .co-period-card-title,
+.theme-key-windows95 .co-tariff-card.is-active .co-tariff-name,
+.theme-key-windows95 .co-pair-card.is-target .co-pair-name,
+.theme-key-windows95 .co-tile.is-active > :is(.co-tile-label, .co-tile-value):first-child,
+.theme-key-windows95 .co-tile.is-active :is(
+  .co-period-card-title,
+  .co-period-featured-name > b,
+  .co-tile-title,
+  .co-tile-name
+) {
+  justify-self: start;
+  background: var(--accent);
+  box-shadow:
+    -4px 0 0 var(--accent),
+    4px 0 0 var(--accent);
+  color: var(--accent-contrast);
+}
+
+.theme-key-windows95 .co-option:hover:not(:disabled) {
+  border-color: #ffffff #404040 #404040 #ffffff;
+}
+
+.theme-key-windows95 .co-option:hover:not(:disabled):not(.is-active),
+.theme-key-windows95 .co-period-card:hover:not(.is-active),
+.theme-key-windows95 .co-tile:hover:not(:disabled):not(.is-active),
+.theme-key-windows95 .co-segmented button:hover:not(.is-active),
+.theme-key-windows95 .co-pair-choice button:hover:not(.is-active),
+.theme-key-windows95 .co-sum-presets button:hover:not(.is-active):not(:disabled),
+.theme-key-windows95 .co-icon-button:hover,
+.theme-key-windows95 .co-stepper-button:hover:not(:disabled),
+.theme-key-windows95 .co-row-button:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+
+.theme-key-windows95 .co-tile:hover:not(:disabled):not(.is-active) {
+  border-color: #ffffff #404040 #404040 #ffffff;
+}
+
+.theme-key-windows95 .co-option:focus-visible,
+.theme-key-windows95 .co-period-card:focus-visible,
+.theme-key-windows95 .co-tile:focus-visible,
+.theme-key-windows95 .co-row-button:focus-visible,
+.theme-key-windows95 .co-segmented button:focus-visible,
+.theme-key-windows95 .co-pair-choice button:focus-visible,
+.theme-key-windows95 .co-sum-presets button:focus-visible,
+.theme-key-windows95 .co-icon-button:focus-visible,
+.theme-key-windows95 .co-stepper-button:focus-visible,
+.theme-key-windows95 .checkout .btn.payment-submit-button:focus-visible,
+.theme-key-windows95 .co-carousel-card:focus-visible .co-tariff-card,
+.theme-key-windows95 .co-tariff-grid-item:focus-visible .co-tariff-card {
+  outline-color: currentColor;
+}
+
+/* ---------- Rows, fields and small parts ---------- */
+
+/* Rows joined in one panel: only the panel keeps a bevel, its background is
+ * the line between the rows. */
+.theme-key-windows95 .co-row-group {
+  background: var(--border);
+}
+
+.theme-key-windows95 .co-row-group :is(.co-group, .co-disclosure) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Sunken fields. */
+.theme-key-windows95 .co-segmented,
+.theme-key-windows95 .checkout:not([data-edges="lines"]) .co-topup-current,
+.theme-key-windows95 .co-progress span,
+.theme-key-windows95 .co-term-bar,
+.theme-key-windows95 .co-changes,
+.theme-key-windows95 .co-sum-after,
+.theme-key-windows95 .co-compare-table {
+  border: 2px solid;
+  border-color: #404040 #ffffff #ffffff #404040;
+  background: var(--panel-2);
+}
+
+/* Bars of solid blocks: the steps of a purchase, and the term of a
+ * subscription, where the light blocks are what the payment adds. */
+.theme-key-windows95 .co-progress span {
+  height: 14px;
+}
+
+.theme-key-windows95 .co-term-bar,
+.theme-key-windows95 .co-current.is-card .co-term-bar {
+  height: 18px;
+}
+
+.theme-key-windows95 .co-progress span::after,
+.theme-key-windows95 .co-term-bar::before,
+.theme-key-windows95 .co-term-bar::after {
+  position: absolute;
+  inset: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--co-block, var(--accent)) 0,
+    var(--co-block, var(--accent)) 8px,
+    transparent 8px,
+    transparent 10px
+  );
+  content: "";
+}
+
+.theme-key-windows95 .co-term-bar::before {
+  --co-block: var(--tc-accent);
+  clip-path: inset(0 0 0 calc(var(--co-term-now, 0) * 100%));
+  transform: none;
+}
+
+.theme-key-windows95 .co-term-bar::after {
+  --co-block: var(--info);
+  clip-path: inset(0 calc((1 - var(--co-term-now, 0)) * 100%) 0 0);
+}
+
+/* Paying from the balance: a raised row and a sunken check box in place of the
+ * accent wash. Inside joined rows the shared sheet already flattens it. */
+.theme-key-windows95 .checkout .co-step > .checkout-block > .balance-discount {
+  border: 2px solid;
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--panel);
+}
+
+.theme-key-windows95 .checkout .co-topup-icon,
+.theme-key-windows95 .checkout .balance-icon {
+  background: transparent;
+}
+
+.theme-key-windows95 .checkout .ui-checkbox {
+  border: 2px solid;
+  border-color: #404040 #ffffff #ffffff #404040;
+  background: #ffffff;
+}
+
+/* The amount is the window's main field, taller than a form line. */
+.theme-key-windows95 .checkout .co-topup-input .input.co-topup-amount {
+  min-height: 42px;
+  padding: 3px 44px 3px 10px;
+  font-size: 18px;
+}
+
+/* The currency sign lies on the field, which is white in the dark variant too. */
+.theme-key-windows95 .checkout .co-topup-input > b {
+  color: #000000;
+}
+
+/* In large print the field is the sunken box around the figures, and the input
+ * in it keeps their size: the skin's own rule for inputs would shrink it. */
+.theme-key-windows95 .co-sum-box {
+  box-sizing: border-box;
+  padding-inline: 16px;
+}
+
+.theme-key-windows95 .co-sum-field {
+  --text: #000000;
+  padding-inline: 10px;
+  border: 2px solid;
+  border-color: #404040 #ffffff #ffffff #404040;
+  background: #ffffff;
+  box-shadow:
+    inset 1px 1px 0 #000000,
+    inset -1px -1px 0 #dfdfdf;
+}
+
+.theme-key-windows95 .checkout .co-sum-field input.co-sum-input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+}
+
+.theme-key-windows95 .checkout .co-sum-field.is-covered input.co-sum-input:not([type="checkbox"]):not([type="radio"]) {
+  color: transparent;
+}
+
+/* Round radio button; the skin squares every corner, so insist. */
+.theme-key-windows95 .co-radio,
+.theme-key-windows95 .co-option.is-active .co-radio {
+  display: grid;
+  place-items: center;
+  border: 2px solid;
+  border-color: #404040 #ffffff #ffffff #404040;
+  border-radius: 50% !important;
+  background: #ffffff;
+}
+
+.theme-key-windows95 .co-option.is-active .co-radio::after {
+  width: 6px;
+  height: 6px;
+  border-radius: 50% !important;
+  background: #000000;
+  content: "";
+}
+
+.theme-key-windows95 .co-pill.is-best,
+.theme-key-windows95 .co-save {
+  border-color: #000000;
+  background: var(--warning-soft);
+  color: var(--text);
+}
+
+.theme-key-windows95 .checkout .period-card.active .co-pill {
+  border-color: var(--accent);
+  background: var(--accent-contrast);
+  color: var(--accent);
+}
+
+.theme-key-windows95 .checkout-block-caption {
+  color: var(--text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.theme-key-windows95 .co-saving,
+.theme-key-windows95 .co-period-hint b {
+  color: inherit;
+  opacity: 1;
+}
+
+.theme-key-windows95 .co-option-accent,
+.theme-key-windows95 .co-tariff-price {
+  color: color-mix(in srgb, var(--tariff-accent, var(--accent)) 35%, var(--text));
+}
+
+/* A locked method is an etched frame: there is nothing to press. The chosen one
+ * stays pressed in while the payment starts. */
+.theme-key-windows95 .co-option:disabled:not(.is-active),
+.theme-key-windows95 .co-tile:disabled:not(.is-active) {
+  border: 1px solid #808080;
+  background: transparent;
+  box-shadow:
+    inset 1px 1px 0 var(--inset-highlight),
+    1px 1px 0 var(--inset-highlight);
+}
+
+/* A row that cannot be opened still says why ("not needed"): faded, but readable. */
+.theme-key-windows95 .co-row-button:disabled {
+  opacity: 0.8;
+}
+
+.theme-key-windows95 .co-change + .co-change {
+  border-top-color: #808080;
+}
+
+/* ---------- Tariff cards ---------- */
+
+/* The lower corner would touch the price line of a small card. */
+.theme-key-windows95 .co-tariff-card.is-small .co-tariff-corner.is-bottom {
+  display: none;
+}
+
+.theme-key-windows95 .co-tariff-picture,
+.theme-key-windows95 .co-tariff-picture.is-empty {
+  background: none;
+}
+
+.theme-key-windows95 .co-tariff-corner {
+  color: var(--text);
+}
+
+.theme-key-windows95 .co-carousel-dot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid;
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--panel);
+}
+
+.theme-key-windows95 .co-carousel-dot.is-active {
+  width: 24px;
+  border-color: #404040 #ffffff #ffffff #404040;
+  background: var(--accent);
+}
+
+/* The emblem is a program icon: a raised square of the tariff's colour. */
+.theme-key-windows95 .co-emblem {
+  width: auto;
+  height: 62%;
+  margin: auto;
+  aspect-ratio: 1;
+  border: 3px solid;
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--co-emblem, var(--tc-accent, var(--accent)));
+  box-shadow: 1px 1px 0 1px #000000;
+}
+
+.theme-key-windows95 :is(.co-tariff-thumb, .co-current.is-row) .co-emblem {
+  height: 76%;
+  border-width: 2px;
+}
+
+.theme-key-windows95 .co-emblem :is(g, .co-emblem-core) {
+  display: none;
+}
+
+.theme-key-windows95 .co-emblem text {
+  font-size: 130px;
+  transform: translateY(24px);
+}
+
+/* The gift ribbon is a raised strip, its bow has hard pixel edges. */
+.theme-key-windows95 .co-ribbon {
+  border-block: 1px solid;
+  border-color: #ffffff #404040;
+  box-sizing: border-box;
+}
+
+.theme-key-windows95 .co-ribbon svg {
+  shape-rendering: crispEdges;
+}
+
+/* ---------- The customer's tariff and a tariff change ---------- */
+
+/* A window in the window: the caption is its title bar, the picture stays
+ * inside, and an etched line stands for the tear line of the pass. */
+.theme-key-windows95 .co-current.is-card::before {
+  position: absolute;
+  inset: 2px 2px auto;
+  height: 22px;
+  background: var(--tc-accent);
+  content: "";
+}
+
+.theme-key-windows95 .co-current.is-card.has-picture {
+  margin-top: 0;
+}
+
+.theme-key-windows95 .co-current.is-card .co-current-tariff {
+  padding: 4px 16px 16px;
+}
+
+.theme-key-windows95 .co-current.is-card.has-picture .co-current-tariff {
+  min-height: 186px;
+  padding-right: min(156px, 42%);
+}
+
+.theme-key-windows95 .co-current-caption {
+  position: relative;
+  margin: 0 0 14px -10px;
+  color: var(--accent-contrast);
+}
+
+.theme-key-windows95 .co-current.is-card .co-current-picture {
+  top: 30px;
+  right: 8px;
+  width: min(150px, 42%);
+  height: 148px;
+}
+
+.theme-key-windows95 .co-current.is-card .co-current-term {
+  padding: 14px 16px 16px;
+  border-top: 1px solid #808080;
+  box-shadow: inset 0 1px 0 var(--inset-highlight);
+}
+
+.theme-key-windows95 .co-current.is-card .co-current-term::before,
+.theme-key-windows95 .co-current.is-card .co-current-term::after {
+  content: none;
+}
+
+.theme-key-windows95 .co-current :is(.co-current-date.is-next b, .is-grown),
+.theme-key-windows95 .co-figure.is-grown b {
+  color: color-mix(in srgb, var(--tc-accent, var(--accent)) 35%, var(--text));
+}
+
+.theme-key-windows95 .co-pair-arrow {
+  width: 36px;
+  height: 36px;
+  border: 2px solid;
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--panel);
+  box-shadow:
+    inset 1px 1px 0 #dfdfdf,
+    inset -1px -1px 0 #808080;
+}
+
+/* ---------- Devices of an add-on ---------- */
+
+.theme-key-windows95 .co-place {
+  border-color: #404040 #ffffff #ffffff #404040;
+  background: var(--panel-2);
+}
+
+.theme-key-windows95 .co-place.is-added {
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--accent);
+  box-shadow:
+    inset 1px 1px 0 #dfdfdf,
+    inset -1px -1px 0 #808080,
+    2px 2px 0 #000000;
+}
+
+.theme-key-windows95 .co-place.is-free {
+  border: 1px solid #808080;
+  background: transparent;
+  box-shadow:
+    inset 1px 1px 0 var(--inset-highlight),
+    1px 1px 0 var(--inset-highlight);
+}
+
+.theme-key-windows95 .co-place.is-free svg.lucide {
+  opacity: 0.4;
+}
+
+/* A plus is a plus here, not the "new folder" bitmap. */
+.theme-key-windows95 .co-stepper-button svg.lucide-plus,
+.theme-key-windows95 .co-stepper-button svg.lucide-plus * {
+  color: inherit !important;
+  stroke: currentColor !important;
+  background-image: none;
+}
+
+.theme-key-windows95 .co-stepper-button svg.lucide-plus {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* Comparison: a list view with raised column headers. */
+.theme-key-windows95 .co-compare-table thead th {
+  border: 1px solid;
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--panel);
+  color: var(--text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---------- The window frame, the summary bar and the order ---------- */
+
+/* The title bar spans the window's own padding: a sheet and a page have other
+ * paddings than a centred dialog. The sheet's handle lies on the bar. */
+.theme-key-windows95 .dialog--sheet .checkout::before {
+  margin-top: -26px;
+}
+
+.theme-key-windows95 .dialog--page .checkout::before {
+  margin: -16px calc(-1 * max(20px, var(--content-safe-area-right))) 14px
+    calc(-1 * max(20px, var(--content-safe-area-left)));
+}
+
+.theme-key-windows95 .dialog--sheet .checkout .dialog-sheet-handle::before {
+  background: #ffffff;
+}
+
+/* The last shadow keeps covering the gap under a sheet while it animates. */
+.theme-key-windows95 .dialog--sheet .checkout {
+  border-bottom: 0;
+  box-shadow:
+    inset 1px 1px 0 #dfdfdf,
+    inset -1px 0 0 #808080,
+    0 160px 0 0 var(--panel);
+}
+
+/* An etched line over the summary, as over the buttons of a property sheet. */
+.theme-key-windows95 .co-window[data-bar].dialog-card > .dialog-footer,
+.theme-key-windows95 .co-order-pay {
+  border-top: 1px solid #808080;
+  background: var(--panel);
+  box-shadow: inset 0 1px 0 var(--inset-highlight);
+}
+
+/* One pixel short of the panel's sides: its inner bevel runs past the total. */
+.theme-key-windows95 .co-order-pay {
+  margin-inline: -23px;
+  padding: 14px 23px 18px;
+}
+
+.theme-key-windows95 .co-order-head {
+  border-bottom-color: #808080;
+  box-shadow: 0 1px 0 var(--inset-highlight);
+}
+
+/* Places with room for a small glyph only: a 22px bitmap would cover the number
+ * of a limit and stick out of the box or the button. */
+.theme-key-windows95 .checkout .checkout-tariff-limit-icon svg.lucide,
+.theme-key-windows95 .checkout .checkout-promo-clear svg.lucide,
+.theme-key-windows95 .checkout .ui-checkbox svg.lucide {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* ---------- Windows of thin lines (`surface.edges: lines`) ----------
+ * Their rows are not panels: a bevel would box in what the lines only divide.
+ * Strips keep their flat cells, so a chosen one reads its own ink. */
+.theme-key-windows95
+  .checkout[data-edges="lines"]
+  :is(.co-group, .co-disclosure, .co-changes, .co-row-group, .co-gift-note, .co-text, .co-order) {
+  border-width: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.theme-key-windows95 .checkout[data-edges="lines"] .co-disclosure {
+  border-bottom: 1px solid var(--border);
+}
+
+.theme-key-windows95 .checkout[data-edges="lines"][data-window="split"] .co-order {
+  border-left: 1px solid var(--border);
+}
+
+.theme-key-windows95 .checkout .co-strip-cell.is-active .promo-price-pair :is(b, s) {
+  color: inherit;
+}
+
+.theme-key-windows95 .co-term-bar:is(.co-current-term.is-poster > *) {
+  border: 0;
+  background: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 5px);
+}
+
+.theme-key-windows95 .co-current-term.is-poster .co-term-bar::after {
+  content: none;
+}
+
+/* The choices do not run under the total here: one line over it is enough. */
+.theme-key-windows95 .co-window[data-window="split"] .co-order-pay {
+  margin: auto -40px 0;
+  padding: 24px 40px 40px;
+  border-top: 0;
+  box-shadow: none;
+}
+
+/* A locked method says why: its words are quiet, not faded. */
+.theme-key-windows95 .co-strip-cell:disabled:not(.is-active) {
+  opacity: 1;
+}
+
+.theme-key-windows95 .co-strip-cell:disabled:not(.is-active) .co-strip-value {
+  color: inherit;
+}
+
+/* ---------- Pictured windows (`backdrop: picture`) ----------
+ * The title bar spans the whole window, both halves of a split one included, and
+ * the picture starts under it: its light edge stays behind the header. */
+.theme-key-windows95 .co-window[data-pictured],
+.theme-key-windows95 .co-window[data-window="split"] {
+  --win95-bar: 22px;
+}
+
+.theme-key-windows95 .dialog--page .co-window[data-pictured]::before {
+  margin: calc(
+      var(--content-safe-area-top) - max(26px, calc(var(--content-safe-area-top) + 10px))
+    )
+    calc(-1 * var(--co-edge)) 14px;
+}
+
+.theme-key-windows95 .co-window[data-window="split"].dialog-card::before {
+  z-index: 1;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.theme-key-windows95 .co-window[data-pictured] .co-scene {
+  top: var(--win95-bar);
+}
+
+.theme-key-windows95 .dialog--page .co-window[data-pictured] .co-scene {
+  top: calc(var(--content-safe-area-top) + var(--win95-bar));
+}
+
+/* Telegram's header is over the title bar already, not over the picture. */
+.theme-key-windows95 .dialog--page .co-scene::before,
+.theme-key-windows95 .dialog--page .co-scene * {
+  --content-safe-area-top: 0px;
+}
+
+/* This print is narrow: a name takes one line, so all words stay on the light edge. */
+.theme-key-windows95 .checkout .co-header.is-caption .co-title {
+  max-width: none;
+}
+
+/* The buttons of the header are buttons on any picture. */
+.theme-key-windows95 .checkout.co-window .co-header.is-caption .co-icon-button.co-icon-button,
+.theme-key-windows95 .co-window[data-pictured] > .dialog-head > button.dialog-close-button {
+  border: 2px solid;
+  border-color: #ffffff #404040 #404040 #ffffff;
+  background: var(--panel);
+  box-shadow:
+    inset 1px 1px 0 #dfdfdf,
+    inset -1px -1px 0 #808080;
+}
+
+/* On paper the row about extra devices has no panel of its own under small print. */
+.theme-key-windows95 .checkout[data-edges="lines"] .hwid-renewal-option {
+  background: transparent;
 }

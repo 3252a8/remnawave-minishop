@@ -84,6 +84,7 @@
     singleTariffMode = false,
     subscription = {},
     subscriptionPurchaseDescription = "",
+    subscriptionPurchaseNotice = "",
     tariffCatalog = [],
     tariffMode = false,
     trafficMode = false,
@@ -103,6 +104,8 @@
     checkoutPromoExactSubscriptionDays = null,
     checkoutPromoMinTrafficGb = null,
     checkoutAddonPreset = null,
+    planRequested = false,
+    currentLang = "ru",
     applyCheckoutPromo = () => {},
     backToTariffList = () => {},
     clearCheckoutPromo = () => {},
@@ -164,6 +167,7 @@
     singleTariffMode?: boolean;
     subscription?: SubscriptionView;
     subscriptionPurchaseDescription?: string;
+    subscriptionPurchaseNotice?: string;
     tariffCatalog?: TariffView[];
     tariffMode?: boolean;
     trafficMode?: boolean;
@@ -183,6 +187,8 @@
     checkoutPromoExactSubscriptionDays?: number | null;
     checkoutPromoMinTrafficGb?: number | null;
     checkoutAddonPreset?: CheckoutAddonPreset | null;
+    planRequested?: boolean;
+    currentLang?: string;
     applyCheckoutPromo?: CheckoutPromoAction;
     backToTariffList?: VoidAction;
     clearCheckoutPromo?: VoidAction;
@@ -229,6 +235,7 @@
   {singleTariffMode}
   {subscription}
   {subscriptionPurchaseDescription}
+  {subscriptionPurchaseNotice}
   {tariffCatalog}
   {tariffMode}
   {trafficMode}
@@ -245,6 +252,8 @@
   {checkoutPromoExactSubscriptionDays}
   {checkoutPromoMinTrafficGb}
   {checkoutAddonPreset}
+  {planRequested}
+  {currentLang}
   {applyCheckoutPromo}
   {backToTariffList}
   {clearCheckoutPromo}

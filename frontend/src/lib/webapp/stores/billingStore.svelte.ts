@@ -167,6 +167,7 @@ export function createBillingStore({
     checkoutPromoPriceText: "",
     ...emptyCheckoutPromoQuote(),
     checkoutAddonPreset: null,
+    paymentPlanRequested: false,
     update: updateState,
     openPaymentModal,
     closePaymentModal,
@@ -356,6 +357,7 @@ export function createBillingStore({
           legacyMonthsToDays(payload.min_subscription_months),
         checkoutPromoExactSubscriptionDays: optionalNumber(payload.exact_subscription_days),
         checkoutPromoMinTrafficGb: optionalNumber(payload.min_traffic_gb),
+        checkoutPromoTrafficMultiplier: optionalNumber(payload.traffic_multiplier) || 1,
       }));
     } catch (error: unknown) {
       if (requestId !== checkoutPromoRequestId) return;
@@ -612,6 +614,11 @@ export function createBillingStore({
         selectedMethod: s.selectedMethod || defaultMethod,
         renewHwidDevices: true,
         paymentStartedWithActiveSubscription: Boolean(subscription?.active),
+        // A link that names a period (or a plan) is a choice; a tariff alone is not.
+        paymentPlanRequested: Boolean(
+          preferredPlan &&
+          (preferredMonths != null || String(preferredPlan.id || "") === preferredPlanId)
+        ),
         checkoutAddonPreset:
           options?.checkoutAddonPreset && typeof options.checkoutAddonPreset === "object"
             ? (options.checkoutAddonPreset as CheckoutAddonPreset)

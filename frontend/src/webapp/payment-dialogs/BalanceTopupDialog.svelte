@@ -7,6 +7,16 @@
   import CheckoutPaymentFallback from "./CheckoutPaymentFallback.svelte";
   import Button from "$components/ui/button.svelte";
   import Dialog from "$components/ui/dialog.svelte";
+  import { createCheckoutHaptics } from "$lib/checkout/haptics.js";
+  import type { CheckoutLayout } from "$lib/checkout/layout.js";
+  import type { CheckoutDevice, ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
+  import type { CheckoutFrame } from "../checkout/checkoutFrame.js";
+  import {
+    activeCheckoutLayout,
+    checkoutWindows,
+    createCheckoutOpening,
+  } from "../checkout/checkoutTemplate.svelte.js";
+  import { withoutRepeats } from "../checkout/uniqueKeys.js";
   import { LockKeyhole, WalletCards } from "$components/ui/icons.js";
   import {
     EmptyCard,
@@ -34,6 +44,11 @@
     paymentMethodsDisplayMode = "dropdown",
     openExternalLink = () => {},
     t = (key) => key,
+    currentLang = "ru",
+    layout,
+    device,
+    contained = false,
+    demo = false,
   }: {
     api: ApiClient["api"];
     open?: boolean;
@@ -42,7 +57,38 @@
     paymentMethodsDisplayMode?: "dropdown" | "buttons" | string;
     openExternalLink?: OpenLinkAction;
     t?: Translate;
+    currentLang?: string;
+    /** The template to draw with; by default the active one. */
+    layout?: CheckoutLayout | null;
+    device?: CheckoutDevice;
+    /** Editor preview: draw inside the host box and never create a payment. */
+    contained?: boolean;
+    demo?: boolean;
   } = $props();
+  // A checkout template draws this window from its blocks; "classic" (or
+  // none) keeps today's dialog, with the template's frame only.
+  const windows = $derived(checkoutWindows());
+  const opening = createCheckoutOpening(() => open);
+  const checkoutFrame = $derived(layout === undefined ? activeCheckoutLayout() : layout);
+  // This screen's own settings: the template's top-up screen, not its purchase.
+  const screen = $derived(
+    checkoutFrame && windows
+      ? windows.resolveCheckoutScenario(checkoutFrame, "balance_topup")
+      : null
+  );
+  const templated = $derived(
+    screen && !windows?.isClassicCheckoutLayout(checkoutFrame) ? screen : null
+  );
+  const rolls = $derived(Boolean(windows?.rollsValues(templated)));
+  // The big amount says what the description would: how much and what it leads to.
+  const heroAmount = $derived(
+    templated?.blocks.some((block) => block.type === "amount" && block.view === "hero")
+  );
+  const stripAmount = $derived(
+    templated?.blocks.some((block) => block.type === "amount" && block.view === "strip")
+  );
+  // Only a templated window ticks and taps; the preview (contained) stays silent.
+  const haptics = createCheckoutHaptics(() => (contained ? "off" : templated?.haptics));
 
   const MANUAL_AMOUNT_DEBOUNCE_MS = 180;
 
@@ -60,9 +106,12 @@
   const minimum = $derived(Number(balance.topup_min_amount || 0));
   const maximum = $derived(Number(balance.topup_max_amount || 0));
   const presets = $derived(
-    (Array.isArray(balance.topup_presets) ? balance.topup_presets : [])
-      .map(Number)
-      .filter((value) => Number.isFinite(value) && value >= minimum && value <= maximum)
+    withoutRepeats(
+      (Array.isArray(balance.topup_presets) ? balance.topup_presets : [])
+        .map(Number)
+        .filter((value) => Number.isFinite(value) && value >= minimum && value <= maximum),
+      Number
+    )
   );
   const parsedAmount = $derived(decimalTopupAmount(amount, Number(balance.currency_scale || 0)));
   const numericAmount = $derived(parsedAmount ?? 0);
@@ -72,6 +121,8 @@
       currency: String(balance.currency || ""),
     })
   );
+  // A method is chosen by its id, so a copy of one offers nothing new.
+  const shownMethods = $derived(withoutRepeats(paymentMethods, (item) => item.id));
   const paymentFallback = createCheckoutPaymentFallback(
     () => open,
     () => `${numericAmount}:${balance.currency}`
@@ -96,11 +147,13 @@
   });
 
   function selectMethod(methodId: string): void {
+    if (methodId !== selectedMethod) haptics.selection();
     selectedMethod = methodId;
     error = "";
   }
 
   function selectPreset(value: number): void {
+    if (value !== parsedAmount) haptics.selection();
     window.clearTimeout(manualAmountTimer);
     amount = String(value);
     buttonAnimatedAmount = value;
@@ -114,10 +167,13 @@
   }
 
   function handleManualAmountInput(event: Event): void {
+    setManualAmount((event.currentTarget as HTMLInputElement).value);
+  }
+
+  function setManualAmount(value: string): void {
     stopInputAnimation();
     window.clearTimeout(manualAmountTimer);
-    const input = event.currentTarget as HTMLInputElement;
-    amount = input.value;
+    amount = value;
     const nextValue = decimalTopupAmount(amount, Number(balance.currency_scale || 0));
     const safeValue = nextValue ?? 0;
     manualAmountTimer = window.setTimeout(() => {
@@ -128,7 +184,8 @@
   }
 
   async function submit(): Promise<void> {
-    if (!valid) return;
+    if (!valid || demo) return;
+    haptics.impact();
     const reportUnavailable = paymentFallback.onUnavailable();
     const method = selectedMethod;
     busy = true;
@@ -205,104 +262,264 @@
   });
 </script>
 
-<Dialog
-  {open}
-  title={t("wa_balance_topup_title", {}, "Top up balance")}
-  description={t(
-    "wa_balance_topup_description",
-    {},
-    "Choose an amount and a payment method. Funds will be credited after payment."
-  )}
-  closeLabel={t("wa_close")}
-  onclose={() => (open = false)}
-  class="balance-topup-dialog"
-  scrollType="scroll"
->
-  <div class="balance-topup-body">
-    <div class="balance-topup-current">
-      <span><WalletCards size={22} /></span>
-      <div>
-        <small>{t("wa_balance_available", {}, "Available")}</small>
-        <strong>{formatMoney(balance.amount, balance.currency)}</strong>
-      </div>
-    </div>
-    <label class="balance-amount-field">
-      <span>{t("wa_balance_topup_amount", {}, "Top-up amount")}</span>
-      <div>
-        <input
-          type="text"
-          value={amount}
-          maxlength={24}
-          inputmode="decimal"
-          class:amount-input-animating={inputAnimationVisible}
-          oninput={handleManualAmountInput}
-          onfocus={stopInputAnimation}
-        />
-        <span
-          class:balance-amount-animation-visible={inputAnimationVisible}
-          class="balance-amount-animation"
-          aria-hidden="true"
-        >
-          <AnimatedNumber
-            value={inputAnimatedAmount}
-            format={animatedNumberFormat}
-            replaceAnimations
-          />
-        </span>
-        <b>{currencySymbol}</b>
-      </div>
-      <small>
-        {t("wa_balance_topup_limits", { min: minimum, max: maximum }, "From {min} to {max}")}
-      </small>
-    </label>
-    {#if presets.length}
-      <div class="balance-presets">
-        {#each presets as preset}
-          <button
-            type="button"
-            class:active={numericAmount === preset}
-            onclick={() => selectPreset(preset)}
-          >
-            +{formatMoney(preset, balance.currency)}
-          </button>
-        {/each}
-      </div>
-    {/if}
-    {#if availableMethods.length}
-      <CheckoutPaymentFallback
-        methods={paymentMethods}
-        failedMethods={paymentFallback.failedMethods}
+{#snippet amountBlock(view: string)}
+  {#if !windows}
+    <!-- Drawn by a templated window only. -->
+  {:else if view === "strip"}
+    <windows.CheckoutTopupStrip
+      value={amount}
+      selected={parsedAmount}
+      {presets}
+      {minimum}
+      {maximum}
+      currency={String(balance.currency || "")}
+      disabled={busy}
+      {error}
+      {t}
+      onInput={setManualAmount}
+      onPreset={selectPreset}
+    />
+  {:else if view === "hero"}
+    <windows.CheckoutTopupHero
+      balance={Number(balance.amount || 0)}
+      value={amount}
+      selected={parsedAmount}
+      settled={buttonAnimatedAmount}
+      {presets}
+      {minimum}
+      {maximum}
+      currency={String(balance.currency || "")}
+      rolling={inputAnimationVisible}
+      animated={rolls}
+      disabled={busy}
+      {error}
+      {t}
+      onInput={setManualAmount}
+      onFocus={stopInputAnimation}
+      onPreset={selectPreset}
+    />
+  {:else}
+    <windows.CheckoutTopupAmount
+      balance={Number(balance.amount || 0)}
+      value={amount}
+      selected={parsedAmount}
+      {presets}
+      {minimum}
+      {maximum}
+      currency={String(balance.currency || "")}
+      disabled={busy}
+      {error}
+      {t}
+      onInput={setManualAmount}
+      onPreset={selectPreset}
+    />
+  {/if}
+{/snippet}
+
+{#snippet amountSum()}
+  {#if windows}
+    <windows.CheckoutTopupSum
+      balance={Number(balance.amount || 0)}
+      amount={valid || numericAmount >= minimum ? buttonAnimatedAmount : numericAmount}
+      payable={parsedAmount !== null && numericAmount >= minimum && numericAmount <= maximum}
+      currency={String(balance.currency || "")}
+      animated={rolls}
+      {t}
+    />
+  {/if}
+{/snippet}
+
+{#snippet paymentBlock(block: ResolvedCheckoutBlock, frame: CheckoutFrame)}
+  {#if block.type === "amount"}
+    {@render amountBlock(block.view)}
+  {:else if block.type === "methods" && !availableMethods.length}
+    <EmptyCard>{t("wa_payment_methods_not_configured")}</EmptyCard>
+  {:else if block.type === "methods"}
+    <CheckoutPaymentFallback
+      methods={paymentMethods}
+      failedMethods={paymentFallback.failedMethods}
+      {selectedMethod}
+      disabled={busy}
+      onSelect={selectMethod}
+      {t}
+    />
+    {#if windows && ["list", "row", "tiles", "strip"].includes(block.view)}
+      <windows.CheckoutMethodChoice
+        methods={shownMethods}
         {selectedMethod}
+        view={block.view}
+        label={windows.localizedText(block.label, currentLang)}
         disabled={busy}
-        onSelect={selectMethod}
-        {t}
-      />
-      <PaymentMethodPicker
-        methods={paymentMethods}
-        {selectedMethod}
-        mode={paymentMethodsDisplayMode}
         {t}
         onSelect={selectMethod}
       />
     {:else}
-      <EmptyCard>{t("wa_payment_methods_not_configured")}</EmptyCard>
+      <PaymentMethodPicker
+        methods={shownMethods}
+        {selectedMethod}
+        mode={block.view === "grid" ? "buttons" : "dropdown"}
+        label={windows?.localizedText(block.label, currentLang)}
+        {t}
+        onSelect={selectMethod}
+      />
     {/if}
-    {#if error}<small class="balance-topup-error">{error}</small>{/if}
+  {:else if block.type === "summary"}
     {#if notice}<StatusMessage role="status">{notice}</StatusMessage>{/if}
-    <Button class="wide bottom-action payment-submit-button" onclick={submit} disabled={!valid}>
-      {t("wa_pay", {}, "Pay")}
+    {#if windows && frame.wide}
+      <windows.CheckoutTotal
+        priceText={formatMoney(buttonAnimatedAmount, String(balance.currency || ""))}
+        {t}
+      />
+    {/if}
+    {@render payButton(block.view === "bar" || Boolean(frame.priceApart), frame)}
+  {/if}
+{/snippet}
+
+{#snippet payButton(bar: boolean, frame: CheckoutFrame)}
+  <Button class="wide bottom-action payment-submit-button" onclick={submit} disabled={!valid}>
+    {t(frame.wide || frame.priceApart ? "wa_co_topup" : "wa_co_topup_pay")}
+    {#if windows && !frame.wide}
       <strong>
-        <AnimatedNumber
-          value={buttonAnimatedAmount}
-          suffix={` ${currencySymbol}`}
-          ariaLabel={formatMoney(buttonAnimatedAmount, balance.currency)}
-          format={animatedNumberFormat}
+        <windows.CheckoutMoney
+          amount={buttonAnimatedAmount}
+          currency={String(balance.currency || "")}
+          animated={rolls}
         />
       </strong>
-      <LockKeyhole size={17} />
-    </Button>
-  </div>
-</Dialog>
+    {/if}
+    {#if !bar}<LockKeyhole size={17} />{/if}
+  </Button>
+{/snippet}
+
+{#if windows && templated}
+  <windows.CheckoutWindow
+    resolved={templated}
+    device={device || windows.currentCheckoutDevice()}
+    open={opening.open}
+    {contained}
+    onclose={() => (open = contained)}
+    {t}
+    lang={currentLang}
+    title={t("wa_balance_topup_title", {}, "Top up balance")}
+    subtitle={heroAmount || stripAmount
+      ? ""
+      : t(
+          "wa_balance_topup_description",
+          {},
+          "Choose an amount and a payment method. Funds will be credited after payment."
+        )}
+    blockTypes={["amount", "methods", "summary", "text", "divider"]}
+    payment={paymentBlock}
+    aboveAmount={stripAmount ? amountSum : undefined}
+    currency={String(balance.currency || "")}
+    barTitle={t("wa_co_topup_balance")}
+    barDetail={t("wa_co_topup_now", { amount: formatMoney(balance.amount, balance.currency) })}
+    class="balance-topup-dialog"
+  />
+{:else}
+  <Dialog
+    open={opening.open}
+    title={t("wa_balance_topup_title", {}, "Top up balance")}
+    description={t(
+      "wa_balance_topup_description",
+      {},
+      "Choose an amount and a payment method. Funds will be credited after payment."
+    )}
+    closeLabel={t("wa_close")}
+    onclose={() => (open = false)}
+    class="balance-topup-dialog"
+    {contained}
+    variant={screen
+      ? windows?.checkoutDialogVariant(screen, device || windows.currentCheckoutDevice())
+      : undefined}
+    motion={screen?.motion}
+    scrollType="scroll"
+  >
+    <div class="balance-topup-body">
+      <div class="balance-topup-current">
+        <span><WalletCards size={22} /></span>
+        <div>
+          <small>{t("wa_balance_available", {}, "Available")}</small>
+          <strong>{formatMoney(balance.amount, balance.currency)}</strong>
+        </div>
+      </div>
+      <label class="balance-amount-field">
+        <span>{t("wa_balance_topup_amount", {}, "Top-up amount")}</span>
+        <div>
+          <input
+            type="text"
+            value={amount}
+            maxlength={24}
+            inputmode="decimal"
+            class:amount-input-animating={inputAnimationVisible}
+            oninput={handleManualAmountInput}
+            onfocus={stopInputAnimation}
+          />
+          <span
+            class:balance-amount-animation-visible={inputAnimationVisible}
+            class="balance-amount-animation"
+            aria-hidden="true"
+          >
+            <AnimatedNumber
+              value={inputAnimatedAmount}
+              format={animatedNumberFormat}
+              replaceAnimations
+            />
+          </span>
+          <b>{currencySymbol}</b>
+        </div>
+        <small>
+          {t("wa_balance_topup_limits", { min: minimum, max: maximum }, "From {min} to {max}")}
+        </small>
+      </label>
+      {#if presets.length}
+        <div class="balance-presets">
+          {#each presets as preset (preset)}
+            <button
+              type="button"
+              class:active={numericAmount === preset}
+              onclick={() => selectPreset(preset)}
+            >
+              +{formatMoney(preset, balance.currency)}
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if availableMethods.length}
+        <CheckoutPaymentFallback
+          methods={paymentMethods}
+          failedMethods={paymentFallback.failedMethods}
+          {selectedMethod}
+          disabled={busy}
+          onSelect={selectMethod}
+          {t}
+        />
+        <PaymentMethodPicker
+          methods={paymentMethods}
+          {selectedMethod}
+          mode={paymentMethodsDisplayMode}
+          {t}
+          onSelect={selectMethod}
+        />
+      {:else}
+        <EmptyCard>{t("wa_payment_methods_not_configured")}</EmptyCard>
+      {/if}
+      {#if error}<small class="balance-topup-error">{error}</small>{/if}
+      {#if notice}<StatusMessage role="status">{notice}</StatusMessage>{/if}
+      <Button class="wide bottom-action payment-submit-button" onclick={submit} disabled={!valid}>
+        {t("wa_pay", {}, "Pay")}
+        <strong>
+          <AnimatedNumber
+            value={buttonAnimatedAmount}
+            suffix={` ${currencySymbol}`}
+            ariaLabel={formatMoney(buttonAnimatedAmount, balance.currency)}
+            format={animatedNumberFormat}
+          />
+        </strong>
+        <LockKeyhole size={17} />
+      </Button>
+    </div>
+  </Dialog>{/if}
 
 <style>
   .balance-topup-body {

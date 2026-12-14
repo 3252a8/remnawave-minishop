@@ -409,6 +409,16 @@ export function priceLabel(plan: BillingPlan | null | undefined, methodId = ""):
   return formatMoney(plan?.price || 0, plan?.currency || undefined);
 }
 
+/** A subscription that is a trial, by the server's own rule (`_subscription_is_trial`). */
+export function isTrialSubscription(
+  subscription: { provider?: unknown; status?: unknown } | null | undefined
+): boolean {
+  return (
+    String(subscription?.provider || "").toLowerCase() === "trial" ||
+    String(subscription?.status || "").toUpperCase() === "TRIAL"
+  );
+}
+
 export function isTrialPaymentPlan(plan: BillingPlan | null | undefined): boolean {
   return String(plan?.sale_mode || "").toLowerCase() === "trial";
 }

@@ -168,6 +168,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0154_home_banner_action",
     "0155_promo_per_user_limit",
     "0156_audience_tariffs",
+    "0157_checkout_layouts",
 ]
 
 

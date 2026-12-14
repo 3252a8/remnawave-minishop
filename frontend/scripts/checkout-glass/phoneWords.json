@@ -1,0 +1,16 @@
+{
+  "en": {
+    "title": "Protected",
+    "country": "Netherlands",
+    "place": "Amsterdam · 24 ms",
+    "speed": "Mbit/s",
+    "button": "Disconnect"
+  },
+  "ru": {
+    "title": "Защищено",
+    "country": "Нидерланды",
+    "place": "Амстердам · 24 мс",
+    "speed": "Мбит/с",
+    "button": "Отключить"
+  }
+}

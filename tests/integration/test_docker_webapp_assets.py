@@ -58,6 +58,7 @@ class DockerWebappAssetTests(unittest.TestCase):
             "backend/bot/app/web/templates/subscription_webapp_admin.*.*.js",
             "backend/bot/app/web/templates/provider-logos/",
             "backend/bot/app/web/templates/fonts/",
+            "backend/bot/app/web/templates/checkout-art/",
         ):
             self.assertIn(pattern, dockerignore)
 
@@ -123,7 +124,7 @@ class DockerWebappAssetTests(unittest.TestCase):
     def test_frontend_nginx_proxies_signed_plugin_assets(self) -> None:
         nginx_conf = NGINX_CONF_PATH.read_text(encoding="utf-8")
         self.assertIn("location ^~ /api/ {", nginx_conf)
-        self.assertIn(r"location ~* \.(css|js|png|jpg|jpeg|gif|ico|svg|webp)$", nginx_conf)
+        self.assertIn(r"location ~* \.(css|js|png|jpg|jpeg|gif|ico|svg|webp|mp4)$", nginx_conf)
 
     def test_plugin_upload_limit_fits_frontend_and_example_ingress(self) -> None:
         from bot.plugins.packages import MAX_ARCHIVE_BYTES
