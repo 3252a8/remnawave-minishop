@@ -252,7 +252,7 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
   if (path === "/gifts/options")
     return {
       ok: true,
-      email_available: true,
+      email_available: demo !== "no-email",
       enabled: demoGiftsEnabled && demo !== "disabled",
       plans: (DEV_MOCK.data.plans as DemoRecord[]).filter(
         (plan) => !plan.sale_mode || plan.sale_mode === "subscription"

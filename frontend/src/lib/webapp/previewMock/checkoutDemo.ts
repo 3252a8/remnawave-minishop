@@ -2,6 +2,10 @@ import { previewPeriodPlan } from "./devMock";
 
 export const DEMO_CHECKOUT_PROMO_CODE = "DEMO20";
 export const DEMO_CHECKOUT_MIN_TERM_CODE = "DEMO90";
+/** Takes the whole price off. */
+export const DEMO_CHECKOUT_FREE_CODE = "DEMO100";
+/** Doubles the traffic that is bought; the price stays. */
+export const DEMO_CHECKOUT_TRAFFIC_CODE = "DEMOX2";
 
 export function demoCheckoutPlans() {
   return [

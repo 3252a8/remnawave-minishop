@@ -1,0 +1,468 @@
+/*
+ * The window around the blocks of a checkout template: the light behind it, its
+ * edges and header, the summary bar and the two columns of a wide window.
+ * `.co-window` is the purchase window itself; a plain dialog of the same screen
+ * has only `.checkout`.
+ */
+
+.co-window {
+  /* The distance from the window's edge to its content. The scroll area runs to
+     the edge, so a carousel, a shadow or a focus ring is never cut beside it. */
+  --co-edge: 18px;
+  --co-foot: 18px;
+  /* What lies under the cards: the panel, or the page of a full screen. */
+  --co-ground: color-mix(in srgb, var(--panel) 96%, var(--bg));
+}
+
+.co-window[data-window="sheet"] {
+  --co-foot: max(18px, var(--content-safe-area-bottom));
+}
+
+.co-window[data-window="page"],
+.co-window[data-window="wide"] {
+  --co-edge: 20px;
+  --co-foot: max(18px, var(--content-safe-area-bottom));
+  --co-ground: var(--bg);
+}
+
+.co-window .dialog-body-scroll {
+  margin-inline: calc(-1 * var(--co-edge));
+}
+
+/* The content, not the window, keeps the gap under the header: it scrolls away. */
+.co-window.dialog-card > .dialog-body-scroll {
+  margin-top: 0;
+}
+
+.co-window .co-body {
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: var(--co-gap) var(--co-edge) 2px;
+}
+
+/* A full screen on a computer keeps a readable column in the middle; what runs to the
+   edges of a window (a carousel) runs to the edges of the screen. */
+.co-window[data-window="page"] > .dialog-body-scroll > .scroll-area__viewport {
+  container-type: size;
+}
+
+.co-window[data-window="page"] .co-body {
+  --co-side: max(var(--co-edge), calc((100cqi - 560px) / 2));
+  min-height: 100cqh;
+  padding-inline: var(--co-side);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.co-window[data-window="page"] .co-body:has(> :nth-child(2)) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.co-window[data-window="page"] .co-step {
+  align-content: start;
+}
+
+/* Cards stand in the middle of what is free; with more under them than fits the step
+   begins at the top, as any other. */
+.co-window[data-window="page"]
+  .co-step:has(> .checkout-block > :is(.co-carousel, .co-tariff-grid)):not(
+    :has(> .co-picture-room)
+  ) {
+  display: grid;
+  align-content: center;
+}
+
+/*
+ * Nothing is behind a window without a background: the button follows the last row instead
+ * of leaving the screen empty over it, and comes to the edge once the rows fill the screen.
+ * Between steps it stays where it was pressed.
+ */
+.co-window[data-window="page"][data-backdrop="none"][data-flow="single"].dialog-card {
+  grid-template-rows: [bar] auto [head] auto [body] minmax(0, auto) [foot] auto 1fr;
+}
+
+.co-window[data-window="page"][data-backdrop="none"][data-flow="single"]
+  > .dialog-body-scroll
+  > .scroll-area__viewport {
+  container-type: inline-size;
+}
+
+.co-window[data-window="page"][data-backdrop="none"][data-flow="single"] .co-body {
+  min-height: 0;
+}
+
+.co-window[data-window="page"][data-backdrop="none"][data-flow="single"][data-bar].dialog-card
+  > .dialog-footer {
+  background: none;
+}
+
+.co-window .payment-submit-button {
+  gap: 6px;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow var(--co-speed) ease,
+    color 0.16s ease,
+    opacity 0.2s ease;
+}
+
+/* Light behind the window ------------------------------------------------ */
+
+/* Registered, so that one colour turns into the next instead of replacing it. */
+@property --co-backdrop-light {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+/* Its box ends where the light does, so it is seen whole wherever it stands. */
+.co-backdrop {
+  --co-backdrop-light: color-mix(
+    in srgb,
+    var(--co-glow, var(--co-hue, var(--accent))) 30%,
+    transparent
+  );
+  position: absolute;
+  inset: max(-62px, -10%) 0 auto;
+  z-index: -1;
+  height: min(620px, 100%);
+  background: radial-gradient(78% 46% at 50% 50%, var(--co-backdrop-light), transparent);
+  pointer-events: none;
+  transition:
+    --co-backdrop-light 0.6s ease,
+    top 0.4s ease;
+}
+
+/* It stands behind the cards that stand in the middle of a step. */
+.co-window[data-window="page"]:has(
+    .co-step[data-step="tariff"] > .checkout-block > :is(.co-carousel, .co-tariff-grid)
+  )
+  .co-backdrop {
+  top: max(0px, 50% - 310px);
+}
+
+.theme-light .co-backdrop {
+  --co-backdrop-light: color-mix(
+    in srgb,
+    var(--co-glow, var(--co-hue, var(--accent))) 34%,
+    transparent
+  );
+}
+
+.co-window[data-window="wide"] .co-backdrop {
+  top: 0;
+  background: radial-gradient(46% 58% at 32% 40%, var(--co-backdrop-light), transparent);
+}
+
+.checkout[data-motion="subtle"] .co-backdrop {
+  transition-duration: 0.22s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkout .co-backdrop {
+    transition-duration: 0.16s;
+  }
+}
+
+.checkout[data-motion="none"] .co-backdrop {
+  transition: none;
+}
+
+/* Header ----------------------------------------------------------------- */
+
+.checkout .dialog-close-button,
+.checkout .co-icon-button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: min(14px, calc(var(--radius-control) * 1.75));
+}
+
+.co-window:is([data-window="page"], [data-window="wide"]) .co-icon-button {
+  background: var(--co-surface);
+}
+
+/* The title keeps the middle: the same room on both sides, whether a button
+   stands there or not. */
+.co-header.is-center .co-header-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.dialog-head-no-close .co-header.is-center .co-header-row {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+.co-header.is-center .co-header-copy {
+  grid-column: 2;
+  justify-items: center;
+  text-align: center;
+}
+
+.co-header.is-center .co-title {
+  font-size: var(--co-title-center);
+  line-height: 1.3;
+}
+
+/* The steps run under the whole header, the close button included. */
+.dialog-head:not(.dialog-head-no-close) .co-progress {
+  margin-right: -56px;
+}
+
+/* Summary bar ------------------------------------------------------------ */
+
+/* Stronger than the dialog's own padding, whose styles come later. */
+.co-window[data-bar].dialog-card {
+  padding-bottom: 0;
+}
+
+.co-window[data-bar].dialog-card > .dialog-footer {
+  width: auto;
+  justify-self: stretch;
+  margin: 0 calc(-1 * var(--co-edge));
+  padding: 14px var(--co-edge) var(--co-foot);
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 40%, transparent);
+}
+
+/* The line over the bar keeps as far from the last card as from the button under it.
+   A window of thin lines has none there, and its rows keep their own distance. */
+.co-window[data-bar]:where(:not([data-edges="lines"])) .co-body {
+  padding-bottom: 14px;
+}
+
+.co-window[data-window="page"][data-bar] > .dialog-footer > .checkout-block {
+  width: min(100%, 560px);
+  margin-inline: auto;
+}
+
+/* What is bought and the button with its price. Everything else the summary
+   says (an error, a postponed renewal) takes a line of its own above; a button
+   too wide for the line takes the next one. */
+.dialog-footer > .checkout-block[data-view="bar"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.dialog-footer > .checkout-block[data-view="bar"] > * {
+  flex: 1 0 100%;
+  order: -1;
+  min-width: 0;
+}
+
+.dialog-footer > .checkout-block[data-view="bar"] > .co-bar-copy {
+  display: grid;
+  flex: 999 1 96px;
+  order: 0;
+  gap: 2px;
+  /* Too narrow for a word beside the button, the two take a line each. */
+  min-width: min-content;
+}
+
+.co-bar-copy b {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: break-word;
+}
+
+.co-bar-copy span {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.checkout .checkout-block[data-view="bar"] > .payment-submit-button {
+  flex: 1 0 auto;
+  order: 0;
+  width: auto;
+  max-width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding-inline: 22px;
+  border-radius: var(--co-radius-tile);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+/* Two columns ------------------------------------------------------------ */
+
+/* The header is as wide as both columns: its title has the size of large print. */
+.co-window[data-window="wide"].dialog-card {
+  --co-title-center: var(--co-hero);
+  padding-top: max(28px, var(--content-safe-area-top));
+}
+
+.co-window[data-window="wide"] > .dialog-head {
+  width: min(100%, 1160px);
+  justify-self: center;
+}
+
+.co-window[data-window="wide"] .co-body {
+  width: min(100%, calc(1160px + 2 * var(--co-edge)));
+}
+
+/* The order keeps to the height of the scroll area, so the button stays in
+   sight however long the choices are. */
+.co-window[data-window="wide"] > .dialog-body-scroll > .scroll-area__viewport {
+  container-type: size;
+}
+
+.co-window[data-window="wide"] .co-header.is-center .co-header-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+}
+
+.co-window[data-window="wide"] .co-header.is-center .co-header-copy {
+  justify-items: start;
+  text-align: left;
+}
+
+.co-window[data-window="wide"] .co-header.is-center .co-title {
+  line-height: calc(var(--co-title-center) + 6px);
+  letter-spacing: -0.01em;
+}
+
+.co-window[data-window="wide"] .co-body {
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 34%, 390px);
+  align-items: start;
+  gap: 40px;
+  padding-block: 14px 0;
+  overflow: visible;
+}
+
+.co-choices {
+  display: grid;
+  gap: 26px;
+  min-width: 0;
+  padding-bottom: 28px;
+}
+
+/* A carousel of a wide window stays in its column. */
+.co-choices .co-carousel {
+  margin-inline: 0;
+}
+
+.co-choices .co-carousel:not(.is-flat) {
+  overflow: hidden;
+  overflow: clip visible;
+  /* The neighbours go out towards the edges of the column: there is no window to cut them.
+     The light of the chosen card is inside the box, or the mask would cut it too. */
+  margin-block: -56px;
+  padding-block: 56px;
+  mask-image: linear-gradient(90deg, transparent, #000 15% 85%, transparent);
+  pointer-events: none;
+}
+
+.co-choices .co-carousel:not(.is-flat) > * {
+  pointer-events: auto;
+}
+
+.co-order {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  max-height: calc(100cqh - 28px);
+  margin-bottom: 28px;
+  padding: 24px 24px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-card);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  overflow: hidden auto;
+  overscroll-behavior: auto;
+  scrollbar-width: thin;
+  /* The bar comes and goes with a row more: its place is kept, or every row would step aside. */
+  scrollbar-gutter: stable;
+}
+
+/* Rows on their way to a new place may reach over the end of the column for a moment. */
+.checkout[data-rows-moving] .co-order {
+  scrollbar-color: transparent transparent;
+}
+
+/* Padding at the end of a scrolling box, which some browsers drop. */
+.co-order::after {
+  height: 6px;
+  content: "";
+}
+
+.co-order-head {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.co-order-head b {
+  color: var(--text);
+  font-size: 24px;
+  line-height: 30px;
+  overflow-wrap: anywhere;
+}
+
+.co-order-head span::first-letter {
+  text-transform: uppercase;
+}
+
+.co-order-head span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* With a long order the total and the button stay at its lower edge. */
+.co-order-pay {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-inline: -24px;
+  padding: 2px 24px 18px;
+  background: linear-gradient(transparent, var(--panel) 18px);
+}
+
+.checkout .co-order-pay .payment-submit-button,
+.checkout .co-order .checkout-block[data-block="summary"] .payment-submit-button {
+  width: 100%;
+  min-height: 60px;
+  font-size: 18px;
+}
+
+.co-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.co-total-label {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.co-total-price {
+  color: var(--text);
+  text-align: right;
+}
+
+.co-total-price b {
+  font-size: calc(32px * var(--co-price-scale, 1));
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.co-total-price.is-text b {
+  font-size: 17px;
+  letter-spacing: 0;
+}
+
+.co-total-price s {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 18px;
+}

@@ -1,0 +1,724 @@
+/*
+ * Checkout templates: the tariff change, the add-on purchase and the balance
+ * top-up. The window, the tiles and the shared pieces are in checkout.css.
+ */
+
+/* A choice in large print: ways to change the tariff, add-on packages. The
+   grid is the shared one of six tracks; here two stand in a row. */
+.co-choice-tile {
+  --co-span: 3;
+  justify-content: flex-start;
+  gap: 3px;
+  min-height: calc(112px + var(--co-more) * 1.8);
+  padding: calc(14px + var(--co-more) * 0.5) calc(16px + var(--co-more) * 0.3);
+}
+
+.co-choice-tile:last-child:nth-child(odd) {
+  --co-span: 6;
+}
+
+.checkout-block[data-block="tariffs"][data-view="pair"],
+.checkout-block[data-block="strategy"][data-view="tiles"],
+.checkout-block[data-block="addons"][data-view="cards"] {
+  container-type: inline-size;
+}
+
+@container (min-width: 480px) {
+  .co-choice-tiles[data-count="3"] .co-choice-tile {
+    --co-span: 2;
+  }
+}
+
+.co-tile-label {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* A price or a term keeps one line: a long one takes a smaller print. Half of the
+   block is one tile, 41px of it are the gap and the tile's sides. */
+.co-tile-value {
+  max-width: 100%;
+  min-height: 31px;
+  font-size: clamp(
+    calc(14px / var(--co-text-zoom, 1)),
+    (50cqi - 41px) / (var(--co-chars, 6) * 0.6 * var(--co-text-zoom, 1)),
+    calc(21px * var(--co-price-scale, 1))
+  );
+  font-weight: 700;
+  line-height: 31px;
+  overflow-wrap: anywhere;
+}
+
+.co-tile-value .promo-price-pair {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.co-tile-value .promo-price-pair s {
+  color: var(--muted);
+  font-size: 0.6em;
+  font-weight: 600;
+}
+
+.co-tile-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* The chosen tile is tinted and may lie on the window's light: small print there
+   needs more of the text's own colour to stay readable. */
+.co-choice-tile.is-active :is(.co-tile-label, .co-tile-hint) {
+  color: color-mix(in srgb, var(--text) 45%, var(--muted));
+}
+
+/* Two tariffs: the customer's and the new one ------------------------- */
+
+.co-pair {
+  --co-pair-rise: 0px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 128fr) minmax(0, 206fr);
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 440px);
+  justify-self: center;
+}
+
+.co-pair:not(:has(> .is-current)) {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 260px);
+}
+
+/* The new tariff's picture rises above both cards: the block leaves it room. */
+.co-pair.has-overflow {
+  --co-pair-rise: 46px;
+  padding-top: var(--co-pair-rise);
+}
+
+.co-pair-card {
+  --tc-accent: var(--tariff-accent, var(--accent));
+  position: relative;
+  display: flex;
+  min-width: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: calc(var(--co-radius-card) * 0.8);
+  background: var(--panel);
+  color: var(--text);
+  text-align: center;
+  transition: border-color var(--co-speed) ease;
+}
+
+.co-pair-card.is-current {
+  min-height: calc(112px + var(--co-more) * 1.5);
+  padding: calc(16px + var(--co-more) * 0.6) 8px calc(14px + var(--co-more) * 0.6);
+}
+
+.co-pair-card.is-target {
+  min-height: calc(148px + var(--co-more) * 1.5);
+  border-color: var(--tc-accent);
+  border-radius: var(--co-radius-card);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tc-accent) 22%, transparent),
+      color-mix(in srgb, var(--tc-accent) 3%, transparent) 70%
+    ),
+    var(--panel);
+  /* Narrower than the card: the window clips its content at the sides. */
+  box-shadow: 0 36px 48px -28px color-mix(in srgb, var(--tc-accent) 45%, transparent);
+}
+
+.co-pair-card.is-target {
+  display: grid;
+  align-items: stretch;
+  container-type: inline-size;
+}
+
+.co-pair-content {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(18px + var(--co-more) * 0.6) 12px calc(16px + var(--co-more) * 0.6);
+  box-sizing: border-box;
+}
+
+.co-pair:not(.has-pictures) .co-pair-card,
+.co-pair:not(.has-pictures) .co-pair-content {
+  justify-content: center;
+}
+
+.co-pair-content.is-ghost {
+  visibility: hidden;
+}
+
+/* The boxes have a fixed size, so nothing moves when a picture arrives. */
+.co-pair-picture {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 170px;
+  max-width: 100%;
+  height: 132px;
+  margin-bottom: 8px;
+}
+
+.is-current .co-pair-picture {
+  width: 104px;
+  height: 84px;
+  margin-bottom: 8px;
+  opacity: 0.75;
+}
+
+.has-overflow .co-pair-picture {
+  height: 182px;
+  margin-top: -64px;
+  margin-bottom: 6px;
+}
+
+.has-overflow .is-current .co-pair-picture {
+  height: 112px;
+  margin-top: -40px;
+  margin-bottom: 4px;
+}
+
+.co-pair-kicker,
+.co-pair-fact,
+.co-pair-description {
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.is-current .co-pair-kicker,
+.is-current .co-pair-fact {
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.co-pair-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.co-pair-name {
+  max-width: 100%;
+  /* One word of the name fits the line; 24px are the sides of the card. */
+  font-size: clamp(
+    calc(15px / var(--co-text-zoom, 1)),
+    (100cqi - 24px) / (var(--co-word, 8) * 0.64 * var(--co-text-zoom, 1)),
+    28px
+  );
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.is-current .co-pair-name {
+  /* The card's 128 of 334 parts of the block, without its sides. */
+  font-size: clamp(
+    calc(12px / var(--co-text-zoom, 1)),
+    (36cqi - 24px) / (var(--co-word, 8) * 0.64 * var(--co-text-zoom, 1)),
+    17px
+  );
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.co-pair-name + .co-pair-fact,
+.co-pair-description {
+  margin-top: 4px;
+}
+
+.co-pair-arrow {
+  position: absolute;
+  top: calc(50% + var(--co-pair-rise) / 2);
+  /* The middle of the gap between the two columns. */
+  left: calc((100% - 16px) * 128 / 334 + 8px);
+  z-index: 1;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--co-selected);
+  color: var(--co-selected-ink);
+  translate: -50% -50%;
+  transition: background-color var(--co-speed) ease;
+}
+
+.co-pair-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(10px + var(--co-more) * 0.3);
+  margin-top: 10px;
+}
+
+.co-pair-choice[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.co-pair-choice button {
+  min-width: 0;
+  min-height: max(44px, 48px + var(--co-more));
+  padding: 6px 10px;
+  border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: min(16px, var(--co-radius-tile));
+  background: var(--co-surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.co-pair-choice[data-columns="3"] button {
+  padding-inline: 6px;
+  font-size: 14px;
+}
+
+.co-pair-choice[data-columns="2"] button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.co-pair-choice button:hover {
+  border-color: var(--border-strong);
+}
+
+.co-pair-choice button.is-active {
+  border-color: var(--tariff-accent, var(--co-selected));
+  background: color-mix(in srgb, var(--tariff-accent, var(--co-selected)) 16%, transparent);
+  color: var(--text);
+}
+
+/* What changes: one limit in a row, from the old value to the new one --- */
+
+.co-changes {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+}
+
+.co-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: calc(54px + var(--co-more));
+  margin: 0 16px;
+  padding: calc(8px + var(--co-more) * 0.4) 0;
+  box-sizing: border-box;
+}
+
+.co-change + .co-change {
+  border-top: 1px solid var(--border);
+}
+
+.co-change dt {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+.co-change dd {
+  --co-tone: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.co-change[data-tone="more"] dd {
+  --co-tone: var(--co-accent-ink);
+}
+
+.co-change[data-tone="less"] dd {
+  --co-tone: var(--warning-text, var(--warning));
+}
+
+.co-change[data-tone="unclear"] dd {
+  --co-tone: var(--text);
+}
+
+.co-change dd > svg {
+  flex: none;
+  color: var(--co-tone);
+}
+
+.co-change-from,
+.co-change-to {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.co-change-from {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.co-change-to {
+  color: var(--co-tone);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.co-change small {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.co-change-infinity {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* What an add-on purchase leads to: "3 → 6" ---------------------------- */
+
+.co-result {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: calc(10px + var(--co-more) * 0.6) 0 calc(8px + var(--co-more) * 0.6);
+  text-align: center;
+}
+
+.co-places {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.co-place {
+  display: grid;
+  min-width: 0;
+  max-width: 50px;
+  height: 76px;
+  box-sizing: border-box;
+  flex: 1 1 50px;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  border-radius: min(16px, var(--co-radius-tile));
+  background: var(--co-surface);
+  color: var(--text);
+  transition:
+    translate var(--co-speed) var(--co-ease),
+    background-color var(--co-speed) ease,
+    border-color var(--co-speed) ease;
+}
+
+.co-place svg {
+  max-width: 70%;
+}
+
+.co-place.is-added {
+  border-color: var(--co-selected);
+  background: var(--co-selected);
+  box-shadow: 0 14px 22px -8px color-mix(in srgb, var(--co-selected) 45%, transparent);
+  color: var(--co-selected-ink);
+  translate: 0 -8px;
+}
+
+.co-place.is-free {
+  border-style: dashed;
+  border-color: var(--border);
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+.co-result-copy {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.co-result-sum {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 12px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 50px;
+  letter-spacing: -0.02em;
+}
+
+/* Rolling figures carry room for their fade above and below: the line keeps its height. */
+.co-result-sum number-flow-svelte {
+  margin-block: -0.25em;
+}
+
+.co-result-sum.is-long {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.co-result-sum.is-long svg {
+  width: 26px;
+  height: 26px;
+}
+
+.co-result-caption {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* The caption of the customer's own tariff stands beside its name, the limits under both. */
+.co-current-tariff > .co-pill {
+  align-self: center;
+  justify-self: start;
+}
+
+.co-current.is-row .co-current-tariff:has(> .co-pill) {
+  grid-template-columns: minmax(0, auto) minmax(min-content, 1fr);
+}
+
+.co-current.is-row.has-picture .co-current-tariff:has(> .co-pill) {
+  grid-template-columns: 56px minmax(0, auto) minmax(min-content, 1fr);
+}
+
+.co-current.is-row .co-pill ~ .co-current-facts {
+  grid-column: -3 / -1;
+}
+
+/* Notes about a top-up follow the packages they are about. */
+.checkout-block[data-block="addons"] .topup-carryover-note {
+  margin: 0;
+}
+
+.checkout:not([data-edges="lines"])
+  .co-row-group
+  .checkout-block[data-block="addons"]
+  .topup-carryover-note {
+  margin: 0 12px 12px;
+}
+
+/* The sum of a balance top-up in large print ---------------------------- */
+
+.co-sum {
+  display: grid;
+  justify-items: center;
+  gap: calc(10px + var(--co-more) * 0.5);
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.co-sum p {
+  margin: 0;
+}
+
+.co-sum-label {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.co-sum-box {
+  display: grid;
+  width: 100%;
+  /* The height of the largest print: nothing below moves while the figures shrink. */
+  min-height: calc(64px * var(--co-price-scale, 1));
+  align-items: center;
+  container-type: inline-size;
+}
+
+/* From one digit to seven with kopecks: the print shrinks to keep one line. */
+.co-sum-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.12em;
+  font-size: clamp(20px, 100cqi / var(--co-sum-width, 4), calc(57px * var(--co-price-scale, 1)));
+  line-height: 1.12;
+}
+
+.co-sum-field {
+  position: relative;
+  display: inline-grid;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.co-sum-field > * {
+  grid-area: 1 / 1;
+}
+
+.co-sum-field:has(input:focus-visible) {
+  /* Drawn as a line under the figures; forced colours bring the outline back. */
+  outline: 2px solid transparent;
+}
+
+.co-sum-field:has(input:focus-visible)::after {
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+}
+
+.co-sum-size {
+  overflow: hidden;
+  text-align: center;
+  /* The caret stands after the last digit. */
+  padding-inline: 0.04em;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.checkout .co-sum-field .co-sum-input {
+  /* An input is as wide as its widest letter at least: the figures beside it set the size. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+}
+
+/* The rolling figures bring room above and below for their fade: centred by hand,
+   they stand exactly where the typed ones do. */
+.co-sum-roll {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.co-sum-field.is-covered .co-sum-roll {
+  opacity: 1;
+}
+
+.checkout .co-sum-field.is-covered .co-sum-input {
+  color: transparent;
+  caret-color: transparent;
+}
+
+.co-sum-currency {
+  color: var(--co-accent-ink);
+  font-size: 0.59em;
+}
+
+.co-sum-after {
+  max-width: 100%;
+  padding: calc(8px + var(--co-more) * 0.4) 16px;
+  border: 1px solid var(--border);
+  border-radius: min(999px, calc(var(--radius-control) * 99));
+  box-sizing: border-box;
+  background: var(--co-surface);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.co-sum-after b {
+  margin-inline-start: 0.3em;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.co-sum-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: calc(8px + var(--co-more) * 0.3);
+  width: 100%;
+  margin-top: calc(14px + var(--co-more) * 0.6);
+}
+
+.co-sum-presets button {
+  min-width: 0;
+  min-height: calc(52px + var(--co-more));
+  padding: 0 6px;
+  border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: min(16px, var(--co-radius-tile));
+  background: var(--co-surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.co-sum-presets button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.co-sum-presets button.is-active {
+  border-color: var(--co-selected);
+  background: color-mix(in srgb, var(--co-selected) 16%, transparent);
+}
+
+.co-sum-hint {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.co-sum-hint .is-crossed {
+  color: var(--warning-text, var(--warning));
+  font-weight: 600;
+}
+
+.co-sum-hint .co-topup-error {
+  color: var(--danger);
+}

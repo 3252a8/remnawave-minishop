@@ -3,8 +3,8 @@
   import { Check, ChevronsUpDown, LockKeyhole } from "$components/ui/icons.js";
 
   import { Select, Tooltip } from "$components/ui/primitives.js";
-  import { formatMoney } from "$lib/webapp/formatters.js";
-  import { paymentMethodMinimum, TELEGRAM_STARS_MINI_APP_REQUIRED } from "$lib/webapp/tariffs.js";
+  import { floatingLook, type FloatingLook } from "$lib/webapp/floatingLook.js";
+  import { paymentMethodDisabledReason } from "$lib/webapp/paymentMethodReason.js";
   import type { PaymentMethod, StringAction, Translate } from "$lib/webapp/types.js";
   import PaymentMethodGrid from "./PaymentMethodGrid.svelte";
 
@@ -13,6 +13,7 @@
     selectedMethod = "",
     mode = "dropdown",
     disabled = false,
+    label = "",
     t = (key) => key,
     onSelect = () => {},
   }: {
@@ -20,11 +21,15 @@
     selectedMethod?: string;
     mode?: "dropdown" | "buttons" | string;
     disabled?: boolean;
+    /** Replaces the default caption of the dropdown. */
+    label?: string;
     t?: Translate;
     onSelect?: StringAction;
   } = $props();
 
   let openDisabledTooltipMethod = $state("");
+  let root = $state<HTMLElement | null>(null);
+  let look = $state.raw<FloatingLook>({});
 
   const selected = $derived(
     methods.find((method) => String(method.id || "") === String(selectedMethod || ""))
@@ -34,23 +39,6 @@
     return typeof method?.name === "string" && method.name
       ? method.name
       : t("wa_method_other_title");
-  }
-
-  function disabledTitle(method: PaymentMethod): string {
-    if (!method.disabled) return "";
-    if (typeof method.disabled_message === "string" && method.disabled_message)
-      return method.disabled_message;
-    if (method.disabled_reason === TELEGRAM_STARS_MINI_APP_REQUIRED) {
-      return t(
-        "wa_payment_stars_telegram_required",
-        {},
-        "Open Minishop from the bot in Telegram to pay with Stars"
-      );
-    }
-    const minimum = paymentMethodMinimum(method);
-    if (!minimum) return "";
-    const amount = minimum.text || formatMoney(minimum.amount, minimum.currency);
-    return t("wa_payment_method_minimum", { amount }, `Minimum payment amount: ${amount}`);
   }
 
   function methodId(method: PaymentMethod): string {
@@ -81,8 +69,10 @@
 {#if mode === "buttons"}
   <PaymentMethodGrid {methods} {selectedMethod} {disabled} {t} {onSelect} />
 {:else}
-  <div class="payment-method-picker">
-    <span class="payment-method-picker-label">{t("wa_payment_method", {}, "Payment method")}</span>
+  <div class="payment-method-picker" bind:this={root}>
+    <span class="payment-method-picker-label"
+      >{label || t("wa_payment_method", {}, "Payment method")}</span
+    >
     <Select.Root
       type="single"
       {disabled}
@@ -94,7 +84,8 @@
       }))}
       onValueChange={onSelect}
       onOpenChange={(open) => {
-        if (!open) openDisabledTooltipMethod = "";
+        if (open) look = floatingLook(root);
+        else openDisabledTooltipMethod = "";
       }}
     >
       <Select.Trigger
@@ -111,6 +102,7 @@
       </Select.Trigger>
       <Select.Portal>
         <Select.Content
+          {...look}
           class="payment-method-select-content"
           side="bottom"
           align="start"
@@ -119,7 +111,7 @@
         >
           <Select.Viewport class="payment-method-select-viewport">
             {#each methods as method (String(method.id || ""))}
-              {@const disabledMessage = disabledTitle(method)}
+              {@const disabledMessage = paymentMethodDisabledReason(method, t)}
               {#if disabledMessage}
                 <Tooltip.Root
                   open={openDisabledTooltipMethod === methodId(method)}
@@ -158,7 +150,12 @@
                     {/snippet}
                   </Tooltip.Trigger>
                   <Tooltip.Portal>
-                    <Tooltip.Content class="payment-method-tooltip" role="tooltip" side="top">
+                    <Tooltip.Content
+                      {...look}
+                      class="payment-method-tooltip"
+                      role="tooltip"
+                      side="top"
+                    >
                       {disabledMessage}
                     </Tooltip.Content>
                   </Tooltip.Portal>

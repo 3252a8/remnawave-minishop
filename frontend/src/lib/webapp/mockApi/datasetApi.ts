@@ -12,8 +12,9 @@ import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
 import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
+import { switchDemoLanguage } from "../previewMock/demoLanguage";
 import { withDemoAvatarTicket } from "../demoAvatars.js";
-import { jsonBody, paged, queryParams, writeDemoLanguage } from "../demoMockRuntime.js";
+import { jsonBody, paged, queryParams } from "../demoMockRuntime.js";
 import { DATASET, defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
 import {
   adminDemoBalance,
@@ -978,9 +979,7 @@ export function demoApiResponse(
 
   if (cleanPath === "/account/language" && method === "POST") {
     const language = normalizeLangCode(jsonBody(options).language || currentLang);
-    DEV_MOCK.data.user.language_code = language;
-    DEV_MOCK.config.language = language;
-    writeDemoLanguage(language);
+    switchDemoLanguage(language);
     return { ok: true, language };
   }
 

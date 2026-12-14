@@ -67,7 +67,10 @@ export type BillingState = {
   checkoutPromoMinSubscriptionDays: number | null;
   checkoutPromoExactSubscriptionDays: number | null;
   checkoutPromoMinTrafficGb: number | null;
+  checkoutPromoTrafficMultiplier: number;
   checkoutAddonPreset: CheckoutAddonPreset | null;
+  /** The dialog was opened for exactly the selected plan; a template keeps it. */
+  paymentPlanRequested: boolean;
 };
 export type BillingStore = BillingState & {
   update(updater: (snapshot: BillingState) => BillingState): void;

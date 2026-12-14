@@ -7,6 +7,7 @@ import { demoCheckoutMethods, demoCheckoutPlans } from "./checkoutDemo";
 import { INSTALL_GUIDES_CONFIG } from "./installGuidesConfig";
 import type { PreviewThemesCatalog } from "./types";
 import { applyPaymentProvidersDemo } from "./paymentProviders";
+import { applyCheckoutTariffsDemo } from "./checkoutLayoutDemo.js";
 import { applyTariffLimitsDemo } from "./tariffLimits.js";
 
 // The generated dataset is treated as a loose record: scenario code probes
@@ -607,6 +608,12 @@ export function applyPreviewMock(kind: unknown): void {
       available_payment_method_ids: ["tribute", "platega_sbp"],
     }));
     Object.assign(currentDemoBalance(), DEV_MOCK.data.balance);
+    return;
+  }
+
+  if (mode.startsWith("checkout-tariffs")) {
+    if (mode !== "checkout-tariffs-renewal") applyInactiveSubscriptionScenario();
+    applyCheckoutTariffsDemo(mode);
     return;
   }
 

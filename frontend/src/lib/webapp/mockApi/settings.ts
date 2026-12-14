@@ -77,8 +77,33 @@ function demoRuntimeSettingValue(key: string): unknown {
     DISPOSABLE_EMAIL_DOMAINS: DEV_MOCK.config.disposableEmailDomains || "",
     PAYMENT_METHODS_DISPLAY_MODE:
       DEV_MOCK.data.settings?.payment_methods_display_mode || "dropdown",
+    SUBSCRIPTION_PURCHASE_DESCRIPTION_ENABLED: true,
+    SUBSCRIPTION_PURCHASE_DESCRIPTION_RU: DEMO_PURCHASE_DESCRIPTION.ru,
+    SUBSCRIPTION_PURCHASE_DESCRIPTION_EN: DEMO_PURCHASE_DESCRIPTION.en,
   };
   return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : undefined;
+}
+
+const DEMO_PURCHASE_DESCRIPTION: Record<"ru" | "en", string> = {
+  ru: "Покупая или продлевая подписку, вы получаете доступ к VPN/прокси-сервису, который помогает защищать ваше соединение и поддерживать стабильный доступ к сети.",
+  en: "By buying or renewing a subscription, you get access to a VPN/proxy service that helps protect your connection and keep your access stable.",
+};
+
+function demoDescriptionSetting(key: string, fallback: unknown): unknown {
+  const change = demoSettingsChanges.get(key);
+  return change && !change.deleted ? change.value : fallback;
+}
+
+/** The subscription description the server would send in this language. */
+export function demoPurchaseDescription(language: string): string {
+  if (!demoDescriptionSetting("SUBSCRIPTION_PURCHASE_DESCRIPTION_ENABLED", true)) return "";
+  const lang = language === "en" ? "en" : "ru";
+  return String(
+    demoDescriptionSetting(
+      `SUBSCRIPTION_PURCHASE_DESCRIPTION_${lang.toUpperCase()}`,
+      DEMO_PURCHASE_DESCRIPTION[lang]
+    ) ?? ""
+  ).trim();
 }
 
 export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
@@ -268,6 +293,11 @@ function applyDemoSettingToMock(key: string, value: unknown): void {
   if (key === "LEGACY_REFS") DEV_MOCK.config.legacyRefs = Boolean(value);
   if (key === "DISPOSABLE_EMAIL_DOMAINS") {
     DEV_MOCK.config.disposableEmailDomains = value || "";
+  }
+  if (key.startsWith("SUBSCRIPTION_PURCHASE_DESCRIPTION_")) {
+    DEV_MOCK.data.settings.subscription_purchase_description = demoPurchaseDescription(
+      String(DEV_MOCK.data.user?.language_code || DEV_MOCK.config.language || "ru")
+    );
   }
   if (key === "PAYMENT_METHODS_DISPLAY_MODE") {
     DEV_MOCK.data.settings.payment_methods_display_mode =

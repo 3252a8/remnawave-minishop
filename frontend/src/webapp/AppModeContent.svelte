@@ -250,6 +250,7 @@
   const referralWelcomeBonusDays = $derived(appDataView.referralWelcomeBonusDays);
   const subscription = $derived(appDataView.subscription);
   const subscriptionPurchaseDescription = $derived(appDataView.subscriptionPurchaseDescription);
+  const subscriptionPurchaseNotice = $derived(appDataView.subscriptionPurchaseNotice);
   const supportEnabled = $derived(appDataView.supportEnabled);
   const partnerEnabled = $derived(appDataView.partnerProgramEnabled);
 
@@ -386,6 +387,7 @@
       {methods}
       {paymentMethodsDisplayMode}
       {pendingPayment}
+      {currentLang}
       {checkoutAddonValueAnimationEnabled}
       {checkoutAddonEditorExpandedByDefault}
       {t}
@@ -564,6 +566,7 @@
         {singleTariffMode}
         {subscription}
         {subscriptionPurchaseDescription}
+        {subscriptionPurchaseNotice}
         {tariffCatalog}
         {tariffMode}
         {trafficMode}
@@ -801,11 +804,13 @@
       {singleTariffMode}
       {subscription}
       {subscriptionPurchaseDescription}
+      {subscriptionPurchaseNotice}
       {t}
       {tariffCatalog}
       {tariffMode}
       {termUnitLabel}
       {trafficMode}
+      {currentLang}
       {checkoutAddonValueAnimationEnabled}
       {checkoutAddonEditorExpandedByDefault}
       {user}

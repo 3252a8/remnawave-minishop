@@ -1,0 +1,197 @@
+/* Large print of the phone ------------------------------------------------
+   The Android WebView multiplies every font by the system's setting and the
+   layout knows nothing of it: textZoom.ts measures the factor and marks the
+   dialog with `data-large-text`, and with "huge" from 1.6 on. What stood side by
+   side then stands one under the other, and print in a place of a fixed width
+   grows less than the rest. Words are never broken inside. */
+
+.dialog[data-large-text] .checkout {
+  --co-tight: min(1, 1.35 / var(--co-text-zoom, 1));
+}
+
+/* Small words of cards that keep their width. */
+.dialog[data-large-text] :is(.co-tariff-card, .co-current.is-card) .co-figure > span {
+  font-size: calc(12px * var(--co-tight));
+}
+
+.dialog[data-large-text] .is-target :is(.co-pair-kicker, .co-pair-fact) {
+  font-size: calc(13px * var(--co-tight));
+}
+
+/* The card of the old tariff is a third of the width: its words do not grow. */
+.dialog[data-large-text] .is-current :is(.co-pair-kicker, .co-pair-fact) {
+  font-size: calc(12.5px / var(--co-text-zoom, 1));
+}
+
+.dialog[data-large-text] .co-header.is-center .co-title {
+  font-size: calc(var(--co-title-center) * var(--co-tight));
+  line-height: 1.25;
+}
+
+/* Tiles and switches: a line each, or two in a row. */
+.dialog[data-large-text] .co-method-tile,
+.dialog[data-large-text="huge"] .co-tile {
+  grid-column: 1 / -1;
+}
+
+.dialog[data-large-text] .co-method-tile {
+  min-height: 56px;
+}
+
+.dialog[data-large-text="huge"] .co-tile-value {
+  font-size: calc(21px * var(--co-price-scale, 1) * var(--co-tight));
+}
+
+.dialog[data-large-text="huge"] .co-pair-choice,
+.dialog[data-large-text="huge"] .co-tariff-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dialog[data-large-text] .co-segmented {
+  flex-wrap: wrap;
+}
+
+.dialog[data-large-text] .co-segmented button {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+
+.dialog[data-large-text="huge"] .co-segmented button {
+  flex-basis: 40%;
+}
+
+.dialog[data-large-text] .checkout .balance-presets button {
+  flex-basis: 40%;
+  white-space: nowrap;
+}
+
+.dialog[data-large-text="huge"] .checkout .balance-presets button,
+.dialog[data-large-text="huge"] .co-method-row b {
+  font-size: calc(15px * var(--co-tight));
+}
+
+/* A limit and what becomes of it. */
+.dialog[data-large-text] .co-change {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dialog[data-large-text] .co-change dd {
+  justify-content: flex-start;
+}
+
+/* Large print of the phone: both dates of a term take a line each. */
+.dialog[data-large-text] .co-current-dates {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.dialog[data-large-text] .co-current-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.dialog[data-large-text] .co-current-arrow {
+  display: none;
+}
+
+.dialog[data-large-text] .co-sum-presets {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dialog[data-large-text] .co-row-button {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: 8px;
+}
+
+.dialog[data-large-text] .checkout .payment-submit-button {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  padding-block: 8px;
+  line-height: 1.25;
+}
+
+/* Twice the print: a tag and a name no longer share a line. */
+.dialog[data-large-text="huge"] .co-lead-head:has(> :is(.co-lead-tag, .is-marks)) {
+  --co-lead-room: calc((100cqi - 2 * var(--co-edge, 18px)) / var(--co-text-zoom, 1));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.dialog[data-large-text="huge"] .co-poster-stack.is-marks {
+  max-width: none;
+  justify-items: start;
+}
+
+/* Names of tariffs that do not fit one row go on in the next: nothing hides beyond the edge. */
+.dialog[data-large-text] .co-names {
+  flex-wrap: wrap;
+}
+
+/* A thin line over and before every name; the outer ones are under the frame. */
+.dialog[data-large-text] .checkout:not([data-tiles="glass"]) .co-names button {
+  max-width: none;
+  margin: -1px 0 0 -1px;
+  border: 0 solid var(--border);
+  border-width: 1px 0 0 1px;
+}
+
+/* Two columns: a row of them would show one name at a time. */
+.dialog[data-large-text="huge"] .co-names button {
+  flex: 1 0 40%;
+}
+
+.dialog[data-large-text="huge"] .co-lead-tag {
+  max-width: none;
+  text-align: left;
+}
+
+/* A plate: the note goes under the name, and then every number has a line of its own. */
+.dialog[data-large-text] .co-plate-head {
+  --co-side: 0px !important;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dialog[data-large-text] .co-plate-note {
+  max-width: none;
+  text-align: left;
+}
+
+.dialog[data-large-text] :is(.co-plate-note, .co-plate-cell small) {
+  font-size: calc(10.5px * var(--co-tight));
+}
+
+.dialog[data-large-text="huge"] .co-plate-cells {
+  flex-direction: column;
+}
+
+.dialog[data-large-text="huge"] .co-plate-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 6px 15px;
+  border-left: 0;
+  text-align: left;
+}
+
+.dialog[data-large-text="huge"] .co-plate-cell + .co-plate-cell {
+  border-top: 1px solid var(--border);
+}
+
+.dialog[data-large-text="huge"] .co-plate-cell.is-scale {
+  display: none;
+}
+
+/* The days inside a ring are part of the picture. */
+.dialog[data-large-text] .co-object-gain :is(b, small) {
+  zoom: calc(1 / var(--co-text-zoom, 1));
+}

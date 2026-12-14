@@ -1,0 +1,1652 @@
+/*
+ * Checkout templates. Stable hooks for themes:
+ *   .checkout[data-window][data-flow][data-density][data-motion]
+ *   .checkout-block[data-block][data-view]
+ * Colours come from the theme; only a tariff's own accent (--tariff-accent,
+ * --co-accent) comes from the template. The window around the blocks is in
+ * checkout-frame.css, tariff cards are in checkout-tariffs.css.
+ */
+
+.checkout {
+  --co-gap: 14px;
+  --co-pad: 14px;
+  --co-row: 52px;
+  /* How much higher everything that has a height of its own gets, or lower: the air in
+     tiles, cards and rows follows the template's density by it. */
+  --co-more: 0px;
+  --co-title: 19px;
+  --co-title-center: 16px;
+  --co-hero: 28px;
+  --co-price: 28px;
+  /* Every price of the window follows the price size, not only the big total. */
+  --co-price-scale: 1;
+  --co-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --co-speed: 380ms;
+  --co-surface: color-mix(in srgb, var(--panel-3, var(--panel)) 70%, var(--panel));
+  --co-sunken: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  /* What is chosen, in every view of every block, and the ink on a fill of it. */
+  --co-selected: var(--accent);
+  --co-selected-ink: var(--accent-contrast);
+  /* Corners follow the theme's controls and stop growing at the mockup's size;
+     a square theme stays square. */
+  --co-radius-card: min(30px, calc(var(--radius-control) * 3.75));
+  --co-radius-tile: min(18px, calc(var(--radius-control) * 2.25));
+  gap: var(--co-gap);
+}
+
+.checkout[data-density="compact"] {
+  --co-gap: 9px;
+  --co-pad: 10px;
+  --co-row: 44px;
+  --co-more: -8px;
+}
+
+.checkout[data-density="relaxed"] {
+  --co-gap: 20px;
+  --co-pad: 18px;
+  --co-row: 62px;
+  --co-more: 12px;
+}
+
+.checkout[data-title-size="s"] {
+  --co-title: 17px;
+  --co-title-center: 15px;
+  --co-hero: 24px;
+}
+
+.checkout[data-title-size="l"] {
+  --co-title: 22px;
+  --co-title-center: 17px;
+  --co-hero: 34px;
+}
+
+.checkout[data-title-size="xl"] {
+  --co-title: 26px;
+  --co-title-center: 20px;
+  --co-hero: 42px;
+}
+
+.checkout[data-price-size="s"] {
+  --co-price: 22px;
+  --co-price-scale: 0.88;
+}
+
+.checkout[data-price-size="l"] {
+  --co-price: 34px;
+  --co-price-scale: 1.2;
+}
+
+.checkout[data-price-size="xl"] {
+  --co-price: 42px;
+  --co-price-scale: 1.4;
+}
+
+.checkout[data-motion="subtle"] {
+  --co-speed: 220ms;
+}
+
+.checkout[data-motion="none"] {
+  --co-speed: 0ms;
+}
+
+/* A tariff's own colour leads the selection, the switch and the pay button.
+   Text on it gets its own ink; text in it is mixed with the theme's text
+   colour, so a light accent stays readable on a light theme. */
+.checkout {
+  --co-accent-ink: var(--accent);
+}
+
+/* How much of an accent stays in a text of its colour. A light accent is read
+   on a dark theme as it is, a dark one on a light theme; the rest is mixed. */
+.checkout,
+.co-tariff-card,
+.co-tariff-row,
+.co-current {
+  --co-ink-mix: 52%;
+}
+
+.theme-light :is(.checkout, .co-tariff-card, .co-tariff-row, .co-current) {
+  --co-ink-mix: 45%;
+}
+
+:is(.checkout, .co-tariff-card, .co-tariff-row, .co-current)[data-tone="light"] {
+  --co-ink-mix: 100%;
+}
+
+.theme-light :is(.checkout, .co-tariff-card, .co-tariff-row, .co-current)[data-tone="light"] {
+  --co-ink-mix: 45%;
+}
+
+.theme-light :is(.checkout, .co-tariff-card, .co-tariff-row, .co-current)[data-tone="dark"] {
+  --co-ink-mix: 100%;
+}
+
+/* The window takes the chosen tariff's colour; a tariff without one of its own
+   keeps the theme's, so it is remembered outside the window. */
+.dialog:has(> .checkout) {
+  --co-theme-accent: var(--accent);
+  --co-theme-ink: var(--accent-contrast);
+}
+
+.checkout[data-accent] {
+  --co-selected: var(--co-accent);
+  --co-selected-ink: var(--co-accent-contrast);
+  --accent: var(--co-accent);
+  --accent-contrast: var(--co-accent-contrast);
+  --co-accent-ink: color-mix(in srgb, var(--co-accent) var(--co-ink-mix), var(--text));
+}
+
+/* Digits that roll reach far over their line, unseen: a column that holds them would get
+   a scroll bar for as long as they do. */
+.checkout number-flow-svelte {
+  overflow: visible clip;
+}
+
+.checkout .co-body {
+  display: grid;
+  gap: var(--co-gap);
+  min-width: 0;
+  /* A step sliding in from the side must not make the window scroll
+     sideways (the scroll area would keep a horizontal bar). */
+  overflow-x: clip;
+}
+
+.checkout .co-step {
+  display: grid;
+  gap: var(--co-gap);
+  min-width: 0;
+}
+
+.checkout-block {
+  display: grid;
+  gap: calc(8px + var(--co-more) * 0.25);
+  min-width: 0;
+}
+
+.checkout-block:empty,
+.checkout-block:not(:has(*)) {
+  display: none;
+}
+
+/* A caption over nothing (no balance to pay from, no promo field) says nothing. */
+.checkout-block:has(> .checkout-block-caption:only-child) {
+  display: none;
+}
+
+.checkout-block[data-block="summary"] {
+  gap: 10px;
+}
+
+.checkout-block-caption {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* With large titles the captions are headings too, with more air above them. */
+.checkout:is([data-title-size="l"], [data-title-size="xl"]) .checkout-block-caption {
+  color: var(--text);
+  font-size: 17px;
+  letter-spacing: 0;
+  line-height: 22px;
+  text-transform: none;
+}
+
+.checkout:is([data-title-size="l"], [data-title-size="xl"])
+  .checkout-block:has(> .checkout-block-caption) {
+  gap: 12px;
+}
+
+.checkout:is([data-title-size="l"], [data-title-size="xl"])
+  :is(.co-step, .co-choices)
+  > .checkout-block:has(> .checkout-block-caption):not(:first-child) {
+  margin-top: 10px;
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.checkout .dialog-head {
+  align-items: center;
+}
+
+.co-header {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.co-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.co-header-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* Stronger than the title of a plain dialog, weaker than the other header views. */
+.checkout .co-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--co-title);
+  font-weight: 700;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.co-subtitle {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.co-header.is-hero .co-title {
+  font-size: var(--co-hero);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.co-header.is-hero .co-subtitle {
+  font-size: 14px;
+}
+
+.checkout[data-window="page"] .co-header.is-hero .co-header-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.co-header-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.co-icon-button {
+  display: inline-grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) + 4px);
+  background: var(--co-sunken);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.16s ease;
+}
+
+.co-icon-button:hover {
+  border-color: var(--border-strong);
+}
+
+.co-progress {
+  display: flex;
+  gap: 6px;
+}
+
+.co-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+  position: relative;
+}
+
+.co-progress span::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--co-selected);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--co-speed) var(--co-ease);
+}
+
+.co-progress span.is-done::after {
+  transform: scaleX(1);
+}
+
+/* Rows of the window by name: a theme's extra row (the Windows 95 title bar
+   drawn as ::before) gets its own row instead of squeezing the header to
+   nothing; without it that row is empty and the gaps stay the same. */
+.checkout.dialog-card {
+  grid-template-rows: [bar] auto [head] auto [body] minmax(0, 1fr) [foot] auto;
+  row-gap: 0;
+}
+
+/* The dialog has its own rows for a card with a footer, as strong as the rule above. */
+.checkout.dialog-card.dialog-card-with-footer {
+  grid-template-rows: [bar] auto [head] auto [body] minmax(0, 1fr) [foot] auto;
+}
+
+.checkout.dialog-card::before {
+  grid-row: bar;
+}
+
+.checkout.dialog-card > .dialog-head {
+  grid-row: head;
+}
+
+.checkout.dialog-card > .dialog-body-scroll {
+  grid-row: body;
+  margin-top: var(--co-gap);
+}
+
+.checkout.dialog-card > .dialog-footer {
+  grid-row: foot;
+  margin-top: var(--co-gap);
+}
+
+/* Page window: a full screen with a centred column. */
+.checkout[data-window="page"] > .dialog-head,
+.checkout[data-window="page"] > .dialog-footer {
+  width: min(100%, 560px);
+  justify-self: center;
+}
+
+.checkout[data-window="page"] > .dialog-body-scroll {
+  justify-self: stretch;
+}
+
+/* Shared options --------------------------------------------------------- */
+
+.co-option-list {
+  display: grid;
+  gap: calc(10px + var(--co-more) * 0.35);
+}
+
+.co-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--co-row);
+  padding: calc(10px + var(--co-more) * 0.5) var(--co-pad);
+  border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.co-option:hover:not(:disabled):not(.is-active) {
+  border-color: var(--border-strong);
+}
+
+.co-option.is-active {
+  border-color: var(--co-selected);
+  background: color-mix(in srgb, var(--co-selected) 10%, var(--co-surface));
+}
+
+.co-option-main {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.co-option-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.co-option-title b {
+  overflow-wrap: anywhere;
+}
+
+.co-option-sub {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+/* A tariff's accent as text is mixed with the theme's text colour, so a
+   light accent stays readable on light themes and a dark one on dark ones. */
+.co-option-accent {
+  color: color-mix(
+    in srgb,
+    var(--tariff-accent, var(--co-theme-accent, var(--accent))) var(--co-ink-mix),
+    var(--text)
+  );
+  font-size: calc(13px * var(--co-price-scale, 1));
+  font-weight: 600;
+}
+
+.co-option-price {
+  flex: none;
+  font-size: calc(16px * var(--co-price-scale, 1));
+  white-space: nowrap;
+}
+
+.co-option .co-option-check {
+  flex: none;
+  color: var(--co-accent-ink);
+}
+
+.co-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tariff-accent, var(--accent));
+  color: var(--accent-contrast);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* A tariff's sign of one or two letters, beside its name or in the corner of a card. */
+.co-sign {
+  color: color-mix(in srgb, var(--tariff-accent, var(--accent)) var(--co-ink-mix), var(--text));
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.co-sign.is-corner {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+
+/* The theme's own warning pair, readable on light and dark themes alike. It
+   is opaque: on a card's edge it covers the border, never the text. */
+.co-pill.is-best {
+  border: 1px solid var(--warning-border, var(--warning));
+  background: color-mix(in srgb, var(--warning) 24%, var(--panel));
+  color: var(--warning-text, var(--warning));
+}
+
+/* A price with its unit price under it. */
+.co-option-price-pair {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+}
+
+/* A price that does not roll has the box of one that does: a row with both, and a
+   window that opens either way, stay as they are. */
+.animated-price.is-still {
+  padding-block: 0.25em;
+  padding-block: calc(round(nearest, 0.125em, 1px) * 2);
+  line-height: 1;
+}
+
+.co-unit-price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.co-radio {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid color-mix(in srgb, var(--muted) 70%, transparent);
+  border-radius: 50%;
+  transition:
+    border-color 0.2s ease,
+    border-width 0.2s ease;
+}
+
+.co-option.is-active .co-radio {
+  border: 5px solid var(--co-selected);
+}
+
+.co-method-row {
+  min-height: max(44px, 48px + var(--co-more));
+  padding-block: 6px;
+}
+
+/* Readable, but not offered: no surface, a dashed edge and a lock. */
+.co-method-row:disabled:has(.co-method-reason) {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.co-method-icon {
+  flex: none;
+}
+
+/* Tiles: options side by side, three in a row at most ----------------- */
+
+.co-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: calc(10px + var(--co-more) * 0.35);
+}
+
+.co-tile {
+  position: relative;
+  display: flex;
+  grid-column: span var(--co-span, 6);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: calc(12px + var(--co-more) * 0.5) calc(12px + var(--co-more) * 0.3);
+  border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.co-tile:hover:not(:disabled):not(.is-active) {
+  border-color: var(--border-strong);
+}
+
+.co-tile.is-active {
+  border-color: var(--co-selected);
+  /* Over the window itself, not the tile's own surface: the colour stays deep. */
+  background: color-mix(in srgb, var(--co-selected) 16%, transparent);
+}
+
+.co-tile:disabled,
+.co-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* The reason of a locked method is there to be read: it is not dimmed, unless
+   the balance pays for everything and no method matters. */
+.co-method-tile.is-locked:has(.co-method-reason),
+.co-method-row:disabled:has(.co-method-reason) {
+  opacity: 1;
+}
+
+.is-unused > :is(.co-method-tile, .co-method-row):disabled {
+  opacity: 0.55;
+}
+
+.co-tile-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.co-tile-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.co-method-tile {
+  justify-content: space-between;
+  min-height: calc(92px + var(--co-more) * 2);
+}
+
+.co-method-tile:not(.is-active) {
+  color: var(--muted);
+}
+
+.co-method-tile.is-locked {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* One line: the icon beside the name. Small tiles of a long list, and a locked
+   method on a row of its own, where the reason needs the width. */
+.co-method-tiles.is-compact .co-method-tile,
+.co-method-tile.is-apart {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: calc(56px + var(--co-more));
+  padding-block: calc(8px + var(--co-more) * 0.4);
+}
+
+.co-method-tile.is-apart {
+  grid-column: 1 / -1;
+  gap: 12px;
+}
+
+.co-method-tiles.is-compact .co-tile-copy,
+.co-method-tile.is-apart .co-tile-copy {
+  flex: 1;
+}
+
+.co-method-tiles.is-compact .co-tile-title {
+  hyphens: auto;
+}
+
+/* Half of the smallest phone is narrow for "CloudPayments" beside its icon. */
+@media (max-width: 359px) {
+  .co-method-tiles.is-compact .co-method-tile {
+    grid-column: 1 / -1;
+    min-height: 48px;
+  }
+}
+
+/* A window narrower than the screen has the same half on an ordinary phone. */
+@media (max-width: 379px) {
+  .checkout:is([data-window="center"], [data-window="sheet"])
+    .co-method-tiles.is-compact
+    .co-method-tile {
+    grid-column: 1 / -1;
+    min-height: 48px;
+  }
+}
+
+/* Half a phone is narrow for a name, a reason and a lock in one line: the lock
+   goes under the icon and leaves the width to the words. */
+.co-method-tiles.is-compact .co-method-tile:not(.is-apart):has(.co-method-reason) {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-content: center;
+  row-gap: 3px;
+}
+
+.co-method-tiles.is-compact .co-method-tile:not(.is-apart):has(.co-method-reason) .co-tile-copy {
+  display: contents;
+}
+
+.co-method-tiles.is-compact .co-method-tile:not(.is-apart) .co-method-reason {
+  grid-area: 2 / 2;
+  font-size: 12px;
+}
+
+.co-method-tiles.is-compact .co-method-tile:not(.is-apart):has(.co-method-reason) .co-tile-lock {
+  grid-area: 2 / 1;
+  place-self: start center;
+}
+
+.co-tile .co-tile-icon {
+  color: var(--muted);
+}
+
+.co-tile.is-active .co-tile-icon {
+  color: var(--co-accent-ink);
+}
+
+.co-tile-name {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 21px;
+}
+
+.co-tile-text {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.co-tile .co-method-reason {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.co-tile .co-tile-lock {
+  flex: none;
+}
+
+/* A tariff's picture, or the emblem that stands for it, in its parent's box. */
+.co-picture,
+.co-emblem {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.co-picture {
+  object-fit: contain;
+  object-position: 50% 100%;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.co-picture.is-loaded {
+  opacity: 1;
+}
+
+.co-emblem {
+  overflow: visible;
+}
+
+.co-emblem g {
+  fill: none;
+  stroke: var(--co-emblem, var(--tc-accent, var(--accent)));
+}
+
+.co-emblem-core {
+  fill: var(--co-emblem, var(--tc-accent, var(--accent)));
+}
+
+.co-emblem text {
+  fill: var(--co-emblem-ink, var(--tc-ink, var(--accent-contrast)));
+  font-size: 52px;
+  font-weight: 700;
+}
+
+/* Segmented switch (periods, tariff tabs) */
+.co-segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) + 6px);
+  background: var(--co-sunken);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+/* Equal parts while every word fits its part; longer ones make the row scroll. */
+.co-segmented button {
+  display: inline-flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: min-content;
+  min-height: max(44px, 46px + var(--co-more));
+  padding: 4px 6px;
+  border: 0;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  transition:
+    background-color var(--co-speed) var(--co-ease),
+    color var(--co-speed) var(--co-ease);
+}
+
+.co-segmented button span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co-segmented button.is-active {
+  background: var(--tariff-accent, var(--co-selected));
+  color: var(--co-selected-ink);
+  font-weight: 700;
+}
+
+.co-saving {
+  color: var(--warning);
+  transition: color var(--co-speed) var(--co-ease);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.co-segmented button.is-active .co-saving {
+  color: var(--co-selected-ink);
+  opacity: 0.75;
+}
+
+.co-tariff-tabs button {
+  min-height: max(44px, 42px + var(--co-more));
+  font-size: 13px;
+}
+
+/* Rows in a group, disclosures ----------------------------------------- */
+
+.co-group,
+.co-disclosure {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+  overflow: hidden;
+}
+
+.co-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--co-row);
+  padding: 6px 8px 6px var(--co-pad);
+}
+
+.co-group-row + .co-group-row {
+  border-top: 1px solid var(--border);
+}
+
+.co-row-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--co-row);
+  padding: 0 var(--co-pad);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.co-row-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.co-row-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.co-row-label.is-strong,
+.co-group-row .co-option-main > b,
+.checkout .balance-discount .balance-title-row {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.co-row-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.co-row-value.is-accent {
+  color: var(--co-accent-ink);
+  font-size: 13px;
+}
+
+.co-row-value > svg:last-child {
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--co-speed) var(--co-ease);
+}
+
+.co-row-value.is-accent > svg:last-child {
+  color: inherit;
+}
+
+.co-disclosure.is-open .co-row-value > svg:last-child {
+  transform: rotate(90deg);
+}
+
+.checkout .balance-recurring-row,
+.co-disclosure-body {
+  animation: co-reveal var(--co-speed) var(--co-ease);
+}
+
+.co-disclosure-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.co-promo-disclosure .co-disclosure-body {
+  padding-top: 10px;
+}
+
+@keyframes co-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.co-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.co-stepper-button {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: min(14px, calc(var(--radius-control) * 1.75));
+  background: var(--co-sunken);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.co-stepper-button:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+.co-stepper-value {
+  min-width: 48px;
+  font-size: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A wide window puts two add-ons side by side. */
+.checkout-block[data-block="addons"][data-view="stepper"] {
+  container-type: inline-size;
+}
+
+@container (min-width: 640px) {
+  .co-addon-stepper:has(> :nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 6px;
+  }
+
+  .co-addon-stepper:has(> :nth-child(2):last-child) .co-group-row + .co-group-row {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+
+/* The balance switch of a template is as big as its other controls. */
+.checkout .balance-discount .balance-discount-switch {
+  flex-basis: 52px;
+  width: 52px;
+  height: 32px;
+  padding: 3px;
+}
+
+.checkout .balance-discount .balance-discount-switch .balance-recurring-thumb {
+  width: 24px;
+  height: 24px;
+}
+
+.checkout
+  .balance-discount
+  .balance-discount-switch
+  .balance-recurring-thumb[data-state="checked"] {
+  transform: translateX(20px);
+}
+
+/* Periods ------------------------------------------------------------- */
+
+.co-period-switch {
+  display: grid;
+  gap: calc(12px + var(--co-more) * 0.6);
+}
+
+.co-period-total {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.co-period-total-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.co-period-total-main small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.co-price-big {
+  color: var(--text);
+  font-size: var(--co-price);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+/* Rolling digits ignore the line of <s>: an old price gets one drawn over it. */
+.checkout s:has(number-flow-svelte) {
+  position: relative;
+  text-decoration: none;
+}
+
+.checkout s:has(number-flow-svelte)::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  border-top: 1.5px solid currentcolor;
+  content: "";
+}
+
+/* As text on the window's own surface a light accent needs its darker ink. */
+.co-window .checkout-promo-discount-marker,
+.co-window .checkout-block:not([data-block="summary"]) .promo-price-pair b {
+  color: var(--co-accent-ink);
+}
+
+.co-price-big .promo-price-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.co-price-big .promo-price-pair s {
+  color: var(--muted);
+  font-size: 0.55em;
+}
+
+.co-period-hint {
+  max-width: 48%;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.co-period-hint b {
+  display: block;
+  color: var(--warning);
+}
+
+.co-period-single .co-group-row {
+  padding-right: var(--co-pad);
+}
+
+.co-period-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--co-cards, 2), minmax(0, 1fr));
+  gap: calc(10px + var(--co-more) * 0.35);
+}
+
+/* The "best value" chip sits on a card's top edge, outside its content: the
+   row above and the block above leave it room. */
+.co-period-cards:has(.co-pill) {
+  row-gap: 18px;
+  padding-top: 11px;
+}
+
+/* A wide window shows up to four cards in one row (the preview scales the
+   window, so this follows the block's own width, not the screen's). */
+.checkout-block[data-block="periods"]:is([data-view="cards"], [data-view="featured"]) {
+  container-type: inline-size;
+}
+
+/* Featured: small tiles with the recommended period as a wide one under them. */
+.co-period-tile {
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: calc(84px + var(--co-more) * 1.6);
+  padding: calc(10px + var(--co-more) * 0.4) calc(12px + var(--co-more) * 0.3);
+}
+
+/* Without a price for a month nothing stands under the sum. */
+.co-period-tile:not(:has(.co-unit-price)) {
+  min-height: 64px;
+}
+
+.co-period-tile:not(:has(.co-unit-price)) .co-period-featured-price {
+  grid-row: 1;
+}
+
+.co-period-tile .promo-price-pair {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 5px;
+}
+
+.co-period-tile .promo-price-pair .animated-price {
+  margin-block: -3px;
+}
+
+/* The digits' own margins would push this line out of step with a plain one. */
+.co-period-tile .co-unit-price .animated-price {
+  margin-block: -4px;
+}
+
+.co-period-tile .co-unit-price {
+  flex-wrap: wrap;
+  gap: 0 4px;
+  line-height: 16px;
+}
+
+.co-period-tile.is-featured {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  gap: 4px 12px;
+  min-height: calc(76px + var(--co-more) * 1.6);
+  padding: calc(12px + var(--co-more) * 0.4) calc(18px + var(--co-more) * 0.3);
+}
+
+.co-period-featured-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.co-period-featured-name b {
+  font-size: 17px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.co-period-featured-price {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  font-size: calc(20px * var(--co-price-scale, 1));
+  line-height: 30px;
+}
+
+.co-period-featured-price .promo-price-pair {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.co-period-tile.is-featured .co-unit-price {
+  grid-column: 1;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+/* How much the featured period saves, in the theme's own warning pair. */
+.co-save {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--warning) 20%, var(--co-surface));
+  color: var(--warning-text, var(--warning));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+@container (min-width: 640px) {
+  .co-period-featured.is-line {
+    display: flex;
+    gap: 12px;
+  }
+
+  .co-period-featured.is-line > .co-tile {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-height: calc(98px + var(--co-more) * 1.8);
+    padding: calc(12px + var(--co-more) * 0.4) calc(16px + var(--co-more) * 0.3);
+  }
+
+  .co-period-featured.is-line > .is-featured {
+    flex-grow: 1.45;
+  }
+
+  .co-period-featured.is-line .co-period-featured-price .promo-price-pair {
+    flex-direction: row;
+    align-items: baseline;
+  }
+
+  .co-period-featured.is-line .is-featured .co-period-featured-name b {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  .co-period-featured.is-line .is-featured .co-period-featured-price,
+  .co-period-featured.is-line .co-period-card-price {
+    font-size: calc(20px * var(--co-price-scale, 1));
+    line-height: 29px;
+  }
+}
+
+@container (min-width: 470px) {
+  .co-period-cards {
+    grid-template-columns: repeat(var(--co-cards-wide, 4), minmax(0, 1fr));
+  }
+}
+
+.co-period-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  padding: calc(16px + var(--co-more) * 0.5) var(--co-pad) calc(12px + var(--co-more) * 0.5);
+  border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.co-period-card.is-active {
+  border-color: var(--co-selected);
+  background: color-mix(in srgb, var(--co-selected) 12%, var(--co-surface));
+}
+
+.co-period-card.is-active .co-period-card-title {
+  color: color-mix(in srgb, var(--co-selected) var(--co-ink-mix), var(--text));
+}
+
+.co-period-card .co-pill {
+  position: absolute;
+  top: -11px;
+  left: 10px;
+  max-width: calc(100% - 16px);
+  white-space: nowrap;
+}
+
+.checkout[data-align="center"] .co-period-card .co-pill {
+  left: 50%;
+  translate: -50% 0;
+}
+
+.co-period-card-unit {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.co-period-card-unit .co-unit-price {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.co-period-card-title {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.co-period-card-price {
+  font-size: calc(19px * var(--co-price-scale, 1));
+}
+
+.co-period-tile .co-period-card-price {
+  font-size: calc(16px * var(--co-price-scale, 1));
+  line-height: 24px;
+}
+
+/* Tiles: the chip keeps its own size (not the tile's price size) and sits on
+   the tile's top edge; the tile and the grid leave it room. */
+.period-card .period-card-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  max-width: calc(100% - 12px);
+  translate: -50% 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.checkout .period-card:has(> .period-card-badge) {
+  padding-top: 16px;
+}
+
+.checkout .period-grid:has(.period-card-badge) {
+  row-gap: 18px;
+  padding-top: 11px;
+}
+
+/* Limits ------------------------------------------------------------ */
+
+.co-limits-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.co-limits-inline b {
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* Text ------------------------------------------------------------- */
+
+.co-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.co-text.is-card {
+  padding: calc(12px + var(--co-more) * 0.4) var(--co-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+  color: var(--text);
+}
+
+.co-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.co-divider.is-space {
+  height: 4px;
+  background: transparent;
+}
+
+/* Payment pieces inside templates */
+.checkout .checkout-block[data-block="summary"] .payment-submit-button {
+  min-height: calc(52px + var(--co-more) * 0.6);
+  font-size: 16px;
+}
+
+.checkout[data-window="sheet"] .dialog-footer,
+.checkout[data-window="page"] .dialog-footer,
+.checkout[data-window="center"] .dialog-footer {
+  display: grid;
+  gap: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkout {
+    --co-speed: 0ms;
+  }
+}
+
+/* Tariff change -------------------------------------------------- */
+
+.co-compare-table {
+  width: 100%;
+  /* Fixed columns: long values wrap instead of widening the table past
+     a phone's window. */
+  table-layout: fixed;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) + 4px);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--co-surface);
+  overflow: hidden;
+  font-size: 13px;
+  text-align: left;
+}
+
+.co-compare-table th,
+.co-compare-table td {
+  padding: calc(8px + var(--co-more) * 0.5) 10px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+@media (max-width: 340px) {
+  .co-compare-table :is(th, td) {
+    padding-inline: 7px;
+    letter-spacing: -0.02em;
+  }
+}
+
+.co-compare-table thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.co-compare-table thead th.is-target {
+  color: var(--co-accent-ink);
+}
+
+.co-compare-table tbody th,
+.co-compare-table tbody td {
+  border-top: 1px solid var(--border);
+}
+
+.co-compare-table thead th:first-child {
+  width: 34%;
+}
+
+.co-compare-table tbody th {
+  color: var(--muted);
+}
+
+.co-compare-table td.is-target {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.co-compare-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.co-compare-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--co-surface);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.co-compare-chip b {
+  color: var(--text);
+}
+
+.co-strategy-option {
+  align-items: flex-start;
+}
+
+.co-strategy.is-cards .co-radio {
+  margin-top: 2px;
+}
+
+.co-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.co-note {
+  font-size: 12px;
+}
+
+.co-recap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(12px + var(--co-more) * 0.5) var(--co-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+}
+
+.co-segmented[hidden] {
+  display: none;
+}
+
+/* The header already says how long the period lasts. */
+.checkout[data-header-until] .co-period-until {
+  display: none;
+}
+
+/* Row-like blocks in one card (Compact): thin lines between, no inner cards. */
+.co-row-group {
+  display: grid;
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.co-row-group:not(:has(.checkout-block > *)) {
+  display: none;
+}
+
+.co-row-group > .checkout-block {
+  gap: 0;
+  background: var(--co-surface);
+}
+
+.co-row-group .co-group,
+.co-row-group .co-disclosure {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.checkout .co-row-group .checkout-block .balance-discount {
+  min-height: var(--co-row);
+  padding: calc(8px + var(--co-more) * 0.35) 12px calc(8px + var(--co-more) * 0.35) var(--co-pad);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.checkout .co-row-group .checkout-block .balance-discount .balance-icon {
+  display: none;
+}
+
+.checkout .co-row-group .checkout-block .balance-discount.balance-discount--switch {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.checkout .co-row-group .checkout-block .balance-discount .balance-discount-switch {
+  grid-column: 2;
+}
+
+/* Gift purchase: what the buyer gets after paying, and delivery by email. */
+.co-gift-note {
+  display: grid;
+  gap: 10px;
+  padding: var(--co-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.co-gift-note p {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+}
+
+.co-gift-note p svg {
+  flex: none;
+  color: var(--co-accent-ink);
+}
+
+.co-gift-email {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The add-on card without its own limits: a title line and what the choice costs. */
+.checkout .checkout-tariff-extra {
+  display: block;
+  padding: 2px 8px 0;
+  color: var(--co-accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* A top-up package's extra (traffic that comes with devices). */
+.co-addon-bonus {
+  color: var(--co-accent-ink);
+}
+
+/* The confirmation of a tariff change has the classic header in the screen's title size. */
+.checkout.webapp-tariff-change-confirm-dialog .dialog-title-block h2 {
+  font-size: var(--co-title);
+}
+
+.checkout.webapp-tariff-change-confirm-dialog .payment-dialog-body {
+  gap: var(--co-gap);
+}
+
+/* The tiles and buttons of the classic window are chosen in the colour of the rest. */
+.checkout :is(.period-card, .method-card).active:not(:disabled) {
+  border-color: var(--co-selected);
+  background: color-mix(in srgb, var(--co-selected) 9%, var(--surface-muted));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--co-selected) 50%, transparent);
+}
+
+.checkout .period-card svg {
+  color: var(--co-selected);
+}
+
+.checkout :is(.period-card, .method-card) {
+  border-radius: var(--co-radius-tile);
+}
+
+/* So are its boxes with a tick, with the corners of the tiles beside them. */
+.checkout :is(.hwid-renewal-option, .balance-discount) {
+  border-color: color-mix(in srgb, var(--co-selected) 34%, var(--border));
+  border-radius: var(--co-radius-tile);
+  background: color-mix(in srgb, var(--co-selected) 8%, var(--surface-muted));
+}
+
+/* The tiles view keeps the classic tile; its price follows the price size. */
+.checkout .period-card > span:not(.period-card-badge) {
+  font-size: calc(16px * var(--co-price-scale, 1));
+}

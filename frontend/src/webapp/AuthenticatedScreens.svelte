@@ -934,6 +934,7 @@
       {methods}
       {paymentMethodsDisplayMode}
       {openExternalLink}
+      {currentLang}
       {t}
     />
   {/if}

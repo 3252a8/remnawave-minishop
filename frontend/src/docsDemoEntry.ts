@@ -10,7 +10,11 @@ import InformationPageApp from "./webapp/InformationPageApp.svelte";
 import PreviewBoard from "./PreviewBoard.svelte";
 import NotificationUnsubscribeApp from "./webapp/NotificationUnsubscribeApp.svelte";
 import { mockApi } from "./lib/webapp/mockApi.js";
-import { persistDemoSettings, restoreDemoSettings } from "./lib/webapp/mockApi/settings.js";
+import {
+  demoPurchaseDescription,
+  persistDemoSettings,
+  restoreDemoSettings,
+} from "./lib/webapp/mockApi/settings.js";
 import { DEV_MOCK, applyPreviewMock } from "./lib/webapp/previewMock.js";
 import {
   documentSlugFromLocation,
@@ -19,6 +23,11 @@ import {
 import { stripRoutePrefix } from "./lib/webapp/routes.js";
 import type { WebappMockSource } from "./lib/webapp/types";
 import "./styles.css";
+import {
+  applyCheckoutLayoutDemo,
+  applyCheckoutNoticeDemo,
+} from "./lib/webapp/previewMock/checkoutLayoutDemo";
+import { applyCheckoutCases } from "./lib/webapp/previewMock/checkoutCases";
 
 const RUNTIME_BASE = "/demo/runtime";
 const DEFAULT_FAVICON_DIGEST = "19b2a242e5b7bc2d";
@@ -124,8 +133,24 @@ async function bootstrap(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const parentParams = parentSearchParams();
   const mockMode = String(params.get("mock") || parentParams?.get("mock") || "").toLowerCase();
+  // `?lang=en` opens the demo Mini App in another language (screenshots, checks).
+  // Set before the scenarios so demo data is worded in it from the start.
+  const demoLang = String(params.get("lang") || "").trim();
+  const langRequested = /^[a-z]{2}$/.test(demoLang);
+  if (langRequested) DEV_MOCK.config.language = demoLang;
   applyPreviewMock(mockMode);
   prepareMockConfig(mockMode);
+  applyCheckoutLayoutDemo(params.get("checkout_layout") || parentParams?.get("checkout_layout"));
+  if (langRequested && DEV_MOCK.data.user) {
+    DEV_MOCK.data.user.language_code = demoLang;
+    DEV_MOCK.config.language = demoLang;
+  }
+  DEV_MOCK.data.settings.subscription_purchase_description = demoPurchaseDescription(
+    String(DEV_MOCK.config.language || "ru")
+  );
+  // `?checkout_notice=1`: the server's notice about a used-up partner code.
+  if (params.get("checkout_notice")) applyCheckoutNoticeDemo();
+  applyCheckoutCases(params.get("checkout_case"));
   try {
     await loadInstallGuidesConfig();
   } catch (error) {
@@ -182,6 +207,11 @@ async function bootstrap(): Promise<void> {
           logoUrl: String(DEV_MOCK.config.logoUrl || ""),
         },
       });
+      return;
+    }
+    if (params.get("checkout_preview")) {
+      const { mountCheckoutPreviewDemo } = await import("./webapp/checkout/checkoutPreviewDemo");
+      mountCheckoutPreviewDemo(target, params);
       return;
     }
     mount(App, {

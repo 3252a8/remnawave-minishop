@@ -15,19 +15,27 @@
     firstAvailableMethod,
     methodSelectable,
     methodsForPlan,
-    tariffLimitFacts,
   } from "../lib/webapp/tariffs.js";
   import { premiumTitle as premiumTitleFn } from "../lib/webapp/traffic.js";
+  import { discountedCheckoutPlan, planSaleModeBase } from "./topupPromoPlan.js";
   import { formatCompactNumber, formatMoney } from "../lib/webapp/formatters.js";
   import { loadPartnerBalanceSnapshot } from "$lib/webapp/partnerBalanceLookup.js";
 
   import Card from "$components/ui/card.svelte";
   import Dialog from "$components/ui/dialog.svelte";
+  import TariffChangeDialog from "./payment-dialogs/TariffChangeDialog.svelte";
+  import AddonPurchaseDialog from "./payment-dialogs/AddonPurchaseDialog.svelte";
+  import { checkoutPaymentPart as paymentPart } from "./payment-dialogs/checkoutDialogText.js";
+  import type { CheckoutAddonPackage } from "./checkout/blocks/CheckoutAddonPackages.svelte";
+  import type { ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
+  import { tariffChangeActionTitle } from "./payment-dialogs/tariffChangeActionTitle.js";
   import {
-    DialogOptionsSkeleton,
-    EmptyCard,
-    PaymentMethodPicker,
-  } from "$components/patterns/webapp/index.js";
+    activeCheckoutLayout,
+    checkoutWindows,
+    createCheckoutOpening,
+  } from "./checkout/checkoutTemplate.svelte.js";
+  import { createCheckoutHaptics } from "$lib/checkout/haptics.js";
+  import { DialogOptionsSkeleton } from "$components/patterns/webapp/index.js";
   import TopupPaymentControls from "./payment-dialogs/TopupPaymentControls.svelte";
   import {
     createDialogBalance,
@@ -36,7 +44,6 @@
   } from "$lib/webapp/purchaseDialogLoading.svelte.js";
   import { withSubscriptionDaysMethod } from "$lib/webapp/subscriptionDays.js";
   import PartnerBalanceDiscount from "./payment-dialogs/PartnerBalanceDiscount.svelte";
-  import TariffLimitFacts from "$components/patterns/webapp/TariffLimitFacts.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi.js";
   import type {
     BalanceView,
@@ -59,6 +66,7 @@
   let {
     api,
     profileBalance = null,
+    tariffOrder = [],
     currentLang = "ru",
     applyTariffChange = () => {},
     changeConfirmOpen = $bindable(false),
@@ -78,6 +86,7 @@
     checkoutPromoAppliesTo = "all",
     checkoutPromoMinSubscriptionDays = null,
     checkoutPromoMinTrafficGb = null,
+    checkoutPromoTrafficMultiplier = 1,
     applyCheckoutPromo = () => {},
     clearCheckoutPromo = () => {},
     setCheckoutPromoInput = () => {},
@@ -106,6 +115,8 @@
     api: ApiClient["api"];
     /** The balance the profile came with: decides whether a balance placeholder is drawn. */
     profileBalance?: BalanceView | null;
+    /** Keys of the store's tariffs in its order. */
+    tariffOrder?: readonly string[];
     currentLang?: string;
     applyTariffChange?: BalancePaymentAction;
     changeConfirmOpen?: boolean;
@@ -125,6 +136,7 @@
     checkoutPromoAppliesTo?: string;
     checkoutPromoMinSubscriptionDays?: number | null;
     checkoutPromoMinTrafficGb?: number | null;
+    checkoutPromoTrafficMultiplier?: number;
     applyCheckoutPromo?: VoidAction;
     clearCheckoutPromo?: VoidAction;
     setCheckoutPromoInput?: StringAction;
@@ -161,8 +173,12 @@
           : `change:${selectedChangeTarget?.tariff_key}:${actionKey(selectedChangeAction)}`
   );
 
+  // A template never writes "0 ₽" for what costs only Stars; classic keeps its text.
+  function shownMethod(plan: CheckoutPlan | null) {
+    return template ? template.windows.priceMethod(plan, selectedMethod) : selectedMethod;
+  }
   function priceLabel(plan: CheckoutPlan | null) {
-    return priceLabelFn(plan, selectedMethod);
+    return priceLabelFn(plan, shownMethod(plan));
   }
   function checkoutPlanPriceLabel(plan: CheckoutPlan | null) {
     const promoPrice = checkoutPromoPriceParts(plan);
@@ -174,19 +190,6 @@
     const value = Number(checkoutPromoDiscountPercent || 0);
     if (!checkoutPromoAppliedCode || !Number.isFinite(value) || value <= 0) return 0;
     return Math.min(100, value);
-  }
-  function planSaleModeBase(plan: CheckoutPlan | null) {
-    const fallback =
-      Number(plan?.device_count || 0) > 0
-        ? "hwid_devices"
-        : Number(plan?.traffic_gb || 0) > 0
-          ? "traffic_topup"
-          : "subscription";
-    const saleMode = String(plan?.sale_mode || fallback).toLowerCase();
-    if (["traffic", "traffic_package"].includes(saleMode)) return "traffic";
-    if (["topup", "premium_topup"].includes(saleMode)) return "traffic_topup";
-    if (["hwid_device", "hwid_devices", "hwid_devices_renewal"].includes(saleMode)) return "hwid";
-    return "subscription";
   }
   function checkoutPromoScopeMatches(plan: CheckoutPlan | null) {
     const scope = String(checkoutPromoAppliesTo || "all").toLowerCase();
@@ -212,18 +215,13 @@
       checkoutPromoThresholdMatches(plan)
     );
   }
-  function discountedCheckoutPlan(plan: CheckoutPlan | null) {
-    const discount = checkoutPromoDiscount();
-    if (!plan || discount <= 0) return plan;
-    const multiplier = Math.max(0, 1 - discount / 100);
-    const next: CheckoutPlan = { ...plan };
-    if (Number(plan.price || 0) > 0) {
-      next.price = Math.round(Number(plan.price || 0) * multiplier * 100) / 100;
-    }
-    if (Number(plan.stars_price || 0) > 0) {
-      next.stars_price = Math.max(1, Math.round(Number(plan.stars_price || 0) * multiplier));
-    }
-    return next;
+  /** An applied code may add traffic on top of the package. */
+  function checkoutPromoTraffic(plan: CheckoutPlan | null) {
+    const affects =
+      checkoutPromoAppliedCode &&
+      checkoutPromoScopeMatches(plan) &&
+      checkoutPromoThresholdMatches(plan);
+    return affects ? Math.max(1, Number(checkoutPromoTrafficMultiplier || 1)) : 1;
   }
   function checkoutPromoPriceParts(plan: CheckoutPlan | null) {
     if ((topupModalOpen && topupDaysSelected) || (deviceTopupModalOpen && deviceDaysSelected))
@@ -231,14 +229,25 @@
     if (!checkoutPromoAffectsPlan(plan)) return null;
     return {
       base: priceLabel(plan),
-      discounted: priceLabel(discountedCheckoutPlan(plan)),
+      discounted: priceLabel(discountedCheckoutPlan(plan, checkoutPromoDiscount())),
     };
+  }
+  // The total of a wide window shows the same prices as the button of the other windows.
+  function checkoutPromoPlans(plan: PlanView | null) {
+    const discounted = checkoutPromoAffectsPlan(plan)
+      ? discountedCheckoutPlan(plan, checkoutPromoDiscount())
+      : null;
+    return plan && discounted ? { base: plan, discounted } : null;
+  }
+  function checkoutQuotedPrice(plan: PlanView | null) {
+    const shown = checkoutPlanPriceLabel(plan);
+    return checkoutPromoPlans(plan) || shown === priceLabel(plan) ? "" : shown;
   }
   function planKey(plan: CheckoutPlan | null) {
     return planKeyFn(plan);
   }
   function planUnitHint(plan: CheckoutPlan | null) {
-    return planUnitHintFn(plan, { trafficMode, selectedMethod, t });
+    return planUnitHintFn(plan, { trafficMode, selectedMethod: shownMethod(plan), t });
   }
   function actionKey(action: TariffChangeAction | null) {
     return actionKeyFn(action);
@@ -295,28 +304,7 @@
   });
 
   function changeActionTitle(action: TariffChangeAction | null) {
-    const mode = String(action?.mode || "");
-    if (mode === "recalc_days") {
-      return t("wa_tariff_change_recalc_days", { days: Number(action?.days_after || 0) });
-    }
-    if (mode === "convert_days_to_gb") {
-      return t("wa_tariff_change_convert_gb", {
-        gb: formatCompactNumber(action?.converted_gb || 0),
-      });
-    }
-    if (mode === "paid_diff") {
-      return t("wa_tariff_change_pay_diff", { price: priceLabel(action) });
-    }
-    if (mode === "buy_package") {
-      return t("wa_tariff_change_buy_package", {
-        gb: formatCompactNumber(action?.traffic_gb || 0),
-        price: priceLabel(action),
-      });
-    }
-    if (mode === "buy_period") {
-      return `${action?.title || ""} - ${priceLabel(action)}`;
-    }
-    return action?.title || mode;
+    return tariffChangeActionTitle(action, priceLabel(action), t);
   }
 
   function tariffChangeSummary() {
@@ -379,6 +367,73 @@
       : plan?.subtitle || deviceTopupOptions?.tariff_name || "";
   }
 
+  // A top-up package as a checkout template's add-on block shows it.
+  function addonPackage(
+    plan: PlanView,
+    title: string,
+    hint: string | undefined,
+    bonus: string,
+    value = "",
+    until = ""
+  ): CheckoutAddonPackage {
+    const promo = checkoutPromoPriceParts(plan);
+    return {
+      key: String(planKey(plan)),
+      title,
+      value: value || title,
+      hint: String(hint || ""),
+      bonus,
+      price: promo ? promo.discounted : priceLabel(plan),
+      basePrice: promo ? promo.base : "",
+      unit: template?.windows.isTrafficPlan(plan) ? planUnitHint(plan) : "",
+      until,
+    };
+  }
+  // The core writes "29.12.2026 16:49": a pay bar has room for the day.
+  function deviceTopupPlanUntil(plan: PlanView) {
+    if (deviceDaysSelected) return "";
+    return String(plan?.valid_until_text || "").replace(/\s+\d{1,2}:\d{2}.*$/, "");
+  }
+  // Checkout template: tariff change and top-ups are drawn from its blocks.
+  const template = $derived.by(() => {
+    const windows = checkoutWindows();
+    const layout = activeCheckoutLayout();
+    return windows && layout ? { windows, layout } : null;
+  });
+  const changeOpening = createCheckoutOpening(() => changeModalOpen);
+  const blockLabel = (block: ResolvedCheckoutBlock | null) =>
+    (block && template?.windows.localizedText(block.label, currentLang)) || "";
+  // The confirmation of a tariff change takes the look and the taps of its screen.
+  const changeScreen = $derived(
+    template ? template.windows.resolveCheckoutScenario(template.layout, "tariff_change") : null
+  );
+  const changeCard = $derived.by(() => {
+    if (!template || !changeScreen) return null;
+    const { checkoutCardAttributes, checkoutDialogVariant, currentCheckoutDevice } =
+      template.windows;
+    const device = currentCheckoutDevice();
+    const screen = checkoutDialogVariant(changeScreen, device);
+    // A question needs no screen of its own.
+    const variant = screen === "page" ? "center" : screen;
+    return {
+      variant,
+      attributes: {
+        ...checkoutCardAttributes(changeScreen, device),
+        // A question with two buttons: no columns and no light behind it.
+        "data-window": variant,
+        "data-backdrop": "none",
+      },
+    };
+  });
+  const changeHaptics = createCheckoutHaptics(() => changeScreen?.haptics);
+  const addonRolls = $derived(
+    template
+      ? template.windows.rollsValues(
+          template.windows.resolveCheckoutScenario(template.layout, "addon")
+        )
+      : false
+  );
+
   function tariffChangeModalDescription() {
     if (!changeOptions) return "";
     return changeOptions?.current
@@ -420,6 +475,10 @@
     clear: clearCheckoutPromo,
     change: setCheckoutPromoInput,
   });
+
+  const promoInUse = $derived(
+    Boolean(checkoutPromoAppliedCode || checkoutPromoInput.trim() || checkoutPromoStatus)
+  );
 
   let changePartnerBalanceDiscount = $state(0);
   let topupPartnerBalanceDiscount = $state(0);
@@ -507,20 +566,31 @@
   />
 {/snippet}
 
-<Dialog
-  open={changeModalOpen}
-  title={t("wa_change_tariff")}
-  description={tariffChangeModalDescription()}
-  closeLabel={t("wa_close")}
-  onclose={closeTariffChangeModal}
-  class="payment-dialog-card webapp-tariff-change-dialog"
->
-  <div
-    class="payment-dialog-body"
-    style={changeHeight.loadingStyle(!changeOptions)}
-    {@attach changeHeight.track(() => !changeOptions)}
+{#if template}
+  <template.windows.TariffChangeWindow
+    layout={template.layout}
+    open={changeOpening.open}
+    options={changeOptions}
+    bind:selectedTarget={selectedChangeTarget}
+    bind:selectedAction={selectedChangeAction}
+    methods={changePaymentMethods}
+    {selectedMethod}
+    methodSelected={changePaymentMethodSelected}
+    busy={tariffActionBusy || payBusy}
+    title={t("wa_change_tariff")}
+    subtitle={changeOptions?.current
+      ? t("wa_co_change_now", { tariff: changeOptions.current.title })
+      : ""}
+    endDate={template.windows.currentEndDateText(subscription)}
+    {tariffOrder}
+    {t}
+    lang={currentLang}
+    actionTitle={changeActionTitle}
+    onSelectMethod={(id) => (selectedMethod = id)}
+    onContinue={openTariffChangeConfirm}
+    onclose={closeTariffChangeModal}
   >
-    {#if !changeOptions}
+    {#snippet loading()}
       <DialogOptionsSkeleton
         label={t("wa_tariff_options_loading")}
         actions={2}
@@ -528,106 +598,27 @@
         methods={0}
         showMeta={false}
       />
-    {:else if changeOptions?.targets?.length}
-      <p class="section-kicker">{t("wa_tariff_change_targets_title")}</p>
-      <div class="tariff-action-list">
-        {#each changeOptions.targets as target (target.tariff_key)}
-          <button
-            class:active={selectedChangeTarget?.tariff_key === target.tariff_key}
-            class="tariff-action-card"
-            type="button"
-            aria-pressed={selectedChangeTarget?.tariff_key === target.tariff_key}
-            onclick={() => {
-              selectedChangeTarget = target;
-              selectedChangeAction = target.actions?.[0] || null;
-            }}
-          >
-            <div class="tariff-action-heading">
-              <strong>{target.title}</strong>
-              <TariffLimitFacts compact inline facts={tariffLimitFacts(target, { t })} {t} />
-            </div>
-            <div class="tariff-action-copy">
-              {#if target.description?.trim()}
-                <small>{target.description}</small>
-              {/if}
-              <span class="tariff-action-meta">
-                <em
-                  >{target.billing_model === "traffic"
-                    ? t("wa_tariff_model_traffic")
-                    : t("wa_tariff_model_period")}</em
-                >
-                {#if selectedChangeTarget?.tariff_key === target.tariff_key}
-                  <CheckCircle2 size={18} />
-                {:else}
-                  <ArrowRight size={17} />
-                {/if}
-              </span>
-            </div>
-          </button>
-        {/each}
-      </div>
-      {#if selectedChangeTarget?.actions?.length}
-        <div class="payment-divider" aria-hidden="true"></div>
-        <p class="section-kicker">{t("wa_tariff_change_strategy_title")}</p>
-        <div class="option-list">
-          {#each selectedChangeTarget.actions as action (actionKey(action))}
-            <button
-              class:active={actionKey(selectedChangeAction) === actionKey(action)}
-              class="option-row change-action-row"
-              type="button"
-              onclick={() => (selectedChangeAction = action)}
-            >
-              <span class="option-row-main">
-                <strong>{changeActionTitle(action)}</strong>
-                {#if action.mode === "recalc_days"}
-                  <small
-                    >{t("wa_tariff_change_recalc_hint", {
-                      days: Number(action.remaining_days || 0),
-                    })}</small
-                  >
-                {:else if action.mode === "convert_days_to_gb"}
-                  <small
-                    >{t("wa_tariff_change_convert_hint", {
-                      days: Number(action.remaining_days || 0),
-                    })}</small
-                  >
-                {:else if action.kind === "payment"}
-                  <small>{t("wa_tariff_change_payment_hint")}</small>
-                {/if}
-              </span>
-              {#if actionKey(selectedChangeAction) === actionKey(action)}
-                <CheckCircle2 size={18} />
-              {/if}
-            </button>
-          {/each}
-        </div>
-        {#if selectedChangeAction?.kind === "payment"}
-          <PaymentMethodPicker
-            methods={changePaymentMethods}
-            {selectedMethod}
-            mode={paymentMethodsDisplayMode}
-            {t}
-            onSelect={(id) => (selectedMethod = id)}
-          />
-        {/if}
-        <Button
-          class="wide bottom-action payment-submit-button"
-          onclick={openTariffChangeConfirm}
-          disabled={tariffActionBusy ||
-            payBusy ||
-            (selectedChangeAction?.kind === "payment" && !changePaymentMethodSelected)}
-        >
-          {selectedChangeAction?.kind === "payment" ? t("wa_pay") : t("wa_apply")}
-          <ArrowRight size={17} />
-        </Button>
-      {:else}
-        <EmptyCard>{t("wa_no_tariff_change_options")}</EmptyCard>
-      {/if}
-    {:else}
-      <EmptyCard>{t("wa_no_tariff_change_options")}</EmptyCard>
-    {/if}
-  </div>
-</Dialog>
+    {/snippet}
+  </template.windows.TariffChangeWindow>
+{:else}
+  <TariffChangeDialog
+    open={changeOpening.open}
+    description={tariffChangeModalDescription()}
+    options={changeOptions}
+    bind:selectedTarget={selectedChangeTarget}
+    bind:selectedAction={selectedChangeAction}
+    methods={changePaymentMethods}
+    bind:selectedMethod
+    methodSelected={changePaymentMethodSelected}
+    methodsDisplayMode={paymentMethodsDisplayMode}
+    busy={tariffActionBusy || payBusy}
+    height={changeHeight}
+    actionTitle={changeActionTitle}
+    onContinue={openTariffChangeConfirm}
+    onclose={closeTariffChangeModal}
+    {t}
+  />
+{/if}
 
 <Dialog
   open={changeConfirmOpen}
@@ -635,12 +626,15 @@
   description={t("wa_tariff_change_confirm_desc")}
   closeLabel={t("wa_close")}
   onclose={closeTariffChangeConfirm}
-  class="payment-dialog-card webapp-tariff-change-confirm-dialog"
+  class={`payment-dialog-card webapp-tariff-change-confirm-dialog${changeScreen ? " checkout" : ""}`}
+  cardAttributes={changeCard?.attributes}
+  variant={changeCard?.variant}
+  motion={changeScreen?.motion}
   showCloseButton={false}
 >
   <div class="payment-dialog-body">
     <Card class="confirm-summary-card">
-      {#each tariffChangeSummary() as row (row)}
+      {#each tariffChangeSummary() as row, index (index)}
         <p>{row}</p>
       {/each}
     </Card>
@@ -660,11 +654,13 @@
     {/if}
     <Button
       class="wide bottom-action payment-submit-button"
-      onclick={() =>
+      onclick={() => {
+        changeHaptics.impact();
         applyTariffChange({
           balanceSource: changeBalanceSource,
           onProviderUnavailable: paymentFallback.onUnavailable(),
-        })}
+        });
+      }}
       disabled={tariffActionBusy ||
         payBusy ||
         (selectedChangeAction?.kind === "payment" && !changePaymentMethodSelected)}
@@ -696,251 +692,220 @@
   </div>
 </Dialog>
 
-<Dialog
+<AddonPurchaseDialog
   open={topupModalOpen}
   title={topupModalTitle()}
   description={topupModalDescription()}
-  closeLabel={t("wa_close")}
   onclose={closeTopupModal}
-  class="payment-dialog-card webapp-topup-dialog"
+  className="webapp-topup-dialog"
+  lang={currentLang}
+  loading={!topupOptions}
+  emptyText={t("wa_no_topup_options")}
+  skeletonNote
+  height={topupHeight}
+  plans={topupOptions?.plans || []}
+  selectedPlan={selectedTopupPlan}
+  onSelectPlan={(plan) => (selectedTopupPlan = plan)}
+  busy={payBusy}
+  {promoInUse}
+  packageLabel={isPremiumTopupContext() ? topupModalTitle() : t("wa_co_addon_traffic")}
+  packageOf={(plan) =>
+    addonPackage(
+      plan,
+      String(plan.title || ""),
+      singleTariffMode && plan.sale_mode !== "premium_topup"
+        ? ""
+        : plan.subtitle || topupOptions?.tariff_name,
+      ""
+    )}
+  {tariffOrder}
+  tariffKey={String(topupOptions?.tariff_key || subscription.tariff_key || "")}
+  tariffName={singleTariffMode
+    ? ""
+    : String(topupOptions?.tariff_name || subscription.tariff_name || "")}
+  limit={template?.windows.trafficAddonLimit(isPremiumTopupContext(), topupOptions, subscription)}
+  limitName={isPremiumTopupContext() ? topupModalTitle() : ""}
+  trafficMultiplier={checkoutPromoTraffic(selectedTopupPlan)}
+  {t}
 >
-  <div
-    class="payment-dialog-body"
-    style={topupHeight.loadingStyle(!topupOptions)}
-    {@attach topupHeight.track(() => !topupOptions)}
-  >
-    {#if !topupOptions}
-      <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} showNote />
-    {:else if topupOptions?.plans?.length}
-      <div class="option-list">
-        {#each topupOptions.plans as plan (planKey(plan))}
-          {@const promoPrice = checkoutPromoPriceParts(plan)}
-          <button
-            class:active={planKey(selectedTopupPlan) === planKey(plan)}
-            class="option-row plan-row"
-            type="button"
-            disabled={payBusy}
-            onclick={() => (selectedTopupPlan = plan)}
-          >
-            <span class="option-row-main">
-              <strong>{plan.title}</strong>
-              {#if !singleTariffMode || plan.sale_mode === "premium_topup"}
-                <small>{plan.subtitle || topupOptions.tariff_name}</small>
-              {/if}
-            </span>
-            <span class="option-row-meta">
-              {#if promoPrice}
-                <span class="promo-price-pair">
-                  <s>{promoPrice.base}</s>
-                  <b>{promoPrice.discounted}</b>
-                </span>
-              {:else}
-                <em>{priceLabel(plan)}</em>
-              {/if}
-              {#if planUnitHint(plan)}
-                <small>{planUnitHint(plan)}</small>
-              {/if}
-            </span>
-          </button>
+  {#snippet optionContent(plan: PlanView)}
+    {@const promoPrice = checkoutPromoPriceParts(plan)}
+    <span class="option-row-main">
+      <strong>{plan.title}</strong>
+      {#if !singleTariffMode || plan.sale_mode === "premium_topup"}
+        <small>{plan.subtitle || topupOptions?.tariff_name}</small>
+      {/if}
+    </span>
+    <span class="option-row-meta">
+      {#if promoPrice}
+        <span class="promo-price-pair">
+          <s>{promoPrice.base}</s>
+          <b>{promoPrice.discounted}</b>
+        </span>
+      {:else}
+        <em>{priceLabel(plan)}</em>
+      {/if}
+      {#if planUnitHint(plan)}
+        <small>{planUnitHint(plan)}</small>
+      {/if}
+    </span>
+  {/snippet}
+  {#snippet after()}
+    {@const carryoverNotes = topupCarryoverNotes()}
+    {#if carryoverNotes.length}
+      <div class="topup-carryover-note">
+        {#each carryoverNotes as note, index (index)}
+          <p>{note}</p>
         {/each}
       </div>
-      {@const carryoverNotes = topupCarryoverNotes()}
-      {#if carryoverNotes.length}
-        <div class="topup-carryover-note">
-          {#each carryoverNotes as note (note)}
-            <p>{note}</p>
-          {/each}
-        </div>
-      {/if}
-      <TopupPaymentControls
-        {api}
-        open={topupModalOpen}
-        plan={selectedTopupPlan}
-        prefetchedBalance={topupBalance.response}
-        balancePreloadPending={topupBalance.pending &&
-          profileBalanceCovers(profileBalance, selectedTopupPlan?.currency)}
-        methods={withSubscriptionDaysMethod(topupPaymentMethods, selectedTopupPlan, t)}
-        bind:selectedMethod
-        {currentLang}
-        {t}
-        devices={false}
-        busy={payBusy}
-        displayMode={paymentMethodsDisplayMode}
-        createPayment={createTopupPayment}
-        failedMethods={paymentFallback.failedMethods}
-        onProviderUnavailable={paymentFallback.onUnavailable()}
-        priceLabel={selectedTopupPlan ? checkoutPlanPriceLabel(selectedTopupPlan) : ""}
-        priceParts={partnerCheckoutPriceParts(
-          selectedTopupPlan,
-          Boolean(topupBalanceSource),
-          topupPartnerBalanceDiscount
-        )}
-        promo={topupPromo}
-        partnerAmount={checkoutAmount(selectedTopupPlan)}
-        partnerCurrency={String(selectedTopupPlan?.currency || "")}
-        partnerEligible={partnerBalanceEligible(selectedTopupPlan)}
-        partnerMinimum={selectedMethodMinimum()}
-        bind:balanceSource={topupBalanceSource}
-        bind:partnerDiscount={topupPartnerBalanceDiscount}
-        bind:daysSelected={topupDaysSelected}
-      />
-    {:else}
-      <EmptyCard>{t("wa_no_topup_options")}</EmptyCard>
     {/if}
-  </div>
-</Dialog>
+  {/snippet}
+  {#snippet controls(block: ResolvedCheckoutBlock | null)}
+    <TopupPaymentControls
+      part={paymentPart(block)}
+      view={block?.view || ""}
+      methodsLabel={block?.type === "methods" ? blockLabel(block) : ""}
+      {api}
+      open={topupModalOpen}
+      plan={selectedTopupPlan}
+      prefetchedBalance={topupBalance.response}
+      balancePreloadPending={topupBalance.pending &&
+        profileBalanceCovers(profileBalance, selectedTopupPlan?.currency)}
+      methods={withSubscriptionDaysMethod(topupPaymentMethods, selectedTopupPlan, t)}
+      bind:selectedMethod
+      {currentLang}
+      {t}
+      devices={false}
+      busy={payBusy}
+      displayMode={paymentMethodsDisplayMode}
+      createPayment={createTopupPayment}
+      failedMethods={paymentFallback.failedMethods}
+      onProviderUnavailable={paymentFallback.onUnavailable()}
+      priceLabel={selectedTopupPlan ? checkoutPlanPriceLabel(selectedTopupPlan) : ""}
+      priceParts={partnerCheckoutPriceParts(
+        selectedTopupPlan,
+        Boolean(topupBalanceSource),
+        topupPartnerBalanceDiscount
+      )}
+      promoPrice={checkoutPromoPlans(selectedTopupPlan)}
+      quotedPrice={checkoutQuotedPrice(selectedTopupPlan)}
+      animated={addonRolls}
+      promo={topupPromo}
+      partnerAmount={checkoutAmount(selectedTopupPlan)}
+      partnerCurrency={String(selectedTopupPlan?.currency || "")}
+      partnerEligible={partnerBalanceEligible(selectedTopupPlan)}
+      partnerMinimum={selectedMethodMinimum()}
+      bind:balanceSource={topupBalanceSource}
+      bind:partnerDiscount={topupPartnerBalanceDiscount}
+      bind:daysSelected={topupDaysSelected}
+    />
+  {/snippet}
+</AddonPurchaseDialog>
 
-<Dialog
+<AddonPurchaseDialog
   open={deviceTopupModalOpen}
   title={t("wa_buy_hwid_devices")}
   description={deviceTopupModalDescription()}
-  closeLabel={t("wa_close")}
   onclose={closeDeviceTopupModal}
-  class="payment-dialog-card webapp-device-topup-dialog"
+  className="webapp-device-topup-dialog"
+  lang={currentLang}
+  loading={!deviceTopupOptions}
+  emptyText={t("wa_no_hwid_device_options")}
+  height={deviceHeight}
+  plans={deviceTopupOptions?.plans || []}
+  selectedPlan={selectedDeviceTopupPlan}
+  onSelectPlan={(plan) => (selectedDeviceTopupPlan = plan)}
+  busy={payBusy}
+  {promoInUse}
+  packageLabel={t("wa_co_addon_devices")}
+  packageOf={(plan) =>
+    addonPackage(
+      plan,
+      deviceTopupPlanTitle(plan),
+      deviceTopupPlanHint(plan),
+      deviceTopupPlanBonus(plan),
+      `+${Number(plan?.device_count || plan?.months || 0)}`,
+      deviceTopupPlanUntil(plan)
+    )}
+  {tariffOrder}
+  tariffKey={String(deviceTopupOptions?.tariff_key || subscription.tariff_key || "")}
+  tariffName={String(deviceTopupOptions?.tariff_name || "")}
+  limit={template?.windows.deviceAddonLimit(deviceTopupOptions)}
+  {t}
 >
-  <div
-    class="payment-dialog-body"
-    style={deviceHeight.loadingStyle(!deviceTopupOptions)}
-    {@attach deviceHeight.track(() => !deviceTopupOptions)}
-  >
-    {#if !deviceTopupOptions}
-      <DialogOptionsSkeleton label={t("wa_tariff_options_loading")} rows={3} />
-    {:else if deviceTopupOptions?.plans?.length}
-      {#if Number(deviceTopupOptions?.extra_hwid_devices || 0) > 0 && deviceTopupOptions?.extra_hwid_devices_valid_until_text}
-        <div class="topup-carryover-note">
-          <p>
-            {t("wa_hwid_devices_valid_until", {
-              count: Number(deviceTopupOptions.extra_hwid_devices || 0),
-              date: deviceTopupOptions.extra_hwid_devices_valid_until_text,
-            })}
-          </p>
-        </div>
-      {/if}
-      <div class="option-list">
-        {#each deviceTopupOptions.plans as plan (planKey(plan))}
-          {@const promoPrice = checkoutPromoPriceParts(plan)}
-          <button
-            class:active={planKey(selectedDeviceTopupPlan) === planKey(plan)}
-            class="option-row plan-row"
-            type="button"
-            disabled={payBusy}
-            onclick={() => (selectedDeviceTopupPlan = plan)}
-          >
-            <span class="option-row-main">
-              <strong>{deviceTopupPlanTitle(plan)}</strong>
-              <small>{deviceTopupPlanHint(plan)}</small>
-              {#if deviceTopupPlanBonus(plan)}
-                <small class="hwid-traffic-bonus">{deviceTopupPlanBonus(plan)}</small>
-              {/if}
-            </span>
-            <span class="option-row-meta">
-              {#if promoPrice}
-                <span class="promo-price-pair">
-                  <s>{promoPrice.base}</s>
-                  <b>{promoPrice.discounted}</b>
-                </span>
-              {:else}
-                <em>{priceLabel(plan)}</em>
-              {/if}
-              {#if planKey(selectedDeviceTopupPlan) === planKey(plan)}
-                <CheckCircle2 size={18} />
-              {/if}
-            </span>
-          </button>
-        {/each}
+  {#snippet before()}
+    {#if Number(deviceTopupOptions?.extra_hwid_devices || 0) > 0 && deviceTopupOptions?.extra_hwid_devices_valid_until_text}
+      <div class="topup-carryover-note">
+        <p>
+          {t("wa_hwid_devices_valid_until", {
+            count: Number(deviceTopupOptions.extra_hwid_devices || 0),
+            date: deviceTopupOptions.extra_hwid_devices_valid_until_text,
+          })}
+        </p>
       </div>
-      <TopupPaymentControls
-        {api}
-        open={deviceTopupModalOpen}
-        plan={selectedDeviceTopupPlan}
-        prefetchedBalance={deviceBalance.response}
-        balancePreloadPending={deviceBalance.pending &&
-          profileBalanceCovers(profileBalance, selectedDeviceTopupPlan?.currency)}
-        methods={withSubscriptionDaysMethod(devicePaymentMethods, selectedDeviceTopupPlan, t)}
-        bind:selectedMethod
-        {currentLang}
-        {t}
-        devices={true}
-        busy={payBusy}
-        displayMode={paymentMethodsDisplayMode}
-        createPayment={createDeviceTopupPayment}
-        failedMethods={paymentFallback.failedMethods}
-        onProviderUnavailable={paymentFallback.onUnavailable()}
-        priceLabel={selectedDeviceTopupPlan ? checkoutPlanPriceLabel(selectedDeviceTopupPlan) : ""}
-        priceParts={partnerCheckoutPriceParts(
-          selectedDeviceTopupPlan,
-          Boolean(deviceBalanceSource),
-          devicePartnerBalanceDiscount
-        )}
-        promo={topupPromo}
-        partnerAmount={checkoutAmount(selectedDeviceTopupPlan)}
-        partnerCurrency={String(selectedDeviceTopupPlan?.currency || "")}
-        partnerEligible={partnerBalanceEligible(selectedDeviceTopupPlan)}
-        partnerMinimum={selectedMethodMinimum()}
-        bind:balanceSource={deviceBalanceSource}
-        bind:partnerDiscount={devicePartnerBalanceDiscount}
-        bind:daysSelected={deviceDaysSelected}
-      />
-    {:else}
-      <EmptyCard>{t("wa_no_hwid_device_options")}</EmptyCard>
     {/if}
-  </div>
-</Dialog>
-
-<style>
-  .tariff-action-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-    width: 100%;
-    gap: 8px;
-    padding: 10px;
-  }
-
-  .tariff-action-heading {
-    display: flex;
-    flex-wrap: wrap;
-    min-width: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: 5px;
-  }
-
-  .tariff-action-heading strong {
-    min-width: 0;
-    max-width: 100%;
-    flex: 0 1 auto;
-    overflow-wrap: anywhere;
-  }
-
-  .tariff-action-copy {
-    display: flex;
-    flex-wrap: wrap;
-    min-width: 0;
-    align-items: flex-end;
-    gap: 4px 8px;
-    overflow-wrap: anywhere;
-  }
-
-  .tariff-action-copy > small {
-    min-width: 0;
-    flex: 1 1 12rem;
-    line-height: 1.35;
-  }
-
-  .tariff-action-meta {
-    display: flex;
-    min-width: 0;
-    flex: 0 1 auto;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    margin-left: auto;
-    text-align: right;
-  }
-
-  .tariff-action-meta em {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-</style>
+  {/snippet}
+  {#snippet optionContent(plan: PlanView)}
+    {@const promoPrice = checkoutPromoPriceParts(plan)}
+    <span class="option-row-main">
+      <strong>{deviceTopupPlanTitle(plan)}</strong>
+      <small>{deviceTopupPlanHint(plan)}</small>
+      {#if deviceTopupPlanBonus(plan)}
+        <small class="hwid-traffic-bonus">{deviceTopupPlanBonus(plan)}</small>
+      {/if}
+    </span>
+    <span class="option-row-meta">
+      {#if promoPrice}
+        <span class="promo-price-pair">
+          <s>{promoPrice.base}</s>
+          <b>{promoPrice.discounted}</b>
+        </span>
+      {:else}
+        <em>{priceLabel(plan)}</em>
+      {/if}
+      {#if planKey(selectedDeviceTopupPlan) === planKey(plan)}
+        <CheckCircle2 size={18} />
+      {/if}
+    </span>
+  {/snippet}
+  {#snippet controls(block: ResolvedCheckoutBlock | null)}
+    <TopupPaymentControls
+      part={paymentPart(block)}
+      view={block?.view || ""}
+      methodsLabel={block?.type === "methods" ? blockLabel(block) : ""}
+      {api}
+      open={deviceTopupModalOpen}
+      plan={selectedDeviceTopupPlan}
+      prefetchedBalance={deviceBalance.response}
+      balancePreloadPending={deviceBalance.pending &&
+        profileBalanceCovers(profileBalance, selectedDeviceTopupPlan?.currency)}
+      methods={withSubscriptionDaysMethod(devicePaymentMethods, selectedDeviceTopupPlan, t)}
+      bind:selectedMethod
+      {currentLang}
+      {t}
+      devices={true}
+      busy={payBusy}
+      displayMode={paymentMethodsDisplayMode}
+      createPayment={createDeviceTopupPayment}
+      failedMethods={paymentFallback.failedMethods}
+      onProviderUnavailable={paymentFallback.onUnavailable()}
+      priceLabel={selectedDeviceTopupPlan ? checkoutPlanPriceLabel(selectedDeviceTopupPlan) : ""}
+      priceParts={partnerCheckoutPriceParts(
+        selectedDeviceTopupPlan,
+        Boolean(deviceBalanceSource),
+        devicePartnerBalanceDiscount
+      )}
+      promoPrice={checkoutPromoPlans(selectedDeviceTopupPlan)}
+      quotedPrice={checkoutQuotedPrice(selectedDeviceTopupPlan)}
+      animated={addonRolls}
+      promo={topupPromo}
+      partnerAmount={checkoutAmount(selectedDeviceTopupPlan)}
+      partnerCurrency={String(selectedDeviceTopupPlan?.currency || "")}
+      partnerEligible={partnerBalanceEligible(selectedDeviceTopupPlan)}
+      partnerMinimum={selectedMethodMinimum()}
+      bind:balanceSource={deviceBalanceSource}
+      bind:partnerDiscount={devicePartnerBalanceDiscount}
+      bind:daysSelected={deviceDaysSelected}
+    />
+  {/snippet}
+</AddonPurchaseDialog>

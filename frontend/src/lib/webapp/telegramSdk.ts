@@ -1,6 +1,15 @@
+/** Telegram's haptic feedback (Bot API 6.1+). */
+export interface TelegramHapticFeedback {
+  impactOccurred?: (style: "light" | "medium" | "heavy" | "rigid" | "soft") => unknown;
+  notificationOccurred?: (type: "error" | "success" | "warning") => unknown;
+  selectionChanged?: () => unknown;
+}
+
 interface TelegramWebApp {
   initData?: string;
   initDataUnsafe?: { start_param?: string };
+  HapticFeedback?: TelegramHapticFeedback;
+  isVersionAtLeast?: (version: string) => boolean;
 }
 
 interface TelegramSdkOptions {
@@ -39,6 +48,18 @@ export function readTelegramMiniAppInitDataFromLocation() {
     if (initData) return initData;
   }
   return "";
+}
+
+/**
+ * Haptic feedback of the Telegram client this page runs in, or null outside
+ * Telegram and in clients too old for it (they would only log a warning).
+ */
+export function telegramHapticFeedback(): TelegramHapticFeedback | null {
+  if (typeof window === "undefined") return null;
+  const webApp = window.Telegram?.WebApp;
+  if (!webApp?.HapticFeedback) return null;
+  if (typeof webApp.isVersionAtLeast === "function" && !webApp.isVersionAtLeast("6.1")) return null;
+  return webApp.HapticFeedback;
 }
 
 function hasStoredTelegramLaunchParams(): boolean {

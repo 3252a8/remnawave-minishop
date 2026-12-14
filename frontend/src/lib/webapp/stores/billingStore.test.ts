@@ -564,6 +564,8 @@ describe("billingStore", () => {
       selectedPlan: { id: "plan-1", tariff_key: "pro" },
       selectedMethod: "card",
       renewHwidDevices: true,
+      // Only a link that names a period (or a plan) is the customer's own choice.
+      paymentPlanRequested: false,
     });
     expect(billing.notifyPlansViewed).toHaveBeenCalledWith({
       plans_count: 1,
@@ -599,6 +601,7 @@ describe("billingStore", () => {
       selectedTariffKey: "pro",
       selectedPlan: { id: "pro-6", months: 6 },
       checkoutAddonPreset: preset,
+      paymentPlanRequested: true,
     });
   });
 

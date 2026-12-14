@@ -404,6 +404,7 @@ export const DEV_MOCK: PreviewMock = {
       trial_traffic_strategy: "NO_RESET",
       subscription_purchase_description:
         "Покупая или продлевая подписку, вы получаете доступ к VPN/прокси-сервису, который помогает защищать ваше соединение и поддерживать стабильный доступ к сети.",
+      subscription_purchase_notice: "",
       subscription_guides_enabled: true,
       email_auth_enabled: true,
       auth_providers: ["telegram", "email"],

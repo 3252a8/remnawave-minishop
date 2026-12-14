@@ -18,6 +18,8 @@
     Translate,
     TermUnitLabel,
   } from "$lib/webapp/types.js";
+  import type { ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
+  import { activeCheckoutLayout, checkoutWindows } from "../checkout/checkoutTemplate.svelte.js";
   import PaymentCheckoutDialog from "../payment-dialogs/PaymentCheckoutDialog.svelte";
   import GiftCard from "./GiftCard.svelte";
   import GiftEntry from "./GiftEntry.svelte";
@@ -35,6 +37,7 @@
     pendingPayment = null,
     checkoutAddonValueAnimationEnabled = true,
     checkoutAddonEditorExpandedByDefault = false,
+    currentLang = "ru",
     t,
     termUnitLabel,
     onactivated = () => {},
@@ -54,6 +57,7 @@
     pendingPayment?: PendingPaymentView | null;
     checkoutAddonValueAnimationEnabled?: boolean;
     checkoutAddonEditorExpandedByDefault?: boolean;
+    currentLang?: string;
   } = $props();
   let plans = $state<PlanView[]>([]);
   let preview = $state<GiftView | null>(null);
@@ -63,6 +67,8 @@
   let success = $state(false);
   let previewLoading = $state(false);
   let sendEmail = $state(false);
+  // What was typed stays here while the buyer looks at the other way to give it.
+  let recipientEmail = $state("");
   let emailAvailable = $state(false);
   let listRequest = 0;
   let previewRequest = 0;
@@ -153,6 +159,7 @@
   async function purchase() {
     giftState.purchaseRequested = false;
     sendEmail = false;
+    recipientEmail = "";
     busy = true;
     try {
       const options = unwrap(await api("/gifts/options"));
@@ -236,7 +243,9 @@
     if (loggedIn && giftState.purchaseRequested && !busy) void purchase();
   });
   $effect(() => {
-    if (!sendEmail) giftState.recipientEmail = "";
+    giftState.recipientEmail = sendEmail ? recipientEmail : "";
+    // The classic window starts over with an empty field.
+    if (!sendEmail && !activeCheckoutLayout()) recipientEmail = "";
   });
   $effect(() => {
     if (
@@ -376,6 +385,7 @@
   {paymentMethodsDisplayMode}
   {checkoutAddonValueAnimationEnabled}
   {checkoutAddonEditorExpandedByDefault}
+  {currentLang}
   singleTariffMode={catalog.length === 1}
   hasMultipleTariffs={catalog.length > 1}
   bind:paymentModalOpen={billing.paymentModalOpen}
@@ -412,8 +422,19 @@
   {giftDelivery}
 />
 
-{#snippet giftDelivery()}
-  {#if emailAvailable}
+{#snippet giftDelivery(block: ResolvedCheckoutBlock | null)}
+  {@const windows = checkoutWindows()}
+  {#if block && windows}
+    <windows.CheckoutDelivery
+      view={block.view}
+      {emailAvailable}
+      bind:byEmail={sendEmail}
+      bind:email={recipientEmail}
+      note={t("wa_gift_purchase_note")}
+      label={windows.localizedText(block.label, currentLang)}
+      {t}
+    />
+  {:else if emailAvailable}
     <div class="gift-email">
       <label class="gift-email-toggle"
         ><Checkbox bind:checked={sendEmail} />{t("wa_gift_send_email")}</label
@@ -424,7 +445,7 @@
           type="email"
           required
           autocomplete="off"
-          bind:value={giftState.recipientEmail}
+          bind:value={recipientEmail}
           placeholder={t("wa_gift_recipient_email")}
         />
       {/if}

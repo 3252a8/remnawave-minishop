@@ -8,6 +8,7 @@ export function emptyCheckoutPromoQuote() {
     checkoutPromoMinSubscriptionDays: null,
     checkoutPromoExactSubscriptionDays: null,
     checkoutPromoMinTrafficGb: null,
+    checkoutPromoTrafficMultiplier: 1,
   };
 }
 
