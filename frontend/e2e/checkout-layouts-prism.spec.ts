@@ -327,11 +327,14 @@ test.describe("the object", () => {
   });
 
   test("never freezes: a filled ring turns on, a coin sways after its turn", async ({ page }) => {
+    // Keep animation frames regular even on a busy runner. Slow frames intentionally
+    // replace the canvas with a still, which is covered separately in glass.test.ts.
+    await page.clock.install();
     const ring = await open(page, "renewal");
     test.skip(!(await decodes(page)), "this browser has no H.264");
     const canvas = ring.locator(".co-glass.is-playing .co-sharp canvas");
     await expect(canvas).toHaveCount(1);
-    await page.waitForTimeout(2500);
+    await page.clock.runFor(2500);
     const looks = () =>
       canvas.evaluate(
         (node) =>
