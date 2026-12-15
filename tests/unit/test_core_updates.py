@@ -81,6 +81,49 @@ def test_update_changes_compare_exact_builds_and_link_the_merged_branch(monkeypa
     assert session.get.call_args.kwargs["params"]["ref_name"] == f"{base}..{target}"
 
 
+def test_update_changes_announce_only_what_the_range_wrote():
+    merged, fix, feature = (letter * 40 for letter in "abc")
+
+    def commit(sha: str) -> str:
+        return f"[{sha[:8]}](https://gitlab.com/3252a8/remnawave-minishop/-/commit/{sha})"
+
+    compare = (
+        "[Сравнить с v1.0.0](https://gitlab.com/3252a8/remnawave-minishop/-/compare/v1.0.0...dev)."
+    )
+    before = (
+        "# Список изменений\n\n## dev\n\n### Добавлено\n\n"
+        f"- Можно выбрать шаблон.\n  Редактор сохраняет копию.\n  {commit(merged)}\n\n"
+        "- Подсказка у кнопки. Она закрывается крестиком.\n\n"
+        f"### При обновлении\n\n- Миграция 0157 создаёт таблицы.\n\n{compare}\n\n"
+        "## v1.0.0\n\n### Добавлено\n\n- Старое.\n"
+    )
+    after = (
+        "# Список изменений\n\n## dev\n\n### Добавлено\n\n"
+        f"- Токены для интеграций.\n  {commit(feature)}\n\n"
+        "- Можно выбрать шаблон.\n  Рисунок «Афиши» затухает плавно.\n"
+        f"  Редактор сохраняет копию.\n  {commit(merged)} {commit(fix)}\n\n"
+        "- Подсказка у кнопки.\n\n"
+        "### При обновлении\n\n- Миграция 0157 создаёт таблицы.\n\n"
+        f"- Миграция 0159 создаёт таблицу токенов.\n\n{compare}\n\n"
+        "## v1.0.0\n\n### Добавлено\n\n- Старое.\n"
+    )
+    commits = [
+        core_update_changes.UpdateCommit(revision=sha, title="", pull=pull)
+        for sha, pull in ((feature, None), (fix, 168))
+    ]
+
+    entries = core_update_changes.compare_entries(before, after, commits, complete=True)
+
+    # A bullet that stops being the last of its section is not new, the compare
+    # link below a list belongs to no bullet, an extended bullet shows only the
+    # extension and a shortened one shows nothing.
+    assert [(e.category, e.text, e.revisions, e.pulls) for e in entries] == [
+        ("added", "Токены для интеграций.", [feature], []),
+        ("added", "Рисунок «Афиши» затухает плавно.", [fix], [168]),
+        ("upgrade", "Миграция 0159 создаёт таблицу токенов.", [], []),
+    ]
+
+
 def test_update_changes_locale_keys_match():
     keys = [
         {
