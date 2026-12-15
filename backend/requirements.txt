@@ -68,7 +68,7 @@ httpcore==1.0.9
     # via httpx
 httpx==0.29.0
     # via -r backend/requirements.in
-idna==3.21
+idna==3.22
     # via
     #   anyio
     #   email-validator
@@ -123,7 +123,7 @@ python-dotenv==1.2.4
     #   pydantic-settings
 python-socks[asyncio]==3.2.2
     # via aiohttp-socks
-redis==8.2.0
+redis==8.2.1
     # via -r backend/requirements.in
 requests==2.34.2
     # via yookassa
@@ -147,8 +147,9 @@ typing-inspection==0.4.5
     # via
     #   pydantic
     #   pydantic-settings
-urllib3==2.8.0
+urllib3==2.8.1
     # via
+    #   -r backend/requirements.in
     #   requests
     #   yookassa
 webauthn==3.0.1
