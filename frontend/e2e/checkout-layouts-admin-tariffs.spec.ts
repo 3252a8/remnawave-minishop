@@ -217,9 +217,16 @@ test("in a light admin the preview is light on paper and in the studio", async (
   for (const key of ["poster", "prism"]) {
     const editor = await copyOf(page, key);
     const ink = () =>
-      preview(editor).evaluate((node) =>
-        Math.max(...getComputedStyle(node).color.match(/\d+/g)!.slice(0, 3).map(Number))
-      );
+      preview(editor).evaluate((node) => {
+        // A newly loaded template can replace the preview between lookup and evaluation.
+        const color = getComputedStyle(node).color;
+        if (!node.isConnected || !color) return Number.POSITIVE_INFINITY;
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+        return Math.max(red, green, blue);
+      });
     await expect.poll(ink, key).toBeLessThan(90);
     await editor.locator("[data-editor-back]").click();
     await expect(editor).toHaveCount(0);
