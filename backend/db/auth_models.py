@@ -1,6 +1,7 @@
 """External login, WebAuthn and QR sign-in persistence models."""
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Column,
@@ -176,3 +177,36 @@ class QrLoginRequest(Base):
     claimed_at = Column(DateTime(timezone=True), nullable=True)
     approved_at = Column(DateTime(timezone=True), nullable=True)
     finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class AdminApiToken(Base):
+    """A scoped bearer credential an administrator issues to an agent.
+
+    Only the SHA-256 digest of the secret is stored; the secret itself is shown
+    once at creation. ``scopes`` holds the normalized scope strings described in
+    ``bot.services.admin_api_tokens``.
+    """
+
+    __tablename__ = "admin_api_tokens"
+
+    token_id = Column(Integer, primary_key=True, autoincrement=True)
+    owner_user_id = Column(
+        BigInteger,
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name = Column(String(64), nullable=False)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    token_hint = Column(String(8), nullable=False)
+    scopes = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+    last_used_ip = Column(String(64), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    revoked_by = Column(
+        BigInteger,
+        ForeignKey("users.user_id", ondelete="SET NULL"),
+        nullable=True,
+    )

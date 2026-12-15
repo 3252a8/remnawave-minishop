@@ -152,6 +152,8 @@ def _operation_for_route(
         parameters.extend(contract.query_parameters)
     if parameters:
         operation["parameters"] = parameters
+    if contract is not None and contract.wire_protocol is not None:
+        operation["x-wire-protocol"] = contract.wire_protocol
     if contract is not None and contract.security is not None:
         operation["security"] = contract.security
     elif path.startswith("/api/admin/"):
@@ -250,9 +252,12 @@ def _components(contracts: dict[str, RouteContract]) -> dict[str, Any]:
     }
 
 
-def generate_openapi() -> dict[str, Any]:
-    app = _build_core_webapp()
-    contracts = get_contracts()
+def build_openapi_paths(
+    app: web.Application,
+    contracts: dict[str, RouteContract],
+) -> dict[str, dict[str, Any]]:
+    """Describe every ``/api/`` route registered on ``app`` as OpenAPI path items."""
+
     paths: dict[str, dict[str, Any]] = {}
     for route in app.router.routes():
         method = route.method.upper()
@@ -262,6 +267,19 @@ def generate_openapi() -> dict[str, Any]:
         if not path.startswith("/api/"):
             continue
         paths.setdefault(path, {})[method.lower()] = _operation_for_route(route, path, contracts)
+    return {path: paths[path] for path in sorted(paths)}
+
+
+def openapi_components(contracts: dict[str, RouteContract]) -> dict[str, Any]:
+    """Return the shared component schemas and security schemes."""
+
+    return _components(contracts)
+
+
+def generate_openapi() -> dict[str, Any]:
+    app = _build_core_webapp()
+    contracts = get_contracts()
+    paths = build_openapi_paths(app, contracts)
 
     return {
         "openapi": "3.1.0",
@@ -276,7 +294,7 @@ def generate_openapi() -> dict[str, Any]:
             "router": "bot.app.web.webapp.routes.setup_subscription_webapp_routes",
             "plugins": "core+builtin only",
         },
-        "paths": {path: paths[path] for path in sorted(paths)},
+        "paths": paths,
         "components": _components(contracts),
     }
 

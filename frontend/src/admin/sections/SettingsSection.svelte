@@ -14,11 +14,16 @@
     resolveSettingsPath,
     settingsPathAnchorKey,
     settingsPathKey,
+    settingsPathMatches,
     settingsSectionAnchorKey,
     settingsSectionRoute,
     settingsSubsectionAnchorKey,
     settingsSubsectionRoute,
   } from "$lib/admin/settingsSections";
+  import {
+    API_TOKENS_SETTINGS_SUBSECTION,
+    apiTokensSettingsSearchEntry,
+  } from "$lib/admin/apiTokenApi";
   import {
     buildSettingsSearchEntries,
     normalizeSettingsSearchText,
@@ -178,6 +183,7 @@
         )
       ),
     },
+    apiTokensSettingsSearchEntry(at),
   ]);
   const settingsSearchResults = $derived(
     searchSettingsEntries(settingsSearchEntries, settingsSearchQuery, 8)
@@ -519,17 +525,18 @@
 
   async function applySettingsPath(path: unknown): Promise<void> {
     const resolvedPath = effectiveSettingsPath(path);
-    if (
-      resolvedPath[0]?.toLowerCase() === "general" &&
-      resolvedPath[1]?.toLowerCase() === "administrators"
-    ) {
+    // Blocks of the General section that carry no settings fields, so the manifest cannot route to them.
+    const accessBlock = ["administrators", API_TOKENS_SETTINGS_SUBSECTION].find((id) =>
+      settingsPathMatches(resolvedPath[1], id)
+    );
+    if (resolvedPath[0]?.toLowerCase() === "general" && accessBlock) {
       settingsOpenSections = [...new Set([...settingsOpenSections, "general"])];
       settingsOpenSubsections = {
         ...settingsOpenSubsections,
-        general: [...new Set([...(settingsOpenSubsections.general || []), "administrators"])],
+        general: [...new Set([...(settingsOpenSubsections.general || []), accessBlock])],
       };
       await tick();
-      scrollToSettingsAnchor(settingsSubsectionAnchorKey("general", "administrators"));
+      scrollToSettingsAnchor(settingsSubsectionAnchorKey("general", accessBlock));
       return;
     }
     const firstSegment = resolvedPath[0]?.toLowerCase();

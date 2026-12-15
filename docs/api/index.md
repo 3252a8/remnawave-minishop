@@ -11,6 +11,8 @@ HTTP API Mini App и админки, доменные события и API Pyth
   авторизацию, пагинацию, не-JSON маршруты и правила typed route contracts.
 - [Доменные события](../architecture/events.md) фиксируют payload-модели,
   event names и core-реакции.
+- [Агенты и MCP](agents.md) описывают API-токены администратора и подключение
+  ИИ-агентов к админке через MCP или REST.
 - [API плагинов](../development/plugins.md) и
   [контракт плагинов](../development/plugin-contract.md) описывают расширение
   проекта без форка ядра.

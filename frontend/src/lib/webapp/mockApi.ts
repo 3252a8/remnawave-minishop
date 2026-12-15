@@ -1,3 +1,4 @@
+import { apiTokensResponse } from "./mockApi/apiTokensDemo";
 import { buildAdminDemoFixtures } from "./mockApi/adminFixtures";
 import { adminFallbackResponse } from "./mockApi/adminFallback";
 import { defaultClone, type MockApiContext } from "./mockApi/dataset";
@@ -82,6 +83,8 @@ export async function mockApi(
   if (giftsResponse !== undefined) return giftsResponse;
   const checkoutLayouts = checkoutLayoutsResponse(cleanPath, options, query);
   if (checkoutLayouts !== undefined) return checkoutLayouts;
+  const apiTokens = apiTokensResponse(cleanPath, options);
+  if (apiTokens !== undefined) return apiTokens;
   const resolvedContext: MockApiContext = { clone, currentLang, normalizeLangCode };
   const demoResponse = demoApiResponse(path, cleanPath, options, resolvedContext);
   if (

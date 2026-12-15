@@ -889,6 +889,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/api-tokens": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Api Tokens List */
+    get: operations["get_admin_api_tokens_list_route"];
+    put?: never;
+    /** Admin Api Token Create */
+    post: operations["post_admin_api_token_create_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/api-tokens/{token_id}/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Api Token Revoke */
+    post: operations["post_admin_api_token_revoke_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/appearance/favicon": {
     parameters: {
       query?: never;
@@ -1625,6 +1660,23 @@ export interface paths {
     get: operations["get_admin_logs_route"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/mcp": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Mcp */
+    post: operations["post_admin_mcp_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -6162,6 +6214,82 @@ export interface components {
         [key: string]: number;
       };
     };
+    /** AdminApiAreaOut */
+    AdminApiAreaOut: {
+      /** Area */
+      area: string;
+      /** High Risk Read */
+      high_risk_read: boolean;
+      /** High Risk Write */
+      high_risk_write: boolean;
+      /** Read Operations */
+      read_operations: number;
+      /** Write Operations */
+      write_operations: number;
+    };
+    /** AdminApiTokenCreateBody */
+    AdminApiTokenCreateBody: {
+      /**
+       * Expires In Days
+       * @default 90
+       */
+      expires_in_days: number | null;
+      /** Name */
+      name: string;
+      /** Scopes */
+      scopes: string[];
+    };
+    /** AdminApiTokenCreatedOut */
+    AdminApiTokenCreatedOut: {
+      /** Secret */
+      secret: string;
+      token: components["schemas"]["AdminApiTokenOut"];
+    };
+    /** AdminApiTokenOut */
+    AdminApiTokenOut: {
+      /** Created At */
+      created_at: string | null;
+      /** Expires At */
+      expires_at: string | null;
+      /** Is Own */
+      is_own: boolean;
+      /** Last Used At */
+      last_used_at: string | null;
+      /** Last Used Ip */
+      last_used_ip: string | null;
+      /** Name */
+      name: string;
+      /** Owner Label */
+      owner_label: string | null;
+      /** Owner User Id */
+      owner_user_id: number;
+      /** Revoked At */
+      revoked_at: string | null;
+      /** Scopes */
+      scopes: string[];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "active" | "expired" | "revoked";
+      /** Token Hint */
+      token_hint: string;
+      /** Token Id */
+      token_id: number;
+    };
+    /** AdminApiTokensListOut */
+    AdminApiTokensListOut: {
+      /** Areas */
+      areas: components["schemas"]["AdminApiAreaOut"][];
+      /** Is Owner */
+      is_owner: boolean;
+      /** Mcp Path */
+      mcp_path: string;
+      /** Token Prefix */
+      token_prefix: string;
+      /** Tokens */
+      tokens: components["schemas"]["AdminApiTokenOut"][];
+    };
     /** AdminAudienceSnapshotOut */
     AdminAudienceSnapshotOut: {
       /** Date */
@@ -7284,6 +7412,61 @@ export interface components {
       page_size: number;
       /** Total */
       total: number;
+    };
+    /**
+     * AdminMcpMessage
+     * @description One JSON-RPC 2.0 request or notification of the Model Context Protocol.
+     */
+    AdminMcpMessage: {
+      /**
+       * Id
+       * @default null
+       */
+      id: number | string | null;
+      /**
+       * Jsonrpc
+       * @constant
+       */
+      jsonrpc: "2.0";
+      /** Method */
+      method: string;
+      /**
+       * Params
+       * @default null
+       */
+      params: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /**
+     * AdminMcpReply
+     * @description A JSON-RPC 2.0 response; notifications are answered with 202 and no body.
+     */
+    AdminMcpReply: {
+      /**
+       * Error
+       * @default null
+       */
+      error: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Id
+       * @default null
+       */
+      id: number | string | null;
+      /**
+       * Jsonrpc
+       * @constant
+       */
+      jsonrpc: "2.0";
+      /**
+       * Result
+       * @default null
+       */
+      result: {
+        [key: string]: unknown;
+      } | null;
     };
     /** AdminMeOut */
     AdminMeOut: {
@@ -18104,6 +18287,82 @@ export interface operations {
       };
     };
   };
+  get_admin_api_tokens_list_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminApiTokensListOut"];
+        };
+      };
+    };
+  };
+  post_admin_api_token_create_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminApiTokenCreateBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminApiTokenCreatedOut"];
+        };
+      };
+    };
+  };
+  post_admin_api_token_revoke_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+            token: components["schemas"]["AdminApiTokenOut"];
+          };
+        };
+      };
+    };
+  };
   post_admin_appearance_favicon_upload_route: {
     parameters: {
       query?: never;
@@ -19614,6 +19873,30 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminLogsListOut"];
+        };
+      };
+    };
+  };
+  post_admin_mcp_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminMcpMessage"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminMcpReply"];
         };
       };
     };

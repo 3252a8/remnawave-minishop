@@ -6,6 +6,7 @@ from sqlalchemy import String, and_, case, cast, delete, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
+from ..auth_models import AdminApiToken
 from ..models import (
     AccountAlias,
     AccountRole,
@@ -85,6 +86,10 @@ async def delete_user_and_relations(session: AsyncSession, user_id: int) -> bool
         .values(actor_user_id=None)
     )
     await session.execute(delete(AccountAlias).where(AccountAlias.new_user_id == user_id))
+    await session.execute(delete(AdminApiToken).where(AdminApiToken.owner_user_id == user_id))
+    await session.execute(
+        update(AdminApiToken).where(AdminApiToken.revoked_by == user_id).values(revoked_by=None)
+    )
 
     # Financial partner history is intentionally retained, but the deleted
     # account must no longer be identifiable or able to receive attribution.
