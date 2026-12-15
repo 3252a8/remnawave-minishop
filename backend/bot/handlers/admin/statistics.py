@@ -202,8 +202,8 @@ async def show_statistics_handler(
         stats_text_parts.append(f"⚠️ {_('admin_panel_stats_error_details')}: {e!s}")
 
     # Financial statistics
-    financial_stats = await payment_dal.get_financial_statistics(session)
     currency = default_payment_currency_code_for_settings(settings)
+    financial_stats = await payment_dal.get_financial_statistics(session, currency=currency)
 
     stats_text_parts.append(f"\n<b>💰 {_('admin_financial_stats_header')}</b>")
     stats_text_parts.append(
@@ -340,7 +340,10 @@ async def show_user_ratings_handler(
         session, limit=top_limit
     )
     invited_top = await user_dal.get_top_users_by_referrals_count(session, limit=top_limit)
-    revenue_top = await user_dal.get_top_users_by_referral_revenue(session, limit=top_limit)
+    currency = default_payment_currency_code_for_settings(settings)
+    revenue_top = await user_dal.get_top_users_by_referral_revenue(
+        session, limit=top_limit, currency=currency
+    )
     all_rows = [*traffic_top, *lifetime_traffic_top, *invited_top, *revenue_top]
     user_ids = {int(row["user_id"]) for row in all_rows}
     if user_ids:
@@ -408,6 +411,7 @@ async def show_user_ratings_handler(
                     "admin_user_ratings_revenue_item",
                     rank=idx,
                     user=_format_rating_user_label(row, settings, bot_username),
+                    currency=currency,
                     revenue=f"{float(row.get('referral_revenue') or 0):.2f}",
                 )
             )

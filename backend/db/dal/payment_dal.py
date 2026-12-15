@@ -805,14 +805,21 @@ async def get_user_succeeded_payments_after(
     *,
     limit: int = 20,
     exclude_payment_id: int | None = None,
+    checkout: Payment | None = None,
 ) -> list[Payment]:
     """Return succeeded payments that could supersede an older checkout."""
 
     conditions = [Payment.user_id == user_id, Payment.status == "succeeded"]
+    if checkout is not None:
+        from .payment_reconciliation_dal import same_checkout
+
+        conditions.append(same_checkout(checkout))
     if exclude_payment_id is not None:
         conditions.append(Payment.payment_id != exclude_payment_id)
     if after is not None:
-        conditions.append(or_(Payment.created_at >= after, Payment.updated_at >= after))
+        conditions.append(
+            func.coalesce(Payment.fulfilled_at, Payment.updated_at, Payment.created_at) >= after
+        )
 
     stmt = (
         select(Payment)

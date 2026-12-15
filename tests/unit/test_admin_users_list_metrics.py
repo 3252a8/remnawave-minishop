@@ -45,6 +45,7 @@ class AdminUsersListMetricsTests(unittest.IsolatedAsyncioTestCase):
     async def test_plugin_column_is_fresh_on_a_shared_base_page(self):
         settings = Mock(spec=Settings)
         settings.tariffs_config = None
+        settings.DEFAULT_CURRENCY_SYMBOL = "RUB"
         settings.balance_settings.currency = "RUB"
         cache = AsyncTTLCache(ttl_seconds=60)
         base = {"users": [{"user_id": 7}], "total": 1}
@@ -183,6 +184,7 @@ class AdminUsersListMetricsTests(unittest.IsolatedAsyncioTestCase):
             {
                 101: {
                     "total_amount": 1234.5,
+                    "by_currency": {"RUB": 1234.5},
                     "count": 3,
                     "currency": "RUB",
                 }
@@ -192,6 +194,21 @@ class AdminUsersListMetricsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("payments.status = 'succeeded'", sql)
         self.assertIn("sum(payments.amount)", sql)
         self.assertIn("count(payments.payment_id)", sql)
+
+    async def test_totals_do_not_add_stars_to_money(self):
+        session = SimpleNamespace(
+            execute=AsyncMock(return_value=FakeResult([(9, 500, 2, "RUB"), (9, 100, 1, "XTR")]))
+        )
+        result = await users_module._bulk_user_payment_summaries(session, [9])
+        self.assertEqual(
+            result[9],
+            {
+                "count": 3,
+                "currency": "RUB",
+                "total_amount": 500.0,
+                "by_currency": {"RUB": 500.0, "XTR": 100.0},
+            },
+        )
 
     async def test_bulk_user_referral_counts_groups_invited_users(self):
         session = SimpleNamespace(execute=AsyncMock(return_value=FakeResult([(101, 7)])))

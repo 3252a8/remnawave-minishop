@@ -15,7 +15,13 @@ import { adminGiftDemoStats } from "./giftsDemo";
 import { switchDemoLanguage } from "../previewMock/demoLanguage";
 import { withDemoAvatarTicket } from "../demoAvatars.js";
 import { jsonBody, paged, queryParams } from "../demoMockRuntime.js";
-import { DATASET, defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
+import {
+  DATASET,
+  defaultClone,
+  receiptNeedsReview,
+  type DemoRecord,
+  type MockApiContext,
+} from "./dataset";
 import {
   adminDemoBalance,
   applyDemoBalanceAdjustment,
@@ -180,6 +186,7 @@ export function demoApiResponse(
       .replace(/^[@#]+/, "")
       .toLowerCase();
     const payments = (DATASET.adminPayments || []).filter((payment) => {
+      if (params.get("receipt") === "review" && !receiptNeedsReview(payment)) return false;
       if (!query) return true;
       const user = (DATASET.adminUsers || []).find((item) => item.user_id === payment.user_id);
       return (

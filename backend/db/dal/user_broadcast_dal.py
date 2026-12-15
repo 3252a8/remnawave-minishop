@@ -521,6 +521,7 @@ async def get_top_users_by_referral_revenue(
     session: AsyncSession,
     *,
     limit: int = 10,
+    currency: str = "RUB",
 ) -> list[dict[str, Any]]:
     """Return top users by total revenue brought by all invited users."""
     safe_limit = max(1, limit)
@@ -540,6 +541,7 @@ async def get_top_users_by_referral_revenue(
             Payment,
             and_(
                 Payment.user_id == referred_user.user_id,
+                func.upper(Payment.currency) == currency.upper(),
                 Payment.status == "succeeded",
                 Payment.funding_source == "external",
             ),

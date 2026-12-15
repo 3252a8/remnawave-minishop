@@ -50,11 +50,16 @@ def _ranked_active_subscriptions_sq(now: datetime) -> Subquery:
     return select(inner).where(inner.c.rn == 1).subquery(name="ranked_active_sub")
 
 
-def _user_payment_summary_sq() -> Subquery:
+def _user_payment_summary_sq(currency: str = "RUB") -> Subquery:
     return (
         select(
             Payment.user_id.label("user_id"),
-            sa_func.coalesce(sa_func.sum(Payment.amount), 0.0).label("payments_total_amount"),
+            sa_func.coalesce(
+                sa_func.sum(Payment.amount).filter(
+                    sa_func.upper(Payment.currency) == currency.upper()
+                ),
+                0.0,
+            ).label("payments_total_amount"),
             sa_func.count(Payment.payment_id).label("payments_count"),
         )
         .where(Payment.status == "succeeded", Payment.funding_source == "external")
@@ -114,6 +119,7 @@ async def _filter_and_sort_users(
     panel_status: str = "all",
     premium_traffic: str = "all",
     sort_value: str,
+    payment_currency: str = "RUB",
     page: int,
     page_size: int | None,
     offset: int | None = None,
@@ -167,7 +173,7 @@ async def _filter_and_sort_users(
         "payments_count_asc",
         "payments_count_desc",
     }:
-        payment_summary_sq = _user_payment_summary_sq()
+        payment_summary_sq = _user_payment_summary_sq(payment_currency)
         stmt = stmt.outerjoin(payment_summary_sq, User.user_id == payment_summary_sq.c.user_id)
         count_stmt = count_stmt.outerjoin(
             payment_summary_sq,

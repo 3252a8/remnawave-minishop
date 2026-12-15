@@ -74,7 +74,7 @@ INTERVAL_YEAR = 4
 SUBSCRIPTION_INTERVAL_BY_MONTHS: dict[int, int] = {1: INTERVAL_MONTH, 12: INTERVAL_YEAR}
 
 CHARGE_CONFIRMED = "CONFIRMED"
-CHARGE_FAILED_STATUSES = frozenset({"CANCELED", "CANCELLED", "CHARGEBACKED"})
+CHARGE_FAILED_STATUSES = frozenset({"CANCELED", "CANCELLED"})
 
 SUBSCRIPTION_ACTIVATED = "SUBSCRIPTION_ACTIVATED"
 SUBSCRIPTION_PAST_DUE = "SUBSCRIPTION_PAST_DUE"
@@ -398,7 +398,10 @@ class PlategaSubscriptionMixin(PlategaSubscriptionRuntime):
         amount_raw = callback_value(data, "Amount")
         currency = callback_value(data, "Currency")
 
-        if status not in CHARGE_FAILED_STATUSES and status != CHARGE_CONFIRMED:
+        if status not in CHARGE_FAILED_STATUSES and status not in {
+            CHARGE_CONFIRMED,
+            "CHARGEBACKED",
+        }:
             logger.info(
                 "Platega subscription %s charge %s reported '%s'; nothing to settle yet",
                 subscription_id,
@@ -408,6 +411,12 @@ class PlategaSubscriptionMixin(PlategaSubscriptionRuntime):
             return web.Response(status=202, text="status_ignored")
 
         async with self.async_session_factory() as session:
+            if status == "CHARGEBACKED":
+                # Only reverse the identified charge. A mandate may cover many payments.
+                charge = await payment_dal.get_payment_by_idempotence_key(
+                    session, charge_idempotence_key(subscription_id, charge_id)
+                )
+                return await self._reverse_charge(session, charge, amount_raw, currency)
             record = await platega_dal.get_subscription(session, subscription_id, for_update=True)
             anchor = await payment_dal.get_payment_by_provider_payment_id(
                 session,
@@ -580,6 +589,40 @@ class PlategaSubscriptionMixin(PlategaSubscriptionRuntime):
                 subscription_id,
             )
 
+    @staticmethod
+    async def _reverse_charge(
+        session: AsyncSession, payment: Payment | None, amount: Any, currency: Any
+    ) -> web.Response:
+        if payment is None or payment.provider != PLATEGA_PROVIDER:
+            return web.Response(status=404, text="payment_not_found")
+        try:
+            locked = await payment_dal.get_payment_by_db_id_for_update(
+                session, int(payment.payment_id)
+            )
+            if locked is None:
+                return web.Response(status=404, text="payment_not_found")
+            if locked.status in {"refunded", "reversed"}:
+                return web.Response(text="ok")
+            if locked.status != "succeeded":
+                return web.Response(status=409, text="payment_not_settled")
+            if not payment_amount_and_currency_match(
+                expected_amount=locked.amount,
+                expected_currency=locked.currency,
+                received_amount=amount,
+                received_currency=currency,
+                places=None,
+            ):
+                return web.Response(status=400, text="amount_or_currency_mismatch")
+            await payment_dal.update_payment_status_by_db_id(
+                session, int(locked.payment_id), "reversed"
+            )
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            logger.exception("Platega chargeback could not be recorded")
+            return web.Response(status=500, text="processing_error")
+        return web.Response(text="ok")
+
     async def _settle_failed_charge(
         self,
         session: AsyncSession,
@@ -666,7 +709,11 @@ class PlategaSubscriptionMixin(PlategaSubscriptionRuntime):
     ) -> web.Response:
         idempotence_key = charge_idempotence_key(subscription_id, charge_id)
         already = await payment_dal.get_payment_by_idempotence_key(session, idempotence_key)
-        if already is not None and str(already.status or "").lower() == "succeeded":
+        if already is not None and str(already.status or "").lower() in {
+            "succeeded",
+            "refunded",
+            "reversed",
+        }:
             return web.Response(text="ok")
 
         if record is None:
@@ -758,6 +805,8 @@ class PlategaSubscriptionMixin(PlategaSubscriptionRuntime):
 
         if claimed is None:
             # A transaction-status callback already credited this checkout.
+            if anchor.status == "succeeded" and not anchor.idempotence_key:
+                anchor.idempotence_key = idempotence_key
             await platega_dal.record_charge(session, record, next_charge_at=next_charge_at)
             await self._mirror_local_auto_renew(session, record, enabled=True)
             await session.commit()

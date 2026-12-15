@@ -16834,6 +16834,43 @@
             "default": null,
             "title": "Idempotence Key"
           },
+          "lknpd_receipt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lknpd Receipt At"
+          },
+          "lknpd_receipt_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lknpd Receipt Status"
+          },
+          "lknpd_receipt_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lknpd Receipt Uuid"
+          },
           "manual_finalize_requires_context_confirmation": {
             "default": false,
             "title": "Manual Finalize Requires Context Confirmation",
@@ -39294,6 +39331,12 @@
                               "partner_balance_amount_minor": {
                                 "type": "integer"
                               },
+                              "payments_by_currency": {
+                                "additionalProperties": {
+                                  "type": "number"
+                                },
+                                "type": "object"
+                              },
                               "payments_count": {
                                 "type": "integer"
                               },
@@ -39732,6 +39775,12 @@
                         }
                       ]
                     },
+                    "payments_by_currency": {
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "type": "object"
+                    },
                     "recent_payments": {
                       "items": {
                         "$ref": "#/components/schemas/PaymentOut"
@@ -39840,6 +39889,7 @@
                     "subscriptions",
                     "trial",
                     "total_paid",
+                    "payments_by_currency",
                     "recent_payments",
                     "log_count",
                     "balance",

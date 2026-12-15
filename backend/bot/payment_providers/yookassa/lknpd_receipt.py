@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.lknpd_service import LknpdIncome, LknpdService
 from db.dal import lknpd_receipt_dal
+from db.models import Payment
 
 from ..shared import build_payment_description, make_translator, sale_mode_base
 
@@ -22,6 +23,17 @@ class LknpdReceiptRequest:
     payment_db_id: int
     item_name: str
     amount: float
+    operation_time: datetime | None = None
+
+
+def prepare_receipt(payment: Payment, item: str, amount: float) -> LknpdReceiptRequest:
+    """Save the intent before commit so the worker can recover an interrupted dispatch."""
+    queued_at = datetime.now(UTC)
+    if payment.lknpd_receipt_status is None:
+        payment.lknpd_receipt_status = lknpd_receipt_dal.LKNPD_RECEIPT_PENDING
+        payment.lknpd_receipt_item = item
+        payment.lknpd_receipt_at = queued_at
+    return LknpdReceiptRequest(int(payment.payment_id), item, amount, queued_at)
 
 
 def lknpd_receipt_enabled(
@@ -36,7 +48,7 @@ def lknpd_receipt_enabled(
     )
 
 
-def _purchase_item_name(
+def purchase_item_name(
     payment_info: dict[str, Any],
     payment: Any,
     *,
@@ -93,7 +105,7 @@ async def register_income_after_commit(
             item_name=request.item_name,
             amount=request.amount,
             quantity=1.0,
-            operation_time=datetime.now(UTC),
+            operation_time=request.operation_time or datetime.now(UTC),
         )
     except Exception:
         logger.exception("Failed to send LKNPD receipt for payment %s.", payment_id)
@@ -137,7 +149,7 @@ async def register_purchase_income(
         return
     request = LknpdReceiptRequest(
         payment_db_id=int(payment.payment_id),
-        item_name=_purchase_item_name(
+        item_name=purchase_item_name(
             payment_info, payment, i18n=i18n, language=language, units=units
         ),
         amount=amount,

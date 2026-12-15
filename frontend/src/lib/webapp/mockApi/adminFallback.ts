@@ -7,7 +7,7 @@ import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
 import { adminGiftDemoStats } from "./giftsDemo";
-import { defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
+import { defaultClone, receiptNeedsReview, type DemoRecord, type MockApiContext } from "./dataset";
 import type { AdminDemoFixtures } from "./adminFixtures";
 import { demoProviderCurrencySupport } from "./providers";
 import { persistDemoSettings } from "./settings";
@@ -89,10 +89,13 @@ export function adminFallbackResponse(
     };
   }
   if (cleanPath === "/admin/payments") {
+    const params = new URLSearchParams(path.split("?")[1]);
+    const payments =
+      params.get("receipt") === "review" ? adminPayments.filter(receiptNeedsReview) : adminPayments;
     return {
       ok: true,
-      payments: clone(adminPayments),
-      total: adminPayments.length,
+      payments: clone(payments),
+      total: payments.length,
       page: 0,
       page_size: 25,
     };

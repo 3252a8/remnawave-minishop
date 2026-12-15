@@ -253,11 +253,10 @@ def _truthy(value: Any) -> bool:
 def _payment_status_timestamp(payment: Any) -> datetime | None:
     """Best-effort time when a payment reached its current status."""
 
-    updated_at = _parse_datetime(getattr(payment, "updated_at", None))
-    created_at = _parse_datetime(getattr(payment, "created_at", None))
-    if updated_at and created_at:
-        return max(updated_at, created_at)
-    return updated_at or created_at
+    for field in ("fulfilled_at", "updated_at", "created_at"):
+        if timestamp := _parse_datetime(getattr(payment, field, None)):
+            return timestamp
+    return None
 
 
 def _has_superseding_success(
@@ -268,11 +267,14 @@ def _has_superseding_success(
     if canceled_created_at is None:
         return False
     canceled_payment_id = _int_or_none(getattr(canceled_payment, "payment_id", None))
+    identity = payment_reconciliation_dal.retry_identity(canceled_payment)
+    if not identity:
+        return False
     for payment in successful_payments:
-        if (
-            canceled_payment_id is not None
-            and _int_or_none(getattr(payment, "payment_id", None)) == canceled_payment_id
-        ):
+        success_id = _int_or_none(getattr(payment, "payment_id", None))
+        if canceled_payment_id is not None and success_id == canceled_payment_id:
+            continue
+        if identity != payment_reconciliation_dal.retry_identity(payment):
             continue
         success_at = _payment_status_timestamp(payment)
         if success_at is not None and success_at >= canceled_created_at:
@@ -355,6 +357,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                     payment_user_id,
                     created_at,
                     exclude_payment_id=_int_or_none(getattr(payment, "payment_id", None)),
+                    checkout=payment,
                 )
         except Exception:
             logger.exception(
@@ -528,11 +531,12 @@ class CoreEventReactions(PartnerEventReactionsMixin):
             return
         user = await self._load_user(user_id)
         payment = await self._load_payment(payload.get("payment_db_id"))
-        if self.ctx.session_factory is not None:
+        if self.ctx.session_factory is not None and payment is not None:
             try:
                 async with self.ctx.session_factory() as session:
                     await payment_reconciliation_dal.mark_user_failures_superseded_by_success(
                         session,
+                        payment=payment,
                         user_id=int(user_id),
                         succeeded_at=_payment_status_timestamp(payment) or datetime.now(UTC),
                     )
@@ -634,6 +638,15 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 payload.get("payment_db_id"),
             )
             return
+        if payment is not None:
+            after = _parse_datetime(getattr(payment, "failure_notify_after", None))
+            if (
+                getattr(payment, "failure_notified_at", None) is not None
+                or (after is not None and after > delivery_observed_at)
+                or int(getattr(payment, "failure_notify_attempts", 0) or 0)
+                >= payment_reconciliation_dal.MAX_FAILURE_ATTEMPTS
+            ):
+                return
         if not await _claim_payment_failure_notification(self.ctx, payload.get("payment_db_id")):
             return
         user = await self._load_user(user_id)
@@ -732,16 +745,24 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 message_text=message_text,
                 dashboard_url=(getattr(self.ctx.settings, "SUBSCRIPTION_MINI_APP_URL", "") or None),
             )
-        if telegram_error is None or email_sent is True:
+        delivered = (plan.telegram and telegram_error is None) or email_sent is True
+        if delivered or not (plan.telegram or plan.email):
             await _mark_payment_failure_notification_sent(
                 self.ctx,
                 payload.get("payment_db_id"),
             )
         else:
-            await _release_payment_failure_notification(
-                self.ctx,
-                payload.get("payment_db_id"),
-            )
+            payment_id = _int_or_none(payload.get("payment_db_id"))
+            if payment_id is not None and self.ctx.session_factory is not None:
+                try:
+                    async with self.ctx.session_factory() as session:
+                        await payment_reconciliation_dal.defer_failure_notification(
+                            session, payment_id
+                        )
+                        await session.commit()
+                except Exception:
+                    logger.exception("Could not schedule failure notification for %s", payment_id)
+            await _release_payment_failure_notification(self.ctx, payload.get("payment_db_id"))
 
     async def on_reward_granted(self, event_name: str, payload: dict[str, Any]) -> None:
         from bot.services.reward_service import GIB, PROMO_CODE_REWARD_SOURCE

@@ -170,6 +170,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0156_audience_tariffs",
     "0157_checkout_layouts",
     "0159_admin_api_tokens",
+    "0158_payment_delivery",
 ]
 
 

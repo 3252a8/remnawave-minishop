@@ -295,6 +295,8 @@ class Payment(Base):
     checkout_expires_at = Column(DateTime(timezone=True), nullable=True, index=True)
     provider_checked_at = Column(DateTime(timezone=True), nullable=True, index=True)
     failure_notified_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    failure_notify_attempts = Column(Integer, nullable=False, server_default="0", default=0)
+    failure_notify_after = Column(DateTime(timezone=True), nullable=True)
     provider = Column(String, nullable=False, default="yookassa", index=True)
     provider_method = Column(String(48), nullable=True)
     provider_fee_amount = Column(Float, nullable=True)
@@ -313,8 +315,7 @@ class Payment(Base):
         Boolean, nullable=False, default=False, server_default="false"
     )
     period_semantics = Column(String(32), nullable=True)
-    # Persistent attribution for merchant-initiated recurring charges. These
-    # fields stay nullable for historic and ordinary one-off payments.
+    # Recurring attribution remains nullable for legacy and one-off payments.
     is_auto_renew = Column(Boolean, nullable=False, default=False, index=True)
     balance_auto_renew = Column(Boolean, nullable=False, default=False, server_default="false")
     renewal_subscription_id = Column(Integer, nullable=True, index=True)
@@ -391,8 +392,8 @@ class Payment(Base):
     reversed_by_admin_id = Column(BigInteger, nullable=True)
     reversal_note = Column(String(500), nullable=True)
     promo_usage_restored = Column(Boolean, nullable=False, default=False)
-    # Income registered in LKNPD: "sending" is claimed before the call, so a
-    # repeated delivery never registers the same income twice.
+    # Claim "sending" before calling LKNPD to prevent duplicate income registrations.
+    lknpd_receipt_item = Column(Text, nullable=True)
     lknpd_receipt_status = Column(String(16), nullable=True)
     lknpd_receipt_uuid = Column(String(64), nullable=True)
     lknpd_receipt_at = Column(DateTime(timezone=True), nullable=True)
@@ -922,9 +923,8 @@ class PromoCodeActivation(Base):
     granted_premium_traffic_gb = Column(Numeric(12, 3), nullable=True)
     is_repeat_use = Column(Boolean, nullable=False, default=False, server_default="false")
     is_manual_override = Column(Boolean, nullable=False, default=False)
-    # A historical standard redemption retained beside another account's
-    # standard redemption at merge. This is provenance, not a new grant or a
-    # manual override. The deleted account ID deliberately has no foreign key.
+    # Original redemption at account merge, retained for provenance only.
+    # The deleted account deliberately has no foreign key.
     merged_from_user_id = Column(BigInteger, nullable=True)
 
     promo_code = relationship("PromoCode", back_populates="activations")

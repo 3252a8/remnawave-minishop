@@ -18,8 +18,13 @@ from bot.payment_providers.shared.reconciliation import (
     refresh_hosted_payment_status,
 )
 from bot.payment_providers.shared.webhooks import notify_user_payment_failed
+from bot.payment_providers.yookassa.lknpd_receipt import (
+    LknpdReceiptRequest,
+    register_income_after_commit,
+)
+from bot.services.lknpd_service import LknpdService
 from config.settings import Settings
-from db.dal import payment_dal, payment_reconciliation_dal
+from db.dal import lknpd_receipt_dal, payment_dal, payment_reconciliation_dal
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +83,20 @@ class PaymentReconciliationWorker:
 
     async def tick(self) -> None:
         await self._retry_failure_notifications()
+        service_lknpd = self.services.get("lknpd_service")
+        if isinstance(service_lknpd, LknpdService) and service_lknpd.configured:
+            try:
+                async with self.session_factory() as session:
+                    pending = await lknpd_receipt_dal.pending_receipts(session, limit=10)
+                for payment_id, item, amount, queued_at in pending:
+                    async with self.session_factory() as session:
+                        await register_income_after_commit(
+                            session,
+                            service_lknpd,
+                            LknpdReceiptRequest(payment_id, item, amount, queued_at),
+                        )
+            except Exception:
+                logger.exception("Pending receipt recovery failed")
         seen_services: set[int] = set()
         for service in self.services.values():
             if id(service) in seen_services:

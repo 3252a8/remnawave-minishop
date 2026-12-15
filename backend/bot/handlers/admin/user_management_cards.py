@@ -397,13 +397,17 @@ async def format_user_card(
             currency = default_payment_currency_code_for_settings(settings)
 
             # Total amount paid by this user
-            total_paid = await payment_dal.get_user_total_paid(session, user.user_id)
+            total_paid = await payment_dal.get_user_total_paid(
+                session, user.user_id, currency=currency
+            )
             card_parts.append(
                 f"{_('admin_user_total_paid_label')} {hcode(f'{total_paid:.2f} {currency}')}"
             )
 
             # Total revenue from referrals
-            referral_revenue = await payment_dal.get_referral_revenue(session, user.user_id)
+            referral_revenue = await payment_dal.get_referral_revenue(
+                session, user.user_id, currency=currency
+            )
             referral_revenue_text = hcode(f"{referral_revenue:.2f} {currency}")
             card_parts.append(f"{_('admin_user_referral_revenue_label')} {referral_revenue_text}")
         except Exception as e_fin:

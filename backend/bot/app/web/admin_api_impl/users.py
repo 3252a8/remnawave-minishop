@@ -157,6 +157,10 @@ register_contract(
                                         ]
                                     },
                                     "payments_total_amount": NUMBER_SCHEMA,
+                                    "payments_by_currency": {
+                                        "type": "object",
+                                        "additionalProperties": NUMBER_SCHEMA,
+                                    },
                                     "payments_count": INTEGER_SCHEMA,
                                     "payments_currency": NULLABLE_STRING_SCHEMA,
                                     "invited_users_count": INTEGER_SCHEMA,
@@ -243,6 +247,7 @@ register_contract(
                 "subscriptions": {"type": "array", "items": schema_ref(AdminSubscriptionOut)},
                 "trial": schema_ref(AdminUserTrialOut),
                 "total_paid": NUMBER_SCHEMA,
+                "payments_by_currency": {"type": "object", "additionalProperties": NUMBER_SCHEMA},
                 "recent_payments": {"type": "array", "items": schema_ref(PaymentOut)},
                 "log_count": INTEGER_SCHEMA,
                 "balance": BALANCE_SCHEMA,

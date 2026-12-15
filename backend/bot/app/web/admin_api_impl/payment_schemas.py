@@ -139,6 +139,9 @@ class PaymentDetailOut(PaymentOut):
     idempotence_key: str | None = None
     promo_code: str | None = None
     checkout_base_amount: float | None = None
+    lknpd_receipt_status: str | None = None
+    lknpd_receipt_at: datetime | None = None
+    lknpd_receipt_uuid: str | None = None
     fulfilled_at: datetime | None = None
     fulfilled_by_admin_id: int | None = None
     fulfillment_note: str | None = None
@@ -174,6 +177,9 @@ class PaymentDetailOut(PaymentOut):
                 "checkout_base_amount": _float_or_none(
                     getattr(payment, "checkout_base_amount", None)
                 ),
+                "lknpd_receipt_status": getattr(payment, "lknpd_receipt_status", None),
+                "lknpd_receipt_at": getattr(payment, "lknpd_receipt_at", None),
+                "lknpd_receipt_uuid": getattr(payment, "lknpd_receipt_uuid", None),
                 "fulfilled_at": getattr(payment, "fulfilled_at", None),
                 "fulfilled_by_admin_id": getattr(payment, "fulfilled_by_admin_id", None),
                 "fulfillment_note": getattr(payment, "fulfillment_note", None),

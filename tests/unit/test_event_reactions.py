@@ -564,6 +564,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
 
         suppress_failures.assert_awaited_once_with(
             ctx.session_factory.session,
+            payment=payment,
             user_id=42,
             succeeded_at=succeeded_at,
         )
@@ -908,6 +909,45 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             redis.set.await_args_list[0].args[0],
         )
 
+    async def test_email_only_failure_is_retried_without_fake_delivery(self):
+        ctx = _context()
+        payment = SimpleNamespace(payment_id=42, user_id=42, status="failed")
+        user = SimpleNamespace(telegram_id=None, language_code="en", email="alice@example.test")
+        payload = {"user_id": 42, "payment_db_id": 42}
+        with (
+            patch.object(
+                event_reactions,
+                "user_notification_delivery_plan",
+                return_value=SimpleNamespace(telegram=False, email=True),
+            ),
+            patch.object(event_reactions.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
+            patch.object(
+                event_reactions.payment_dal, "get_payment_by_db_id", AsyncMock(return_value=payment)
+            ),
+            patch.object(
+                event_reactions,
+                "send_user_notification_email",
+                AsyncMock(side_effect=[False, True]),
+            ) as email,
+            patch.object(
+                event_reactions.payment_reconciliation_dal,
+                "defer_failure_notification",
+                AsyncMock(),
+            ) as defer,
+            patch.object(
+                event_reactions, "_mark_payment_failure_notification_sent", AsyncMock()
+            ) as mark,
+            patch.object(event_reactions, "get_redis", AsyncMock(return_value=None)),
+        ):
+            register_core_reactions(ctx)
+            await events.emit(events.PAYMENT_CANCELED, payload)
+            mark.assert_not_awaited()
+            defer.assert_awaited_once()
+            await events.emit(events.PAYMENT_CANCELED, payload)
+            mark.assert_awaited_once_with(ctx, 42)
+            self.assertEqual(email.await_count, 2)
+            ctx.bot.send_message.assert_not_awaited()
+
     async def test_payment_canceled_event_releases_claim_when_telegram_delivery_fails(self):
         bot = SimpleNamespace(
             send_message=AsyncMock(side_effect=[RuntimeError("telegram unavailable"), None])
@@ -1159,7 +1199,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             created_at=datetime(2026, 1, 9, 9, 10, tzinfo=UTC),
             updated_at=datetime(2026, 1, 9, 9, 20, tzinfo=UTC),
             sale_mode="subscription@standard",
-            subscription_duration_months=3,
+            subscription_duration_months=1,
         )
 
         with (

@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, func, or_, update
+from sqlalchemy import and_, false, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import joinedload
+from sqlalchemy.sql.elements import ColumnElement
 
 from db.models import Payment
 
@@ -126,6 +127,68 @@ async def lock_stale_promo_invoices(
     return [int(payment_id) for payment_id in result.scalars().all()]
 
 
+MAX_FAILURE_ATTEMPTS = 4
+
+
+def retry_identity(payment: Payment) -> dict[str, object]:
+    """A change of gateway does not change the order being retried."""
+    cycle = getattr(payment, "auto_renew_cycle_id", None)
+    if cycle is not None:
+        return {"auto_renew_cycle_id": cycle}
+    renewal = getattr(payment, "renewal_subscription_id", None)
+    end = getattr(payment, "renewal_cycle_end", None)
+    if renewal is not None and end is not None:
+        return {
+            "auto_renew_cycle_id": None,
+            "renewal_subscription_id": renewal,
+            "renewal_cycle_end": end,
+        }
+    mode = getattr(payment, "sale_mode", None)
+    if not mode or getattr(payment, "is_auto_renew", False):
+        return {}
+    fields = [
+        "sale_mode",
+        "tariff_key",
+        "subscription_duration_months",
+        "subscription_duration_days",
+        "purchased_gb",
+        "purchased_hwid_devices",
+        "checkout_bundle_hash",
+        "auto_renew_cycle_id",
+        "renewal_subscription_id",
+        "renewal_cycle_end",
+    ]
+    if str(mode).split("@")[0] in {"balance_topup", "extension", "gift"}:
+        fields.extend(("currency", "amount", "description"))
+    return {"is_auto_renew": False, **{name: getattr(payment, name, None) for name in fields}}
+
+
+def same_checkout(payment: Payment) -> ColumnElement[bool]:
+    fields = retry_identity(payment)
+    if not fields:
+        return false()
+    return and_(
+        *(getattr(Payment, key).is_not_distinct_from(value) for key, value in fields.items())
+    )
+
+
+async def defer_failure_notification(session: AsyncSession, payment_id: int) -> None:
+    payment = await session.get(Payment, payment_id, with_for_update=True)
+    if payment is None or payment.failure_notified_at is not None:
+        return
+    attempts = int(payment.failure_notify_attempts or 0) + 1
+    await session.execute(
+        update(Payment)
+        .where(Payment.payment_id == payment_id)
+        .values(
+            failure_notify_attempts=attempts,
+            failure_notify_after=datetime.now(UTC)
+            + timedelta(minutes=2 ** min(attempts, MAX_FAILURE_ATTEMPTS)),
+            updated_at=Payment.updated_at,
+        )
+    )
+
+
 async def list_unsent_failure_notifications(
     session: AsyncSession,
     *,
@@ -138,6 +201,11 @@ async def list_unsent_failure_notifications(
     conditions = [
         normalized_status.in_(("failed", "canceled", "cancelled", "failed_creation")),
         Payment.failure_notified_at.is_(None),
+        Payment.failure_notify_attempts < MAX_FAILURE_ATTEMPTS,
+        or_(
+            Payment.failure_notify_after.is_(None),
+            Payment.failure_notify_after <= datetime.now(UTC),
+        ),
     ]
     if older_than_seconds > 0:
         cutoff = datetime.now(UTC) - timedelta(seconds=int(older_than_seconds))
@@ -158,6 +226,7 @@ async def mark_user_failures_superseded_by_success(
     *,
     user_id: int,
     succeeded_at: datetime,
+    payment: Payment,
 ) -> int:
     """Silence unresolved failures that predate a successful retry."""
 
@@ -166,11 +235,12 @@ async def mark_user_failures_superseded_by_success(
         update(Payment)
         .where(
             Payment.user_id == user_id,
+            same_checkout(payment),
             normalized_status.in_(("failed", "canceled", "cancelled", "failed_creation")),
             Payment.failure_notified_at.is_(None),
             func.coalesce(Payment.updated_at, Payment.created_at) <= succeeded_at,
         )
-        .values(failure_notified_at=func.now())
+        .values(failure_notified_at=func.now(), updated_at=Payment.updated_at)
     )
     return int(getattr(result, "rowcount", 0) or 0)
 
@@ -187,7 +257,7 @@ async def mark_failure_notification_sent(
             Payment.payment_id == payment_db_id,
             Payment.failure_notified_at.is_(None),
         )
-        .values(failure_notified_at=func.now())
+        .values(failure_notified_at=func.now(), updated_at=Payment.updated_at)
     )
     result = await session.execute(stmt)
     return bool(getattr(result, "rowcount", 0))

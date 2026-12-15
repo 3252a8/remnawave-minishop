@@ -351,37 +351,83 @@ def test_confirmed_transaction_callback_finalizes_matching_payment(monkeypatch):
     finalize.assert_awaited_once()
 
 
-def test_chargeback_marks_transaction_canceled(monkeypatch):
-    session = _FakeSession()
-    service = _service(session)
-    payment = _anchor(status="succeeded")
-    update_status = AsyncMock()
+def test_chargeback_reverses_settled_payment_once(monkeypatch):
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from bot.services.partner_commission_service import PartnerCommissionService
+    from db.models import Payment, User
+
+    reverse = AsyncMock()
+    monkeypatch.setattr(PartnerCommissionService, "reverse_payment", reverse)
     notify = AsyncMock()
-    monkeypatch.setattr(
-        platega_service.payment_dal,
-        "get_payment_by_provider_payment_id",
-        AsyncMock(return_value=payment),
-    )
-    monkeypatch.setattr(
-        platega_service.payment_dal,
-        "update_provider_payment_and_status",
-        update_status,
-    )
     monkeypatch.setattr(platega_service, "notify_user_payment_failed", notify)
 
-    response = _run_webhook(
-        service,
-        {
-            "id": "tx-1",
-            "status": "CHARGEBACKED",
-            "amount": 150.0,
-            "currency": "RUB",
-        },
-    )
+    async def scenario():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        service = _service(factory)
 
-    assert response.status == 200
-    update_status.assert_awaited_once_with(session, 88, "tx-1", "canceled")
-    notify.assert_awaited_once()
+        async def submit(**kwargs):
+            body = {
+                "id": "tx-1",
+                "status": "CHARGEBACKED",
+                "amount": 150.0,
+                "currency": "RUB",
+                **kwargs,
+            }
+            request = _FakeJsonRequest(
+                body, headers={"X-MerchantId": "merchant", "X-Secret": "secret"}
+            )
+            return (await service.webhook_route(request)).status
+
+        try:
+            tables = [
+                t
+                for name, t in User.metadata.tables.items()
+                if name in {"users", "payments", "partner_ledger_entries"} or name.startswith("ad_")
+            ]
+            async with engine.begin() as conn:
+                await conn.run_sync(lambda c: User.metadata.create_all(c, tables=tables))
+            async with factory() as session:
+                session.add(User(user_id=42))
+                for key in (1, 2, 3):
+                    session.add(
+                        Payment(
+                            payment_id=key,
+                            provider="platega",
+                            user_id=42,
+                            status="succeeded",
+                            provider_payment_id=f"tx-{key}",
+                            amount=150,
+                            currency="RUB",
+                            sale_mode="subscription",
+                            idempotence_key=platega_subscriptions.charge_idempotence_key(
+                                "sub-1", f"tx-{key}"
+                            )
+                            if key == 2
+                            else None,
+                        )
+                    )
+                await session.commit()
+            assert await submit(amount=10) == 400
+            assert await submit(status="CANCELED") == 200
+            assert await submit(SubscriptionId="sub-1", id="missing") == 404
+            assert reverse.await_count == 0
+            for _ in range(2):
+                assert await submit() == 200
+                assert await submit(SubscriptionId="sub-1", id="tx-2") == 200
+            async with factory() as session:
+                assert [(await session.get(Payment, key)).status for key in (1, 2, 3)] == [
+                    "reversed",
+                    "reversed",
+                    "succeeded",
+                ]
+            assert [call.args[1] for call in reverse.await_args_list] == [1, 2]
+            notify.assert_not_awaited()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(scenario())
 
 
 def test_subscription_status_callbacks_are_routed_away_from_the_one_off_flow(monkeypatch):

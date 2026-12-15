@@ -6,6 +6,15 @@ import type { SubscriptionPlan } from "$lib/admin/subscriptionPlans";
 
 export type DemoRecord = Record<string, unknown>;
 
+export function receiptNeedsReview(payment: DemoRecord): boolean {
+  const status = payment.lknpd_receipt_status;
+  if (status === "failed") return true;
+  if (status !== "pending" && status !== "sending") return false;
+  return (
+    !payment.lknpd_receipt_at || Date.parse(String(payment.lknpd_receipt_at)) <= Date.now() - 600000
+  );
+}
+
 export type DemoAdminUser = DemoRecord & {
   id?: number | string | null;
   user_id?: number | string | null;

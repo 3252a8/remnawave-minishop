@@ -12751,6 +12751,21 @@ export interface components {
        */
       idempotence_key: string | null;
       /**
+       * Lknpd Receipt At
+       * @default null
+       */
+      lknpd_receipt_at: string | null;
+      /**
+       * Lknpd Receipt Status
+       * @default null
+       */
+      lknpd_receipt_status: string | null;
+      /**
+       * Lknpd Receipt Uuid
+       * @default null
+       */
+      lknpd_receipt_uuid: string | null;
+      /**
        * Manual Finalize Requires Context Confirmation
        * @default false
        */
@@ -23043,6 +23058,9 @@ export interface operations {
               panel_status: string | null;
               panel_status_expired_at?: string | null;
               partner_balance_amount_minor: number;
+              payments_by_currency?: {
+                [key: string]: number;
+              };
               payments_count: number;
               payments_currency: string | null;
               payments_total_amount: number;
@@ -23155,6 +23173,9 @@ export interface operations {
               public_client_id: string;
               source: string;
             } | null;
+            payments_by_currency: {
+              [key: string]: number;
+            };
             recent_payments: components["schemas"]["PaymentOut"][];
             referral: {
               bot_link: string | null;

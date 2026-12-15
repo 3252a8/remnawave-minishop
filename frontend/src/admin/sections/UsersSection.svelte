@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import {
     directoryFilterOptions,
     panelFilterOptions,
@@ -6,7 +6,7 @@
   } from "$lib/admin/directoryFilterOptions";
   import { getTariffsStore, getUsersStore } from "$lib/admin/context";
   import { onMount } from "svelte";
-  import { trafficOfLabel } from "../../lib/admin/format.js";
+  import { formatPaymentTotals, trafficOfLabel } from "../../lib/admin/format.js";
   import { TableHandler } from "@vincjo/datatables";
   import UsersView from "./users/UsersView.svelte";
   import type { AdminUser } from "../../lib/admin/stores/usersStore";
@@ -355,7 +355,12 @@
   }
 
   function rowPaymentsTotal(user: AdminUser): string {
-    return fmtMoney(user?.payments_total_amount ?? 0, user?.payments_currency || "RUB");
+    return formatPaymentTotals(
+      user?.payments_by_currency,
+      fmtMoney,
+      user?.payments_total_amount,
+      user?.payments_currency
+    );
   }
 
   function rowBalance(user: AdminUser, source: "user" | "partner"): string {

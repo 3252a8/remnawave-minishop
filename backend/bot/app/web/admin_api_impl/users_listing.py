@@ -21,6 +21,7 @@ from bot.services.partner_common import currency_scale
 from bot.utils.traffic_reset import aware_utc
 from bot.utils.ttl_cache import AsyncTTLCache
 from config.settings import Settings
+from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import partner_dal, user_balance_dal, user_subscription_plans
 from db.models import Subscription
 
@@ -126,6 +127,7 @@ async def _load_admin_users_list_payload(
     balance_currency = str(balance_config.currency).upper()
     balance_currency_scale = currency_scale(balance_currency)
     cache_key = _admin_users_list_cache_key(
+        payment_currency=default_payment_currency_code_for_settings(settings),
         page=page,
         page_size=page_size,
         query=query,
@@ -208,8 +210,10 @@ async def _load_admin_users_list_payload_uncached(
 ) -> dict[str, Any]:
     async with async_session_factory() as session:
         now = datetime.now(UTC)
+        payment_currency = default_payment_currency_code_for_settings(settings)
         users, total = await _filter_and_sort_users(
             session,
+            payment_currency=payment_currency,
             query=query,
             filter_value=filter_value,
             panel_status=panel_status,
@@ -257,7 +261,7 @@ async def _load_admin_users_list_payload_uncached(
         statuses = await _bulk_user_statuses(session, user_ids)
         cached_avatar_ids = await _bulk_user_avatar_keys(session, user_ids)
         active_subs = await _bulk_active_subscriptions_for_users(session, user_ids)
-        payment_summaries = await _bulk_user_payment_summaries(session, user_ids)
+        payment_summaries = await _bulk_user_payment_summaries(session, user_ids, payment_currency)
         referral_counts = await _bulk_user_referral_counts(session, user_ids)
         user_balances = (
             await user_balance_dal.balance_minor_by_user_ids(
@@ -302,6 +306,7 @@ async def _load_admin_users_list_payload_uncached(
         payload["payments_total_amount"] = float(payment_summary.get("total_amount") or 0)
         payload["payments_count"] = int(payment_summary.get("count") or 0)
         payload["payments_currency"] = payment_summary.get("currency")
+        payload["payments_by_currency"] = payment_summary.get("by_currency", {})
         payload["invited_users_count"] = int(referral_counts.get(user.user_id) or 0)
         payload["user_balance_amount_minor"] = int(user_balances.get(user.user_id) or 0)
         payload["partner_balance_amount_minor"] = int(partner_balances.get(user.user_id) or 0)

@@ -19,6 +19,7 @@ from bot.app.web.admin_api_impl.users_detail import (
 from bot.app.web.admin_api_impl.users_listing import _bulk_user_statuses
 from bot.services.partner_common import currency_scale
 from config.settings import Settings
+from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import partner_dal, user_balance_dal, user_subscription_plans
 from db.models import User
 
@@ -47,7 +48,9 @@ async def load_matched_profiles(
     statuses = await _bulk_user_statuses(session, user_ids)
     avatars = await _bulk_user_avatar_keys(session, user_ids)
     subscriptions = await _bulk_active_subscriptions_for_users(session, user_ids)
-    payments = await _bulk_user_payment_summaries(session, user_ids)
+    payments = await _bulk_user_payment_summaries(
+        session, user_ids, default_payment_currency_code_for_settings(settings)
+    )
     referrals = await _bulk_user_referral_counts(session, user_ids)
     user_balances = (
         await user_balance_dal.balance_minor_by_user_ids(session, user_ids, currency)
@@ -82,6 +85,7 @@ async def load_matched_profiles(
             "payments_total_amount": float(payment.get("total_amount") or 0),
             "payments_count": int(payment.get("count") or 0),
             "payments_currency": payment.get("currency"),
+            "payments_by_currency": payment.get("by_currency", {}),
             "invited_users_count": int(referrals.get(user_id) or 0),
             "user_balance_amount_minor": int(user_balances.get(user_id) or 0),
             "partner_balance_amount_minor": int(partner_balances.get(user_id) or 0),

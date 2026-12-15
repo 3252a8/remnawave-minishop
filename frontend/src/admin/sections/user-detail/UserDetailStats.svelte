@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatPaymentTotals } from "$lib/admin/format";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import { ChevronRight } from "$components/ui/icons.js";
   import type { AdminUserDetail } from "$lib/admin/stores/usersStoreState";
@@ -35,7 +36,12 @@
       <span>{at("user_label_paid", {}, "Total Paid")}</span><strong
         >{openedUserDetail.total_paid == null
           ? "—"
-          : fmtMoney(openedUserDetail.total_paid, openedUser.payments_currency || "RUB")}</strong
+          : formatPaymentTotals(
+              openedUserDetail.payments_by_currency,
+              fmtMoney,
+              openedUserDetail.total_paid,
+              openedUser.payments_currency
+            )}</strong
       >
     </div>
     {#if balance?.enabled}
