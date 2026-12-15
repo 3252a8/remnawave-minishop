@@ -347,6 +347,49 @@ test.describe("the picture yields", () => {
   });
 });
 
+test("a picture goes out into the colour of its tariff, with no dark shape round the words", async ({
+  page,
+}) => {
+  const glow = (window: Locator) =>
+    window
+      .locator(".co-scene-glow")
+      .evaluate((node) => getComputedStyle(node).getPropertyValue("--co-scene-glow"));
+  let window = await open(page, "purchase", { query: "&theme_preview=dark" });
+  const ground = await front(window)
+    .locator("> span")
+    .first()
+    .evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
+  expect(ground).toBe("rgba(0, 0, 0, 0)");
+  const first = await glow(window);
+  expect(first).toMatch(/0\.18\)$/);
+  await names(window).last().click();
+  // The next colour comes by degrees and stays as faint as the one before.
+  await expect.poll(() => glow(window)).not.toBe(first);
+  await expect.poll(() => glow(window)).toMatch(/^color\(srgb .*0\.18\)$/);
+
+  // Paper stays clean.
+  window = await open(page, "purchase", { query: "&theme_preview=light" });
+  await expect(window.locator(".co-scene-art")).toHaveCount(1);
+  await expect(window.locator(".co-scene-glow")).toHaveCount(0);
+});
+
+test("landscape posters without a tariff switcher fade across the whole picture", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  for (const screen of ["renewal", "addon", "topup"]) {
+    const window = await open(page, screen, { query: "&theme_preview=dark" });
+    await expect(window.locator(".co-names")).toHaveCount(0);
+    await expect(window.locator(".co-scene-art")).not.toHaveCSS("mask-image", "none");
+    const backgrounds = await window
+      .locator(".co-lead-title, .co-lead-title > span, .co-lead-text > span, .co-lead-tag")
+      .evaluateAll((words) =>
+        words.map((word) => getComputedStyle(word, "::before").backgroundColor)
+      );
+    expect(new Set(backgrounds), screen).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
+  }
+});
+
 test("an unfinished payment is read on the ground, and the choice stays in sight", async ({
   page,
 }) => {

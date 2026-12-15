@@ -31,7 +31,51 @@
   height: calc(var(--co-picture-end, 300px) * 1.462);
   /* Too little of it left to be a picture: the ground alone is calmer. */
   opacity: var(--co-picture-strength, 1);
-  mask-image: linear-gradient(var(--co-mask) 72%, transparent 97%);
+  /* It goes out from side to side and slowly at both ends: the words need no ground of
+     their own, whose shape would be seen on the picture. */
+  mask-image: linear-gradient(
+    var(--co-mask) 41%,
+    #000000fb 47%,
+    #000000e5 53%,
+    #000000b9 59%,
+    #00000080 65%,
+    #00000046 71%,
+    #0000001a 77%,
+    #00000004 83%,
+    transparent 89%
+  );
+}
+
+/* Registered, so that one colour turns into the next instead of replacing it. */
+@property --co-scene-glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+/* In the dark a picture does not end in plain black: the colour of the window is left
+   where it goes out, and dies away behind the words. Paper stays clean. */
+.co-scene-glow {
+  --co-scene-glow: transparent;
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--co-picture-end, 300px) * 1.7);
+  background: linear-gradient(
+    transparent 20%,
+    color-mix(in srgb, var(--co-scene-glow) 50%, transparent) 32%,
+    var(--co-scene-glow) 44%,
+    color-mix(in srgb, var(--co-scene-glow) 84%, transparent) 58%,
+    color-mix(in srgb, var(--co-scene-glow) 50%, transparent) 72%,
+    color-mix(in srgb, var(--co-scene-glow) 16%, transparent) 86%,
+    transparent
+  );
+  opacity: var(--co-picture-strength, 1);
+  transition: --co-scene-glow var(--co-speed) ease;
+}
+
+/* Only behind a poster's words: elsewhere the picture ends before the choices start. */
+.co-window[data-accent]:has(.co-picture-room:not(.is-small, .is-apart)) .co-scene-glow {
+  --co-scene-glow: color-mix(in srgb, var(--co-accent) 18%, transparent);
 }
 
 .co-scene-page,
@@ -466,11 +510,12 @@
   overflow-wrap: anywhere;
 }
 
-/* The picture leaves the words of a piece that stands right under it: round them it
-   melts into the ground, which is there without it everywhere else. The melting is wide, so that neither an edge nor a shape of its own is seen. It lies in one
-   layer under all the words of the piece: nothing between the piece and the words
-   may make a layer of its own, or the ground of a line covers the name over it. */
-:where(.co-window[data-pictured]) .co-picture-room + * {
+/* An object on a stage does not go out over the words as a picture does: it leaves those
+   that stand right under it, and round them melts into the ground. The melting is wide, so
+   that neither an edge nor a shape of its own is seen. It lies in one layer under all the
+   words of the piece: nothing between the piece and the words may make a layer of its own,
+   or the ground of a line covers the name over it. */
+:where(.co-window[data-pictured]:has(.co-stage)) .co-picture-room + * {
   --co-word-ground: var(--co-ground);
 }
 
@@ -1523,7 +1568,6 @@
       grid-column: 1;
       margin-top: 0;
       padding-top: 40px;
-      --co-word-ground: var(--co-ground);
     }
 
     .co-step > :is(.co-lead-piece, .checkout-block:has(.co-lead-title)):has(.co-names) {
@@ -1568,17 +1612,13 @@
       mask-image: linear-gradient(90deg, var(--co-mask) 64%, transparent);
     }
 
-    .co-scene-art {
-      height: 100%;
-      mask-image: none;
-    }
-
     .co-scene::before {
       height: 110px;
     }
 
     /* The words start right under the header: the picture is gone before them. */
     &:has(.co-names) .co-scene-art {
+      height: 100%;
       mask-image: linear-gradient(var(--co-mask) 24px, transparent 84px);
     }
 

@@ -47,6 +47,7 @@
   style:--co-edge-light={edge || null}
   aria-hidden="true"
 >
+  {#if pictures.length && tone === "dark"}<span class="co-scene-glow"></span>{/if}
   <span class="co-scene-art">
     {#if before}
       <span class="co-scene-before"><CheckoutArt picture={before} tone="light" /></span>
