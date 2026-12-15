@@ -11,6 +11,8 @@
  * dropped by `pruneExtensionStyles`, and a failing view may drop its own.
  */
 
+import { retryPluginStyle, watchPluginStyle } from "../pluginStyles";
+
 type Entry = { link: HTMLLinkElement; users: number; retired: boolean };
 
 const entries = new Map<string, Entry>();
@@ -21,10 +23,12 @@ export function retainExtensionStyles(hrefs: readonly string[]): (drop?: boolean
   for (const href of owned) {
     const entry = entries.get(href);
     if (entry) {
+      retryPluginStyle(entry.link);
       entry.users += 1;
       continue;
     }
     const link = document.createElement("link");
+    watchPluginStyle(link);
     link.rel = "stylesheet";
     link.href = href;
     link.dataset.extensionStyle = "";
@@ -52,6 +56,7 @@ export function pruneExtensionStyles(active: Iterable<string>): void {
   const keep = new Set(active);
   for (const [href, entry] of entries) {
     entry.retired = !keep.has(href);
+    if (!entry.retired) retryPluginStyle(entry.link);
     if (entry.users > 0 || !entry.retired) continue;
     entry.link.remove();
     entries.delete(href);

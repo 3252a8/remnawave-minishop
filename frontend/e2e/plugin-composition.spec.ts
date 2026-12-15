@@ -408,13 +408,15 @@ test("screen plugin blocks keep their place on the next start until the plugin l
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let runtimeDelay = 0;
+  let runtimeUnavailable = false;
+  let sheetRequests = 0;
   let pluginsEnabled = true;
   const blockModule = `
 export function mountView(view, target) {
   const block = document.createElement('div');
   block.dataset.testid = 'fixture-block';
   block.style.height = '120px';
-  block.textContent = 'Block';
+  block.appendChild(document.createElement('input'));
   target.appendChild(block);
   return { target };
 }
@@ -431,6 +433,13 @@ export function unmountView(instance) { instance.target.textContent = ''; }
   });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/nested/style.css")) {
+      if (++sheetRequests === 1) return route.abort("failed");
+      return route.fulfill({
+        contentType: "text/css",
+        body: '[data-testid="fixture-block"]{--loaded: yes}',
+      });
+    }
     if (path.startsWith("/api/extensions/assets/"))
       return route.fulfill({ contentType: "text/javascript", body: blockModule });
     let response: Record<string, unknown> = { ok: true };
@@ -447,6 +456,7 @@ export function unmountView(instance) { instance.target.textContent = ''; }
         referral: {},
       };
     if (path === "/api/extensions/runtime") {
+      if (runtimeUnavailable) return route.fulfill({ status: 503, json: { ok: false } });
       if (runtimeDelay) await new Promise((resolve) => setTimeout(resolve, runtimeDelay));
       response = {
         ok: true,
@@ -457,6 +467,7 @@ export function unmountView(instance) { instance.target.textContent = ''; }
                 id: "sample",
                 digest,
                 entry: `/api/extensions/assets/sample/${digest}/index.js`,
+                styles: ["/api/extensions/assets/sample/" + digest + "/nested/style.css"],
                 views: [
                   {
                     id: "block",
@@ -499,6 +510,25 @@ export function unmountView(instance) { instance.target.textContent = ''; }
   await expect(block).toBeVisible();
   await expect.poll(remembered).toBe(true);
   const placed = await layout('[data-testid="fixture-block"]');
+
+  const draft = block.locator("input");
+  await draft.fill("unfinished");
+  async function revalidate(status: number) {
+    const response = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/extensions/runtime") && response.status() === status
+    );
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await response;
+  }
+  runtimeUnavailable = true;
+  await revalidate(503);
+  await expect(draft).toHaveValue("unfinished");
+  runtimeUnavailable = false;
+  await revalidate(200);
+  await expect(block).toHaveCSS("--loaded", "yes");
+  await expect(draft).toHaveValue("unfinished");
+  expect(sheetRequests).toBe(2);
 
   // The next start keeps the block's place until the plugin list allows it to run.
   runtimeDelay = 1500;

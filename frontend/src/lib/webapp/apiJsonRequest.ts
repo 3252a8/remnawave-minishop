@@ -44,7 +44,11 @@ export async function fetchApiJson(
       onMaintenance();
       throw maintenanceFailure();
     }
-    if (response.status >= 500 || response.status === 429) {
+    if (
+      response.status >= 500 ||
+      response.status === 429 ||
+      (path === "/api/extensions/runtime" && response.status === 408)
+    ) {
       throw Object.assign(new Error("service_unavailable"), {
         status: response.status,
         payload,

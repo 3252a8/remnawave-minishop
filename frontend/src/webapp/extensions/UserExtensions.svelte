@@ -8,6 +8,7 @@
     type UserExtensionPlugin,
     type UserNavigationItem,
   } from "$lib/webapp/extensionHost";
+  import { temporaryRuntimeFailure } from "$lib/webapp/extensionRuntime";
   import { pruneExtensionStyles } from "$lib/webapp/extensionStyles";
   import { stripRoutePrefix } from "$lib/webapp/routes";
   import { prefetchedOr } from "$lib/webapp/startupPrefetch";
@@ -166,10 +167,10 @@
           confirmed = true;
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (request === controller) {
           confirmed = false;
-          setPlugins([]);
+          if (!temporaryRuntimeFailure(error)) setPlugins([]);
         }
       })
       .finally(() => {
@@ -177,7 +178,10 @@
         if (request !== controller) return;
         loading = false;
         request = null;
-        revalidateTimer = setTimeout(() => refreshRuntime(currentClient), REVALIDATE_AFTER_MS);
+        revalidateTimer = setTimeout(
+          () => refreshRuntime(currentClient),
+          confirmed ? REVALIDATE_AFTER_MS : 10000
+        );
       });
   }
 

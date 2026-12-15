@@ -8,6 +8,7 @@
     type UserExtensionView,
     type ExtensionHost,
   } from "$lib/webapp/extensionHost";
+  import { sameViewContext } from "$lib/webapp/extensionRuntime";
   import { retainExtensionStyles } from "$lib/webapp/extensionStyles";
   import type { ApiClient } from "$lib/webapp/publicApi";
 
@@ -37,7 +38,7 @@
     context?: Record<string, unknown>;
     status?: "loading" | "ready" | "failed";
   } = $props();
-  let target: HTMLElement;
+  let target = $state<HTMLElement>();
   let module = $state<Module | null>(null);
   let instance: unknown;
   let instanceMounted = false;
@@ -64,7 +65,6 @@
     } catch {
       /* Continue restoring Core. */
     }
-    target?.replaceChildren();
     releaseStyles(true);
     resolveDialog(false);
   }
@@ -85,10 +85,14 @@
   const viewProps = $derived({ host, language, context });
 
   $effect(() => {
-    if (!module || status === "failed" || previousProps === viewProps) return;
+    if (!target || !module || status === "failed" || previousProps === viewProps) return;
     try {
       if (module.updateView) module.updateView(instance, viewProps);
-      else {
+      else if (
+        previousProps?.host !== viewProps.host ||
+        previousProps.language !== viewProps.language ||
+        !sameViewContext(previousProps.context, viewProps.context)
+      ) {
         unmountInstance();
         instance = module.mountView(view.view, target, viewProps);
         instanceMounted = true;
@@ -109,7 +113,7 @@
     releaseStyles = retainExtensionStyles(plugin.styles || []);
     void import(/* @vite-ignore */ plugin.entry)
       .then((loaded: Module) => {
-        if (disposed) return;
+        if (disposed || !target) return;
         if (typeof loaded.mountView !== "function" || typeof loaded.unmountView !== "function")
           throw new Error("invalid_extension_module");
         module = loaded;
@@ -137,13 +141,14 @@
 
 {#if status === "failed"}<p role="alert">{t("wa_extension_unavailable")}</p>{/if}
 {#if notice}<p role="status">{notice}</p>{/if}
-<div
-  bind:this={target}
-  class="plugin-host"
-  data-user-plugin={plugin.id}
-  data-plugin-view={view.id}
-  hidden={status === "failed"}
-></div>
+{#if status !== "failed"}
+  <div
+    bind:this={target}
+    class="plugin-host"
+    data-user-plugin={plugin.id}
+    data-plugin-view={view.id}
+  ></div>
+{/if}
 <Dialog
   open={confirmOpen}
   title={t("wa_confirm")}
