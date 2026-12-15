@@ -21,7 +21,7 @@
   import SettingsLoadStatus from "./SettingsLoadStatus.svelte";
   import SettingsDisclosureTrigger from "./SettingsDisclosureTrigger.svelte";
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
-  import AdministratorsSubsection from "./AdministratorsSubsection.svelte";
+  import GeneralAccessSubsections from "./GeneralAccessSubsections.svelte";
   import PaymentMethodsOrderField from "./PaymentMethodsOrderField.svelte";
   import MinorMoneyField from "./MinorMoneyField.svelte";
   import BalanceSettingsLink from "./BalanceSettingsLink.svelte";
@@ -903,11 +903,11 @@
                 {@render renderGroupedFields(section, rootGroup)}
               {/if}
               {#if section.id === "general"}
-                <AdministratorsSubsection
+                <GeneralAccessSubsections
                   {at}
-                  contentId={settingsDisclosureId("subsection", "general", "administrators")}
-                  onToggle={() => toggleSettingsSubsection("general", "administrators")}
-                  open={(settingsOpenSubsections.general || []).includes("administrators")}
+                  contentId={(id) => settingsDisclosureId("subsection", "general", id)}
+                  isOpen={(id) => (settingsOpenSubsections.general || []).includes(id)}
+                  onToggle={(id) => toggleSettingsSubsection("general", id)}
                 />
               {/if}
               {#if labelGroups.length}

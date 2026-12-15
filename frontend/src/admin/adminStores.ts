@@ -14,6 +14,7 @@ import { createTariffsStore } from "../lib/admin/stores/tariffsStore.js";
 import { createThemesStore } from "../lib/admin/stores/themesStore.js";
 import { createTranslationsStore } from "../lib/admin/stores/translationsStore.js";
 import { createUsersStore } from "../lib/admin/stores/usersStore.js";
+import { createApiTokenApi } from "../lib/admin/apiTokenApi.js";
 import { createRoleApi } from "../lib/admin/roleApi.js";
 import {
   setAdsStore,
@@ -33,6 +34,7 @@ import {
   setThemesStore,
   setTranslationsStore,
   setUsersStore,
+  setApiTokenApi,
   setRoleApi,
 } from "../lib/admin/context";
 import type { TariffsCatalog } from "../lib/admin/stores/tariffsStore";
@@ -167,6 +169,7 @@ export function createAdminStores({
   setSettingsStore(settingsStore);
   setUsersStore(usersStore);
   setRoleApi(createRoleApi(api as never));
+  setApiTokenApi(createApiTokenApi(api as never));
   setTariffsStore(tariffsStore);
   setThemesStore(themesStore);
   setTranslationsStore(translationsStore);

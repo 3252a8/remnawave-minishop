@@ -169,6 +169,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0155_promo_per_user_limit",
     "0156_audience_tariffs",
     "0157_checkout_layouts",
+    "0158_admin_api_tokens",
 ]
 
 

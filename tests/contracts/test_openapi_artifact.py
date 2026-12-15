@@ -163,6 +163,8 @@ def test_openapi_json_responses_use_ok_envelope():
 
     for path, methods in document["paths"].items():
         for method, operation in methods.items():
+            if operation.get("x-wire-protocol"):
+                continue  # A declared foreign protocol, such as JSON-RPC for MCP.
             response = operation["responses"]["200"]
             content = response.get("content", {})
             json_response = content.get("application/json")

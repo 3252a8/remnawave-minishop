@@ -1592,6 +1592,257 @@
         "title": "AdminAdsListOut",
         "type": "object"
       },
+      "AdminApiAreaOut": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "high_risk_read": {
+            "title": "High Risk Read",
+            "type": "boolean"
+          },
+          "high_risk_write": {
+            "title": "High Risk Write",
+            "type": "boolean"
+          },
+          "read_operations": {
+            "title": "Read Operations",
+            "type": "integer"
+          },
+          "write_operations": {
+            "title": "Write Operations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "area",
+          "read_operations",
+          "write_operations",
+          "high_risk_read",
+          "high_risk_write"
+        ],
+        "title": "AdminApiAreaOut",
+        "type": "object"
+      },
+      "AdminApiTokenCreateBody": {
+        "properties": {
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 90,
+            "title": "Expires In Days"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "title": "AdminApiTokenCreateBody",
+        "type": "object"
+      },
+      "AdminApiTokenCreatedOut": {
+        "properties": {
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/AdminApiTokenOut"
+          }
+        },
+        "required": [
+          "token",
+          "secret"
+        ],
+        "title": "AdminApiTokenCreatedOut",
+        "type": "object"
+      },
+      "AdminApiTokenOut": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "is_own": {
+            "title": "Is Own",
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "last_used_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used Ip"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Label"
+          },
+          "owner_user_id": {
+            "title": "Owner User Id",
+            "type": "integer"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "token_hint": {
+            "title": "Token Hint",
+            "type": "string"
+          },
+          "token_id": {
+            "title": "Token Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token_id",
+          "name",
+          "token_hint",
+          "scopes",
+          "status",
+          "owner_user_id",
+          "owner_label",
+          "is_own",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "last_used_ip",
+          "revoked_at"
+        ],
+        "title": "AdminApiTokenOut",
+        "type": "object"
+      },
+      "AdminApiTokensListOut": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AdminApiAreaOut"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "mcp_path": {
+            "title": "Mcp Path",
+            "type": "string"
+          },
+          "token_prefix": {
+            "title": "Token Prefix",
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/AdminApiTokenOut"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens",
+          "areas",
+          "mcp_path",
+          "token_prefix",
+          "is_owner"
+        ],
+        "title": "AdminApiTokensListOut",
+        "type": "object"
+      },
       "AdminAudienceSnapshotOut": {
         "properties": {
           "date": {
@@ -3933,6 +4184,110 @@
           "total"
         ],
         "title": "AdminLogsListOut",
+        "type": "object"
+      },
+      "AdminMcpMessage": {
+        "description": "One JSON-RPC 2.0 request or notification of the Model Context Protocol.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Id"
+          },
+          "jsonrpc": {
+            "const": "2.0",
+            "title": "Jsonrpc",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Params"
+          }
+        },
+        "required": [
+          "jsonrpc",
+          "method"
+        ],
+        "title": "AdminMcpMessage",
+        "type": "object"
+      },
+      "AdminMcpReply": {
+        "description": "A JSON-RPC 2.0 response; notifications are answered with 202 and no body.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Id"
+          },
+          "jsonrpc": {
+            "const": "2.0",
+            "title": "Jsonrpc",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result"
+          }
+        },
+        "required": [
+          "jsonrpc"
+        ],
+        "title": "AdminMcpReply",
         "type": "object"
       },
       "AdminMeOut": {
@@ -28878,6 +29233,159 @@
         ]
       }
     },
+    "/api/admin/api-tokens": {
+      "get": {
+        "operationId": "get_admin_api_tokens_list_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminApiTokensListOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Api Tokens List",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_api_token_create_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminApiTokenCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminApiTokenCreatedOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Api Token Create",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/api-tokens/{token_id}/revoke": {
+      "post": {
+        "operationId": "post_admin_api_token_revoke_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "token": {
+                      "$ref": "#/components/schemas/AdminApiTokenOut"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "token"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Api Token Revoke",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/appearance/favicon": {
       "post": {
         "operationId": "post_admin_appearance_favicon_upload_route",
@@ -32182,6 +32690,46 @@
         "tags": [
           "admin"
         ]
+      }
+    },
+    "/api/admin/mcp": {
+      "post": {
+        "operationId": "post_admin_mcp_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMcpMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMcpReply"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Mcp",
+        "tags": [
+          "admin"
+        ],
+        "x-wire-protocol": "json-rpc"
       }
     },
     "/api/admin/me": {

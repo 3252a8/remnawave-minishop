@@ -9,6 +9,11 @@ from .ads import (
     admin_ad_toggle_route,
     admin_ads_list_route,
 )
+from .api_tokens import (
+    admin_api_token_create_route,
+    admin_api_token_revoke_route,
+    admin_api_tokens_list_route,
+)
 from .backups import (
     admin_backup_detail_route,
     admin_backup_download_route,
@@ -70,6 +75,7 @@ from .marketing_audiences import (
     admin_audience_save_route,
     admin_audiences_route,
 )
+from .mcp import admin_mcp_route
 from .message_targets import admin_message_targets_route
 from .panel import (
     admin_panel_external_squads_route,
@@ -258,6 +264,10 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/telegram-emoji/previews", admin_telegram_emoji_previews_route)
     router.add_get("/api/admin/telegram-emoji/media/{emoji_id}", admin_telegram_emoji_media_route)
     router.add_get("/api/admin/me", admin_me_route)
+    router.add_get("/api/admin/api-tokens", admin_api_tokens_list_route)
+    router.add_post("/api/admin/api-tokens", admin_api_token_create_route)
+    router.add_post("/api/admin/api-tokens/{token_id:\\d+}/revoke", admin_api_token_revoke_route)
+    router.add_post("/api/admin/mcp", admin_mcp_route)
     router.add_get("/api/admin/roles", admin_roles_list_route)
     router.add_get("/api/admin/roles/candidates", admin_role_candidates_route)
     router.add_post("/api/admin/roles", admin_role_grant_route)

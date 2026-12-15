@@ -15,6 +15,7 @@ import type { TariffsStore } from "./stores/tariffsStore";
 import type { ThemesStore } from "./stores/themesStore";
 import type { TranslationsStore } from "./stores/translationsStore";
 import type { UsersStore } from "./stores/usersStore";
+import type { ApiTokenApi } from "./apiTokenApi";
 import type { RoleApi } from "./roleApi";
 import type { ApiClient } from "../webapp/publicApi";
 
@@ -31,6 +32,7 @@ export const [getAdminSupportStore, setAdminSupportStore] = createContext<AdminS
 export const [getSettingsStore, setSettingsStore] = createContext<SettingsStore>();
 export const [getUsersStore, setUsersStore] = createContext<UsersStore>();
 export const [getRoleApi, setRoleApi] = createContext<RoleApi>();
+export const [getApiTokenApi, setApiTokenApi] = createContext<ApiTokenApi>();
 export const [getTariffsStore, setTariffsStore] = createContext<TariffsStore>();
 export const [getThemesStore, setThemesStore] = createContext<ThemesStore>();
 export const [getTranslationsStore, setTranslationsStore] = createContext<TranslationsStore>();

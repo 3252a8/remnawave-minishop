@@ -43,6 +43,9 @@ class RouteContract:
     models: tuple[type[BaseModel], ...] = field(default_factory=tuple)
     security: list[dict[str, list[Any]]] | None = None
     query_parameters: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    # A route that speaks another wire protocol (for example JSON-RPC for MCP)
+    # instead of the ``{"ok": …}`` envelope names it here; OpenAPI marks it.
+    wire_protocol: str | None = None
 
 
 _CONTRACTS: dict[str, RouteContract] = {}

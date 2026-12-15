@@ -14,6 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from bot.app.controllers.dispatcher_context import get_dispatcher_bot_username
 from bot.middlewares.i18n import JsonI18n
 from bot.payment_providers import iter_service_keys
+from bot.services.admin_api_tokens import AdminApiTokenContext
 from bot.services.email_auth_service import EmailAuthService
 from bot.services.notification_service import NotificationService
 from bot.services.panel_api_service import PanelApiService
@@ -44,6 +45,9 @@ SETTINGS: web.AppKey[Settings] = web.AppKey("settings", Settings)
 SESSION_FACTORY: web.AppKey[sessionmaker] = web.AppKey("async_session_factory", sessionmaker)
 I18N: web.AppKey[JsonI18n | None] = web.AppKey("i18n", object)
 BOT_USERNAME: web.AppKey[str] = web.AppKey("bot_username", str)
+ADMIN_API_TOKEN: web.RequestKey[AdminApiTokenContext] = web.RequestKey(
+    "admin_api_token", AdminApiTokenContext
+)
 
 PANEL_SERVICE: web.AppKey[PanelService] = web.AppKey("panel_service", object)
 SUBSCRIPTION_SERVICE: web.AppKey[SubscriptionService] = web.AppKey(

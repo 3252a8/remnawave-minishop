@@ -9,7 +9,10 @@ from bot.app.web.context import (
 )
 from bot.plugins.packages import package_root, read_state
 from bot.services.account_roles import is_admin
+from bot.services.admin_api_tokens import bearer_admin_api_token
 from db.dal import user_dal
+
+from .api_token_auth import authenticate_admin_api_token
 
 
 def _require_admin_user_id(request: web.Request) -> int:
@@ -45,6 +48,10 @@ async def admin_auth_middleware(
 
     if not request.path.startswith("/api/admin"):
         return await handler(request)
+
+    api_token = bearer_admin_api_token(request.headers.get("Authorization", ""))
+    if api_token is not None:
+        return await authenticate_admin_api_token(request, handler, api_token)
 
     from bot.app.web.session import extract_authenticated_user_id
 
