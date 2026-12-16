@@ -23,7 +23,12 @@
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
-  let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
+  type Props = {
+    at: TranslateFn;
+    currentLang?: string;
+    onOpenUserCard: (userId: number) => void;
+  };
+  let { at, currentLang = "en", onOpenUserCard }: Props = $props();
   const broadcastStore = getBroadcastStore();
   const HISTORY_PAGE_SIZE = 10;
   const ACTIVE_STATUSES = new Set(["scheduled", "queued", "running"]);
@@ -233,6 +238,14 @@
     if (!broadcastStore.broadcastHistory.some((entry) => entry.broadcastId === item.broadcastId)) {
       closeDetails();
     }
+  }
+
+  function recipientId(item: BroadcastHistoryItem): number | null {
+    const targets = item.targets ?? [item.target];
+    if (targets.length !== 1) return null;
+    const match = /^user:(-?\d+)$/.exec(targets[0]);
+    const id = Number(match?.[1]);
+    return Number.isSafeInteger(id) && id !== 0 ? id : null;
   }
 
   function targetLabel(item: BroadcastHistoryItem): string {
@@ -460,6 +473,7 @@
   class="admin-dialog admin-broadcast-dialog"
 >
   {#if selectedBroadcast}
+    {@const userId = recipientId(selectedBroadcast)}
     <div class="broadcast-detail-card">
       <div class="broadcast-detail-status-row">
         {#if selectedBroadcast.status === "completed_with_errors" || selectedBroadcast.status === "failed"}
@@ -486,7 +500,21 @@
       <dl class="broadcast-detail-meta">
         <div>
           <dt>{at("broadcast_label_audience", {}, "Audience")}</dt>
-          <dd>{targetLabel(selectedBroadcast)}</dd>
+          <dd class="broadcast-recipient">
+            {targetLabel(selectedBroadcast)}
+            {#if userId !== null}
+              <AdminButton
+                variant="ghost"
+                size="sm"
+                onclick={() => {
+                  onOpenUserCard(userId);
+                  closeDetails();
+                }}
+              >
+                {at("payments_open_user", {}, "Open user card")}
+              </AdminButton>
+            {/if}
+          </dd>
         </div>
         <div>
           <dt>{at("broadcast_channels_label", {}, "Delivery channels")}</dt>
@@ -751,6 +779,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px 16px;
     margin: 0;
+  }
+  .broadcast-recipient {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
   .broadcast-detail-meta div {
     min-width: 0;

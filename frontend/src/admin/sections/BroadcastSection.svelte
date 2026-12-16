@@ -16,7 +16,12 @@
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
-  let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
+  type Props = {
+    at: TranslateFn;
+    currentLang?: string;
+    onOpenUserCard: (userId: number) => void;
+  };
+  let { at, currentLang = "en", onOpenUserCard }: Props = $props();
   const api = getAdminApi();
   type Survey = Extract<GetResponse<"/api/admin/surveys/options">, { ok: true }>["surveys"][number];
   let surveys = $state<Survey[]>([]);
@@ -504,7 +509,7 @@
   </div>
 </div>
 
-<BroadcastHistory {at} {currentLang} />
+<BroadcastHistory {at} {currentLang} {onOpenUserCard} />
 
 <style>
   .broadcast-extras {

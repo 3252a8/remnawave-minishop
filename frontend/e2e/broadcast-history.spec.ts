@@ -1,44 +1,88 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+async function seedBroadcastOptions(page: Page) {
+  await page.addInitScript(() => {
+    type Api = (path: string, options?: RequestInit) => Promise<Record<string, unknown>>;
+    type Bundle = { mount: (target: HTMLElement, props: { api: Api }) => unknown };
+    let bundle: Bundle | undefined;
+    Object.defineProperty(window, "SubscriptionWebAppAdmin", {
+      configurable: true,
+      get: () => bundle,
+      set(value: Bundle) {
+        const mount = value.mount;
+        value.mount = (target, props) => {
+          const api: Api = async (path, options) => {
+            const response = await props.api(path, options);
+            if (path === "/admin/broadcasts") {
+              const broadcasts = response.broadcasts as Record<string, unknown>[];
+              return {
+                ...response,
+                broadcasts: [
+                  ...["user:910002", "user:-910002", "active"].map((target, i) => ({
+                    ...broadcasts[0],
+                    broadcast_id: 501 + i,
+                    target,
+                    targets: [target],
+                    recipient_count: 1,
+                  })),
+                ],
+              };
+            }
+            if (path !== "/admin/broadcast/audience-counts") return response;
+            return {
+              ...response,
+              counts: { ...(response.counts as Record<string, number>), "tariff:hidden": 7 },
+              audiences: [
+                {
+                  target: "tariff:hidden",
+                  label_key: "broadcast_target_tariff_hidden",
+                  fallback_label: "Archived plan",
+                  order: 701,
+                  available: true,
+                  group_label_key: "broadcast_audience_group_tariffs",
+                  group_fallback_label: "Specific tariff",
+                  icon: "tag",
+                },
+              ],
+            };
+          };
+          return mount(target, { ...props, api });
+        };
+        bundle = value;
+      },
+    });
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`personal broadcast opens the recipient card at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seedBroadcastOptions(page);
+    await page.goto("/demo/runtime/admin/broadcast?theme_preview=dark");
+    const rows = page.locator(".broadcast-history-row");
+    const detail = page.getByRole("dialog");
+    const open = detail.getByRole("button", { name: "Открыть карточку пользователя" });
+    await rows.first().click();
+    await expect(detail).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await rows.filter({ hasText: "user:-910002" }).click();
+    await expect(open).toBeVisible();
+    await page.keyboard.press("Escape");
+    await rows.filter({ hasText: "user:910002" }).click();
+    await expect(open).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("recipient.png"), animations: "disabled" });
+    await open.click();
+    await expect(detail).toBeHidden();
+    await expect(page.getByRole("tab", { name: "Устройства", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/users\/ms_100000000000400080000000000de2b2/);
+  });
+}
 
 for (const width of [1440, 768, 390]) {
   test(`hidden tariff audience is selectable at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.addInitScript(() => {
-      type Api = (path: string, options?: RequestInit) => Promise<Record<string, unknown>>;
-      type Bundle = { mount: (target: HTMLElement, props: { api: Api }) => unknown };
-      let bundle: Bundle | undefined;
-      Object.defineProperty(window, "SubscriptionWebAppAdmin", {
-        configurable: true,
-        get: () => bundle,
-        set(value: Bundle) {
-          const mount = value.mount;
-          value.mount = (target, props) => {
-            const api: Api = async (path, options) => {
-              const response = await props.api(path, options);
-              if (path !== "/admin/broadcast/audience-counts") return response;
-              return {
-                ...response,
-                counts: { ...(response.counts as Record<string, number>), "tariff:hidden": 7 },
-                audiences: [
-                  {
-                    target: "tariff:hidden",
-                    label_key: "broadcast_target_tariff_hidden",
-                    fallback_label: "Archived plan",
-                    order: 701,
-                    available: true,
-                    group_label_key: "broadcast_audience_group_tariffs",
-                    group_fallback_label: "Specific tariff",
-                    icon: "tag",
-                  },
-                ],
-              };
-            };
-            return mount(target, { ...props, api });
-          };
-          bundle = value;
-        },
-      });
-    });
+    await seedBroadcastOptions(page);
     await page.goto("/demo/runtime/admin/broadcast?theme_preview=dark");
     const audience = page.getByRole("combobox", { name: "Аудитория", exact: true });
     await expect(audience).not.toContainText("...");
