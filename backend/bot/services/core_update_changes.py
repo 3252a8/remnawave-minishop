@@ -24,6 +24,9 @@ _PULL = re.compile(rf"https://github\.com/{_PROJECT}/pull/([1-9]\d*)\b")
 _PR_MESSAGE = re.compile(r"\b(?:pull request|PR) #([1-9]\d*)\b", re.IGNORECASE)
 _SQUASH = re.compile(r" \(#([1-9]\d*)\)$")
 _CATEGORIES = ("upgrade", "added", "changed", "fixed", "performance", "docs")
+# A bullet ends at a blank line before unindented text, such as the compare link of a release.
+_BULLET_END = re.compile(r"\n[ \t]*\r?\n(?=\S)")
+_SENTENCE = re.compile(r"(?<=[.!?…])\s+(?=[«\"(\[0-9A-ZА-ЯЁ])")
 _cache = AsyncTTLCache(ttl_seconds=1800, max_entries=16, load_timeout=15)
 
 
@@ -63,7 +66,7 @@ def _entries(markdown: str) -> list[UpdateEntry]:
         elif block.startswith("### "):
             category = block.splitlines()[0][4:].strip()
         elif block.startswith(("- ", "* ")):
-            body = " ".join(block[2:].split())
+            body = " ".join(_BULLET_END.split(block[2:], maxsplit=1)[0].split())
             revisions = list(dict.fromkeys(_COMMIT.findall(body)))
             pulls = sorted({int(number) for number in _PULL.findall(body)})
             body = re.sub(r"\[([^\]]*)\]\(([^)]+)\)", _link_text, body)
@@ -89,18 +92,43 @@ def _link_text(match: re.Match[str]) -> str:
     return match[1]
 
 
+def _sentences(text: str) -> list[str]:
+    return [sentence for sentence in _SENTENCE.split(text) if sentence]
+
+
+def _addition(entry: UpdateEntry, previous: list[tuple[set[str], set[str]]]) -> str:
+    """Keep only the sentences a later commit appended to an existing bullet."""
+    sentences = _sentences(entry.text)
+    known: set[str] = set()
+    current = set(sentences)
+    for parts, revisions in previous:
+        shared = len(parts & current)
+        if shared == len(current):
+            return ""  # A shortened bullet, even if most of it was removed.
+        if shared and (not revisions.isdisjoint(entry.revisions) or 2 * shared >= len(parts)):
+            known |= parts
+    return " ".join(sentence for sentence in sentences if sentence not in known)
+
+
 def compare_entries(
     before: str, after: str, commits: list[UpdateCommit], *, complete: bool
 ) -> list[UpdateEntry]:
     # Moving dev bullets into a release, rewrapping a paragraph or adding its
     # attribution in the next commit must not announce the same change again.
-    seen = {entry.text for entry in _entries(before)}
+    original = _entries(before)
+    seen = {entry.text for entry in original}
+    previous = [(set(_sentences(old.text)), set(old.revisions)) for old in original]
     by_revision = {commit.revision: commit.pull for commit in commits}
     result = []
     for entry in _entries(after):
         if entry.text in seen:
             continue
         seen.add(entry.text)
+        # A fix that extends the description of a merged feature announces the
+        # extension, not the whole feature again.
+        entry.text = _addition(entry, previous)
+        if not entry.text:
+            continue
         if complete:
             entry.revisions = [sha for sha in entry.revisions if sha in by_revision]
         entry.pulls = sorted(
