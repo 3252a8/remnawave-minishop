@@ -648,6 +648,21 @@ def remove_plugin(root: Path, plugin_id: str, actor: int, generation: int) -> di
         return state
 
 
+def image_serves_selection(state: dict[str, Any]) -> bool:
+    """Whether this image carries every enabled package built into an image.
+
+    A package built from source ships only inside its image. During an update
+    the next image's migration selects its own build while this one still runs,
+    and only the image that selected a generation can start it.
+    """
+    for plugin_id, entry in state["installations"].items():
+        if entry["enabled"] and is_bundled(plugin_id, entry):
+            shipped = blacklist_installation()
+            if not shipped or entry["digest"] != shipped["digest"]:
+                return False
+    return True
+
+
 def managed_entry_points(root: Path) -> list[metadata.EntryPoint]:
     """Expose only the selected generation to Python's existing Plugin API."""
     if not generation_is_current():
@@ -657,8 +672,7 @@ def managed_entry_points(root: Path) -> list[metadata.EntryPoint]:
         if not entry["enabled"]:
             continue
         if is_bundled(plugin_id, entry):
-            shipped = blacklist_installation()
-            if not shipped or entry["digest"] != shipped["digest"]:
+            if not image_serves_selection({"installations": {plugin_id: entry}}):
                 raise PluginPackageError("image_package_backend_not_ready")
             entry_points.append(
                 metadata.EntryPoint(
