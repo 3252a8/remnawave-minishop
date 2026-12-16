@@ -266,11 +266,14 @@
   }
 
   async function closeBulkAction(results: readonly BulkUserActionResult[]) {
-    const users = new Map(selectedUsers);
-    for (const result of results) {
-      if (result.status !== "rejected") users.delete(result.userId);
+    if (results.length) {
+      const users = new Map<UserId, BulkSelectionUser>();
+      for (const result of results) {
+        const user = selectedUsers.get(result.userId);
+        if (result.status === "rejected" && user) users.set(result.userId, user);
+      }
+      selection = { scope: selectionScope, users };
     }
-    selection = { scope: selectionScope, users };
     bulkAction = null;
     await tick();
     if (bulkTrigger?.isConnected) bulkTrigger.focus();

@@ -105,7 +105,7 @@ const adminScreens = [
   ["admin.users.1366", "/admin/users", { viewports: ["desktop"], captureWidth: 1366 }],
   ["admin.users.bulk-selected", "/admin/users", { steps: selectTwoUsers, fullPage: false }],
   ["admin.users.bulk-menu", "/admin/users", { steps: openBulkUserMenu, fullPage: false }],
-  ...["extend", "traffic-reset", "subscription-reissue", "delete"].map((action) => [
+  ...["extend", "reset-trial", "traffic-reset", "subscription-reissue", "delete"].map((action) => [
     `admin.users.bulk-${action}`,
     "/admin/users",
     {

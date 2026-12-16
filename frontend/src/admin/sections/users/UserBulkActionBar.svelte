@@ -3,6 +3,7 @@
     CalendarDays,
     ChevronDown,
     ExternalLink,
+    History,
     Plus,
     RefreshCw,
     RotateCcw,
@@ -28,6 +29,7 @@
       actions: [
         { type: "extend", icon: CalendarDays },
         { type: "tariff", icon: RefreshCw },
+        { type: "reset-trial", icon: History },
       ],
     },
     {
