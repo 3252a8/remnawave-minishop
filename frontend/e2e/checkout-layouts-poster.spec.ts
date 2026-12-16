@@ -1029,8 +1029,9 @@ test.describe("in the template editor", () => {
   async function openCopy(page: Page, key: string): Promise<Locator> {
     await page.setViewportSize({ width: 1440, height: 960 });
     await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
-    const copy = page.locator(`[data-layout-key="${key}"]`);
-    await copy.getByRole("button", { name: /^Копировать и изменить/ }).click();
+    const card = page.locator(`[data-layout-key="${key}"]`);
+    await card.getByRole("button", { name: /^Ещё действия/ }).click();
+    await page.getByRole("button", { name: /^Сделать копию «/ }).click();
     const editor = page.locator(".cb-editor-dialog");
     await expect(editor.locator(".cb-editor")).toBeVisible();
     return editor;

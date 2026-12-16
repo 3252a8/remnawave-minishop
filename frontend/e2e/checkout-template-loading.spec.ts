@@ -175,7 +175,7 @@ test("the template editor is loaded when somebody reaches for a template", async
   await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
   const edit = page
     .locator("[data-checkout-layouts]")
-    .getByRole("button", { name: "Изменить «Классический»" });
+    .getByRole("button", { name: "Настроить «Классический»" });
   await edit.waitFor();
   expect(requests).toEqual([]);
   await edit.hover();
@@ -191,9 +191,9 @@ test("the library says so when the template editor cannot be loaded", async ({ p
   );
   await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
   const library = page.locator("[data-checkout-layouts]");
-  await library.getByRole("button", { name: "Изменить «Классический»" }).click();
+  await library.getByRole("button", { name: "Настроить «Классический»" }).click();
   await expect(library.getByRole("alert")).toHaveText("Не получилось. Попробуйте ещё раз.");
   await page.unroute("**/*.checkoutEditorParts.*.js");
-  await library.getByRole("button", { name: "Изменить «Классический»" }).click();
+  await library.getByRole("button", { name: "Настроить «Классический»" }).click();
   await expect(page.locator(".cb-editor-dialog .cb-editor")).toBeVisible();
 });

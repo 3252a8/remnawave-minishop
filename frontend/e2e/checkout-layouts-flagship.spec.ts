@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { copyTemplate } from "./checkoutEditor";
 
 // The mechanics the flagship showcase is made of. None of them belongs to it
 // alone: the same options are checked in other templates and windows too.
@@ -852,11 +853,7 @@ test.describe("money in the bar and the tiles", () => {
   }) => {
     await page.setViewportSize({ width: 1340, height: 900 });
     await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
-    await page
-      .locator('[data-checkout-layouts] [data-layout-key="compact"]')
-      .getByRole("button", { name: "Копировать и изменить «Компактный»" })
-      .click();
-    const editor = page.locator(".cb-editor-dialog");
+    const editor = await copyTemplate(page, "Компактный");
     await editor.locator('.cb-rail-item[data-step="tariff_change"]').click();
     // The demo's own first target has the key of a tariff of the shop: nobody chose that one.
     const targets = editor

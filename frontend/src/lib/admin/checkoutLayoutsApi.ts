@@ -95,6 +95,27 @@ export async function deleteCheckoutLayout(api: AdminApi, key: string): Promise<
   unwrap(await api(layoutPath(key), { method: "DELETE" as const }));
 }
 
+/**
+ * Saves the changes made to a built-in template as a new template of the shop's own:
+ * built-ins are never changed. A copy the server would not take is not left behind.
+ */
+export async function saveAsOwnCheckoutLayout(
+  api: AdminApi,
+  basedOn: string,
+  layout: CheckoutLayout,
+  name: LocalizedText
+): Promise<CheckoutLayoutItem> {
+  const created = await copyCheckoutLayout(api, basedOn, name);
+  try {
+    // The library tells an own version of a built-in by its base.
+    const own = { ...layout, key: created.key, name, based_on: basedOn };
+    return await saveCheckoutLayout(api, created.key, own);
+  } catch (cause) {
+    await deleteCheckoutLayout(api, created.key).catch(() => undefined);
+    throw cause;
+  }
+}
+
 /** `null` returns the shop to the classic checkout. */
 export async function activateCheckoutLayout(
   api: AdminApi,

@@ -1021,8 +1021,7 @@ test("the editor offers figures in groups, and the preview takes one", async ({ 
   await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
   await page
     .locator('[data-layout-key="prism"]')
-    .getByRole("button", { name: /Копировать/ })
-    .first()
+    .getByRole("button", { name: /^Настроить/ })
     .click();
   const editor = page.locator(".cb-editor-dialog");
   await editor.locator(".cb-look-set").first().click();
@@ -1092,8 +1091,7 @@ test("the editor offers the ways to choose a tariff", async ({ page }) => {
   await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
   await page
     .locator('[data-layout-key="prism"]')
-    .getByRole("button", { name: /Копировать/ })
-    .first()
+    .getByRole("button", { name: /^Настроить/ })
     .click();
   const editor = page.locator(".cb-editor-dialog");
   await editor.locator('.cb-rail-item[data-step="first_purchase"]').click();

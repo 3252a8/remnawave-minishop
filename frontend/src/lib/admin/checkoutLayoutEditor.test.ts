@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   CHECKOUT_NAME_LIMIT,
   copiedName,
+  nameIn,
+  oneName,
   cornerMark,
   isLayoutDirty,
   isTariffLookError,
@@ -129,5 +131,15 @@ describe("the name of a copy", () => {
     // Signs outside the basic plane count as one, as the server counts them.
     expect([...copiedName("🎁".repeat(60), ru)].length).toBeLessThanOrEqual(CHECKOUT_NAME_LIMIT);
     expect(copiedName("🎁".repeat(60), ru)).not.toContain("\ufffd");
+  });
+
+  it("keeps one name, under the admin's language, that every language reads", () => {
+    expect(oneName("Витрина к празднику", "ru")).toEqual({ ru: "Витрина к празднику" });
+    expect(oneName("   ", "ru")).toEqual({});
+    expect([...(oneName("Я".repeat(80), "en").en ?? "")].length).toBe(CHECKOUT_NAME_LIMIT);
+    expect(nameIn({ ru: "Моя витрина", en: "My showcase" }, "en")).toBe("My showcase");
+    expect(nameIn({ ru: "Моя витрина" }, "en")).toBe("Моя витрина");
+    expect(nameIn({ en: "Showcase" }, "ru")).toBe("Showcase");
+    expect(nameIn(undefined, "ru")).toBe("");
   });
 });

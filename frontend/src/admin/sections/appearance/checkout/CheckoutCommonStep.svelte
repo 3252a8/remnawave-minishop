@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { Textarea } from "$components/ui/index.js";
+  import { Input, Textarea } from "$components/ui/index.js";
   import type { CheckoutLayout, CheckoutTariffAppearance } from "$lib/checkout/layout";
-  import { CHECKOUT_NAME_LIMIT } from "$lib/admin/checkoutLayoutEditor";
+  import { CHECKOUT_NAME_LIMIT, nameIn, oneName } from "$lib/admin/checkoutLayoutEditor";
   import type { CheckoutPicture } from "$lib/admin/checkoutLayoutsApi";
   import type { CheckoutPictures } from "$lib/admin/checkoutPictures.svelte";
   import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
   import type { CheckoutStoreSettings } from "$lib/admin/checkoutStoreSettings.svelte";
   import type { Translate } from "$lib/webapp/types";
-  import CheckoutLanguageFields from "./CheckoutLanguageFields.svelte";
   import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
   import CheckoutTariffLooks from "./CheckoutTariffLooks.svelte";
   import type { CheckoutLabels, TariffRow } from "./checkoutLabels";
@@ -26,7 +25,7 @@
     tariffsLoading = false,
     tariffsFailed = false,
     classic = false,
-    readOnly = false,
+    language = "ru",
     nameMissing = false,
     descriptionHidden = false,
     errorPath = "",
@@ -49,7 +48,8 @@
     tariffsLoading?: boolean;
     tariffsFailed?: boolean;
     classic?: boolean;
-    readOnly?: boolean;
+    /** The admin's language: the template's name is kept under it. */
+    language?: string;
     nameMissing?: boolean;
     /** No screen of this template shows the description. */
     descriptionHidden?: boolean;
@@ -73,27 +73,25 @@
   });
 </script>
 
-{#if !readOnly}
-  <section
-    class="cb-card"
-    data-section="name"
-    class:has-error={errorSection === "name" || nameMissing}
-  >
-    <h3>{at("checkout_layout_name")}</h3>
-    <div class="cb-card-body">
-      <CheckoutLanguageFields
-        {at}
-        name={at("checkout_layout_name")}
-        value={layout.name}
-        limit={CHECKOUT_NAME_LIMIT}
-        onchange={(name) => onname(name || {})}
-      />
-      {#if nameMissing}<p class="cb-note is-error" role="alert">
-          {at("checkout_layout_name_required")}
-        </p>{/if}
-    </div>
-  </section>
-{/if}
+<section
+  class="cb-card"
+  data-section="name"
+  class:has-error={errorSection === "name" || nameMissing}
+>
+  <h3>{at("checkout_layout_name")}</h3>
+  <div class="cb-card-body">
+    <Input
+      controlSize="md"
+      value={nameIn(layout.name, language)}
+      maxlength={CHECKOUT_NAME_LIMIT}
+      aria-label={at("checkout_layout_name")}
+      oninput={(event) => onname(oneName(event.currentTarget.value, language))}
+    />
+    {#if nameMissing}<p class="cb-note is-error" role="alert">
+        {at("checkout_layout_name_required")}
+      </p>{/if}
+  </div>
+</section>
 {#if !classic}
   <section class="cb-card" data-section="looks" class:has-error={errorSection === "looks"}>
     <h3>{at("checkout_layout_section_looks")}</h3>
@@ -108,7 +106,6 @@
       shown={shownLooks}
       bind:chosen={openTariff}
       {stage}
-      disabled={readOnly}
       {errorPath}
       onchange={ontariff}
       place={tariffPlace}

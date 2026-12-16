@@ -489,3 +489,68 @@
     transition: none;
   }
 }
+
+/* The editor head lives in the dialog header, outside `.cb-editor`. */
+.cb-editor-dialog .cb-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+.cb-editor-dialog .cb-editor-title {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  min-width: 0;
+}
+.cb-editor-dialog .cb-editor-title h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.cb-editor-dialog .cb-editor-state {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+.cb-editor-dialog .cb-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Phones: the name on the first line, the actions on the second. */
+@media (max-width: 620px) {
+  .cb-editor-dialog .cb-editor-head {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .cb-editor-dialog .cb-editor-title {
+    display: grid;
+  }
+  .cb-editor-dialog .cb-editor-actions {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cb-editor-dialog .cb-editor-actions > .admin-btn {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+  .cb-editor-dialog .cb-editor-actions > .cb-head-export {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  .cb-editor-dialog .cb-editor-actions > .cb-head-export span {
+    display: none;
+  }
+}
+/* 320 px holds the words of three buttons, not their icons too. */
+@media (max-width: 360px) {
+  .cb-editor-dialog .cb-editor-actions > .admin-btn:not(.cb-head-export) svg {
+    display: none;
+  }
+}

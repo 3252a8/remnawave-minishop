@@ -120,6 +120,21 @@ export function setLocalizedValue(
   return Object.keys(next).length ? next : undefined;
 }
 
+/**
+ * A template's name is read in the admin only, so it is one name, kept under the
+ * admin's language; the other languages fall back to it.
+ */
+export function oneName(value: string, language: string): LocalizedText {
+  // Signs outside the basic plane count as one, as the server counts them.
+  const clean = [...value].slice(0, CHECKOUT_NAME_LIMIT).join("");
+  return clean.trim() ? { [language]: clean } : {};
+}
+
+/** The name in the admin's language, or the one a template has in another. */
+export function nameIn(name: LocalizedText | undefined, language: string): string {
+  return name?.[language] || name?.ru || name?.en || Object.values(name || {}).find(Boolean) || "";
+}
+
 /** One or two visible characters (emoji count as one). */
 export function cornerMark(value: string): string {
   return Array.from(value.trim()).slice(0, 2).join("");
