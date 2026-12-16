@@ -9,6 +9,7 @@
     type CheckoutBlock,
     type CheckoutBlockType,
     type CheckoutLayout,
+    type LocalizedText,
     type CheckoutScenario,
     type CheckoutTariffAppearance,
   } from "$lib/checkout/layout";
@@ -68,6 +69,8 @@
   import CheckoutCommonStep from "./CheckoutCommonStep.svelte";
   import CheckoutConfirm from "./CheckoutConfirm.svelte";
   import CheckoutLookTab from "./CheckoutLookTab.svelte";
+  import CheckoutOwnNote from "./CheckoutOwnNote.svelte";
+  import { createOwnVersion, type OwnResult } from "$lib/admin/checkoutOwnVersion.svelte";
   import CheckoutOrderTab from "./CheckoutOrderTab.svelte";
   import CheckoutPictureDelete from "./CheckoutPictureDelete.svelte";
   import CheckoutPreviewPane from "./CheckoutPreviewPane.svelte";
@@ -90,9 +93,11 @@
     tariffsFailed = false,
     previewTariffs = null,
     currentLang = "ru",
+    active = "classic",
+    ownName,
     onclose,
     onsaved,
-    oncopy,
+    onactive,
     onexport,
     onretry,
     onpictures,
@@ -112,9 +117,14 @@
     /** The shop's catalog for the preview. */
     previewTariffs?: CheckoutPreviewTariffs | null;
     currentLang?: string;
+    /** The template the shop shows. */
+    active?: string;
+    /** The name a template made from a built-in starts with. */
+    ownName: (item: CheckoutLayoutItem) => LocalizedText;
     onclose: () => void;
     onsaved: (item: CheckoutLayoutItem) => void;
-    oncopy: (item: CheckoutLayoutItem) => void;
+    /** The shop shows another template now: `null` is classic. */
+    onactive?: (key: string | null) => void;
     onexport: (layout: CheckoutLayout) => void;
     /** Asks for the tariffs again. */
     onretry?: () => void;
@@ -133,6 +143,14 @@
   let error = $state.raw<{ message: string; mark: CheckoutErrorMark | null } | null>(null);
   let notice = $state("");
   let confirmClose = $state(false);
+  // The built-in this template was just made from, and what the shop shows since.
+  const own = createOwnVersion({
+    api: () => api,
+    active: () => active,
+    nameOf: (key) =>
+      layoutName(labels, key, templates.find((entry) => entry.key === key)?.name, currentLang),
+    onactive: (key) => onactive?.(key),
+  });
   let step = $state<CheckoutEditorStep>("template");
   let tab = $state<CheckoutEditorTab>("window");
   // The part open in "Look", by what it is (`blockKeys`): its place may change.
@@ -182,7 +200,10 @@
     const key = item ? `${item.key}:${item.updated_at || ""}` : "";
     if (key === openedKey) return;
     openedKey = key;
-    template = item ? openTemplate(item.layout) : null;
+    // Nothing of a built-in is ever changed: it opens as the template its changes will make.
+    template = item
+      ? openTemplate(item.builtin ? { ...item.layout, name: ownName(item) } : item.layout)
+      : null;
     stored = template?.layout ?? null;
     removingUrl = "";
     if (item) void pictures.load();
@@ -192,6 +213,7 @@
     confirmUnread = false;
     error = null;
     notice = "";
+    own.reset();
     step = "template";
     tab = "window";
     openPart = null;
@@ -203,16 +225,32 @@
     size.reset();
   });
 
-  // A built-in template is only copied. Classic's own choices and the
-  // description are store settings, so those two are changed here as well.
-  const readOnly = $derived(Boolean(item?.builtin));
+  // A built-in is changed like any other template, and saved as a new one of the shop's
+  // own. Classic's few choices and the description are store settings: they are saved
+  // where they are.
+  const builtin = $derived(Boolean(item?.builtin));
   const classic = $derived(Boolean(item) && isClassicCheckoutLayout(item?.layout));
-  const shown = $derived(
-    draft && classic && store?.ready ? withClassicSettings(draft, store) : draft
-  );
+  const shown = $derived(draft);
   // As the server, the preview gives the place of a picture the shop lost to another one.
   const absent = $derived(draft ? pictures.missing(draft) : new Set<string>());
-  const layoutDirty = $derived(!readOnly && isLayoutDirty(draft, savedSignature));
+  const layoutDirty = $derived(isLayoutDirty(draft, savedSignature));
+  // Classic shows the store's choices until something of its own is changed; from then
+  // on its changes make a template of the shop's own, which starts from what it showed.
+  $effect(() => {
+    if (!classic || !store?.ready) return;
+    const settings = {
+      methodsMode: store.methodsMode,
+      addonsExpanded: store.addonsExpanded,
+      valueAnimation: store.valueAnimation,
+    };
+    untrack(() => {
+      if (!template || layoutDirty) return;
+      const next = withClassicSettings(template.layout, settings);
+      if (layoutSignature(next) === savedSignature) return;
+      template = openTemplate(next);
+      stored = template.layout;
+    });
+  });
   const dirty = $derived(layoutDirty || Boolean(item && store?.dirty));
   const title = $derived(
     item ? layoutName(labels, item.key, draft?.name || item.name, currentLang) : ""
@@ -260,17 +298,10 @@
   );
   // Without any name the library card would show the technical key.
   const nameMissing = $derived(
-    !readOnly &&
-      Boolean(draft) &&
-      !Object.values(draft?.name || {}).some((value) => Boolean(value?.trim()))
+    Boolean(draft) && !Object.values(draft?.name || {}).some((value) => Boolean(value?.trim()))
   );
   const hint = $derived.by(() => {
     if (step === "template") return classic ? "" : at("checkout_layout_template_note");
-    if (classic) {
-      return step === BASE_SCREEN
-        ? at("checkout_layout_classic_screen_note_base")
-        : at("checkout_layout_classic_screen_note");
-    }
     return step === BASE_SCREEN
       ? at("checkout_layout_screen_note_base")
       : at("checkout_layout_screen_note");
@@ -284,7 +315,6 @@
   });
 
   function change(next: EditedTemplate) {
-    if (readOnly) return;
     template = next;
     replaced = null;
     notice = "";
@@ -292,7 +322,7 @@
   /** Replaces a lot at once, so it can be taken back with one tap. */
   function replace(next: EditedTemplate, message: string) {
     const before = template;
-    if (!before || readOnly) return;
+    if (!before) return;
     change(next);
     for (const visit of Object.values(visited)) visit.mark = null;
     openPart = null;
@@ -432,14 +462,6 @@
     afterLeave = undefined;
     confirmClose = false;
   }
-  /** A copy starts from what is saved, so unsaved changes ask first. */
-  function copy() {
-    const source = item;
-    if (!source || busy) return;
-    if (!dirty) return oncopy(source);
-    afterLeave = () => oncopy(source);
-    requestClose();
-  }
   /** To the step every screen shares, remembering the control that led there. */
   async function goToShared(control: string) {
     if (step === "template") return;
@@ -513,7 +535,9 @@
     const layout = draft;
     const changed = layoutDirty;
     try {
-      if (changed) {
+      if (changed && builtin) {
+        await makeOwn(item, layout);
+      } else if (changed) {
         const saved = await saveCheckoutLayout(api, item.key, layout, { replaceUnread });
         openedKey = `${saved.key}:${saved.updated_at || ""}`;
         // Only what was sent is saved: changes made meanwhile are still the editor's.
@@ -542,6 +566,31 @@
     // keyboard in the dialog (Escape, Tab), but not away from a field somebody types in.
     else if (!head?.ownerDocument.activeElement?.closest(".cb-editor-dialog")) {
       head?.querySelector<HTMLElement>("[data-editor-back]")?.focus({ preventScroll: true });
+    }
+  }
+  /** The changes of a built-in become a new template, which takes its place in the shop. */
+  async function makeOwn(source: CheckoutLayoutItem, layout: CheckoutLayout) {
+    await own.make(source, layout, layout.name || ownName(source), (saved) => {
+      const mine = (value: CheckoutLayout) => ({ ...value, key: saved.key, based_on: source.key });
+      // The editor stays open on the new template, where it was.
+      openedKey = `${saved.key}:${saved.updated_at || ""}`;
+      stored = mine(layout);
+      if (template) template = { ...template, layout: mine(template.layout) };
+      void pictures.load();
+      onsaved(saved);
+    });
+  }
+  /** The shop shows the new template, or the built-in it came from again. */
+  async function show(key: string, next: OwnResult) {
+    if (busy) return;
+    busy = true;
+    error = null;
+    try {
+      await own.show(key, next);
+    } catch {
+      error = { message: at("checkout_layout_action_failed"), mark: null };
+    } finally {
+      busy = false;
     }
   }
   /** Shows why the template was not saved, and leads to the refused part. */
@@ -660,16 +709,17 @@
           onclick={() => shown && onexport(shown)}
           ><Download size={16} /><span>{at("checkout_layout_export_short")}</span></AdminButton
         >
-        {#if readOnly}
-          <AdminButton class="cb-head-button" disabled={!item || busy} onclick={copy}
-            ><Copy size={16} />{at("checkout_layout_copy_edit")}</AdminButton
-          >
-        {/if}
         <AdminButton
           variant="primary"
           class="cb-head-button"
           disabled={busy || !dirty || nameMissing}
-          onclick={save}><Save size={16} />{busy ? at("btn_saving") : at("save")}</AdminButton
+          data-save
+          onclick={save}
+          ><Save size={16} />{busy
+            ? at("btn_saving")
+            : builtin && layoutDirty
+              ? at("checkout_layout_save_own")
+              : at("save")}</AdminButton
         >
       </div>
     </div>
@@ -678,7 +728,7 @@
     <div
       class="cb-editor"
       data-layout={item.key}
-      data-readonly={readOnly}
+      data-builtin={builtin}
       data-step={step}
       data-preview={size.large && size.beside ? "large" : size.wide ? "wide" : undefined}
     >
@@ -687,7 +737,6 @@
         {labels}
         {step}
         changed={changedScreens}
-        plain={classic}
         errorStep={failed?.step ?? null}
         compact={size.wide}
         onselect={(target) => void selectStep(target)}
@@ -715,22 +764,29 @@
               </h2>
               {#if hint}<p>{hint}</p>{/if}
             </div>
-            {#if !readOnly && step !== "template"}
+            {#if step !== "template"}
               <AdminButton class="cb-head-button" data-take onclick={() => (taking = true)}
                 ><Copy size={16} />{at("checkout_layout_take")}</AdminButton
               >
             {/if}
           </header>
-          {#if readOnly && (step === "template" || !classic)}
-            <p class="cb-note" data-readonly-note>
-              {classic
-                ? at("checkout_layout_classic_note")
-                : at("checkout_layout_builtin_readonly")}
-            </p>
+          {#if builtin || own.madeFrom}
+            {@const from = own.madeFrom}
+            <CheckoutOwnNote
+              {at}
+              source={from ? layoutName(labels, from.key, from.name, currentLang) : title}
+              own={layoutName(labels, "", draft.name, currentLang)}
+              {classic}
+              result={own.result}
+              {busy}
+              onactivate={() => item && void show(item.key, { kind: "activated" })}
+              onrestore={() => from && void show(from.key, { kind: "restored" })}
+            />
           {/if}
           {#if step === "template"}
             <CheckoutCommonStep
               {at}
+              language={currentLang}
               {pictures}
               {labels}
               layout={draft}
@@ -741,7 +797,6 @@
               {tariffsLoading}
               {tariffsFailed}
               {classic}
-              {readOnly}
               {nameMissing}
               {descriptionHidden}
               errorPath={failed ? error?.mark?.path : ""}
@@ -752,9 +807,12 @@
               {onretry}
               onremovepicture={askRemove}
             />
-          {:else if classic}
-            {#if step === BASE_SCREEN && store}<CheckoutClassicScreen {at} {labels} {store} />{/if}
           {:else}
+            {#if classic && step === BASE_SCREEN && store}<CheckoutClassicScreen
+                {at}
+                {labels}
+                {store}
+              />{/if}
             <Tabs.Root class="cb-tabs" value={tab} onValueChange={selectTab}>
               <Tabs.List class="cb-tabs-list" aria-label={at("checkout_layout_tabs")}>
                 {#each CHECKOUT_EDITOR_TABS as name (name)}
@@ -781,13 +839,11 @@
                       "checkout_layout_tab_differs"
                     )}</span
                   >
-                  {#if !readOnly}
-                    <button type="button" data-restore onclick={resetShownTab}
-                      ><Undo2 size={15} aria-hidden="true" />{at(
-                        "checkout_layout_tab_restore"
-                      )}</button
-                    >
-                  {/if}
+                  <button type="button" data-restore onclick={resetShownTab}
+                    ><Undo2 size={15} aria-hidden="true" />{at(
+                      "checkout_layout_tab_restore"
+                    )}</button
+                  >
                 </p>
               {/if}
               <Tabs.Content value={tab} class="cb-tab-body" tabindex={-1} data-tab={tab}>
@@ -799,7 +855,6 @@
                     {labels}
                     {values}
                     {looks}
-                    disabled={readOnly}
                     onpatch={patch}
                     place={screenPlace}
                     ontariff={(key) => void editTariff(key)}
@@ -816,7 +871,6 @@
                       desktop={desktopWindow(values)}
                       memory={visited[screen].removed}
                       balance={Boolean(store?.balancePayment)}
-                      disabled={readOnly}
                       error={failedBlock}
                       onchange={reorder}
                       ondelete={deleteBlock}
@@ -838,7 +892,6 @@
                     {known}
                     {soldMonths}
                     {store}
-                    disabled={readOnly}
                     error={failedBlock}
                     onchange={setBlocks}
                     onpatch={patch}
@@ -847,7 +900,7 @@
                     ontariff={(key) => void editTariff(key)}
                   />
                 {:else}
-                  <CheckoutBehaveTab {at} {labels} {values} disabled={readOnly} onpatch={patch} />
+                  <CheckoutBehaveTab {at} {labels} {values} onpatch={patch} />
                 {/if}
               </Tabs.Content>
             </Tabs.Root>
@@ -928,69 +981,3 @@
   onclose={stay}
   onconfirm={leave}
 />
-
-<style>
-  .cb-editor-head {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-  }
-  .cb-editor-title {
-    flex: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 14px;
-    min-width: 0;
-  }
-  .cb-editor-title h2 {
-    margin: 0;
-    min-width: 0;
-    font-size: 17px;
-    font-weight: 650;
-    overflow-wrap: anywhere;
-  }
-  .cb-editor-state {
-    color: var(--admin-muted);
-    font-size: 13px;
-  }
-  .cb-editor-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  /* Phones: the name on the first line, the actions on the second. */
-  @media (max-width: 620px) {
-    .cb-editor-head {
-      flex-wrap: wrap;
-      gap: 10px 12px;
-    }
-    .cb-editor-title {
-      display: grid;
-    }
-    .cb-editor-actions {
-      flex-basis: 100%;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .cb-editor-actions > :global(.admin-btn) {
-      flex: 1 1 auto;
-      padding-inline: 8px;
-    }
-    .cb-editor-actions > :global(.cb-head-export) {
-      flex: none;
-      width: 44px;
-      padding: 0;
-    }
-    .cb-editor-actions > :global(.cb-head-export span) {
-      display: none;
-    }
-  }
-  /* 320 px holds the words of three buttons, not their icons too. */
-  @media (max-width: 360px) {
-    .cb-editor-actions > :global(.admin-btn:not(.cb-head-export) svg) {
-      display: none;
-    }
-  }
-</style>

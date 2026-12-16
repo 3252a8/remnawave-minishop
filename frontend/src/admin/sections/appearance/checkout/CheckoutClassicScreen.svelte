@@ -6,10 +6,10 @@
   import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
   import type { CheckoutLabels } from "./checkoutLabels";
 
-  // Classic keeps its own markup, so its purchase holds only what that markup can
-  // change, under the names the other templates use for it. The values are store
-  // settings: the paid trial and payment links open in classic whatever template is
-  // active.
+  // What classic's own markup can change, under the names the other templates use
+  // for it. The values are store settings, saved in classic itself: the paid trial and
+  // payment links open in classic whatever template is active. Everything else of
+  // classic is changed in the tabs below and saved as a template of the shop's own.
   let {
     at,
     labels,
@@ -30,29 +30,45 @@
   );
 </script>
 
-<section class="cb-card cb-rows" data-section="classic">
-  <CheckoutSettingRow label={labels.blocks.methods}>
-    <CheckoutSegmented
-      label={labels.blocks.methods}
-      labelHidden
-      value={store.methodsMode === "buttons" ? "grid" : "select"}
-      items={methodItems}
+<section class="cb-card" data-section="classic">
+  <h3>{at("checkout_layout_classic_store_title")}</h3>
+  <div class="cb-card-body cb-classic-note">
+    <p class="cb-note">{at("checkout_layout_classic_screen_note_base")}</p>
+  </div>
+  <div class="cb-rows">
+    <CheckoutSettingRow label={labels.blocks.methods}>
+      <CheckoutSegmented
+        label={labels.blocks.methods}
+        labelHidden
+        value={store.methodsMode === "buttons" ? "grid" : "select"}
+        items={methodItems}
+        disabled={locked}
+        onchange={(view) => store.setMethodsMode(CLASSIC_METHOD_VIEWS[view as MethodView])}
+      />
+    </CheckoutSettingRow>
+    <CheckoutSettingRow
+      label={at("checkout_layout_addons_expanded")}
+      hint={at("checkout_layout_addons_expanded_hint")}
+      checked={store.addonsExpanded}
       disabled={locked}
-      onchange={(view) => store.setMethodsMode(CLASSIC_METHOD_VIEWS[view as MethodView])}
+      onchange={(value) => store.setAddonsExpanded(value)}
     />
-  </CheckoutSettingRow>
-  <CheckoutSettingRow
-    label={at("checkout_layout_addons_expanded")}
-    hint={at("checkout_layout_addons_expanded_hint")}
-    checked={store.addonsExpanded}
-    disabled={locked}
-    onchange={(value) => store.setAddonsExpanded(value)}
-  />
-  <CheckoutSettingRow
-    label={at("checkout_layout_animate_values")}
-    hint={at("checkout_layout_animate_values_hint")}
-    checked={store.valueAnimation}
-    disabled={locked}
-    onchange={(value) => store.setValueAnimation(value)}
-  />
+    <CheckoutSettingRow
+      label={at("checkout_layout_animate_values")}
+      hint={at("checkout_layout_animate_values_hint")}
+      checked={store.valueAnimation}
+      disabled={locked}
+      onchange={(value) => store.setValueAnimation(value)}
+    />
+  </div>
 </section>
+
+<style>
+  /* The words under the heading: the rows below keep their line. */
+  .cb-classic-note {
+    border-bottom: 1px solid var(--admin-border);
+  }
+  .cb-classic-note > :global(.cb-note) {
+    margin-top: 0;
+  }
+</style>

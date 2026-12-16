@@ -95,6 +95,25 @@ export async function deleteCheckoutLayout(api: AdminApi, key: string): Promise<
   unwrap(await api(layoutPath(key), { method: "DELETE" as const }));
 }
 
+/**
+ * The import endpoint validates the complete draft and allocates its key in one
+ * transaction. Never delete a possibly successful save after a lost response.
+ */
+export async function saveAsOwnCheckoutLayout(
+  api: AdminApi,
+  basedOn: string,
+  layout: CheckoutLayout,
+  name: LocalizedText
+): Promise<CheckoutLayoutItem> {
+  const { item } = await importCheckoutLayout(api, {
+    ...layout,
+    key: `${basedOn}-copy`,
+    name,
+    based_on: basedOn,
+  });
+  return item;
+}
+
 /** `null` returns the shop to the classic checkout. */
 export async function activateCheckoutLayout(
   api: AdminApi,

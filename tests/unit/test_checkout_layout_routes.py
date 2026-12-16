@@ -295,6 +295,27 @@ class CheckoutLayoutRouteTests(_RouteTestCase):
         listing = await _call(routes.admin_checkout_layouts_route)
         assert listing["active_key"] is None
 
+    async def test_customized_builtin_is_created_only_after_validation(self) -> None:
+        listing = await _call(routes.admin_checkout_layouts_route)
+        original = next(item for item in listing["layouts"] if item["key"] == "prism")
+        draft = {
+            **original["layout"],
+            "key": "prism-copy",
+            "based_on": "prism",
+            "name": {"ru": "Мой вариант"},
+        }
+        route = routes.admin_checkout_layout_import_route
+        invalid = await _call(route, {"layout": {**draft, "flow": "invalid"}})
+        assert invalid["error"] == "checkout_layout_invalid"
+        saved = (await _call(route, {"layout": draft}))["item"]
+        assert saved["key"] == "prism-copy"
+        assert saved["based_on"] == "prism"
+        assert saved["layout"]["name"] == draft["name"]
+        assert (await _call(route, {"layout": draft}))["item"]["key"] == "prism-copy-2"
+        after = await _call(routes.admin_checkout_layouts_route)
+        assert after["active_key"] == listing["active_key"]
+        assert next(item for item in after["layouts"] if item["key"] == "prism") == original
+
     async def test_import_keeps_a_free_key_and_renames_a_taken_one(self) -> None:
         draft = {
             "schema_version": 1,

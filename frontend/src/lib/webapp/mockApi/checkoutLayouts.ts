@@ -240,8 +240,14 @@ function uniqueKey(base: string, state: Stored): string {
   return key;
 }
 
-function store(state: Stored, layout: CheckoutLayout, basedOn: string | null, name: LocalizedText) {
-  const key = uniqueKey(String(layout.key || basedOn || "layout") + "-copy", state);
+function store(
+  state: Stored,
+  layout: CheckoutLayout,
+  basedOn: string | null,
+  name: LocalizedText,
+  suggestedKey?: string
+) {
+  const key = uniqueKey(suggestedKey || String(layout.key || basedOn || "layout") + "-copy", state);
   const item: Item = {
     key,
     name,
@@ -387,7 +393,7 @@ export function checkoutLayoutsResponse(path: string, options: RequestInit, quer
     if (!draft.ok) return draft;
     const base = BUILTINS.find((item) => item.key === draft.based_on) || BUILTINS[0];
     const name = draft.name && Object.keys(draft.name).length ? draft.name : base.name;
-    const stored = store(state, draft.layout, draft.based_on, name);
+    const stored = store(state, draft.layout, draft.based_on, name, draft.layout.key);
     return { ...stored, missing_pictures: missingPictures(draft.layout) };
   }
   const key = decodeURIComponent(path.slice(BASE_PATH.length + 1));

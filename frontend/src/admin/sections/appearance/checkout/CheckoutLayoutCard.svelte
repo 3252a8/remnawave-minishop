@@ -1,24 +1,16 @@
 <script lang="ts">
   import { AdminButton } from "$components/patterns/admin/index.js";
   import { Popover } from "$components/ui/primitives.js";
-  import {
-    Check,
-    Copy,
-    Download,
-    Ellipsis,
-    Eye,
-    Pencil,
-    Sliders,
-    Trash2,
-  } from "$components/ui/icons.js";
+  import { Check, Copy, Download, Ellipsis, Eye, Trash2 } from "$components/ui/icons.js";
   import type { CheckoutLayoutItem } from "$lib/admin/checkoutLayoutsApi";
   import type { Translate } from "$lib/webapp/types";
   import CheckoutLayoutThumb from "./CheckoutLayoutThumb.svelte";
 
   // One template card of the library. The row under the text always holds the
-  // same four controls whatever the card width: preview, activate, the main
-  // action (edit an own copy or classic, copy a built-in) and "more" with the rest, so
-  // built-in and own cards line up and nothing is clipped by the card edge.
+  // same controls whatever the card width: preview, activate, "customize" and "more"
+  // with the rest, so built-in and own cards line up and nothing is clipped by the card
+  // edge. A built-in is customized like any other template: what is saved becomes a
+  // template of the shop's own, so it needs no copy made first.
   let {
     at,
     item,
@@ -26,11 +18,10 @@
     description,
     source,
     active,
-    editable = !item.builtin,
     busy = false,
     onpreview,
     onactivate,
-    onedit,
+    ontune,
     oncopy,
     onexport,
     ondelete,
@@ -41,12 +32,10 @@
     description: string;
     source: string;
     active: boolean;
-    /** Its editor changes something of its own: an own copy, or classic. */
-    editable?: boolean;
     busy?: boolean;
     onpreview: () => void;
     onactivate: () => void;
-    onedit: () => void;
+    ontune: () => void;
     oncopy: () => void;
     onexport: () => void;
     ondelete: () => void;
@@ -111,22 +100,12 @@
           {/if}
         </div>
         <div class="cb-card-tools">
-          {#if !editable}
-            <AdminButton
-              size="icon"
-              disabled={busy}
-              aria-label={at("checkout_layout_copy_named", { name })}
-              title={at("checkout_layout_copy_edit")}
-              onclick={oncopy}><Copy size={15} /></AdminButton
-            >
-          {:else}
-            <AdminButton
-              size="icon"
-              aria-label={at("checkout_layout_edit_named", { name })}
-              title={at("checkout_layout_edit")}
-              onclick={onedit}><Pencil size={15} /></AdminButton
-            >
-          {/if}
+          <AdminButton
+            size="sm"
+            data-tune
+            aria-label={at("checkout_layout_tune_named", { name })}
+            onclick={ontune}>{at("checkout_layout_tune")}</AdminButton
+          >
           <Popover.Root bind:open={menuOpen}>
             <Popover.Trigger>
               {#snippet child({ props })}
@@ -147,22 +126,14 @@
                 collisionPadding={12}
                 aria-label={moreLabel}
               >
-                {#if !editable}
-                  <AdminButton
-                    class="cb-card-menu-item"
-                    variant="ghost"
-                    onclick={() => choose(onedit)}
-                    ><Sliders size={15} />{at("checkout_layout_open_settings")}</AdminButton
-                  >
-                {:else}
-                  <AdminButton
-                    class="cb-card-menu-item"
-                    variant="ghost"
-                    disabled={busy}
-                    onclick={() => choose(oncopy)}
-                    ><Copy size={15} />{at("checkout_layout_copy")}</AdminButton
-                  >
-                {/if}
+                <AdminButton
+                  class="cb-card-menu-item"
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={at("checkout_layout_copy_named", { name })}
+                  onclick={() => choose(oncopy)}
+                  ><Copy size={15} />{at("checkout_layout_copy")}</AdminButton
+                >
                 <AdminButton
                   class="cb-card-menu-item"
                   variant="ghost"

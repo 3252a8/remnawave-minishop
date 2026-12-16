@@ -37,11 +37,27 @@ export async function openTab(editor: Locator, name: Tab) {
   await expect(tabOf(editor, name)).toHaveAttribute("data-state", "active");
 }
 
+/** Opens a template to change; a built-in the shop has a version of starts over from itself. */
 export async function editTemplate(page: Page, name: string): Promise<Locator> {
   await page
     .locator("[data-checkout-layouts]")
-    .getByRole("button", { name: `Изменить «${name}»` })
+    .getByRole("button", { name: `Настроить «${name}»`, exact: true })
     .click();
+  const editor = page.locator(".cb-editor-dialog");
+  const fresh = page.getByRole("button", { name: "Начать со встроенного", exact: true });
+  await expect(editor.locator(".cb-editor").or(fresh)).toBeVisible();
+  if (await fresh.isVisible()) await fresh.click();
+  await expect(editor.locator(".cb-editor")).toBeVisible();
+  return editor;
+}
+
+/** Makes a copy of a template from the menu of its card; the copy opens in the editor. */
+export async function copyTemplate(page: Page, name: string): Promise<Locator> {
+  await page
+    .locator("[data-checkout-layouts]")
+    .getByRole("button", { name: `Ещё действия с «${name}»`, exact: true })
+    .click();
+  await page.getByRole("button", { name: `Сделать копию «${name}»`, exact: true }).click();
   const editor = page.locator(".cb-editor-dialog");
   await expect(editor.locator(".cb-editor")).toBeVisible();
   return editor;

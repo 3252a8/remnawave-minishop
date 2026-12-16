@@ -7,6 +7,7 @@ import {
   changeSettings,
   changeStored,
   drawn,
+  copyTemplate,
   editTemplate,
   offeredViews,
   openPart,
@@ -38,11 +39,7 @@ test("a copied built-in template is edited, previewed, saved and activated", asy
   await expect(library.locator(".cb-card")).toHaveCount(7);
   await expect(library.locator('[data-layout-key="classic"]')).toContainText("Активен");
 
-  await library
-    .locator('[data-layout-key="compact"]')
-    .getByRole("button", { name: "Копировать и изменить «Компактный»" })
-    .click();
-  const editor = page.locator(".cb-editor-dialog");
+  const editor = await copyTemplate(page, "Компактный");
   await expect(editor.getByRole("heading", { name: "Компактный — копия" })).toBeVisible();
   const preview = editor.locator(".cb-preview");
   await expect(preview).toHaveAttribute("data-window", "sheet");
@@ -138,23 +135,57 @@ test("unsaved changes ask before leaving and built-ins open read-only", async ({
   await saveEditor(editor);
   await editor.getByRole("button", { name: BACK }).click();
   await expect(editor).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
 
-  await library.getByRole("button", { name: "Посмотреть «Витрина»" }).click();
-  await page.getByRole("button", { name: "Все настройки" }).click();
-  await expect(editor.getByText("Встроенный шаблон можно только посмотреть")).toBeVisible();
-  await openStep(editor, "gift");
-  await expect(editor.locator(".cb-option:not(:disabled)")).toHaveCount(0);
-  await expect(editor.locator("[data-take]")).toHaveCount(0);
-  await openTab(editor, "Порядок");
-  await expect(
-    editor.locator(".ui-sortable-handle:not(:disabled), [data-move], [data-add]")
-  ).toHaveCount(0);
-  // Its looks can be read, not changed, and there is nothing to return.
-  const tariffs = await openPart(editor, "tariffs");
-  await expect(tariffs.locator(".cb-option:not(:disabled)")).toHaveCount(0);
-  await expect(editor.locator("[data-differs]")).toBeVisible();
-  await expect(editor.locator("[data-restore]")).toHaveCount(0);
-  await expect(editor.getByRole("button", { name: "Копировать и изменить" })).toBeEnabled();
+test("a built-in template is changed and saved as the shop's own", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(url);
+  const library = page.locator("[data-checkout-layouts]");
+  await expect(library.getByRole("button", { name: /^Настроить «/ })).toHaveCount(7);
+  // Nothing of it is locked: what is saved makes a template of the shop's own.
+  let editor = await editTemplate(page, "Призма");
+  await expect(editor.getByRole("heading", { name: "Призма", exact: true })).toBeVisible();
+  await expect(editor.locator("[data-own-note]")).toContainText(
+    "При сохранении появится ваш шаблон «Призма — копия». Встроенный «Призма» останется как есть"
+  );
+  const save = editor.locator("[data-save]");
+  await expect(save).toBeDisabled();
+  await openStep(editor, "first_purchase");
+  await expect(editor.locator("[data-own-note]")).toBeVisible();
+  await card(editor.locator('[data-section="phone"]'), "center").click();
+  await expect(save).toHaveText("Сохранить как мой шаблон");
+  await save.click();
+
+  // The shop shows classic: it still does, and the new template can be put there.
+  const done = editor.locator("[data-own-saved] p");
+  await expect(done).toHaveText(
+    "Сохранено как «Призма — копия». В магазине по-прежнему «Классический»."
+  );
+  await expect(editor.getByRole("heading", { name: "Призма — копия" })).toBeVisible();
+  await expect(save).toHaveText("Сохранить");
+  await expect(save).toBeDisabled();
+  expect((await storedLayout(page, "prism-copy"))?.window?.phone).toBe("center");
+  await editor.locator("[data-own-activate]").click();
+  await expect(done).toHaveText("Магазин теперь показывает «Призма — копия».");
+  await expect(editor.locator("[data-own-activate], [data-own-restore]")).toHaveCount(0);
+  // Later changes are saved into it, where it is.
+  await card(editor.locator('[data-section="phone"]'), "sheet").click();
+  await saveEditor(editor);
+  expect((await storedLayout(page, "prism-copy"))?.window?.phone).toBe("sheet");
+  await editor.getByRole("button", { name: BACK }).click();
+  await expect(library.locator(".cb-card")).toHaveCount(8);
+  await expect(library.locator('[data-layout-key="prism-copy"]')).toContainText("Активен");
+  await expect(library.locator('[data-layout-key="prism"]')).toContainText("В комплекте");
+
+  // The built-in has a version now: the owner says which one is meant.
+  await library.getByRole("button", { name: "Настроить «Призма»", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: "Настроить «Призма»" });
+  await expect(ask).toContainText("У вас уже есть свой шаблон на его основе — «Призма — копия»");
+  await ask.getByRole("button", { name: "Открыть «Призма — копия»" }).click();
+  editor = page.locator(".cb-editor-dialog");
+  await expect(editor.getByRole("heading", { name: "Призма — копия" })).toBeVisible();
+  await expect(editor.locator("[data-own-note], [data-own-saved]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -177,7 +208,7 @@ test("a template survives an export and import round trip", async ({ page }, tes
   await expect(library.getByRole("status")).toHaveText("Шаблон «Из файла» загружен");
   const imported = library.locator(".cb-card").filter({ hasText: "Из файла" });
   await expect(imported).toHaveCount(1);
-  await imported.getByRole("button", { name: "Изменить «Из файла»" }).click();
+  await imported.getByRole("button", { name: "Настроить «Из файла»" }).click();
   const editor = page.locator(".cb-editor-dialog");
   await expect(editor.locator('[data-tariff="standard"]')).toContainText("Стандарт");
   await openStep(editor, "first_purchase");
@@ -201,7 +232,7 @@ test("a template survives an export and import round trip", async ({ page }, tes
 
 test("card actions fit every card width and keep the rest in a menu", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const width of [1440, 1280, 1024, 390]) {
+  for (const width of [2560, 1920, 1440, 1280, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(url);
     const cards = page.locator("[data-checkout-layouts] .cb-card");
@@ -221,19 +252,36 @@ test("card actions fit every card width and keep the rest in a menu", async ({ p
         .map((card) => card.getAttribute("data-layout-key"))
     );
     expect(clipped, `clipped card actions at ${width}px`).toEqual([]);
+    // One row of buttons on every card, with nothing pushed under it.
+    const wrapped = await cards.evaluateAll((items) =>
+      items
+        .filter((card) => {
+          const tops = [...card.querySelectorAll(".cb-card-actions button")].map((button) =>
+            Math.round(button.getBoundingClientRect().top)
+          );
+          return new Set(tops).size > 1;
+        })
+        .map((card) => card.getAttribute("data-layout-key"))
+    );
+    expect(wrapped, `card actions in two rows at ${width}px`).toEqual([]);
+    // Cards stay compact on a wide screen: more of them in a row, not wider ones.
+    const widest = await cards.evaluateAll((items) =>
+      Math.max(...items.map((card) => card.getBoundingClientRect().width))
+    );
+    expect(widest, `card width at ${width}px`).toBeLessThan(width > 1024 ? 380 : 460);
   }
 
   const library = page.locator("[data-checkout-layouts]");
   await library.getByRole("button", { name: "Ещё действия с «Витрина»" }).click();
   await expect(page.locator(".cb-card-menu").getByRole("button")).toHaveText([
-    "Все настройки",
+    "Сделать копию",
     "Экспорт JSON",
   ]);
   await page.keyboard.press("Escape");
   await expect(library.getByRole("button", { name: "Ещё действия с «Витрина»" })).toBeFocused();
   await library.getByRole("button", { name: "Ещё действия с «Моя витрина»" }).click();
   await expect(page.locator(".cb-card-menu").getByRole("button")).toHaveText([
-    "Копировать",
+    "Сделать копию",
     "Экспорт JSON",
     "Удалить шаблон",
   ]);
@@ -486,15 +534,34 @@ test("a template cannot be saved without any name", async ({ page }) => {
   await page.goto(url);
   const editor = await editTemplate(page, "Моя витрина");
   const names = editor.locator('[data-section="name"]');
-  await names.getByRole("textbox", { name: "Название (RU)" }).fill("");
-  await names.getByRole("textbox", { name: "Название (EN)" }).fill("");
+  // The name is read in the admin only: one field, whatever the languages of the shop.
+  const name = names.getByRole("textbox");
+  await expect(name).toHaveCount(1);
+  await expect(name).toHaveValue("Моя витрина");
+  await name.fill("");
   await expect(names.getByRole("alert")).toHaveText(
-    "Укажите название хотя бы на одном языке — без него шаблон не сохранить."
+    "Укажите название — без него шаблон не сохранить."
   );
   await expect(saveButton(editor)).toBeDisabled();
-  await names.getByRole("textbox", { name: "Название (EN)" }).fill("Only English");
+  await name.fill("Витрина к празднику");
   await expect(names.getByRole("alert")).toHaveCount(0);
   await expect(saveButton(editor)).toBeEnabled();
+});
+
+test("a new template is made from a base under one name", async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole("button", { name: "Создать шаблон", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Создать шаблон" });
+  const name = dialog.getByRole("textbox");
+  await expect(name).toHaveCount(1);
+  await expect(name).toHaveAttribute("placeholder", "Витрина — копия");
+  await name.fill("Витрина к празднику");
+  await dialog.locator('button[type="submit"]').click();
+  const editor = page.locator(".cb-editor-dialog");
+  await expect(editor.getByRole("heading", { name: "Витрина к празднику" })).toBeVisible();
+  await expect(editor.locator('[data-section="name"]').getByRole("textbox")).toHaveValue(
+    "Витрина к празднику"
+  );
 });
 
 test("the preview dialog keeps the phone frame above its buttons", async ({ page }) => {
@@ -1114,9 +1181,8 @@ test("the description is edited in any template's editor, its block leads there"
   await editor.getByRole("button", { name: BACK }).click();
   await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
 
-  // A built-in template cannot be changed, the shared text can.
-  await library.getByRole("button", { name: "Ещё действия с «Витрина»" }).click();
-  await page.getByRole("button", { name: "Все настройки" }).click();
+  // The shared text is changed from a built-in as well, and saved where it is.
+  await editTemplate(page, "Витрина");
   await expect(text).toHaveValue("Новый текст");
   await enabled.click();
   await expect(text).toBeDisabled();
@@ -1174,12 +1240,11 @@ test("the editor saves and drops only its own store settings", async ({ page }) 
   await expect(text).toHaveValue("Готово");
 });
 
-test("classic opens in the same editor with the settings that work in it", async ({ page }) => {
+test("classic keeps its store settings and saves the rest as the shop's own", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(url);
   const library = page.locator("[data-checkout-layouts]");
-  await expect(library.getByRole("button", { name: /^Настроить «/ })).toHaveCount(0);
-  // They are not among the general appearance settings either.
+  // They are not among the general appearance settings.
   await page.locator(".appearance-preferences-trigger").click();
   await expect(
     page.getByRole("switch", { name: "JavaScript темы для администраторов" })
@@ -1187,27 +1252,32 @@ test("classic opens in the same editor with the settings that work in it", async
   await expect(page.getByRole("switch", { name: "Плавная смена цифр" })).toHaveCount(0);
 
   const editor = await editTemplate(page, "Классический");
-  const dropdown = segment(editor, "Способ оплаты", "Выпадающий список");
-  const buttons = segment(editor, "Способ оплаты", "Отдельные кнопки");
-  const sliders = editor.getByRole("switch", { name: "Ползунки сразу открыты" });
-  const digits = editor.getByRole("switch", { name: "Плавная смена цифр" });
+  const shop = editor.locator('[data-section="classic"]');
+  const dropdown = segment(shop, "Способ оплаты", "Выпадающий список");
+  const buttons = segment(shop, "Способ оплаты", "Отдельные кнопки");
+  const sliders = shop.getByRole("switch", { name: "Ползунки сразу открыты" });
+  const digits = shop.getByRole("switch", { name: "Плавная смена цифр" });
   const back = editor.getByRole("button", { name: BACK });
-  await expect(editor).toContainText("прежнее окно покупки");
-  await expect(editor.locator('[data-section="name"], [data-section="looks"]')).toHaveCount(0);
+  const save = editor.locator("[data-save]");
+  await expect(editor.locator("[data-own-note]")).toContainText(
+    "сохраняются прямо в «Классическом»"
+  );
+  await expect(editor.locator('[data-section="looks"]')).toHaveCount(0);
   await openStep(editor, "first_purchase");
-  await expect(editor).toContainText("они всегда открываются в нём");
-  await expect(editor.getByRole("tab")).toHaveCount(0);
-  await expect(editor.locator(".cb-row")).toHaveCount(3);
-  await expect(editor.locator(".cb-editor-middle :disabled")).toHaveCount(0);
+  await expect(shop).toContainText("Настройки магазина");
+  await expect(shop).toContainText("они всегда открываются в нём");
+  await expect(shop.locator(".cb-row")).toHaveCount(3);
+  await expect(editor.getByRole("tab")).toHaveCount(4);
   await expect(dropdown).toHaveAttribute("aria-pressed", "true");
   await expect(sliders).not.toBeChecked();
   await expect(digits).toBeChecked();
-  await expect(saveButton(editor)).toBeDisabled();
+  await expect(save).toBeDisabled();
 
-  // The preview follows at once, on every screen; the other screens have no choices.
+  // The preview follows at once, on every screen.
   await buttons.click();
   await sliders.click();
   await digits.click();
+  await expect(save).toHaveText("Сохранить");
   const preview = editor.locator(".checkout-layout-preview");
   const rolling = () =>
     preview
@@ -1219,10 +1289,9 @@ test("classic opens in the same editor with the settings that work in it", async
   await openStep(editor, "renewal");
   await expect(preview).toHaveAttribute("data-scenario", "renewal");
   await expect(preview.locator(".checkout-tariff-card")).toHaveClass(/is-editing/);
-  await expect(editor).toContainText("повторяет «Покупку»");
-  await expect(editor.locator(".cb-editor-middle .cb-card")).toHaveCount(0);
+  await expect(editor).toContainText("Повторяет «Покупку»");
 
-  // Leaving drops everything, saving keeps everything.
+  // Leaving drops everything; the store settings alone are saved in classic itself.
   await back.click();
   await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
   await editTemplate(page, "Классический");
@@ -1234,43 +1303,34 @@ test("classic opens in the same editor with the settings that work in it", async
   await buttons.click();
   await sliders.click();
   await digits.click();
-
-  // A copy starts from what is saved, so it asks first.
-  const copyButton = editor.getByRole("button", { name: "Копировать и изменить" });
-  await copyButton.click();
-  await page.getByRole("button", { name: "Остаться" }).click();
   await saveEditor(editor);
-  await expect(saveButton(editor)).toBeDisabled();
-  await copyButton.click();
-  await expect(editor.getByRole("heading", { name: "Классический — копия" })).toBeVisible();
-  await openStep(editor, "first_purchase");
-  await expect(card(await openPart(editor, "methods"), "grid")).toHaveAttribute(
-    "aria-pressed",
-    "true"
+  await expect(save).toBeDisabled();
+  await expect(library.locator(".cb-card")).toHaveCount(7);
+
+  // Anything else makes a template of the shop's own, which starts from what classic shows.
+  await card(editor.locator('[data-section="phone"]'), "sheet").click();
+  await expect(save).toHaveText("Сохранить как мой шаблон");
+  await save.click();
+  const done = editor.locator("[data-own-saved] p");
+  await expect(done).toHaveText(
+    "Сохранено как «Классический — копия». Магазин теперь показывает его вместо «Классический»."
   );
-  await openPart(editor, "addons");
-  await expect(sliders).toBeChecked();
-  await setView(editor, "addons", "stepper");
-  await expect(sliders).toHaveCount(0);
-  await setView(editor, "addons", "sliders");
-  await expect(sliders).toBeChecked();
-  await sliders.click();
-  await openTab(editor, "Поведение");
-  await expect(digits).not.toBeChecked();
-  await digits.click();
-  await saveEditor(editor);
+  await expect(editor.getByRole("heading", { name: "Классический — копия" })).toBeVisible();
   const saved = await storedLayout(page, "classic-copy");
-  const addons = saved?.blocks?.find((block) => block.type === "addons");
-  expect(addons?.view).toBe("sliders");
-  expect(addons?.expanded).toBeUndefined();
-  expect(saved?.animate_values).toBe(true);
-  // An add-on screen goes without a period: there is nothing to open there.
-  await openStep(editor, "addon");
-  await openPart(editor, "addons");
-  await expect(sliders).toHaveCount(0);
+  expect(saved?.window?.phone).toBe("sheet");
+  expect(saved?.blocks?.find((block) => block.type === "methods")?.view).toBe("grid");
+  expect(saved?.blocks?.find((block) => block.type === "addons")?.expanded).toBe(true);
+  expect(saved?.animate_values).toBe(false);
+  // Its own settings are in its tabs now, and the shop can go back to classic.
+  await expect(editor.locator('[data-section="classic"]')).toHaveCount(0);
+  await editor.locator("[data-own-restore]").click();
+  await expect(done).toHaveText(
+    "Магазин снова показывает «Классический». Шаблон «Классический — копия» остался в библиотеке."
+  );
 
-  // The copy went its own way, classic kept what was saved.
+  // Classic kept what was saved in it.
   await page.reload();
+  await expect(library.locator('[data-layout-key="classic"]')).toContainText("Активен");
   await editTemplate(page, "Классический");
   await openStep(editor, "first_purchase");
   await expect(buttons).toHaveAttribute("aria-pressed", "true");
@@ -1279,7 +1339,7 @@ test("classic opens in the same editor with the settings that work in it", async
   await back.click();
   await library.getByRole("button", { name: "Ещё действия с «Классический»" }).click();
   await expect(page.locator(".cb-card-menu").getByRole("button")).toHaveText([
-    "Копировать",
+    "Сделать копию",
     "Экспорт JSON",
   ]);
   expect(errors).toEqual([]);
@@ -1698,8 +1758,7 @@ test("a compact copy takes the showcase's pieces and keeps them through a file",
   const errors = watchErrors(page);
   await page.goto(url);
   const library = page.locator("[data-checkout-layouts]");
-  await library.getByRole("button", { name: "Копировать и изменить «Компактный»" }).click();
-  let editor = page.locator(".cb-editor-dialog");
+  let editor = await copyTemplate(page, "Компактный");
   await openStep(editor, "first_purchase");
   // The mix of the mockup: light, the best value period large, the total in a bar.
   await segment(editor, "Фон окна", "Свет").click();
@@ -1801,10 +1860,7 @@ for (const [template, width] of [
     await page.setViewportSize({ width, height: 844 });
     await page.goto(url);
     if (template === "poster") {
-      await page
-        .locator('[data-layout-key="poster"]')
-        .getByRole("button", { name: /^Копировать и изменить/ })
-        .click();
+      await copyTemplate(page, "Афиша");
     }
     const editor =
       template === "poster"

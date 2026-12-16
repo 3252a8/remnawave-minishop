@@ -9,7 +9,7 @@
     AdminSelect,
   } from "$components/patterns/admin/index.js";
   import { Dialog, FileInput, Input } from "$components/ui/index.js";
-  import { Copy, FileText, Pencil, Plus, Sliders, Trash2, Upload } from "$components/ui/icons.js";
+  import { FileText, Plus, Sliders, Trash2, Upload } from "$components/ui/icons.js";
   import { getAdminApi, getSettingsStore, getTariffsStore } from "$lib/admin/context";
   import { fmtDateShort } from "$lib/admin/format.js";
   import { tariffDisplayName, tariffGbLimit } from "$lib/admin/tariffDisplay";
@@ -18,6 +18,8 @@
     CHECKOUT_NAME_LIMIT,
     copiedName,
     findBlock,
+    nameIn,
+    oneName,
     layoutExportText,
     layoutFileName,
     parseLayoutFile,
@@ -42,7 +44,6 @@
     createCheckoutStoreSettings,
   } from "$lib/admin/checkoutStoreSettings.svelte";
   import { takeCheckoutEditorRequest } from "$lib/admin/checkoutEditorRequest";
-  import { isClassicCheckoutLayout } from "$lib/checkout/resolve";
   import { lazyScreen } from "$lib/webapp/lazyScreen.svelte";
   import type { SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
   import { blockViewLabel, checkoutLabels, layoutName, type TariffRow } from "./checkoutLabels";
@@ -94,11 +95,13 @@
   let previewing = $state<CheckoutLayoutItem | null>(null);
   let previewScenario = $state<CheckoutScenario>("first_purchase");
   let removing = $state<CheckoutLayoutItem | null>(null);
+  // A built-in the shop already has a version of: open that one or start over?
+  let asking = $state<{ item: CheckoutLayoutItem; own: CheckoutLayoutItem } | null>(null);
   let removeFailure = $state("");
   let tariffsFailed = $state(false);
   let creating = $state(false);
   let createBase = $state("showcase");
-  let createName = $state<Record<"ru" | "en", string>>({ ru: "", en: "" });
+  let createName = $state("");
   let guideOpen = $state(false);
   let library = $state<HTMLElement | null>(null);
   let importInput = $state<HTMLInputElement | null>(null);
@@ -106,7 +109,7 @@
   const effectiveActive = $derived(activeKey || "classic");
   const createPlaceholder = $derived.by(() => {
     const base = (items || []).find((item) => item.key === createBase);
-    return base ? copyName(base).ru || "" : "";
+    return base ? nameIn(copyName(base), currentLang) : "";
   });
   // A broken template shows what could be read of it: nothing is made from that.
   const readable = $derived((items || []).filter((item) => item.state !== "broken"));
@@ -161,10 +164,6 @@
     });
   });
 
-  /** Own copies, and classic with its few store settings; the other built-ins are only copied. */
-  function isEditable(item: CheckoutLayoutItem): boolean {
-    return !item.builtin || isClassicCheckoutLayout(item.layout);
-  }
   function title(item: CheckoutLayoutItem): string {
     return layoutName(labels, item.key, item.name, currentLang);
   }
@@ -242,6 +241,22 @@
     ensureTariffs();
     editing = item;
   }
+  /** The latest own template made from a built-in, the one its owner most likely means. */
+  function ownVersion(item: CheckoutLayoutItem): CheckoutLayoutItem | null {
+    const own = readable.filter((entry) => !entry.builtin && entry.based_on === item.key);
+    own.sort((left, right) => (right.updated_at || "").localeCompare(left.updated_at || ""));
+    return own[0] ?? null;
+  }
+  /** Any template opens to be changed: what is saved of a built-in becomes a template of its own. */
+  function tune(item: CheckoutLayoutItem) {
+    const own = item.builtin ? ownVersion(item) : null;
+    if (own) asking = { item, own };
+    else edit(item);
+  }
+  function answer(target: CheckoutLayoutItem) {
+    asking = null;
+    edit(target);
+  }
   function upsert(item: CheckoutLayoutItem) {
     const list = items || [];
     items = list.some((entry) => entry.key === item.key)
@@ -250,7 +265,7 @@
   }
   function copyName(item: CheckoutLayoutItem): LocalizedText {
     const name = copiedName(title(item), (base) => at("checkout_layout_copy_name", { name: base }));
-    return { ru: name, en: name };
+    return oneName(name, currentLang);
   }
   function copy(item: CheckoutLayoutItem, name: LocalizedText = copyName(item)) {
     void run(async () => {
@@ -322,17 +337,13 @@
   }
   function openCreate() {
     createBase = "showcase";
-    createName = { ru: "", en: "" };
+    createName = "";
     creating = true;
   }
   function submitCreate() {
     const base = (items || []).find((item) => item.key === createBase);
     if (!base) return;
-    const name: LocalizedText = {};
-    for (const lang of ["ru", "en"] as const) {
-      const value = createName[lang].trim();
-      if (value) name[lang] = value.slice(0, CHECKOUT_NAME_LIMIT);
-    }
+    const name = oneName(createName.trim(), currentLang);
     copy(base, Object.keys(name).length ? name : copyName(base));
   }
 </script>
@@ -405,11 +416,10 @@
             previewing = item;
           }}
           onactivate={() => activate(item)}
-          onedit={() => edit(item)}
+          ontune={() => tune(item)}
           oncopy={() => copy(item)}
           onexport={() => download(item.layout)}
           ondelete={() => askRemove(item)}
-          editable={isEditable(item)}
         />
       {/each}
     </div>
@@ -439,9 +449,41 @@
     upsert(item);
     editing = item;
   }}
-  oncopy={(item) => copy(item)}
+  active={effectiveActive}
+  ownName={copyName}
+  onactive={(key) => (activeKey = key)}
   onexport={download}
 />
+
+<Dialog
+  open={Boolean(asking)}
+  title={asking ? at("checkout_layout_own_exists_title", { name: title(asking.item) }) : ""}
+  class="admin-dialog admin-dialog-compact"
+  closeLabel={at("close")}
+  onclose={() => (asking = null)}
+>
+  {#if asking}
+    <p class="cb-dialog-text is-main" data-own-exists>
+      {at("checkout_layout_own_exists_text", { own: title(asking.own) })}
+    </p>
+    <p class="cb-dialog-text">
+      {at("checkout_layout_own_exists_note", { name: title(asking.item) })}
+    </p>
+  {/if}
+  {#snippet footer()}
+    {@const choice = asking}
+    <div class="cb-dialog-actions">
+      {#if choice}
+        <AdminButton onclick={() => answer(choice.item)}
+          >{at("checkout_layout_own_exists_fresh")}</AdminButton
+        >
+        <AdminButton variant="primary" onclick={() => answer(choice.own)}
+          >{at("checkout_layout_own_exists_open", { own: title(choice.own) })}</AdminButton
+        >
+      {/if}
+    </div>
+  {/snippet}
+</Dialog>
 
 <Dialog
   open={Boolean(previewing)}
@@ -466,34 +508,13 @@
   {#snippet footer()}
     {@const item = previewing}
     <div class="cb-dialog-actions">
-      {#if item?.builtin}
-        <AdminButton
-          onclick={() => {
-            const target = item;
-            previewing = null;
-            if (target) edit(target);
-          }}
-          >{#if isEditable(item)}<Pencil size={14} />{at("checkout_layout_edit")}{:else}<Sliders
-              size={14}
-            />{at("checkout_layout_open_settings")}{/if}</AdminButton
-        >
-        <AdminButton
-          variant="primary"
-          disabled={busy}
-          onclick={() => {
-            const target = item;
-            previewing = null;
-            if (target) copy(target);
-          }}><Copy size={14} />{at("checkout_layout_copy_edit")}</AdminButton
-        >
-      {:else if item}
+      {#if item}
         <AdminButton
           variant="primary"
           onclick={() => {
-            const target = item;
             previewing = null;
-            if (target) edit(target);
-          }}><Pencil size={14} />{at("checkout_layout_edit")}</AdminButton
+            tune(item);
+          }}><Sliders size={14} />{at("checkout_layout_tune")}</AdminButton
         >
       {/if}
     </div>
@@ -552,16 +573,9 @@
         onValueChange={(value) => (createBase = value)}
       /></AdminField
     >
-    <AdminField label={at("checkout_layout_name_ru")}
+    <AdminField label={at("checkout_layout_name")}
       ><Input
-        bind:value={createName.ru}
-        maxlength={CHECKOUT_NAME_LIMIT}
-        placeholder={createPlaceholder}
-      /></AdminField
-    >
-    <AdminField label={at("checkout_layout_name_en")}
-      ><Input
-        bind:value={createName.en}
+        bind:value={createName}
         maxlength={CHECKOUT_NAME_LIMIT}
         placeholder={createPlaceholder}
       /></AdminField
@@ -623,9 +637,10 @@
   .cb-library-error {
     color: var(--danger);
   }
+  /* A card is wide enough for its buttons in one row: preview, activate, customize, more. */
   .cb-library-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(292px, 100%), 1fr));
     gap: 16px;
   }
   .cb-dialog-text {
@@ -633,6 +648,10 @@
     color: var(--admin-muted);
     font-size: 13px;
     line-height: 1.5;
+  }
+  .cb-dialog-text.is-main {
+    color: var(--admin-text);
+    font-size: 14px;
   }
   .cb-dialog-actions {
     display: flex;

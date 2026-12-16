@@ -8,6 +8,7 @@ import {
   BACK,
   card,
   changeStored,
+  copyTemplate,
   editTemplate,
   openPart,
   SET_PICTURE,
@@ -34,7 +35,7 @@ const PICTURE = {
   buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'),
 };
 const MISSING = `/api/checkout-layouts/assets/${"a".repeat(64)}.png`;
-const named = (editor: Locator) => editor.getByRole("textbox", { name: "Название (RU)" });
+const named = (editor: Locator) => editor.getByRole("textbox", { name: "Название", exact: true });
 const libraryOf = (page: Page) => page.locator("[data-checkout-layouts]");
 
 async function discard(page: Page, editor: Locator) {
@@ -100,7 +101,7 @@ test("a late picture goes to its own template, tariff and screen", async ({ page
   await upload.setInputFiles(PICTURE);
   await editor.getByRole("button", { name: BACK }).click();
   await expect(editor).toHaveCount(0);
-  await libraryOf(page).getByRole("button", { name: "Копировать и изменить «Компактный»" }).click();
+  await copyTemplate(page, "Компактный");
   await expect(editor.getByRole("heading", { name: "Компактный — копия" })).toBeVisible();
   await page.waitForTimeout(1200);
   await expect(state(editor)).toHaveText("");
@@ -344,7 +345,7 @@ test("a long name leaves room for the word that says it is a copy", async ({ pag
   await libraryOf(page)
     .getByRole("button", { name: `Ещё действия с «${long}»` })
     .click();
-  await page.getByRole("button", { name: "Копировать", exact: true }).click();
+  await page.getByRole("button", { name: /^Сделать копию «/ }).click();
   const editor = page.locator(".cb-editor-dialog");
   await expect(named(editor)).toHaveValue(/^Очень длинное название .+… — копия$/);
   expect((await named(editor).inputValue()).length).toBeLessThanOrEqual(60);
@@ -410,8 +411,7 @@ test("pictures of the set are light in a light admin, in the preview and in the 
   page,
 }) => {
   await page.goto(`${url}&theme_preview=light`);
-  await libraryOf(page).getByRole("button", { name: "Копировать и изменить «Афиша»" }).click();
-  const editor = page.locator(".cb-editor-dialog");
+  const editor = await copyTemplate(page, "Афиша");
   /** The files of the set in a part of the editor: `<name>-light.webp` or `-dark`. */
   const files = (part: string) =>
     editor
@@ -468,13 +468,7 @@ test("a picture this shop does not have is named at its tariff and screen", asyn
 
 test("the mark that came with a view goes away with it", async ({ page }) => {
   await page.goto(url);
-  await libraryOf(page)
-    .getByRole("button", { name: "Копировать и изменить «Классический»" })
-    .or(page.locator('[data-layout-key="classic"]').getByRole("button", { name: /^Ещё/ }))
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Копировать", exact: true }).click();
-  const editor = page.locator(".cb-editor-dialog");
+  const editor = await copyTemplate(page, "Классический");
   await openStep(editor, "first_purchase");
   await setView(editor, "periods", "featured");
   const badge = editor.getByRole("combobox", { name: "Выгодный срок" });

@@ -29,7 +29,11 @@ const PICTURE = {
 };
 
 async function copyOf(page: Page, key: string): Promise<Locator> {
-  await page.locator(`[data-layout-key="${key}"] .cb-card-tools button`).first().click();
+  await page
+    .locator(`[data-layout-key="${key}"]`)
+    .getByRole("button", { name: /^Ещё действия/ })
+    .click();
+  await page.getByRole("button", { name: /^Сделать копию «/ }).click();
   const editor = page.locator(".cb-editor-dialog");
   await expect(editor.locator(".cb-editor")).toBeVisible();
   return editor;
