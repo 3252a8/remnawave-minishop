@@ -95,7 +95,8 @@ async def _apply_referral_to_existing_user(
             int(user.user_id),
         )
     except Exception:
-        is_active_now = False
+        logger.warning("Cannot check subscription for invitation", exc_info=True)
+        return False
     if is_active_now:
         return False
 
