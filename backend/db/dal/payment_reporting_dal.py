@@ -223,12 +223,15 @@ def ranked_active_purchases(now: datetime, *, exclude_gifts: bool = False):
     mode = func.coalesce(Payment.sale_mode, "subscription")
     own_purchase = (~mode.like("%|gift"), ~mode.like("%|gift|%")) if exclude_gifts else ()
     linked = Payment.renewal_subscription_id == Subscription.subscription_id
-    # Older orders have no fulfillment timestamp. A status update can predate
-    # the subscription start within the same transaction, so use the matching
-    # provider and start day as a fallback for those records only.
-    legacy_start = and_(
-        Payment.fulfilled_at.is_(None),
+    # Legacy status updates can precede activation within one transaction.
+    # Historical offline payments have only a date, stored at noon UTC even
+    # when the grant started later that day. Keep exact times for other orders.
+    same_day_start = and_(
         Payment.provider == Subscription.provider,
+        or_(
+            Payment.fulfilled_at.is_(None),
+            and_(Payment.provider == "offline", Payment.fulfillment_source == "admin"),
+        ),
         func.date(paid_at) == func.date(Subscription.start_date),
     )
     return (
@@ -266,7 +269,7 @@ def ranked_active_purchases(now: datetime, *, exclude_gifts: bool = False):
             or_(linked, Payment.renewal_subscription_id.is_(None)),
             or_(
                 paid_at >= Subscription.start_date,
-                legacy_start,
+                same_day_start,
                 and_(linked, Subscription.start_date.is_(None)),
             ),
             paid_at <= now,

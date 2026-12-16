@@ -95,6 +95,11 @@ def test_unpaid_grants_count_as_free_until_a_payment_is_recorded():
         session.add_all(User(user_id=uid) for uid in range(1, 8))
         await session.flush()
         grant = subscription(2, " Admin ")
+        # A past payment date is stored at noon UTC, even for an evening grant.
+        grant.start_date = (NOW - timedelta(days=10)).replace(
+            hour=18, minute=0, second=0, microsecond=0
+        )
+        grant.end_date = grant.start_date + timedelta(days=180)
         grant.status_from_panel = "ACTIVE_BONUS"
         grant.suppress_early_expiry_notifications = True
         grant.balance_renewal_provider = "user_balance"
@@ -218,6 +223,7 @@ def test_unpaid_grants_count_as_free_until_a_payment_is_recorded():
         assert grant.status_from_panel == "ACTIVE_BONUS"
         assert grant.suppress_early_expiry_notifications
         assert await active_subscription_counts(session, NOW) == (7, 2, 1, 4)
+        assert await get_active_subscription_mrr(session, currency="RUB", now=NOW) == 0
 
     run(scenario)
 
