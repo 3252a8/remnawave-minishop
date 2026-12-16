@@ -3644,6 +3644,23 @@ export interface paths {
     patch: operations["patch_admin_user_notification_preferences_route"];
     trace?: never;
   };
+  "/api/admin/users/{user_id}/offline-payment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin User Offline Payment */
+    post: operations["post_admin_user_offline_payment_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/users/{user_id}/premium-override": {
     parameters: {
       query?: never;
@@ -9467,6 +9484,68 @@ export interface components {
       /** Note */
       note: string;
     };
+    /** AdminUserOfflinePaymentBody */
+    AdminUserOfflinePaymentBody: {
+      /** Amount */
+      amount: number;
+      /**
+       * Currency
+       * @default null
+       */
+      currency: string | null;
+      /**
+       * Method
+       * @enum {string}
+       */
+      method: "card" | "cash" | "other";
+      /**
+       * Note
+       * @default
+       */
+      note: string;
+      /**
+       * Notify User
+       * @description Send the usual payment message to the user after extending.
+       * @default true
+       */
+      notify_user: boolean;
+      /**
+       * Paid On
+       * Format: date
+       */
+      paid_on: string;
+      /**
+       * Period Days
+       * @description Days the payment bought: the subscription is extended by them. Leave out to mark the active subscription, granted without payment, as paid.
+       * @default null
+       */
+      period_days: number | null;
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /**
+       * Tariff Key
+       * @default null
+       */
+      tariff_key: string | null;
+    };
+    /** AdminUserOfflinePaymentOut */
+    AdminUserOfflinePaymentOut: {
+      /** Amount */
+      amount: number;
+      /** Currency */
+      currency: string;
+      /** Days */
+      days: number;
+      /** Extended */
+      extended: boolean;
+      /** Payment Id */
+      payment_id: number;
+      /** @default null */
+      subscription: components["schemas"]["AdminSubscriptionOut"] | null;
+    };
     /** AdminUserOut */
     AdminUserOut: {
       /**
@@ -12841,6 +12920,12 @@ export interface components {
        * @default null
        */
       provider: string | null;
+      /**
+       * Provider Method
+       * @description How the customer paid, where the provider records it: card, cash or other for a payment made outside the shop.
+       * @default null
+       */
+      provider_method: string | null;
       /**
        * Provider Payment Id
        * @default null
@@ -19625,6 +19710,7 @@ export interface operations {
         };
         content: {
           "application/json": {
+            currency: string;
             email_available: boolean;
             /** @constant */
             ok: true;
@@ -23843,6 +23929,36 @@ export interface operations {
         content: {
           "application/json": {
             notification_preferences: components["schemas"]["NotificationPreferencesOut"];
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_admin_user_offline_payment_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminUserOfflinePaymentBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            offline_payment: components["schemas"]["AdminUserOfflinePaymentOut"];
             /** @constant */
             ok: true;
           };

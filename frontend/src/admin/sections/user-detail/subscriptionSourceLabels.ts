@@ -6,6 +6,7 @@ type Translate = (key: string, params?: Record<string, unknown>, fallback?: stri
 const SUBSCRIPTION_SOURCES: Record<string, [key: string, fallback: string]> = {
   admin: ["user_subscription_source_admin", "Administrator"],
   bonus: ["user_subscription_source_bonus", "Bonus"],
+  offline: ["user_subscription_source_offline", "Outside the shop"],
   promo: ["user_subscription_source_promo", "Promo code"],
   referral: ["user_subscription_source_referral", "Referral program"],
   trial: ["user_subscription_source_trial", "Trial"],

@@ -228,6 +228,7 @@ from .users_devices import (
 )
 from .users_merge import admin_user_merge_route
 from .users_merge_context import admin_user_merge_context_route
+from .users_offline_payment import admin_user_offline_payment_route
 from .users_suspension import admin_user_subscription_suspension_route
 from .users_traffic_reset import admin_user_traffic_reset_route
 
@@ -433,6 +434,10 @@ def setup_admin_routes(app: web.Application) -> None:
         admin_user_squad_overrides_refresh_route,
     )
     router.add_post("/api/admin/users/{user_id:-?\\d+}/extend", admin_user_extend_route)
+    router.add_post(
+        "/api/admin/users/{user_id:-?\\d+}/offline-payment",
+        admin_user_offline_payment_route,
+    )
     router.add_post("/api/admin/users/{user_id:-?\\d+}/tariff", admin_user_tariff_route)
     router.add_post(
         "/api/admin/users/{user_id:-?\\d+}/premium-override",

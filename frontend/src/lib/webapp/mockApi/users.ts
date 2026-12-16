@@ -1,4 +1,5 @@
 import { demoMinishopId } from "../demoIdentities.js";
+import { isTrialSubscription, isUnpaidSubscription } from "../subscriptionSources.js";
 import { withDemoAvatar, withDemoAvatarDetail, withDemoAvatarTicket } from "../demoAvatars.js";
 import { compareNullableDate, paged, stringDate } from "../demoMockRuntime.js";
 import {
@@ -155,11 +156,9 @@ function demoSubscriptionSegment(user: DemoAdminUser): "paid" | "trial" | "free"
   let hasTrial = false;
   let hasFree = false;
   for (const subscription of demoSubscriptions(user).filter(isDemoActiveSubscription)) {
-    const provider = String(subscription.provider || "").toLowerCase();
-    const panelStatus = String(subscription.status_from_panel || "").toUpperCase();
-    if (provider === "trial" || panelStatus === "TRIAL") hasTrial = true;
-    else if (provider) hasPaid = true;
-    else hasFree = true;
+    if (isTrialSubscription(subscription)) hasTrial = true;
+    else if (isUnpaidSubscription(subscription)) hasFree = true;
+    else hasPaid = true;
   }
   if (hasPaid) return "paid";
   if (hasTrial) return "trial";

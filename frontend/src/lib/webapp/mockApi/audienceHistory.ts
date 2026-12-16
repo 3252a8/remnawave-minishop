@@ -1,5 +1,6 @@
 import type { AudienceSnapshot } from "../../admin/audienceBreakdown";
 import type { ActiveTariff } from "../../admin/subscriptionPlans";
+import { USER_SOURCES } from "../../admin/userSources";
 
 type Audience = {
   active_subscriptions: number;
@@ -11,8 +12,60 @@ const DAYS = 45;
 /** Days before the demo store began to record tariffs: their split is an estimate. */
 const RESTORED_DAYS = 30;
 
+export function fallbackAudienceStats() {
+  const users = {
+    total_users: 248,
+    active_today: 9,
+    active_subscriptions: 172,
+    paid_subscriptions: 141,
+    trial_users: 8,
+    free_subscription_users: 23,
+    inactive_users: 76,
+    expired_subscription_users: 31,
+    banned_users: 3,
+    referral_users: 34,
+  };
+  const sources = { self: 118, invited: 34, ad: 12, partner: 8 };
+  return {
+    users,
+    active_sources: sources,
+    audience_history: mockAudienceHistory(users, [], sources),
+  };
+}
+
+export function demoAudienceStats(
+  filterUsers: (params: URLSearchParams) => readonly unknown[],
+  tariffs: ActiveTariff[]
+) {
+  const count = (filter: string) => filterUsers(new URLSearchParams({ filter })).length;
+  const users = {
+    total_users: count("active"),
+    active_today: count("active_today"),
+    banned_users: count("banned"),
+    referral_users: count("referred"),
+    active_subscriptions: count("active_subscription"),
+    paid_subscriptions: count("paid"),
+    trial_users: count("trial"),
+    free_subscription_users: count("free"),
+    inactive_users: count("inactive_subscription"),
+    expired_subscription_users: count("expired_subscription"),
+  };
+  const sources = Object.fromEntries(
+    USER_SOURCES.map((source) => [
+      source,
+      filterUsers(new URLSearchParams({ filter: "active_subscription", source })).length,
+    ])
+  );
+  return {
+    users,
+    active_tariffs: tariffs,
+    active_sources: sources,
+    audience_history: mockAudienceHistory(users, tariffs, sources),
+  };
+}
+
 /** History that ends with the same numbers as the cards under the chart. */
-export function mockAudienceHistory(
+function mockAudienceHistory(
   audience: Audience,
   tariffs: ActiveTariff[] = [],
   sources: Record<string, number> = {}

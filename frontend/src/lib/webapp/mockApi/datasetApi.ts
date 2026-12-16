@@ -1,5 +1,5 @@
 import { createDemoPromo } from "./promoCodes";
-import { mockAudienceHistory } from "./audienceHistory";
+import { demoAudienceStats } from "./audienceHistory";
 import { demoPartnerIdentity } from "./partnerProgram";
 import { mockRenewalForecast } from "./renewalForecast";
 import { demoPaymentIconUpload } from "./paymentIconUpload";
@@ -41,7 +41,6 @@ import {
 } from "./state";
 import { demoTranslationsPayload } from "./translations";
 import { demoActiveTariffs } from "./subscriptionPlans";
-import { USER_SOURCES } from "$lib/admin/userSources";
 import { sortAdminRows, type AdminSortColumn, type AdminSortValue } from "$lib/admin/tableSort.js";
 import type { components } from "$lib/api/openapi.generated";
 import {
@@ -91,37 +90,13 @@ export function demoApiResponse(
   if (cleanPath === "/admin/stats") {
     const stats = clone(DATASET.stats) as DemoRecord;
     if (params.get("include_panel") === "false") delete stats.panel;
-    const users = Object.fromEntries(
-      Object.entries({
-        total_users: "active",
-        active_today: "active_today",
-        banned_users: "banned",
-        referral_users: "referred",
-        active_subscriptions: "active_subscription",
-        paid_subscriptions: "paid",
-        trial_users: "trial",
-        free_subscription_users: "free",
-        inactive_users: "inactive_subscription",
-        expired_subscription_users: "expired_subscription",
-      }).map(([key, filter]) => [key, filterDemoUsers(new URLSearchParams({ filter })).length])
-    ) as Record<"active_subscriptions" | "trial_users" | "free_subscription_users", number>;
-    const activeTariffs = demoActiveTariffs();
-    const activeSources = Object.fromEntries(
-      USER_SOURCES.map((source) => [
-        source,
-        filterDemoUsers(new URLSearchParams({ filter: "active_subscription", source })).length,
-      ])
-    );
     return {
       ...stats,
-      users,
-      audience_history: mockAudienceHistory(users, activeTariffs, activeSources),
-      active_sources: activeSources,
+      ...demoAudienceStats(filterDemoUsers, demoActiveTariffs()),
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,
-      active_tariffs: activeTariffs,
       financial: { ...(stats.financial as DemoRecord), ...adminGiftDemoStats() },
     };
   }

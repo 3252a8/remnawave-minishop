@@ -8,6 +8,8 @@ from sqlalchemy import ColumnElement, case, func
 from db.models import Subscription
 
 GRANT_PROVIDERS = frozenset({"trial", "admin"})
+# Recording an offline payment preserves existing consent without enabling new automatic charges.
+_STORED_RENEWAL_PROVIDERS = GRANT_PROVIDERS | {"offline"}
 BALANCE_RECURRING_PROVIDERS = frozenset({"user_balance", "partner_balance"})
 
 
@@ -27,7 +29,7 @@ def subscription_provider(subscription: Any) -> str:
 
 
 def grant_balance_renewal(subscription: Any) -> GrantBalanceRenewal | None:
-    if subscription_provider(subscription) not in GRANT_PROVIDERS:
+    if subscription_provider(subscription) not in _STORED_RENEWAL_PROVIDERS:
         return None
     provider = getattr(subscription, "balance_renewal_provider", None)
     tariff_key = getattr(subscription, "balance_renewal_tariff_key", None)
@@ -52,7 +54,7 @@ def renewal_provider_column() -> ColumnElement[str]:
     provider = func.lower(func.trim(Subscription.provider))
     return case(
         (
-            provider.in_(GRANT_PROVIDERS)
+            provider.in_(_STORED_RENEWAL_PROVIDERS)
             & Subscription.balance_renewal_provider.in_(BALANCE_RECURRING_PROVIDERS)
             & Subscription.balance_renewal_tariff_key.is_not(None)
             & (

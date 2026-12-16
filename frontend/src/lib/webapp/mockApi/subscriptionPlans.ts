@@ -1,6 +1,7 @@
 import type { ActiveTariff, SubscriptionPlan, TariffOption } from "$lib/admin/subscriptionPlans";
 import { subscriptionPlanFilter } from "$lib/admin/subscriptionPlans";
 import { stringDate } from "../demoMockRuntime";
+import { isTrialSubscription, isUnpaidSubscription } from "../subscriptionSources";
 import { DATASET, type DemoAdminUser, type DemoRecord } from "./dataset";
 import { demoTariffs } from "./state";
 
@@ -21,15 +22,8 @@ export function isDemoActiveSubscription(subscription: DemoRecord): boolean {
   );
 }
 
-function trial(subscription: DemoRecord): boolean {
-  return (
-    String(subscription.provider || "").toLowerCase() === "trial" ||
-    String(subscription.status_from_panel || "").toUpperCase() === "TRIAL"
-  );
-}
-
 function priority(subscription: DemoRecord): number {
-  return trial(subscription) ? 1 : subscription.provider ? 0 : 2;
+  return isTrialSubscription(subscription) ? 1 : isUnpaidSubscription(subscription) ? 2 : 0;
 }
 
 function catalogOptions(): TariffOption[] {
@@ -69,7 +63,7 @@ export function demoSubscriptionPlan(user: DemoAdminUser): SubscriptionPlan | nu
       Number(b.subscription_id) - Number(a.subscription_id)
   )[0];
   if (!representative) return null;
-  const isTrial = trial(representative);
+  const isTrial = isTrialSubscription(representative);
   const key = String(representative.tariff_key || "");
   const tariffKey = !isTrial && key.trim() ? key : null;
   const option = configuredOption(tariffKey);

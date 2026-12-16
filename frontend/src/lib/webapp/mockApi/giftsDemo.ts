@@ -118,6 +118,7 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
   if (path === "/admin/gifts/options")
     return {
       ok: true,
+      currency: "RUB",
       email_available: true,
       plans: (DEV_MOCK.data.plans as DemoRecord[])
         .filter((p) => !p.sale_mode || p.sale_mode === "subscription")

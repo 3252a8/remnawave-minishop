@@ -145,6 +145,11 @@ class PaymentDetailOut(PaymentOut):
     fulfilled_at: datetime | None = None
     fulfilled_by_admin_id: int | None = None
     fulfillment_note: str | None = None
+    provider_method: str | None = Field(
+        default=None,
+        description="How the customer paid, where the provider records it: card, cash or other "
+        "for a payment made outside the shop.",
+    )
     promo_conflict_override: bool = False
     reversed_at: datetime | None = None
     reversed_by_admin_id: int | None = None
@@ -183,6 +188,7 @@ class PaymentDetailOut(PaymentOut):
                 "fulfilled_at": getattr(payment, "fulfilled_at", None),
                 "fulfilled_by_admin_id": getattr(payment, "fulfilled_by_admin_id", None),
                 "fulfillment_note": getattr(payment, "fulfillment_note", None),
+                "provider_method": getattr(payment, "provider_method", None),
                 "promo_conflict_override": bool(getattr(payment, "promo_conflict_override", False)),
                 "reversed_at": getattr(payment, "reversed_at", None),
                 "reversed_by_admin_id": getattr(payment, "reversed_by_admin_id", None),

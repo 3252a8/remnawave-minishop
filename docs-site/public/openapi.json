@@ -9071,6 +9071,143 @@
         "title": "AdminUserNoteOut",
         "type": "object"
       },
+      "AdminUserOfflinePaymentBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "maximum": 10000000,
+            "minimum": 0.01,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Currency"
+          },
+          "method": {
+            "enum": [
+              "card",
+              "cash",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "notify_user": {
+            "default": true,
+            "description": "Send the usual payment message to the user after extending.",
+            "title": "Notify User",
+            "type": "boolean"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          },
+          "period_days": {
+            "anyOf": [
+              {
+                "maximum": 3650,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Days the payment bought: the subscription is extended by them. Leave out to mark the active subscription, granted without payment, as paid.",
+            "title": "Period Days"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "tariff_key": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tariff Key"
+          }
+        },
+        "required": [
+          "request_id",
+          "amount",
+          "method",
+          "paid_on"
+        ],
+        "title": "AdminUserOfflinePaymentBody",
+        "type": "object"
+      },
+      "AdminUserOfflinePaymentOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "extended": {
+            "title": "Extended",
+            "type": "boolean"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "integer"
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminSubscriptionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "payment_id",
+          "amount",
+          "currency",
+          "days",
+          "extended"
+        ],
+        "title": "AdminUserOfflinePaymentOut",
+        "type": "object"
+      },
       "AdminUserOut": {
         "properties": {
           "account_id": {
@@ -17003,6 +17140,19 @@
             ],
             "default": null,
             "title": "Provider"
+          },
+          "provider_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How the customer paid, where the provider records it: card, cash or other for a payment made outside the shop.",
+            "title": "Provider Method"
           },
           "provider_payment_id": {
             "anyOf": [
@@ -31986,6 +32136,9 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
                     "email_available": {
                       "type": "boolean"
                     },
@@ -32339,6 +32492,7 @@
                   "required": [
                     "ok",
                     "plans",
+                    "currency",
                     "email_available"
                   ],
                   "type": "object"
@@ -41364,6 +41518,69 @@
           }
         ],
         "summary": "Admin User Notification Preferences",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/users/{user_id}/offline-payment": {
+      "post": {
+        "operationId": "post_admin_user_offline_payment_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserOfflinePaymentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "offline_payment": {
+                      "$ref": "#/components/schemas/AdminUserOfflinePaymentOut"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "offline_payment"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin User Offline Payment",
         "tags": [
           "admin"
         ]

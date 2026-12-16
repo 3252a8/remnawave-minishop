@@ -8,6 +8,7 @@ from aiohttp import web
 from bot.app.web.response_helpers import json_response
 from bot.services import panel_activity as _panel_activity
 from bot.services.message_composition import promo_bot_deeplink, promo_webapp_link
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
 from bot.utils.referral_links import build_webapp_referral_link
 from config.settings import Settings
 from config.tariffs_config import TariffsConfig
@@ -113,11 +114,7 @@ def _serialize_subscription(sub: Subscription) -> dict[str, Any]:
 
 
 def _is_trial_subscription(sub: Subscription | Any | None) -> bool:
-    if sub is None:
-        return False
-    return bool(getattr(sub, "is_trial", False)) or (
-        str(getattr(sub, "provider", "") or "").strip().lower() == "trial"
-    )
+    return bool(getattr(sub, "is_trial", False)) or subscription_is_trial(sub)
 
 
 def _settings_bool(settings: Settings, name: str, default: bool = False) -> bool:

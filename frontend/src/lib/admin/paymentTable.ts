@@ -115,6 +115,9 @@ export function paymentProviderDisplay(
   if (providerKey === "partner_balance") {
     return { label: "balance", logoUrl: "", fallbackEmoji: "💸" };
   }
+  if (providerKey === "offline") {
+    return { label: rawLabel, logoUrl: "", fallbackEmoji: "🤝" };
+  }
   if (providerKey === "subscription_days") {
     return { label: rawLabel, logoUrl: "", fallbackEmoji: "📅" };
   }
@@ -137,6 +140,7 @@ export function paymentProviderLabel(
   if (provider === "partner_balance") {
     return at("payments_provider_partner_balance", {}, "Partner balance");
   }
+  if (provider === "offline") return at("payments_provider_offline", {}, "Outside the shop");
   return paymentProviderDisplay(provider).label;
 }
 

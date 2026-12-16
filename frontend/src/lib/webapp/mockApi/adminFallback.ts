@@ -1,4 +1,4 @@
-import { mockAudienceHistory } from "./audienceHistory";
+import { fallbackAudienceStats } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { surveyMock } from "./surveys";
 import { DEV_MOCK } from "../previewMock.js";
@@ -12,9 +12,6 @@ import type { AdminDemoFixtures } from "./adminFixtures";
 import { demoProviderCurrencySupport } from "./providers";
 import { persistDemoSettings } from "./settings";
 import { withCurrentLocaleTranslations } from "./translations";
-
-/** The active audience of the fallback statistics, by where users came from. */
-const DEMO_ACTIVE_SOURCES = { self: 118, invited: 34, ad: 12, partner: 8 };
 
 /**
  * Static admin fallback responses for demo routes that the generated dataset
@@ -54,30 +51,9 @@ export function adminFallbackResponse(
     return {
       ok: true,
       currency_symbol: "RUB",
-      audience_history: mockAudienceHistory(
-        {
-          active_subscriptions: 172,
-          trial_users: 8,
-          free_subscription_users: 23,
-        },
-        [],
-        DEMO_ACTIVE_SOURCES
-      ),
-      active_sources: DEMO_ACTIVE_SOURCES,
+      ...fallbackAudienceStats(),
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
-      users: {
-        total_users: 248,
-        active_today: 9,
-        active_subscriptions: 172,
-        paid_subscriptions: 141,
-        trial_users: 8,
-        free_subscription_users: 23,
-        inactive_users: 76,
-        expired_subscription_users: 31,
-        banned_users: 3,
-        referral_users: 34,
-      },
       financial: {
         ...adminGiftDemoStats(),
         today_revenue: 1240,
