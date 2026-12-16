@@ -26,7 +26,7 @@ _SQUASH = re.compile(r" \(#([1-9]\d*)\)$")
 _CATEGORIES = ("upgrade", "added", "changed", "fixed", "performance", "docs")
 # A bullet ends at a blank line before unindented text, such as the compare link of a release.
 _BULLET_END = re.compile(r"\n[ \t]*\r?\n(?=\S)")
-_SENTENCE = re.compile(r"(?<=[.!?…])\s+(?=[«\"(\[0-9A-ZА-ЯЁ])")
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?…])\s+")
 _cache = AsyncTTLCache(ttl_seconds=1800, max_entries=16, load_timeout=15)
 
 
@@ -93,7 +93,15 @@ def _link_text(match: re.Match[str]) -> str:
 
 
 def _sentences(text: str) -> list[str]:
-    return [sentence for sentence in _SENTENCE.split(text) if sentence]
+    sentences: list[str] = []
+    start = 0
+    for boundary in _SENTENCE_BREAK.finditer(text):
+        first = text[boundary.end() : boundary.end() + 1]
+        if first.isupper() or first.isdigit() or first in '«"([':
+            sentences.append(text[start : boundary.start()])
+            start = boundary.end()
+    sentences.append(text[start:])
+    return sentences
 
 
 def _addition(entry: UpdateEntry, previous: list[tuple[set[str], set[str]]]) -> str:
