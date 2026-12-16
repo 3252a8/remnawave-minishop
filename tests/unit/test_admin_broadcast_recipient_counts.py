@@ -16,6 +16,15 @@ from sqlalchemy.orm import sessionmaker
 from bot.app.web.admin_api_impl import broadcast as broadcast_routes
 from bot.app.web.admin_api_impl import user_broadcast_audiences as user_audience_routes
 from bot.app.web.webapp.application import create_subscription_webapp_application
+from bot.plugins import PluginContext
+from bot.plugins.extensions import (
+    BroadcastChannel,
+    BroadcastRejected,
+    ExtensionContributions,
+    ExtensionError,
+)
+from bot.plugins.extensions.broadcasts import list_deliveries
+from bot.plugins.extensions.registry import ExtensionRegistry, get_registry, set_registry
 from bot.services.admin_broadcast_delivery import AdminBroadcastDeliveryService
 from bot.services.audience_segmentation import (
     AUDIENCE_WITHOUT_REQUIRED_CHANNEL,
@@ -377,6 +386,110 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 await session.scalar(select(func.count(AdminBroadcastDelivery.delivery_id))), 0
             )
+
+    async def test_plugin_transport_from_editor_to_persisted_statuses(self) -> None:
+        from tests.unit.test_admin_broadcast_buttons import _FakeBroadcastRequest
+
+        self.addCleanup(set_registry, get_registry())
+        registry = ExtensionRegistry()
+        set_registry(registry)
+        send = AsyncMock(side_effect=[True, RuntimeError("private provider response")])
+        notify = AsyncMock(side_effect=RuntimeError("subscriber offline"))
+        recipients = AsyncMock(return_value={1, 2, 5, 999})
+
+        def prepare(text: str, language: str) -> str:
+            if "forbidden" in text:
+                raise BroadcastRejected("Unsupported character")
+            return f"{language} / {text.upper()}"
+
+        spec = BroadcastChannel("push", "Push", recipients, send, prepare, notify)
+        channel = "long_plugin_name:push"
+        registry.register(
+            "long_plugin_name", "1", ExtensionContributions(broadcast_channels=(spec,))
+        )
+        factory = cast(sessionmaker, self.factory)
+        settings = settings_stub(
+            DEFAULT_LANGUAGE="en", ADMIN_BROADCAST_EXCLUDE_BLOCKED_TELEGRAM=False
+        )
+        ctx = PluginContext(settings=settings, session_factory=factory)
+        service = AudienceSegmentationService(factory, settings=settings)
+        app = {
+            "settings": settings,
+            "async_session_factory": factory,
+            "i18n": None,
+            "audience_segmentation_service": service,
+            "bot_username": "demo",
+        }
+        self.enterContext(patch.object(broadcast_routes, "_require_admin_user_id", return_value=99))
+        req = _FakeBroadcastRequest({}, app)
+        req.query["scope"] = "local"
+        catalog = await broadcast_routes.admin_broadcast_audience_counts_route(cast(Any, req))
+        assert json.loads(catalog.text or "")["plugin_channels"][0]["key"] == channel
+        with self.assertRaisesRegex(ExtensionError, "duplicate_extension_identifier"):
+            registry.register("other", "1", ExtensionContributions(broadcast_channels=(spec, spec)))
+        payload: dict[str, object] = {
+            "target": "all",
+            "channels": [channel, channel],
+            "texts": {"ru": "forbidden", "en": "hello"},
+        }
+        rejected = await broadcast_routes.admin_broadcast_route(
+            cast(Any, _FakeBroadcastRequest(payload, app))
+        )
+        assert rejected.status == 400
+        assert json.loads(rejected.text or "")["error"] == "broadcast_channel_rejected"
+        recipients.assert_not_awaited()
+        payload["texts"] = {"ru": "hello", "en": "hello"}
+        created = await broadcast_routes.admin_broadcast_route(
+            cast(Any, _FakeBroadcastRequest(payload, app))
+        )
+        data = json.loads(created.text or "")["broadcast"]
+        assert data["channels"] == [channel]
+        assert data["recipient_count"] == data["total_deliveries"] == 2
+        assert recipients.await_args is not None
+        assert 5 not in recipients.await_args.args[0]
+        bid = data["broadcast_id"]
+        worker = AdminBroadcastDeliveryService(
+            settings=settings,
+            session_factory=factory,
+            i18n=cast(Any, object()),
+            audience_service=service,
+            queue_manager=None,
+            bot_username="demo",
+        )
+        # SQLite strips the time zone, so supply its naive UTC clock for the claim.
+        with patch.object(
+            broadcast_dal, "utc_now", side_effect=lambda: datetime.now(UTC).replace(tzinfo=None)
+        ):
+            await worker.dispatch(bid)
+            await worker.dispatch(bid)
+        assert send.await_count == 2 and notify.await_count == 2
+        assert send.await_args_list[0].args[0].text == "ru / HELLO"
+        first = (await list_deliveries(ctx, spec, bid, limit=1))[0]
+        assert first.user_id == 1 and first.status == "sent"
+        failed = (await list_deliveries(ctx, spec, bid, after_id=first.delivery_id))[0]
+        assert failed.status == "failed" and failed.error == "broadcast_delivery_failed"
+        assert failed.user_id == 2
+        assert notify.await_args is not None
+        assert notify.await_args.args[0] == failed
+        history = await broadcast_routes.admin_broadcasts_list_route(cast(Any, req))
+        item = json.loads(history.text or "")["broadcasts"][0]
+        assert item["status"] == "completed_with_errors"
+        assert item["channel_stats"] == {channel: {"sent": 1, "failed": 1}}
+        assert item["email_sent"] == item["email_failed"] == 0
+        set_registry(ExtensionRegistry())
+        with self.assertRaisesRegex(ExtensionError, "unknown_broadcast_channel"):
+            await list_deliveries(ctx, spec, bid)
+        missing = await self._create(scheduled=False, channels=[channel], user_ids=[1])
+        with patch.object(
+            broadcast_dal, "utc_now", side_effect=lambda: datetime.now(UTC).replace(tzinfo=None)
+        ):
+            await worker.dispatch(int(missing.broadcast_id), user_ids=[1])
+        async with factory() as session:
+            count, errors = await broadcast_dal.list_failed_deliveries(
+                session, int(missing.broadcast_id), limit=10, offset=0
+            )
+            assert count == 1 and errors[0].error == "broadcast_channel_unavailable"
+        assert send.await_count == 2
 
     async def test_only_selected_channels_contribute_to_totals(self) -> None:
         for channel, expected in (("telegram", 2), ("email", 3)):

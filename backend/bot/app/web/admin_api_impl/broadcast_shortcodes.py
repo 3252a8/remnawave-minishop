@@ -39,6 +39,7 @@ from bot.services.broadcast_personalization import (
 )
 from bot.services.message_image_service import MessageImageError, prepare_message_image
 from bot.services.message_image_telegram import prepare_telegram_photo
+from bot.services.plugin_broadcasts import validate_channels
 from bot.services.plugin_shortcodes import plugin_shortcodes
 from bot.utils import MessageContent, send_message_via_queue
 from bot.utils.message_queue import get_queue_manager
@@ -181,6 +182,11 @@ async def admin_broadcast_preview_route(request: web.Request) -> web.Response:
         )
 
     rendered_text = render(text, escape=True)
+    if body.channels:
+        try:
+            validate_channels(body.channels, {**body.texts, lang: rendered_text})
+        except BroadcastValidationError as exc:
+            return _error(400, exc.code, exc.detail)
     rendered_subject = render(email_subject, escape=False) if email_subject else None
 
     if body.mode == "send_telegram":

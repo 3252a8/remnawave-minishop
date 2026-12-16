@@ -275,6 +275,29 @@ describe("broadcastStore", () => {
     }
   );
 
+  it("keeps a plugin-only selection through preview, sending and cached discovery", async () => {
+    vi.stubGlobal("window", { sessionStorage: makeSessionStorage() });
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      counts: { all: 2 },
+      email_enabled: false,
+      audiences: [],
+      plugin_channels: [{ key: "example:push", label: "Push" }],
+    });
+    const store = makeStore(api);
+    await store.loadCounts();
+    expect(makeStore(api).broadcastPlugins).toEqual([{ key: "example:push", label: "Push" }]);
+    store.updateField({ broadcastText: "Hello", broadcastTelegramEnabled: false });
+    expect(store.canSubmit()).toBe(false);
+    store.updateField({ broadcastSelectedPlugins: ["example:push"] });
+    expect(store.canSubmit()).toBe(true);
+    await store.sendPreview("render");
+    await store.runBroadcast();
+    for (const index of [1, 2]) {
+      expect(JSON.parse(api.mock.calls[index][1].body).channels).toEqual(["example:push"]);
+    }
+  });
+
   it("uses the server-side blocked-recipient default for broadcasts", async () => {
     const api = vi.fn().mockResolvedValue({
       ok: true,

@@ -231,6 +231,68 @@ Capability `ui_composition=4` добавляет клиентские точки
 исходное исключение. Ключи сервисов остаются additive extension points: существующие сигнатуры
 хуков плагинов не меняются.
 
+## Каналы рассылки
+
+Укажите `broadcast_channels=1` в требованиях пакета. В `Plugin.extensions(ctx)` верните
+`ExtensionContributions(broadcast_channels=(channel,))`. Зарегистрируйте одни и те же
+каналы в веб-процессе и worker. Ключ `имя_плагина:id` сохраняется в истории и очереди.
+Обе части состоят из строчных латинских букв, цифр, `_` и `-`, начинаются с буквы
+и содержат до 64 символов каждая. У плагина может быть до 16 каналов.
+В редакторе используется перевод `label_key` или подпись `label`.
+
+Пример регистрации в методе `extensions`. Реализация методов `opted_in_users`,
+`deliver` и `record_status` остаётся в плагине.
+
+```python
+from bot.plugins.extensions import BroadcastChannel, BroadcastRejected, ExtensionContributions
+
+
+def extensions(self, ctx):
+    def prepare(text: str, language: str) -> str:
+        if "<tg-emoji" in text.lower():
+            raise BroadcastRejected("Замените кастомные эмодзи обычными")
+        if len(text) > 500:
+            raise BroadcastRejected("Сократите сообщение до 500 символов")
+        return text
+
+    self.channel = BroadcastChannel(
+        id="push",
+        label="Web Push",
+        recipients=self.opted_in_users,
+        prepare=prepare,
+        send=self.deliver,
+        on_result=self.record_status,
+    )
+    return ExtensionContributions(broadcast_channels=(self.channel,))
+```
+
+- Асинхронный `recipients(ids)` получает кортеж внутренних ID незаблокированных
+  пользователей из аудитории. Верните `set[int]` только для тех, у кого есть адрес
+  доставки и согласие на этот канал. Лишние ID отбрасываются. Вызов выполняется
+  при планировании и при отправке, лимит времени 10 секунд.
+- Необязательный синхронный `prepare(text, language)` проверяет варианты текста
+  с разметкой при создании, образец в предпросмотре и итоговый текст после
+  подстановки значений. Верните строку для своего канала. Можно заменить разметку
+  или прервать отправку через `BroadcastRejected` с безопасным пояснением для
+  администратора. Не выполняйте сетевые запросы в `prepare`.
+- Асинхронный `send(message)` получает `BroadcastMessage` с полями `broadcast_id`,
+  `delivery_id`, `user_id`, `language`, `text`, `links` (пары подпись и URL)
+  и `image_id`. Адреса и токены хранит плагин. Верните `True` только после
+  подтверждения отправки. Любой другой результат, исключение или превышение
+  30 секунд считается ошибкой. При перезапуске возможна повторная попытка,
+  используйте `delivery_id` для защиты от повторной отправки.
+- Необязательный асинхронный `on_result(status)` получает `BroadcastStatus` после
+  сохранения результата попытки. Лимит 5 секунд. Сбой обработчика не меняет
+  результат доставки. Не передавайте секреты в `BroadcastRejected`.
+
+Для сверки после перезапуска вызовите
+`await list_deliveries(ctx, self.channel, broadcast_id, after_id=0, limit=100)`
+из `bot.plugins.extensions.broadcasts` с зарегистрированным экземпляром канала.
+Каждая запись содержит ID рассылки, доставки и пользователя, `status` и `error`.
+Статусы `pending`, `queued`, `sent`, `failed` относятся только к этому каналу.
+До начала обработки список пуст. Передавайте последний `delivery_id` в `after_id`,
+размер страницы от 1 до 500. Статус `sent` не означает прочтения.
+
 ## Дополнительные аудитории рассылки
 
 Плагин может в `setup(ctx)` зарегистрировать `AudienceProvider` в

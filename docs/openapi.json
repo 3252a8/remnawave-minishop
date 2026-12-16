@@ -2398,6 +2398,13 @@
             "default": false,
             "title": "Email Enabled",
             "type": "boolean"
+          },
+          "plugin_channels": {
+            "items": {
+              "$ref": "#/components/schemas/AdminBroadcastChannelOut"
+            },
+            "title": "Plugin Channels",
+            "type": "array"
           }
         },
         "required": [
@@ -2696,6 +2703,36 @@
         "title": "AdminBroadcastButtonOut",
         "type": "object"
       },
+      "AdminBroadcastChannelOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "label_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label Key"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "AdminBroadcastChannelOut",
+        "type": "object"
+      },
       "AdminBroadcastCreateOut": {
         "properties": {
           "broadcast": {
@@ -2844,6 +2881,16 @@
             },
             "title": "Buttons",
             "type": "array"
+          },
+          "channel_stats": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Channel Stats",
+            "type": "object"
           },
           "channels": {
             "items": {
@@ -3014,6 +3061,13 @@
               "$ref": "#/components/schemas/AdminBroadcastButtonBody"
             },
             "title": "Buttons",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
             "type": "array"
           },
           "email_subject": {

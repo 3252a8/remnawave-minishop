@@ -11,6 +11,9 @@ from aiogram.types import BufferedInputFile
 from sqlalchemy.orm import sessionmaker
 
 from bot.middlewares.i18n import JsonI18n
+from bot.plugins.extensions import BroadcastMessage, BroadcastStatus
+from bot.plugins.extensions.broadcasts import registered_channels
+from bot.services import plugin_broadcasts
 from bot.services.audience_segmentation import (
     AudienceSegmentationService,
     audience_target_survey_id,
@@ -26,8 +29,10 @@ from bot.services.broadcast_personalization import (
     render_broadcast_text,
 )
 from bot.services.message_composition import (
+    MESSAGE_CHANNELS,
     MessageButton,
     MessageButtonInput,
+    MessageValidationError,
     email_links_for_buttons,
     resolve_localized_text,
     resolve_message_buttons,
@@ -153,13 +158,60 @@ class AdminBroadcastDeliveryService:
                             "language_code": language or languages.get(user_id),
                         }
                     )
+            eligible: dict[str, set[int]] = {}
+            for key in channels:
+                if key in MESSAGE_CHANNELS:
+                    continue
+                try:
+                    selected = await plugin_broadcasts.plugin_recipients(session, [key], user_ids)
+                    eligible[key] = selected[key]
+                    payloads.extend(
+                        {
+                            "user_id": user_id,
+                            "channel": key,
+                            "destination": str(user_id),
+                            "language_code": languages.get(user_id),
+                        }
+                        for user_id in sorted(selected[key])
+                    )
+                except MessageValidationError:
+                    # An uninstalled or broken channel must not divert messages to email
+                    # or stop other transports in the same scheduled broadcast.
+                    eligible[key] = set()
+                    payloads.extend(
+                        {
+                            "user_id": user_id,
+                            "channel": key,
+                            "destination": str(user_id),
+                            "error": "broadcast_channel_unavailable",
+                        }
+                        for user_id in sorted(set(user_ids).intersection(languages))
+                    )
             if attached_id:
                 from bot.services.surveys import enroll_recipients
 
                 await enroll_recipients(
-                    session, attached_id, sorted({row["user_id"] for row in payloads})
+                    session,
+                    attached_id,
+                    sorted({row["user_id"] for row in payloads if not row.get("error")}),
                 )
-            return await broadcast_dal.add_deliveries(session, broadcast, payloads)
+            pending = await broadcast_dal.add_deliveries(session, broadcast, payloads)
+        if not eligible:
+            return pending
+        # A recovered row must still be opted in after a restart.
+        ready = []
+        for delivery in pending:
+            if delivery.channel not in MESSAGE_CHANNELS and int(
+                delivery.user_id
+            ) not in eligible.get(str(delivery.channel), set()):
+                await self._mark_result(
+                    int(delivery.delivery_id),
+                    success=False,
+                    error="broadcast_recipient_unavailable",
+                )
+            else:
+                ready.append(delivery)
+        return ready
 
     async def _queue_deliveries(
         self,
@@ -266,6 +318,7 @@ class AdminBroadcastDeliveryService:
 
         queued = 0
         failed = 0
+        catalog = registered_channels()
         email_recipients: list[BroadcastEmailRecipient] = []
         for delivery in deliveries:
             language = language_for(delivery)
@@ -301,6 +354,48 @@ class AdminBroadcastDeliveryService:
                     image=telegram_photo,
                 )
                 queued += 1
+                continue
+
+            if delivery.channel != "email":
+                channel = catalog.get(str(delivery.channel))
+                delivery_id = int(delivery.delivery_id)
+                user_id = int(delivery.user_id)
+                error: str | None = "broadcast_channel_unavailable"
+                if channel is not None:
+                    try:
+                        message = BroadcastMessage(
+                            broadcast_id=int(broadcast.broadcast_id),
+                            delivery_id=delivery_id,
+                            user_id=user_id,
+                            language=language,
+                            text=plugin_broadcasts.prepare(channel, rendered, language),
+                            links=tuple(
+                                (button.label, button.url)
+                                for button in buttons_for(language, user_id)
+                            ),
+                            image_id=str(image_id) if image_id else None,
+                        )
+                    except MessageValidationError as exc:
+                        error = exc.detail or exc.code
+                    else:
+                        await self._mark_queued(delivery_id)
+                        error = await plugin_broadcasts.send(channel, message)
+                await self._mark_result(delivery_id, success=error is None, error=error)
+                if error is not None:
+                    failed += 1
+                else:
+                    queued += 1
+                if channel is not None:
+                    await plugin_broadcasts.notify(
+                        channel,
+                        BroadcastStatus(
+                            int(broadcast.broadcast_id),
+                            delivery_id,
+                            user_id,
+                            "failed" if error else "sent",
+                            error,
+                        ),
+                    )
                 continue
 
             subject_template = resolve_localized_text(

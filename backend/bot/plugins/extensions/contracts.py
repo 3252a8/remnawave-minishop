@@ -229,6 +229,43 @@ class SupportTicketCategory:
     label_key: str | None = None
 
 
+class BroadcastRejected(ValueError):
+    """Only raise with a safe, operator-facing explanation, never provider diagnostics."""
+
+
+@dataclass(frozen=True)
+class BroadcastMessage:
+    broadcast_id: int
+    delivery_id: int
+    user_id: int
+    language: str
+    text: str
+    links: tuple[tuple[str, str], ...]
+    image_id: str | None
+
+
+@dataclass(frozen=True)
+class BroadcastStatus:
+    broadcast_id: int
+    delivery_id: int
+    user_id: int
+    status: str
+    error: str | None
+
+
+@dataclass(frozen=True)
+class BroadcastChannel:
+    """One opt-in transport. The channel owns recipient addresses and credentials."""
+
+    id: str
+    label: str
+    recipients: Callable[[tuple[int, ...]], Awaitable[set[int]]]
+    send: Callable[[BroadcastMessage], Awaitable[bool]]
+    prepare: Callable[[str, str], str] | None = None
+    on_result: Callable[[BroadcastStatus], Awaitable[None]] | None = None
+    label_key: str | None = None
+
+
 @dataclass(frozen=True)
 class ExtensionContributions:
     guides: tuple[GuideProvider, ...] = ()
@@ -246,3 +283,4 @@ class ExtensionContributions:
     admin_user_columns: tuple[AdminUserColumn, ...] = ()
     admin_user_filters: tuple[AdminUserFilter, ...] = ()
     support_categories: tuple[SupportTicketCategory, ...] = ()
+    broadcast_channels: tuple[BroadcastChannel, ...] = ()

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { TableHandler } from "@vincjo/datatables";
+  import { channelLabel } from "$lib/admin/stores/broadcastChannels";
   import { getBroadcastStore } from "$lib/admin/context";
   import { broadcastPlatformLabel } from "$lib/admin/broadcastPlatformLabel";
   import type { BroadcastHistoryItem } from "$lib/admin/stores/broadcastHistory";
@@ -138,11 +139,12 @@
     return () => window.clearInterval(timer);
   });
 
+  function channelName(key: string): string {
+    return channelLabel(key, broadcastStore.broadcastPlugins, at);
+  }
+
   function channelsLabel(channels: string[]): string {
-    const names = channels.map((channel) =>
-      at(`broadcast_channel_${channel}`, {}, channel.charAt(0).toUpperCase() + channel.slice(1))
-    );
-    return names.join(" · ") || "—";
+    return channels.map(channelName).join(" · ") || "—";
   }
 
   function statusLabel(status: string): string {
@@ -574,6 +576,10 @@
           {#if selectedBroadcast.channels.includes("email")}
             <span>Email: {selectedBroadcast.emailSent} ✓ · {selectedBroadcast.emailFailed} ×</span>
           {/if}
+          {#each selectedBroadcast.channels.filter((key) => key.includes(":")) as key (key)}
+            {@const stats = selectedBroadcast.channelStats[key]}
+            <span>{channelName(key)}: {stats?.sent ?? 0} ✓ · {stats?.failed ?? 0} ×</span>
+          {/each}
         </div>
       </div>
 
@@ -669,6 +675,7 @@
   broadcast={failuresBroadcast}
   {currentLang}
   {at}
+  {channelName}
   loadFailures={broadcastStore.loadFailures}
   onclose={() => (failuresBroadcastId = null)}
 />
@@ -877,7 +884,8 @@
     animation: broadcast-progress-pulse 1.2s linear infinite;
   }
   .broadcast-progress-stats {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    overflow-wrap: anywhere;
   }
   .broadcast-reschedule-row,
   .broadcast-history-actions {

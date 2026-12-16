@@ -21,6 +21,8 @@ async function seedBroadcastOptions(page: Page) {
                   ...["user:910002", "user:-910002", "active"].map((target, i) => ({
                     ...broadcasts[0],
                     broadcast_id: 501 + i,
+                    channels: ["example:push"],
+                    channel_stats: { "example:push": { sent: 1, failed: 0 } },
                     target,
                     targets: [target],
                     recipient_count: 1,
@@ -28,9 +30,10 @@ async function seedBroadcastOptions(page: Page) {
                 ],
               };
             }
-            if (path !== "/admin/broadcast/audience-counts") return response;
+            if (!path.startsWith("/admin/broadcast/audience-counts")) return response;
             return {
               ...response,
+              plugin_channels: [{ key: "example:push", label: "Web Push" }],
               counts: { ...(response.counts as Record<string, number>), "tariff:hidden": 7 },
               audiences: [
                 {
@@ -59,12 +62,17 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await seedBroadcastOptions(page);
     await page.goto("/demo/runtime/admin/broadcast?theme_preview=dark");
+    const plugin = page.getByRole("checkbox", { name: "Web Push" });
+    await plugin.click();
+    await expect(plugin).toBeChecked();
+    await page.screenshot({ path: testInfo.outputPath("channels.png"), animations: "disabled" });
     const rows = page.locator(".broadcast-history-row");
     const detail = page.getByRole("dialog");
     const open = detail.getByRole("button", { name: "Открыть карточку пользователя" });
     await rows.first().click();
     await expect(detail).toBeVisible();
     await expect(open).toHaveCount(0);
+    await expect(detail).toContainText("Web Push: 1 ✓ · 0 ×");
     await page.keyboard.press("Escape");
     await rows.filter({ hasText: "user:-910002" }).click();
     await expect(open).toBeVisible();

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getAdminApi, getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
+  import { channelLabel } from "$lib/admin/stores/broadcastChannels";
   import { Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
   import { Send } from "$components/ui/icons.js";
   import { onMount } from "svelte";
@@ -114,6 +115,7 @@
   const broadcastBusy = $derived(broadcastStore.broadcastBusy);
   const broadcastCounts = $derived(broadcastStore.broadcastCounts);
   const broadcastCountsLoading = $derived(Boolean(broadcastStore.broadcastCountsLoading));
+  const selectedPlugins = $derived(broadcastStore.broadcastSelectedPlugins);
   const telegramEnabled = $derived(broadcastStore.broadcastTelegramEnabled);
   const emailEnabled = $derived(broadcastStore.broadcastEmailEnabled);
   const emailAvailable = $derived(broadcastStore.broadcastEmailAvailable);
@@ -289,6 +291,22 @@
               />
               <span>{at("broadcast_channel_email", {}, "Email")}</span>
             </label>
+            {#each broadcastStore.broadcastPlugins as plugin (plugin.key)}
+              {@const name = channelLabel(plugin.key, broadcastStore.broadcastPlugins, at)}
+              <label class="broadcast-channel">
+                <Checkbox
+                  checked={selectedPlugins.includes(plugin.key)}
+                  ariaLabel={name}
+                  onCheckedChange={(checked) =>
+                    broadcastStore.updateField({
+                      broadcastSelectedPlugins: checked
+                        ? [...selectedPlugins, plugin.key]
+                        : selectedPlugins.filter((key) => key !== plugin.key),
+                    })}
+                />
+                <span>{name}</span>
+              </label>
+            {/each}
           </div>
           {#if emailAvailabilityKnown && !emailAvailable}
             <small class="admin-muted"
@@ -578,6 +596,8 @@
 
   .broadcast-channel {
     display: inline-flex;
+    min-width: 0;
+    overflow-wrap: anywhere;
     gap: 8px;
     align-items: center;
     cursor: pointer;

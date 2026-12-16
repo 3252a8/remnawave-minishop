@@ -12,7 +12,7 @@ export type BroadcastFailuresPage = {
 };
 
 export type BroadcastFailureKind =
-  "blocked" | "unavailable" | "rate_limit" | "content" | "email" | "telegram";
+  "blocked" | "unavailable" | "rate_limit" | "content" | "email" | "telegram" | "plugin";
 
 export function broadcastFailureKind(error: string, channel: string): BroadcastFailureKind {
   const detail = error.toLowerCase();
@@ -29,7 +29,7 @@ export function broadcastFailureKind(error: string, channel: string): BroadcastF
     }
     return "telegram";
   }
-  return "email";
+  return channel === "email" ? "email" : "plugin";
 }
 
 export function broadcastFailuresFromWire(value: unknown): BroadcastFailuresPage {

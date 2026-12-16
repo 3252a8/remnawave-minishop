@@ -8,6 +8,7 @@ CORE_PLUGIN_CAPABILITIES: dict[str, int] = {
     "ui_composition": 4,
     "admin_users_table": 1,
     "message_composition": 1,
+    "broadcast_channels": 1,
     "install_guides": 1,
     "external_orders": 1,
     "durable_jobs": 2,

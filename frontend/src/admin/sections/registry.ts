@@ -236,7 +236,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
     titleI18nKey: "section_broadcast_title",
     fallbackTitle: "Broadcast",
     subtitleI18nKey: "section_broadcast_subtitle",
-    fallbackSubtitle: "Mass messaging in Telegram",
+    fallbackSubtitle: "Send messages through selected channels",
     icon: Megaphone,
     loadComponent: () => import("./BroadcastSection.svelte").then((module) => module.default),
   },

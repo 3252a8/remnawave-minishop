@@ -1,3 +1,4 @@
+import { channelStats } from "./broadcastChannels";
 export type BroadcastHistoryButton = {
   kind: string;
   label: string;
@@ -17,6 +18,7 @@ export type BroadcastHistoryItem = {
   target: string;
   targets?: string[];
   channels: string[];
+  channelStats: ReturnType<typeof channelStats>;
   excludeBlockedTelegram: boolean;
   texts: Record<string, string>;
   emailSubjects: Record<string, string>;
@@ -83,6 +85,7 @@ export function historyItemFromWire(value: unknown): BroadcastHistoryItem | null
     ...(Array.isArray(item.targets) && item.targets.length
       ? { targets: item.targets.map(String) }
       : {}),
+    channelStats: channelStats(item.channel_stats),
     channels: Array.isArray(item.channels) ? item.channels.map(String) : [],
     excludeBlockedTelegram: Boolean(item.exclude_blocked_telegram),
     texts: record(item.texts),

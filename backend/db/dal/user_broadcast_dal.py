@@ -155,6 +155,20 @@ async def get_telegram_recipients_for_broadcast(
     return recipients
 
 
+async def eligible_plugin_recipients(session: AsyncSession, user_ids: list[int]) -> set[int]:
+    """Only actual, non-banned shop accounts can be passed to a plugin transport."""
+    result: set[int] = set()
+    for start in range(0, len(user_ids), 900):
+        result.update(
+            await session.scalars(
+                select(User.user_id).where(
+                    User.user_id.in_(user_ids[start : start + 900]), User.is_banned.is_(False)
+                )
+            )
+        )
+    return result
+
+
 async def get_language_codes_for_broadcast(
     session: AsyncSession,
     user_ids: list[int],

@@ -234,14 +234,17 @@ class MessageButton:
     app: str = ""
 
 
-def normalize_message_channels(raw: list[str] | None) -> list[str]:
+def normalize_message_channels(
+    raw: list[str] | None, *, additional: tuple[str, ...] = ()
+) -> list[str]:
+    supported = (*MESSAGE_CHANNELS, *additional)
     channels = [channel for channel in dict.fromkeys(raw or []) if channel]
     if not channels:
         raise MessageValidationError("no_channels")
-    unknown = [channel for channel in channels if channel not in MESSAGE_CHANNELS]
+    unknown = [channel for channel in channels if channel not in supported]
     if unknown:
         raise MessageValidationError("invalid_channel", ", ".join(unknown))
-    return [channel for channel in MESSAGE_CHANNELS if channel in channels]
+    return [channel for channel in supported if channel in channels]
 
 
 def promo_bot_deeplink(bot_username: str | None, code: str | None) -> str | None:

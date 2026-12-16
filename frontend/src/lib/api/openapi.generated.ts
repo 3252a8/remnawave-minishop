@@ -6552,6 +6552,8 @@ export interface components {
        * @default false
        */
       email_enabled: boolean;
+      /** Plugin Channels */
+      plugin_channels?: components["schemas"]["AdminBroadcastChannelOut"][];
     };
     /** AdminBroadcastAudienceOut */
     AdminBroadcastAudienceOut: {
@@ -6733,6 +6735,18 @@ export interface components {
        */
       url: string;
     };
+    /** AdminBroadcastChannelOut */
+    AdminBroadcastChannelOut: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /**
+       * Label Key
+       * @default null
+       */
+      label_key: string | null;
+    };
     /** AdminBroadcastCreateOut */
     AdminBroadcastCreateOut: {
       broadcast: components["schemas"]["AdminBroadcastOut"];
@@ -6800,6 +6814,12 @@ export interface components {
       broadcast_id: number;
       /** Buttons */
       buttons: components["schemas"]["AdminBroadcastButtonOut"][];
+      /** Channel Stats */
+      channel_stats?: {
+        [key: string]: {
+          [key: string]: number;
+        };
+      };
       /** Channels */
       channels: string[];
       /**
@@ -6901,6 +6921,8 @@ export interface components {
     AdminBroadcastPreviewBody: {
       /** Buttons */
       buttons?: components["schemas"]["AdminBroadcastButtonBody"][];
+      /** Channels */
+      channels?: string[];
       /**
        * Email Subject
        * @default

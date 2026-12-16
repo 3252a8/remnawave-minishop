@@ -83,6 +83,7 @@ class ExtensionRegistry:
             value.admin_user_columns,
             value.admin_user_filters,
             value.support_categories,
+            value.broadcast_channels,
         ):
             seen: set[str] = set()
             for item in collection:
@@ -90,6 +91,16 @@ class ExtensionRegistry:
                 if item.id in seen:
                     raise ExtensionError("duplicate_extension_identifier")
                 seen.add(item.id)
+        if len(value.broadcast_channels) > 16 or any(
+            not _valid_label(channel.label)
+            or (channel.label_key is not None and not _valid_label(channel.label_key))
+            or not callable(channel.recipients)
+            or not callable(channel.send)
+            or (channel.prepare is not None and not callable(channel.prepare))
+            or (channel.on_result is not None and not callable(channel.on_result))
+            for channel in value.broadcast_channels
+        ):
+            raise ExtensionError("invalid_broadcast_channels")
         _validate_user_table(value)
         if len(value.support_categories) > 32 or any(
             not _valid_label(category.label)
