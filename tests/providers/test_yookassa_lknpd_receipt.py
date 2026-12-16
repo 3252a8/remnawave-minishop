@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest import IsolatedAsyncioTestCase
@@ -179,8 +180,8 @@ class YooKassaLknpdReceiptAfterCommitTests(IsolatedAsyncioTestCase):
         assert yookassa_success.DEFERRED_LKNPD_RECEIPT_KEY not in payload
 
 
-def _with_payment_db(scenario):
-    async def run() -> None:
+def _with_payment_db(scenario: Callable[[AsyncSession], Awaitable[None]]) -> Payment:
+    async def run() -> Payment:
         engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         try:
             async with engine.begin() as conn:
@@ -208,7 +209,7 @@ def _with_payment_db(scenario):
             async with factory() as session:
                 await scenario(session)
             async with factory() as session:
-                return await session.get(Payment, 5)
+                return await session.get_one(Payment, 5)
         finally:
             await engine.dispose()
 
