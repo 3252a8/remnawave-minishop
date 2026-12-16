@@ -1,23 +1,34 @@
 """An update hands the plugin generation to the next image without a tug of war.
 
-The package built into an image exists only inside that image. During an update
-the next image's one-shot migration selects its own build while the previous
-image still runs; the previous launcher must not select its build again.
+The built-in blacklist and the package of a derivative image arrive with their
+image. During an update the next image's one-shot migration selects its own
+build while the previous image still runs; the previous launcher must not
+select its build again.
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import io
 import json
-from collections.abc import Iterator
+import platform
+import sys
+import zipfile
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 
 import plugin_launcher
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from bot.plugins import packages, shipped
+from bot.plugins.image_selection import image_serves_selection
+
+DERIVATIVE_ID = "sample-plugin"
 
 
 class _Child:
@@ -40,23 +51,19 @@ class _Child:
 @dataclass
 class _Store:
     root: Path
-    dist: Path
-
-    def ship(self, build: str) -> None:
-        manifest = {"version": "1.2.0", "publisher": "3252a8", "build": build}
-        (self.dist / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
-        shipped.blacklist_installation.cache_clear()
+    plugin_id: str
+    become: Callable[[str], None]
 
     def next_image_selects(self, *, migration_fails: bool) -> None:
         """Run the next image's migration container up to its outcome."""
-        self.ship("next")
+        self.become("next")
         packages.bootstrap_image_package(self.root, "backend")
         if migration_fails:
             generation = packages.read_state(self.root)["generation"]
             packages.mark_generation(
                 self.root, generation, prepared=False, error="plugin_migration_failed"
             )
-        self.ship("current")
+        self.become("current")
 
 
 @dataclass
@@ -65,25 +72,95 @@ class _Run:
     stopped_before_exit: list[bool] = field(default_factory=list)
 
 
-@pytest.fixture
-def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_Store]:
+def _derivative_archive(private: Ed25519PrivateKey, build: str) -> bytes:
+    files = {"backend/sample_plugin_module.py": f"build = {build!r}\n".encode()}
+    manifest = {
+        "schema_version": 1,
+        "id": DERIVATIVE_ID,
+        "version": "1.0.0",
+        "publisher": "sample-publisher",
+        "publisher_fingerprint": hashlib.sha256(
+            private.public_key().public_bytes_raw()
+        ).hexdigest(),
+        "plugin_api": 1,
+        "frontend_host_api": 1,
+        "core_revision": "a" * 40,
+        "runtime": {
+            "python": f"{sys.version_info.major}.{sys.version_info.minor}",
+            "system": platform.system().lower(),
+            "machine": platform.machine().lower(),
+        },
+        "backend": {"entry_point": "sample_plugin_module:build"},
+        "files": {name: hashlib.sha256(body).hexdigest() for name, body in files.items()},
+    }
+    canonical = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode()
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        for name, body in files.items():
+            archive.writestr(name, body)
+        archive.writestr("plugin.json", canonical)
+        archive.writestr("signatures/ed25519.sig", private.sign(canonical))
+    return output.getvalue()
+
+
+def _built_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, Callable[[str], None]]:
     dist = tmp_path / "image"
     dist.mkdir()
     monkeypatch.setattr(shipped, "DIST", dist)
+
+    def become(build: str) -> None:
+        manifest = {"version": "1.2.0", "publisher": "3252a8", "build": build}
+        (dist / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+        shipped.blacklist_installation.cache_clear()
+
+    return shipped.BLACKLIST_ID, become
+
+
+def _derivative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[str, Callable[[str], None]]:
+    monkeypatch.setattr(shipped, "DIST", tmp_path / "no-built-in")
+    private = Ed25519PrivateKey.generate()
+    key = tmp_path / "publisher.pub"
+    key.write_bytes(base64.b64encode(private.public_key().public_bytes_raw()))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(key))
+    archives = {}
+    for build in ("current", "next"):
+        archives[build] = tmp_path / f"{build}.zip"
+        archives[build].write_bytes(_derivative_archive(private, build))
+
+    def become(build: str) -> None:
+        monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(archives[build]))
+
+    return DERIVATIVE_ID, become
+
+
+@pytest.fixture(params=["built-in", "derivative"])
+def store(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[_Store]:
     root = tmp_path / "store"
     monkeypatch.setenv("MINISHOP_PLUGIN_STORE", str(root))
     monkeypatch.delenv("MINISHOP_PLUGIN_GENERATION", raising=False)
+    monkeypatch.delenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", raising=False)
+    monkeypatch.delenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", raising=False)
     monkeypatch.setattr(
         plugin_launcher,
         "get_settings",
         lambda: SimpleNamespace(BACKUP_DIR=str(tmp_path / "backups")),
     )
-    result = _Store(root, dist)
-    result.ship("current")
+    shipped.blacklist_installation.cache_clear()
+    image = _built_in if request.param == "built-in" else _derivative
+    plugin_id, become = image(tmp_path, monkeypatch)
+    result = _Store(root, plugin_id, become)
+    become("current")
     try:
         packages.bootstrap_image_package(root, "backend")
-        generation = packages.read_state(root)["generation"]
-        state = packages.set_enabled(root, shipped.BLACKLIST_ID, True, 42, generation)
+        state = packages.read_state(root)
+        if not state["installations"][plugin_id]["enabled"]:
+            state = packages.set_enabled(root, plugin_id, True, 42, state["generation"])
         packages.mark_generation(root, state["generation"], prepared=True)
         yield result
     finally:
@@ -132,7 +209,7 @@ def test_running_image_leaves_the_next_image_selection_alone(
     state = packages.read_state(store.root)
     assert state["generation"] == before + 1
     assert state["prepared_generation"] == before
-    assert not packages.image_serves_selection(state)
+    assert not image_serves_selection(state)
 
 
 def test_running_backend_selects_its_build_again_after_the_next_image_fails(
@@ -145,8 +222,32 @@ def test_running_backend_selects_its_build_again_after_the_next_image_fails(
     assert run.started == ["backend/main_backend.py"]
     state = packages.read_state(store.root)
     assert state["generation"] == before + 2
-    assert packages.image_serves_selection(state)
-    assert state["installations"][shipped.BLACKLIST_ID]["enabled"]
+    assert image_serves_selection(state)
+    assert state["installations"][store.plugin_id]["enabled"]
+
+
+def test_image_without_the_package_still_starts_the_selected_generation(
+    store: _Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shipped, "DIST", store.root / "missing-built-in")
+    shipped.blacklist_installation.cache_clear()
+    monkeypatch.delenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", raising=False)
+    monkeypatch.delenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", raising=False)
+    started: list[str] = []
+
+    def start(command: str, generation: int, *, safe_mode: bool = False) -> _Child:
+        started.append(command)
+        return _Child()
+
+    def sleep(_seconds: float) -> None:
+        if started:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(plugin_launcher, "_start", start)
+    monkeypatch.setattr(plugin_launcher.time, "sleep", sleep)
+
+    assert plugin_launcher.run("backend") == 0
+    assert started == ["backend/main_backend.py"]
 
 
 @pytest.mark.parametrize("selects", [True, False])
@@ -162,7 +263,7 @@ def test_failed_migration_reports_only_a_build_it_selected(
     monkeypatch.setattr(main_migrate, "init_db_connection", lambda _settings: object())
     monkeypatch.setattr(main_migrate, "init_db", fail)
     if selects:
-        store.ship("next")
+        store.become("next")
 
     with pytest.raises(RuntimeError, match="migration failed"):
         asyncio.run(main_migrate.main())
