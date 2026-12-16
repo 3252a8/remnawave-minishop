@@ -191,10 +191,6 @@
   let alert = $state<HTMLElement | null>(null);
   let previewPane = $state<HTMLElement | null>(null);
   const size = createPreviewSize(() => previewPane);
-  $effect.pre(() => {
-    void size.wide;
-    untrack(() => holdPlace(middle));
-  });
 
   $effect.pre(() => {
     const key = item ? `${item.key}:${item.updated_at || ""}` : "";
@@ -357,9 +353,12 @@
     if (template) change(editSettings(template, target, value));
   }
   function patch(value: CheckoutScreenPatch) {
+    // Measure the clicked option before changing either the form or the preview columns.
+    const device = value.window?.desktop ? "desktop" : "phone";
+    if (value.window && size.beside && device !== size.device) holdPlace(middle);
     patchOn(screen, value);
     // A window is picked for one device: the preview turns to it, or nothing would change there.
-    if (value.window) size.device = value.window.desktop ? "desktop" : "phone";
+    if (value.window) size.device = device;
   }
   /** A picture is uploaded for one tariff or one screen of this template, not for what is open then. */
   function ofThisTemplate<Value>(apply: (value: Value) => void) {

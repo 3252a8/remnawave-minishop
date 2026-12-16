@@ -9,9 +9,12 @@ const SETTLE_MS = 450;
 export function holdPlace(scroller: HTMLElement | null): void {
   const used = document.activeElement;
   if (!scroller || !used || used === scroller || !scroller.contains(used)) return;
-  const top = used.getBoundingClientRect().top;
+  const top = used.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   const keep = () => {
-    scroller.scrollTop += used.getBoundingClientRect().top - top;
+    if (!scroller.contains(used)) return;
+    const rect = used.getBoundingClientRect();
+    const visibleTop = Math.max(0, Math.min(top, scroller.clientHeight - rect.height));
+    scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top - visibleTop;
   };
   const sizes = new ResizeObserver(keep);
   sizes.observe(scroller);
@@ -23,5 +26,10 @@ export function holdPlace(scroller: HTMLElement | null): void {
   };
   for (const name of ["wheel", "touchmove", "pointerdown", "keydown"])
     scroller.addEventListener(name, stop, { signal: done.signal, passive: true });
-  setTimeout(stop, SETTLE_MS);
+  const timer = setTimeout(() => {
+    // A busy renderer may deliver the final resize after the transition has finished.
+    keep();
+    stop();
+  }, SETTLE_MS);
+  done.signal.addEventListener("abort", () => clearTimeout(timer));
 }
