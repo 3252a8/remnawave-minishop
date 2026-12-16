@@ -52,6 +52,7 @@ export const USERS_ADVANCED_FILTER_KEYS = [
   "expires_from",
   "expires_to",
   "payments",
+  "source",
   "squad",
   "platform",
   "device",

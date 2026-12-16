@@ -286,3 +286,44 @@ for (const width of [1440, 390]) {
     await expect(page.locator(".admin-list-toolbar-summary strong")).toHaveText(paid);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`source cards narrow the chart and open users of that source at ${width}px`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width, height: 1200 });
+    await page.goto("/demo/runtime/admin/stats?theme_preview=dark");
+    const chart = page.locator('[data-stats-chart="audience"]');
+    const readout = chart.locator(".admin-chart-tooltip");
+    const cards = page.locator(".admin-stats-tariffs");
+    const card = (segment: string) => cards.locator(`[data-stats-audience-segment="${segment}"]`);
+    const count = async (segment: string) =>
+      Number(await card(segment).locator(".admin-tariff-distribution-number strong").innerText());
+    const reset = chart.locator("[data-stats-audience-reset]");
+
+    await card("trial").click();
+    await cards.getByRole("tab", { name: "По источнику", exact: true }).click();
+    // Trials are not a source: the chart goes back to everyone.
+    await expect(reset).toHaveCount(0);
+    const sources = ["self", "invited", "ad", "partner"];
+    let attributed = 0;
+    for (const source of sources) attributed += await count(`source:${source}`);
+    expect(attributed).toBe(await count("all"));
+
+    await card("source:invited").click();
+    await expect(reset).toContainText("По приглашению");
+    await expect(readout.locator("strong")).toHaveText(String(await count("source:invited")));
+    await expect(readout).toContainText("Доля активных");
+    await expect(cards).toContainText("восстановлены по нынешним приглашениям");
+
+    const invited = await count("source:invited");
+    await cards.locator('[data-admin-tariff-filter="source:invited"]').click();
+    await expect(page).toHaveURL(/users_filter=active_subscription/);
+    await expect(page).toHaveURL(/users_source=invited/);
+    await expect(page.locator(".admin-list-toolbar-summary strong")).toHaveText(String(invited));
+    await expect(page.locator(".admin-users-filter-chips")).toContainText("По приглашению");
+    expect(errors).toEqual([]);
+  });
+}

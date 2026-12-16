@@ -85,6 +85,7 @@ from .chain_0156_audience_tariffs import CHAIN_0156_AUDIENCE_TARIFFS
 from .chain_0157_checkout_layouts import CHAIN_0157_CHECKOUT_LAYOUTS
 from .chain_0158_payment_delivery import CHAIN_0158_PAYMENT_DELIVERY
 from .chain_0159_admin_api_tokens import CHAIN_0159_ADMIN_API_TOKENS
+from .chain_0160_audience_sources import CHAIN_0160_AUDIENCE_SOURCES
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -170,4 +171,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0159_ADMIN_API_TOKENS,
     # 0159 shipped first. Keep both revision IDs and append the independent payment DDL.
     *CHAIN_0158_PAYMENT_DELIVERY,
+    *CHAIN_0160_AUDIENCE_SOURCES,
 ]

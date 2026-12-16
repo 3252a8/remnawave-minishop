@@ -61,6 +61,7 @@ class AudienceFilters(BaseModel):
     premium_traffic: Literal["all", "none", "unlimited", "good", "warn", "critical"] = "all"
     tariff_filter: Text = "all"
     payments: Literal["", "paid", "unpaid"] = ""
+    source: Literal["", "partner", "invited", "ad", "self"] = ""
     registered_from: Text = ""
     registered_to: Text = ""
     expires_from: Text = ""

@@ -41,6 +41,7 @@ import {
 } from "./state";
 import { demoTranslationsPayload } from "./translations";
 import { demoActiveTariffs } from "./subscriptionPlans";
+import { USER_SOURCES } from "$lib/admin/userSources";
 import { sortAdminRows, type AdminSortColumn, type AdminSortValue } from "$lib/admin/tableSort.js";
 import type { components } from "$lib/api/openapi.generated";
 import {
@@ -105,10 +106,17 @@ export function demoApiResponse(
       }).map(([key, filter]) => [key, filterDemoUsers(new URLSearchParams({ filter })).length])
     ) as Record<"active_subscriptions" | "trial_users" | "free_subscription_users", number>;
     const activeTariffs = demoActiveTariffs();
+    const activeSources = Object.fromEntries(
+      USER_SOURCES.map((source) => [
+        source,
+        filterDemoUsers(new URLSearchParams({ filter: "active_subscription", source })).length,
+      ])
+    );
     return {
       ...stats,
       users,
-      audience_history: mockAudienceHistory(users, activeTariffs),
+      audience_history: mockAudienceHistory(users, activeTariffs, activeSources),
+      active_sources: activeSources,
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
       manual_maintenance_enabled:

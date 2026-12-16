@@ -52,6 +52,7 @@
     readUsersRouteFilters,
     usersRouteFiltersEqual,
     writeUsersRouteFilters,
+    type UsersAdvancedFilters,
     type UsersFilter,
     type UsersRouteFilters,
   } from "../lib/admin/usersRouteFilters";
@@ -473,11 +474,16 @@
     if (active === "users") replaceCurrentUsersRouteFilters(filters);
   }
 
-  function openUsersFilter(filter: UsersFilter, tariffFilter = "all"): void {
+  function openUsersFilter(
+    filter: UsersFilter,
+    tariffFilter = "all",
+    advancedFilters: UsersAdvancedFilters = {}
+  ): void {
     const filters = normalizeUsersRouteFilters({
       ...DEFAULT_USERS_ROUTE_FILTERS,
       usersFilter: filter,
       usersTariffFilter: tariffFilter,
+      usersAdvancedFilters: advancedFilters,
     });
     applyUsersRouteFilters(filters, { resetQuery: true });
     sidebarOpen = false;

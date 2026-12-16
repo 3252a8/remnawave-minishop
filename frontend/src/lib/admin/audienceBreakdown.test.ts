@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   audienceSegmentCount,
   audienceSeries,
+  isSourceSegment,
   isTariffSegment,
   lastRestoredDay,
   type AudienceSnapshot,
@@ -15,6 +16,8 @@ const day = (date: string, fields: Partial<AudienceSnapshot> = {}): AudienceSnap
   free: 1,
   tariffs: { basic: 5, "": 2 },
   tariffs_restored: false,
+  sources: { self: 6, invited: 3, partner: 1 },
+  sources_restored: false,
   ...fields,
 });
 
@@ -50,6 +53,23 @@ describe("audienceBreakdown", () => {
     expect(isTariffSegment("no_tariff")).toBe(true);
     expect(isTariffSegment("trial")).toBe(false);
     expect(isTariffSegment(null)).toBe(false);
+  });
+
+  it("counts users by where they came from", () => {
+    const row = day("2026-12-01");
+    expect(audienceSegmentCount(row, "source:invited")).toBe(3);
+    expect(audienceSegmentCount(row, "source:ad")).toBe(0);
+    expect(audienceSegmentCount(day("2026-12-01", { sources: null }), "source:self")).toBeNull();
+    expect(isSourceSegment("source:partner")).toBe(true);
+    expect(isSourceSegment("paid")).toBe(false);
+    expect(isTariffSegment("source:self")).toBe(false);
+  });
+
+  it("reads the estimate of the breakdown that is shown", () => {
+    const rows = [day("2026-12-01", { sources_restored: true }), day("2026-12-02")];
+    const period = { min: "2026-12-01", max: "2026-12-02" };
+    expect(lastRestoredDay(rows, period, "sources")).toBe("2026-12-01");
+    expect(lastRestoredDay(rows, period, "tariffs")).toBeNull();
   });
 
   it("reports estimated days only when the period reaches them", () => {

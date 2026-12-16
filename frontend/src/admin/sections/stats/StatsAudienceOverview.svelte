@@ -2,6 +2,7 @@
   import type { TranslateFn } from "$components/patterns/admin/types";
   import {
     audienceSeries,
+    isSourceSegment,
     isTariffSegment,
     lastRestoredDay,
     type AudienceSegment,
@@ -15,7 +16,12 @@
     subscriptionPlanLabel,
     type ActiveTariff,
   } from "$lib/admin/subscriptionPlans";
-  import type { UsersFilter, UsersTariffFilter } from "$lib/admin/usersRouteFilters";
+  import { USER_SOURCES, userSourceLabel } from "$lib/admin/userSources";
+  import type {
+    UsersAdvancedFilters,
+    UsersFilter,
+    UsersTariffFilter,
+  } from "$lib/admin/usersRouteFilters";
   import StatsAudienceBreakdown, { type AudienceCard } from "./StatsAudienceBreakdown.svelte";
   import StatsAudienceChart from "./StatsAudienceChart.svelte";
 
@@ -25,9 +31,15 @@
     history: AudienceSnapshot[];
     users: AdminStats["users"];
     tariffs: ActiveTariff[];
-    onOpenUsers: (filter: UsersFilter, tariffFilter?: UsersTariffFilter) => void;
+    /** Users with an active subscription by where they came from. */
+    sources: Record<string, number>;
+    onOpenUsers: (
+      filter: UsersFilter,
+      tariffFilter?: UsersTariffFilter,
+      advancedFilters?: UsersAdvancedFilters
+    ) => void;
   };
-  let { at, currentLang, history, users, tariffs, onOpenUsers }: Props = $props();
+  let { at, currentLang, history, users, tariffs, sources, onOpenUsers }: Props = $props();
 
   const range = new ChartRange(30);
   let view = $state<AudienceView>("tariff");
@@ -67,7 +79,17 @@
       })
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, currentLang))
   );
-  const cards = $derived(view === "type" ? typeCards : tariffCards);
+  const sourceCards: AudienceCard[] = $derived(
+    USER_SOURCES.map((source) => ({
+      segment: `source:${source}` as const,
+      label: userSourceLabel(at, source),
+      count: sources[source] ?? 0,
+      open: () => onOpenUsers("active_subscription", "all", { source }),
+    }))
+  );
+  const cards = $derived(
+    view === "type" ? typeCards : view === "tariff" ? tariffCards : sourceCards
+  );
   // A refresh can drop the chosen tariff from the catalog; the chart then shows everyone.
   const activeCard = $derived(cards.find((card) => card.segment === picked) ?? null);
   const segment = $derived(activeCard?.segment ?? null);
@@ -75,8 +97,13 @@
   const days = $derived(audienceSeries(history, segment));
   const bounds = $derived(chartRangeBounds(days));
   const selected = $derived(range.select(days, bounds));
+  const restoredBreakdown = $derived(
+    isTariffSegment(segment) ? "tariffs" : isSourceSegment(segment) ? "sources" : null
+  );
   const restoredDay = $derived(
-    isTariffSegment(segment) ? lastRestoredDay(history, chartRangeBounds(selected)) : null
+    restoredBreakdown
+      ? lastRestoredDay(history, chartRangeBounds(selected), restoredBreakdown)
+      : null
   );
   const dayFormat = $derived(
     new Intl.DateTimeFormat(currentLang.replaceAll("_", "-") || "en", {
@@ -89,8 +116,8 @@
 
   function changeView(next: AudienceView): void {
     view = next;
-    // Trials are the one segment both views share.
-    if (picked !== "trial") picked = null;
+    // Trials are the one segment the type and tariff views share.
+    if (picked !== "trial" || next === "source") picked = null;
   }
 </script>
 
@@ -111,7 +138,9 @@
   {currentLang}
   picked={segment}
   hint={restoredDay
-    ? at("stats_audience_restored", { date: dayFormat.format(new Date(restoredDay)) })
+    ? restoredBreakdown === "sources"
+      ? at("stats_audience_sources_restored", { date: dayFormat.format(new Date(restoredDay)) })
+      : at("stats_audience_restored", { date: dayFormat.format(new Date(restoredDay)) })
     : at("stats_audience_breakdown_hint")}
   onPick={(next) => (picked = next)}
   onOpenAll={() => onOpenUsers("active_subscription")}

@@ -21,6 +21,7 @@
   } from "../../lib/admin/usersRouteFilters";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import { tariffFilterOptions } from "$lib/admin/subscriptionPlans";
+  import { isUserSource, userSourceLabel } from "$lib/admin/userSources";
   import { openUserRelationshipsGraph, userRelationshipsRoute } from "$lib/admin/userRelationships";
   import UserRelationshipsGraph from "./users/UserRelationshipsGraph.svelte";
 
@@ -411,9 +412,11 @@
           const display =
             key === "payments"
               ? at(value === "paid" ? "users_advanced_paid" : "users_advanced_unpaid")
-              : key === "squad"
-                ? (tariffsStore.panelSquads.find(({ uuid }) => uuid === value)?.name ?? value)
-                : value;
+              : key === "source" && isUserSource(value)
+                ? userSourceLabel(at, value)
+                : key === "squad"
+                  ? (tariffsStore.panelSquads.find(({ uuid }) => uuid === value)?.name ?? value)
+                  : value;
           return { key, label: at(`users_advanced_${key}`), value: display };
         }),
         ...usersExtensionFilterOptions.map((filter) => {

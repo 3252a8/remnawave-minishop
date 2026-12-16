@@ -78,9 +78,11 @@
         items={[
           { value: "type", label: at("stats_audience_view_type") },
           { value: "tariff", label: at("stats_audience_view_tariff") },
+          { value: "source", label: at("stats_audience_view_source") },
         ]}
         ariaLabel={at("stats_audience_view")}
-        onValueChange={(value) => onViewChange(value === "type" ? "type" : "tariff")}
+        onValueChange={(value) =>
+          onViewChange(value === "type" || value === "source" ? value : "tariff")}
       />
     </Card.Action>
   </Card.Header>
