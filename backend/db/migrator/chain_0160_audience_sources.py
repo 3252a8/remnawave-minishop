@@ -3,7 +3,9 @@
 A source is where a user came from: a partner, an invitation, an ad campaign or on
 their own, in that order of precedence. Partner and ad attributions carry their date,
 so a user counts under them only from that day; an invitation has no date and counts
-for the whole history. Rollback is application-first: both columns are additive and
+for the whole history. A purchase kept without a snapshot of the subscription it bought
+can outlast that subscription; a user with nothing live counts only until their
+subscriptions ended. Rollback is application-first: both columns are additive and
 older code ignores them.
 """
 
@@ -56,6 +58,27 @@ _SOURCES = text("""
 """)
 
 
+# Users with no live subscription and the latest end any of their subscriptions had.
+_ENDED = text("""
+    SELECT user_id, max(end_date) AS ended FROM subscriptions
+    GROUP BY user_id
+    HAVING NOT bool_or(is_active AND end_date > :now)
+""")
+
+
+def _ended_periods(
+    connection: Connection, periods: dict[int, list[Period]], now: datetime
+) -> dict[int, list[Period]]:
+    """Cut each period of a user without a live subscription at their last expiry."""
+    for row in connection.execute(_ENDED, {"now": now}):
+        ended = _timestamp(row.ended)
+        if ended is not None and row.user_id in periods:
+            periods[row.user_id] = [
+                period.between(end=ended) for period in periods[row.user_id] if period.start < ended
+            ]
+    return periods
+
+
 def _day(value: object) -> date | None:
     at = _timestamp(value)
     return at.date() if at is not None else None
@@ -100,9 +123,8 @@ def backfill_audience_sources(connection: Connection, now: datetime) -> None:
     )
     if not days:
         return
-    counts = _daily_sources(
-        _historical_periods(connection, now), _user_sources(connection), min(days), today
-    )
+    periods = _ended_periods(connection, _historical_periods(connection, now), now)
+    counts = _daily_sources(periods, _user_sources(connection), min(days), today)
     connection.execute(
         text("""
             UPDATE admin_audience_snapshots

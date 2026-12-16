@@ -14,7 +14,7 @@ from db.base import Base
 from db.dal.audience_snapshot_dal import audience_history, record_audience
 from db.dal.user_sources import active_source_counts
 from db.migrator.chain_0160_audience_sources import _upgrade, backfill_audience_sources
-from db.models import Subscription, User
+from db.models import Payment, Subscription, User
 from db.partner_models import PartnerClient, PartnerProfile
 
 
@@ -37,12 +37,13 @@ def subscription(user_id: int, start: int, end: int, provider: str | None = "tes
 
 async def _seed(session: AsyncSession) -> None:
     # 1 invites; 2 is invited; 3 is invited and later a partner's client; 4 came from an ad
-    # on the 5th; 5 is invited and from an ad; 6 came on their own; 7 is banned.
+    # on the 5th; 5 is invited and from an ad; 6 came on their own; 7 is banned; 8 came on
+    # their own, and a year's purchase without a snapshot outlasts their expired subscription.
     session.add(User(user_id=1))
     await session.flush()
     session.add_all(
         User(user_id=uid, is_banned=uid == 7, referred_by_id=1 if uid in {2, 3, 5} else None)
-        for uid in range(2, 8)
+        for uid in range(2, 9)
     )
     await session.flush()
     session.add_all(
@@ -53,7 +54,31 @@ async def _seed(session: AsyncSession) -> None:
             subscription(5, 1, 28, provider="trial"),
             subscription(6, 1, 28, provider=None),
             subscription(7, 1, 28),
+            Subscription(
+                subscription_id=8,
+                user_id=8,
+                panel_user_uuid="8",
+                start_date=at(5),
+                end_date=at(7),
+                provider="tribute",
+                is_active=False,
+                status_from_panel="EXPIRED",
+                duration_months=12,
+            ),
         ]
+    )
+    session.add(
+        Payment(
+            payment_id=8,
+            user_id=8,
+            status="succeeded",
+            provider="tribute",
+            currency="RUB",
+            amount=10,
+            subscription_duration_months=12,
+            created_at=at(5),
+            fulfilled_at=at(5),
+        )
     )
     session.add(
         PartnerProfile(
@@ -104,7 +129,7 @@ def test_source_audience_is_estimated_once_and_then_observed():
                             trial=0,
                             free=0,
                         )
-                        for day in (2, 4, 5, 6, 9)
+                        for day in (2, 4, 5, 6, 8, 9)
                     )
                     await session.flush()
                     for _ in range(2):
@@ -117,8 +142,10 @@ def test_source_audience_is_estimated_once_and_then_observed():
                         # The partner and the ad count from their own day; invitations always.
                         "02": {"invited": 3, "self": 1},
                         "04": {"invited": 3, "self": 2},
-                        "05": {"ad": 1, "invited": 3, "self": 1},
-                        "06": {"ad": 1, "invited": 2, "partner": 1, "self": 1},
+                        "05": {"ad": 1, "invited": 3, "self": 2},
+                        "06": {"ad": 1, "invited": 2, "partner": 1, "self": 2},
+                        # The purchase claims a year, the subscription ended on the 7th.
+                        "08": {"ad": 1, "invited": 2, "partner": 1, "self": 1},
                         "09": None,
                     }
                     assert history["06"]["sources_restored"] is True
@@ -166,7 +193,7 @@ def test_users_list_filters_by_source():
                         "partner": [3],
                         "invited": [2, 5],
                         "ad": [4],
-                        "self": [1, 6, 7],
+                        "self": [1, 6, 7, 8],
                     }
                     with pytest.raises(ValueError):
                         await user_filter_predicates({"source": "friend"}, None, None)
