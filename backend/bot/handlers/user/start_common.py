@@ -2,7 +2,8 @@ from aiogram import Router
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.registration_invite_gate import (
-    resolve_referrer_user_id,
+    RegistrationInviteStatus,
+    lookup_referrer,
     telegram_start_referral_lookup_candidates,
 )
 from config.settings import Settings
@@ -31,8 +32,8 @@ async def _resolve_referrer_from_start_ref(
     *,
     settings: Settings,
     current_user_id: int,
-) -> int | None:
-    return await resolve_referrer_user_id(
+) -> tuple[RegistrationInviteStatus, int | None]:
+    return await lookup_referrer(
         session,
         raw_ref_value,
         settings=settings,

@@ -363,6 +363,25 @@ async def resolve_referrer_user_id(
     return lookup.referrer_user_id
 
 
+async def lookup_referrer(
+    session: AsyncSession,
+    raw_referral_param: str | None,
+    *,
+    settings: Settings,
+    current_user_id: int | None,
+    source: ReferralLookupSource = "webapp",
+) -> tuple[RegistrationInviteStatus, int | None]:
+    """Resolve a referral link and say why it has no inviter when it has none."""
+    lookup = await _lookup_referrer(
+        session,
+        raw_referral_param,
+        settings=settings,
+        current_user_id=current_user_id,
+        source=source,
+    )
+    return lookup.status, lookup.referrer_user_id
+
+
 async def evaluate_registration_invite(
     session: AsyncSession,
     raw_referral_param: str | None,

@@ -20,6 +20,7 @@ from bot.services.referral_service import ReferralService
 from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
 from bot.services.referral_welcome_trial import referral_welcome_bonus_joins_trial
 from bot.services.registration_invite_gate import (
+    RegistrationInviteStatus,
     evaluate_registration_invite,
     referral_program_enabled,
 )
@@ -86,6 +87,25 @@ def _bot_started_source(
     if notifications_match:
         return "notifications"
     return "direct"
+
+
+def _existing_user_referral_notice_key(
+    applies: bool,
+    status: RegistrationInviteStatus | None,
+    *,
+    attributed_now: bool,
+    already_referred_by_link_owner: bool,
+) -> str | None:
+    """Explain why a referral link opened by a registered user changed nothing."""
+    if not applies or attributed_now:
+        return None
+    if status == RegistrationInviteStatus.SELF_REFERRAL:
+        return "start_referral_own_link"
+    if status != RegistrationInviteStatus.VALID:
+        return None
+    if already_referred_by_link_owner:
+        return "start_referral_already_counted"
+    return "start_referral_existing_user"
 
 
 @router.message(CommandStart())
@@ -273,12 +293,14 @@ async def start_command_handler(
 
     db_user = started_user
     is_existing_user = db_user is not None
+    referral_lookup_status: RegistrationInviteStatus | None = None
+    referral_attributed_now = False
     ticket_base_url = (settings.SUBSCRIPTION_MINI_APP_URL or "").strip() if ticket_match else ""
     if db_user:
         user_id = int(db_user.user_id)
     if db_user:
         if raw_ref_value:
-            referred_by_user_id = await _resolve_referrer_from_start_ref(
+            referral_lookup_status, referred_by_user_id = await _resolve_referrer_from_start_ref(
                 session,
                 raw_ref_value,
                 settings=settings,
@@ -534,6 +556,7 @@ async def start_command_handler(
                 is_active_now = False
             if not is_active_now:
                 update_payload["referred_by_id"] = referred_by_user_id
+                referral_attributed_now = True
         if sanitized_username != db_user.username:
             update_payload["username"] = sanitized_username
         if sanitized_first_name != db_user.first_name:
@@ -628,6 +651,19 @@ async def start_command_handler(
 
     if notifications_start_requested:
         await message.answer(_("telegram_notifications_started"), parse_mode="HTML")
+
+    referral_notice_key = _existing_user_referral_notice_key(
+        ref_match is not None and is_existing_user and message.chat.type == "private",
+        referral_lookup_status,
+        attributed_now=referral_attributed_now,
+        already_referred_by_link_owner=(
+            db_user is not None
+            and referred_by_user_id is not None
+            and db_user.referred_by_id == referred_by_user_id
+        ),
+    )
+    if referral_notice_key:
+        await message.answer(_(referral_notice_key))
 
     # Auto-apply promo code if provided via start parameter
     if promo_code_to_apply:
