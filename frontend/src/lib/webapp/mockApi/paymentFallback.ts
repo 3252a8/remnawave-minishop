@@ -93,6 +93,7 @@ export function paymentFallbackDemoResponse(path: string, options: RequestInit):
     DEV_MOCK.data.settings.user_balance_enabled = true;
     const balance = currentDemoBalance();
     balance.enabled = true;
+    if (scenario === "ignored-link") balance.topup_presets = [500, 1000, 2000];
     balance.sources = ["user", "partner"].map((id) => ({
       id,
       available: true,
@@ -110,6 +111,7 @@ export function paymentFallbackDemoResponse(path: string, options: RequestInit):
   const attempts = JSON.parse(sessionStorage.getItem(key) || "[]") as unknown[];
   attempts.push(jsonBody(options));
   sessionStorage.setItem(key, JSON.stringify(attempts));
+  if (scenario === "ignored-link" && path === "/balance/topup") return undefined;
   if (scenario === "validation")
     return { ok: false, error: "invalid_plan", message: "Invalid plan" };
   throw Object.assign(new Error("service_unavailable"), {

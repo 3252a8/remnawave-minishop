@@ -164,8 +164,27 @@ describe("createApiClient", () => {
     expect((fetchCalls[0][1].headers as Headers).get("Authorization")).toBe("Bearer session-token");
   });
 
+  it("accepts a slow Platega balance top-up without repeating the POST", async () => {
+    vi.useFakeTimers();
+    const payment = { ok: true, payment_url: "https://pay.example/first" };
+    const fetchMock = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 19_000));
+      return jsonResponse(payment);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = createApiClient().api("/balance/topup", {
+      method: "POST",
+      body: JSON.stringify({ method: "platega_sbp", amount: 500 }),
+    });
+    const received = expect(result).resolves.toEqual(payment);
+    await vi.advanceTimersByTimeAsync(19_000);
+    await received;
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["/me", 25],
+    ["/balance/topup", 45_000],
     ["/admin/plugins/preview", 660_000],
     ["/admin/plugins/repository/stage", 370_000],
   ] as const)("aborts a stalled request to %s after %i ms", async (path, timeout) => {

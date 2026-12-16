@@ -137,6 +137,65 @@ test("recurring payer contacts survive method selection and late checkout failur
   await expect(page.locator(".webapp-payment-fallback-dialog")).toHaveCount(0);
 });
 
+const topupLink = "https://example.com/demo-balance-topup?amount=500&method=platega_sbp";
+
+async function openPlategaTopup(page: Page) {
+  await page.goto(
+    "/demo/runtime/home?mock=checkout-addons&payment_failure=ignored-link&theme_preview=dark"
+  );
+  await page.locator('[data-webapp-action="open-balance-topup"]:visible').first().click();
+  const dialog = page.locator(".balance-topup-dialog");
+  await dialog.locator(".balance-presets button").first().click();
+  await dialog.locator(".payment-method-select-trigger").click();
+  await page.getByRole("option", { name: "СБП", exact: true }).click();
+  return dialog;
+}
+
+test("the first browser submission opens the Platega SBP balance top-up", async ({ page }) => {
+  await page.route("https://example.com/**", (route) =>
+    route.fulfill({ contentType: "text/plain", body: "Checkout" })
+  );
+  const dialog = await openPlategaTopup(page);
+  await dialog.locator(".payment-submit-button").click();
+  await expect(page).toHaveURL(topupLink);
+});
+
+test("a missed Telegram handoff reopens the same Platega SBP balance top-up", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const links: string[] = [];
+  await page.exposeFunction("recordPaymentLink", (url: string) => links.push(url));
+  await page.addInitScript(() => {
+    const browser = window as Window & { recordPaymentLink?: (url: string) => void };
+    Object.assign(window, {
+      Telegram: {
+        WebApp: {
+          initData: "demo",
+          platform: "android",
+          openLink: (url: string) => browser.recordPaymentLink?.(url),
+        },
+      },
+    });
+  });
+  await page.route("https://telegram.org/js/telegram-web-app.js*", (route) =>
+    route.fulfill({ contentType: "application/javascript", body: "" })
+  );
+  const dialog = await openPlategaTopup(page);
+  const pay = dialog.locator(".payment-submit-button");
+  await pay.click();
+  await expect.poll(() => links).toEqual([topupLink]);
+  await expect(pay).toContainText("Продолжить оплату");
+  await pay.click();
+  await expect.poll(() => links).toEqual([topupLink, topupLink]);
+  expect(await attempts(page)).toEqual([{ method: "platega_sbp", amount: 500 }]);
+  await dialog.locator(".balance-amount-field input").fill("750");
+  await expect(pay).toContainText("Оплатить");
+  await pay.click();
+  await expect.poll(() => links[2]).toContain("amount=750");
+  await dialog.locator(".payment-method-select-trigger").click();
+  await page.getByRole("option", { name: "WATA", exact: true }).click();
+  await expect(pay).toContainText("Оплатить");
+});
+
 for (const flow of ["regular", "device", "balance"]) {
   test(`${flow} top-up offers another method without changing the purchase`, async ({ page }) => {
     const mock =

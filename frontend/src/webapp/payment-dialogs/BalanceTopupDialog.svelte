@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { isUnsafeAppUrl } from "$lib/webapp/appLinks.js";
   import { createCheckoutPaymentFallback } from "$lib/webapp/checkoutPaymentFallback.svelte.js";
   import { paymentProviderUnavailable } from "$lib/webapp/paymentFallback.js";
   import { billingErrorMessage } from "$lib/webapp/billingActions.js";
@@ -17,7 +18,7 @@
     createCheckoutOpening,
   } from "../checkout/checkoutTemplate.svelte.js";
   import { withoutRepeats } from "../checkout/uniqueKeys.js";
-  import { LockKeyhole, WalletCards } from "$components/ui/icons.js";
+  import { ExternalLink, LockKeyhole, WalletCards } from "$components/ui/icons.js";
   import {
     EmptyCard,
     PaymentMethodPicker,
@@ -115,6 +116,12 @@
   );
   const parsedAmount = $derived(decimalTopupAmount(amount, Number(balance.currency_scale || 0)));
   const numericAmount = $derived(parsedAmount ?? 0);
+  // A new selection (including a reopened dialog) invalidates any late response.
+  const selection = $derived(
+    open ? { amount: numericAmount, method: selectedMethod, currency: balance.currency } : null
+  );
+  let pending = $state.raw<{ selection: typeof selection; url: string } | null>(null);
+  const pendingUrl = $derived(pending?.selection === selection ? pending.url : "");
   const paymentMethods = $derived(
     methodsForPlan(availableMethods, {
       price: numericAmount,
@@ -184,19 +191,25 @@
   }
 
   async function submit(): Promise<void> {
-    if (!valid || demo) return;
+    const attempt = selection;
+    if (!attempt || !valid || demo) return;
     haptics.impact();
+    if (pendingUrl) {
+      openExternalLink(pendingUrl, "payment");
+      return;
+    }
     const reportUnavailable = paymentFallback.onUnavailable();
-    const method = selectedMethod;
+    const { method, amount } = attempt;
     busy = true;
     error = "";
     try {
       const response = asWebappRecord(
         await api("/balance/topup", {
           method: "POST",
-          body: JSON.stringify({ method: selectedMethod, amount: numericAmount }),
+          body: JSON.stringify({ method, amount }),
         })
       );
+      if (attempt !== selection) return;
       if (response.ok !== true) throw response;
       const outcome = paymentOutcome(response);
       if (outcome === "review" || outcome === "finalizing") {
@@ -205,20 +218,22 @@
         );
         return;
       }
-      const paymentUrl = String(
-        response.payment_url || response.confirmation_url || response.url || ""
-      ).trim();
-      if (paymentUrl) {
-        openExternalLink(paymentUrl, "payment");
-        open = false;
-        return;
-      }
       if (outcome === "fulfilled") {
         open = false;
         return;
       }
-      throw new Error("balance_topup_failed");
+      const paymentUrl = String(
+        response.payment_url || response.confirmation_url || response.url || ""
+      ).trim();
+      if (outcome !== "pending" || isUnsafeAppUrl(paymentUrl)) {
+        throw new Error("balance_topup_failed");
+      }
+      // Telegram can ignore an asynchronous openLink without reporting an error.
+      // Keep the original URL available for a direct tap without another POST.
+      pending = { selection: attempt, url: paymentUrl };
+      openExternalLink(paymentUrl, "payment");
     } catch (cause) {
+      if (attempt !== selection) return;
       if (paymentProviderUnavailable(cause)) {
         reportUnavailable(method);
         return;
@@ -254,7 +269,10 @@
   });
 
   $effect(() => {
-    if (!open) notice = "";
+    if (!open) {
+      notice = "";
+      pending = null;
+    }
   });
 
   onDestroy(() => {
@@ -375,19 +393,35 @@
   {/if}
 {/snippet}
 
-{#snippet payButton(bar: boolean, frame: CheckoutFrame)}
+{#snippet payButton(bar = false, frame?: CheckoutFrame)}
   <Button class="wide bottom-action payment-submit-button" onclick={submit} disabled={!valid}>
-    {t(frame.wide || frame.priceApart ? "wa_co_topup" : "wa_co_topup_pay")}
-    {#if windows && !frame.wide}
+    {#if pendingUrl}
+      {t("wa_pending_payment_continue")}
+      <ExternalLink size={16} />
+    {:else if frame}
+      {t(frame.wide || frame.priceApart ? "wa_co_topup" : "wa_co_topup_pay")}
+      {#if windows && !frame.wide}
+        <strong>
+          <windows.CheckoutMoney
+            amount={buttonAnimatedAmount}
+            currency={String(balance.currency || "")}
+            animated={rolls}
+          />
+        </strong>
+      {/if}
+      {#if !bar}<LockKeyhole size={17} />{/if}
+    {:else}
+      {t("wa_pay", {}, "Pay")}
       <strong>
-        <windows.CheckoutMoney
-          amount={buttonAnimatedAmount}
-          currency={String(balance.currency || "")}
-          animated={rolls}
+        <AnimatedNumber
+          value={buttonAnimatedAmount}
+          suffix={` ${currencySymbol}`}
+          ariaLabel={formatMoney(buttonAnimatedAmount, balance.currency)}
+          format={animatedNumberFormat}
         />
       </strong>
+      <LockKeyhole size={17} />
     {/if}
-    {#if !bar}<LockKeyhole size={17} />{/if}
   </Button>
 {/snippet}
 
@@ -506,18 +540,7 @@
       {/if}
       {#if error}<small class="balance-topup-error">{error}</small>{/if}
       {#if notice}<StatusMessage role="status">{notice}</StatusMessage>{/if}
-      <Button class="wide bottom-action payment-submit-button" onclick={submit} disabled={!valid}>
-        {t("wa_pay", {}, "Pay")}
-        <strong>
-          <AnimatedNumber
-            value={buttonAnimatedAmount}
-            suffix={` ${currencySymbol}`}
-            ariaLabel={formatMoney(buttonAnimatedAmount, balance.currency)}
-            format={animatedNumberFormat}
-          />
-        </strong>
-        <LockKeyhole size={17} />
-      </Button>
+      {@render payButton()}
     </div>
   </Dialog>{/if}
 

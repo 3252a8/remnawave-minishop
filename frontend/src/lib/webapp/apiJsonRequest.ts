@@ -2,7 +2,9 @@ import { currentBootSignal, recordClientTiming } from "./bootBudget";
 import { requestSignal } from "./requestSignal";
 import { isMaintenanceResponse, maintenanceFailure } from "./maintenance";
 
-const PLUGIN_PACKAGE_REQUEST_TIMEOUTS = new Map([
+const REQUEST_TIMEOUTS = new Map([
+  // Checking an existing invoice and creating its replacement can each take 20s.
+  ["/balance/topup", 45_000],
   ["/admin/plugins/preview", 660_000],
   ["/admin/plugins/stage", 660_000],
   ["/admin/plugins/repository/preview", 370_000],
@@ -20,7 +22,7 @@ export async function fetchApiJson(
 ): Promise<Record<string, unknown>> {
   const { signal, cleanup } = requestSignal(
     options.signal || currentBootSignal(),
-    PLUGIN_PACKAGE_REQUEST_TIMEOUTS.get(path) ?? requestTimeoutMs
+    REQUEST_TIMEOUTS.get(path) ?? requestTimeoutMs
   );
   const started = performance.now();
   let outcome = "failed";
