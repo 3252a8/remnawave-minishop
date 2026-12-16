@@ -6299,6 +6299,20 @@ export interface components {
       /** Paid */
       paid: number;
       /**
+       * Sources
+       * @description Users by where they came from: partner, invited, ad or self. A user with several sources counts under the first of these. Absent when the day has no breakdown.
+       * @default null
+       */
+      sources: {
+        [key: string]: number;
+      } | null;
+      /**
+       * Sources Restored
+       * @description The breakdown was estimated from current attributions after the fact.
+       * @default false
+       */
+      sources_restored: boolean;
+      /**
        * Tariffs
        * @description Users outside the trial segment by tariff key; an empty key means no tariff. Absent when the day has no breakdown.
        * @default null
@@ -8338,6 +8352,13 @@ export interface components {
     };
     /** AdminStatsOut */
     AdminStatsOut: {
+      /**
+       * Active Sources
+       * @description Users with an active subscription by where they came from: partner, invited, ad or self. A user with several sources counts under the first of these.
+       */
+      active_sources?: {
+        [key: string]: number;
+      };
       /** Active Tariffs */
       active_tariffs: components["schemas"]["AdminActiveTariffOut"][];
       /** Audience History */
@@ -10039,6 +10060,12 @@ export interface components {
        * @default
        */
       registered_to: string;
+      /**
+       * Source
+       * @default
+       * @enum {string}
+       */
+      source: "" | "partner" | "invited" | "ad" | "self";
       /**
        * Squad
        * @default
@@ -23015,6 +23042,7 @@ export interface operations {
         expires_from?: string;
         expires_to?: string;
         payments?: string;
+        source?: "" | "partner" | "invited" | "ad" | "self";
         squad?: string;
         platform?: string;
         device?: string;

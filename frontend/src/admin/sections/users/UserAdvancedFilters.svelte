@@ -9,6 +9,7 @@
     USER_DATE_RANGES,
     type UsersAdvancedFilters,
   } from "$lib/admin/usersRouteFilters";
+  import { userSourceOptions } from "$lib/admin/userSources";
 
   let {
     at,
@@ -96,6 +97,14 @@
           ]}
           ariaLabel={at("users_advanced_payments")}
           onValueChange={(value) => (draft.payments = value === "all" ? "" : value)}
+        />
+      </AdminField>
+      <AdminField label={at("users_advanced_source")}>
+        <AdminSelect
+          value={draft.source || "all"}
+          items={[{ value: "all", label: at("filter_all") }, ...userSourceOptions(at)]}
+          ariaLabel={at("users_advanced_source")}
+          onValueChange={(value) => (draft.source = value === "all" ? "" : value)}
         />
       </AdminField>
       <AdminField label={at("users_advanced_squad")}>

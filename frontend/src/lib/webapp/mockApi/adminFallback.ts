@@ -13,6 +13,9 @@ import { demoProviderCurrencySupport } from "./providers";
 import { persistDemoSettings } from "./settings";
 import { withCurrentLocaleTranslations } from "./translations";
 
+/** The active audience of the fallback statistics, by where users came from. */
+const DEMO_ACTIVE_SOURCES = { self: 118, invited: 34, ad: 12, partner: 8 };
+
 /**
  * Static admin fallback responses for demo routes that the generated dataset
  * does not cover. Returns undefined when the path is not an admin route.
@@ -51,11 +54,16 @@ export function adminFallbackResponse(
     return {
       ok: true,
       currency_symbol: "RUB",
-      audience_history: mockAudienceHistory({
-        active_subscriptions: 172,
-        trial_users: 8,
-        free_subscription_users: 23,
-      }),
+      audience_history: mockAudienceHistory(
+        {
+          active_subscriptions: 172,
+          trial_users: 8,
+          free_subscription_users: 23,
+        },
+        [],
+        DEMO_ACTIVE_SOURCES
+      ),
+      active_sources: DEMO_ACTIVE_SOURCES,
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
       users: {

@@ -14,7 +14,8 @@ const RESTORED_DAYS = 30;
 /** History that ends with the same numbers as the cards under the chart. */
 export function mockAudienceHistory(
   audience: Audience,
-  tariffs: ActiveTariff[] = []
+  tariffs: ActiveTariff[] = [],
+  sources: Record<string, number> = {}
 ): AudienceSnapshot[] {
   const now = new Date();
   return Array.from({ length: DAYS }, (_, index) => {
@@ -35,14 +36,24 @@ export function mockAudienceHistory(
       ? Object.values(split).reduce((sum, count) => sum + count, 0)
       : earlier(audience.active_subscriptions - audience.trial_users, 3);
     const free = Math.min(outsideTrial, audience.free_subscription_users);
+    const total = outsideTrial + trial;
+    // Invitations, ads and partners follow their own curves; everyone else came on their own.
+    const bySource: Record<string, number> = {};
+    for (const [order, [source, count]] of Object.entries(sources).entries()) {
+      if (source !== "self") bySource[source] = earlier(count, 4 + order);
+    }
+    const attributed = Object.values(bySource).reduce((sum, count) => sum + count, 0);
+    bySource.self = Math.max(0, total - attributed);
     return {
       date: day.toISOString().slice(0, 10),
-      total: outsideTrial + trial,
+      total,
       paid: outsideTrial - free,
       trial,
       free,
       tariffs: tariffs.length ? split : null,
       tariffs_restored: tariffs.length > 0 && index < RESTORED_DAYS,
+      sources: Object.keys(sources).length ? bySource : null,
+      sources_restored: Object.keys(sources).length > 0 && index < RESTORED_DAYS,
     };
   });
 }

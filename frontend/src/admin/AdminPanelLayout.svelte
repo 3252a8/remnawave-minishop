@@ -36,6 +36,7 @@
   import type { TranslationsSavedPayload } from "$lib/admin/stores/translationsStore";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type {
+    UsersAdvancedFilters,
     UsersFilter,
     UsersRouteFilters,
     UsersTariffFilter,
@@ -187,7 +188,11 @@
     onOpenPaymentCard: (paymentId: number) => void;
     onOpenSettingsPath: (path?: unknown) => void;
     onOpenUserCard: (userId: unknown) => void;
-    onOpenUsersFilter: (filter: UsersFilter, tariffFilter?: UsersTariffFilter) => void;
+    onOpenUsersFilter: (
+      filter: UsersFilter,
+      tariffFilter?: UsersTariffFilter,
+      advancedFilters?: UsersAdvancedFilters
+    ) => void;
     onUsersFiltersChange: (filters: UsersRouteFilters) => void;
     onSaveSettings: (payload: SettingsSavedPayload) => void | Promise<void>;
     onSaveTranslations: (payload: TranslationsSavedPayload) => void | Promise<void>;

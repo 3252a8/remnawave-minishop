@@ -19,6 +19,7 @@ from bot.app.web.webapp.notification_preference_schemas import (
 )
 from bot.app.web.webapp.referral_preference import ReferralPreferenceBody
 from db.dal import message_log_dal, payment_dal, subscription_dal, user_dal
+from db.dal.user_sources import USER_SOURCES
 
 from .schemas import (
     AdminSubscriptionOut,
@@ -121,7 +122,11 @@ register_contract(
                     "name": name,
                     "in": "query",
                     "required": False,
-                    "schema": {"type": "string"},
+                    "schema": (
+                        {"type": "string", "enum": ["", *USER_SOURCES]}
+                        if name == "source"
+                        else {"type": "string"}
+                    ),
                 }
                 for name in USER_FILTER_PARAMETERS
             ),

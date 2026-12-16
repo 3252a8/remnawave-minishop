@@ -1857,6 +1857,28 @@
             "title": "Paid",
             "type": "integer"
           },
+          "sources": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Users by where they came from: partner, invited, ad or self. A user with several sources counts under the first of these. Absent when the day has no breakdown.",
+            "title": "Sources"
+          },
+          "sources_restored": {
+            "default": false,
+            "description": "The breakdown was estimated from current attributions after the fact.",
+            "title": "Sources Restored",
+            "type": "boolean"
+          },
           "tariffs": {
             "anyOf": [
               {
@@ -6453,6 +6475,14 @@
       },
       "AdminStatsOut": {
         "properties": {
+          "active_sources": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Users with an active subscription by where they came from: partner, invited, ad or self. A user with several sources counts under the first of these.",
+            "title": "Active Sources",
+            "type": "object"
+          },
           "active_tariffs": {
             "items": {
               "$ref": "#/components/schemas/AdminActiveTariffOut"
@@ -10267,6 +10297,18 @@
             "default": "",
             "maxLength": 128,
             "title": "Registered To",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "enum": [
+              "",
+              "partner",
+              "invited",
+              "ad",
+              "self"
+            ],
+            "title": "Source",
             "type": "string"
           },
           "squad": {
@@ -39175,6 +39217,21 @@
             "name": "payments",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "enum": [
+                "",
+                "partner",
+                "invited",
+                "ad",
+                "self"
+              ],
               "type": "string"
             }
           },
