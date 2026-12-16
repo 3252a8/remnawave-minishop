@@ -364,7 +364,7 @@
 
 Модель данных события: `PaymentSucceededPayload`
 
-Источники события: `backend/bot/app/web/admin_api_impl/gift_creation.py`, `backend/bot/infra/payment_events.py`, `backend/bot/payment_providers/shared/gift_success.py`, `backend/bot/payment_providers/shared/success.py`, `backend/bot/payment_providers/yookassa.py`
+Источники события: `backend/bot/app/web/admin_api_impl/gift_creation.py`, `backend/bot/app/web/admin_api_impl/users_offline_payment.py`, `backend/bot/infra/payment_events.py`, `backend/bot/payment_providers/shared/gift_success.py`, `backend/bot/payment_providers/shared/success.py`, `backend/bot/payment_providers/yookassa.py`
 
 Реакции Core: `CoreEventReactions.on_payment_succeeded`
 

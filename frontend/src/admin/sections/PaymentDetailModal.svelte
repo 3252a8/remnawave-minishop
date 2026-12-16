@@ -283,6 +283,14 @@
     return "—";
   }
 
+  function offlineMethodLabel(provider: unknown, method: string | null | undefined): string {
+    if (provider !== "offline") return "";
+    if (method === "card") return at("user_offline_payment_method_card", {}, "Card transfer");
+    if (method === "cash") return at("user_offline_payment_method_cash", {}, "Cash");
+    if (method === "other") return at("user_offline_payment_method_other", {}, "Other");
+    return method || "";
+  }
+
   function reversalBlockLabel(code: string | null | undefined): string {
     if (code === "fulfillment_snapshot_missing") {
       return at(
@@ -345,6 +353,11 @@
           label: at("receipt_uuid"),
           value: payment?.lknpd_receipt_uuid,
           copy: payment?.lknpd_receipt_uuid,
+        },
+        {
+          optional: true,
+          label: at("user_offline_payment_method", {}, "Payment method"),
+          value: offlineMethodLabel(payment?.provider, payment?.provider_method),
         },
         {
           optional: true,

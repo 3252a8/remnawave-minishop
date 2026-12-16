@@ -6,6 +6,7 @@ type Translate = (key: string, params?: Record<string, unknown>, fallback?: stri
 const SUBSCRIPTION_SOURCES: Record<string, [key: string, fallback: string]> = {
   admin: ["user_subscription_source_admin", "Administrator"],
   bonus: ["user_subscription_source_bonus", "Bonus"],
+  offline: ["user_subscription_source_offline", "Outside the shop"],
   promo: ["user_subscription_source_promo", "Promo code"],
   referral: ["user_subscription_source_referral", "Referral program"],
   trial: ["user_subscription_source_trial", "Trial"],
@@ -18,6 +19,17 @@ const TARIFF_BINDING_SOURCES: Record<string, [key: string, fallback: string]> = 
   promo: ["user_tariff_binding_promo", "Promo code"],
   user: ["user_tariff_binding_user", "Changed by the user"],
 };
+
+/**
+ * Sources of subscriptions nobody paid for. The dashboard counts them as free; recording a
+ * payment made outside the shop turns them into paid ones.
+ */
+const UNPAID_SUBSCRIPTION_SOURCES = new Set(["", "admin", "promo", "referral", "bonus"]);
+
+export function isUnpaidSubscriptionSource(provider: unknown): boolean {
+  const raw = typeof provider === "string" ? provider.trim().toLowerCase() : "";
+  return UNPAID_SUBSCRIPTION_SOURCES.has(raw);
+}
 
 /** Who granted the subscription: a payment provider name or a translated source. */
 export function subscriptionProviderLabel(provider: unknown, at: Translate): string {

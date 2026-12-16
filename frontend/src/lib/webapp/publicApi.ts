@@ -474,6 +474,7 @@ export type AdminUserAction =
   | "message/preview"
   | "telegram-profile-link"
   | "extend"
+  | "offline-payment"
   | "tariff"
   | "reset-trial"
   | "subscription-reissue"

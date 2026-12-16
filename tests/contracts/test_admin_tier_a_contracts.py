@@ -100,6 +100,7 @@ def test_payment_response_models_match_legacy_serializer():
         "fulfilled_at": None,
         "fulfilled_by_admin_id": None,
         "fulfillment_note": None,
+        "provider_method": None,
         "promo_conflict_override": False,
         "reversed_at": None,
         "reversed_by_admin_id": None,

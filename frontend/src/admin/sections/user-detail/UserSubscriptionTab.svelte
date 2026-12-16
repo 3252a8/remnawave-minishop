@@ -1,10 +1,20 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { AdminBadge, AdminTrafficCard } from "$components/patterns/admin/index.js";
+  import {
+    AdminBadge,
+    AdminButton,
+    AdminSectionHeader,
+    AdminTrafficCard,
+  } from "$components/patterns/admin/index.js";
   import { Separator, Tabs } from "$components/ui/primitives.js";
   import type { AdminUserDetail } from "$lib/admin/stores/usersStoreState";
   import type { DateFormatter, TranslateFn } from "./userDetailTypes";
-  import { subscriptionProviderLabel, tariffBindingSourceLabel } from "./subscriptionSourceLabels";
+  import {
+    isUnpaidSubscriptionSource,
+    subscriptionProviderLabel,
+    tariffBindingSourceLabel,
+  } from "./subscriptionSourceLabels";
+  import UserOfflinePaymentDialog from "./UserOfflinePaymentDialog.svelte";
 
   let {
     at,
@@ -31,6 +41,12 @@
     trialSummaryText: (trial: Record<string, unknown> | null | undefined) => string;
     quickActions?: Snippet;
   } = $props();
+
+  let offlinePayment = $state<"extend" | "mark" | null>(null);
+  const unpaid = $derived(
+    Boolean(openedUserDetail.active_subscription) &&
+      isUnpaidSubscriptionSource(openedUserDetail.active_subscription?.provider)
+  );
 </script>
 
 <Tabs.Content value="subscription" class="admin-tabs-content">
@@ -64,7 +80,13 @@
       </li>
       <li>
         <span>{at("user_label_provider", {}, "Provider")}</span><strong
-          >{subscriptionProviderLabel(openedUserDetail.active_subscription.provider, at)}</strong
+          class="admin-user-subscription-provider"
+          >{subscriptionProviderLabel(
+            openedUserDetail.active_subscription.provider,
+            at
+          )}{#if unpaid}<AdminBadge variant="warning"
+              >{at("user_subscription_unpaid", {}, "Not paid")}</AdminBadge
+            >{/if}</strong
         >
       </li>
       <li>
@@ -73,6 +95,20 @@
         >
       </li>
     </ul>
+    {#if unpaid}
+      <div class="admin-user-unpaid-note" role="status">
+        <p>
+          {at(
+            "user_subscription_unpaid_hint",
+            {},
+            "Nobody paid for this subscription, so the dashboard counts it as free."
+          )}
+        </p>
+        <AdminButton size="sm" onclick={() => (offlinePayment = "mark")}
+          >{at("user_offline_payment_mark", {}, "Mark as paid")}</AdminButton
+        >
+      </div>
+    {/if}
     <div class="admin-traffic-summary">
       <AdminTrafficCard
         title={at("user_label_main_traffic", {}, "Main Traffic")}
@@ -146,6 +182,31 @@
 
   {@render quickActions?.()}
 
+  <section class="admin-user-action-sheet admin-user-offline-payment">
+    <AdminSectionHeader
+      title={at("user_offline_payment_title", {}, "Payment outside the shop")}
+      description={at(
+        "user_offline_payment_description",
+        {},
+        "A transfer, cash or another payment made outside the payment systems. It extends the subscription like a purchase and counts as revenue."
+      )}
+    />
+    <div class="admin-user-action-sheet-body admin-user-offline-payment-body">
+      <AdminButton variant="primary" onclick={() => (offlinePayment = "extend")}
+        >{at("user_offline_payment_accept", {}, "Accept payment")}</AdminButton
+      >
+    </div>
+  </section>
+  {#if offlinePayment}
+    <UserOfflinePaymentDialog
+      {at}
+      mode={offlinePayment}
+      subscription={openedUserDetail.active_subscription}
+      tariffLabel={subscriptionDisplayLabel(openedUserDetail.active_subscription)}
+      onclose={() => (offlinePayment = null)}
+    />
+  {/if}
+
   {#if openedUserDetail?.trial}
     <ul class="admin-meta-list admin-user-trial-facts">
       <li>
@@ -215,3 +276,37 @@
     </div>
   {/if}
 </Tabs.Content>
+
+<style>
+  .admin-user-subscription-provider {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .admin-user-unpaid-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+  }
+
+  .admin-user-unpaid-note p {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  .admin-user-offline-payment {
+    margin-top: 12px;
+  }
+
+  .admin-user-offline-payment-body {
+    display: flex;
+    justify-content: flex-start;
+  }
+</style>

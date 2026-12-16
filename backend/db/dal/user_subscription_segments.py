@@ -7,6 +7,11 @@ from sqlalchemy.sql.selectable import Subquery
 
 from ..models import Subscription, User
 
+# Subscriptions nobody paid for: granted by an administrator, a 100% promo code or a
+# referral or other bonus, or synced without a provider. A recorded payment, including
+# one made outside the shop, gives the subscription its payment provider instead.
+UNPAID_SUBSCRIPTION_PROVIDERS = ("", "admin", "promo", "referral", "bonus")
+
 
 def active_subscription_exists_for_user(now: datetime) -> ColumnElement[bool]:
     """Match users counted by the dashboard as having an active subscription."""
@@ -61,12 +66,12 @@ def active_subscription_segment_flags_sq(now: datetime) -> Subquery:
         panel_status_value == "TRIAL",
     )
     paid_subscription_condition = and_(
-        provider_value != "",
+        provider_value.not_in(UNPAID_SUBSCRIPTION_PROVIDERS),
         provider_value != "trial",
         panel_status_value != "TRIAL",
     )
     free_subscription_condition = and_(
-        provider_value == "",
+        provider_value.in_(UNPAID_SUBSCRIPTION_PROVIDERS),
         panel_status_value != "TRIAL",
     )
 
