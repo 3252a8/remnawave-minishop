@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from bot.app.factories.core_services import PanelService
     from bot.infra.observability import ErrorReporter, Metrics
     from bot.middlewares.i18n import JsonI18n
+    from bot.plugins.subscriptions import SubscriptionManagement
     from bot.services.audience_segmentation import AudienceSegmentationService
     from bot.services.email_auth_service import EmailAuthService
     from bot.services.entitlements import EntitlementsProvider
@@ -165,6 +166,14 @@ class PluginContext:
     @property
     def subscription_service(self) -> SubscriptionService | None:
         return cast("SubscriptionService | None", self.services.get("subscription_service"))
+
+    def require_subscription_management(self) -> SubscriptionManagement:
+        """Operations with independent transactions and immutable results."""
+        from .subscriptions import SubscriptionManagement
+
+        return SubscriptionManagement(
+            self.require_session_factory(), self.require_subscription_service()
+        )
 
     def require_subscription_service(self) -> SubscriptionService:
         return cast("SubscriptionService", self._required_service("subscription_service"))

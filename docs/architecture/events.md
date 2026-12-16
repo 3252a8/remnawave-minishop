@@ -556,6 +556,36 @@
 | `tariff_key` | `str | None` | `None` |
 | `end_date` | `datetime | None` | `None` |
 
+## `subscription.resumed`
+
+Модель данных события: `SubscriptionResumedPayload`
+
+Источники события: `backend/bot/services/subscription_suspension.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `subscription_id` | `int` | обязательно |
+| `suspended_at` | `datetime | None` | обязательно |
+| `end_date` | `datetime` | обязательно |
+
+## `subscription.suspended`
+
+Модель данных события: `SubscriptionSuspendedPayload`
+
+Источники события: `backend/bot/services/subscription_suspension.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `subscription_id` | `int` | обязательно |
+| `suspended_at` | `datetime | None` | обязательно |
+| `end_date` | `datetime` | обязательно |
+
 ## `subscription.tariff_changed`
 
 Модель данных события: `SubscriptionTariffChangedPayload`

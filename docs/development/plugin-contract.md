@@ -61,6 +61,51 @@ Web-плагины получают один из двух scope из `bot.plugi
 описаны в [`../architecture/events.md`](../architecture/events.md) и проверяются pydantic-моделями
 в `bot.infra.event_payloads`, но внешние подписчики получают обычный плоский `dict`.
 
+## Управление подписками
+
+Для операций с конкретной подпиской укажите в требованиях пакета
+`subscription_management=1`. Вызов `ctx.require_subscription_management()` требует
+фабрику сессий и сервис подписок. Плагин сам проверяет права инициатора.
+Используйте внутренний ID пользователя Minishop и ID принадлежащей ему подписки.
+
+```python
+subscriptions = ctx.require_subscription_management()
+page = await subscriptions.history(user_id, limit=20)
+current = await subscriptions.get(user_id, subscription_id)
+paused = await subscriptions.suspend(user_id, subscription_id)
+# Позже, когда нужно вернуть доступ
+restored = await subscriptions.resume(user_id, subscription_id)
+```
+
+Методы открывают собственные транзакции. Завершите свою транзакцию до вызова,
+если она блокирует того же пользователя. `get` возвращает `None` для отсутствующей
+или чужой подписки. `history` отдаёт снимки подписок по убыванию ID, по умолчанию
+50, допустимо от 1 до 100. Для следующей страницы передайте `before_id` последней
+записи. Это история записей подписок, изменения одной записи не создают новую строку.
+В `SubscriptionSnapshot` доступны тариф, сроки, состояние в Minishop и последнее
+известное состояние в панели, автопродление, трафик и устройства.
+
+Пауза останавливает доступ в Remnawave, сохраняя аккаунт и поддержку.
+Плагин не может приостановить подписку владельца. Чужая, устаревшая или общая
+привязка панели и заблокированный аккаунт исключают изменение. При
+`SubscriptionOperationError` из `bot.plugins.subscriptions` проверяйте `exc.code`.
+Если панель не подтвердила изменение, повторите ту же операцию для той же пары ID.
+При `suspension_pending=True` повторите `suspend`, чтобы сверить ответ панели.
+Повторное возобновление не добавляет срок дважды. После подтверждённого перехода
+админка и плагины публикуют [события](../architecture/events.md)
+`subscription.suspended` и `subscription.resumed`. Повтор без изменения состояния
+событие не создаёт. После перезапуска сверяйте состояние через `get`.
+
+| Операция | Публичный контракт и ограничения |
+| --- | --- |
+| Выдача и срок | В `ctx.require_subscription_service()` используйте `activate_subscription` с реальным контекстом операции и `extend_active_subscription_days` для продления. |
+| Смена тарифа | `calculate_tariff_switch_options` и `switch_tariff_without_payment` для перехода без оплаты. Платная смена проходит через заказ. |
+| Автопродление | `auto_renew_enabled` показывает локальную настройку. Для изменения направляйте пользователя в кабинет. Включение требует согласия, отключение внешнего списания требует подтверждения провайдера. |
+| Ссылка | `subscriptions.reissue_link(user_id, subscription_id)` отзывает старую ссылку без письма. Возвращает URL или `None`, если ссылка недоступна в ответе. Не записывайте URL в журнал. |
+| Трафик | В сервисе подписок доступны `admin_grant_topup`, `admin_grant_premium_topup` и синхронизация `sync_main_traffic_limit_to_panel`. |
+| Устройства | `subscriptions.set_device_limit(user_id, subscription_id, limit)` меняет базовый лимит и возвращает подтверждённый итог с докупками. `None` возвращает настройки тарифа, 0 снимает лимит, максимум 1 000 000. |
+| Сквады | `panel_squad_overrides_summary` и `build_effective_panel_squad_fields` учитывают ручные назначения. Для правил выбора перед записью используйте расширение ниже. |
+
 ## Сквады панели и регистрация по приглашениям
 
 Пакет плагина может потребовать capability `panel_squads_resolver=1` или `invite_gate_policy=1`.

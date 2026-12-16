@@ -154,6 +154,19 @@ class SubscriptionExtendedPayload(SubscriptionCreatedPayload):
     EVENT_NAME: ClassVar[str] = "subscription.extended"
 
 
+class SubscriptionSuspendedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "subscription.suspended"
+
+    user_id: int
+    subscription_id: int
+    suspended_at: datetime | None
+    end_date: datetime
+
+
+class SubscriptionResumedPayload(SubscriptionSuspendedPayload):
+    EVENT_NAME: ClassVar[str] = "subscription.resumed"
+
+
 class SubscriptionTariffChangedPayload(EventPayload):
     EVENT_NAME: ClassVar[str] = "subscription.tariff_changed"
 
