@@ -15,9 +15,9 @@ import sys
 import time
 from pathlib import Path
 
+from bot.plugins.image_selection import image_serves_selection
 from bot.plugins.packages import (
     bootstrap_image_package,
-    image_serves_selection,
     mark_generation,
     observe_role,
     package_root,
@@ -153,7 +153,11 @@ def run(role: str) -> int:
                 continue
             state = read_state(root)
             desired = int(state["generation"])
-            if running_generation != desired and not image_serves_selection(state):
+            if (
+                running_generation >= 0
+                and running_generation != desired
+                and not image_serves_selection(state)
+            ):
                 if role == "backend" and state.get("failed_generation") == desired:
                     # The image that selected this generation could not migrate
                     # it. Select this image's build again to keep its plugins.
