@@ -62,7 +62,7 @@ RUN set -eu; \
     printf '%s' "$provenance" > /build-provenance
 
 
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python-dependencies
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS python-dependencies
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -128,7 +128,7 @@ RUN --mount=type=bind,source=deploy/docker/refresh_pip_vendor.py,target=/tmp/ref
     set -eu; \
     tools=/tmp/pip-wheel; \
     pip_version=26.3; \
-    pip install --only-binary=:all: --no-compile --target "$tools" "wheel==0.48.0" "packaging==26.3"; \
+    pip install --only-binary=:all: --no-compile --target "$tools" "wheel==0.48.0" "packaging==26.4"; \
     pip download --only-binary=:all: --no-deps --dest "$tools" "pip==$pip_version"; \
     PYTHONPATH="$tools" python -m wheel unpack --dest "$tools" "$tools"/pip-*.whl; \
     python /tmp/refresh_pip_vendor.py "$tools/pip-$pip_version"; \
@@ -155,7 +155,7 @@ COPY --from=version-builder /build-provenance /app/.build-provenance
 USER appuser
 
 
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS node-runtime
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node-runtime
 
 FROM node-runtime AS blacklist-builder
 
@@ -207,7 +207,7 @@ EXPOSE 8080 8081
 CMD ["python", "backend/plugin_launcher.py", "backend"]
 
 
-FROM docker:29.10.1-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c AS docker-test-tools
+FROM docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS docker-test-tools
 
 FROM python-dependencies AS qa-deps
 

@@ -77,7 +77,7 @@ idna==3.22
     #   yarl
 magic-filter==1.0.12
     # via aiogram
-multidict==7.2.1
+multidict==7.3.0
     # via
     #   aiohttp
     #   yarl
@@ -152,7 +152,7 @@ urllib3==2.8.1
     #   -r backend/requirements.in
     #   requests
     #   yookassa
-webauthn==3.0.1
+webauthn==3.1.0
     # via -r backend/requirements.in
 webencodings==0.6.1
     # via tinycss2

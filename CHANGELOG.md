@@ -15,6 +15,7 @@
 - Плагины могут добавлять [каналы рассылки](docs/features/admin-panel.md#каналы-рассылки),
   проверять текст до отправки и получать результат по каждому адресату своего канала.
   Каналы выбираются в редакторе, а статистика доступна в истории рассылок.
+  [8f01360f](https://gitlab.com/3252a8/remnawave-minishop/-/commit/8f01360facee638293eddb9225fd2ffb7f099e72)
 
 - Через [API плагинов](docs/development/plugin-contract.md#управление-подписками)
   можно читать историю подписок, приостанавливать и возобновлять конкретную подписку,
@@ -97,7 +98,8 @@
   [42f7fd27](https://gitlab.com/3252a8/remnawave-minishop/-/commit/42f7fd271100aca32b583c6af52b87b2a46d348a)
   [f278bbf0](https://gitlab.com/3252a8/remnawave-minishop/-/commit/f278bbf09727499890fba1c0fd12ae095572e891)
 
-- Обновлены зависимости сервера, интерфейса и документации. В сборку входит
+- Обновлены зависимости сервера, интерфейса и документации. Сборка использует
+  Node.js 26.15.1, Svelte 5.63.0, Vite 8.4.4 и Astro 7.5.2. В серверную часть входит
   [urllib3 2.8.1](https://github.com/urllib3/urllib3/releases/tag/2.8.1).
   [93ac7180](https://gitlab.com/3252a8/remnawave-minishop/-/commit/93ac71804b80522d5d463e73019c690713834937)
 
