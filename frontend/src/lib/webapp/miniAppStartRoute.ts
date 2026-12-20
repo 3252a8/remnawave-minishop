@@ -1,7 +1,7 @@
 import { APP_SECTION_PATHS } from "./constants";
 import { isCheckoutStartParam } from "./deeplinks.js";
 import { extensionLaunchPath } from "./launchParams.js";
-import { CHECKOUT_PATH, PLANS_PATH } from "./routes.js";
+import { CHECKOUT_PATH, GIFT_CHECKOUT_PATH, PLANS_PATH } from "./routes.js";
 
 const START_PARAM_KEYS = ["tgWebAppStartParam", "startapp", "start_param"] as const;
 
@@ -19,6 +19,7 @@ const PAGE_PATHS = {
   plans: PLANS_PATH,
   ref: "/invite/referrals",
   gifts: "/invite/gifts",
+  "gift-new": GIFT_CHECKOUT_PATH,
   codes: "/invite/codes",
   "support-new": "/support/new",
   "partner-links": "/partner/links",

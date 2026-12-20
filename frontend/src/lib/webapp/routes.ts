@@ -84,11 +84,13 @@ export function withRoutePrefix(pathname: unknown, routePrefix: unknown = ""): s
   return `${prefix}${path}`;
 }
 
+export const GIFT_CHECKOUT_PATH = "/invite/gifts/new";
 const INVITE_SUBSECTIONS = ["referrals", "gifts", "codes"] as const;
 const PARTNER_SUBSECTIONS = ["links", "balance", "clients", "commissions", "withdrawals"] as const;
 
 export function inviteSubsectionFromPath(pathname: unknown, routePrefix = "") {
   const path = stripRoutePrefix(pathname, routePrefix).toLowerCase();
+  if (path === GIFT_CHECKOUT_PATH) return "gifts";
   return INVITE_SUBSECTIONS.find((subsection) => path === `/invite/${subsection}`);
 }
 
@@ -102,7 +104,7 @@ export function isCustomerSectionPath(path: string): boolean {
     Object.entries(APP_SECTION_PATHS).some(
       ([section, value]) => section !== "admin" && value === path
     ) ||
-    INVITE_SUBSECTIONS.some((subsection) => path === `/invite/${subsection}`) ||
+    Boolean(inviteSubsectionFromPath(path)) ||
     PARTNER_SUBSECTIONS.some((subsection) => path === `/partner/${subsection}`) ||
     path === PLANS_PATH ||
     path === "/support/new" ||
@@ -250,6 +252,8 @@ export function syncSectionPath(
   const normalized = normalizeSection(section);
   let targetPath = APP_SECTION_PATHS[normalized] || APP_SECTION_PATHS.home;
   if (replace && normalized === "invite") {
+    // The invite screen consumes the checkout intent once it is mounted after sign-in.
+    if (stripRoutePrefix(window.location.pathname, routePrefix) === GIFT_CHECKOUT_PATH) return;
     const subsection = inviteSubsectionFromPath(window.location.pathname, routePrefix);
     if (subsection) targetPath = `/invite/${subsection}`;
   }

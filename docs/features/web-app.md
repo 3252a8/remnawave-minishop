@@ -59,11 +59,19 @@
 | Тарифы | `page_plans` | `/plans` |
 | Установка и пробный период | `page_install`, `page_trial` | `/install`, `/trial` |
 | Бонусы, рефералы, подарки и коды активации | `page_invite`, `page_ref`, `page_gifts`, `page_codes` | `/invite`, `/invite/referrals`, `/invite/gifts`, `/invite/codes` |
+| Оформление подписки в подарок | `page_gift-new` | `/invite/gifts/new` |
 | Партнёрство и устройства | `page_partner`, `page_devices` | `/partner`, `/devices` |
 | Партнёрские ссылки, баланс, клиенты, комиссии и выплаты | `page_partner-links`, `page_partner-balance`, `page_partner-clients`, `page_partner-commissions`, `page_partner-withdrawals` | `/partner/links`, `/partner/balance`, `/partner/clients`, `/partner/commissions`, `/partner/withdrawals` |
 | Поддержка, новый тикет и существующий тикет | `page_support`, `page_support-new`, `ticket_<id>` | `/support`, `/support/new`, `/support/<id>` |
 | Настройки, уведомления, платежи и безопасность | `page_settings`, `page_notifications`, `page_payment-history`, `page_security` | `/settings`, `/settings/notifications`, `/settings/payments`, `/settings/security` |
 | Статус серверов и расширения | `page_status`, `page_extensions` | `/status`, `/extensions` |
+
+В редакторе рассылки, личного сообщения и ответа поддержки выберите **Экран веб-приложения**.
+В настройках кнопок меню используйте **Раздел Web App**. В списке доступны
+в том числе **Подарить подписку**, **Мои подарки**, **Мои приглашения**,
+**Коды активации**, подразделы партнёрской программы, **Новое обращение**,
+**Безопасность** и **Статус сервисов**. Кнопки сохраняют ограничения доступа кабинета.
+[Как открыть окно покупки подарка](gifts.md#покупка-и-оплата).
 
 В боте параметр `start` открывает встроенные разделы `page_ref`, `page_plans`,
 `page_subscription`, `page_install`, `page_devices`, `page_language`,

@@ -132,23 +132,10 @@
     ...extraKinds,
   ]);
   // Screens a customer-facing button may open; the admin panel is not one.
-  const sectionFallbacks: Record<(typeof CUSTOMER_WEBAPP_SECTIONS)[number], string> = {
-    plans: "Plans and checkout",
-    home: "Home",
-    install: "Install",
-    trial: "Trial",
-    invite: "Invite friends",
-    partner: "Partner program",
-    devices: "Devices",
-    support: "Support",
-    settings: "Settings",
-    notifications: "Notification settings",
-    "payment-history": "Payment history",
-  };
   const sectionOptions = $derived([
     ...CUSTOMER_WEBAPP_SECTIONS.map((section) => ({
       value: section,
-      label: at(`broadcast_button_section_${section}`, {}, sectionFallbacks[section]),
+      label: at(`broadcast_button_section_${section}`),
     })),
     ...targets.sections.map((section) => ({
       value: section.id,

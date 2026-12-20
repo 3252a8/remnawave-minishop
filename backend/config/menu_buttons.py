@@ -13,26 +13,12 @@ from config.extension_targets import extension_page_parts
 from config.information_pages import normalize_information_page_path
 from config.install_targets import install_target_params
 from config.link_targets import is_telegram_button_link, normalize_button_link
+from config.mini_app_pages import SECTION_PATHS
 
 logger = logging.getLogger(__name__)
 
 MAX_MENU_BUTTONS = 20
-WEBAPP_MENU_SECTIONS = frozenset(
-    {
-        "home",
-        "plans",
-        "install",
-        "trial",
-        "invite",
-        "partner",
-        "devices",
-        "support",
-        "settings",
-        "notifications",
-        "payment-history",
-        "status",
-    }
-)
+WEBAPP_MENU_SECTIONS = frozenset(SECTION_PATHS)
 LEGACY_ICON_EMOJI: dict[str, str] = {
     "CircleQuestionMark": "❓",
     "ExternalLink": "🔗",

@@ -13,6 +13,7 @@
   import { lazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
   import { visibleMenuButtons } from "../lib/webapp/menuButtons.js";
   import { installTargetSearch } from "$lib/webapp/installTargets.js";
+  import { miniAppPathFromStartParam } from "$lib/webapp/miniAppStartRoute.js";
   import { withRoutePrefix } from "../lib/webapp/routes.js";
   import { resolveProgramEntryPlacement } from "../lib/webapp/programEntryPolicy.js";
   import { authProviderName, buildExternalOAuthStartUrl } from "$lib/webapp/authHelpers";
@@ -537,6 +538,9 @@
       case "settings":
         goSettings();
         break;
+      case "security":
+        goSecurity();
+        break;
       case "notifications":
         goNotifications();
         break;
@@ -546,8 +550,14 @@
       case "status":
         goStatus("settings");
         break;
-      default:
-        goHome();
+      default: {
+        const path = miniAppPathFromStartParam(`page_${button.target}`);
+        if (!path) return goHome();
+        const url = new URL(window.location.href);
+        url.pathname = withRoutePrefix(path, routePrefix);
+        window.history.pushState(null, "", url);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
     }
   }
   let extensionNavigation = $state<UserNavigationItem[]>([]);
@@ -700,6 +710,7 @@
           language={currentLang}
           {routePrefix}
           {referralProgramEnabled}
+          giftsEnabled={appSettings?.gifts_enabled === true}
           {referralBonusDetails}
           {referralBonusListMode}
           {referralBonusListCollapsible}

@@ -31,6 +31,7 @@ APP_PAGES = frozenset(
         "partner-commissions",
         "partner-withdrawals",
         "gifts",
+        "gift-new",
         "settings",
         "notifications",
         "security",

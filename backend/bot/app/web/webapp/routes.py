@@ -262,6 +262,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
         allow_head=False,
     )
     app.router.add_get("/invite", index_route)
+    app.router.add_get("/invite/gifts/new", index_route)
     app.router.add_get(r"/invite/{subsection:referrals|gifts|codes}", index_route)
     app.router.add_get("/partner", index_route)
     app.router.add_get(

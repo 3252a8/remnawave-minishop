@@ -6,15 +6,12 @@ import re
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from config.install_targets import install_target_params
+from config.mini_app_pages import SECTION_PATHS
 from config.settings import Settings
 from db.dal.subscription_dal import normalize_install_share_token
 
 _MINI_APP_START_PARAM_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _TELEGRAM_BOT_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{5,32}$")
-_MINI_APP_SECTION_PATHS = {
-    "notifications": "settings/notifications",
-    "payment-history": "settings/payments",
-}
 
 
 def append_query_params(base_url: str, params: dict[str, str]) -> str:
@@ -77,7 +74,7 @@ def subscription_mini_app_path_url(
     if not base:
         return None
     requested_path = str(path or "").strip().strip("/")
-    normalized_path = _MINI_APP_SECTION_PATHS.get(requested_path.lower(), requested_path)
+    normalized_path = SECTION_PATHS.get(requested_path.lower(), requested_path)
     parts = urlsplit(base)
     joined_path = f"{parts.path.rstrip('/')}/{normalized_path}"
     link = urlunsplit((parts.scheme, parts.netloc, joined_path, parts.query, parts.fragment))

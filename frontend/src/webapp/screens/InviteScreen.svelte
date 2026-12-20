@@ -17,7 +17,13 @@
   import { visibleReferralLinks, type ReferralLinkEntry } from "$lib/webapp/referralLinks.js";
   import { formatReceivedSince, referralStats } from "$lib/webapp/referralStats.js";
   import { trackLinkedSubsection } from "$lib/webapp/linkedSubsectionScroll.js";
-  import { inviteSubsectionFromPath } from "$lib/webapp/routes.js";
+  import { giftState } from "$lib/webapp/gifts.svelte.js";
+  import {
+    GIFT_CHECKOUT_PATH,
+    inviteSubsectionFromPath,
+    stripRoutePrefix,
+    withRoutePrefix,
+  } from "$lib/webapp/routes.js";
   import PromoActivationCard from "../PromoActivationCard.svelte";
   import type {
     CopyTextAction,
@@ -40,6 +46,7 @@
     promoStatus?: string;
     referral?: ReferralState;
     language: string;
+    giftsEnabled?: boolean;
     referralProgramEnabled?: boolean;
     referralBonusDetails?: ReferralBonusDetail[];
     referralBonusListMode?: ReferralBonusListMode;
@@ -55,6 +62,7 @@
   let {
     referral = {},
     language,
+    giftsEnabled = false,
     referralProgramEnabled = true,
     referralBonusDetails = [],
     referralBonusListMode = "plain",
@@ -161,6 +169,16 @@
     });
   }
   function scrollToLinkedSubsection(content: HTMLElement) {
+    if (stripRoutePrefix(window.location.pathname, routePrefix) === GIFT_CHECKOUT_PATH) {
+      const url = new URL(window.location.href);
+      url.pathname = withRoutePrefix("/invite/gifts", routePrefix);
+      for (const key of ["startapp", "start_param", "tgWebAppStartParam"]) {
+        if (url.searchParams.get(key)?.toLowerCase() === "page_gift-new")
+          url.searchParams.delete(key);
+      }
+      window.history.replaceState(window.history.state, "", url);
+      if (giftsEnabled && !giftState.open && !giftState.token) giftState.purchaseRequested = true;
+    }
     const getSubsection = () => inviteSubsectionFromPath(window.location.pathname, routePrefix);
     return trackLinkedSubsection(
       content,
