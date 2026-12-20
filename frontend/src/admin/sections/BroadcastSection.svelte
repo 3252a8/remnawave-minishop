@@ -655,7 +655,7 @@
   </Card.Content>
 </Card.Root>
 
-<BroadcastHistory {at} {currentLang} {onOpenUserCard} />
+<BroadcastHistory {at} {currentLang} {onOpenUserCard} onreuse={openMessage} />
 
 <style>
   :global(.broadcast-editor-head),

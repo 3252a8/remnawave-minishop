@@ -4388,6 +4388,7 @@
   "admin_btn_create_tariff": "Создать тариф",
   "admin_enabled": "Включено",
   "admin_disabled": "Выключено",
+  "admin_broadcast_reuse": "Использовать как черновик",
   "admin_broadcast_save_draft": "Сохранить черновик",
   "admin_broadcast_draft_saved": "Черновик сохранён",
   "admin_broadcast_drafts": "Мои черновики",

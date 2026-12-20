@@ -18,9 +18,16 @@ export function editorSnapshot(
   const draft = item.status === "draft" || item.status === "draft_scheduled";
   const texts = { ...item.texts };
   const buttons: BroadcastButtonDraft[] = [];
-  const surveyId = item.surveyId ?? null;
+  let surveyId = item.surveyId ?? null;
+  let attachedSurvey = false;
   for (const button of item.buttons) {
     const { kind } = button;
+    if (kind === "survey_vote") {
+      // Delivery appends the survey prompt and answer buttons. The editor attaches it once.
+      attachedSurvey = true;
+      surveyId ??= Number(button.section.split(":")[0]) || null;
+      continue;
+    }
     if (
       kind !== "url" &&
       kind !== "webapp_section" &&
@@ -29,6 +36,12 @@ export function editorSnapshot(
     )
       throw new Error("unsupported_button");
     buttons.push({ ...button, kind, id: nextId(), labels: { ...button.labels } });
+  }
+  if (attachedSurvey) {
+    for (const [lang, text] of Object.entries(texts)) {
+      const split = text.lastIndexOf("\n\n");
+      texts[lang] = split === -1 ? "" : text.slice(0, split);
+    }
   }
   const scheduled = item.status === "draft_scheduled";
   const date = new Date(item.scheduledAt);

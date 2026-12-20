@@ -7,7 +7,7 @@
   import type { BroadcastHistoryItem } from "$lib/admin/stores/broadcastHistory";
   import { sortAdminRows, type AdminSortColumn } from "$lib/admin/tableSort.js";
   import { DateInput } from "$components/ui/index.js";
-  import { CalendarDays, CircleQuestionMark, Trash2 } from "$components/ui/icons.js";
+  import { Copy, CalendarDays, CircleQuestionMark, Trash2 } from "$components/ui/icons.js";
   import {
     AdminBadge,
     AdminButton,
@@ -28,8 +28,9 @@
     at: TranslateFn;
     currentLang?: string;
     onOpenUserCard: (userId: number) => void;
+    onreuse: (item: BroadcastHistoryItem) => Promise<boolean>;
   };
-  let { at, currentLang = "en", onOpenUserCard }: Props = $props();
+  let { at, currentLang = "en", onOpenUserCard, onreuse }: Props = $props();
   const broadcastStore = getBroadcastStore();
   const HISTORY_PAGE_SIZE = 10;
   const ACTIVE_STATUSES = new Set(["scheduled", "queued", "running"]);
@@ -263,10 +264,17 @@
   }
 
   function buttonLabel(button: BroadcastHistoryItem["buttons"][number]): string {
-    return button.label || Object.values(button.labels)[0] || button.kind;
+    return (
+      button.label ||
+      button.labels[currentLang] ||
+      Object.values(button.labels)[0] ||
+      at(`broadcast_button_kind_${button.kind}`, {}, button.kind)
+    );
   }
 
   function buttonTarget(button: BroadcastHistoryItem["buttons"][number]): string {
+    if (button.kind === "webapp_section" && !button.section.startsWith("/"))
+      return at(`broadcast_button_section_${button.section}`, {}, button.section);
     return button.url || button.promoCode || button.section || "—";
   }
 
@@ -584,7 +592,7 @@
       </div>
 
       <div class="broadcast-history-texts">
-        {#each Object.entries(selectedBroadcast.texts) as [language, text]}
+        {#each Object.entries(selectedBroadcast.texts) as [language, text] (language)}
           <div class="broadcast-history-text">
             <span class="broadcast-language-chip">{language.toUpperCase()}</span>
             <p>{text}</p>
@@ -604,7 +612,7 @@
       {#if selectedBroadcast.emailSubjects && Object.keys(selectedBroadcast.emailSubjects).length}
         <div class="broadcast-history-subjects">
           <b>{at("broadcast_email_subject_label", {}, "Email subject")}</b>
-          {#each Object.entries(selectedBroadcast.emailSubjects) as [language, subject]}
+          {#each Object.entries(selectedBroadcast.emailSubjects) as [language, subject] (language)}
             <span>{language.toUpperCase()}: {subject}</span>
           {/each}
         </div>
@@ -613,7 +621,7 @@
       {#if selectedBroadcast.buttons.length}
         <div class="broadcast-history-buttons">
           <b>{at("broadcast_buttons_label", {}, "Buttons")}</b>
-          {#each selectedBroadcast.buttons as button}
+          {#each selectedBroadcast.buttons as button (button)}
             <span class="broadcast-history-button"
               >{buttonLabel(button)} <small>→ {buttonTarget(button)}</small></span
             >
@@ -653,8 +661,21 @@
           {/if}
         </div>
       {/if}
-
+    </div>
+  {/if}
+  {#snippet footer()}
+    {#if selectedBroadcast}
       <div class="broadcast-history-actions">
+        {#if ["completed", "completed_with_errors", "failed"].includes(selectedBroadcast.status)}
+          <AdminButton
+            size="sm"
+            variant="primary"
+            disabled={broadcastStore.broadcastBusy}
+            onclick={async () => {
+              if (selectedBroadcast && (await onreuse(selectedBroadcast))) closeDetails();
+            }}><Copy size={14} />{at("broadcast_reuse")}</AdminButton
+          >
+        {/if}
         {#if reschedulable(selectedBroadcast)}
           <AdminButton size="sm" variant="ghost" onclick={() => editSchedule(selectedBroadcast)}
             ><CalendarDays size={14} />{at("broadcast_reschedule", {}, "Change time")}</AdminButton
@@ -666,8 +687,8 @@
             : at("btn_delete", {}, "Delete")}</AdminButton
         >
       </div>
-    </div>
-  {/if}
+    {/if}
+  {/snippet}
 </Dialog>
 
 <BroadcastFailuresDialog
@@ -908,8 +929,7 @@
   }
   .broadcast-history-actions {
     justify-content: flex-end;
-    padding-top: 12px;
-    border-top: 1px solid var(--admin-border);
+    width: 100%;
   }
   @keyframes broadcast-progress-pulse {
     to {
@@ -925,7 +945,8 @@
       padding: 12px;
     }
     .broadcast-detail-meta {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+      overflow-wrap: anywhere;
     }
     .broadcast-reschedule-row :global(.date-input-shell) {
       flex-basis: 100%;

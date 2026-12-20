@@ -4388,6 +4388,7 @@
   "admin_btn_create_tariff": "Create Tariff",
   "admin_enabled": "Enabled",
   "admin_disabled": "Disabled",
+  "admin_broadcast_reuse": "Use as draft",
   "admin_broadcast_save_draft": "Save draft",
   "admin_broadcast_draft_saved": "Draft saved",
   "admin_broadcast_drafts": "My drafts",
