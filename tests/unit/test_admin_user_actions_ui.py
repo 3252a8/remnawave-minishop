@@ -199,9 +199,9 @@ def test_action_save_buttons_require_dirty_valid_state():
     assert "draftValid={regularOverrideDraftValid}" in actions
     assert "hwidLimitDraftValid" in actions
     assert "grantTrafficGbValid" in actions
-    assert "class:is-dirty={tariffActionDirty}" in tariff
-    assert "class:is-dirty={dirty}" in traffic_override
-    assert "class:is-dirty={hwidLimitDirty}" in hwid
+    assert '"is-dirty": tariffActionDirty' in tariff
+    assert '"is-dirty": dirty' in traffic_override
+    assert '"is-dirty": hwidLimitDirty' in hwid
     assert "!tariffActionDirty" in tariff
     assert "!dirty" in traffic_override
     assert "!hwidLimitDirty" in hwid
