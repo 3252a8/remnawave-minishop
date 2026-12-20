@@ -349,6 +349,8 @@
 </script>
 
 <section
+  id="appearance-checkout"
+  tabindex="-1"
   class="cb-library"
   aria-labelledby="cb-library-title"
   data-checkout-layouts
@@ -610,7 +612,7 @@
   .cb-library {
     position: relative;
     display: grid;
-    gap: 14px;
+    gap: 16px;
     min-width: 0;
     padding-top: 8px;
     color: var(--admin-text);

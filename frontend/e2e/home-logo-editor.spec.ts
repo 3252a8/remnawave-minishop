@@ -4,7 +4,7 @@ test("the operator adjusts the real home logo and applies the draft to the admin
   context,
 }) => {
   await page.goto("/demo/runtime/admin/appearance");
-  await page.locator(".appearance-preferences-trigger").click();
+  await page.getByRole("button", { name: "Настройки и логотип" }).click();
   const popup = context.waitForEvent("page");
   await page
     .locator(".appearance-brand-settings")

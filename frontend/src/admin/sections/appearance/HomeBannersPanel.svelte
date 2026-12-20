@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getAdminApi } from "$lib/admin/context";
-  import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
   import { fmtDateTime } from "$lib/admin/format.js";
   import BannerActionFields from "$lib/admin/components/BannerActionFields.svelte";
   import BannerAppearanceFields from "$lib/admin/components/BannerAppearanceFields.svelte";
@@ -141,17 +140,6 @@
   onMount(() => {
     void load();
   });
-  // Appearance has no list of its own, so the page header creates a banner,
-  // like every other section; it waits until the list and templates loaded.
-  $effect(() => {
-    if (rows !== null)
-      return registerSectionCreate(
-        "appearance",
-        at("banners_new"),
-        () => show(null),
-        at("banners_new_short")
-      );
-  });
   function normalized(source: Item["texts"]): Texts {
     const next = empty();
     for (const lang of LANGUAGES) {
@@ -275,11 +263,17 @@
   }
 </script>
 
-<Card.Root>
+<Card.Root id="appearance-banners" tabindex={-1}>
   <Card.Header class="admin-cn-card-header--lead">
     <Card.Title class="admin-cn-card-title--section">{at("banners_title")}</Card.Title>
     <Card.Description>{at("banners_hint")}</Card.Description>
-    {#if rows?.length}<Card.Action><AdminBadge>{rows.length}</AdminBadge></Card.Action>{/if}
+    {#if rows?.length}
+      <Card.Action>
+        <AdminButton size="sm" variant="primary" onclick={() => show(null)}>
+          <Plus size={14} />{at("banners_new")}
+        </AdminButton>
+      </Card.Action>
+    {/if}
   </Card.Header>
   <Card.Content class="admin-cn-card-content--flush">
     {#if loadingError}
