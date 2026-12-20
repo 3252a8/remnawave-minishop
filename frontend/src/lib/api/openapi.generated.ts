@@ -6596,6 +6596,16 @@ export interface components {
       /** Channels */
       channels?: string[];
       /**
+       * Draft Id
+       * @default null
+       */
+      draft_id: number | null;
+      /**
+       * Draft Updated At
+       * @default null
+       */
+      draft_updated_at: string | null;
+      /**
        * Email Subject
        * @default
        */
@@ -6609,6 +6619,11 @@ export interface components {
        * @default null
        */
       exclude_blocked_telegram: boolean | null;
+      /**
+       * Save As Draft
+       * @default false
+       */
+      save_as_draft: boolean;
       /**
        * Scheduled At
        * @default null
@@ -6807,6 +6822,8 @@ export interface components {
     AdminBroadcastListOut: {
       /** Broadcasts */
       broadcasts: components["schemas"]["AdminBroadcastOut"][];
+      /** Drafts */
+      drafts?: components["schemas"]["AdminBroadcastOut"][];
     };
     /** AdminBroadcastOut */
     AdminBroadcastOut: {
@@ -6888,6 +6905,11 @@ export interface components {
        * @default 0
        */
       successful_deliveries: number;
+      /**
+       * Survey Id
+       * @default null
+       */
+      survey_id: number | null;
       /** Target */
       target: string;
       /** Targets */

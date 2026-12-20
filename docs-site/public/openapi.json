@@ -2498,6 +2498,32 @@
             "title": "Channels",
             "type": "array"
           },
+          "draft_id": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draft Id"
+          },
+          "draft_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draft Updated At"
+          },
           "email_subject": {
             "default": "",
             "title": "Email Subject"
@@ -2520,6 +2546,11 @@
             ],
             "default": null,
             "title": "Exclude Blocked Telegram"
+          },
+          "save_as_draft": {
+            "default": false,
+            "title": "Save As Draft",
+            "type": "boolean"
           },
           "scheduled_at": {
             "anyOf": [
@@ -2861,6 +2892,13 @@
             },
             "title": "Broadcasts",
             "type": "array"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/AdminBroadcastOut"
+            },
+            "title": "Drafts",
+            "type": "array"
           }
         },
         "required": [
@@ -2999,6 +3037,18 @@
             "default": 0,
             "title": "Successful Deliveries",
             "type": "integer"
+          },
+          "survey_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Survey Id"
           },
           "target": {
             "title": "Target",

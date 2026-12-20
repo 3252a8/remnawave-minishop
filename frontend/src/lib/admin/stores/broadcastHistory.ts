@@ -14,6 +14,7 @@ export type BroadcastHistoryButton = {
 
 export type BroadcastHistoryItem = {
   broadcastId: number;
+  surveyId?: number | null;
   status: string;
   target: string;
   targets?: string[];
@@ -80,8 +81,9 @@ export function historyItemFromWire(value: unknown): BroadcastHistoryItem | null
     item[key] == null || item[key] === "" ? null : String(item[key]);
   return {
     broadcastId,
+    surveyId: Number(item.survey_id) || null,
     status: String(item.status || "queued"),
-    target: String(item.target || "all"),
+    target: String(item.target ?? "all"),
     ...(Array.isArray(item.targets) && item.targets.length
       ? { targets: item.targets.map(String) }
       : {}),

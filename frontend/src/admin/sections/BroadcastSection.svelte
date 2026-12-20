@@ -1,8 +1,15 @@
 <script lang="ts">
-  import { getAdminApi, getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
+  import {
+    getAdminApiBlob,
+    getAdminApi,
+    getBroadcastStore,
+    getTranslationsStore,
+  } from "$lib/admin/context";
   import { channelLabel } from "$lib/admin/stores/broadcastChannels";
-  import { Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
-  import { Send } from "$components/ui/icons.js";
+  import { Card, Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
+  import { draftTitle, messageFingerprint } from "$lib/admin/stores/broadcastEditor";
+  import type { BroadcastHistoryItem } from "$lib/admin/stores/broadcastHistory";
+  import { Plus, Save, Send, Trash2 } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import { Label } from "$components/ui/primitives.js";
   import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
@@ -88,6 +95,8 @@
     traffic_left: "70",
     install_link: "https://app.example/s/demo",
     miniapp_link: "https://app.example/",
+    gifts_link: "https://app.example/invite/gifts",
+    gift_checkout_link: "https://app.example/invite/gifts/new",
     config_link: "happ://crypt4/demo",
     referral_code: "AB12CD",
     referral_bot_link: "https://t.me/demo_bot?start=ref_uAB12CD",
@@ -207,14 +216,97 @@
   }
 
   // Append the resolved audience size to each option once counts are loaded.
-  const targetOptions = $derived(
-    broadcastTargetOptions.map((option) => {
+  const targetOptions = $derived([
+    ...broadcastTargets
+      .filter((name) => /^user:-?\d+$/.test(name))
+      .map((value) => ({
+        value,
+        label: `${at("broadcast_personal_target")} · ${value.slice(5)}`,
+        disabled: false,
+      })),
+    ...broadcastTargetOptions.map((option) => {
       const count = broadcastCounts?.[option.value];
       if (count != null) return { ...option, label: `${option.label} (${count})` };
       if (broadcastCountsLoading) return { ...option, label: `${option.label} (...)` };
       return option;
-    })
+    }),
+  ]);
+
+  const apiBlob = getAdminApiBlob();
+  const draftId = $derived(broadcastStore.broadcastDraftId);
+  const drafts = $derived(broadcastStore.broadcastDrafts);
+  const hasContent = $derived(
+    Boolean(
+      broadcastStore.broadcastText ||
+      writtenLanguages.length ||
+      broadcastStore.broadcastImage ||
+      broadcastStore.broadcastSurveyId ||
+      broadcastButtons.length ||
+      emailSubject ||
+      Object.values(broadcastStore.broadcastEmailSubjects).some(Boolean)
+    )
   );
+  let editorHeading = $state<HTMLHeadingElement>();
+  let restoreError = $state(false);
+  let savedContent = $state("");
+  let savingDraft = $state(false);
+  let submitting = $state(false);
+
+  async function sendMessage() {
+    submitting = true;
+    try {
+      await broadcastStore.runBroadcast();
+    } finally {
+      submitting = false;
+    }
+  }
+
+  async function saveDraft() {
+    const snapshot = messageFingerprint(broadcastStore);
+    const revision = broadcastStore.broadcastDraftRevision;
+    savingDraft = true;
+    try {
+      await broadcastStore.saveDraft();
+    } finally {
+      savingDraft = false;
+    }
+    if (revision !== broadcastStore.broadcastDraftRevision) savedContent = snapshot;
+  }
+
+  async function openMessage(item: BroadcastHistoryItem | null): Promise<boolean> {
+    if (
+      broadcastBusy ||
+      (hasContent &&
+        (!draftId || savedContent !== messageFingerprint(broadcastStore)) &&
+        !window.confirm(at("broadcast_replace_confirm")))
+    )
+      return false;
+    restoreError = false;
+    broadcastStore.updateField({ broadcastBusy: true });
+    try {
+      let image: File | null = null;
+      if (item?.imageId) {
+        const blob = await apiBlob(`/admin/message-images/${encodeURIComponent(item.imageId)}`);
+        image = new File([blob], `image.${blob.type.split("/")[1] || "webp"}`, { type: blob.type });
+      }
+      broadcastStore.openMessage(item, image);
+      savedContent = messageFingerprint(broadcastStore);
+      hasChosenTarget = Boolean(item);
+      writeTargetToRoute(null);
+      if (broadcastStore.broadcastButtons.some((b) => b.kind.startsWith("promo_")))
+        void broadcastStore.loadPromoOptions();
+      requestAnimationFrame(() => {
+        editorHeading?.focus({ preventScroll: true });
+        editorHeading?.scrollIntoView({ block: "start" });
+      });
+      return true;
+    } catch {
+      restoreError = true;
+      return false;
+    } finally {
+      broadcastStore.updateField({ broadcastBusy: false });
+    }
+  }
 
   onMount(() => {
     void loadSurveys();
@@ -245,11 +337,48 @@
   });
 </script>
 
-<div class="admin-card">
-  <header class="admin-card-head">
-    <h3>{at("broadcast_title", {}, "New message")}</h3>
-  </header>
-  <div class="admin-card-body">
+<Card.Root>
+  <Card.Header class="broadcast-editor-head">
+    <h3 tabindex="-1" bind:this={editorHeading}
+      >{draftId ? at("broadcast_draft_edit") : at("broadcast_title")}</h3
+    >
+    {#if drafts.length || draftId}
+      <div class="broadcast-draft-tools">
+        <AdminSelect
+          value={draftId ? String(draftId) : ""}
+          items={drafts.map((draft) => ({
+            value: String(draft.broadcastId),
+            label: draftTitle(draft),
+          }))}
+          placeholder={at("broadcast_drafts")}
+          ariaLabel={at("broadcast_drafts")}
+          disabled={broadcastBusy}
+          onValueChange={(id) => {
+            const item = drafts.find((d) => d.broadcastId === Number(id));
+            if (item) void openMessage(item);
+          }}
+        />
+        {#if draftId}
+          <AdminButton
+            size="icon"
+            variant="ghost"
+            aria-label={at("broadcast_draft_remove")}
+            disabled={broadcastBusy}
+            onclick={() => {
+              if (draftId && window.confirm(at("broadcast_draft_remove_confirm")))
+                void broadcastStore.deleteBroadcast(draftId);
+            }}><Trash2 size={16} /></AdminButton
+          >
+          <AdminButton size="sm" disabled={broadcastBusy} onclick={() => openMessage(null)}>
+            <Plus size={14} />{at("broadcast_title")}</AdminButton
+          >
+        {/if}
+      </div>
+    {/if}
+  </Card.Header>
+  {#if restoreError}<p class="admin-field-error" role="alert">{at("broadcast_restore_error")}</p
+    >{/if}
+  <Card.Content>
     <div class="admin-form">
       <div class="broadcast-setup-grid">
         <div class="admin-field-label broadcast-control-panel broadcast-audience-control">
@@ -509,14 +638,13 @@
           onload={() => void loadSurveys()}
         />
       </section>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <AdminButton
-          variant="primary"
-          onclick={broadcastStore.runBroadcast}
-          disabled={!submitEnabled}
-        >
+      <div class="broadcast-send-actions">
+        <AdminButton onclick={saveDraft} disabled={broadcastBusy || !hasContent}>
+          <Save size={14} />{savingDraft ? at("saving") : at("broadcast_save_draft")}
+        </AdminButton>
+        <AdminButton variant="primary" onclick={sendMessage} disabled={!submitEnabled}>
           <Send size={14} />
-          {broadcastBusy
+          {submitting
             ? at("btn_sending", {}, "Sending...")
             : scheduleEnabled
               ? at("broadcast_schedule_action", {}, "Schedule broadcast")
@@ -524,12 +652,47 @@
         </AdminButton>
       </div>
     </div>
-  </div>
-</div>
+  </Card.Content>
+</Card.Root>
 
 <BroadcastHistory {at} {currentLang} {onOpenUserCard} />
 
 <style>
+  :global(.broadcast-editor-head),
+  .broadcast-draft-tools,
+  .broadcast-send-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  :global(.broadcast-editor-head) {
+    justify-content: space-between;
+  }
+  :global(.broadcast-editor-head) h3 {
+    font-size: 16px;
+    margin: 0;
+    scroll-margin-top: 24px;
+  }
+  .broadcast-draft-tools :global(.admin-select-trigger) {
+    max-width: min(320px, 100%);
+    min-width: 0;
+  }
+  @media (max-width: 640px) {
+    .broadcast-draft-tools,
+    .broadcast-send-actions :global(button) {
+      width: 100%;
+    }
+    .broadcast-draft-tools :global(.admin-select-trigger) {
+      flex: 1 1 calc(100% - 48px);
+      max-width: 100%;
+    }
+    .broadcast-draft-tools :global(.admin-btn-sm) {
+      width: 100%;
+    }
+  }
+
   .broadcast-extras {
     display: grid;
     gap: 0.85rem;

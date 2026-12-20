@@ -170,6 +170,7 @@ class AdminBroadcastButtonOut(HttpResponseModel):
 
 
 class AdminBroadcastOut(HttpResponseModel):
+    survey_id: int | None = None
     broadcast_id: int
     status: str
     target: str
@@ -207,6 +208,7 @@ class AdminBroadcastCreateOut(HttpResponseModel):
 
 
 class AdminBroadcastListOut(HttpResponseModel):
+    drafts: list[AdminBroadcastOut] = Field(default_factory=list)
     broadcasts: list[AdminBroadcastOut]
 
 

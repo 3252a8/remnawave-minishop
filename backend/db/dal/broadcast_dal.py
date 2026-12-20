@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.broadcast_models import AdminBroadcast, AdminBroadcastDelivery
 from db.dal import user_broadcast_dal
 
+DRAFT_STATUSES = ("draft", "draft_scheduled")
 ACTIVE_BROADCAST_STATUSES = ("scheduled", "queued", "running")
 FINAL_DELIVERY_STATUSES = ("sent", "failed")
 
@@ -111,6 +112,23 @@ async def list_broadcasts(session: AsyncSession, *, limit: int = 60) -> list[Adm
         .where(AdminBroadcast.deleted_at.is_(None), AdminBroadcast.is_visible == True)
         .order_by(AdminBroadcast.created_at.desc(), AdminBroadcast.broadcast_id.desc())
         .limit(max(1, min(int(limit), 100)))
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+def consume_draft(item: AdminBroadcast) -> None:
+    item.deleted_at = utc_now()
+
+
+async def list_drafts(session: AsyncSession, actor_id: int) -> list[AdminBroadcast]:
+    stmt = (
+        select(AdminBroadcast)
+        .where(
+            AdminBroadcast.status.in_(DRAFT_STATUSES),
+            AdminBroadcast.created_by_admin_id == actor_id,
+            AdminBroadcast.deleted_at.is_(None),
+        )
+        .order_by(AdminBroadcast.updated_at.desc(), AdminBroadcast.broadcast_id.desc())
     )
     return list((await session.execute(stmt)).scalars().all())
 
@@ -486,9 +504,11 @@ async def reschedule_broadcast(
     return item
 
 
-async def delete_broadcast(session: AsyncSession, broadcast_id: int) -> AdminBroadcast | None:
+async def delete_broadcast(
+    session: AsyncSession, broadcast_id: int, *, actor_id: int | None = None
+) -> AdminBroadcast | None:
     item = await get_broadcast(session, broadcast_id, for_update=True)
-    if item is None:
+    if item is None or (item.status in DRAFT_STATUSES and item.created_by_admin_id != actor_id):
         return None
     now = utc_now()
     item.deleted_at = now

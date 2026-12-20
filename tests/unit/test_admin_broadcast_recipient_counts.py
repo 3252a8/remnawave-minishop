@@ -387,6 +387,69 @@ class BroadcastRecipientCountTests(unittest.IsolatedAsyncioTestCase):
                 await session.scalar(select(func.count(AdminBroadcastDelivery.delivery_id))), 0
             )
 
+    async def test_draft_round_trip_never_queues_until_consumed_once(self) -> None:
+        from tests.unit.test_admin_broadcast_buttons import _FakeBroadcastRequest
+
+        settings = settings_stub(
+            DEFAULT_LANGUAGE="en", ADMIN_BROADCAST_EXCLUDE_BLOCKED_TELEGRAM=False
+        )
+        app = {
+            "settings": settings,
+            "async_session_factory": self.factory,
+            "i18n": None,
+            "bot_username": "demo_bot",
+            "audience_segmentation_service": AudienceSegmentationService(
+                cast(sessionmaker, self.factory), settings=settings
+            ),
+        }
+        actor = self.enterContext(
+            patch.object(broadcast_routes, "_require_admin_user_id", return_value=99)
+        )
+        payload: dict[str, Any] = {
+            "save_as_draft": True,
+            "scheduled_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+            "target": "all",
+            "texts": {"en": "Hello", "ru": "Привет"},
+            "buttons": [{"kind": "webapp_section", "section": "gift-new", "label": "Gift"}],
+        }
+
+        async def submit() -> dict[str, Any]:
+            response = await broadcast_routes.admin_broadcast_route(
+                cast(Any, _FakeBroadcastRequest(payload, app))
+            )
+            return dict(json.loads(response.text or ""))
+
+        draft = (await submit())["broadcast"]
+        self.assertEqual(draft["status"], "draft_scheduled")
+        self.assertEqual(draft["texts"], payload["texts"])
+        self.assertEqual(draft["buttons"][0]["section"], "gift-new")
+        payload.update(draft_id=draft["broadcast_id"], draft_updated_at=draft["updated_at"])
+        actor.return_value = 98
+        self.assertFalse((await submit())["ok"])
+        async with self.factory() as session:
+            self.assertEqual(await broadcast_dal.list_broadcasts(session), [])
+            self.assertEqual(await broadcast_dal.list_drafts(session, 98), [])
+            self.assertIsNone(
+                await broadcast_dal.delete_broadcast(session, draft["broadcast_id"], actor_id=98)
+            )
+            self.assertEqual(await broadcast_dal.due_broadcast_ids(session), [])
+        actor.return_value = 99
+        payload.update(texts={"en": "Updated"})
+        saved = (await submit())["broadcast"]
+        self.assertEqual(saved["broadcast_id"], draft["broadcast_id"])
+        self.assertFalse((await submit())["ok"])
+        payload.update(save_as_draft=False, draft_updated_at=saved["updated_at"])
+        self.assertFalse((await submit())["ok"])
+        payload.update(scheduled_at=(datetime.now(UTC) + timedelta(days=1)).isoformat())
+        response = await submit()
+        self.assertTrue(response["ok"], response)
+        sent = response["broadcast"]
+        self.assertEqual(sent["status"], "scheduled")
+        self.assertFalse((await submit())["ok"])
+        async with self.factory() as session:
+            self.assertEqual(await broadcast_dal.list_drafts(session, 99), [])
+            self.assertEqual(len(await broadcast_dal.list_broadcasts(session)), 1)
+
     async def test_plugin_transport_from_editor_to_persisted_statuses(self) -> None:
         from tests.unit.test_admin_broadcast_buttons import _FakeBroadcastRequest
 
