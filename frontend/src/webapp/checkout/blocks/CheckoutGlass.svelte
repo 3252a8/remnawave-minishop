@@ -124,11 +124,15 @@
 </script>
 
 <span
-  class="co-glass"
-  class:is-loaded={loads > 0}
-  class:is-playing={clips > 0}
-  class:is-swaying={sways}
-  class:is-held={held || !active}
+  class={[
+    "co-glass",
+    {
+      "is-loaded": loads > 0,
+      "is-playing": clips > 0,
+      "is-swaying": sways,
+      "is-held": held || !active,
+    },
+  ]}
   style:width={`${view.square[2] * 100}%`}
   style:filter={tint || null}
   aria-hidden="true"

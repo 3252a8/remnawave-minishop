@@ -23,10 +23,10 @@
 
 <span class="co-figures">
   {#each facts as fact (fact.kind)}
-    {@const figure = named
-      ? tariffPosterFigure(fact, t, lang)
-      : { ...tariffFigure(fact, t, lang), unit: "" }}
-    <span class="co-figure" class:is-grown={fact.grown} class:is-text={Boolean(fact.valueText)}>
+    {const figure = $derived(
+      named ? tariffPosterFigure(fact, t, lang) : { ...tariffFigure(fact, t, lang), unit: "" }
+    )}
+    <span class={["co-figure", { "is-grown": fact.grown, "is-text": Boolean(fact.valueText) }]}>
       <b>
         {#if animateValues && figure.units !== null}
           <AnimatedNumber

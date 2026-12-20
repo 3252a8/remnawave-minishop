@@ -213,8 +213,7 @@
             <td class="admin-cell-mono" data-label={at("event", {}, "Event")}>{entry.event_type}</td
             >
             <td
-              class="admin-logs-user-cell"
-              class:admin-cell-optional={!userId(entry, "user")}
+              class={["admin-logs-user-cell", { "admin-cell-optional": !userId(entry, "user") }]}
               data-label={at("user_short", {}, "User")}
             >
               {#if userId(entry, "user")}
@@ -239,8 +238,7 @@
               {/if}
             </td>
             <td
-              class="admin-logs-user-cell"
-              class:admin-cell-optional={!userId(entry, "target")}
+              class={["admin-logs-user-cell", { "admin-cell-optional": !userId(entry, "target") }]}
               data-label={at("target_short", {}, "Target")}
             >
               {#if userId(entry, "target")}
@@ -265,8 +263,10 @@
               {/if}
             </td>
             <td
-              class="admin-cell-wrap"
-              class:admin-cell-optional={!entry.content && !entry.reward}
+              class={[
+                "admin-cell-wrap",
+                { "admin-cell-optional": !entry.content && !entry.reward },
+              ]}
               data-label={at("content", {}, "Content")}>{journalContentText(entry, at)}</td
             >
           </tr>

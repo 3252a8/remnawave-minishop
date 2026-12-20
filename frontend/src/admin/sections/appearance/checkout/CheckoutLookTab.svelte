@@ -246,14 +246,12 @@
 </section>
 <section class="cb-card cb-parts" data-section="parts" aria-label={at("checkout_layout_parts")}>
   {#each parts as part (part.key)}
-    {@const Icon = BLOCK_ICONS[part.block.type]}
-    {@const opened = open === part.key}
+    {const Icon = $derived(BLOCK_ICONS[part.block.type])}
+    {const opened = $derived(open === part.key)}
     <div
-      class="cb-part"
+      class={["cb-part", { "is-open": opened, "has-error": error === part.at }]}
       data-part={part.key}
       data-block={part.block.type}
-      class:is-open={opened}
-      class:has-error={error === part.at}
     >
       <h4>
         <button

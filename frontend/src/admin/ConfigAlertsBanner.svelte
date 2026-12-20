@@ -110,8 +110,7 @@
 
 {#if visibleAlerts.length}
   <div
-    class="admin-config-alerts"
-    class:admin-config-alerts-error={errorCount > 0}
+    class={["admin-config-alerts", { "admin-config-alerts-error": errorCount > 0 }]}
     role="alert"
     aria-live="polite"
   >
@@ -133,14 +132,14 @@
     </div>
     <ul class="admin-config-alerts-list" bind:clientWidth={listWidth}>
       {#each visibleAlerts as alert (alert.id)}
-        {@const destinations = isDashboard ? alert.sections : []}
-        {@const single = destinations.length === 1 ? destinations[0] : undefined}
-        {@const expanded = !single && expandedAlert === alert.id}
-        {@const inline = desktop && listWidth > 0 && rowWidths[alert.id] <= listWidth}
+        {const destinations = $derived(isDashboard ? alert.sections : [])}
+        {const single = $derived(destinations.length === 1 ? destinations[0] : undefined)}
+        {const expanded = $derived(!single && expandedAlert === alert.id)}
+        {const inline = $derived(desktop && listWidth > 0 && rowWidths[alert.id] <= listWidth)}
         <li class="admin-config-alert admin-config-alert-{alert.severity}">
           {#if desktop && destinations.length}
             <!-- Keep the intrinsic width observable when translations or available space change. -->
-            <div class:admin-config-measure={!inline} inert={!inline}>
+            <div class={{ "admin-config-measure": !inline }} inert={!inline}>
               <div
                 class="admin-config-alert-row admin-config-inline"
                 bind:offsetWidth={rowWidths[alert.id]}

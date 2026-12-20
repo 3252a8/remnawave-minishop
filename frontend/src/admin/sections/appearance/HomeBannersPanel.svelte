@@ -308,8 +308,8 @@
         </thead>
         <tbody>
           {#each rows as row (row.id)}
-            {@const badge = statusBadge(row)}
-            {@const title = rowTitle(row) || ""}
+            {const badge = $derived(statusBadge(row))}
+            {const title = $derived(rowTitle(row) || "")}
             <tr>
               <td class="admin-cell-primary" data-label={headers[0]}>
                 <div class="banner-identity">

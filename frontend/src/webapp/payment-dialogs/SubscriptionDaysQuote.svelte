@@ -32,7 +32,7 @@
   }
 </script>
 
-<div class="subscription-days-quote" class:unavailable={!usable} role="status">
+<div class={["subscription-days-quote", { unavailable: !usable }]} role="status">
   <div class="subscription-days-heading">
     <CalendarDays size={18} />
     <strong

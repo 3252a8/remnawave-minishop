@@ -53,9 +53,13 @@
   </h3>
   <div class="copy-row promo-apply-row">
     <div
-      class="field-error-wrap promo-code-input-wrap"
-      class:promo-input-has-clear={hasPromoCode}
-      class:promo-input-has-error={Boolean(promoFieldError)}
+      class={[
+        "field-error-wrap promo-code-input-wrap",
+        {
+          "promo-input-has-clear": hasPromoCode,
+          "promo-input-has-error": Boolean(promoFieldError),
+        },
+      ]}
     >
       <Tooltip.Root open={Boolean(promoFieldError)}>
         <Input

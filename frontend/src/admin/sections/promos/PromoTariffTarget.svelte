@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="admin-promo-effect-row" class:is-selected={Boolean(value)}>
+<div class={["admin-promo-effect-row", { "is-selected": Boolean(value) }]}>
   <Checkbox
     checked={Boolean(value)}
     disabled={!value && !options.length}

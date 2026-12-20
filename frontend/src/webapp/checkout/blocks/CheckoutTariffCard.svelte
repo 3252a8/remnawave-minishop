@@ -51,14 +51,18 @@
 </script>
 
 <span
-  class="co-tariff-card"
-  class:is-active={active}
-  class:is-small={size === "small"}
-  class:has-picture={showImage}
-  class:has-overflow={overflow && showImage}
-  class:has-ribbon={ribbon}
-  class:has-marks={Boolean(label || corner)}
-  class:has-description={Boolean(description)}
+  class={[
+    "co-tariff-card",
+    {
+      "is-active": active,
+      "is-small": size === "small",
+      "has-picture": showImage,
+      "has-overflow": overflow && showImage,
+      "has-ribbon": ribbon,
+      "has-marks": Boolean(label || corner),
+      "has-description": Boolean(description),
+    },
+  ]}
   data-tone={accentTone(tariff.accent)}
   style:--tariff-accent={tariff.accent || null}
   style:--tariff-ink={accentInk(tariff.accent) || null}
@@ -85,7 +89,7 @@
   {#if rows.length}
     <span class="co-tariff-facts">
       {#each rows as fact (fact.kind)}
-        <span class="co-tariff-fact" class:is-grown={fact.grown}>
+        <span class={["co-tariff-fact", { "is-grown": fact.grown }]}>
           {#if fact.kind === "devices"}
             <Smartphone size={14} />
           {:else if fact.kind === "premium_traffic"}

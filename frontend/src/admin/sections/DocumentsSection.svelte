@@ -102,7 +102,7 @@
           <h3>{group.title}</h3>
           <div class="documents-list">
             {#each group.documents as document (document.slug)}
-              {@const url = documentUrl(document)}
+              {const url = $derived(documentUrl(document))}
               <article class="document-card">
                 <div class="document-card-main">
                   <div class="document-card-title">

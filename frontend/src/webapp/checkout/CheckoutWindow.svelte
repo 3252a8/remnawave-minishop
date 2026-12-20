@@ -677,7 +677,7 @@
 {/snippet}
 
 {#snippet block(item: ResolvedCheckoutBlock, heading = "")}
-  {@const caption = hasOwnCaption(item) ? "" : localizedText(item.label, lang) || heading}
+  {const caption = $derived(hasOwnCaption(item) ? "" : localizedText(item.label, lang) || heading)}
   <div
     class="checkout-block"
     data-block={item.type}
@@ -768,7 +768,7 @@
 {/snippet}
 
 {#snippet blockRuns(list: BlockRun[])}
-  {@const paymentRun = firstPayment(list)}
+  {const paymentRun = $derived(firstPayment(list))}
   {#each list as run (run.id)}
     {#if !split && run.items.some((item) => item.type === "addons")}{@render aboveAddons?.()}{/if}
     {#if !split && run.items.some((item) => item.type === "amount")}{@render aboveAmount?.()}{/if}
@@ -880,8 +880,10 @@
       <div class="co-choices">
         {#if !bare}
           <div
-            class="co-picture-room"
-            class:is-apart={Boolean(columns.choices.length) && !overPicture(columns.choices[0])}
+            class={[
+              "co-picture-room",
+              { "is-apart": Boolean(columns.choices.length) && !overPicture(columns.choices[0]) },
+            ]}
             {@attach pager.swipe}
           >
             {@render besideTaps()}
@@ -933,9 +935,13 @@
         <div class="co-step" data-step={steps ? currentId : undefined} in:stepIn>
           {#if pictured && !bare}
             <div
-              class="co-picture-room"
-              class:is-small={!leading && !waiting}
-              class:is-apart={!waiting && (recapShown || !overPicture(inline[0]))}
+              class={[
+                "co-picture-room",
+                {
+                  "is-small": !leading && !waiting,
+                  "is-apart": !waiting && (recapShown || !overPicture(inline[0])),
+                },
+              ]}
               {@attach pager.swipe}
             >
               {@render besideTaps()}

@@ -59,12 +59,11 @@
     {@attach radioGroupKeys}
   >
     {#each actions as action, index (index)}
-      {@const active = keyOf(action) === selectedKey}
-      {@const tile = tileOf(action)}
+      {const active = $derived(keyOf(action) === selectedKey)}
+      {const tile = $derived(tileOf(action))}
       <button
         type="button"
-        class="co-tile co-choice-tile co-strategy-option"
-        class:is-active={active}
+        class={["co-tile co-choice-tile co-strategy-option", { "is-active": active }]}
         role="radio"
         aria-checked={active}
         onclick={() => select(action)}
@@ -78,18 +77,16 @@
 {:else if actions.length}
   <span class="checkout-block-caption">{label}</span>
   <div
-    class="co-option-list co-strategy"
-    class:is-cards={view === "cards"}
+    class={["co-option-list co-strategy", { "is-cards": view === "cards" }]}
     role="radiogroup"
     aria-label={label}
     {@attach radioGroupKeys}
   >
     {#each actions as action, index (index)}
-      {@const active = keyOf(action) === selectedKey}
+      {const active = $derived(keyOf(action) === selectedKey)}
       <button
         type="button"
-        class="co-option co-strategy-option"
-        class:is-active={active}
+        class={["co-option co-strategy-option", { "is-active": active }]}
         role="radio"
         aria-checked={active}
         onclick={() => select(action)}

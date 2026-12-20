@@ -249,7 +249,7 @@
   {:else}
     <div class="devices-list">
       {#each deviceList as device (device.token || device.index)}
-        {@const deviceContext = { device: Object.freeze({ ...device }) }}
+        {const deviceContext = $derived({ device: Object.freeze({ ...device }) })}
         <UserExtensionPoint target="user.devices.card" context={deviceContext}>
           <Card class="device-card">
             <UserExtensionPoint target="user.devices.card.header" context={deviceContext}>

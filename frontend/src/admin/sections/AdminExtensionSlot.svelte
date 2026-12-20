@@ -36,7 +36,7 @@
       bind:status
     />
   {:else}
-    {@const View = descriptor.component}
+    {const View = $derived(descriptor.component)}
     <svelte:boundary
       onerror={() => {
         status = "failed";

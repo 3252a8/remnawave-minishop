@@ -55,7 +55,7 @@
 
 <svelte:window onpointerup={() => (before = null)} onpointercancel={cancelled} />
 
-<div class="cb-steps" class:is-disabled={disabled}>
+<div class={["cb-steps", { "is-disabled": disabled }]}>
   <Slider.Root
     class="cb-steps-track"
     type="single"
@@ -71,7 +71,7 @@
     <span class="cb-steps-rail"></span>
     <span class="cb-steps-fill" style:width={position(index)}></span>
     {#each items as item, stop (item.value)}
-      <span class="cb-steps-dot" class:is-on={stop <= index} style:left={position(stop)}></span>
+      <span class={["cb-steps-dot", { "is-on": stop <= index }]} style:left={position(stop)}></span>
     {/each}
     <Slider.Thumb
       class="cb-steps-thumb"
@@ -86,7 +86,7 @@
       <button
         type="button"
         tabindex="-1"
-        class:is-on={stop === index}
+        class={{ "is-on": stop === index }}
         style:left={position(stop)}
         {disabled}
         onmousedown={(event) => event.preventDefault()}

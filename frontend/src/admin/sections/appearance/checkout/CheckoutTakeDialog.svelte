@@ -90,7 +90,7 @@
     onchange={take}
   >
     {#snippet drawing(option)}
-      {@const item = templates.find((entry) => entry.key === option.value)}
+      {const item = $derived(templates.find((entry) => entry.key === option.value))}
       {#if item}<CheckoutLayoutThumb layout={item.layout} scenario={screen} />{/if}
     {/snippet}
   </CheckoutOptionCards>

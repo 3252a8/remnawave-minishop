@@ -54,7 +54,7 @@
 
 {#snippet cells(kind: string, count: number)}
   <span class={`cb-thumb-${kind}`}
-    >{#each { length: count }, index (index)}<i class:is-on={index === 0}></i>{/each}</span
+    >{#each { length: count }, index (index)}<i class={{ "is-on": index === 0 }}></i>{/each}</span
   >
 {/snippet}
 
@@ -86,7 +86,7 @@
       <span class="cb-thumb-current" data-view={current}><b></b><i></i><i class="is-on"></i></span>
     {/if}
     {#if tariffs === "carousel"}
-      <span class="cb-thumb-carousel" class:has-figures={figures} class:has-ribbon={ribbon}
+      <span class={["cb-thumb-carousel", { "has-figures": figures, "has-ribbon": ribbon }]}
         ><i></i><i class="is-on"><b></b></i><i></i></span
       >
     {:else if tariffs === "grid"}

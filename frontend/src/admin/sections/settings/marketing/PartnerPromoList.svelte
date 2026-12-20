@@ -128,12 +128,13 @@
           >
           <tbody>
             {#each rows as row (row.id)}
-              {@const available =
+              {const available = $derived(
                 row.partner_enabled &&
-                row.is_active &&
-                (!row.valid_until || Date.parse(row.valid_until) > Date.now()) &&
-                Number(row.current_activations) < Number(row.max_activations)}
-              {@const person = row.partner_user}
+                  row.is_active &&
+                  (!row.valid_until || Date.parse(row.valid_until) > Date.now()) &&
+                  Number(row.current_activations) < Number(row.max_activations)
+              )}
+              {const person = $derived(row.partner_user)}
               <tr>
                 <td class="admin-cell-primary" data-label={headers[0]}><code>{row.code}</code></td>
                 <td class="partner-promo-person" data-label={headers[1]}>

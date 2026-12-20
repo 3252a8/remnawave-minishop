@@ -110,8 +110,7 @@
     {#each ["width", "height"] as axis (axis)}
       <button
         type="button"
-        class="logo-grip"
-        class:vertical={axis === "height"}
+        class={["logo-grip", { vertical: axis === "height" }]}
         aria-label={axis === "width" ? t("wa_logo_editor_width") : t("wa_logo_editor_height")}
         onpointerdown={(event) => start(event, axis === "width" ? "width" : "height")}
         onpointermove={move}
@@ -124,7 +123,7 @@
     {/each}
   </div>
 {/if}
-<aside class="logo-editor-panel" class:collapsed={!expanded} aria-label={t("wa_logo_editor")}>
+<aside class={["logo-editor-panel", { collapsed: !expanded }]} aria-label={t("wa_logo_editor")}>
   {#if expanded}
     <header
       ><strong>{t("wa_logo_editor")}</strong><button

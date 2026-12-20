@@ -199,11 +199,15 @@
 {/if}
 
 <div
-  class="message-image-attachment"
-  class:is-multiple={multiple}
-  class:is-dragging={dragging}
-  class:is-compact={compact}
-  class:is-icon-only={iconOnly}
+  class={[
+    "message-image-attachment",
+    {
+      "is-multiple": multiple,
+      "is-dragging": dragging,
+      "is-compact": compact,
+      "is-icon-only": iconOnly,
+    },
+  ]}
   role="group"
   ondragover={onDragOver}
   ondragleave={onDragLeave}

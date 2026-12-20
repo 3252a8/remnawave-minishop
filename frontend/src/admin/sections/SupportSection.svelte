@@ -448,7 +448,7 @@
       {#each statusTabs as tab (tab.value)}
         <button
           type="button"
-          class:active={ticketFilters.status === tab.value}
+          class={{ active: ticketFilters.status === tab.value }}
           aria-pressed={ticketFilters.status === tab.value}
           onclick={() => supportStore.setStatusView(tab.value)}
         >
@@ -584,11 +584,13 @@
     </div>
     <AdminExtensionPoint target="admin.support.ticket.content" context={ticketExtensionContext}>
       {#snippet launcher(label, launch)}
-        {@const title = label || at("support_ticket_tools", {}, "Ticket tools")}
-        {@const LaunchIcon = launch.icon ? dynamicComponent(launch.icon) : null}
-        {@const name = launch.badge
-          ? at("support_ticket_tools_attention", { label: title }, `${title}: needs attention`)
-          : title}
+        {const title = $derived(label || at("support_ticket_tools", {}, "Ticket tools"))}
+        {const LaunchIcon = $derived(launch.icon ? dynamicComponent(launch.icon) : null)}
+        {const name = $derived(
+          launch.badge
+            ? at("support_ticket_tools_attention", { label: title }, `${title}: needs attention`)
+            : title
+        )}
         <AdminButton
           class={LaunchIcon ? "support-extension-trigger is-icon" : "support-extension-trigger"}
           size={LaunchIcon ? "icon" : undefined}

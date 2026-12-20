@@ -41,13 +41,14 @@
 
 <div
   bind:this={root}
-  class:method-grid-single={methods.length === 1}
-  class:method-grid-many={methods.length > 2}
-  class="method-grid"
+  class={[
+    "method-grid",
+    { "method-grid-single": methods.length === 1, "method-grid-many": methods.length > 2 },
+  ]}
 >
   {#each methods as method (methodId(method))}
-    {@const id = methodId(method)}
-    {@const disabledMessage = paymentMethodDisabledReason(method, t)}
+    {const id = $derived(methodId(method))}
+    {const disabledMessage = $derived(paymentMethodDisabledReason(method, t))}
     {#if !disabled && method.disabled && disabledMessage}
       <Tooltip.Root
         onOpenChange={(open) => {
@@ -77,9 +78,10 @@
       </Tooltip.Root>
     {:else}
       <button
-        class:active={selectedMethod === id}
-        class:disabled={disabled || method.disabled}
-        class="method-card"
+        class={[
+          "method-card",
+          { active: selectedMethod === id, disabled: disabled || method.disabled },
+        ]}
         disabled={disabled || method.disabled}
         type="button"
         onclick={() => !disabled && !method.disabled && onSelect(id)}

@@ -169,7 +169,7 @@
           />
         </div>
       {/if}
-      <div class="payment-history-result" class:loading inert={loading}>
+      <div class={["payment-history-result", { loading }]} inert={loading}>
         {#if failed}
           <Card class="payment-history-state">
             <p role="alert">{t("wa_payment_history_load_failed")}</p>
@@ -200,9 +200,9 @@
             >
             <tbody>
               {#each items as item (item.payment_id)}
-                {@const status = paymentHistoryStatus(item, t)}
-                {@const discount = paymentDiscountDisplay(item, money)}
-                {@const description = paymentDescriptionDisplay(item, at)}
+                {const status = $derived(paymentHistoryStatus(item, t))}
+                {const discount = $derived(paymentDiscountDisplay(item, money))}
+                {const description = $derived(paymentDescriptionDisplay(item, at))}
                 <tr class="ph-row" data-payment-history-id={item.payment_id}>
                   <td class="ph-id" data-label={headers[0]} data-numeric
                     ><strong>#{item.payment_id}</strong></td

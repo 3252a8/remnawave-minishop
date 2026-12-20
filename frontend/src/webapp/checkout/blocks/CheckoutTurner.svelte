@@ -78,7 +78,7 @@
   }
 </script>
 
-<div class="co-turner" class:is-ready={ready}>
+<div class={["co-turner", { "is-ready": ready }]}>
   <button
     type="button"
     class="co-turner-arrow"
@@ -132,8 +132,7 @@
 <!-- The same choice for a finger: the names are there for everybody else. -->
 <button
   type="button"
-  class="co-turner-parts"
-  class:is-line={tariffs.length > MOST_PARTS}
+  class={["co-turner-parts", { "is-line": tariffs.length > MOST_PARTS }]}
   tabindex="-1"
   aria-hidden="true"
   style:--co-parts={tariffs.length}
@@ -141,6 +140,7 @@
   onclick={pick}
 >
   {#if tariffs.length > MOST_PARTS}<i class="is-active"></i>
-  {:else}{#each tariffs as tariff, index (tariff.key)}<i class:is-active={index === selectedIndex}
+  {:else}{#each tariffs as tariff, index (tariff.key)}<i
+        class={{ "is-active": index === selectedIndex }}
       ></i>{/each}{/if}
 </button>

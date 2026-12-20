@@ -31,10 +31,10 @@
 </script>
 
 <span
-  class="co-stage-picture"
-  class:is-of-set={ofSet}
-  class:is-floating={floats}
-  class:is-moving={floats && moving}
+  class={[
+    "co-stage-picture",
+    { "is-of-set": ofSet, "is-floating": floats, "is-moving": floats && moving },
+  ]}
 >
   <span class="co-float">
     {#if ofSet}
@@ -42,9 +42,7 @@
     {:else}
       {#key url}
         <span
-          class="co-own"
-          class:is-loaded={Boolean(shown)}
-          class:is-solid={Boolean(shown?.box.solid)}
+          class={["co-own", { "is-loaded": Boolean(shown), "is-solid": Boolean(shown?.box.solid) }]}
           style:left={place && `${place.left}%`}
           style:top={place && `${place.top}%`}
           style:width={place && `${place.width}%`}

@@ -420,7 +420,7 @@
         <strong>{brandTitle}</strong>
       </a>
       {#if installGuideScreen.component}
-        {@const Screen = installGuideScreen.component}
+        {const Screen = $derived(installGuideScreen.component)}
         <Screen
           {currentLang}
           {telegramPlatform}

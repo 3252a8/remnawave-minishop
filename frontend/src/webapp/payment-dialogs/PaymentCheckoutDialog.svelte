@@ -697,7 +697,7 @@
 </script>
 
 {#snippet checkoutTariffCard(block: ResolvedCheckoutBlock | null = null)}
-  {@const layoutView = block?.view || ""}
+  {const layoutView = $derived(block?.view || "")}
   {#if windows && layoutView === "stepper" && selectedPlan && isSubscriptionPlan(selectedPlan)}
     <windows.CheckoutAddonStepper
       addons={checkoutAddonDefinitions(selectedPlan)}
@@ -942,7 +942,7 @@
     {@render paymentBody()}
   </section>
 {:else if windows && layoutState?.resolved}
-  {@const view = layoutState}
+  {const view = $derived(layoutState)}
   <windows.CheckoutWindow
     resolved={layoutState.resolved}
     device={view.device}

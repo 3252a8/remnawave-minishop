@@ -292,7 +292,9 @@
 {/snippet}
 
 {#snippet renderExtensionSelect(filter: AdminUserExtensionFilter, compact = false)}
-  {@const selected = filter.options.find(({ value }) => value === usersExtensionFilters[filter.id])}
+  {const selected = $derived(
+    filter.options.find(({ value }) => value === usersExtensionFilters[filter.id])
+  )}
   <AdminSelect
     value={selected?.value ?? ALL_EXTENSION_OPTIONS}
     items={[

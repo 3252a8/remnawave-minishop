@@ -81,7 +81,7 @@
         {#if rewards.length && !promo}
           <ul role="list">
             {#each rewards as reward (reward.id)}
-              {@const Icon = icons[reward.id]}
+              {const Icon = $derived(icons[reward.id])}
               <li><Icon size={16} aria-hidden="true" /><span>{reward.text}</span></li>
             {/each}
           </ul>

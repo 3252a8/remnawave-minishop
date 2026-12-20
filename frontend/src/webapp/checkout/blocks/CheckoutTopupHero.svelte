@@ -68,7 +68,7 @@
   <label class="co-sum-label" for={inputId}>{t("wa_balance_topup_amount")}</label>
   <div class="co-sum-box">
     <div class="co-sum-line" style:--co-sum-width={width}>
-      <span class="co-sum-field" class:is-covered={covered}>
+      <span class={["co-sum-field", { "is-covered": covered }]}>
         <span class="co-sum-size" aria-hidden="true">{shown || "0"}</span>
         <Input
           id={inputId}
@@ -109,7 +109,7 @@
       {#each sums as preset (preset)}
         <button
           type="button"
-          class:is-active={selected === preset}
+          class={{ "is-active": selected === preset }}
           aria-pressed={selected === preset}
           aria-label={`+${formatMoney(preset, currency)}`}
           {disabled}
@@ -120,7 +120,7 @@
   {/if}
   <p class="co-sum-hint" id={`${inputId}-hint`}>
     {#if maximum > 0}
-      <span class:is-crossed={selected !== null && !inRange}>
+      <span class={{ "is-crossed": selected !== null && !inRange }}>
         {t("wa_balance_topup_limits", {
           min: plain(minimum),
           max: formatMoney(maximum, currency),

@@ -88,7 +88,7 @@
       {#each sums as preset (preset)}
         <button
           type="button"
-          class:is-active={selected === preset}
+          class={{ "is-active": selected === preset }}
           aria-pressed={selected === preset}
           aria-label={`+${formatMoney(preset, currency)}`}
           {disabled}

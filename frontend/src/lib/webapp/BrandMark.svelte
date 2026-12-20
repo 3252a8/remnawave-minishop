@@ -93,7 +93,7 @@
       <span class="brand-mark-spinner" aria-hidden="true"></span>
     {/if}
     <img
-      class:loaded
+      class={{ loaded }}
       src={normalizedLogoUrl}
       alt=""
       loading="eager"

@@ -168,8 +168,10 @@
     {#each packages as item (item.key)}
       <button
         type="button"
-        class="co-tile co-choice-tile co-addon-package"
-        class:is-active={item.key === selected?.key}
+        class={[
+          "co-tile co-choice-tile co-addon-package",
+          { "is-active": item.key === selected?.key },
+        ]}
         role="radio"
         aria-checked={item.key === selected?.key}
         {disabled}
@@ -194,8 +196,7 @@
     {#each packages as item (item.key)}
       <button
         type="button"
-        class="co-option co-addon-package"
-        class:is-active={item.key === selected?.key}
+        class={["co-option co-addon-package", { "is-active": item.key === selected?.key }]}
         role="radio"
         aria-checked={item.key === selected?.key}
         {disabled}

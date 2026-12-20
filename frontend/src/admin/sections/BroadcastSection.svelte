@@ -18,7 +18,7 @@
   import MessageLocaleTabs from "$lib/admin/components/MessageLocaleTabs.svelte";
   import MessageSurveyAttachment from "$lib/admin/components/MessageSurveyAttachment.svelte";
   import { escapeHtml } from "$lib/richtext/escape";
-  import { previewHtmlFromWire } from "$lib/richtext/telegramHtml";
+  import TelegramPreview from "$lib/richtext/TelegramPreview.svelte";
   import { unwrap, type GetResponse } from "$lib/webapp/publicApi";
   import BroadcastHistory from "./BroadcastHistory.svelte";
 
@@ -111,13 +111,7 @@
       .filter(Boolean)
       .join("\n\n")
   );
-  const clientPreviewHtml = $derived(
-    previewResult?.renderedText
-      ? previewHtmlFromWire(previewResult.renderedText)
-      : previewWire
-        ? previewHtmlFromWire(previewWire, PREVIEW_SAMPLES)
-        : ""
-  );
+  const previewText = $derived(previewResult?.renderedText || previewWire);
 
   const broadcastTargets = $derived(broadcastStore.broadcastTarget.split(",").filter(Boolean));
   const broadcastTargetError = $derived(broadcastStore.broadcastTargetError);
@@ -421,7 +415,7 @@
               <span>{at("broadcast_channel_email", {}, "Email")}</span>
             </label>
             {#each broadcastStore.broadcastPlugins as plugin (plugin.key)}
-              {@const name = channelLabel(plugin.key, broadcastStore.broadcastPlugins, at)}
+              {const name = $derived(channelLabel(plugin.key, broadcastStore.broadcastPlugins, at))}
               <label class="broadcast-channel">
                 <Checkbox
                   checked={selectedPlugins.includes(plugin.key)}
@@ -458,8 +452,10 @@
           />
         </div>
         <div
-          class="admin-field-label broadcast-control-panel broadcast-schedule-control"
-          class:is-invalid={scheduleInvalid}
+          class={[
+            "admin-field-label broadcast-control-panel broadcast-schedule-control",
+            { "is-invalid": scheduleInvalid },
+          ]}
         >
           <span>{at("broadcast_schedule_label", {}, "Send time")}</span>
           <div class="broadcast-schedule-row">
@@ -575,10 +571,12 @@
             </AdminButton>
           </div>
         </div>
-        {#if clientPreviewHtml}
-          <!-- previewHtmlFromWire escapes all text and emits only whitelisted tags -->
-          <div class="broadcast-preview"
-            >{@html clientPreviewHtml}
+        {#if previewText}
+          <div class="broadcast-preview">
+            <TelegramPreview
+              wire={previewText}
+              samples={previewResult?.renderedText ? undefined : PREVIEW_SAMPLES}
+            />
             {#if selectedSurvey}<div class="survey-buttons">
                 {#each selectedSurvey.multiple_questions ? [at("survey_start_button")] : selectedSurvey.options as label (label)}<span
                     >{label}</span

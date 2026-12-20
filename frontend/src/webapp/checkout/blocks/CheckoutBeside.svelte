@@ -28,13 +28,12 @@
   {@attach radioGroupKeys}
 >
   {#each tariffs as tariff, index (tariff.key)}
-    {@const side = index - selectedIndex}
+    {const side = $derived(index - selectedIndex)}
     <button
       type="button"
       role="radio"
       aria-checked={side === 0}
-      class:is-before={side === -1}
-      class:is-after={side === 1}
+      class={{ "is-before": side === -1, "is-after": side === 1 }}
       onclick={() => onSelect(tariff.key)}
     >
       {#if side === -1}<ChevronLeft size={20} />{/if}

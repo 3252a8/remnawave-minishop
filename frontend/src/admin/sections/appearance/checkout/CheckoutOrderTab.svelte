@@ -196,18 +196,16 @@
 </script>
 
 {#snippet rowBody(row: OrderRow, under = false)}
-  {@const type = row.block.type}
-  {@const name = labels.blocks[type]}
-  {@const Icon = BLOCK_ICONS[type]}
+  {const type = $derived(row.block.type)}
+  {const name = $derived(labels.blocks[type])}
+  {const Icon = $derived(BLOCK_ICONS[type])}
   <div
-    class="cb-order-row"
+    class={["cb-order-row", { "is-unseen": Boolean(row.reason), "has-error": error === row.at }]}
     role="group"
     aria-label={name}
     data-row={row.at}
     data-key={row.key}
     data-block={type}
-    class:is-unseen={Boolean(row.reason)}
-    class:has-error={error === row.at}
     onpointerenter={(event) => point(row, event)}
     onpointerleave={() => clearTimeout(pointTimer)}
     onfocusin={(event) => point(row, event)}
@@ -259,7 +257,7 @@
         {/if}
       {/if}
       {#if !disabled && row.hideable}
-        {@const own = isRepeatableBlock(type)}
+        {const own = $derived(isRepeatableBlock(type))}
         <button
           type="button"
           class="cb-icon"
@@ -286,7 +284,7 @@
 {/snippet}
 
 {#snippet pinned(type: "header" | "summary", line: string)}
-  {@const Icon = BLOCK_ICONS[type]}
+  {const Icon = $derived(BLOCK_ICONS[type])}
   <div class="cb-order-fixed" data-block={type}>
     <Icon size={18} aria-hidden="true" />
     <strong>{labels.blocks[type]}</strong>

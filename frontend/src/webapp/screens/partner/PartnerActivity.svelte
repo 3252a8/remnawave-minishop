@@ -243,7 +243,7 @@
                   >{formatMoney(commission.gross, commission.currency)} · {commission.rate}%</td
                 >
                 <td data-label={t("wa_partner_commission")}>
-                  <strong class:negative={commission.amount < 0}
+                  <strong class={{ negative: commission.amount < 0 }}
                     >{formatMoney(commission.amount, commission.currency)}</strong
                   >
                 </td>

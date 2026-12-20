@@ -776,7 +776,7 @@
           {#each ["RUB", "USD", "EUR", "USDT"] as item (item)}
             <button
               type="button"
-              class:active={config.eligibleCurrencies.includes(item)}
+              class={{ active: config.eligibleCurrencies.includes(item) }}
               aria-pressed={config.eligibleCurrencies.includes(item)}
               onclick={() => toggleCurrency(item)}>{item}</button
             >
@@ -798,7 +798,7 @@
           {#each ["traffic", "hwid", "upgrade", "auto_renew"] as item (item)}
             <button
               type="button"
-              class:active={config.excludedSaleModes.includes(item)}
+              class={{ active: config.excludedSaleModes.includes(item) }}
               aria-pressed={config.excludedSaleModes.includes(item)}
               onclick={() => toggleExcludedMode(item)}
               >{at(`partner_settings_mode_${item}`, {}, item)}</button

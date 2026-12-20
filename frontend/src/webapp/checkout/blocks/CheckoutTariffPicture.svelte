@@ -21,13 +21,12 @@
 </script>
 
 {#if ofSet}
-  <span class="co-picture is-loaded" class:is-of-set={flat} {@attach tone.follow}>
+  <span class={["co-picture is-loaded", { "is-of-set": flat }]} {@attach tone.follow}>
     <CheckoutArt picture={image} tone={tone.value} />
   </span>
 {:else if image && image !== broken}
   <img
-    class="co-picture"
-    class:is-loaded={loaded === image}
+    class={["co-picture", { "is-loaded": loaded === image }]}
     src={image}
     alt=""
     decoding="async"

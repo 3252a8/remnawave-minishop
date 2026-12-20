@@ -5,7 +5,7 @@
   let { label, admin = false }: Props = $props();
 </script>
 
-<div class="section-skeleton" class:admin role="status" aria-label={label} aria-busy="true">
+<div class={["section-skeleton", { admin }]} role="status" aria-label={label} aria-busy="true">
   {#if admin}
     <Skeleton height="36px" />
   {:else}

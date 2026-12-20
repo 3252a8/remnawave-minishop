@@ -38,7 +38,7 @@
   }
 </script>
 
-<div class="co-disclosure co-promo-disclosure" class:is-open={expanded}>
+<div class={["co-disclosure co-promo-disclosure", { "is-open": expanded }]}>
   {#if !expanded}
     <button type="button" class="co-row-button" aria-expanded="false" onclick={() => (open = true)}>
       <span class="co-row-label is-strong">{t("wa_co_promo_label")}</span>

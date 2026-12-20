@@ -80,8 +80,8 @@
   {/if}
 
   {#if activeDescriptor}
-    {@const TabComponent = activeDescriptor.component}
-    {@const requiredFeature = requiredFeatureForDescriptor(activeDescriptor)}
+    {const TabComponent = $derived(activeDescriptor.component)}
+    {const requiredFeature = $derived(requiredFeatureForDescriptor(activeDescriptor))}
     <Tabs.Content value={activeDescriptor.id} class="admin-section-content">
       {#key `${activeDescriptor.id}:${activeDescriptor.runtimeDigest || ""}`}
         <TabComponent

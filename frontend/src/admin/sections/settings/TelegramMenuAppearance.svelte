@@ -529,8 +529,9 @@
         >
       </div>
       <div class="capability-list">
-        {#each ["icon", "text"] as kind (kind)}{@const capability =
-            configuration.capabilities[kind as "icon" | "text"]}
+        {#each ["icon", "text"] as kind (kind)}{const capability = $derived(
+            configuration.capabilities[kind as "icon" | "text"]
+          )}
           <div>
             <span>{at(`telegram_menu_capability_${kind}`)}</span><AdminBadge
               variant={capability.state === "supported"

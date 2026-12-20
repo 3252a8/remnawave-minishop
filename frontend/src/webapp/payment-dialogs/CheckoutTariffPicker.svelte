@@ -22,8 +22,7 @@
 <div class="option-list tariff-list">
   {#each tariffs as tariff (tariff.key)}
     <button
-      class:active={selectedTariffKey === tariff.key}
-      class="option-row tariff-row"
+      class={["option-row tariff-row", { active: selectedTariffKey === tariff.key }]}
       type="button"
       aria-pressed={selectedTariffKey === tariff.key}
       onclick={() => selectTariff(tariff)}

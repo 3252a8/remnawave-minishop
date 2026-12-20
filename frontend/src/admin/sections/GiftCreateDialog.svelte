@@ -166,7 +166,7 @@
       </div>
       <div class="gift-create-limits">
         {#each kinds as kind}
-          {@const addon = plan.checkout_addons?.[kind]}
+          {const addon = $derived(plan.checkout_addons?.[kind])}
           <div class="admin-toolbar-field">
             <span class="admin-toolbar-field-label">{at(`gifts_limit_${kind}`)}</span>
             {#if addon}

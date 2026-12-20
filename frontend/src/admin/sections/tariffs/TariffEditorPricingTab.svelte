@@ -307,7 +307,7 @@
               <span>{at("tariff_col_tribute_period_id", {}, "Tribute period ID")}</span>
             </div>
             {#each tariffDraft.periodRows as periodRow, index (index)}
-              {@const row = periodRow as DraftRow}
+              {const row = $derived(periodRow as DraftRow)}
               <div class="admin-row-editor-line admin-row-editor-tribute-period">
                 <span class="admin-row-editor-static">
                   {adminDurationLabel(row.duration_days, at)}

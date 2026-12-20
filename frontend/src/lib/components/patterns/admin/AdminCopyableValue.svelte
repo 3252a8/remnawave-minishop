@@ -35,8 +35,7 @@
 
 <button
   type="button"
-  class={cn("admin-copyable-value", className)}
-  class:is-wrapping={wrap}
+  class={[cn("admin-copyable-value", className), { "is-wrapping": wrap }]}
   data-copyable-value
   data-copy-kind={kind || undefined}
   aria-label={copyLabel}

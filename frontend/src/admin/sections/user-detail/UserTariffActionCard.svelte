@@ -70,8 +70,10 @@
 </script>
 
 <section
-  class="admin-user-action-sheet admin-user-action-sheet--tariff"
-  class:is-dirty={tariffActionDirty}
+  class={[
+    "admin-user-action-sheet admin-user-action-sheet--tariff",
+    { "is-dirty": tariffActionDirty },
+  ]}
 >
   <AdminSectionHeader
     title={at("user_tariff_card_title", {}, "Tariff")}

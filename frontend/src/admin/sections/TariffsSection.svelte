@@ -278,7 +278,7 @@
             onReorder={handleTariffReorder}
           >
             {#snippet children(tariff: Tariff)}
-              <article class="admin-tariff-card" class:is-disabled={tariff.enabled === false}>
+              <article class={["admin-tariff-card", { "is-disabled": tariff.enabled === false }]}>
                 <div class="admin-tariff-card-main">
                   <div class="admin-tariff-title">
                     <strong>{tariffName(tariff)}</strong>
@@ -563,16 +563,20 @@
         {#if providerCurrencySupport?.length}
           <div class="admin-provider-currency-grid">
             {#each providerCurrencySupport as provider}
-              {@const providerName = providerDisplayName(provider)}
+              {const providerName = $derived(providerDisplayName(provider))}
               <button
                 type="button"
-                class="admin-provider-currency"
-                class:is-supported={provider.supports_default_currency &&
-                  provider.enabled &&
-                  provider.configured}
-                class:is-unavailable={!provider.supports_default_currency ||
-                  !provider.enabled ||
-                  !provider.configured}
+                class={[
+                  "admin-provider-currency",
+                  {
+                    "is-supported":
+                      provider.supports_default_currency && provider.enabled && provider.configured,
+                    "is-unavailable":
+                      !provider.supports_default_currency ||
+                      !provider.enabled ||
+                      !provider.configured,
+                  },
+                ]}
                 title={providerName}
                 onclick={() => openProviderSettings(provider)}
               >
@@ -691,8 +695,10 @@
               </div>
 
               <div
-                class="admin-setting admin-trial-setting-row"
-                class:is-dirty={Boolean(settingsDirty.LEGACY_REFS)}
+                class={[
+                  "admin-setting admin-trial-setting-row",
+                  { "is-dirty": Boolean(settingsDirty.LEGACY_REFS) },
+                ]}
               >
                 <div class="admin-setting-meta">
                   <strong>

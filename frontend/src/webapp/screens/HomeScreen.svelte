@@ -490,7 +490,7 @@
     <h1>{brandTitle}</h1>
   </div>
 
-  <div class="home-bottom" class:compact-home={compactHomeEnabled}>
+  <div class={["home-bottom", { "compact-home": compactHomeEnabled }]}>
     {#if telegramNotificationsNeedPrompt}
       <TelegramNotificationsBanner
         {dismissals}
@@ -508,7 +508,7 @@
         {t}
       />{/if}
     {#if subscription.grace_until}
-      {@const style = parseMaintenanceAppearance(subscription.grace_banner_appearance)}
+      {const style = $derived(parseMaintenanceAppearance(subscription.grace_banner_appearance))}
       <HomeAnnouncement
         title={t("wa_grace_title")}
         body={t("wa_subscription_grace_message", {
@@ -580,8 +580,12 @@
                     </h2>
                     {#if showTariffName || showSubscriptionEnd}
                       <div
-                        class:sub-status-details-with-tariff={showTariffName && showSubscriptionEnd}
-                        class="sub-status-details"
+                        class={[
+                          "sub-status-details",
+                          {
+                            "sub-status-details-with-tariff": showTariffName && showSubscriptionEnd,
+                          },
+                        ]}
                       >
                         {#if showTariffName}
                           <p class="current-tariff-line">

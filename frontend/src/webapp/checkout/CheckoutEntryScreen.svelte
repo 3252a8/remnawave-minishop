@@ -183,8 +183,10 @@
       <h2>{t("wa_checkout_steps_title")}</h2>
       <ol>
         <li
-          class:complete={inPaymentFlow ? !editingPaymentPlan : !choosingPlan}
-          class:active={inPaymentFlow ? editingPaymentPlan : choosingPlan}
+          class={{
+            complete: inPaymentFlow ? !editingPaymentPlan : !choosingPlan,
+            active: inPaymentFlow ? editingPaymentPlan : choosingPlan,
+          }}
         >
           <span class="step-dot"
             >{inPaymentFlow ? (editingPaymentPlan ? "1" : "✓") : choosingPlan ? "1" : "✓"}</span
@@ -205,14 +207,16 @@
           </div>
         </li>
         <li
-          class:complete={inPaymentFlow && !emailRequired}
-          class:active={emailRequired || (!inPaymentFlow && !choosingPlan)}
+          class={{
+            complete: inPaymentFlow && !emailRequired,
+            active: emailRequired || (!inPaymentFlow && !choosingPlan),
+          }}
         >
           <span class="step-dot">{inPaymentFlow && !emailRequired ? "✓" : "2"}</span><strong
             >{t("wa_checkout_step_email")}</strong
           >
         </li>
-        <li class:active={inPaymentFlow && !editingPaymentPlan && !emailRequired}>
+        <li class={{ active: inPaymentFlow && !editingPaymentPlan && !emailRequired }}>
           <span class="step-dot">3</span><strong>{t("wa_checkout_step_payment")}</strong>
         </li>
         <li>
@@ -228,8 +232,8 @@
       <strong>{t("wa_checkout_notice")}</strong>
     </div>
 
-    <div class="checkout-stage" class:payment-stage={inPaymentFlow}>
-      <section class="checkout-card" class:payment-card={inPaymentFlow}>
+    <div class={["checkout-stage", { "payment-stage": inPaymentFlow }]}>
+      <section class={["checkout-card", { "payment-card": inPaymentFlow }]}>
         {#if inPaymentFlow}
           {@render children?.()}
         {:else if choosingPlan}
@@ -299,7 +303,7 @@
         {/if}
 
         {#if authStatus && !confirmingCode}
-          <p class:error={authIsError} class="checkout-status">{authStatus}</p>
+          <p class={["checkout-status", { error: authIsError }]}>{authStatus}</p>
         {/if}
       </section>
 

@@ -88,7 +88,7 @@
 </script>
 
 {#snippet object(picture: string, active: boolean, next = false, accent = "", soft = false)}
-  {@const name = nameOf(picture)}
+  {const name = $derived(nameOf(picture))}
   {#if name}
     <CheckoutGlass
       view={glassView(name, { tone, lang, currency })}
@@ -112,13 +112,17 @@
 {/snippet}
 
 <span
-  class="co-scene co-stage"
-  class:is-dragging={pager.dragging}
-  class:has-before={Boolean(before)}
-  class:has-sides={sides}
-  class:is-bare={!pictures.length}
-  class:is-calm={motion === "subtle"}
-  class:is-afloat={floats && !front}
+  class={[
+    "co-scene co-stage",
+    {
+      "is-dragging": pager.dragging,
+      "has-before": Boolean(before),
+      "has-sides": sides,
+      "is-bare": !pictures.length,
+      "is-calm": motion === "subtle",
+      "is-afloat": floats && !front,
+    },
+  ]}
   data-motion={pager.motion}
   data-travel={sides ? BESIDE.travel : TRAVEL}
   data-object={front}
@@ -135,7 +139,7 @@
           {/each}
         </svg>
         {#if drawing.dot}
-          {@const [x, y, color] = drawing.dot}
+          {const [x, y, color] = $derived(drawing.dot)}
           <i style:left={`${x}%`} style:top={`${y}%`} style:background={color}></i>
         {/if}
       </span>
@@ -146,11 +150,10 @@
       >
     {/if}
     {#each pictures as item, index (still ? `${item.key}:${index - frontAt}` : item.key)}
-      {@const offset = pictures.length > 1 ? pager.offset(index) : 0}
+      {const offset = $derived(pictures.length > 1 ? pager.offset(index) : 0)}
       {#if Math.abs(offset) < (sides ? 3 : 2)}
         <span
-          class="co-scene-page"
-          class:is-front={index === frontAt}
+          class={["co-scene-page", { "is-front": index === frontAt }]}
           transition:turn|global
           style={sides ? besideStyle(offset) : posterStyle(offset, pager.motion, TRAVEL)}
         >

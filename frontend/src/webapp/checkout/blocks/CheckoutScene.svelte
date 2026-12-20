@@ -38,9 +38,7 @@
 </script>
 
 <span
-  class="co-scene"
-  class:is-dragging={pager.dragging}
-  class:is-bare={!pictures.length}
+  class={["co-scene", { "is-dragging": pager.dragging, "is-bare": !pictures.length }]}
   data-motion={pager.motion}
   data-travel={TRAVEL}
   style:--co-grain={`url("${CHECKOUT_GRAIN_URL}")`}
@@ -53,11 +51,10 @@
       <span class="co-scene-before"><CheckoutArt picture={before} tone="light" /></span>
     {/if}
     {#each pictures as item, index (item.key)}
-      {@const offset = pictures.length > 1 ? pager.offset(index) : 0}
+      {const offset = $derived(pictures.length > 1 ? pager.offset(index) : 0)}
       {#if Math.abs(offset) < 2}
         <span
-          class="co-scene-page"
-          class:is-front={pictures.length < 2 || index === pager.index}
+          class={["co-scene-page", { "is-front": pictures.length < 2 || index === pager.index }]}
           style={posterStyle(offset, pager.motion, TRAVEL)}
         >
           <CheckoutArt picture={item.picture} {tone} />

@@ -3,7 +3,7 @@
 </script>
 
 {#if type === "divider"}
-  <div class="co-divider" class:is-space={view === "space"} aria-hidden="true"></div>
+  <div class={["co-divider", { "is-space": view === "space" }]} aria-hidden="true"></div>
 {:else if text}
-  <p class="co-text" class:is-card={view === "card"}>{text}</p>
+  <p class={["co-text", { "is-card": view === "card" }]}>{text}</p>
 {/if}

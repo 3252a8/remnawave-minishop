@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { draggable } from "@neodrag/svelte";
   import { flip } from "svelte/animate";
   import { cubicOut } from "svelte/easing";
@@ -211,22 +212,25 @@
 
 <div
   bind:this={containerEl}
-  class={cn("ui-sortable", containerClass)}
-  class:is-drag-active={dragActive}
+  class={[cn("ui-sortable", containerClass), { "is-drag-active": dragActive }]}
   role="list"
 >
   {#each items as item, index (getKey(item as never, index))}
     <div
-      class={cn("ui-sortable-item", className)}
-      class:is-dragging={dragIndex === index}
-      class:is-drop-target={isDropSlot(index)}
-      class:is-drop-after={isDropAfter(index)}
+      class={[
+        cn("ui-sortable-item", className),
+        {
+          "is-dragging": dragIndex === index,
+          "is-drop-target": isDropSlot(index),
+          "is-drop-after": isDropAfter(index),
+        },
+      ]}
       role="listitem"
       animate:flip={flipConfig}
     >
       {#if !fixed(item as never, index)}{#key dragResetToken}
           <button
-            use:draggable={dragOptions(index)}
+            {@attach fromAction(draggable, () => dragOptions(index))}
             type="button"
             class="ui-sortable-handle"
             disabled={dragDisabled}

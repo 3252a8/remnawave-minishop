@@ -81,7 +81,7 @@
   </div>
   <p class="co-strip-note" id={`${inputId}-hint`}>
     {#if maximum > 0}
-      <span class:is-crossed={crossed}>
+      <span class={{ "is-crossed": crossed }}>
         {t("wa_balance_topup_limits", {
           min: plain(minimum),
           max: formatMoney(maximum, currency),

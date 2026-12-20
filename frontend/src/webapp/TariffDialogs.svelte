@@ -669,10 +669,12 @@
         ? t("wa_confirm_and_pay")
         : t("wa_confirm_and_apply")}
       {#if partnerCheckoutPriceParts(selectedChangeAction, Boolean(changeBalanceSource), changePartnerBalanceDiscount)}
-        {@const changeBalancePrice = partnerCheckoutPriceParts(
-          selectedChangeAction,
-          Boolean(changeBalanceSource),
-          changePartnerBalanceDiscount
+        {const changeBalancePrice = $derived(
+          partnerCheckoutPriceParts(
+            selectedChangeAction,
+            Boolean(changeBalanceSource),
+            changePartnerBalanceDiscount
+          )
         )}
         <span class="promo-price-pair">
           <s>{changeBalancePrice?.base}</s>
@@ -729,7 +731,7 @@
   {t}
 >
   {#snippet optionContent(plan: PlanView)}
-    {@const promoPrice = checkoutPromoPriceParts(plan)}
+    {const promoPrice = $derived(checkoutPromoPriceParts(plan))}
     <span class="option-row-main">
       <strong>{plan.title}</strong>
       {#if !singleTariffMode || plan.sale_mode === "premium_topup"}
@@ -751,7 +753,7 @@
     </span>
   {/snippet}
   {#snippet after()}
-    {@const carryoverNotes = topupCarryoverNotes()}
+    {const carryoverNotes = $derived(topupCarryoverNotes())}
     {#if carryoverNotes.length}
       <div class="topup-carryover-note">
         {#each carryoverNotes as note, index (index)}
@@ -846,7 +848,7 @@
     {/if}
   {/snippet}
   {#snippet optionContent(plan: PlanView)}
-    {@const promoPrice = checkoutPromoPriceParts(plan)}
+    {const promoPrice = $derived(checkoutPromoPriceParts(plan))}
     <span class="option-row-main">
       <strong>{deviceTopupPlanTitle(plan)}</strong>
       <small>{deviceTopupPlanHint(plan)}</small>

@@ -155,7 +155,7 @@
         <TriangleAlert size={15} aria-hidden="true" />{at("banners_action_not_found")}
       </p>
     {:else if details}
-      <p class="banner-action-note" class:is-warning={!!warning} role="status">
+      <p class={["banner-action-note", { "is-warning": !!warning }]} role="status">
         {#if warning}<TriangleAlert size={15} aria-hidden="true" />{:else}<Info
             size={15}
             aria-hidden="true"

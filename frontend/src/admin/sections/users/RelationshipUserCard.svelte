@@ -45,7 +45,7 @@
   ]);
 </script>
 
-<div class="relationship-user" class:expanded>
+<div class={["relationship-user", { expanded }]}>
   <AdminUserCell
     name={userDisplayName(user)}
     initials={userInitials(user)}

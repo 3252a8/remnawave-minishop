@@ -80,7 +80,7 @@
   }
 </script>
 
-<div class="qr-image-actions" class:is-icon-column={layout === "icon-column"}>
+<div class={["qr-image-actions", { "is-icon-column": layout === "icon-column" }]}>
   {#if preview}<div class="qr-image-preview">{@render preview()}</div>{/if}
   <div class="qr-image-buttons">
     <Button

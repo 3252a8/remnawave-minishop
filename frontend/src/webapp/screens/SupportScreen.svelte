@@ -279,9 +279,13 @@
 </script>
 
 <main
-  class="content with-nav support-screen"
-  class:support-screen--create={createOpen}
-  class:support-screen--compact={createOpen && compactViewport}
+  class={[
+    "content with-nav support-screen",
+    {
+      "support-screen--create": createOpen,
+      "support-screen--compact": createOpen && compactViewport,
+    },
+  ]}
   style={`--support-create-viewport-height:${viewportHeight};--support-create-viewport-top:${viewportTop}`}
 >
   <Card class={createOpen ? "support-overview-card support-create-card" : "support-overview-card"}>

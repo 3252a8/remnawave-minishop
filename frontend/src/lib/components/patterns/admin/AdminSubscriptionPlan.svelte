@@ -29,7 +29,7 @@
   );
 </script>
 
-<div class="admin-subscription-plan" class:is-empty={!plan}>
+<div class={["admin-subscription-plan", { "is-empty": !plan }]}>
   <span class="admin-subscription-plan-name" title={plan?.tariff_key || label}>
     {#if plan?.kind === "trial" || plan?.kind === "unassigned"}
       <AdminBadge variant="warning" wrap>{label}</AdminBadge>

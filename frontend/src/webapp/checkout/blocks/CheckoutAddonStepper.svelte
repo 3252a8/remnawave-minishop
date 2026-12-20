@@ -105,8 +105,8 @@
 {#if rows.length}
   <div class="co-group co-addon-stepper">
     {#each rows as kind (kind)}
-      {@const at = index(kind)}
-      {@const count = addons[kind]?.options?.length || 0}
+      {const at = $derived(index(kind))}
+      {const count = $derived(addons[kind]?.options?.length || 0)}
       <div class="co-group-row co-stepper-row">
         <span class="co-option-main">
           <b>{name(kind)}</b>

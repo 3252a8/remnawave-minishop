@@ -62,8 +62,10 @@
     </div>
   {:else}
     <div
-      class:admin-payment-purchases-mobile={mode === "mobile"}
-      class:admin-payment-purchases-table={mode === "table"}
+      class={{
+        "admin-payment-purchases-mobile": mode === "mobile",
+        "admin-payment-purchases-table": mode === "table",
+      }}
       data-payment-purchases={mode}
     >
       {#if mode === "mobile"}

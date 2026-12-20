@@ -448,8 +448,7 @@
         {#each markButtons as button (button.mark)}
           <button
             type="button"
-            class="rt-tool"
-            class:is-active={!sourceMode && active[button.mark]}
+            class={["rt-tool", { "is-active": !sourceMode && active[button.mark] }]}
             title={button.label}
             aria-label={button.label}
             aria-pressed={!sourceMode && active[button.mark]}
@@ -463,8 +462,7 @@
         {/each}
         <button
           type="button"
-          class="rt-tool"
-          class:is-active={!sourceMode && active.codeBlock}
+          class={["rt-tool", { "is-active": !sourceMode && active.codeBlock }]}
           title={labels.pre}
           aria-label={labels.pre}
           data-rt-format="pre"
@@ -475,8 +473,7 @@
         </button>
         <button
           type="button"
-          class="rt-tool"
-          class:is-active={!sourceMode && active.blockquote}
+          class={["rt-tool", { "is-active": !sourceMode && active.blockquote }]}
           title={labels.quote}
           aria-label={labels.quote}
           data-rt-format="blockquote"
@@ -487,8 +484,7 @@
         </button>
         <button
           type="button"
-          class="rt-tool"
-          class:is-active={!sourceMode && active.link}
+          class={["rt-tool", { "is-active": !sourceMode && active.link }]}
           title={labels.link}
           aria-label={labels.link}
           data-rt-format="link"
@@ -538,11 +534,10 @@
                     {#each quickInserts as item (item.id)}
                       <button
                         type="button"
-                        class="rt-menu-item"
+                        class={["rt-menu-item", { "is-disabled": item.disabled }]}
                         role="option"
                         aria-selected="false"
                         aria-disabled={item.disabled}
-                        class:is-disabled={item.disabled}
                         onclick={() => pickQuickInsert(item)}
                       >
                         <span class="rt-menu-item-title">
@@ -611,8 +606,7 @@
       {#if showSource}
         <button
           type="button"
-          class="rt-tool rt-tool-wide"
-          class:is-active={sourceMode}
+          class={["rt-tool rt-tool-wide", { "is-active": sourceMode }]}
           data-rt-source-toggle
           aria-label={sourceMode ? labels.sourceOff : labels.sourceOn}
           {disabled}
@@ -651,9 +645,7 @@
   {/if}
   <div
     bind:this={host}
-    class="rt-surface"
-    class:is-hidden={sourceMode}
-    class:is-disabled={disabled}
+    class={["rt-surface", { "is-hidden": sourceMode, "is-disabled": disabled }]}
     style={`--rt-min-height: ${minHeight}`}
     aria-hidden={sourceMode}
     onclick={focusSurfacePadding}

@@ -118,14 +118,12 @@
     <AdminEmptyState title={loading ? at("loading") : at("checkout_layout_tariffs_empty")} />
   {/if}
   {#each tariffs as tariff, index (tariff.key)}
-    {@const look = lookOf(tariff)}
-    {@const missing = shown[index].missing}
-    {@const opened = open === tariff.key}
+    {const look = $derived(lookOf(tariff))}
+    {const missing = $derived(shown[index].missing)}
+    {const opened = $derived(open === tariff.key)}
     <article
-      class="cb-look"
+      class={["cb-look", { "is-open": opened, "has-error": refused === tariff.key }]}
       data-tariff={tariff.key}
-      class:is-open={opened}
-      class:has-error={refused === tariff.key}
     >
       <h4>
         <button
@@ -137,7 +135,7 @@
           <CheckoutTariffThumb look={shown[index]} />
           <span class="cb-look-copy">
             <strong>{tariff.name}</strong>
-            <small class:is-missing={missing} data-picture-missing={missing || undefined}
+            <small class={{ "is-missing": missing }} data-picture-missing={missing || undefined}
               >{missing ? at("checkout_layout_picture_missing") : tariff.meta}</small
             >
           </span>

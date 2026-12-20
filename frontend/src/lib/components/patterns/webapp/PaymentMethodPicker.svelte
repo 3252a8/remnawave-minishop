@@ -111,7 +111,7 @@
         >
           <Select.Viewport class="payment-method-select-viewport">
             {#each methods as method (String(method.id || ""))}
-              {@const disabledMessage = paymentMethodDisabledReason(method, t)}
+              {const disabledMessage = $derived(paymentMethodDisabledReason(method, t))}
               {#if disabledMessage}
                 <Tooltip.Root
                   open={openDisabledTooltipMethod === methodId(method)}

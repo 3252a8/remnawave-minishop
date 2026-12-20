@@ -183,9 +183,10 @@
 {:else if visible}
   <div
     bind:this={root}
-    class="balance-discount"
-    class:balance-discount--switch={toggle === "switch"}
-    class:selected={Boolean(source)}
+    class={[
+      "balance-discount",
+      { "balance-discount--switch": toggle === "switch", selected: Boolean(source) },
+    ]}
     aria-busy={loading}
   >
     {#if toggle === "switch"}

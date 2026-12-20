@@ -627,9 +627,13 @@
         {#snippet icon()}<UsersRound />{/snippet}
         {#snippet meta()}
           <span
-            class="partner-status"
-            class:partner-status-pending={partnerPaused}
-            class:partner-status-available={!partnerPaused}
+            class={[
+              "partner-status",
+              {
+                "partner-status-pending": partnerPaused,
+                "partner-status-available": !partnerPaused,
+              },
+            ]}
           >
             {preview.profileState === "closed"
               ? t("wa_partner_status_closed")
@@ -663,7 +667,7 @@
       {/if}
 
       {#if preview.assignedPromo}
-        {@const offer = preview.assignedPromo}
+        {const offer = $derived(preview.assignedPromo)}
         <div class="partner-link-item partner-promo-offer">
           <h3 class="card-heading">{t("wa_partner_promo_heading", { percent: offer.percent })}</h3>
           <small
@@ -729,7 +733,7 @@
               {#each preview.balances as balance (balance.currency)}
                 <button
                   type="button"
-                  class:active={selectedCurrency === balance.currency}
+                  class={{ active: selectedCurrency === balance.currency }}
                   aria-pressed={selectedCurrency === balance.currency}
                   onclick={() => (selectedCurrency = balance.currency)}>{balance.currency}</button
                 >
@@ -740,7 +744,7 @@
         <div class="partner-balance-summary">
           <div class="partner-balance-main">
             <span>{t("wa_partner_available_balance")}</span>
-            <strong class:negative={currentBalance.available < 0}
+            <strong class={{ negative: currentBalance.available < 0 }}
               >{formatMoney(currentBalance.available, currentBalance.currency)}</strong
             >
           </div>
@@ -824,7 +828,7 @@
         {#each currencyMethods as method (method.id)}
           <button
             type="button"
-            class:active={withdrawalMethodId === method.id}
+            class={{ active: withdrawalMethodId === method.id }}
             disabled={!method.enabled || currentBalance.available < method.minimum}
             onclick={() => selectWithdrawalMethod(method)}
           >

@@ -528,7 +528,7 @@
           {#each userRows as row (row.label)}
             <li>
               <span>{row.label}</span>
-              <strong class:admin-meta-truncate={row.copy}>
+              <strong class={{ "admin-meta-truncate": row.copy }}>
                 {#if row.copy}
                   <AdminCopyableValue
                     value={row.copy}
@@ -610,7 +610,7 @@
               {#each paymentRows as row (row.label)}
                 <li>
                   <span>{row.label}</span>
-                  <strong class:admin-meta-truncate={row.copy}>
+                  <strong class={{ "admin-meta-truncate": row.copy }}>
                     {#if row.copy}
                       <AdminCopyableValue
                         value={row.copy}
@@ -655,7 +655,7 @@
                       rel="noopener noreferrer">{display(row.value)}</a
                     >
                   {:else}
-                    <strong class:admin-meta-truncate={row.copy}>
+                    <strong class={{ "admin-meta-truncate": row.copy }}>
                       {#if row.copy}
                         <AdminCopyableValue
                           value={row.copy}

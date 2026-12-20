@@ -296,7 +296,7 @@
 >
   {#if incoming}
     <div class="gift-receive">
-      <div class="gift-hero" class:success>
+      <div class={["gift-hero", { success }]}>
         {#if success}<CheckCircle2 size={44} />{:else}<Gift size={44} />{/if}
       </div>
       {#if !claimBlocked && !error && (success || preview)}<p class="gift-lead">
@@ -423,7 +423,7 @@
 />
 
 {#snippet giftDelivery(block: ResolvedCheckoutBlock | null)}
-  {@const windows = checkoutWindows()}
+  {const windows = $derived(checkoutWindows())}
   {#if block && windows}
     <windows.CheckoutDelivery
       view={block.view}

@@ -473,7 +473,7 @@
     </p>
   {/if}
   {#snippet footer()}
-    {@const choice = asking}
+    {const choice = $derived(asking)}
     <div class="cb-dialog-actions">
       {#if choice}
         <AdminButton onclick={() => answer(choice.item)}
@@ -508,7 +508,7 @@
     />
   {/if}
   {#snippet footer()}
-    {@const item = previewing}
+    {const item = $derived(previewing)}
     <div class="cb-dialog-actions">
       {#if item}
         <AdminButton

@@ -256,9 +256,10 @@
         {/if}
         {#if showHomeBalance || autoRenewActionVisible}
           <div
-            class="compact-finance-actions"
-            class:has-auto-renew={autoRenewActionVisible}
-            class:has-balance={showHomeBalance}
+            class={[
+              "compact-finance-actions",
+              { "has-auto-renew": autoRenewActionVisible, "has-balance": showHomeBalance },
+            ]}
           >
             {#if autoRenewActionVisible}
               <Button

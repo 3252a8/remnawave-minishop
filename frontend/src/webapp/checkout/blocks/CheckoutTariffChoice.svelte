@@ -90,8 +90,7 @@
   />
 {:else if view === "grid"}
   <div
-    class="co-tariff-grid"
-    class:has-overflow={overflow && show.includes("image")}
+    class={["co-tariff-grid", { "has-overflow": overflow && show.includes("image") }]}
     role="radiogroup"
     aria-label={label}
     {@attach radioGroupKeys}
@@ -132,7 +131,7 @@
         type="button"
         role="radio"
         aria-checked={tariff.key === selectedKey}
-        class:is-active={tariff.key === selectedKey}
+        class={{ "is-active": tariff.key === selectedKey }}
         style:--tariff-accent={tariff.accent || null}
         style:--tariff-ink={accentInk(tariff.accent) || null}
         onclick={() => onSelect(tariff.key)}
@@ -155,11 +154,10 @@
     {@attach radioGroupKeys}
   >
     {#each tariffs as tariff (tariff.key)}
-      {@const line = facts(tariff)}
+      {const line = $derived(facts(tariff))}
       <button
         type="button"
-        class="co-option co-tariff-row"
-        class:is-active={tariff.key === selectedKey}
+        class={["co-option co-tariff-row", { "is-active": tariff.key === selectedKey }]}
         data-tone={accentTone(tariff.accent)}
         role="radio"
         aria-checked={tariff.key === selectedKey}

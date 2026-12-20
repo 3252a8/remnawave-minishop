@@ -57,7 +57,9 @@
   <thead>
     <tr>
       {#each headers as header, index (index)}
-        <th class:admin-cell-actions={actionColumn && index === headers.length - 1}>{header}</th>
+        <th class={{ "admin-cell-actions": actionColumn && index === headers.length - 1 }}
+          >{header}</th
+        >
       {/each}
     </tr>
   </thead>
@@ -67,7 +69,7 @@
         {#each headers as _header, colIndex (`${rowIndex}-${colIndex}`)}
           <td
             data-label={_header}
-            class:admin-cell-actions={actionColumn && colIndex === headers.length - 1}
+            class={{ "admin-cell-actions": actionColumn && colIndex === headers.length - 1 }}
           >
             <Skeleton variant="line" width={widthFor(colIndex)} />
           </td>

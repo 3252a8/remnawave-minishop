@@ -82,8 +82,10 @@
       <div class="tariff-action-list">
         {#each options.targets as target, index (index)}
           <button
-            class:active={selectedTarget?.tariff_key === target.tariff_key}
-            class="tariff-action-card"
+            class={[
+              "tariff-action-card",
+              { active: selectedTarget?.tariff_key === target.tariff_key },
+            ]}
             type="button"
             aria-pressed={selectedTarget?.tariff_key === target.tariff_key}
             onclick={() => {
@@ -121,8 +123,10 @@
         <div class="option-list">
           {#each selectedTarget.actions as action, index (index)}
             <button
-              class:active={actionKey(selectedAction) === actionKey(action)}
-              class="option-row change-action-row"
+              class={[
+                "option-row change-action-row",
+                { active: actionKey(selectedAction) === actionKey(action) },
+              ]}
               type="button"
               onclick={() => (selectedAction = action)}
             >

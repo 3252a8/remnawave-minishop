@@ -7,8 +7,7 @@
 </script>
 
 <main
-  class="content with-nav screen-loading"
-  class:screen-loading-pending={!screen.failed}
+  class={["content with-nav screen-loading", { "screen-loading-pending": !screen.failed }]}
   role={screen.failed ? "alert" : undefined}
 >
   {#if screen.failed}

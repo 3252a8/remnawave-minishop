@@ -266,9 +266,9 @@
 >
   <div class="import-layout" bind:this={layout}>
     <div class="import-steps">
-      <span class:current={!candidate}>1 · {at("plugins_source", {}, "Source")}</span>
+      <span class={{ current: !candidate }}>1 · {at("plugins_source", {}, "Source")}</span>
       <span class="step-line"></span>
-      <span class:current={Boolean(candidate)}
+      <span class={{ current: Boolean(candidate) }}
         >2 · {isUpdate
           ? at("plugins_review_update", {}, "Review and update")
           : at("plugins_review", {}, "Review and install")}</span

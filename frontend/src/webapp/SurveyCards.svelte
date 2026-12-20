@@ -108,7 +108,7 @@
 </script>
 
 {#each visible as item (item.id)}
-  {@const long = item.questions.length > 1}
+  {const long = $derived(item.questions.length > 1)}
   <div class="survey-card" data-survey-id={item.id}>
     {#snippet dismissAction()}
       <HomeBannerClose
@@ -163,7 +163,7 @@
             {/each}
           </div>
         {:else}
-          {@const reward = completedSurveyReward(item, t, language)}
+          {const reward = $derived(completedSurveyReward(item, t, language))}
           <div class="survey-result" role="status" tabindex="-1">
             <p>{t("wa_survey_completed")}</p>
             {#if reward}<SurveyRewardBadge

@@ -76,9 +76,7 @@
 
 {#if caption}<span class="checkout-block-caption co-strip-caption">{caption}</span>{/if}
 <div
-  class="co-strip"
-  class:has-long-word={longWord}
-  class:has-mark-under={markUnder}
+  class={["co-strip", { "has-long-word": longWord, "has-mark-under": markUnder }]}
   style:--co-ems={longest.toFixed(2)}
   bind:this={strip}
   role="radiogroup"
@@ -88,8 +86,7 @@
   {#each cells as cell, index (cell.key)}
     <button
       type="button"
-      class="co-strip-cell"
-      class:is-active={cell.key === selectedKey}
+      class={["co-strip-cell", { "is-active": cell.key === selectedKey }]}
       role="radio"
       aria-checked={cell.key === selectedKey}
       disabled={disabled || cell.disabled}

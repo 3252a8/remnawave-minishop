@@ -15,14 +15,13 @@
 </script>
 
 <svg
-  class="cb-sketch"
-  class:is-active={active}
+  class={["cb-sketch", { "is-active": active }]}
   viewBox={`0 0 ${DRAWING_WIDTH} ${DRAWING_HEIGHT}`}
   aria-hidden="true"
   focusable="false"
 >
   {#each shapes as shape, index (index)}
-    {@const [tone, x, y, width, height, radius] = shape}
+    {const [tone, x, y, width, height, radius] = $derived(shape)}
     {#if width === undefined || height === undefined}
       <path class={tone} d={GLYPHS[tone as Glyph]} transform={`translate(${x} ${y})`} />
     {:else}

@@ -39,8 +39,10 @@
 </script>
 
 <section
-  class="admin-settings-field-group"
-  class:is-dirty={dirtyCount(TRIAL_GENERAL_KEYS, settingsDirty)}
+  class={[
+    "admin-settings-field-group",
+    { "is-dirty": dirtyCount(TRIAL_GENERAL_KEYS, settingsDirty) },
+  ]}
 >
   <header class="admin-settings-field-group-head">
     <div class="admin-settings-field-group-head-copy">
@@ -65,8 +67,10 @@
   </header>
   <div class="admin-settings-field-group-body">
     <div
-      class="admin-setting admin-trial-setting-row"
-      class:is-dirty={isSettingDirty("TRIAL_DURATION_DAYS", settingsDirty)}
+      class={[
+        "admin-setting admin-trial-setting-row",
+        { "is-dirty": isSettingDirty("TRIAL_DURATION_DAYS", settingsDirty) },
+      ]}
     >
       <div class="admin-setting-meta">
         <strong>
@@ -99,8 +103,10 @@
       </div>
     </div>
     <div
-      class="admin-setting admin-trial-setting-row"
-      class:is-dirty={isSettingDirty("TRIAL_TRAFFIC_LIMIT_GB", settingsDirty)}
+      class={[
+        "admin-setting admin-trial-setting-row",
+        { "is-dirty": isSettingDirty("TRIAL_TRAFFIC_LIMIT_GB", settingsDirty) },
+      ]}
     >
       <div class="admin-setting-meta">
         <strong>
@@ -133,8 +139,10 @@
       </div>
     </div>
     <div
-      class="admin-setting admin-trial-setting-row"
-      class:is-dirty={isSettingDirty("TRIAL_PREMIUM_TRAFFIC_LIMIT_GB", settingsDirty)}
+      class={[
+        "admin-setting admin-trial-setting-row",
+        { "is-dirty": isSettingDirty("TRIAL_PREMIUM_TRAFFIC_LIMIT_GB", settingsDirty) },
+      ]}
     >
       <div class="admin-setting-meta">
         <strong>
@@ -167,8 +175,10 @@
       </div>
     </div>
     <div
-      class="admin-setting admin-trial-setting-row"
-      class:is-dirty={isSettingDirty("TRIAL_PREMIUM_TITLE", settingsDirty)}
+      class={[
+        "admin-setting admin-trial-setting-row",
+        { "is-dirty": isSettingDirty("TRIAL_PREMIUM_TITLE", settingsDirty) },
+      ]}
     >
       <div class="admin-setting-meta">
         <strong>
@@ -211,8 +221,10 @@
       </div>
     </div>
     <div
-      class="admin-setting admin-trial-setting-row"
-      class:is-dirty={isSettingDirty("TRIAL_HWID_DEVICE_LIMIT", settingsDirty)}
+      class={[
+        "admin-setting admin-trial-setting-row",
+        { "is-dirty": isSettingDirty("TRIAL_HWID_DEVICE_LIMIT", settingsDirty) },
+      ]}
     >
       <div class="admin-setting-meta">
         <strong>

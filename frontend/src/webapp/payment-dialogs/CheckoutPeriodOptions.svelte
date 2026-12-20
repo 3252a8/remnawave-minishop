@@ -112,8 +112,7 @@
 {:else}<div class="period-grid period-grid-two-columns">
     {#each shown as option, index (option.key)}
       <button
-        class:active={selectedKey === option.key}
-        class="period-card"
+        class={["period-card", { active: selectedKey === option.key }]}
         type="button"
         onclick={() => select(option.plan)}
       >

@@ -220,9 +220,10 @@
 
 {#if showPagination}
   <div
-    class="admin-pagination"
-    class:webapp-pagination={appearance === "webapp"}
-    class:pagination-with-size={Boolean(pageSize)}
+    class={[
+      "admin-pagination",
+      { "webapp-pagination": appearance === "webapp", "pagination-with-size": Boolean(pageSize) },
+    ]}
   >
     <div class="admin-pagination-summary">
       {#if meta}

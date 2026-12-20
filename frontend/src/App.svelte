@@ -843,7 +843,7 @@
     toastOptions={{ class: "app-toast", unstyled: true }}
   />
   {#if isPreviewBoard}
-    {@const PreviewBoardComponent = previewBoardComponent}
+    {const PreviewBoardComponent = $derived(previewBoardComponent)}
     <PreviewBoardComponent config={CFG} mockData={MOCK_DATA} />
   {:else}
     <AppModeContent

@@ -189,7 +189,7 @@
       {#if rejected || unconfirmed}
         <ul class="bulk-failures">
           {#each results as result (result.userId)}
-            {@const user = userById.get(result.userId)}
+            {const user = $derived(userById.get(result.userId))}
             {#if result.status !== "applied" && user}
               <li>
                 <strong>{userDisplayName(user)}</strong>
@@ -224,7 +224,7 @@
       {#if reviewOpen}
         <ul class="bulk-targets">
           {#each reviewUsers as user (user.user_id)}
-            {@const id = String(user.minishop_id || user.user_id)}
+            {const id = $derived(String(user.minishop_id || user.user_id))}
             <li>
               <Checkbox
                 ariaLabel={at("users_bulk_select_user", {

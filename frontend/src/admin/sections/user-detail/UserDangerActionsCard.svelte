@@ -224,7 +224,7 @@
 </section>
 
 {#if confirmation}
-  {@const request = confirmation}
+  {const request = $derived(confirmation)}
   <Dialog
     open
     portal

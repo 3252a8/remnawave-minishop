@@ -100,7 +100,7 @@
       </div>
     {/if}
     <div class="co-result-copy">
-      <b class="co-result-sum" class:is-long={length > 9}>
+      <b class={["co-result-sum", { "is-long": length > 9 }]}>
         {@render sum()}
       </b>
       <span class="co-result-caption">{caption}</span>

@@ -199,11 +199,15 @@
 </script>
 
 <div
-  class="co-carousel"
-  class:is-dragging={dragging}
-  class:has-overflow={overflow && show.includes("image")}
-  class:is-flat={flat}
-  class:is-placed={placed}
+  class={[
+    "co-carousel",
+    {
+      "is-dragging": dragging,
+      "has-overflow": overflow && show.includes("image"),
+      "is-flat": flat,
+      "is-placed": placed,
+    },
+  ]}
   data-motion={motion}
   style:--co-card={`${cardWidth.toFixed(1)}px`}
   bind:clientWidth={width}
@@ -223,8 +227,7 @@
     {#each tariffs as tariff, index (tariff.key)}
       <button
         type="button"
-        class="co-carousel-card"
-        class:is-active={index === activeIndex}
+        class={["co-carousel-card", { "is-active": index === activeIndex }]}
         role="radio"
         aria-checked={index === activeIndex}
         aria-label={tariff.title}
@@ -251,8 +254,7 @@
       {#each tariffs as tariff, index (tariff.key)}
         <button
           type="button"
-          class="co-carousel-dot"
-          class:is-active={index === activeIndex}
+          class={["co-carousel-dot", { "is-active": index === activeIndex }]}
           aria-label={tariff.title}
           aria-current={index === activeIndex ? "true" : undefined}
           tabindex="-1"

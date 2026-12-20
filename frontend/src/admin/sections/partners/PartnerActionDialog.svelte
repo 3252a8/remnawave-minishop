@@ -110,7 +110,7 @@
         {#each balanceModes as mode (mode)}
           <button
             type="button"
-            class:active={balanceMode === mode}
+            class={{ active: balanceMode === mode }}
             aria-pressed={balanceMode === mode}
             onclick={() => (balanceMode = mode)}
           >

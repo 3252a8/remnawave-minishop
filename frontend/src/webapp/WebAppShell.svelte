@@ -70,8 +70,7 @@
 </script>
 
 <div
-  class="phone-screen"
-  class:home-screen={screen === "home"}
+  class={["phone-screen", { "home-screen": screen === "home" }]}
   style="position:relative;isolation:isolate"
 >
   <ThemeEffectSurface name="shell.background" />

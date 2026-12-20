@@ -104,20 +104,19 @@
 
 <span
   bind:this={element}
-  class="emoji-glyph"
-  class:emoji-glyph--fill={fillContainer}
+  class={["emoji-glyph", { "emoji-glyph--fill": fillContainer }]}
   style:--emoji-size={typeof size === "number" ? `${size}px` : size}
   data-emoji-loading={loading ? "" : undefined}
   aria-hidden="true"
 >
-  <span class:covered={loading || (decoded && !failed)}>{fallback || "◻️"}</span>
+  <span class={{ covered: loading || (decoded && !failed) }}>{fallback || "◻️"}</span>
   {#if loading}<Skeleton class="emoji-skeleton" width="100%" height="100%" />{/if}
   {#if objectUrl && !failed}
     <img
       src={objectUrl}
       alt=""
       decoding="async"
-      class:covered={!decoded}
+      class={{ covered: !decoded }}
       onload={(event) => {
         if (event.currentTarget.getAttribute("src") !== objectUrl) return;
         decoded = true;

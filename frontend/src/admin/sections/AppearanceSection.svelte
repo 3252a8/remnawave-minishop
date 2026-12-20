@@ -763,7 +763,7 @@
     onSave={saveAppearance}
   >
     {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
-      {@const variant = themeVariant(theme)}
+      {const variant = $derived(themeVariant(theme))}
       <HomeLogoPreview
         {at}
         prepare={() => prepareLogoPreview(theme.key, variant)}

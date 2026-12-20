@@ -42,7 +42,7 @@
     aria-labelledby={id}
   >
     {#each items as item (item.value)}
-      {@const pressed = value === item.value}
+      {const pressed = $derived(value === item.value)}
       <button
         type="button"
         class="cb-option"

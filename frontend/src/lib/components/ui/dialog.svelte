@@ -180,11 +180,15 @@
     <div
       bind:this={overlay}
       {@attach restoreFocusOnDialogClose}
-      class="dialog"
-      class:dialog-mobile-fullscreen={mobileFullscreen}
-      class:dialog--sheet={variant === "sheet"}
-      class:dialog--page={variant === "page"}
-      class:dialog--contained={contained}
+      class={[
+        "dialog",
+        {
+          "dialog-mobile-fullscreen": mobileFullscreen,
+          "dialog--sheet": variant === "sheet",
+          "dialog--page": variant === "page",
+          "dialog--contained": contained,
+        },
+      ]}
       role="dialog"
       aria-modal={contained ? undefined : "true"}
       aria-label={title}
@@ -222,11 +226,12 @@
           ></div>
         {/if}
         <div
-          class:dialog-head-custom={headerContent}
-          class:dialog-head-no-close={!showCloseButton}
-          class="dialog-head"
+          class={[
+            "dialog-head",
+            { "dialog-head-custom": headerContent, "dialog-head-no-close": !showCloseButton },
+          ]}
         >
-          <div class:dialog-title-with-icon={titleIcon} class="dialog-title-block">
+          <div class={["dialog-title-block", { "dialog-title-with-icon": titleIcon }]}>
             {#if headerContent}
               {@render headerContent()}
             {:else}

@@ -680,7 +680,9 @@
   {/snippet}
 </AdminListToolbar>
 
-<div class="admin-table-wrap admin-promos-table-wrap" class:promo-personal-table={showPromoSource}>
+<div
+  class={["admin-table-wrap admin-promos-table-wrap", { "promo-personal-table": showPromoSource }]}
+>
   {#if promosLoading}
     <AdminTableSkeleton
       headers={promoHeaders}
@@ -691,10 +693,12 @@
       {...promoTableLayout}
     />
   {:else if !promos.length}
-    {@const filtered = Boolean(
-      String(promosStore.promosSearch || "").trim() ||
-      promosStatus ||
-      (promosScope && promosScope !== "all")
+    {const filtered = $derived(
+      Boolean(
+        String(promosStore.promosSearch || "").trim() ||
+        promosStatus ||
+        (promosScope && promosScope !== "all")
+      )
     )}
     <AdminEmptyState
       tone="card"
@@ -747,10 +751,10 @@
         getKey={(p) => p.id}
       >
         {#snippet children(p)}
-          {@const status = promoStatus(p)}
-          {@const toggleLabel = p.is_active
-            ? at("btn_disable", {}, "Off")
-            : at("btn_enable", {}, "On")}
+          {const status = $derived(promoStatus(p))}
+          {const toggleLabel = $derived(
+            p.is_active ? at("btn_disable", {}, "Off") : at("btn_enable", {}, "On")
+          )}
           <tr data-admin-code-id={p.id}>
             <td class="admin-cell-primary" data-label={at("promo_csv_code", {}, "Code")}>
               <AdminEntityLink
@@ -773,7 +777,7 @@
               {/if}
             </td>
             {#if showPromoSource}
-              {@const source = promoSourceBadge(p)}
+              {const source = $derived(promoSourceBadge(p))}
               <td data-label={sourceLabel}>
                 <AdminBadge variant={source.variant} wrap title={source.label}>
                   {source.label}
@@ -802,7 +806,7 @@
             </td>
             <td data-label={at("promo_col_scope", {}, "Scope")}>{scopeLabel(p.applies_to)}</td>
             <td
-              class:admin-cell-optional={thresholdText(p) === "—"}
+              class={{ "admin-cell-optional": thresholdText(p) === "—" }}
               data-label={at("promo_col_eligibility", {}, "Eligibility")}
             >
               {thresholdText(p)}

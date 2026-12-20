@@ -21,10 +21,7 @@
 </script>
 
 <span
-  class="co-art"
-  class:is-own={!view && !glass}
-  class:is-glass={glass}
-  class:is-loaded={loaded === url}
+  class={["co-art", { "is-own": !view && !glass, "is-glass": glass, "is-loaded": loaded === url }]}
   aria-hidden="true"
 >
   {#if view}<img class="co-art-tiny" src={view.tiny} alt="" draggable="false" />{/if}

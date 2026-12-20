@@ -354,7 +354,7 @@
               >{money(partner.earned)}</td
             >
             <td data-label={at("partners_col_available", {}, "Available")}
-              ><span class:partners-negative={partner.available < 0}
+              ><span class={{ "partners-negative": partner.available < 0 }}
                 >{money(partner.available)}</span
               ></td
             >

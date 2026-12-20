@@ -16,8 +16,10 @@
 </script>
 
 <span
-  class="admin-payment-provider"
-  class:admin-payment-provider-wrap={provider === "subscription_days"}
+  class={[
+    "admin-payment-provider",
+    { "admin-payment-provider-wrap": provider === "subscription_days" },
+  ]}
   title={providerLabel}
 >
   <span class="admin-payment-provider-logo" aria-hidden="true">

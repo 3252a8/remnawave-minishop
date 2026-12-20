@@ -483,7 +483,7 @@
   class="admin-dialog admin-broadcast-dialog"
 >
   {#if selectedBroadcast}
-    {@const userId = recipientId(selectedBroadcast)}
+    {const userId = $derived(recipientId(selectedBroadcast))}
     <div class="broadcast-detail-card">
       <div class="broadcast-detail-status-row">
         {#if selectedBroadcast.status === "completed_with_errors" || selectedBroadcast.status === "failed"}
@@ -566,7 +566,7 @@
         {/if}
       </dl>
 
-      <div class="broadcast-progress" class:is-running={selectedBroadcast.status === "running"}>
+      <div class={["broadcast-progress", { "is-running": selectedBroadcast.status === "running" }]}>
         <div class="broadcast-progress-label">
           <span>{at("broadcast_progress", {}, "Delivery progress")}</span><b
             >{progressText(selectedBroadcast)}</b
@@ -585,7 +585,7 @@
             <span>Email: {selectedBroadcast.emailSent} ✓ · {selectedBroadcast.emailFailed} ×</span>
           {/if}
           {#each selectedBroadcast.channels.filter((key) => key.includes(":")) as key (key)}
-            {@const stats = selectedBroadcast.channelStats[key]}
+            {const stats = $derived(selectedBroadcast.channelStats[key])}
             <span>{channelName(key)}: {stats?.sent ?? 0} ✓ · {stats?.failed ?? 0} ×</span>
           {/each}
         </div>

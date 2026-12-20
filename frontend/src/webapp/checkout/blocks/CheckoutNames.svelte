@@ -34,7 +34,7 @@
       type="button"
       role="radio"
       aria-checked={index === selectedIndex}
-      class:is-active={index === selectedIndex}
+      class={{ "is-active": index === selectedIndex }}
       style:--co-dot={tariff.accent || pictureDot(pictures[index]) || null}
       onclick={() => onSelect(tariff.key)}
     >

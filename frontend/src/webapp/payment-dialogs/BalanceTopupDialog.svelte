@@ -485,13 +485,15 @@
             value={amount}
             maxlength={24}
             inputmode="decimal"
-            class:amount-input-animating={inputAnimationVisible}
+            class={{ "amount-input-animating": inputAnimationVisible }}
             oninput={handleManualAmountInput}
             onfocus={stopInputAnimation}
           />
           <span
-            class:balance-amount-animation-visible={inputAnimationVisible}
-            class="balance-amount-animation"
+            class={[
+              "balance-amount-animation",
+              { "balance-amount-animation-visible": inputAnimationVisible },
+            ]}
             aria-hidden="true"
           >
             <AnimatedNumber
@@ -511,7 +513,7 @@
           {#each presets as preset (preset)}
             <button
               type="button"
-              class:active={numericAmount === preset}
+              class={{ active: numericAmount === preset }}
               onclick={() => selectPreset(preset)}
             >
               +{formatMoney(preset, balance.currency)}

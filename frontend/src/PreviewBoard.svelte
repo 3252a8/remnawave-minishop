@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import {
     ArrowRight,
     CheckCircle2,
@@ -143,8 +143,8 @@
     </div>
     <div class="tariff-list">
       {#each tariffs as tariff, index}
-        {@const TariffIcon = tariff[4]}
-        <div class:active={index === 0} class="select-card">
+        {const TariffIcon = $derived(tariff[4])}
+        <div class={["select-card", { active: index === 0 }]}>
           <span class="select-icon"><TariffIcon size={24} /></span>
           <span><strong>{tariff[1]}</strong><small>{tariff[2]}</small><em>{tariff[3]}</em></span>
           {#if index === 0}<CheckCircle2 size={21} />{:else}<Circle size={21} />{/if}
@@ -158,7 +158,7 @@
     <BackTitle title="Подписка" subtitle="Выберите срок подписки" />
     <div class="period-grid">
       {#each plans as plan, index}
-        <div class:active={index === 1} class="period-card">
+        <div class={["period-card", { active: index === 1 }]}>
           <strong>{plan.title}</strong><span>{money(plan.price)}</span><small
             >{money(Math.round(plan.price / plan.months))}/мес</small
           >
@@ -177,7 +177,7 @@
     <BackTitle title="Трафик" subtitle="Выберите пакет трафика" />
     <div class="period-grid">
       {#each traffic as pack, index}
-        <div class:active={index === 2} class="period-card">
+        <div class={["period-card", { active: index === 2 }]}>
           <strong>{pack[0]} ГБ</strong><span>{money(pack[1])}</span><small
             >{money(Math.round(pack[1] / pack[0]))}/ГБ</small
           >
@@ -266,7 +266,7 @@
     </Card>
     <div class="settings-list">
       {#each settingsRows as row}
-        {@const RowIcon = row[0]}
+        {const RowIcon = $derived(row[0])}
         <div class="settings-row">
           <RowIcon size={20} />
           <span><strong>{row[1]}</strong><small>{row[2]}</small></span>

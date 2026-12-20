@@ -42,7 +42,7 @@
   <span class="co-total-label"
     >{until ? t("wa_co_total_until", { date: until }) : t("wa_co_total")}</span
   >
-  <span class="co-total-price" class:is-text={!partnerPrice && Boolean(fixedText)}>
+  <span class={["co-total-price", { "is-text": !partnerPrice && Boolean(fixedText) }]}>
     {#if partnerPrice}
       <s>{partnerPrice.base}</s> <b>{partnerPrice.discounted}</b>
     {:else if fixedText}

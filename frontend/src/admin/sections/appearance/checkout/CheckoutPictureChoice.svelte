@@ -53,7 +53,7 @@
 
 {#snippet choices(places: Place[])}
   {#each places as place (place.value)}
-    {@const pressed = place.value === value}
+    {const pressed = $derived(place.value === value)}
     <button
       type="button"
       class="cb-picture-choice"
@@ -62,7 +62,7 @@
       {disabled}
       onclick={() => onchange(place.value)}
     >
-      <span class="cb-picture-box" class:is-glass={Boolean(builtinGlassName(place.picture))}>
+      <span class={["cb-picture-box", { "is-glass": Boolean(builtinGlassName(place.picture)) }]}>
         {#if place.picture}<CheckoutPictureThumb picture={place.picture} />
         {:else}<ImageOff size={18} aria-hidden="true" />{/if}
         {#if pressed}<span class="cb-picture-mark" aria-hidden="true"><Check size={13} /></span
@@ -80,8 +80,8 @@
       <h5>{labels.uploadedPictures}</h5>
       <div class="cb-pictures">
         {#each uploaded as picture, index (picture.url)}
-          {@const pressed = picture.url === value}
-          {@const name = labels.uploadedPicture(index + 1)}
+          {const pressed = $derived(picture.url === value)}
+          {const name = $derived(labels.uploadedPicture(index + 1))}
           <div class="cb-picture-own" data-uploaded={picture.sha256}>
             <button
               type="button"

@@ -56,8 +56,7 @@
 </script>
 
 <article
-  class="cb-card"
-  class:is-active={active}
+  class={["cb-card", { "is-active": active }]}
   data-layout-key={item.key}
   data-state={item.state}
 >
@@ -70,7 +69,7 @@
     <h4>{name}</h4>
     <p>{description}</p>
     <small>{source}</small>
-    {#if reading}<p class="cb-card-state" class:is-broken={broken}>{reading}</p>{/if}
+    {#if reading}<p class={["cb-card-state", { "is-broken": broken }]}>{reading}</p>{/if}
     <div class="cb-card-actions">
       {#if broken}
         <AdminButton

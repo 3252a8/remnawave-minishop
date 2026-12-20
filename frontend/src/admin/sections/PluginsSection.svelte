@@ -402,8 +402,7 @@
     <div class="plugin-library-grid">
       {#each cards as card (card.id)}
         <article
-          class="plugin-card"
-          class:active={card.installation?.enabled || card.bundled}
+          class={["plugin-card", { active: card.installation?.enabled || card.bundled }]}
           data-plugin-id={card.id}
         >
           <div class="plugin-preview">
@@ -456,8 +455,10 @@
             </p>
             <div class="plugin-card-controls">
               <span
-                class="plugin-state"
-                class:pending={card.installation?.status === "pending_restart" || failed}
+                class={[
+                  "plugin-state",
+                  { pending: card.installation?.status === "pending_restart" || failed },
+                ]}
                 ><span class="state-dot"></span>{card.installation
                   ? statusLabel(card.installation)
                   : at("plugins_enabled", {}, "Enabled")}</span
@@ -562,8 +563,10 @@
         <PluginOperations {api} {at} owner={selectedId} />
       {:else if activeTab === "settings"}
         <div
-          class="plugin-detail-content"
-          class:plugin-settings-content={runtime && settingsTabs.length > 0}
+          class={[
+            "plugin-detail-content",
+            { "plugin-settings-content": runtime && settingsTabs.length > 0 },
+          ]}
         >
           {#if runtimeLoading}
             <p role="status">{at("loading", {}, "Loading…")}</p>

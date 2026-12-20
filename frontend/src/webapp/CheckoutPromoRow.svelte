@@ -42,9 +42,10 @@
 </script>
 
 <div
-  class="checkout-promo-row"
-  class:is-applied={hasAppliedCode}
-  class:is-error={Boolean(isError && statusText)}
+  class={[
+    "checkout-promo-row",
+    { "is-applied": hasAppliedCode, "is-error": Boolean(isError && statusText) },
+  ]}
   title={statusText}
 >
   <div class="checkout-promo-input-wrap">

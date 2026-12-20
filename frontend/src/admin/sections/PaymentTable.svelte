@@ -177,7 +177,7 @@
         getKey={(p) => p.payment_id}
       >
         {#snippet children(p)}
-          {@const userLabel = String(p.user_label || p.user_minishop_id || "")}
+          {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
           <tr>
             <td class="admin-cell-id" data-label="ID">
               <span class="admin-payment-id-actions">
@@ -278,7 +278,7 @@
 
     <ul class="admin-payments-mobile-list">
       {#each paymentsTable.rows as p (p.payment_id)}
-        {@const userLabel = String(p.user_label || p.user_minishop_id || "")}
+        {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
         <li class="admin-payment-mobile-card" data-mobile-payment-id={p.payment_id}>
           <div class="admin-payment-mobile-head">
             <span class="admin-payment-id-actions">

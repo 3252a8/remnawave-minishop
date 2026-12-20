@@ -210,8 +210,8 @@
 >
   <div class="import-layout" bind:this={importLayout}>
     <div class="import-steps">
-      <span class:current={!review}>1 · {at("appearance_demo_source", {}, "Source")}</span>
-      <span class="step-line"></span><span class:current={review}
+      <span class={{ current: !review }}>1 · {at("appearance_demo_source", {}, "Source")}</span>
+      <span class="step-line"></span><span class={{ current: review }}
         >2 · {at("appearance_demo_review", {}, "Review and install")}</span
       >
     </div>
@@ -256,10 +256,12 @@
       </div>
       <div class="import-candidates">
         {#each candidates as theme, index (theme.path)}
-          {@const candidateFailure = normalizeThemeImportFailure({
-            error: theme.error,
-            detail: theme.detail,
-          })}
+          {const candidateFailure = $derived(
+            normalizeThemeImportFailure({
+              error: theme.error,
+              detail: theme.detail,
+            })
+          )}
           <div class="import-candidate">
             <Checkbox
               disabled={Boolean(theme.error) || library.busy}

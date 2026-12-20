@@ -43,8 +43,10 @@
 <div
   bind:this={ref}
   {...rest}
-  class={cn("ui-plate", arrow !== "none" && `ui-plate--arrow-${arrow}`, className)}
-  class:is-visible={visible}
+  class={[
+    cn("ui-plate", arrow !== "none" && `ui-plate--arrow-${arrow}`, className),
+    { "is-visible": visible },
+  ]}
   style={`--ui-plate-arrow-x: ${arrowX}; ${style}`}
 >
   {#if arrow !== "none"}

@@ -53,9 +53,10 @@
 </script>
 
 <div
-  class="ticket-composer"
-  class:has-send-label={showSendLabel}
-  class:fills-available-space={fillAvailable}
+  class={[
+    "ticket-composer",
+    { "has-send-label": showSendLabel, "fills-available-space": fillAvailable },
+  ]}
 >
   <div class="ticket-composer-row">
     <ImageAttachment
@@ -93,7 +94,7 @@
       {#if showSendLabel}<span>{sendLabel}</span>{/if}
     </Button>
     {#if nearLimit}
-      <small class="ticket-composer-counter" class:is-over={overLimit} aria-live="polite">
+      <small class={["ticket-composer-counter", { "is-over": overLimit }]} aria-live="polite">
         {length}/{maxLength}
       </small>
     {/if}

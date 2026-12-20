@@ -146,8 +146,10 @@
     </div>
 
     <div
-      class="information-page-layout"
-      class:information-page-layout--with-sidebar={navigationGroups.length > 0}
+      class={[
+        "information-page-layout",
+        { "information-page-layout--with-sidebar": navigationGroups.length > 0 },
+      ]}
     >
       {#if navigationGroups.length > 0}
         <aside class="information-page-sidebar">

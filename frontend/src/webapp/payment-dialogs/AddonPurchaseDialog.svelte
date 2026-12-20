@@ -65,8 +65,10 @@
         <div class="option-list">
           {#each purchase.plans as plan, index (keys[index])}
             <button
-              class:active={planKey(purchase.selectedPlan) === planKey(plan)}
-              class="option-row plan-row"
+              class={[
+                "option-row plan-row",
+                { active: planKey(purchase.selectedPlan) === planKey(plan) },
+              ]}
               type="button"
               disabled={purchase.busy}
               onclick={() => purchase.onSelectPlan(plan)}

@@ -849,15 +849,13 @@
   <div class="admin-revenue-uplot-wrap">
     <div class="admin-revenue-uplot-host" {@attach attachChartHost}></div>
     <div
-      class="admin-chart-reveal-curtain"
-      class:is-visible={revealCurtain.visible}
+      class={["admin-chart-reveal-curtain", { "is-visible": revealCurtain.visible }]}
       style={`left:${revealCurtain.left + revealCurtain.width * revealCurtain.progress}px; top:${revealCurtain.top}px; width:${revealCurtain.width * (1 - revealCurtain.progress)}px; height:${revealCurtain.height}px;`}
       aria-hidden="true"
     ></div>
     <canvas
       bind:this={highlightCanvas}
-      class="admin-chart-highlight"
-      class:is-visible={highlightVisible}
+      class={["admin-chart-highlight", { "is-visible": highlightVisible }]}
       style={`width:${overlaySize.width}px; height:${overlaySize.height}px;`}
       aria-hidden="true"
     ></canvas>
@@ -866,9 +864,13 @@
   <!-- A fixed-height lane keeps the layout stable. The card follows the active
        period only horizontally; its arrow remains aligned when clamped. -->
   <div
-    class="admin-chart-tooltip-lane"
-    class:admin-chart-tooltip-lane--with-fees={legendFeeLabel}
-    class:admin-chart-tooltip-lane--with-detail={legendDetailLabel}
+    class={[
+      "admin-chart-tooltip-lane",
+      {
+        "admin-chart-tooltip-lane--with-fees": legendFeeLabel,
+        "admin-chart-tooltip-lane--with-detail": legendDetailLabel,
+      },
+    ]}
   >
     <Plate
       bind:ref={tooltipEl}
@@ -883,8 +885,10 @@
       <div class="admin-chart-tooltip-meta">
         <span>{activePoint ? formatReadoutDate(activePoint.date) : "—"}</span>
         <span
-          class:is-up={activeDelta !== null && activeDelta > 0}
-          class:is-down={activeDelta !== null && activeDelta < 0}
+          class={{
+            "is-up": activeDelta !== null && activeDelta > 0,
+            "is-down": activeDelta !== null && activeDelta < 0,
+          }}
           title={legendDeltaLabel}
         >
           {activeDelta === null ? "—" : formatDelta(activeDelta)}

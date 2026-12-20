@@ -77,9 +77,10 @@
 {/snippet}
 
 <div
-  class:is-compact={compact}
-  class:is-inline={compact && inline}
-  class="checkout-tariff-facts tariff-limit-facts"
+  class={[
+    "checkout-tariff-facts tariff-limit-facts",
+    { "is-compact": compact, "is-inline": compact && inline },
+  ]}
 >
   <!-- Compact chips skip limits the tariff does not specify: a "?" chip told
        the customer nothing. The full list still names them. -->
@@ -96,7 +97,7 @@
         {@render factValue(fact)}
       </Badge>
     {:else}
-      <div class:adjustable={Boolean(fact.adjustable)} class="checkout-tariff-fact">
+      <div class={["checkout-tariff-fact", { adjustable: Boolean(fact.adjustable) }]}>
         {@render factValue(fact)}
         {@render factLabel(fact)}
       </div>

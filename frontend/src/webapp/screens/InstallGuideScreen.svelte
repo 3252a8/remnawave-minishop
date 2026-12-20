@@ -308,15 +308,18 @@
 
 {#snippet appGrid(entries: typeof appEntries)}
   <div
-    class="install-apps"
-    class:apps-mobile-remainder-one={entries.length % 2 === 1}
-    class:apps-remainder-one={entries.length % 3 === 1}
-    class:apps-remainder-two={entries.length % 3 === 2}
+    class={[
+      "install-apps",
+      {
+        "apps-mobile-remainder-one": entries.length % 2 === 1,
+        "apps-remainder-one": entries.length % 3 === 1,
+        "apps-remainder-two": entries.length % 3 === 2,
+      },
+    ]}
   >
     {#each entries as { app, index } (`${installAppId(app)}:${index}`)}
       <button
-        class="install-app-button motion-enter-card"
-        class:active={selectedAppIndex === index}
+        class={["install-app-button motion-enter-card", { active: selectedAppIndex === index }]}
         style={installMotionStyle(index + 1)}
         type="button"
         aria-pressed={selectedAppIndex === index}
@@ -332,7 +335,7 @@
 {/snippet}
 
 <main class="install-layout">
-  <div class="install-topbar" class:public={publicMode}>
+  <div class={["install-topbar", { public: publicMode }]}>
     {#if !publicMode}
       <ScreenBackLink label={t("wa_back", {}, "Back")} onclick={goHome} />
     {/if}
@@ -358,7 +361,7 @@
           >
             <span class="install-platform-trigger-main">
               {#if selectedPlatform}
-                {@const SelectedFallbackIcon = platformFallbackIcon(selectedPlatform.key)}
+                {const SelectedFallbackIcon = $derived(platformFallbackIcon(selectedPlatform.key))}
                 {#if iconSvg(selectedPlatform.svgIconKey)}
                   <span class="install-svg" aria-hidden="true"
                     >{@html iconSvg(selectedPlatform.svgIconKey)}</span
@@ -380,7 +383,7 @@
           >
             <Select.Viewport class="install-platform-viewport">
               {#each platforms as platform}
-                {@const PlatformFallbackIcon = platformFallbackIcon(platform.key)}
+                {const PlatformFallbackIcon = $derived(platformFallbackIcon(platform.key))}
                 <Select.Item
                   value={platform.key}
                   label={localized(platform.displayName, platform.key)}
@@ -431,9 +434,10 @@
     </Card>
   {:else}
     <div
-      class="install-content-stage motion-height-stage"
-      class:motion-height-locked={stageHeightLocked}
-      class:motion-height-instant={stageHeightInstant}
+      class={[
+        "install-content-stage motion-height-stage",
+        { "motion-height-locked": stageHeightLocked, "motion-height-instant": stageHeightInstant },
+      ]}
       style={installStageStyle}
       bind:this={installContentStage}
     >
@@ -541,7 +545,7 @@
                   layout="icon-column"
                 >
                   {#snippet preview()}
-                    <div class="install-qr-wrap" class:ready={qrDataUrl}>
+                    <div class={["install-qr-wrap", { ready: qrDataUrl }]}>
                       {#if qrDataUrl}
                         <img
                           class="motion-scale-in"

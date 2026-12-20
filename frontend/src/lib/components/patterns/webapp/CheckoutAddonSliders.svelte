@@ -302,7 +302,7 @@
 {#snippet editorControls()}
   <div class="checkout-tariff-editor-facts">
     {#each kinds as kind (kind)}
-      {@const definition = definitionFor(kind)}
+      {const definition = $derived(definitionFor(kind))}
       {#if definition}
         <div class="checkout-tariff-editor-fact">
           <div class="checkout-tariff-editor-copy">
@@ -343,12 +343,16 @@
 {/snippet}
 
 <section
-  class:has-adjustable-limits={hasAdjustableLimits}
-  class:is-editing={editorExpanded}
-  class:is-opening={phase === "opening"}
-  class:is-closing={phase === "closing"}
-  class:is-animating={animating}
-  class="checkout-tariff-card"
+  class={[
+    "checkout-tariff-card",
+    {
+      "has-adjustable-limits": hasAdjustableLimits,
+      "is-editing": editorExpanded,
+      "is-opening": phase === "opening",
+      "is-closing": phase === "closing",
+      "is-animating": animating,
+    },
+  ]}
 >
   {#if hasAdjustableLimits && phase === "compact"}
     <button
@@ -362,8 +366,7 @@
 
   <header class="checkout-tariff-card-head">
     <span
-      class:is-wrapped={titleDescriptionWrapped}
-      class="checkout-tariff-title-line"
+      class={["checkout-tariff-title-line", { "is-wrapped": titleDescriptionWrapped }]}
       bind:this={titleLineElement}
     >
       <strong bind:this={tariffTitleElement}>
@@ -386,8 +389,10 @@
     </span>
     {#if hasAdjustableLimits}
       <button
-        class:checkout-tariff-close={phase !== "compact"}
-        class="checkout-tariff-edit checkout-tariff-toggle"
+        class={[
+          "checkout-tariff-edit checkout-tariff-toggle",
+          { "checkout-tariff-close": phase !== "compact" },
+        ]}
         type="button"
         aria-label={phase !== "compact"
           ? t("wa_close", {}, "Close")

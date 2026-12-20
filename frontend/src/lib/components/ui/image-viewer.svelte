@@ -245,9 +245,7 @@
         </div>
       </header>
       <div
-        class="image-viewer-stage"
-        class:is-zoomed={scale > MIN_SCALE}
-        class:is-dragging={dragging}
+        class={["image-viewer-stage", { "is-zoomed": scale > MIN_SCALE, "is-dragging": dragging }]}
         bind:clientWidth={stageWidth}
         bind:clientHeight={stageHeight}
         role="presentation"

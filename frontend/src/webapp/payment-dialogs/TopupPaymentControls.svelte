@@ -295,7 +295,7 @@
 {/if}
 
 {#snippet payButton()}
-  {@const icon = view !== "bar" && !frame.wide}
+  {const icon = $derived(view !== "bar" && !frame.wide)}
   {#if windows && total}
     <windows.CheckoutTotal
       partnerPrice={priceParts}

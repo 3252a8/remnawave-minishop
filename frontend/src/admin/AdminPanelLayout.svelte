@@ -395,9 +395,10 @@
 </script>
 
 <div
-  class="admin-screen-wrap"
-  class:is-sidebar-open={sidebarOpen}
-  class:is-admin-language-open={adminLanguageGuardActive}
+  class={[
+    "admin-screen-wrap",
+    { "is-sidebar-open": sidebarOpen, "is-admin-language-open": adminLanguageGuardActive },
+  ]}
 >
   {#if sidebarOpen}
     <button
@@ -412,8 +413,10 @@
   {/if}
   {#if adminLanguageGuardActive}
     <button
-      class="language-select-guard"
-      class:language-select-guard--armed={adminLanguageClickGuardArmed}
+      class={[
+        "language-select-guard",
+        { "language-select-guard--armed": adminLanguageClickGuardArmed },
+      ]}
       type="button"
       aria-label={t("wa_close", {}, at("close", {}, "Close"))}
       onpointerdown={closeAdminLanguageFromGuard}
@@ -455,11 +458,10 @@
       <div class="admin-sidebar-section-label">{group.label}</div>
       <nav class="admin-nav" aria-label={group.label}>
         {#each group.items as item (item.id)}
-          {@const NavIcon = dynamicComponent(item.icon)}
+          {const NavIcon = $derived(dynamicComponent(item.icon))}
           <button
             type="button"
-            class="admin-nav-item"
-            class:active={active === item.id}
+            class={["admin-nav-item", { active: active === item.id }]}
             aria-current={active === item.id ? "page" : undefined}
             data-admin-section={item.id}
             onfocus={() => warmSectionComponent(item)}
@@ -547,7 +549,7 @@
   </aside>
 
   <section class="admin-content" inert={drawer.current && sidebarOpen} data-scroll-container>
-    <header class="admin-header" class:is-user-detail={Boolean(usersStore.openedUser)}>
+    <header class={["admin-header", { "is-user-detail": Boolean(usersStore.openedUser) }]}>
       <div style="display:flex; align-items:center; gap:12px; min-width:0;">
         <button
           type="button"
@@ -670,7 +672,7 @@
             >
               {#snippet section()}
                 {#if activeSectionComponent}
-                  {@const ActiveSectionComponent = activeSectionComponent}
+                  {const ActiveSectionComponent = $derived(activeSectionComponent)}
                   <ActiveSectionComponent
                     {api}
                     runtimeViewId={currentSection?.runtimeViewId}

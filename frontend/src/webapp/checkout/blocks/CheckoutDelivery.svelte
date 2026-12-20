@@ -91,8 +91,7 @@
     {#each options as { mail, icon: Icon, title, text } (mail)}
       <button
         type="button"
-        class="co-tile"
-        class:is-active={byEmail === mail}
+        class={["co-tile", { "is-active": byEmail === mail }]}
         role="radio"
         aria-checked={byEmail === mail}
         style:--co-span={3}

@@ -291,8 +291,7 @@
   <!-- One element carries the whole scrim: a huge outer shadow dims the page
        while the element being explained stays untouched inside the cut-out. -->
   <div
-    class="partner-tour-spotlight"
-    class:is-ready={shown}
+    class={["partner-tour-spotlight", { "is-ready": shown }]}
     style={`top:${spotlight.top}px; left:${spotlight.left}px; width:${spotlight.width}px; height:${spotlight.height}px;`}
     aria-hidden="true"
   ></div>
@@ -332,7 +331,7 @@
           <p>{t(current.textKey)}</p>
           <div class="partner-tour-dots" aria-hidden="true">
             {#each steps as _item, index (index)}
-              <span class:active={index + 1 === step}></span>
+              <span class={{ active: index + 1 === step }}></span>
             {/each}
           </div>
           <div class="partner-tour-actions">

@@ -101,8 +101,7 @@
 
 {#if frame.plate}
   <div
-    class="co-poster is-plate"
-    class:is-dragging={pager.dragging}
+    class={["co-poster is-plate", { "is-dragging": pager.dragging }]}
     data-motion={pager.motion}
     {@attach pager.swipe}
   >
@@ -145,8 +144,7 @@
   </div>
 {:else}
   <div
-    class="co-poster"
-    class:is-dragging={pager.dragging}
+    class={["co-poster", { "is-dragging": pager.dragging }]}
     data-motion={pager.motion}
     style:--co-side={marked ? "104px" : null}
     {@attach pager.swipe}
@@ -155,8 +153,7 @@
       <div class="co-poster-stack" data-travel="100">
         {#each tariffs as tariff, place (tariff.key)}
           <b
-            class="co-lead-title co-poster-page"
-            class:is-front={place === index}
+            class={["co-lead-title co-poster-page", { "is-front": place === index }]}
             aria-hidden={place === index ? undefined : "true"}
             style={`--co-chars: ${leadLetters(tariff.title)}; ${posterStyle(pager.offset(place), pager.motion)}`}
           >

@@ -229,7 +229,7 @@
       onReorder={(from, to) => commit(reorderMenuButtonDrafts(buttons, from, to))}
     >
       {#snippet children(button: MenuButtonDraft, index: number)}
-        {@const WebappIcon = iconComponent(button.webapp_icon)}
+        {const WebappIcon = $derived(iconComponent(button.webapp_icon))}
         <div class="menu-buttons-presentation">
           <div class="menu-buttons-field">
             <span class="menu-buttons-field-label">

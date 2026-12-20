@@ -74,9 +74,8 @@
 </script>
 
 <section
-  class="cb-card"
+  class={["cb-card", { "has-error": errorSection === "name" || nameMissing }]}
   data-section="name"
-  class:has-error={errorSection === "name" || nameMissing}
 >
   <h3>{at("checkout_layout_name")}</h3>
   <div class="cb-card-body">
@@ -93,7 +92,7 @@
   </div>
 </section>
 {#if !classic}
-  <section class="cb-card" data-section="looks" class:has-error={errorSection === "looks"}>
+  <section class={["cb-card", { "has-error": errorSection === "looks" }]} data-section="looks">
     <h3>{at("checkout_layout_section_looks")}</h3>
     <CheckoutTariffLooks
       {at}

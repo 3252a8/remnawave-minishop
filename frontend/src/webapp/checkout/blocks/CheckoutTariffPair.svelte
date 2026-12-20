@@ -102,7 +102,7 @@
 {/snippet}
 
 {#if target}
-  <div class="co-pair" class:has-pictures={pictures} class:has-overflow={pictures && overflow}>
+  <div class={["co-pair", { "has-pictures": pictures, "has-overflow": pictures && overflow }]}>
     {#if current}
       <div class="co-pair-card is-current" style:--tariff-accent={current.accent || null}>
         {@render picture(current)}
@@ -144,7 +144,7 @@
           type="button"
           role="radio"
           aria-checked={tariff.key === target.key}
-          class:is-active={tariff.key === target.key}
+          class={{ "is-active": tariff.key === target.key }}
           style:--tariff-accent={tariff.accent || null}
           onclick={() => onSelect(tariff.key)}
         >

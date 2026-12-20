@@ -353,7 +353,7 @@
                 >{money(commission.gross)} · {commission.rate}%</td
               >
               <td data-label={at("partners_col_commission", {}, "Commission")}>
-                <span class:partners-negative={commission.amount < 0}
+                <span class={{ "partners-negative": commission.amount < 0 }}
                   >{money(commission.amount)}</span
                 >
               </td>
@@ -495,10 +495,11 @@
         </thead>
         <tbody>
           {#each pagedLedger as entry (entry.id)}
-            {@const linkedCommission =
+            {const linkedCommission = $derived(
               entry.refKind === "commission"
                 ? partnerCommissions.find((commission) => commission.id === entry.refId)
-                : undefined}
+                : undefined
+            )}
             <tr>
               <td class="admin-cell-mono" data-label={at("partners_col_entry", {}, "Entry")}
                 >{entry.id}</td
@@ -534,7 +535,7 @@
                 >{fmtDateTime(entry.created)}</td
               >
               <td data-label={at("partners_col_amount", {}, "Amount")}>
-                <span class:partners-negative={entry.amount < 0}>{money(entry.amount)}</span>
+                <span class={{ "partners-negative": entry.amount < 0 }}>{money(entry.amount)}</span>
               </td>
               <td data-label={at("partners_col_balance_after", {}, "Balance after")}
                 >{money(entry.balanceAfter)}</td

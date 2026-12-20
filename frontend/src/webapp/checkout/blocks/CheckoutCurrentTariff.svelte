@@ -115,10 +115,7 @@
   </CheckoutLead>
 {:else}
   <div
-    class="co-current"
-    class:is-card={card}
-    class:is-row={!card}
-    class:has-picture={picture}
+    class={["co-current", { "is-card": card, "is-row": !card, "has-picture": picture }]}
     data-tone={accentTone(tariff.accent)}
     style:--tariff-accent={tariff.accent || null}
   >
@@ -137,7 +134,7 @@
       {#if line.length}
         <span class="co-current-facts">
           {#each line as fact, index (fact.kind)}
-            {index ? " · " : ""}<span class:is-grown={fact.grown}
+            {index ? " · " : ""}<span class={{ "is-grown": fact.grown }}
               >{tariffFactLine(fact, t, lang)}</span
             >
           {/each}

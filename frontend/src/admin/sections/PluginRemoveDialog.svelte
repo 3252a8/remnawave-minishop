@@ -45,13 +45,13 @@
       class="plugin-remove-steps"
       aria-label={at("plugins_remove_progress", {}, "Removal progress")}
     >
-      <li class:current={stage === "removing"} class:done={confirmed}>
+      <li class={{ current: stage === "removing", done: confirmed }}>
         {at("plugins_remove_step_package", {}, "Remove plugin from the installation")}
       </li>
-      <li class:current={stage === "restarting"} class:done={stage === "complete"}>
+      <li class={{ current: stage === "restarting", done: stage === "complete" }}>
         {at("plugins_remove_step_restart", {}, "Restart backend and worker")}
       </li>
-      <li class:done={stage === "complete"}>
+      <li class={{ done: stage === "complete" }}>
         {at("plugins_remove_step_ready", {}, "Confirm the application is ready")}
       </li>
     </ol>

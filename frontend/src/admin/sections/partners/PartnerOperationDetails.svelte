@@ -163,7 +163,7 @@
       {/each}
     </section>
     {#if selectedPartner.assignedPromo}
-      {@const offer = selectedPartner.assignedPromo}
+      {const offer = $derived(selectedPartner.assignedPromo)}
       <article class="admin-card partners-promo-card">
         <header>
           <strong>{at("partner_promo_heading")}</strong>
@@ -206,7 +206,7 @@
     </article>
     <div class="partners-detail-actions">
       {#each partnerActions as action (action.key)}
-        {@const ActionIcon = action.icon}
+        {const ActionIcon = $derived(action.icon)}
         <AdminButton
           variant={action.key === "status" && selectedPartner.status === "active"
             ? "dangerSoft"
@@ -289,7 +289,7 @@
             {#each ["approved", "rejected"] as outcome (outcome)}
               <button
                 type="button"
-                class:active={decisionOutcome === outcome}
+                class={{ active: decisionOutcome === outcome }}
                 aria-pressed={decisionOutcome === outcome}
                 onclick={() => (decisionOutcome = outcome as "approved" | "rejected")}
               >
@@ -431,8 +431,10 @@
           </AdminField>
           {#if selectedWithdrawal.method === "crypto"}
             <div
-              class="partners-settlement-field"
-              class:has-error={Boolean(withdrawalSettlementError)}
+              class={[
+                "partners-settlement-field",
+                { "has-error": Boolean(withdrawalSettlementError) },
+              ]}
             >
               <AdminField
                 label={at("partners_settlement_amount", {}, "Crypto settlement amount")}
@@ -457,8 +459,10 @@
       {#if selectedWithdrawal.status === "requested" || selectedWithdrawal.status === "processing"}
         <div class="partners-withdrawal-settlement">
           <div
-            class="partners-settlement-field"
-            class:has-error={Boolean(withdrawalRejectionError)}
+            class={[
+              "partners-settlement-field",
+              { "has-error": Boolean(withdrawalRejectionError) },
+            ]}
           >
             <AdminField
               label={at(

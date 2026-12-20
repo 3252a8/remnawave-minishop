@@ -27,7 +27,7 @@
       src={view.url}
       alt=""
       loading="lazy"
-      class:is-waiting={loaded !== view.url}
+      class={{ "is-waiting": loaded !== view.url }}
       onload={() => (loaded = view.url)}
     />
   {:else if glass}

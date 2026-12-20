@@ -19,13 +19,14 @@
 </script>
 
 <div
-  class:method-grid-single={methods.length === 1}
-  class:method-grid-many={methods.length > 2}
-  class="method-grid"
+  class={[
+    "method-grid",
+    { "method-grid-single": methods.length === 1, "method-grid-many": methods.length > 2 },
+  ]}
 >
   {#each methods as method, index}
-    {@const MethodIcon = icons[index] || WalletCards}
-    <div class:active={index === 1} class="method-card">
+    {const MethodIcon = $derived(icons[index] || WalletCards)}
+    <div class={["method-card", { active: index === 1 }]}>
       <MethodIcon size={18} />
       <span>
         <strong>{method.name}</strong>

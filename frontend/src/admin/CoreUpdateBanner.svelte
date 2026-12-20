@@ -245,7 +245,7 @@
 </script>
 
 {#snippet publicationDate(value?: string | null, showUnknown = false)}
-  {@const date = value ? new Date(value) : null}
+  {const date = $derived(value ? new Date(value) : null)}
   {#if date && !Number.isNaN(date.getTime())}
     <time class="publication-date" datetime={value ?? undefined} title={date.toISOString()}>
       {at("core_update_publication_time", { date: dateFormat.format(date) })}
@@ -299,8 +299,10 @@
           <ol>
             {#each steps.slice(1, 4) as step, idx (step)}
               <li
-                class:current={step === status?.phase}
-                class:done={steps.indexOf(status?.phase || "") > idx + 1}
+                class={{
+                  current: step === status?.phase,
+                  done: steps.indexOf(status?.phase || "") > idx + 1,
+                }}
               >
                 <span class="step-marker"
                   >{#if steps.indexOf(status?.phase || "") > idx + 1}<Check

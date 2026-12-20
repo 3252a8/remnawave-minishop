@@ -90,8 +90,8 @@
     {#if total > 0}
       <div class="admin-tariff-distribution">
         {#each visible as card (card.segment ?? "all")}
-          {@const active = card.segment === picked}
-          <div class="admin-tariff-distribution-row" class:is-active={active}>
+          {const active = $derived(card.segment === picked)}
+          <div class={["admin-tariff-distribution-row", { "is-active": active }]}>
             <button
               type="button"
               class="admin-tariff-distribution-pick"

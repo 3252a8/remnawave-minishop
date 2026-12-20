@@ -132,8 +132,7 @@
     {#each options as option, index (option.key)}
       <button
         type="button"
-        class="co-option co-period-row"
-        class:is-active={option.key === selectedKey}
+        class={["co-option co-period-row", { "is-active": option.key === selectedKey }]}
         role="radio"
         aria-checked={option.key === selectedKey}
         onclick={() => pick(option)}
@@ -155,7 +154,7 @@
 
 <!-- A month costs what it costs: its tile does not repeat the price as a price per month. -->
 {#snippet tileUnit(option: CheckoutPeriodOption)}
-  {@const charged = option.promoPlans?.discounted ?? option.checkoutPlan}
+  {const charged = $derived(option.promoPlans?.discounted ?? option.checkoutPlan)}
   {#if perMonth && option.unitPricePlan && amount(option.unitPricePlan) === amount(charged)}
     <span class="co-unit-price">{option.unitPriceSuffix}</span>
   {:else if perMonth && option.unitPricePlan}
@@ -194,8 +193,7 @@
   <!-- The option the badge points at is a wide card of its own under the
        others, so the order on screen is the order of the arrow keys. -->
   <div
-    class="co-tiles co-period-featured"
-    class:is-line={others.length <= 3}
+    class={["co-tiles co-period-featured", { "is-line": others.length <= 3 }]}
     role="radiogroup"
     aria-label={label}
     {@attach radioGroupKeys}
@@ -203,8 +201,7 @@
     {#each others as option, index (option.key)}
       <button
         type="button"
-        class="co-tile co-period-tile"
-        class:is-active={option.key === selectedKey}
+        class={["co-tile co-period-tile", { "is-active": option.key === selectedKey }]}
         role="radio"
         aria-checked={option.key === selectedKey}
         style:--co-span={spans[index]}
@@ -217,8 +214,7 @@
     {/each}
     <button
       type="button"
-      class="co-tile co-period-tile is-featured"
-      class:is-active={best.key === selectedKey}
+      class={["co-tile co-period-tile is-featured", { "is-active": best.key === selectedKey }]}
       role="radio"
       aria-checked={best.key === selectedKey}
       onclick={() => pick(best)}
@@ -270,7 +266,7 @@
           type="button"
           role="radio"
           aria-checked={option.key === selectedKey}
-          class:is-active={option.key === selectedKey}
+          class={{ "is-active": option.key === selectedKey }}
           onclick={() => pick(option)}
         >
           <span>{periodShortLabel(option.plan, t, lang)}</span>
@@ -317,8 +313,7 @@
     {#each options as option, index (option.key)}
       <button
         type="button"
-        class="co-period-card"
-        class:is-active={option.key === selectedKey}
+        class={["co-period-card", { "is-active": option.key === selectedKey }]}
         role="radio"
         aria-checked={option.key === selectedKey}
         onclick={() => pick(option)}
@@ -335,7 +330,7 @@
     {/each}
   </div>
 {:else if view === "row"}
-  <div class="co-disclosure" class:is-open={rowOpen}>
+  <div class={["co-disclosure", { "is-open": rowOpen }]}>
     <button
       type="button"
       class="co-row-button"

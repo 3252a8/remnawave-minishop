@@ -26,7 +26,7 @@
   } = $props();
 </script>
 
-<div class="cb-row" class:is-wide={wide} class:is-switch={checked !== undefined}>
+<div class={["cb-row", { "is-wide": wide, "is-switch": checked !== undefined }]}>
   <div class="cb-row-name">
     <strong>{label}</strong>
     {#if hint}<small>{hint}</small>{/if}

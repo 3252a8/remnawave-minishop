@@ -664,7 +664,7 @@
       {/key}
     {:else if screen === "install"}
       {#if installGuideScreen.component}
-        {@const Screen = installGuideScreen.component}
+        {const Screen = $derived(installGuideScreen.component)}
         <Screen
           {currentLang}
           {telegramPlatform}
@@ -682,7 +682,7 @@
       {/if}
     {:else if screen === "trial"}
       {#if trialActivationScreen.component}
-        {@const Screen = trialActivationScreen.component}
+        {const Screen = $derived(trialActivationScreen.component)}
         <Screen
           {appSettings}
           {brand}
@@ -704,7 +704,7 @@
       {/if}
     {:else if screen === "invite"}
       {#if inviteScreen.component}
-        {@const Screen = inviteScreen.component}
+        {const Screen = $derived(inviteScreen.component)}
         <Screen
           {referral}
           language={currentLang}
@@ -733,7 +733,7 @@
       {/if}
     {:else if screen === "partner"}
       {#if partnerScreen.component}
-        {@const Screen = partnerScreen.component}
+        {const Screen = $derived(partnerScreen.component)}
         <Screen
           {api}
           {copyText}
@@ -746,7 +746,7 @@
       {/if}
     {:else if screen === "devices"}
       {#if devicesScreen.component}
-        {@const Screen = devicesScreen.component}
+        {const Screen = $derived(devicesScreen.component)}
         <Screen
           account={String(user?.id ?? "")}
           {devicesBusy}
@@ -769,7 +769,7 @@
     {:else if screen === "support"}
       {#if supportStore.openedTicketId}
         {#if supportTicketScreen.component}
-          {@const Screen = supportTicketScreen.component}
+          {const Screen = $derived(supportTicketScreen.component)}
           <Screen
             maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
             locale={currentLang}
@@ -784,7 +784,7 @@
           <ScreenLoading screen={supportTicketScreen} {t} />
         {/if}
       {:else if supportScreen.component}
-        {@const Screen = supportScreen.component}
+        {const Screen = $derived(supportScreen.component)}
         <Screen
           maxSubjectLength={appSettings?.support_ticket_max_subject_length || 160}
           locale={currentLang}
@@ -865,7 +865,7 @@
       <NotificationSettingsScreen {api} {emailAuthEnabled} {goSettings} {t} {user} />
     {:else if screen === "payment-history"}
       {#if paymentHistoryScreen.component}
-        {@const Screen = paymentHistoryScreen.component}
+        {const Screen = $derived(paymentHistoryScreen.component)}
         <Screen {api} {currentLang} {goSettings} {t} />
       {:else}
         <ScreenLoading screen={paymentHistoryScreen} {t} />
@@ -890,7 +890,7 @@
       />
     {:else if screen === "surveys"}
       {#if surveyScreen.component}
-        {@const Screen = surveyScreen.component}
+        {const Screen = $derived(surveyScreen.component)}
         <Screen
           {api}
           account={String(user?.id ?? "")}
@@ -902,7 +902,7 @@
       {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
     {:else if screen === "status"}
       {#if statusScreen.component}
-        {@const Screen = statusScreen.component}
+        {const Screen = $derived(statusScreen.component)}
         <Screen
           {currentLang}
           {statusStore}

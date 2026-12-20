@@ -64,12 +64,11 @@
 </script>
 
 {#snippet entry(item: CheckoutEditorStep, name: string, line: string)}
-  {@const Icon = STEP_ICONS[item]}
+  {const Icon = $derived(STEP_ICONS[item])}
   <button
     type="button"
-    class="cb-rail-item"
+    class={["cb-rail-item", { "has-error": errorStep === item }]}
     data-step={item}
-    class:has-error={errorStep === item}
     title={compact ? [name, line].filter(Boolean).join(" · ") : undefined}
     aria-current={step === item ? "page" : undefined}
     onclick={() => onselect(item)}
@@ -78,17 +77,15 @@
     <span>{name}</span>
     {#if line}<small
         data-step-state
-        class:is-changed={item !== "template" && item !== BASE_SCREEN && changed[item] && !plain}
-        >{line}</small
+        class={{
+          "is-changed": item !== "template" && item !== BASE_SCREEN && changed[item] && !plain,
+        }}>{line}</small
       >{/if}
   </button>
 {/snippet}
 
 <nav
-  class="cb-rail"
-  class:is-compact={compact}
-  class:has-before={before}
-  class:has-after={after}
+  class={["cb-rail", { "is-compact": compact, "has-before": before, "has-after": after }]}
   aria-label={at("checkout_layout_screens")}
   {@attach keepVisible}
   {@attach watchEdges}

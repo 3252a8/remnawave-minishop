@@ -81,8 +81,7 @@
      the facts this user actually has. Tap opens the full card. -->
 <li>
   <div
-    class="admin-user-mobile-card"
-    class:bulk-selected={selected}
+    class={["admin-user-mobile-card", { "bulk-selected": selected }]}
     data-mobile-user-id={user.user_id}
     {@attach openUserOnClick(onopen)}
   >

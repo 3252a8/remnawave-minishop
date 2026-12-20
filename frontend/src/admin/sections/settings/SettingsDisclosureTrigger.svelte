@@ -65,8 +65,7 @@
     <span class={titleClass}>
       {#if logoUrl || logoFallback}
         <span
-          class="admin-provider-logo"
-          class:admin-provider-logo-emoji={logoEmoji}
+          class={["admin-provider-logo", { "admin-provider-logo-emoji": logoEmoji }]}
           title={logoLabel || title}
           aria-hidden="true"
         >

@@ -104,8 +104,7 @@
 </script>
 
 <div
-  class={["cb-preview", tone.value === "light" && "theme-light"]}
-  class:is-fill={fill}
+  class={[["cb-preview", tone.value === "light" && "theme-light"], { "is-fill": fill }]}
   data-device={device}
   data-scenario={scenario}
   data-window={resolved.window[device]}
@@ -139,8 +138,8 @@
       {/each}
     </div>
     {#if large}
-      {@const name = at(
-        large.on ? "checkout_layout_preview_back" : "checkout_layout_preview_large"
+      {const name = $derived(
+        at(large.on ? "checkout_layout_preview_back" : "checkout_layout_preview_large")
       )}
       <button
         type="button"

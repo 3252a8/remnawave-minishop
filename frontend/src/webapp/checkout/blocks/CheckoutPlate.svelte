@@ -47,7 +47,7 @@
 </script>
 
 {#snippet cell(item: PlateCell)}
-  <span class="co-plate-cell" class:is-next={item.next}>
+  <span class={["co-plate-cell", { "is-next": item.next }]}>
     <small>{item.label}</small>
     <b>{item.value}</b>
   </span>
@@ -56,8 +56,7 @@
 {#if !headless}
   <CheckoutMark {label} {corner} />
   <div
-    class="co-plate-head"
-    class:is-stacked={below}
+    class={["co-plate-head", { "is-stacked": below }]}
     style:--co-side={note && !below ? "144px" : "0px"}
   >
     <b class="co-lead-title" style:--co-chars={length || leadLetters(title)}>

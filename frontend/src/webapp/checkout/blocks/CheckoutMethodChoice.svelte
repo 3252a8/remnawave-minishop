@@ -86,19 +86,17 @@
 <!-- Arrow keys pick a method in an open list; inside the row a pick closes it. -->
 {#snippet list(keys: boolean)}
   <div
-    class="co-option-list co-method-list"
-    class:is-unused={unused}
+    class={["co-option-list co-method-list", { "is-unused": unused }]}
     role="radiogroup"
     aria-label={t("wa_payment_method")}
     {@attach keys && radioGroupKeys}
   >
     {#each methods as method (String(method.id || ""))}
-      {@const reason = paymentMethodDisabledReason(method, t)}
-      {@const active = isChosen(method)}
+      {const reason = $derived(paymentMethodDisabledReason(method, t))}
+      {const active = $derived(isChosen(method))}
       <button
         type="button"
-        class="co-option co-method-row"
-        class:is-active={active}
+        class={["co-option co-method-row", { "is-active": active }]}
         role="radio"
         aria-checked={active}
         disabled={disabled || Boolean(method.disabled)}
@@ -132,7 +130,7 @@
     {onSelect}
   />
 {:else if view === "row" || view === "strip"}
-  <div class="co-disclosure" class:is-open={open}>
+  <div class={["co-disclosure", { "is-open": open }]}>
     <button
       type="button"
       class="co-row-button"
@@ -158,22 +156,20 @@
 {:else if view === "tiles"}
   <span class="checkout-block-caption">{caption}</span>
   <div
-    class="co-tiles co-method-tiles"
-    class:is-compact={compact}
-    class:is-unused={unused}
+    class={["co-tiles co-method-tiles", { "is-compact": compact, "is-unused": unused }]}
     role="radiogroup"
     aria-label={t("wa_payment_method")}
     {@attach radioGroupKeys}
   >
     {#each tiles as method, index (String(method.id || ""))}
-      {@const reason = paymentMethodDisabledReason(method, t)}
-      {@const active = isChosen(method)}
+      {const reason = $derived(paymentMethodDisabledReason(method, t))}
+      {const active = $derived(isChosen(method))}
       <button
         type="button"
-        class="co-tile co-method-tile"
-        class:is-active={active}
-        class:is-locked={method.disabled}
-        class:is-apart={apart(method)}
+        class={[
+          "co-tile co-method-tile",
+          { "is-active": active, "is-locked": method.disabled, "is-apart": apart(method) },
+        ]}
         role="radio"
         aria-checked={active}
         disabled={disabled || Boolean(method.disabled)}

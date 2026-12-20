@@ -400,7 +400,7 @@
 {/snippet}
 
 {#snippet renderWebhookHint(webhook: NonNullable<GroupWebhook>)}
-  {@const displayValue = webhook.url || webhook.path}
+  {const displayValue = $derived(webhook.url || webhook.path)}
   <div class="admin-webhook-hint">
     <div class="admin-webhook-hint-meta">
       <strong>{at("settings_provider_webhook_url", {}, "Webhook URL")}</strong>
@@ -441,7 +441,7 @@
 {/snippet}
 
 {#snippet renderGroupedFields(section: AdminSettingsSection, group: SettingsSubsection)}
-  {@const fieldGroups = semanticFieldGroups(section, group)}
+  {const fieldGroups = $derived(semanticFieldGroups(section, group))}
   {#if section.id === "notifications" && group.id === "notification_delivery"}
     <NotificationDeliveryMatrix
       {at}
@@ -498,20 +498,27 @@
 
 {#snippet renderField(field: AdminSettingField)}
   {#if field.key !== "TELEGRAM_CUSTOM_EMOJI_LIBRARY_JSON"}
-    {@const dirtySecret = settingsDirty[field.key]}
-    {@const canRevealSecret = Boolean(
-      field.secret && !dirtySecret?.deleted && String(dirtySecret?.value ?? "")
+    {const dirtySecret = $derived(settingsDirty[field.key])}
+    {const canRevealSecret = $derived(
+      Boolean(field.secret && !dirtySecret?.deleted && String(dirtySecret?.value ?? ""))
     )}
-    {@const revealed = canRevealSecret && isSecretRevealed(field.key)}
-    {@const valueSource = settingsFieldValueSourceLabel(at, field, settingsDirty[field.key])}
+    {const revealed = $derived(canRevealSecret && isSecretRevealed(field.key))}
+    {const valueSource = $derived(
+      settingsFieldValueSourceLabel(at, field, settingsDirty[field.key])
+    )}
     <div
-      class="admin-setting"
-      class:admin-setting--full-width={field.type === "menu_buttons" ||
-        field.type === "telegram_menu" ||
-        field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
-        field.key === "PAYMENT_METHODS_ORDER"}
-      class:is-overridden={isOverridden(field)}
-      class:is-search-highlighted={highlightedSettingKey === field.key}
+      class={[
+        "admin-setting",
+        {
+          "admin-setting--full-width":
+            field.type === "menu_buttons" ||
+            field.type === "telegram_menu" ||
+            field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
+            field.key === "PAYMENT_METHODS_ORDER",
+          "is-overridden": isOverridden(field),
+          "is-search-highlighted": highlightedSettingKey === field.key,
+        },
+      ]}
       data-settings-anchor={settingsFieldAnchorKey(field.key)}
       tabindex="-1"
     >
@@ -609,9 +616,9 @@
             oninput={fieldInputHandler(field)}
           />
         {:else if field.type === "icon"}
-          {@const selectedIconName = iconValue(field)}
-          {@const image = paymentSettingImage(selectedIconName, field.provider_logo_url)}
-          {@const SelectedIcon = iconComponent(selectedIconName)}
+          {const selectedIconName = $derived(iconValue(field))}
+          {const image = $derived(paymentSettingImage(selectedIconName, field.provider_logo_url))}
+          {const SelectedIcon = $derived(iconComponent(selectedIconName))}
           <AdminButton
             class="admin-icon-picker-trigger"
             variant="ghost"
@@ -811,8 +818,10 @@
           {#each settingsSearchResults as result (result.key)}
             <button
               type="button"
-              class="admin-settings-search-result"
-              class:is-active={highlightedSettingKey === result.key}
+              class={[
+                "admin-settings-search-result",
+                { "is-active": highlightedSettingKey === result.key },
+              ]}
               role="option"
               aria-selected={highlightedSettingKey === result.key}
               onpointerdown={(event) => handleSettingsSearchResultPointerDown(event, result)}
@@ -869,10 +878,12 @@
       {onOpenSettingsPath}
     />
     {#each visibleSettingsSections as section (section.id)}
-      {@const dirtyInSection = section.fields.filter((f) => Boolean(settingsDirty[f.key])).length}
-      {@const overriddenInSection = section.fields.filter((f) => isOverridden(f)).length}
-      {@const sectionIsOpen = settingsOpenSections.includes(section.id)}
-      {@const sectionContentId = settingsDisclosureId("section", section.id)}
+      {const dirtyInSection = $derived(
+        section.fields.filter((f) => Boolean(settingsDirty[f.key])).length
+      )}
+      {const overriddenInSection = $derived(section.fields.filter((f) => isOverridden(f)).length)}
+      {const sectionIsOpen = $derived(settingsOpenSections.includes(section.id))}
+      {const sectionContentId = $derived(settingsDisclosureId("section", section.id))}
       <section class="admin-accordion-item admin-card">
         <SettingsDisclosureTrigger
           anchorKey={settingsSectionAnchorKey(section.id)}
@@ -885,9 +896,9 @@
           title={sectionTitle(section.id)}
         />
         {#if sectionIsOpen}
-          {@const groups = groupSectionFields(section)}
-          {@const rootGroup = groups.find((g) => !g.label)}
-          {@const labelGroups = groups.filter((g) => g.label)}
+          {const groups = $derived(groupSectionFields(section))}
+          {const rootGroup = $derived(groups.find((g) => !g.label))}
+          {const labelGroups = $derived(groups.filter((g) => g.label))}
           <div id={sectionContentId} class="admin-accordion-content" data-state="open">
             <div class="admin-settings-fields">
               {#if section.id === "login_methods"}
@@ -913,17 +924,17 @@
               {#if labelGroups.length}
                 <div class="admin-subsection-accordion">
                   {#each labelGroups as group (group.id)}
-                    {@const subDirty = group.fields.filter((f) =>
-                      Boolean(settingsDirty[f.key])
-                    ).length}
-                    {@const subOverridden = group.fields.filter((f) => isOverridden(f)).length}
-                    {@const subsectionIsOpen = (settingsOpenSubsections[section.id] || []).includes(
-                      group.id
+                    {const subDirty = $derived(
+                      group.fields.filter((f) => Boolean(settingsDirty[f.key])).length
                     )}
-                    {@const subsectionContentId = settingsDisclosureId(
-                      "subsection",
-                      section.id,
-                      group.id
+                    {const subOverridden = $derived(
+                      group.fields.filter((f) => isOverridden(f)).length
+                    )}
+                    {const subsectionIsOpen = $derived(
+                      (settingsOpenSubsections[section.id] || []).includes(group.id)
+                    )}
+                    {const subsectionContentId = $derived(
+                      settingsDisclosureId("subsection", section.id, group.id)
                     )}
                     <section class="admin-settings-subsection">
                       <SettingsDisclosureTrigger

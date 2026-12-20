@@ -128,9 +128,12 @@
     {/if}
     {#each methods as method, index (method.id)}
       <article
-        class="partner-method-card"
-        class:invalid={duplicateMethodIds.includes(method.id) ||
-          networkConfigurationInvalid(method)}
+        class={[
+          "partner-method-card",
+          {
+            invalid: duplicateMethodIds.includes(method.id) || networkConfigurationInvalid(method),
+          },
+        ]}
       >
         <button
           class="partner-method-main"

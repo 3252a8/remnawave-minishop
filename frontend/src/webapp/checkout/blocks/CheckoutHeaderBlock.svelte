@@ -68,10 +68,14 @@
 {/snippet}
 
 <div
-  class="co-header"
-  class:is-hero={view === "hero"}
-  class:is-center={view === "center"}
-  class:is-caption={view === "caption"}
+  class={[
+    "co-header",
+    {
+      "is-hero": view === "hero",
+      "is-center": view === "center",
+      "is-caption": view === "caption",
+    },
+  ]}
   data-view={view}
 >
   <div class="co-header-row">
@@ -111,7 +115,7 @@
   {#if stepCount > 1}
     <div class="co-progress" aria-hidden="true">
       {#each Array.from({ length: stepCount }, (_, index) => index) as index (index)}
-        <span class:is-done={index <= stepIndex} transition:line></span>
+        <span class={{ "is-done": index <= stepIndex }} transition:line></span>
       {/each}
     </div>
   {/if}

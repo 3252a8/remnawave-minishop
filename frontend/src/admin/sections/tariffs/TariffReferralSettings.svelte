@@ -184,14 +184,20 @@
   <div class="admin-card-body admin-trial-settings-body">
     <div class="admin-settings-field-groups admin-trial-settings-groups">
       <section
-        class="admin-settings-field-group"
-        class:is-dirty={isSettingDirty("REFERRAL_PROGRAM_ENABLED", settingsDirty)}
+        class={[
+          "admin-settings-field-group",
+          { "is-dirty": isSettingDirty("REFERRAL_PROGRAM_ENABLED", settingsDirty) },
+        ]}
       >
         <div class="admin-settings-field-group-body">
           <div
-            class="admin-setting admin-trial-setting-row"
-            class:is-dirty={isSettingDirty("REFERRAL_PROGRAM_ENABLED", settingsDirty)}
-            class:is-search-highlighted={highlightedSettingKey === "REFERRAL_PROGRAM_ENABLED"}
+            class={[
+              "admin-setting admin-trial-setting-row",
+              {
+                "is-dirty": isSettingDirty("REFERRAL_PROGRAM_ENABLED", settingsDirty),
+                "is-search-highlighted": highlightedSettingKey === "REFERRAL_PROGRAM_ENABLED",
+              },
+            ]}
             data-settings-anchor={settingsFieldAnchorKey("REFERRAL_PROGRAM_ENABLED")}
             tabindex="-1"
           >
@@ -243,8 +249,10 @@
       </section>
 
       <section
-        class="admin-settings-field-group"
-        class:is-dirty={dirtyCount(REFERRAL_LINK_SETTINGS_KEYS, settingsDirty)}
+        class={[
+          "admin-settings-field-group",
+          { "is-dirty": dirtyCount(REFERRAL_LINK_SETTINGS_KEYS, settingsDirty) },
+        ]}
       >
         <header class="admin-settings-field-group-head">
           <div class="admin-settings-field-group-head-copy">
@@ -269,9 +277,13 @@
         </header>
         <div class="admin-settings-field-group-body">
           <div
-            class="admin-setting admin-trial-setting-row"
-            class:is-dirty={isSettingDirty("INVITE_LINK_PREFIX", settingsDirty)}
-            class:is-search-highlighted={highlightedSettingKey === "INVITE_LINK_PREFIX"}
+            class={[
+              "admin-setting admin-trial-setting-row",
+              {
+                "is-dirty": isSettingDirty("INVITE_LINK_PREFIX", settingsDirty),
+                "is-search-highlighted": highlightedSettingKey === "INVITE_LINK_PREFIX",
+              },
+            ]}
             data-settings-anchor={settingsFieldAnchorKey("INVITE_LINK_PREFIX")}
             tabindex="-1"
           >
@@ -312,9 +324,13 @@
             </div>
           </div>
           <div
-            class="admin-setting admin-trial-setting-row"
-            class:is-dirty={isSettingDirty("REFERRAL_WEBAPP_LINK_ENABLED", settingsDirty)}
-            class:is-search-highlighted={highlightedSettingKey === "REFERRAL_WEBAPP_LINK_ENABLED"}
+            class={[
+              "admin-setting admin-trial-setting-row",
+              {
+                "is-dirty": isSettingDirty("REFERRAL_WEBAPP_LINK_ENABLED", settingsDirty),
+                "is-search-highlighted": highlightedSettingKey === "REFERRAL_WEBAPP_LINK_ENABLED",
+              },
+            ]}
             data-settings-anchor={settingsFieldAnchorKey("REFERRAL_WEBAPP_LINK_ENABLED")}
             tabindex="-1"
           >
@@ -372,9 +388,13 @@
           </div>
 
           <div
-            class="admin-setting admin-trial-setting-row"
-            class:is-dirty={isSettingDirty("REFERRAL_TELEGRAM_LINK_ENABLED", settingsDirty)}
-            class:is-search-highlighted={highlightedSettingKey === "REFERRAL_TELEGRAM_LINK_ENABLED"}
+            class={[
+              "admin-setting admin-trial-setting-row",
+              {
+                "is-dirty": isSettingDirty("REFERRAL_TELEGRAM_LINK_ENABLED", settingsDirty),
+                "is-search-highlighted": highlightedSettingKey === "REFERRAL_TELEGRAM_LINK_ENABLED",
+              },
+            ]}
             data-settings-anchor={settingsFieldAnchorKey("REFERRAL_TELEGRAM_LINK_ENABLED")}
             tabindex="-1"
           >
@@ -442,8 +462,10 @@
       </section>
 
       <section
-        class="admin-settings-field-group"
-        class:is-dirty={dirtyCount(REFERRAL_WELCOME_KEYS, settingsDirty)}
+        class={[
+          "admin-settings-field-group",
+          { "is-dirty": dirtyCount(REFERRAL_WELCOME_KEYS, settingsDirty) },
+        ]}
       >
         <header class="admin-settings-field-group-head">
           <div class="admin-settings-field-group-head-copy">
@@ -469,9 +491,13 @@
         <div class="admin-settings-field-group-body">
           {#each welcomeAmounts as field (field.key)}
             <div
-              class="admin-setting admin-trial-setting-row"
-              class:is-dirty={isSettingDirty(field.key, settingsDirty)}
-              class:is-search-highlighted={highlightedSettingKey === field.key}
+              class={[
+                "admin-setting admin-trial-setting-row",
+                {
+                  "is-dirty": isSettingDirty(field.key, settingsDirty),
+                  "is-search-highlighted": highlightedSettingKey === field.key,
+                },
+              ]}
               data-settings-anchor={settingsFieldAnchorKey(field.key)}
               tabindex="-1"
             >
@@ -508,10 +534,14 @@
           {/each}
 
           <div
-            class="admin-setting admin-trial-setting-row"
-            class:is-dirty={isSettingDirty("REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL", settingsDirty)}
-            class:is-search-highlighted={highlightedSettingKey ===
-              "REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL"}
+            class={[
+              "admin-setting admin-trial-setting-row",
+              {
+                "is-dirty": isSettingDirty("REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL", settingsDirty),
+                "is-search-highlighted":
+                  highlightedSettingKey === "REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL",
+              },
+            ]}
             data-settings-anchor={settingsFieldAnchorKey("REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL")}
             tabindex="-1"
           >
@@ -609,8 +639,10 @@
       </section>
 
       <section
-        class="admin-settings-field-group"
-        class:is-dirty={dirtyCount(REFERRAL_RULE_KEYS, settingsDirty)}
+        class={[
+          "admin-settings-field-group",
+          { "is-dirty": dirtyCount(REFERRAL_RULE_KEYS, settingsDirty) },
+        ]}
       >
         <header class="admin-settings-field-group-head">
           <div class="admin-settings-field-group-head-copy">
@@ -636,9 +668,13 @@
         <div class="admin-settings-field-group-body">
           {#each referralRules as rule (rule.key)}
             <div
-              class="admin-setting admin-trial-setting-row"
-              class:is-dirty={isSettingDirty(rule.key, settingsDirty)}
-              class:is-search-highlighted={highlightedSettingKey === rule.key}
+              class={[
+                "admin-setting admin-trial-setting-row",
+                {
+                  "is-dirty": isSettingDirty(rule.key, settingsDirty),
+                  "is-search-highlighted": highlightedSettingKey === rule.key,
+                },
+              ]}
               data-settings-anchor={settingsFieldAnchorKey(rule.key)}
               tabindex="-1"
             >

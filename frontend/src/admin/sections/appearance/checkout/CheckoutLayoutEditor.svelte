@@ -770,7 +770,7 @@
             {/if}
           </header>
           {#if builtin || own.madeFrom}
-            {@const from = own.madeFrom}
+            {const from = $derived(own.madeFrom)}
             <CheckoutOwnNote
               {at}
               source={from ? layoutName(labels, from.key, from.name, currentLang) : title}

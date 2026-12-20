@@ -251,7 +251,7 @@
 </script>
 
 {#snippet methodDetails(method: string, label: string, primary = false)}
-  {@const reward = offers.get(method)}
+  {const reward = $derived(offers.get(method))}
   {#if label || reward}
     <span class="security-method-details">
       {#if primary}
@@ -389,8 +389,8 @@
         {/if}
       {/if}
       {#each externalProviders as provider (provider)}
-        {@const identity = externalIdentities.find((item) => item.provider === provider)}
-        {@const label = authProviderName(provider, t)}
+        {const identity = $derived(externalIdentities.find((item) => item.provider === provider))}
+        {const label = $derived(authProviderName(provider, t))}
         {#if identity}
           <div class="settings-row security-deletable-row">
             <ProviderLogo {provider} size={21} />
@@ -453,11 +453,10 @@
       </div>
       <div class="settings-list security-email-addresses">
         {#each emailAddresses as address (address.email)}
-          {@const addressEmail = String(address.email || "")}
-          {@const selected = addressEmail === selectedNotificationEmail}
+          {const addressEmail = $derived(String(address.email || ""))}
+          {const selected = $derived(addressEmail === selectedNotificationEmail)}
           <button
-            class="settings-row security-notification-email-row"
-            class:is-selected={selected}
+            class={["settings-row security-notification-email-row", { "is-selected": selected }]}
             type="button"
             onclick={() => chooseNotificationEmail(addressEmail)}
             disabled={busy || !address.verified}

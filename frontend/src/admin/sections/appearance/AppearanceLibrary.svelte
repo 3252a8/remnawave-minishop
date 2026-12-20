@@ -286,8 +286,7 @@
       {#each filtered as theme (theme.key)}
         <article
           data-theme-key={theme.key}
-          class="library-theme-card"
-          class:active={active === theme.key}
+          class={["library-theme-card", { active: active === theme.key }]}
         >
           <div class="card-preview-wrap">
             <AppearanceThemePreview
@@ -374,8 +373,7 @@
         </article>
       {/each}
       {#if !query}<div
-          class="theme-add-card"
-          class:dragging={addCardDragging}
+          class={["theme-add-card", { dragging: addCardDragging }]}
           role="button"
           tabindex={blocked ? -1 : 0}
           aria-disabled={blocked}

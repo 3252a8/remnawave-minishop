@@ -287,16 +287,18 @@
         class="plugin-apply-steps"
         aria-label={at("plugins_apply_progress", {}, "Change progress")}
       >
-        <li class:current={operation.stage === "changing"} class:done={operation.confirmed}>
+        <li class={{ current: operation.stage === "changing", done: operation.confirmed }}>
           {at("plugins_apply_step_change", {}, "Save the plugin change")}
         </li>
         <li
-          class:current={operation.stage === "restarting"}
-          class:done={operation.stage === "complete"}
+          class={{
+            current: operation.stage === "restarting",
+            done: operation.stage === "complete",
+          }}
         >
           {at("plugins_remove_step_restart", {}, "Restart backend and worker")}
         </li>
-        <li class:done={operation.stage === "complete"}>
+        <li class={{ done: operation.stage === "complete" }}>
           {at("plugins_remove_step_ready", {}, "Confirm the application is ready")}
         </li>
       </ol>

@@ -36,8 +36,10 @@
   <Card compact class="server-status-card">
     <button type="button" class="server-status-card-action" onclick={openStatus}>
       <span
-        class:status-problem={!isExternalLink && status.status !== "operational"}
-        class="server-status-card-icon"
+        class={[
+          "server-status-card-icon",
+          { "status-problem": !isExternalLink && status.status !== "operational" },
+        ]}
       >
         <Activity size={19} />
       </span>
