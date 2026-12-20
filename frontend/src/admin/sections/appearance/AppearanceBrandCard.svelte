@@ -4,7 +4,7 @@
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
   import { FileInput, Input } from "$components/ui/index.js";
   import { Switch } from "$components/ui/primitives.js";
-  import { onDestroy } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
   import type { BrandInfo } from "$lib/admin/appearanceOptions";
   import type {
     SettingField,
@@ -23,6 +23,7 @@
     appearanceDirtyCount = 0,
     settingsSaving = false,
     themesSaving = false,
+    children,
     onSave,
   }: {
     at: TranslateFn;
@@ -32,6 +33,7 @@
     appearanceDirtyCount?: number;
     settingsSaving?: boolean;
     themesSaving?: boolean;
+    children: Snippet;
     onSave: () => void | Promise<void>;
   } = $props();
 
@@ -348,6 +350,7 @@
               {at("appearance_logo_upload_url", {}, "From URL")}
             </AdminButton>
           </div>
+          <div class="appearance-logo-bounds">{@render children()}</div>
         </section>
       </div>
     </div>

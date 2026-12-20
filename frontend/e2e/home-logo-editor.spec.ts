@@ -4,8 +4,12 @@ test("the operator adjusts the real home logo and applies the draft to the admin
   context,
 }) => {
   await page.goto("/demo/runtime/admin/appearance");
+  await page.locator(".appearance-preferences-trigger").click();
   const popup = context.waitForEvent("page");
-  await page.getByRole("button", { name: "Изменить границы на главной" }).first().click();
+  await page
+    .locator(".appearance-brand-settings")
+    .getByRole("button", { name: "Изменить границы на главной" })
+    .click();
   const cabinet = await popup;
   const panel = cabinet.locator(".logo-editor-panel");
   await expect(panel).toBeVisible();

@@ -761,7 +761,24 @@
     {settingsSaving}
     {themesSaving}
     onSave={saveAppearance}
-  />
+  >
+    {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
+      {@const variant = themeVariant(theme)}
+      <HomeLogoPreview
+        {at}
+        prepare={() => prepareLogoPreview(theme.key, variant)}
+        height={(mode) => homeLogoScale(theme, mode, variant)}
+        width={(mode) =>
+          Number(
+            customThemeTokens(theme, variant)["home_logo_width_" + mode] ??
+              homeLogoScale(theme, mode, variant)
+          )}
+        setHeight={(mode, value) => setThemeHomeLogoScale(theme, mode, value, variant)}
+        setWidth={(mode, value) =>
+          setCustomThemeToken(theme, "home_logo_width_" + mode, String(value), variant)}
+      />
+    {/each}
+  </AppearanceBrandCard>
 {/snippet}
 
 {#snippet defaultEditor()}
@@ -872,22 +889,6 @@
     onpreview={previewTheme}
     oncapture={captureTheme}
   />
-  {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
-    {@const variant = themeVariant(theme)}
-    <HomeLogoPreview
-      {at}
-      prepare={() => prepareLogoPreview(theme.key, variant)}
-      height={(mode) => homeLogoScale(theme, mode, variant)}
-      width={(mode) =>
-        Number(
-          customThemeTokens(theme, variant)["home_logo_width_" + mode] ??
-            homeLogoScale(theme, mode, variant)
-        )}
-      setHeight={(mode, value) => setThemeHomeLogoScale(theme, mode, value, variant)}
-      setWidth={(mode, value) =>
-        setCustomThemeToken(theme, "home_logo_width_" + mode, String(value), variant)}
-    />
-  {/each}
   <CheckoutLayoutsPanel {at} {currentLang} {onSettingsSaved} />
   <HomeBannersPanel
     {at}

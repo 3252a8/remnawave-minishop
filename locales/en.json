@@ -5192,7 +5192,7 @@
   "admin_appearance_brand_sub": "Upload a logo as a file or from a URL",
   "admin_appearance_brand_title": "Logo",
   "admin_appearance_preferences_title": "Appearance settings",
-  "admin_appearance_preferences_sub": "Behavior and branding",
+  "admin_appearance_preferences_sub": "Behavior, branding and logo",
   "admin_appearance_favicon_upload_failed": "Failed to upload favicon",
   "admin_appearance_favicon_upload_file": "Upload favicon",
   "admin_appearance_favicon_upload_url": "From URL",

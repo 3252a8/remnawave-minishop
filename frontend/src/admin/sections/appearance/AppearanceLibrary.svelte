@@ -216,7 +216,7 @@
       >
         <span>
           <strong>{at("appearance_preferences_title", {}, "Appearance settings")}</strong>
-          <small>{at("appearance_preferences_sub", {}, "Behavior and branding")}</small>
+          <small>{at("appearance_preferences_sub", {}, "Behavior, branding and logo")}</small>
         </span>
         <ChevronDown size={17} />
       </button>

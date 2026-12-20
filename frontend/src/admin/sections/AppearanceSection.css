@@ -5,13 +5,13 @@
 
 .appearance-logo-grid {
   display: grid;
-  grid-template-columns: minmax(150px, 180px) minmax(0, 1fr);
-  gap: 18px;
-  align-items: stretch;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
 }
 
 .appearance-favicon-grid {
-  grid-template-columns: minmax(132px, 140px) minmax(0, 520px);
+  padding-top: 16px;
   border-top: 1px solid var(--admin-border);
 }
 
@@ -20,8 +20,7 @@
   align-items: center;
   justify-content: center;
   grid-row: 1;
-  width: auto;
-  height: 100%;
+  width: 100%;
   aspect-ratio: 1 / 1;
   justify-self: start;
   padding: 10px;
@@ -31,10 +30,47 @@
   background: color-mix(in srgb, var(--admin-surface-2) 54%, var(--admin-surface));
 }
 
-.appearance-favicon-preview {
-  width: 140px;
-  height: 140px;
-  max-width: 100%;
+.appearance-logo-bounds {
+  display: grid;
+  grid-column: 1 / -1;
+}
+
+.appearance-brand-settings {
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.appearance-logo-grid .appearance-control-card {
+  min-width: 0;
+  gap: 12px;
+}
+
+@media (min-width: 721px) {
+  .appearance-logo-grid .appearance-control-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .appearance-logo-grid .appearance-url-row,
+  .appearance-logo-grid .appearance-switch {
+    grid-column: 1 / -1;
+  }
+
+  .appearance-logo-grid .appearance-url-row {
+    grid-row: 2;
+  }
+
+  .appearance-logo-bounds {
+    grid-area: 1 / 2;
+  }
+
+  .appearance-favicon-grid .appearance-control-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .appearance-favicon-grid .appearance-switch {
+    grid-area: 1 / 1;
+  }
 }
 
 .appearance-logo-image {
@@ -244,8 +280,8 @@
 
 .appearance-brand-accordion-content {
   display: grid;
-  gap: 18px;
-  padding: 0 0 16px;
+  gap: 16px;
+  padding-bottom: 4px;
 }
 
 .appearance-theme-section {

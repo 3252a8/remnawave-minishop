@@ -5192,7 +5192,7 @@
   "admin_appearance_brand_sub": "Загрузите логотип файлом или по ссылке",
   "admin_appearance_brand_title": "Логотип",
   "admin_appearance_preferences_title": "Настройки оформления",
-  "admin_appearance_preferences_sub": "Поведение и брендинг",
+  "admin_appearance_preferences_sub": "Поведение, брендинг и логотип",
   "admin_appearance_favicon_upload_failed": "Не удалось загрузить favicon",
   "admin_appearance_favicon_upload_file": "Загрузить favicon",
   "admin_appearance_favicon_upload_url": "По ссылке",
