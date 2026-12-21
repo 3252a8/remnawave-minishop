@@ -369,9 +369,7 @@
       : subscriptionEndDateText
   );
   const statusCardClass = $derived(
-    ["status-card", subscriptionExpiryWarning ? "status-card-warning" : ""]
-      .filter(Boolean)
-      .join(" ")
+    subscriptionExpiryWarning ? "status-card status-card-warning" : "status-card"
   );
   const autoRenewVisible = $derived(
     Boolean(subscription?.active && subscription?.auto_renew_available)

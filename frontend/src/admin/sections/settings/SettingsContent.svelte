@@ -47,13 +47,7 @@
     loginProviderHelpTitle,
     loginProviderOfficialUrl,
   } from "$lib/admin/loginProviderSetup.js";
-  import {
-    settingsDirtyCountLabel,
-    settingsFieldsCountLabel,
-    settingsFieldValueSourceLabel,
-    settingsOverriddenCountLabel,
-    settingsParamsCountLabel,
-  } from "./disclosureLabels";
+  import * as labels from "./disclosureLabels";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type { SettingsSearchEntry } from "$lib/admin/settingsSearch";
@@ -504,7 +498,7 @@
     )}
     {const revealed = $derived(canRevealSecret && isSecretRevealed(field.key))}
     {const valueSource = $derived(
-      settingsFieldValueSourceLabel(at, field, settingsDirty[field.key])
+      labels.settingsFieldValueSourceLabel(at, field, settingsDirty[field.key])
     )}
     <div
       class={[
@@ -551,13 +545,7 @@
         {/if}
       </div>
       <div class="admin-setting-control">
-        {#if field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON"}
-          <MaintenanceAppearanceField
-            {at}
-            value={valueFor(field)}
-            onchange={(next) => markFieldDirty(field.key, next)}
-          />
-        {:else if field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON"}
+        {#if field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" || field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON"}
           <MaintenanceAppearanceField
             {at}
             value={valueFor(field)}
@@ -888,11 +876,11 @@
         <SettingsDisclosureTrigger
           anchorKey={settingsSectionAnchorKey(section.id)}
           contentId={sectionContentId}
-          countLabel={settingsParamsCountLabel(at, section.fields.length)}
-          dirtyLabel={settingsDirtyCountLabel(at, dirtyInSection)}
+          countLabel={labels.settingsParamsCountLabel(at, section.fields.length)}
+          dirtyLabel={labels.settingsDirtyCountLabel(at, dirtyInSection)}
           onToggle={() => toggleSettingsSection(section.id)}
           open={sectionIsOpen}
-          overriddenLabel={settingsOverriddenCountLabel(at, overriddenInSection)}
+          overriddenLabel={labels.settingsOverriddenCountLabel(at, overriddenInSection)}
           title={sectionTitle(section.id)}
         />
         {#if sectionIsOpen}
@@ -940,12 +928,12 @@
                       <SettingsDisclosureTrigger
                         anchorKey={settingsSubsectionAnchorKey(section.id, group.id)}
                         contentId={subsectionContentId}
-                        countLabel={settingsFieldsCountLabel(at, group.fields.length)}
-                        dirtyLabel={settingsDirtyCountLabel(at, subDirty)}
+                        countLabel={labels.settingsFieldsCountLabel(at, group.fields.length)}
+                        dirtyLabel={labels.settingsDirtyCountLabel(at, subDirty)}
                         level="subsection"
                         onToggle={() => toggleSettingsSubsection(section.id, group.id)}
                         open={subsectionIsOpen}
-                        overriddenLabel={settingsOverriddenCountLabel(at, subOverridden)}
+                        overriddenLabel={labels.settingsOverriddenCountLabel(at, subOverridden)}
                         logoFallback={group.providerInfo?.logoFallback || ""}
                         logoEmoji={section.id === "payments" && group.id === "balance"}
                         logoLabel={group.providerInfo?.label || subsectionTitle(group)}
