@@ -113,7 +113,8 @@ export const WINDOWS_95_THEME: PreviewTheme = {
   enabled: true,
   default: false,
   css_file: "style.css",
-  assets_version: 18,
+  use_primary_accent: false,
+  assets_version: 19,
   active_variant: "light",
   tokens: {
     color_scheme: "light",
@@ -131,7 +132,8 @@ export const ASCII_THEME: PreviewTheme = {
   enabled: true,
   default: false,
   css_file: "style.css",
-  assets_version: 11,
+  use_primary_accent: false,
+  assets_version: 12,
   active_variant: "dark",
   tokens: {
     color_scheme: "dark",

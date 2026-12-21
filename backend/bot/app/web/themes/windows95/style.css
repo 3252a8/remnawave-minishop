@@ -1,4 +1,15 @@
-@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap&subset=cyrillic");
+@font-face {
+  font-family: "Press Start 2P";
+  font-display: swap;
+  src: url("/webapp-theme-assets/windows95/fonts/latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Press Start 2P";
+  font-display: swap;
+  src: url("/webapp-theme-assets/windows95/fonts/cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
 
 .theme-key-windows95 {
   color-scheme: light;
@@ -57,45 +68,6 @@
   --admin-text: #000000;
   --admin-muted: #202020;
   --admin-dim: #404040;
-  --win95-icon-arrow-left: url("/webapp-theme-assets/windows95/icons/arrow-left.png?v=9");
-  --win95-icon-arrow-right: url("/webapp-theme-assets/windows95/icons/arrow-right.png?v=9");
-  --win95-icon-bitcoin: url("/webapp-theme-assets/windows95/icons/bitcoin.png?v=9");
-  --win95-icon-check: url("/webapp-theme-assets/windows95/icons/check.png?v=9");
-  --win95-icon-chevrons: url("/webapp-theme-assets/windows95/icons/chevrons.png?v=9");
-  --win95-icon-coins: url("/webapp-theme-assets/windows95/icons/coins.png?v=9");
-  --win95-icon-dashboard: url("/webapp-theme-assets/windows95/icons/dashboard.png?v=9");
-  --win95-icon-database: url("/webapp-theme-assets/windows95/icons/database.png?v=9");
-  --win95-icon-download: url("/webapp-theme-assets/windows95/icons/download.png?v=9");
-  --win95-icon-error: url("/webapp-theme-assets/windows95/icons/error.png?v=9");
-  --win95-icon-file-text: url("/webapp-theme-assets/windows95/icons/file-text.png?v=9");
-  --win95-icon-folder: url("/webapp-theme-assets/windows95/icons/folder.png?v=9");
-  --win95-icon-gift: url("/webapp-theme-assets/windows95/icons/gift.png?v=9");
-  --win95-icon-globe: url("/webapp-theme-assets/windows95/icons/globe.png?v=9");
-  --win95-icon-help: url("/webapp-theme-assets/windows95/icons/help.png?v=9");
-  --win95-icon-home: url("/webapp-theme-assets/windows95/icons/home.png?v=9");
-  --win95-icon-info: url("/webapp-theme-assets/windows95/icons/info.png?v=9");
-  --win95-icon-key: url("/webapp-theme-assets/windows95/icons/key.png?v=9");
-  --win95-icon-lock: url("/webapp-theme-assets/windows95/icons/lock.png?v=9");
-  --win95-icon-megaphone: url("/webapp-theme-assets/windows95/icons/megaphone.png?v=9");
-  --win95-icon-paintbrush: url("/webapp-theme-assets/windows95/icons/paintbrush.png?v=9");
-  --win95-icon-payment-card: url("/webapp-theme-assets/windows95/icons/payment-card.png?v=9");
-  --win95-icon-print: url("/webapp-theme-assets/windows95/icons/print.png?v=9");
-  --win95-icon-refresh: url("/webapp-theme-assets/windows95/icons/refresh.png?v=9");
-  --win95-icon-save: url("/webapp-theme-assets/windows95/icons/save.png?v=9");
-  --win95-icon-search: url("/webapp-theme-assets/windows95/icons/search.png?v=9");
-  --win95-icon-send: url("/webapp-theme-assets/windows95/icons/send.png?v=9");
-  --win95-icon-settings: url("/webapp-theme-assets/windows95/icons/settings.png?v=9");
-  --win95-icon-shield: url("/webapp-theme-assets/windows95/icons/shield.png?v=9");
-  --win95-icon-smartphone: url("/webapp-theme-assets/windows95/icons/smartphone.png?v=9");
-  --win95-icon-sliders: url("/webapp-theme-assets/windows95/icons/sliders.png?v=9");
-  --win95-icon-sparkles: url("/webapp-theme-assets/windows95/icons/sparkles.png?v=9");
-  --win95-icon-tag: url("/webapp-theme-assets/windows95/icons/tag.png?v=9");
-  --win95-icon-ticket: url("/webapp-theme-assets/windows95/icons/ticket.png?v=9");
-  --win95-icon-trash: url("/webapp-theme-assets/windows95/icons/trash.png?v=9");
-  --win95-icon-user: url("/webapp-theme-assets/windows95/icons/user.png?v=9");
-  --win95-icon-users: url("/webapp-theme-assets/windows95/icons/users.png?v=9");
-  --win95-icon-warning: url("/webapp-theme-assets/windows95/icons/warning.png?v=9");
-  --win95-icon-x: url("/webapp-theme-assets/windows95/icons/x.png?v=9");
 }
 
 /* A Windows-style high-contrast dark mode. Classic raised controls remain
@@ -103,7 +75,7 @@
    to a dark system palette. */
 .theme-key-windows95.theme-variant-dark {
   color-scheme: dark;
-  --accent: #1084d0;
+  --accent: #19659f;
   --bg: #101820;
   --panel: #2d2d2d;
   --panel-2: #3a3a3a;
@@ -163,473 +135,397 @@
   border-radius: 0 !important;
 }
 
-.theme-key-windows95 svg.lucide-arrow-left,
+/* Only replace named pictograms. Respect the size requested by the control:
+   a 16px caption glyph must not push the label or the hit area aside. */
+.theme-key-windows95 svg:is(
+  .lucide-activity,
+  .lucide-arrow-down,
+  .lucide-arrow-left,
+  .lucide-arrow-right,
+  .lucide-arrow-up,
+  .lucide-bitcoin,
+  .lucide-blocks,
+  .lucide-calendar,
+  .lucide-calendar-days,
+  .lucide-check,
+  .lucide-check-check,
+  .lucide-check-circle-2,
+  .lucide-chevrons-up-down,
+  .lucide-circle-check,
+  .lucide-circle-check-big,
+  .lucide-circle-question-mark,
+  .lucide-circle-x,
+  .lucide-clock,
+  .lucide-coins,
+  .lucide-copy,
+  .lucide-credit-card,
+  .lucide-credit-card-check,
+  .lucide-database,
+  .lucide-dollar-sign,
+  .lucide-download,
+  .lucide-earth,
+  .lucide-external-link,
+  .lucide-file-text,
+  .lucide-gift,
+  .lucide-globe,
+  .lucide-globe-2,
+  .lucide-grip-vertical,
+  .lucide-handshake,
+  .lucide-headset,
+  .lucide-history,
+  .lucide-home,
+  .lucide-house,
+  .lucide-info,
+  .lucide-key,
+  .lucide-languages,
+  .lucide-laptop,
+  .lucide-layout-dashboard,
+  .lucide-life-buoy,
+  .lucide-list,
+  .lucide-list-checks,
+  .lucide-lock,
+  .lucide-lock-keyhole,
+  .lucide-mail,
+  .lucide-megaphone,
+  .lucide-menu,
+  .lucide-message-circle,
+  .lucide-message-square,
+  .lucide-message-square-plus,
+  .lucide-monitor,
+  .lucide-network,
+  .lucide-paintbrush,
+  .lucide-palette,
+  .lucide-pencil,
+  .lucide-plus,
+  .lucide-qr-code,
+  .lucide-refresh-cw,
+  .lucide-repeat-2,
+  .lucide-save,
+  .lucide-search,
+  .lucide-send,
+  .lucide-server,
+  .lucide-settings,
+  .lucide-share-2,
+  .lucide-shield,
+  .lucide-shield-check,
+  .lucide-shopping-cart,
+  .lucide-sliders,
+  .lucide-sliders-horizontal,
+  .lucide-sliders-vertical,
+  .lucide-smartphone,
+  .lucide-sparkles,
+  .lucide-square-pen,
+  .lucide-tablet,
+  .lucide-tag,
+  .lucide-target,
+  .lucide-ticket,
+  .lucide-trash-2,
+  .lucide-triangle-alert,
+  .lucide-type,
+  .lucide-upload,
+  .lucide-user,
+  .lucide-user-round,
+  .lucide-users,
+  .lucide-users-round,
+  .lucide-wallet,
+  .lucide-wallet-cards,
+  .lucide-x
+) {
+  flex: none;
+  background: var(--win95-button-icon) center / contain no-repeat;
+  image-rendering: pixelated;
+  filter: none !important;
+  color: transparent !important;
+  stroke: transparent !important;
+  fill: transparent !important;
+}
+
+.theme-key-windows95 svg.lucide-plus {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/add.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-arrow-left {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/arrow-left.png?v=9");
+}
+
 .theme-key-windows95 svg.lucide-arrow-right,
-.theme-key-windows95 svg.lucide-bitcoin,
+.theme-key-windows95 svg.lucide-arrow-up,
+.theme-key-windows95 svg.lucide-arrow-down {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/arrow-right.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-bitcoin {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/bitcoin.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-calendar-days,
+.theme-key-windows95 svg.lucide-calendar {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/calendar.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-credit-card,
+.theme-key-windows95 svg.lucide-credit-card-check {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/card.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-shopping-cart {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/cart.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-message-square,
+.theme-key-windows95 svg.lucide-message-square-plus,
+.theme-key-windows95 svg.lucide-message-circle {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/chat.png?v=9");
+}
+
 .theme-key-windows95 svg.lucide-check,
 .theme-key-windows95 svg.lucide-check-circle-2,
 .theme-key-windows95 svg.lucide-circle-check,
 .theme-key-windows95 svg.lucide-circle-check-big,
-.theme-key-windows95 svg.lucide-chevrons-up-down,
-.theme-key-windows95 svg.lucide-circle-x,
-.theme-key-windows95 svg.lucide-coins,
-.theme-key-windows95 svg.lucide-copy,
-.theme-key-windows95 svg.lucide-credit-card,
-.theme-key-windows95 svg.lucide-database,
-.theme-key-windows95 svg.lucide-download,
-.theme-key-windows95 svg.lucide-earth,
-.theme-key-windows95 svg.lucide-external-link,
-.theme-key-windows95 svg.lucide-file-text,
-.theme-key-windows95 svg.lucide-gift,
-.theme-key-windows95 svg.lucide-globe-2,
-.theme-key-windows95 svg.lucide-grip-vertical,
-.theme-key-windows95 svg.lucide-home,
-.theme-key-windows95 svg.lucide-house,
-.theme-key-windows95 svg.lucide-info,
-.theme-key-windows95 svg.lucide-key,
-.theme-key-windows95 svg.lucide-life-buoy,
-.theme-key-windows95 svg.lucide-layout-dashboard,
-.theme-key-windows95 svg.lucide-lock,
-.theme-key-windows95 svg.lucide-lock-keyhole,
-.theme-key-windows95 svg.lucide-mail,
-.theme-key-windows95 svg.lucide-megaphone,
-.theme-key-windows95 svg.lucide-message-square,
-.theme-key-windows95 svg.lucide-message-square-plus,
-.theme-key-windows95 svg.lucide-monitor,
-.theme-key-windows95 svg.lucide-paintbrush,
-.theme-key-windows95 svg.lucide-plus,
-.theme-key-windows95 svg.lucide-qr-code,
-.theme-key-windows95 svg.lucide-refresh-cw,
-.theme-key-windows95 svg.lucide-save,
-.theme-key-windows95 svg.lucide-search,
-.theme-key-windows95 svg.lucide-send,
-.theme-key-windows95 svg.lucide-share-2,
-.theme-key-windows95 svg.lucide-settings,
-.theme-key-windows95 svg.lucide-shield,
-.theme-key-windows95 svg.lucide-sliders,
-.theme-key-windows95 svg.lucide-smartphone,
-.theme-key-windows95 svg.lucide-sparkles,
-.theme-key-windows95 svg.lucide-tag,
-.theme-key-windows95 svg.lucide-ticket,
-.theme-key-windows95 svg.lucide-trash-2,
-.theme-key-windows95 svg.lucide-triangle-alert,
-.theme-key-windows95 svg.lucide-user,
-.theme-key-windows95 svg.lucide-user-round,
-.theme-key-windows95 svg.lucide-users,
-.theme-key-windows95 svg.lucide-users-round,
-.theme-key-windows95 svg.lucide-wallet-cards,
-.theme-key-windows95 svg.lucide-x {
-  flex: 0 0 auto;
-  width: 22px !important;
-  height: 22px !important;
-  color: transparent !important;
-  stroke: transparent !important;
-  fill: transparent !important;
-  background-image: var(--win95-button-icon);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  image-rendering: pixelated;
-  filter: none !important;
-}
-
-.theme-key-windows95 svg.lucide-arrow-left {
-  --win95-button-icon: var(--win95-icon-arrow-left);
-}
-
-.theme-key-windows95 svg.lucide-arrow-right {
-  --win95-button-icon: var(--win95-icon-arrow-right);
-}
-
-.theme-key-windows95 svg.lucide-bitcoin {
-  --win95-button-icon: var(--win95-icon-bitcoin);
-}
-
-.theme-key-windows95 svg.lucide-check,
-.theme-key-windows95 svg.lucide-check-circle-2,
-.theme-key-windows95 svg.lucide-circle-check,
-.theme-key-windows95 svg.lucide-circle-check-big {
-  --win95-button-icon: var(--win95-icon-check);
+.theme-key-windows95 svg.lucide-check-check {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/check.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-chevrons-up-down {
-  --win95-button-icon: var(--win95-icon-chevrons);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/chevrons.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-coins {
-  --win95-button-icon: var(--win95-icon-coins);
+.theme-key-windows95 svg.lucide-history,
+.theme-key-windows95 svg.lucide-clock {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/clock.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-circle-x,
 .theme-key-windows95 svg.lucide-x {
-  --win95-button-icon: var(--win95-icon-x);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/close.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-coins,
+.theme-key-windows95 svg.lucide-dollar-sign {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/coins.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-sliders-vertical,
+.theme-key-windows95 svg.lucide-sliders-horizontal {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/controls.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-copy {
-  --win95-button-icon: var(--win95-icon-file-text);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/copy.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-credit-card,
-.theme-key-windows95 svg.lucide-wallet-cards {
-  --win95-button-icon: var(--win95-icon-payment-card);
+.theme-key-windows95 svg.lucide-layout-dashboard {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/dashboard.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-database {
-  --win95-button-icon: var(--win95-icon-database);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/database.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-download {
-  --win95-button-icon: var(--win95-icon-download);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/download.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-earth,
-.theme-key-windows95 svg.lucide-external-link,
-.theme-key-windows95 svg.lucide-globe-2 {
-  --win95-button-icon: var(--win95-icon-globe);
+.theme-key-windows95 svg.lucide-circle-x {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/error.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-grip-vertical {
-  --win95-button-icon: var(--win95-icon-sliders);
+.theme-key-windows95 svg.lucide-external-link {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/external.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-file-text {
-  --win95-button-icon: var(--win95-icon-file-text);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/file-text.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-gift {
-  --win95-button-icon: var(--win95-icon-gift);
+.theme-key-windows95 svg.lucide-earth,
+.theme-key-windows95 svg.lucide-globe-2,
+.theme-key-windows95 svg.lucide-globe {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/globe.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-handshake {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/handshake.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-life-buoy,
+.theme-key-windows95 svg.lucide-headset {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/headset.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-circle-question-mark {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/help.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-home,
 .theme-key-windows95 svg.lucide-house {
-  --win95-button-icon: var(--win95-icon-home);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/home.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-info {
-  --win95-button-icon: var(--win95-icon-info);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/info.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-key {
-  --win95-button-icon: var(--win95-icon-key);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/key.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-life-buoy {
-  --win95-button-icon: var(--win95-icon-help);
+.theme-key-windows95 svg.lucide-languages {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/language.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-layout-dashboard {
-  --win95-button-icon: var(--win95-icon-dashboard);
+.theme-key-windows95 svg.lucide-laptop {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/laptop.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-list,
+.theme-key-windows95 svg.lucide-list-checks {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/list.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-lock,
 .theme-key-windows95 svg.lucide-lock-keyhole {
-  --win95-button-icon: var(--win95-icon-lock);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/lock.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-mail {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/mail.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-megaphone {
-  --win95-button-icon: var(--win95-icon-megaphone);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/megaphone.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-mail,
-.theme-key-windows95 svg.lucide-message-square,
-.theme-key-windows95 svg.lucide-message-square-plus,
-.theme-key-windows95 svg.lucide-send {
-  --win95-button-icon: var(--win95-icon-send);
+.theme-key-windows95 svg.lucide-menu {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/menu.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-monitor {
-  --win95-button-icon: var(--win95-icon-dashboard);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/monitor.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-paintbrush {
-  --win95-button-icon: var(--win95-icon-paintbrush);
+.theme-key-windows95 svg.lucide-share-2,
+.theme-key-windows95 svg.lucide-network {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/network.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-plus {
-  --win95-button-icon: var(--win95-icon-folder);
+.theme-key-windows95 svg.lucide-paintbrush,
+.theme-key-windows95 svg.lucide-palette {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/paintbrush.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-pencil,
+.theme-key-windows95 svg.lucide-square-pen {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/pencil.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-smartphone,
+.theme-key-windows95 svg.lucide-tablet {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/phone.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-blocks {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/plugin.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-gift {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/present.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-activity {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/pulse.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-qr-code {
-  --win95-button-icon: var(--win95-icon-key);
-}
-
-.theme-key-windows95 svg.lucide-refresh-cw {
-  --win95-button-icon: var(--win95-icon-refresh);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/qr.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-save {
-  --win95-button-icon: var(--win95-icon-save);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/save.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-search {
-  --win95-button-icon: var(--win95-icon-search);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/search.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-share-2 {
-  --win95-button-icon: var(--win95-icon-send);
+.theme-key-windows95 svg.lucide-send {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/send.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-server {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/server.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-settings {
-  --win95-button-icon: var(--win95-icon-settings);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/settings.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-shield {
-  --win95-button-icon: var(--win95-icon-shield);
+.theme-key-windows95 svg.lucide-shield,
+.theme-key-windows95 svg.lucide-shield-check {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/shield.png?v=9");
 }
 
+.theme-key-windows95 svg.lucide-grip-vertical,
 .theme-key-windows95 svg.lucide-sliders {
-  --win95-button-icon: var(--win95-icon-sliders);
-}
-
-.theme-key-windows95 svg.lucide-smartphone {
-  --win95-button-icon: var(--win95-icon-smartphone);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/sliders.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-sparkles {
-  --win95-button-icon: var(--win95-icon-sparkles);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/sparkles.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-repeat-2 {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/switch.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-refresh-cw {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/sync.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-tag {
-  --win95-button-icon: var(--win95-icon-tag);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/tag.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-target {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/target.png?v=9");
+}
+
+.theme-key-windows95 svg.lucide-type {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/text.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-ticket {
-  --win95-button-icon: var(--win95-icon-ticket);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/ticket.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-trash-2 {
-  --win95-button-icon: var(--win95-icon-trash);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/trash.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-triangle-alert {
-  --win95-button-icon: var(--win95-icon-warning);
+.theme-key-windows95 svg.lucide-upload {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/upload.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-user,
 .theme-key-windows95 svg.lucide-user-round {
-  --win95-button-icon: var(--win95-icon-user);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/user.png?v=9");
 }
 
 .theme-key-windows95 svg.lucide-users,
 .theme-key-windows95 svg.lucide-users-round {
-  --win95-button-icon: var(--win95-icon-users);
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/users.png?v=9");
 }
 
-.theme-key-windows95 :is(
-  svg.lucide-arrow-left,
-  svg.lucide-arrow-right,
-  svg.lucide-bitcoin,
-  svg.lucide-check,
-  svg.lucide-check-circle-2,
-  svg.lucide-chevrons-up-down,
-  svg.lucide-circle-check,
-  svg.lucide-circle-check-big,
-  svg.lucide-circle-x,
-  svg.lucide-coins,
-  svg.lucide-copy,
-  svg.lucide-credit-card,
-  svg.lucide-database,
-  svg.lucide-download,
-  svg.lucide-earth,
-  svg.lucide-external-link,
-  svg.lucide-file-text,
-  svg.lucide-gift,
-  svg.lucide-globe-2,
-  svg.lucide-grip-vertical,
-  svg.lucide-home,
-  svg.lucide-house,
-  svg.lucide-info,
-  svg.lucide-key,
-  svg.lucide-life-buoy,
-  svg.lucide-layout-dashboard,
-  svg.lucide-lock,
-  svg.lucide-lock-keyhole,
-  svg.lucide-mail,
-  svg.lucide-megaphone,
-  svg.lucide-message-square,
-  svg.lucide-message-square-plus,
-  svg.lucide-monitor,
-  svg.lucide-paintbrush,
-  svg.lucide-plus,
-  svg.lucide-qr-code,
-  svg.lucide-refresh-cw,
-  svg.lucide-save,
-  svg.lucide-search,
-  svg.lucide-send,
-  svg.lucide-share-2,
-  svg.lucide-settings,
-  svg.lucide-shield,
-  svg.lucide-sliders,
-  svg.lucide-smartphone,
-  svg.lucide-sparkles,
-  svg.lucide-tag,
-  svg.lucide-ticket,
-  svg.lucide-trash-2,
-  svg.lucide-triangle-alert,
-  svg.lucide-user,
-  svg.lucide-user-round,
-  svg.lucide-users,
-  svg.lucide-users-round,
-  svg.lucide-wallet-cards,
-  svg.lucide-x
-) *,
-.theme-key-windows95 :is(
-  svg.lucide-arrow-left,
-  svg.lucide-arrow-right,
-  svg.lucide-bitcoin,
-  svg.lucide-check,
-  svg.lucide-check-circle-2,
-  svg.lucide-chevrons-up-down,
-  svg.lucide-circle-check,
-  svg.lucide-circle-check-big,
-  svg.lucide-circle-x,
-  svg.lucide-coins,
-  svg.lucide-copy,
-  svg.lucide-credit-card,
-  svg.lucide-database,
-  svg.lucide-download,
-  svg.lucide-earth,
-  svg.lucide-external-link,
-  svg.lucide-file-text,
-  svg.lucide-gift,
-  svg.lucide-globe-2,
-  svg.lucide-home,
-  svg.lucide-house,
-  svg.lucide-info,
-  svg.lucide-key,
-  svg.lucide-life-buoy,
-  svg.lucide-layout-dashboard,
-  svg.lucide-lock,
-  svg.lucide-lock-keyhole,
-  svg.lucide-mail,
-  svg.lucide-megaphone,
-  svg.lucide-message-square,
-  svg.lucide-message-square-plus,
-  svg.lucide-monitor,
-  svg.lucide-paintbrush,
-  svg.lucide-plus,
-  svg.lucide-qr-code,
-  svg.lucide-refresh-cw,
-  svg.lucide-save,
-  svg.lucide-search,
-  svg.lucide-send,
-  svg.lucide-share-2,
-  svg.lucide-settings,
-  svg.lucide-shield,
-  svg.lucide-sliders,
-  svg.lucide-smartphone,
-  svg.lucide-sparkles,
-  svg.lucide-tag,
-  svg.lucide-ticket,
-  svg.lucide-trash-2,
-  svg.lucide-triangle-alert,
-  svg.lucide-user,
-  svg.lucide-user-round,
-  svg.lucide-users,
-  svg.lucide-users-round,
-  svg.lucide-wallet-cards,
-  svg.lucide-x
-) {
-  color: transparent !important;
-  stroke: transparent !important;
-  fill: transparent !important;
+.theme-key-windows95 svg.lucide-wallet-cards,
+.theme-key-windows95 svg.lucide-wallet {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/wallet.png?v=9");
 }
 
-/* Icons the UI started using after the first bitmap pass. They reuse the
- * closest existing 16-colour bitmap — rotated where the glyph is the same
- * arrow — so no icon renders as a stray vector outline among the pixels. */
-.theme-key-windows95 :is(
-  svg.lucide-arrow-down,
-  svg.lucide-arrow-up,
-  svg.lucide-check-check,
-  svg.lucide-circle-question-mark,
-  svg.lucide-dollar-sign,
-  svg.lucide-history,
-  svg.lucide-languages,
-  svg.lucide-shield-check,
-  svg.lucide-type,
-  svg.lucide-upload
-) *,
-.theme-key-windows95 :is(
-  svg.lucide-arrow-down,
-  svg.lucide-arrow-up,
-  svg.lucide-check-check,
-  svg.lucide-circle-question-mark,
-  svg.lucide-dollar-sign,
-  svg.lucide-history,
-  svg.lucide-languages,
-  svg.lucide-shield-check,
-  svg.lucide-type,
-  svg.lucide-upload
-) {
-  color: transparent !important;
-  stroke: transparent !important;
-  fill: transparent !important;
+.theme-key-windows95 svg.lucide-triangle-alert {
+  --win95-button-icon: url("/webapp-theme-assets/windows95/icons/warning.png?v=9");
 }
 
-.theme-key-windows95 svg.lucide-arrow-down,
-.theme-key-windows95 svg.lucide-arrow-up,
-.theme-key-windows95 svg.lucide-check-check,
-.theme-key-windows95 svg.lucide-circle-question-mark,
-.theme-key-windows95 svg.lucide-dollar-sign,
-.theme-key-windows95 svg.lucide-history,
-.theme-key-windows95 svg.lucide-languages,
-.theme-key-windows95 svg.lucide-shield-check,
-.theme-key-windows95 svg.lucide-type,
-.theme-key-windows95 svg.lucide-upload {
-  flex: 0 0 auto;
-  width: 22px !important;
-  height: 22px !important;
-  background-image: var(--win95-button-icon);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  image-rendering: pixelated;
-  filter: none !important;
-}
-
-.theme-key-windows95 svg.lucide-check-check {
-  --win95-button-icon: var(--win95-icon-check);
-}
-
-.theme-key-windows95 svg.lucide-circle-question-mark {
-  --win95-button-icon: var(--win95-icon-help);
-}
-
-.theme-key-windows95 svg.lucide-dollar-sign {
-  --win95-button-icon: var(--win95-icon-coins);
-}
-
-.theme-key-windows95 svg.lucide-history {
-  --win95-button-icon: var(--win95-icon-refresh);
-}
-
-.theme-key-windows95 svg.lucide-languages {
-  --win95-button-icon: var(--win95-icon-globe);
-}
-
-.theme-key-windows95 svg.lucide-shield-check {
-  --win95-button-icon: var(--win95-icon-shield);
-}
-
-.theme-key-windows95 svg.lucide-type {
-  --win95-button-icon: var(--win95-icon-file-text);
-}
-
-.theme-key-windows95 svg.lucide-arrow-up {
-  --win95-button-icon: var(--win95-icon-arrow-right);
-  transform: rotate(-90deg);
-}
-
-.theme-key-windows95 svg.lucide-arrow-down {
-  --win95-button-icon: var(--win95-icon-arrow-right);
-  transform: rotate(90deg);
-}
-
-.theme-key-windows95 svg.lucide-upload {
-  --win95-button-icon: var(--win95-icon-download);
-  transform: rotate(180deg);
-}
+.theme-key-windows95 svg.lucide-arrow-up { transform: rotate(-90deg); }
+.theme-key-windows95 svg.lucide-arrow-down { transform: rotate(90deg); }
 
 .theme-key-windows95,
 .theme-key-windows95 button,
@@ -749,7 +645,7 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
   display: block;
   height: 18px;
   margin: -14px -14px 12px;
-  background: linear-gradient(90deg, var(--accent), #1084d0);
+  background: var(--win-caption);
   border-bottom: 2px solid #000000;
 }
 
@@ -859,14 +755,14 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 .theme-key-windows95 .support-create-panel,
 .theme-key-windows95 .ticket-composer,
 .theme-key-windows95 .support-message-scroll {
-  background: #c0c0c0;
+  background: var(--panel);
 }
 
 .theme-key-windows95 .trial-card-facts span,
 .theme-key-windows95 .trial-activation-facts div {
   border: 2px solid;
   border-color: #404040 #ffffff #ffffff #404040;
-  background: #dfdfdf;
+  background: var(--panel-2);
   box-shadow:
     inset 1px 1px 0 #808080,
     inset -1px -1px 0 #ffffff;
@@ -899,7 +795,7 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 
 .theme-key-windows95 .link-button:hover:not(:disabled),
 .theme-key-windows95 .support-status-tabs-trigger:hover {
-  background: color-mix(in srgb, var(--accent) 16%, #c0c0c0);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
 }
 
 .theme-key-windows95 .support-status-tabs-trigger b,
@@ -1062,18 +958,23 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 }
 
 .theme-key-windows95 .progress {
-  height: 8px;
-  margin-top: 12px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 999px !important;
-  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  height: 14px;
+  padding: 3px;
+  display: flex;
+  box-shadow: var(--win-inset);
+  background: var(--panel-2);
+  --win-fill: var(--win-bar);
 }
 
 .theme-key-windows95 .progress span {
-  border-radius: inherit !important;
-  background: linear-gradient(90deg, var(--accent), #1084d0);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  position: static;
+  background: repeating-linear-gradient(to right, var(--win-fill) 0 8px, transparent 8px 10px);
+  box-shadow: none;
+}
+
+.theme-key-windows95 .progress[data-state="reached"],
+.theme-key-windows95 :is(.traffic-card-depleted, .premium-traffic-card-limited) .progress {
+  --win-fill: var(--danger);
 }
 
 .theme-key-windows95 .language-select-item {
@@ -1150,7 +1051,7 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 }
 
 .theme-key-windows95 .admin-header {
-  background: linear-gradient(90deg, var(--accent), #1084d0);
+  background: var(--win-caption);
   color: #ffffff;
 }
 
@@ -1778,10 +1679,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
     inset -1px -1px 0 #808080;
 }
 
-.theme-key-windows95 .admin-switch-thumb {
-  box-shadow: none;
-}
-
 .theme-key-windows95 .premium-traffic-card-limited {
   border-color: #ffffff #404040 #404040 #ffffff;
 }
@@ -1806,8 +1703,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 }
 
 .theme-key-windows95 .pending-payment-facts > span,
-.theme-key-windows95 .trial-card-facts span,
-.theme-key-windows95 .trial-activation-facts div,
 .theme-key-windows95 .admin-user-log-content {
   border: 2px solid;
   border-color: #404040 #ffffff #ffffff #404040;
@@ -2534,19 +2429,6 @@ body:has(.theme-key-windows95) .app-toast {
   opacity: 0.4;
 }
 
-/* A plus is a plus here, not the "new folder" bitmap. */
-.theme-key-windows95 .co-stepper-button svg.lucide-plus,
-.theme-key-windows95 .co-stepper-button svg.lucide-plus * {
-  color: inherit !important;
-  stroke: currentColor !important;
-  background-image: none;
-}
-
-.theme-key-windows95 .co-stepper-button svg.lucide-plus {
-  width: 16px !important;
-  height: 16px !important;
-}
-
 /* Comparison: a list view with raised column headers. */
 .theme-key-windows95 .co-compare-table thead th {
   border: 1px solid;
@@ -2701,8 +2583,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 /* The buttons of the header are buttons on any picture. */
-.theme-key-windows95 .checkout.co-window .co-header.is-caption .co-icon-button.co-icon-button,
-.theme-key-windows95 .co-window[data-pictured] > .dialog-head > button.dialog-close-button {
+.theme-key-windows95 .checkout.co-window .co-header.is-caption .co-icon-button:not(.co-close) {
   border: 2px solid;
   border-color: #ffffff #404040 #404040 #ffffff;
   background: var(--panel);
@@ -2714,4 +2595,920 @@ body:has(.theme-key-windows95) .app-toast {
 /* On paper the row about extra devices has no panel of its own under small print. */
 .theme-key-windows95 .checkout[data-edges="lines"] .hwid-renewal-option {
   background: transparent;
+}
+
+/* Desktop, window captions and task buttons. Keep the wallpaper behind
+   the home screen only. The scrollable list and dialogs paint their own surfaces. */
+.theme-key-windows95 {
+  --win-paper: url("/webapp-theme-assets/windows95/harbor-day.png");
+  --win-caption: #000080;
+  --win-bar: var(--win-caption);
+  --win-ink: #000070;
+  --win-field: #fff;
+  --win-bevel: inset 1px 1px #fff, inset -1px -1px #404040, inset 2px 2px #dfdfdf, inset -2px -2px #808080;
+  --win-inset: inset 1px 1px #404040, inset -1px -1px #fff, inset 2px 2px #808080, inset -2px -2px #dfdfdf;
+  --font-ui: var(--font-country-flags), var(--font-sans);
+}
+
+.theme-key-windows95.theme-variant-dark {
+  --win-paper: url("/webapp-theme-assets/windows95/harbor-night.png");
+  --win-bar: #77beff;
+  --win-caption: #183e80;
+  --win-ink: #9edbff;
+  --win-field: #17191f;
+  --win-bevel: inset 1px 1px #85868b, inset -1px -1px #000, inset 2px 2px #55565d, inset -2px -2px #16171c;
+  --win-inset: inset 1px 1px #000, inset -1px -1px #85868b, inset 2px 2px #16171c, inset -2px -2px #55565d;
+}
+
+.theme-key-windows95 .home-screen {
+  background: #0a3048 var(--win-paper) center top / 100% auto no-repeat;
+  image-rendering: pixelated;
+}
+
+@media (min-width: 1024px) {
+  .theme-key-windows95 .home-screen {
+    background-position: right top;
+    background-size: calc(100% - var(--desktop-rail-width)) 100%;
+  }
+}
+
+.theme-key-windows95 .home-brand h1,
+.theme-key-windows95 .login-brand h1 {
+  font-size: clamp(18px, 6vw, 40px);
+  line-height: 1.3;
+  color: #fff;
+  text-shadow: 2px 2px #000044;
+  background: var(--win-caption);
+  padding: .18em .35em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  outline: 1px dotted white;
+  outline-offset: -3px;
+}
+
+.theme-key-windows95 .home-brand .brand-mark {
+  filter: drop-shadow(2px 3px 0 #09245580);
+}
+
+.theme-key-windows95 .home-bottom {
+  padding: 10px;
+  margin-bottom: 0;
+  background: var(--panel);
+  box-shadow: var(--win-bevel), 3px 3px #0009;
+  align-self: start;
+  gap: 9px;
+}
+
+.theme-key-windows95 .home-bottom .card,
+.theme-key-windows95 .announcement,
+.theme-key-windows95 .device-card,
+.theme-key-windows95 .settings-profile {
+  box-shadow: var(--win-inset);
+  border: none;
+  background: var(--win-field);
+}
+
+.theme-key-windows95 .home-bottom .card::before,
+.theme-key-windows95 .settings-profile::before,
+.theme-key-windows95 .device-card::before,
+.theme-key-windows95 .install-step::before,
+.theme-key-windows95 .install-subscription-card::before {
+  content: none;
+}
+
+.theme-key-windows95 .home-bottom .status-card,
+.theme-key-windows95 .home-bottom .home-compact-summary {
+  background: var(--win-caption);
+  box-shadow: var(--win-bevel);
+  color: white;
+}
+
+.theme-key-windows95 .home-bottom :is(.status-card, .home-compact-summary)
+  :is(.sub-status, .compact-status-copy, .sub-status p, .sub-status-details, .meta-separator, .auto-renew-copy) {
+  color: white;
+  opacity: 1;
+}
+
+.theme-key-windows95 .home-bottom:has(.traffic-card-depleted) .status-card,
+.theme-key-windows95 .home-bottom .status-card-warning {
+  background: #803300;
+}
+
+.theme-key-windows95 .announcement {
+  --notice-bg: var(--info-soft);
+  --notice-title: var(--info-text);
+  background: var(--notice-bg);
+  color: var(--text);
+  box-shadow: var(--win-inset);
+}
+
+.theme-key-windows95 .announcement[data-tone="danger"] {
+  --notice-bg: var(--danger-soft);
+  --notice-title: var(--danger-text);
+}
+
+.theme-key-windows95 .announcement[data-tone="warning"] {
+  --notice-bg: var(--warning-soft);
+  --notice-title: var(--warning-text);
+}
+
+.theme-key-windows95 .announcement[data-tone="success"] {
+  --notice-bg: var(--success-soft);
+  --notice-title: var(--success-text);
+}
+
+.theme-key-windows95 .announcement[style*="--banner-accent"] {
+  background: color-mix(in srgb, var(--banner-accent) 16%, var(--win-field));
+  --notice-title: var(--text);
+}
+
+.theme-key-windows95 .announcement .copy :is(p, small) {
+  color: inherit;
+}
+
+.theme-key-windows95 .announcement .copy strong {
+  color: var(--notice-title);
+  font-weight: 700;
+}
+
+.theme-key-windows95 .home-bottom .announcement.with-action .copy {
+  padding-inline-end: 36px;
+}
+
+/* Secondary actions also occur outside the standard button groups. */
+.theme-key-windows95 .home-bottom .home-balance-card .home-balance-topup,
+.theme-key-windows95 .support-ticket-screen .support-back-button,
+.theme-key-windows95 .announcement-more,
+.theme-key-windows95 .payment-method-select-trigger,
+.theme-key-windows95 .checkout-tariff-card .checkout-tariff-toggle {
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--win-bevel);
+}
+
+.theme-key-windows95 .home-bottom .home-balance-card .home-balance-topup {
+  width: 36px;
+  height: 36px;
+}
+
+.theme-key-windows95 .home-bottom .home-balance-card .home-balance-topup:active,
+.theme-key-windows95 .support-ticket-screen .support-back-button:active,
+.theme-key-windows95 .announcement-more:active,
+.theme-key-windows95 .payment-method-select-trigger:is(:active, [data-state="open"]),
+.theme-key-windows95 .checkout-tariff-card .checkout-tariff-toggle:active {
+  box-shadow: var(--win-inset);
+}
+
+.theme-key-windows95 .payment-method-select-trigger:focus-visible {
+  outline: 1px dotted currentColor;
+  outline-offset: -5px;
+}
+
+.theme-key-windows95 .payment-method-select-content {
+  border: 0;
+  background: var(--win-field);
+  box-shadow: var(--win-inset), 2px 2px #000;
+}
+
+.theme-key-windows95 .payment-method-select-item[data-highlighted] {
+  color: #fff;
+  background: var(--win-caption);
+}
+
+.theme-key-windows95 .checkout-tariff-card.has-adjustable-limits .checkout-tariff-toggle {
+  background: #c0c0c0;
+  color: #000;
+  min-width: 34px;
+  min-height: 34px;
+}
+
+.theme-key-windows95 .checkout-tariff-card .checkout-tariff-toggle:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.theme-key-windows95 .home-bottom .action-stack .btn,
+.theme-key-windows95 .devices-summary-actions .btn,
+.theme-key-windows95 .payment-submit-button {
+  min-height: 42px;
+  font-weight: 700;
+}
+
+.theme-key-windows95 .btn-primary:not(:disabled),
+.theme-key-windows95 .admin-btn-primary:not(:disabled),
+.theme-key-windows95 .install-app-button.active {
+  background-color: var(--win-caption);
+  color: #fff;
+  outline: 1px solid #000;
+}
+
+.theme-key-windows95 .bottom-nav button.active,
+.theme-key-windows95 .admin-nav-item.active {
+  border-color: #404040 #fff #fff #404040 !important;
+  background: var(--win-caption) !important;
+  box-shadow: inset 1px 1px #000 !important;
+  color: #fff !important;
+  font-weight: 700;
+}
+
+.theme-key-windows95 :is(.admin-nav-item, .bottom-nav button):hover:not(.active) {
+  background: var(--panel-2) !important;
+  outline: 1px dotted var(--text);
+  outline-offset: -5px;
+}
+
+.theme-key-windows95 :is(button, input, a, [role="tab"]):focus-visible {
+  outline: 2px dotted currentColor !important;
+  outline-offset: -5px;
+}
+
+.theme-key-windows95 :is(.brand-row, .settings-profile-meta, .rail-brand, .admin-brand-title) strong,
+.theme-key-windows95 .settings-profile-meta > :first-child,
+.theme-key-windows95 .device-icon,
+.theme-key-windows95 .compact-status-copy {
+  color: var(--win-ink);
+}
+
+.theme-key-windows95 .admin-header {
+  background: var(--win-caption);
+  color: #fff;
+}
+
+.theme-key-windows95 .app-header.accent-title,
+.theme-key-windows95 .support-ticket-screen .support-ticket-detail-header,
+.theme-key-windows95 .support-ticket-state-card .screen-heading {
+  padding: 6px 10px;
+  border: 2px solid var(--panel);
+  box-shadow: var(--win-bevel);
+  background: var(--win-caption);
+  color: #fff;
+}
+
+.theme-key-windows95 .support-ticket-screen > .support-ticket-card {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.theme-key-windows95 .support-ticket-screen .support-ticket-card::before {
+  content: none;
+}
+
+.theme-key-windows95 .support-ticket-screen .support-ticket-detail-header {
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px;
+}
+
+.theme-key-windows95 .support-ticket-screen .ticket-detail-title h1 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.theme-key-windows95 .support-ticket-screen .ticket-detail-meta {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.theme-key-windows95 .support-ticket-state-card .screen-heading :is(h1, h2, p, small) {
+  color: #fff;
+}
+
+.theme-key-windows95 .app-header.accent-title :is(strong, h1, a) {
+  color: white;
+}
+
+.theme-key-windows95 .install-topbar {
+  background: var(--panel);
+  box-shadow: var(--win-bevel);
+  padding: 6px 10px;
+}
+
+.theme-key-windows95 .install-step,
+.theme-key-windows95 .install-subscription-card,
+.theme-key-windows95 .install-app-button:not(.active),
+.theme-key-windows95 .install-platform-trigger {
+  color: var(--text);
+  background-color: var(--panel);
+}
+
+.theme-key-windows95 .install-step-icon,
+.theme-key-windows95 .install-subscription-header-icon {
+  color: #000080;
+  flex: none;
+}
+
+.theme-key-windows95 .ticket-message-row--outgoing .ticket-message-bubble {
+  background: var(--win-caption);
+  color: white;
+  box-shadow: var(--win-bevel);
+}
+
+.theme-key-windows95 .ticket-message-row--outgoing .ticket-message-bubble a {
+  color: #fff;
+}
+
+.theme-key-windows95 .support-message-scroll {
+  background: var(--win-field);
+  box-shadow: var(--win-inset);
+}
+
+.theme-key-windows95 .ticket-message-row {
+  color: var(--text);
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout)::before,
+.theme-key-windows95 .card:not(.checkout)::before {
+  background: var(--win-caption);
+  height: 8px;
+  border-bottom: 1px solid #000;
+}
+
+/* A grid item here displaces the title into the scrolling body of tall
+   dialogs. Checkout templates lay out their own caption and scene. */
+.theme-key-windows95 .dialog-card:not(.checkout)::before {
+  position: absolute;
+  inset: 2px 2px auto;
+  margin: 0;
+  height: 9px;
+  pointer-events: none;
+}
+
+.theme-key-windows95 .checkout .co-icon-button:not(.co-close) {
+  background-color: #c0c0c0;
+  color: #000;
+}
+
+/* Text headings are the caption. Keep the actual title in the layout so a
+   long translation can wrap without clipping the first row of the body. */
+.theme-key-windows95 .dialog-card:not(.checkout):has(> .dialog-head > .dialog-close-button)::before {
+  content: none;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(> .dialog-close-button):not(:has(.subscription-purchase-description-header)) {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0;
+  align-items: center;
+  min-height: 34px;
+  margin: -14px -14px 0;
+  padding: 0;
+  background: var(--win-caption);
+  color: #fff;
+}
+
+/* Size the end cell from the caption height. The title spans both columns
+   so its wrapping never depends on the width of that cell. */
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(> .dialog-close-button):not(:has(.subscription-purchase-description-header))::after {
+  content: "";
+  grid-area: 1 / 2;
+  height: 100%;
+  aspect-ratio: 1;
+  min-width: 34px;
+  max-width: 84px;
+  pointer-events: none;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(> .dialog-close-button) > .dialog-title-block:not(:has(.subscription-purchase-description-header)) {
+  grid-area: 1 / 1 / 2 / -1;
+  min-width: 0;
+  padding: 7px 56px 7px 9px;
+}
+
+.theme-key-windows95 .dialog-card.admin-dialog.support-ticket-dialog > .dialog-head:has(> .dialog-close-button) > .dialog-title-block {
+  padding-right: 68px;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(> .dialog-close-button) h2 {
+  padding: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(> .dialog-close-button) :is(.dialog-title-copy, .support-mobile-title) p,
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head .payment-checkout-header > p {
+  margin-top: 4px;
+  line-height: 20px;
+  color: #fff;
+}
+
+.theme-key-windows95 .dialog-card.admin-dialog:is(.support-ticket-dialog, .support-ticket-tools) > .dialog-head:has(> .dialog-close-button) {
+  margin: -4px -4px 0;
+  width: auto;
+  max-width: none;
+}
+
+.theme-key-windows95 .dialog-card.admin-dialog.admin-tariff-dialog > .dialog-head:has(> .dialog-close-button) {
+  width: auto;
+  max-width: none;
+}
+
+/* A purchase description belongs below the caption. Use the localized
+   window title, leaving both the note and the scroll area in their rows. */
+.theme-key-windows95 .dialog-card:not(.checkout):has(> .dialog-head .subscription-purchase-description-header) {
+  padding-top: 44px;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout):has(> .dialog-head .subscription-purchase-description-header)::before,
+.theme-key-windows95 .co-window[data-pictured]::before {
+  content: attr(data-dialog-title);
+  color: #fff;
+  background: var(--win-caption) url("/webapp-theme-assets/windows95/icons/card.png?v=9") 6px center / 16px no-repeat;
+  text-indent: 28px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout):has(> .dialog-head .subscription-purchase-description-header)::before {
+  height: 32px;
+  line-height: 32px;
+  padding-right: 44px;
+}
+
+.theme-key-windows95 .dialog-card.webapp-payment-dialog:not(.checkout) > .dialog-head:has(.subscription-purchase-description-header) {
+  position: static;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.theme-key-windows95 .webapp-payment-dialog .subscription-purchase-description-header {
+  padding: 6px 9px;
+  border: none;
+  box-shadow: var(--win-inset);
+  background: var(--win-field);
+}
+
+.theme-key-windows95 .webapp-payment-dialog .subscription-purchase-description-header p {
+  color: var(--text);
+}
+
+/* Checkout templates already reserve a 22px caption above the scene. The
+   order column is scrollable, so its own close button stays in a sticky row. */
+.theme-key-windows95 .checkout.co-window::before {
+  position: relative;
+  z-index: 1;
+  height: 22px;
+  line-height: 22px;
+  border-bottom: none;
+}
+
+.theme-key-windows95 .checkout > .dialog-head:has(> .dialog-close-button) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.theme-key-windows95 .co-window[data-window="split"] > .dialog-body-scroll {
+  margin-top: calc(-1 * var(--win95-bar));
+}
+
+.theme-key-windows95 .co-window[data-window="split"] .co-choices {
+  margin-top: var(--win95-bar);
+}
+
+.theme-key-windows95 .co-window[data-window="split"] .co-order {
+  padding-top: 0;
+  scrollbar-gutter: auto;
+}
+
+.theme-key-windows95 .co-window[data-window="split"] .co-order-title {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: var(--win95-bar);
+  margin-inline: calc(-1 * var(--co-order-pad));
+  padding: 0 46px 0 var(--co-order-pad);
+  align-items: center;
+  background: var(--win-caption);
+  color: #fff;
+}
+
+.theme-key-windows95 :is(.ui-color-picker-head, .image-viewer-toolbar, .partner-tour-head) {
+  padding: 2px 6px;
+  background: var(--win-caption);
+  color: #fff;
+}
+
+.theme-key-windows95 .compact-traffic-help {
+  background: var(--panel);
+  border: none;
+  padding: 30px 12px 10px;
+  box-shadow: var(--win-bevel);
+}
+
+.theme-key-windows95 .compact-traffic-help::before {
+  content: "";
+  position: absolute;
+  inset: 3px 3px auto;
+  height: 22px;
+  background: var(--win-caption);
+}
+
+/* Keep a full button for keyboard and touch. Only the raised face is small. */
+.theme-key-windows95 :is(.dialog-card, .home-bottom, .ui-color-picker, .image-viewer-toolbar, .partner-tour-head)
+  :is(.dialog-close-button, .co-close, .home-banner-close, .compact-traffic-help-close, .ui-color-close,
+    [data-image-viewer-action="close"], .partner-tour-head > button) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+
+.theme-key-windows95 .dialog-card > .dialog-head > button.dialog-close-button,
+.theme-key-windows95 .checkout.co-window .co-icon-button.co-close,
+.theme-key-windows95 .home-compact-summary .compact-traffic-help .compact-traffic-help-close {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto auto;
+  place-content: stretch;
+  align-items: start;
+  justify-items: end;
+}
+
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:not(:has(.subscription-purchase-description-header)) > button.dialog-close-button {
+  grid-area: 1 / 2;
+  inset: auto;
+  place-self: center;
+  place-items: center;
+}
+
+/* The 32px purchase caption starts 2px inside the frame. */
+.theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(.subscription-purchase-description-header) > button.dialog-close-button {
+  padding: 9px;
+}
+
+.theme-key-windows95 .home-compact-summary .compact-traffic-help .compact-traffic-help-close {
+  padding: 5px;
+}
+
+.theme-key-windows95 .checkout.co-window .co-icon-button.co-close,
+.theme-key-windows95 .checkout.co-window > .dialog-head > button.dialog-close-button {
+  margin: 0;
+  padding: 2px;
+}
+
+.theme-key-windows95 .checkout.co-window[data-pictured] .co-header.is-caption .co-icon-button.co-close {
+  background: transparent;
+}
+
+.theme-key-windows95 .checkout.co-window[data-window="center"] > .dialog-head > button.dialog-close-button {
+  padding: 4px;
+}
+
+.theme-key-windows95 .dialog--page .co-window > .dialog-head :is(.co-close, .dialog-close-button) {
+  top: var(--content-safe-area-top);
+  right: var(--content-safe-area-right);
+}
+
+.theme-key-windows95 :is(.dialog-close-button, .co-close, .home-banner-close, .compact-traffic-help-close,
+  .ui-color-close, [data-image-viewer-action="close"], .partner-tour-head > button) svg {
+  display: none;
+}
+
+.theme-key-windows95 :is(.dialog-close-button, .co-close, .home-banner-close, .compact-traffic-help-close,
+  .ui-color-close, [data-image-viewer-action="close"], .partner-tour-head > button)::before {
+  content: "";
+  width: 18px;
+  aspect-ratio: 1;
+  background: #c0c0c0 url("/webapp-theme-assets/windows95/icons/close.png?v=9") center / 16px no-repeat;
+  box-shadow: inset 1px 1px #fff, inset -1px -1px #000, inset 2px 2px #dfdfdf, inset -2px -2px #808080;
+}
+
+.theme-key-windows95 :is(.dialog-close-button, .co-close, .home-banner-close, .compact-traffic-help-close,
+  .ui-color-close, [data-image-viewer-action="close"], .partner-tour-head > button):active::before {
+  box-shadow: var(--win-inset);
+  background-position: calc(50% + 1px) calc(50% + 1px);
+}
+
+.theme-key-windows95 :is(.dialog-close-button, .co-close, .home-banner-close, .compact-traffic-help-close,
+  .ui-color-close, [data-image-viewer-action="close"], .partner-tour-head > button):focus-visible {
+  outline: none !important;
+}
+
+.theme-key-windows95 :is(.dialog-close-button, .co-close, .home-banner-close, .compact-traffic-help-close,
+  .ui-color-close, [data-image-viewer-action="close"], .partner-tour-head > button):focus-visible::before {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.theme-key-windows95 .checkout:not([data-accent]) .btn-primary {
+  background: var(--win-caption);
+  color: #fff;
+}
+
+.theme-key-windows95 .checkout[data-accent] .btn-primary:not(:disabled) {
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.theme-key-windows95 .checkout .co-stepper-button svg,
+.theme-key-windows95 .checkout .co-icon-button svg,
+.theme-key-windows95 .traffic-summary-row svg {
+  max-width: 16px;
+  max-height: 16px;
+}
+
+.theme-key-windows95 :is(.appearance-preferences-card, .library-theme-card, .cb-card, .broadcast-control-panel,
+  .bulk-actions, .admin-users-bulk-popover, .admin-users-bulk-sheet, .admin-kpi-tile, .admin-setting-card,
+  .admin-list-toolbar, .admin-dialog, .admin-popover-content) {
+  border: none;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: var(--win-bevel);
+}
+
+.theme-key-windows95 :is(.card-preview-wrap, .cb-card-preview, .admin-table-wrap, .bulk-menu) {
+  box-shadow: var(--win-inset);
+  background-color: var(--win-field);
+}
+
+.theme-key-windows95 :is(.library-theme-card.active, .cb-card.is-active) {
+  outline: 2px solid var(--win-caption);
+  outline-offset: -4px;
+}
+
+.theme-key-windows95 :is(.preview-active, .cb-card-active, .bulk-option:hover, .bulk-option:focus-visible) {
+  background: var(--win-caption);
+  color: white;
+}
+
+.theme-key-windows95 .admin-table thead th {
+  background: var(--admin-surface);
+  box-shadow: var(--win-bevel);
+}
+
+.theme-key-windows95 .admin-table tbody tr:is(:hover, :focus-within) td {
+  background-color: color-mix(in srgb, var(--win-ink) 12%, var(--win-field));
+}
+
+.theme-key-windows95 .admin-users-bulk-popover {
+  padding: 5px;
+}
+
+.theme-key-windows95 .bulk-menu {
+  padding: 4px;
+}
+
+.theme-key-windows95 .bulk-delete .bulk-option:not(:hover) {
+  color: var(--danger);
+}
+
+.theme-key-windows95 .admin-main :is(.library-title, .cb-library-title, .demo-banner, .admin-users-tariff-hint) {
+  color: var(--text);
+  background-color: var(--admin-surface);
+  box-shadow: var(--win-bevel);
+  padding: 8px 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes win95-start {
+    from { transform: translateY(8px); opacity: .7; }
+    to { transform: none; opacity: 1; }
+  }
+
+  .theme-key-windows95 .home-bottom {
+    animation: win95-start .2s steps(5) backwards;
+  }
+}
+
+.theme-key-windows95.theme-variant-dark .home-screen {
+  background-color: #090f29;
+}
+
+.theme-key-windows95 .home-brand .brand-mark:has(img[src*="/default-brand/default-logo."]) {
+  background: #122734;
+  border: 5px solid var(--panel);
+  outline: 1px solid #121212;
+  box-shadow: var(--win-inset), 2px 2px 0 4px #151515;
+}
+
+.theme-key-windows95 .home-brand .brand-mark:has(img[src*="/default-brand/default-logo."]) img {
+  object-fit: contain;
+}
+
+.theme-key-windows95 .ticket-message-row--outgoing {
+  --ticket-bubble-text: white;
+}
+
+.theme-key-windows95 .ticket-message-row--incoming {
+  --ticket-bubble-text: var(--text);
+}
+
+.theme-key-windows95 .ticket-message-row--incoming .ticket-message-bubble {
+  color: var(--text);
+}
+
+.theme-key-windows95 .support-ticket-detail-header :is(h1, h2, strong, small, .ticket-detail-meta) {
+  color: white;
+}
+
+.theme-key-windows95 .support-ticket-screen .support-message-scroll,
+.theme-key-windows95 .support-ticket-screen .ticket-message-list {
+  background: var(--win-field);
+}
+
+.theme-key-windows95 .period-card.active {
+  --muted: var(--accent-contrast);
+}
+
+.theme-key-windows95 .period-card.active .period-unit-price {
+  color: inherit;
+  opacity: 1;
+}
+
+.theme-key-windows95 .install-app-button.active .install-svg {
+  filter: brightness(0) invert(1);
+}
+
+.theme-key-windows95 .language-select-trigger svg.lucide-chevrons-up-down,
+.theme-key-windows95 .install-platform-trigger svg.lucide-chevrons-up-down,
+.theme-key-windows95 .payment-method-select-trigger svg.lucide-chevrons-up-down {
+  background: none;
+  color: inherit !important;
+  stroke: currentColor !important;
+}
+
+.theme-key-windows95 .admin-btn-primary:disabled,
+.theme-key-windows95 .btn-primary:disabled {
+  color: var(--dim);
+  background: var(--panel);
+  opacity: 1;
+}
+
+.theme-key-windows95 .home-bottom .status-card .auto-renew-copy :is(small, strong) {
+  color: white;
+}
+
+.theme-key-windows95 .ui-checkbox {
+  background: var(--win-field);
+  border: none;
+  box-shadow: var(--win-inset);
+  color: var(--text);
+}
+
+.theme-key-windows95 .ui-checkbox:is([data-state="checked"], [data-state="indeterminate"]) {
+  background: var(--win-caption);
+  color: white;
+}
+
+.theme-key-windows95 .ui-checkbox svg.lucide-check {
+  background: none;
+  color: white !important;
+  stroke: currentColor !important;
+}
+
+.theme-key-windows95 .home-bottom .btn:active:not(:disabled),
+.theme-key-windows95 .admin-btn:active:not(:disabled) {
+  box-shadow: var(--win-inset);
+}
+
+.theme-key-windows95 .admin-main :is(.cb-chip, .cb-sketch, .cb-look-views button)[aria-pressed="true"] {
+  color: white;
+  background: var(--win-caption);
+  box-shadow: var(--win-inset);
+}
+
+.theme-key-windows95 .admin-main .cb-card[data-section] {
+  border: 1px solid var(--border);
+  box-shadow: inset 1px 1px var(--inset-highlight);
+}
+
+@media (max-width: 430px) {
+  .theme-key-windows95 .home-bottom .sub-status-details {
+    flex-wrap: wrap;
+    gap: 0 5px;
+  }
+
+  .theme-key-windows95 .home-bottom .sub-status-details p,
+  .theme-key-windows95 .home-bottom .sub-status h2,
+  .theme-key-windows95 .premium-server-trigger .premium-summary-copy {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .theme-key-windows95 .premium-server-trigger {
+    align-items: center;
+    text-align: left;
+  }
+}
+
+/* The same recessed track and raised grip for auto-renewal, payments,
+   notification settings and the admin panel. */
+.theme-key-windows95 :is(.notification-preferences__switch, .balance-recurring-switch, .admin-switch-root) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 24px;
+  border: 0;
+  border-radius: 0;
+  padding: 2px;
+  background: var(--win-field);
+  box-shadow: var(--win-inset);
+  transition: none;
+}
+
+.theme-key-windows95 :is(.notification-preferences__switch, .balance-recurring-switch, .admin-switch-root)[data-state="checked"] {
+  background: #000080;
+  filter: none;
+}
+
+.theme-key-windows95 :is(.notification-preferences__switch, .balance-recurring-switch, .admin-switch-root)[data-state="checked"]::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  width: 12px;
+  height: 10px;
+  background: white;
+  clip-path: polygon(0 40%, 33% 70%, 100% 0, 100% 30%, 33% 100%, 0 70%);
+}
+
+.theme-key-windows95 :is(.notification-preferences__switch, .balance-recurring-switch, .admin-switch-root):focus-visible {
+  outline: 2px dotted currentColor;
+  outline-offset: 2px;
+}
+
+.theme-key-windows95 [role="switch"] :is(.notification-preferences__thumb, .balance-recurring-thumb, .admin-switch-thumb) {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 0;
+  background: repeating-linear-gradient(to right, #808080 0 1px, #fff 1px 2px, transparent 2px 4px)
+    center / 6px 10px no-repeat #c0c0c0;
+  box-shadow: inset 1px 1px white, inset -1px -1px #000, inset -2px -2px #808080;
+  transform: none;
+  transition: none;
+}
+
+.theme-key-windows95 [role="switch"][data-state="checked"] :is(.notification-preferences__thumb, .balance-recurring-thumb, .admin-switch-thumb) {
+  transform: translateX(20px);
+}
+
+/* The editor already owns a header and three scrolling panes. A generated
+   grid item ahead of the header would push it out of the visible window. */
+.theme-key-windows95 .dialog-card.admin-dialog.cb-editor-dialog::before {
+  content: none;
+}
+
+.theme-key-windows95 .dialog-card.cb-editor-dialog {
+  --admin-bg: var(--admin-surface);
+  background: var(--admin-surface);
+  box-shadow: var(--win-bevel), 3px 3px #000;
+}
+
+.theme-key-windows95 .cb-editor-dialog > .dialog-head {
+  color: #fff;
+  background: var(--win-caption);
+}
+
+.theme-key-windows95 .cb-editor-dialog > .dialog-head :is(h2, h3, .dialog-title, .cb-editor-state) {
+  color: #fff;
+}
+
+.theme-key-windows95 .cb-editor-main {
+  background: var(--win-field);
+  box-shadow: var(--win-inset);
+}
+
+.theme-key-windows95 .cb-editor .cb-card {
+  background: var(--admin-surface);
+  box-shadow: var(--win-bevel);
+}
+
+.theme-key-windows95 .cb-editor .cb-rail-item[aria-current],
+.theme-key-windows95 .cb-editor .cb-tabs-trigger[data-state="active"] {
+  background: var(--win-caption);
+  color: #fff;
+  box-shadow: var(--win-inset);
+  --admin-muted: #fff;
+  --admin-text: #fff;
+  --accent: #fff;
+}
+
+.theme-key-windows95 .cb-editor .cb-rail-item[aria-current] svg:not(.lucide) {
+  color: white;
 }

@@ -408,7 +408,11 @@ export function themeEntryToInlineStyle(
   primaryFallback: string | undefined = "#00fe7a"
 ): string {
   const materialized = materializeThemeEntry(theme);
-  return themeTokensToInlineStyle(materialized?.tokens, primaryFallback);
+  // A file theme can supply a different accent per variant in its stylesheet.
+  // Never shadow it with the shop's fallback when the author opted out.
+  return themeTokensToInlineStyle(materialized?.tokens, primaryFallback, {
+    fallbackAccent: !materialized?.css_file || materialized.use_primary_accent !== false,
+  });
 }
 
 function stripQuotes(value: unknown): string {

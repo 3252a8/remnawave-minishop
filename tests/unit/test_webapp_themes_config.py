@@ -75,7 +75,7 @@ class WebappThemesConfigTests(unittest.TestCase):
         self.assertEqual(win95.tokens.style_preset, "win95")
         self.assertFalse(win95.use_primary_accent)
         self.assertTrue(win95.use_in_admin)
-        self.assertEqual(win95.assets_version, 18)
+        self.assertEqual(win95.assets_version, 19)
         self.assertEqual(set(win95.variants), {"light", "dark"})
         self.assertEqual(win95.variants["dark"].color_scheme, "dark")
         self.assertEqual(cfg.theme_by_key("light").assets_version, 7)
@@ -84,7 +84,7 @@ class WebappThemesConfigTests(unittest.TestCase):
         self.assertEqual(ascii_theme.css_file, "style.css")
         self.assertFalse(ascii_theme.use_primary_accent)
         self.assertTrue(ascii_theme.use_in_admin)
-        self.assertEqual(ascii_theme.assets_version, 11)
+        self.assertEqual(ascii_theme.assets_version, 12)
         self.assertEqual(set(ascii_theme.variants), {"light", "dark"})
         self.assertEqual(ascii_theme.variants["light"].color_scheme, "light")
 
@@ -810,7 +810,7 @@ class WebappThemesConfigTests(unittest.TestCase):
                 descriptor["assets_version"],
                 cfg.theme_by_key("windows95").assets_version,
             )
-            self.assertEqual(descriptor["assets_version"], 18)
+            self.assertEqual(descriptor["assets_version"], 19)
             self.assertIn("lucide-house", css)
             self.assertIn("lucide-earth", css)
             self.assertIn("lucide-circle-check", css)
@@ -818,7 +818,7 @@ class WebappThemesConfigTests(unittest.TestCase):
             self.assertIn("filter: none !important", css)
             self.assertIn("Press Start 2P", css)
             self.assertIn("::-webkit-slider-thumb", css)
-            self.assertIn("?v=9", css)
+            self.assertIn("icons/qr.png", css)
             self.assertIn("lucide-life-buoy", css)
             self.assertIn("lucide-qr-code", css)
             self.assertIn("New webapp surfaces: support, purchase info, password login", css)
@@ -833,7 +833,13 @@ class WebappThemesConfigTests(unittest.TestCase):
                 css,
             )
             self.assertIn(".theme-key-windows95 .traffic-top strong", css)
-            self.assertTrue((stale_theme_dir / "icons" / "dashboard.png").exists())
+            for asset in (
+                "icons/dashboard.png",
+                "icons/phone.png",
+                "harbor-night.png",
+                "fonts/latin.woff2",
+            ):
+                self.assertTrue((stale_theme_dir / asset).exists())
 
     def test_resolved_converts_stale_builtin_light_to_hidden_alias(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -902,7 +908,7 @@ class WebappThemesConfigTests(unittest.TestCase):
             descriptor = json.loads((stale_theme_dir / "theme.json").read_text(encoding="utf-8"))
             css = (stale_theme_dir / "style.css").read_text(encoding="utf-8")
             self.assertEqual(descriptor["assets_version"], cfg.theme_by_key("ascii").assets_version)
-            self.assertEqual(descriptor["assets_version"], 11)
+            self.assertEqual(descriptor["assets_version"], 12)
             self.assertIn("Console-style tables", css)
             self.assertIn("Install guide theme surfaces", css)
             self.assertIn("Admin controls: range sliders and sortable rows", css)

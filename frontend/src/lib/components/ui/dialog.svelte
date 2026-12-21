@@ -208,6 +208,7 @@
       <section
         bind:this={card}
         class={cn("dialog-card", footer && "dialog-card-with-footer", className)}
+        data-dialog-title={headerContent ? title : undefined}
         {...cardAttributes}
         style={[cardAttributes.style, dragOffset ? `translate: 0 ${dragOffset}px` : ""]
           .filter(Boolean)
