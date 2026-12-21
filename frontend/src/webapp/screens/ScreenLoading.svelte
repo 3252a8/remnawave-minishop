@@ -3,11 +3,20 @@
   import SectionSkeleton from "$components/patterns/SectionSkeleton.svelte";
   import type { LazyScreen } from "$lib/webapp/lazyScreen.svelte.js";
 
-  let { screen, t }: { screen: LazyScreen<unknown>; t: (key: string) => string } = $props();
+  let {
+    screen,
+    delayed = false,
+    t,
+  }: {
+    screen: LazyScreen<unknown>;
+    /** Fade in after a moment, for a page that has no earlier screen to keep up. */
+    delayed?: boolean;
+    t: (key: string) => string;
+  } = $props();
 </script>
 
 <main
-  class={["content with-nav screen-loading", { "screen-loading-pending": !screen.failed }]}
+  class={["content with-nav screen-loading", { "screen-loading-pending": !screen.failed, delayed }]}
   role={screen.failed ? "alert" : undefined}
 >
   {#if screen.failed}
@@ -31,7 +40,7 @@
     animation: none;
   }
 
-  .screen-loading-pending {
+  .screen-loading-pending.delayed {
     /* Avoid a second entrance when the chunk is already cached. */
     animation: screen-loading-reveal 0.2s ease-out 0.3s backwards;
   }
