@@ -18,6 +18,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -741,25 +742,33 @@ def bootstrap_image_package(root: Path, role: str) -> None:
     verified = inspect_archive(root, archive_path, image_public_key=public_key)
     plugin_id = verified.manifest["id"]
     publisher = verified.manifest["publisher"]
-    if role == "worker":
-        import time
-
-        for _ in range(120):
-            installed = read_state(root)["installations"].get(plugin_id)
+    if role not in {"backend", "worker"}:
+        raise PluginPackageError("invalid_image_package_role")
+    if role == "backend" and not verified.trusted:
+        trust_publisher(root, publisher, public_key, verified.manifest["publisher_fingerprint"])
+    for _ in range(120):
+        with registry_lock(root):
+            state = read_state(root)
+            installed = state["installations"].get(plugin_id)
             if installed and installed["digest"] == verified.digest:
                 if _trust_keys(root).get(publisher) != public_key:
                     raise PluginPackageError("image_package_not_trusted")
+                # A filesystem restore can retain the selection but omit the
+                # image payload. Either role may arrive first on a shared store.
+                if installed.get("source") == {"kind": "image"}:
+                    releases = root / "releases"
+                    directory = releases / plugin_id
+                    release = directory / verified.digest
+                    for path in (releases, directory, release):
+                        if path.is_symlink() or path.is_junction():
+                            raise PluginPackageError("invalid_plugin_release")
+                    _install_verified_release(archive_path, verified, release)
                 return
-            time.sleep(0.5)
+            if role == "backend":
+                break
+        time.sleep(0.5)
+    else:
         raise PluginPackageError("image_package_backend_not_ready")
-    if role != "backend":
-        raise PluginPackageError("invalid_image_package_role")
-    if not verified.trusted:
-        trust_publisher(root, publisher, public_key, verified.manifest["publisher_fingerprint"])
-    state = read_state(root)
-    installed = state["installations"].get(plugin_id)
-    if installed and installed["digest"] == verified.digest:
-        return
     if installed and (installed.get("source") or {}).get("kind") != "image":
         raise PluginPackageError("package_source_conflict", status=409)
     should_enable = installed["enabled"] if installed else True

@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import platform
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -320,6 +321,35 @@ def test_image_package_bootstrap_is_idempotent_across_roles(
     bootstrap_image_package(tmp_path, "backend")
     bootstrap_image_package(tmp_path, "worker")
     assert read_state(tmp_path)["installations"]["sample-plugin"]["enabled"] is False
+
+
+@pytest.mark.parametrize("first_role", ["backend", "worker"])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_image_package_restores_omitted_release_without_reinstalling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first_role: str, enabled: bool
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    archive = tmp_path / "image.zip"
+    archive.write_bytes(_archive(private))
+    key = tmp_path / "publisher.pub"
+    key.write_bytes(base64.b64encode(private.public_key().public_bytes_raw()))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(archive))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(key))
+    bootstrap_image_package(tmp_path, "backend")
+    if not enabled:
+        set_enabled(tmp_path, "sample-plugin", False, actor=7, generation=2)
+    state = read_state(tmp_path)
+    release = (
+        tmp_path / "releases/sample-plugin" / state["installations"]["sample-plugin"]["digest"]
+    )
+    shutil.rmtree(release.parent)
+
+    bootstrap_image_package(tmp_path, first_role)
+    assert (release / "backend/sample_plugin_module.py").read_bytes() == b"loaded = 42\n"
+    assert (release / "signatures/ed25519.sig").is_file()
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    assert bool(managed_entry_points(tmp_path)) is enabled
+    assert read_state(tmp_path) == state
 
 
 def test_existing_image_releases_are_pruned_only_after_both_roles_start(
