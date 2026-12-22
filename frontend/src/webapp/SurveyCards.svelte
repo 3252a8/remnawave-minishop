@@ -76,6 +76,10 @@
     void refresh();
     return () => abort.abort();
   });
+  function openSurvey(id: number) {
+    window.history.pushState(null, "", surveyLink(routePrefix, id));
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
   async function answer(item: UserSurvey, choice: number) {
     if (busy !== null) return;
     busy = item.id;
@@ -143,11 +147,7 @@
                     { count: item.questions.length }
                   )}</span
             >
-            <Button
-              type="button"
-              variant="secondary"
-              onclick={() => window.location.assign(surveyLink(routePrefix, item.id))}
-            >
+            <Button type="button" variant="secondary" onclick={() => openSurvey(item.id)}>
               {item.progress?.length ? t("wa_survey_continue") : t("wa_survey_start")}
             </Button>
           </div>

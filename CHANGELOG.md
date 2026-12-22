@@ -124,6 +124,7 @@
   [urllib3 2.8.1](https://github.com/urllib3/urllib3/releases/tag/2.8.1).
   [93ac7180](https://gitlab.com/3252a8/remnawave-minishop/-/commit/93ac71804b80522d5d463e73019c690713834937)
   [87208dfe](https://gitlab.com/3252a8/remnawave-minishop/-/commit/87208dfe92ede137e50587d095483c914c52b2e0)
+  [f5769e11](https://gitlab.com/3252a8/remnawave-minishop/-/commit/f5769e11b502a5b380f325de35b945be87a257ba)
 
 - В образе фронтенда Nginx обновлён до [1.30.9](https://nginx.org/en/security_advisories.html)
   с исправлениями шести уязвимостей. Модуль Brotli собран для той же версии.
@@ -135,6 +136,7 @@
   раздел загружается. Прежний раздел виден до готовности нового, а при медленной связи
   через 0,3 секунды появляется заглушка. Список обращений в поддержку открывается
   быстрее, поскольку редактор сообщений загружается отдельно при открытии списка или формы.
+  [Анкета](docs/features/notifications.md#опросы) открывается с главной без перезагрузки кабинета.
   [73cf4aae](https://gitlab.com/3252a8/remnawave-minishop/-/commit/73cf4aaec3a86434864a6e66481b39beba3111d5)
 
 - Файловые темы с отключённым основным цветом магазина используют собственный акцент из CSS, когда цвет не задан в настройках темы.
