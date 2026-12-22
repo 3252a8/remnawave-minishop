@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from pydantic import JsonValue, TypeAdapter
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, delete, func, or_, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,17 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
+SCHEDULE_HISTORY = timedelta(days=7)
+SCHEDULE_PRUNE_BATCH = 2000
+# A periodic handler can persist a meaningful result in the operation itself.
+# Match whole canonical responses, not individual keys in a larger result.
+SCHEDULE_RECEIPTS = (
+    "{}",
+    '{"applied":0}',
+    '{"delivered":true}',
+    '{"maintained":true}',
+    '{"processed":true}',
+)
 
 
 def json_object(value: dict[str, JsonValue]) -> str:
@@ -148,21 +159,75 @@ async def publish(
             )
 
 
+def _schedule_intervals() -> dict[tuple[str, str], int]:
+    return {
+        (owner, job.id): job.interval_seconds
+        for owner, entry in get_registry().owners().items()
+        for job in entry.contributions.jobs
+        if job.interval_seconds is not None
+    }
+
+
 async def _schedules(ctx: PluginContext) -> None:
-    now = datetime.now(UTC)
+    now = int(datetime.now(UTC).timestamp())
     async with ctx.require_session_factory()() as session:
-        for owner, entry in get_registry().owners().items():
-            for job in entry.contributions.jobs:
-                if job.interval_seconds is None:
-                    continue
-                slot = int(now.timestamp()) // job.interval_seconds
-                await enqueue(
-                    session,
-                    job=f"{owner}:{job.id}",
-                    idempotency_key=f"schedule:{slot}",
-                    payload={"slot": slot},
-                )
+        for (owner, kind), interval in _schedule_intervals().items():
+            slot = now // interval
+            await enqueue(
+                session,
+                job=f"{owner}:{kind}",
+                idempotency_key=f"schedule:{slot}",
+                payload={"slot": slot},
+            )
         await session.commit()
+
+
+async def _prune_schedule_history(ctx: PluginContext, now: datetime, after: str) -> str:
+    """Scan one bounded page of old receipts, including those from before the upgrade."""
+    intervals = _schedule_intervals()
+    if not intervals:
+        return ""
+    op = ExtensionOperation
+    async with ctx.require_session_factory()() as session:
+        rows = (
+            await session.execute(
+                select(op.id, op.owner, op.kind, op.created_at, op.idempotency_key, op.payload_json)
+                .where(
+                    op.id > after,
+                    op.state == "succeeded",
+                    op.updated_at < now - SCHEDULE_HISTORY,
+                    op.user_id.is_(None),
+                    op.lease_token.is_(None),
+                    op.lease_until.is_(None),
+                    op.error_code.is_(None),
+                    or_(op.result_json.is_(None), op.result_json.in_(SCHEDULE_RECEIPTS)),
+                    tuple_(op.owner, op.kind).in_(list(intervals)),
+                    op.idempotency_key.startswith("schedule:"),
+                    func.length(op.payload_json) <= 32,
+                )
+                .order_by(op.id)
+                .limit(SCHEDULE_PRUNE_BATCH)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        expired = []
+        for row in rows:
+            # A handler can also receive events and explicit enqueue() calls.
+            # Match both fields written by _schedules, never just a key prefix.
+            interval = intervals[row.owner, row.kind]
+            slot = int(utc(row.created_at).timestamp()) // interval
+            if row.idempotency_key != f"schedule:{slot}" or row.payload_json != json_object(
+                {"slot": slot}
+            ):
+                continue
+            # A long interval can still be current after seven days. Deleting
+            # its idempotency key would make the scheduler run it again.
+            if slot < int(now.timestamp()) // interval:
+                expired.append(row.id)
+        if expired:
+            await session.execute(delete(op).where(op.id.in_(expired)))
+        await session.commit()
+        return rows[-1].id if len(rows) == SCHEDULE_PRUNE_BATCH else ""
 
 
 async def run_once(ctx: PluginContext) -> bool:
@@ -277,12 +342,21 @@ async def run_once(ctx: PluginContext) -> bool:
 
 async def run_worker(ctx: PluginContext) -> None:
     last_schedule = 0.0
+    next_prune = 0.0
+    cursor = ""
     while generation_is_current():
         try:
             now = asyncio.get_running_loop().time()
             if now - last_schedule >= 30:
                 await _schedules(ctx)
                 last_schedule = now
+            if now >= next_prune:
+                try:
+                    cursor = await _prune_schedule_history(ctx, datetime.now(UTC), cursor)
+                    next_prune = now + (1 if cursor else 3600)
+                except Exception:
+                    logger.error("Periodic job history cleanup failed")
+                    next_prune = now + 60
             if await run_once(ctx):
                 continue
         except Exception:

@@ -201,7 +201,9 @@ class BackupWorker:
                 dump_dir = staging_dir / "database"
                 dump_dir.mkdir(parents=True, exist_ok=True)
                 dump_path = dump_dir / f"{self.settings.POSTGRES_DB}.dump"
-                database_metadata = await self._dump_database(dump_path)
+                database_metadata = await self._dump_database(
+                    dump_path, scheduled=backup_type == "scheduled"
+                )
                 db_dump_included = True
                 tariffs_config_included = self._stage_tariffs_config(staging_dir, warnings)
 
@@ -310,7 +312,7 @@ class BackupWorker:
         archive_path = self._unique_archive_path(backup_dir / archive_name)
         return backup_dir, archive_path
 
-    async def _dump_database(self, dump_path: Path) -> dict[str, object]:
+    async def _dump_database(self, dump_path: Path, *, scheduled: bool) -> dict[str, object]:
         engine = create_async_engine(self.settings.DATABASE_URL, isolation_level="REPEATABLE READ")
         try:
             async with engine.connect() as connection:
@@ -325,7 +327,9 @@ class BackupWorker:
                         snapshot = str(await connection.scalar(text("SELECT pg_export_snapshot()")))
                         revisions = sorted(await connection.run_sync(applied_migration_ids))
                         server_version = str(await connection.scalar(text("SHOW server_version")))
-                        await asyncio.to_thread(self._run_pg_dump, dump_path, snapshot)
+                        await asyncio.to_thread(
+                            self._run_pg_dump, dump_path, snapshot, scheduled=scheduled
+                        )
                         return {"migration_ids": revisions, "postgres_version": server_version}
                 finally:
                     await connection.execute(
@@ -335,7 +339,7 @@ class BackupWorker:
         finally:
             await engine.dispose()
 
-    def _run_pg_dump(self, dump_path: Path, snapshot: str) -> None:
+    def _run_pg_dump(self, dump_path: Path, snapshot: str, *, scheduled: bool) -> None:
         pg_dump_path = str(self.settings.BACKUP_PG_DUMP_PATH or "pg_dump")
         if shutil.which(pg_dump_path) is None and Path(pg_dump_path).name == pg_dump_path:
             raise RuntimeError(
@@ -362,6 +366,10 @@ class BackupWorker:
             "--file",
             str(dump_path),
         ]
+        if scheduled:
+            # Keep the table, constraints and all user records. Only the cached
+            # Telegram images can be fetched again after a restore.
+            command.append("--exclude-table-data=public.user_telegram_avatars")
         timeout = max(30, int(self.settings.BACKUP_PG_DUMP_TIMEOUT_SECONDS or 1800))
         result = subprocess.run(
             command,

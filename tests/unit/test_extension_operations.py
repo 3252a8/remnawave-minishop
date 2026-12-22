@@ -20,7 +20,14 @@ from bot.plugins.extensions import (
     UserContext,
 )
 from bot.plugins.extensions.commerce import accept_payment, create_order, request_refund
-from bot.plugins.extensions.jobs import enqueue, publish, run_once
+from bot.plugins.extensions.jobs import (
+    _prune_schedule_history,
+    _schedules,
+    enqueue,
+    publish,
+    run_once,
+    run_worker,
+)
 from bot.plugins.extensions.registry import ExtensionRegistry, set_registry
 from bot.plugins.extensions.rewards import Reward, grant
 from db.base import Base
@@ -84,6 +91,103 @@ class ExtensionOperationsTests(IsolatedAsyncioTestCase):
         self.operation_generation.stop()
         set_registry(ExtensionRegistry())
         await self.engine.dispose()
+
+    async def test_worker_reclaims_existing_schedule_history_on_startup(self):
+        self.registry.register(
+            "timer",
+            "1.0",
+            ExtensionContributions(jobs=(JobHandler("tick", self.handler, interval_seconds=60),)),
+        )
+        await _schedules(self.runtime)
+        async with self.sessions.begin() as session:
+            row = await session.scalar(select(ExtensionOperation))
+            slot = int(datetime.now(UTC).timestamp()) // 60 - 8 * 1440
+            row.idempotency_key = f"schedule:{slot}"
+            row.payload_json = f'{{"slot":{slot}}}'
+            row.created_at = row.updated_at = datetime.fromtimestamp(slot * 60, UTC)
+            row.state = "succeeded"
+            row.result_json = '{"maintained":true}'
+            expired = row.id
+        with (
+            patch("bot.plugins.extensions.jobs.generation_is_current", side_effect=[True, False]),
+            patch("bot.plugins.extensions.jobs.run_once", new=AsyncMock(return_value=True)),
+        ):
+            await run_worker(self.runtime)
+        async with self.sessions() as session:
+            self.assertIsNone(await session.get(ExtensionOperation, expired))
+            self.assertEqual(await session.scalar(select(ExtensionOperation.state)), "queued")
+
+    async def test_pruning_only_expires_old_successful_schedule_receipts(self):
+        self.registry.register(
+            "timer",
+            "1.0",
+            ExtensionContributions(
+                jobs=(
+                    JobHandler("tick", self.handler, interval_seconds=60),
+                    JobHandler("long", self.handler, interval_seconds=30 * 86400),
+                )
+            ),
+        )
+        now = datetime.fromtimestamp((600 * 30 + 15) * 86400, UTC)
+        cutoff = now - timedelta(days=7)
+        old = cutoff - timedelta(days=1)
+        first = int(old.timestamp()) // 60
+        keep = set()
+        async with self.sessions.begin() as session:
+
+            async def add(*, expires=False, job="timer:tick", interval=60, **overrides):
+                nonlocal first
+                first += 1
+                created = datetime.fromtimestamp(first * 60, UTC)
+                slot = int(created.timestamp()) // interval
+                row = await enqueue(
+                    session,
+                    job=job,
+                    idempotency_key=f"schedule:{slot}",
+                    payload={"slot": slot},
+                )
+                row.state = "succeeded"
+                row.created_at = row.updated_at = created
+                for name, value in overrides.items():
+                    setattr(row, name, value)
+                if not expires:
+                    keep.add(row.id)
+
+            for receipt in (
+                None,
+                "{}",
+                '{"applied":0}',
+                '{"delivered":true}',
+                '{"maintained":true}',
+                '{"processed":true}',
+            ):
+                await add(expires=True, result_json=receipt)
+            await add(updated_at=cutoff)
+            await add(updated_at=now)
+            for state in ("queued", "running", "blocked", "failed"):
+                await add(state=state)
+            await add(idempotency_key="event-key", payload_json='{"event":"payment.succeeded"}')
+            await add(user_id=1)
+            await add(payload_json='{"slot":1,"order_id":42}')
+            await add(payload_json='{"slot":1}')
+            await add(created_at=old)
+            await add(idempotency_key="schedule:manual")
+            await add(job="test-owner:delivery")
+            await add(job="timer:long", interval=30 * 86400)
+            await add(lease_token="active")
+            await add(error_code="retained")
+            await add(result_json='{"order_id":42,"processed":true}')
+            await add(result_json='{"applied":1}')
+            await add(result_json='{"custom":true}')
+        cursor = ""
+        with patch("bot.plugins.extensions.jobs.SCHEDULE_PRUNE_BATCH", 2):
+            for _ in range(20):
+                cursor = await _prune_schedule_history(self.runtime, now, cursor)
+                if not cursor:
+                    break
+        self.assertFalse(cursor)
+        async with self.sessions() as session:
+            self.assertEqual(set(await session.scalars(select(ExtensionOperation.id))), keep)
 
     async def order(self, user_id=1, key="purchase"):
         async with self.sessions.begin() as session:
