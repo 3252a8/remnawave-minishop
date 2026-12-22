@@ -715,6 +715,11 @@ for (const width of [1440, 768, 390, 320]) {
         });
         const session = await page.context().newCDPSession(page);
         try {
+          // A slow CDP round trip can exceed the 80 ms hold threshold. Drive
+          // the flick at one move per frame independently of runner load.
+          const now = Date.now();
+          await page.clock.install({ time: now });
+          await page.clock.pauseAt(now + 1000);
           await session.send("Input.dispatchTouchEvent", {
             type: "touchStart",
             touchPoints: [{ ...touch, id: 1 }],
@@ -738,12 +743,14 @@ for (const width of [1440, 768, 390, 320]) {
             return { pan: { ...cy.pan() }, zoom: cy.zoom() };
           });
           for (let step = 1; step <= 8; step++) {
+            await page.clock.runFor(16);
             await session.send("Input.dispatchTouchEvent", {
               type: "touchMove",
               touchPoints: [{ x: touch.x + 20 + step * 5, y: touch.y + 10 + step * 2.5, id: 1 }],
             });
           }
           await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await page.clock.resume();
           const touchAfter = await readReleasedViewport();
           expect(touchAfter.pan.x - touchBefore.pan.x).toBeCloseTo(40 * 1.5, 0);
           expect(touchAfter.pan.y - touchBefore.pan.y).toBeCloseTo(20 * 1.5, 0);
