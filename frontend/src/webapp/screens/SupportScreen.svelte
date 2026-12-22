@@ -10,7 +10,8 @@
   import { isSupportCreatePath, withRoutePrefix } from "$lib/webapp/routes.js";
   import { webappRichTextLabels } from "$lib/webapp/richTextLabels.js";
   import { TicketCard } from "$components/patterns/webapp/index.js";
-  import TicketComposer from "$components/patterns/webapp/TicketComposer.svelte";
+  import type TicketComposerComponent from "$components/patterns/webapp/TicketComposer.svelte";
+  import type { LazyScreen } from "$lib/webapp/lazyScreen.svelte.js";
   import SupportTicketFields from "$components/patterns/webapp/SupportTicketFields.svelte";
   import type { PostPayload } from "$lib/webapp/publicApi";
   import { Tabs } from "$components/ui/primitives.js";
@@ -42,6 +43,7 @@
   };
 
   let {
+    composer,
     t = (key) => key,
     locale = "ru",
     maxSubjectLength = 160,
@@ -49,6 +51,8 @@
     user = {},
     routePrefix = "",
   }: {
+    /** The message editor, fetched apart from the ticket list it is not part of. */
+    composer: LazyScreen<typeof TicketComposerComponent>;
     t?: Translate;
     locale?: string;
     maxSubjectLength?: number;
@@ -192,6 +196,19 @@
   });
 
   onDestroy(() => revealController.destroy());
+
+  $effect(() => {
+    if (createOpen) composer.load();
+  });
+
+  onMount(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const idle = window.requestIdleCallback(composer.load, { timeout: 2000 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(composer.load, 300);
+    return () => window.clearTimeout(timer);
+  });
 
   async function openCreatePage() {
     createOpen = true;
@@ -339,20 +356,30 @@
 
           <div class="support-field support-create-message-field">
             <span>{t("wa_support_message")}</span>
-            <TicketComposer
-              bind:value={body}
-              bind:images
-              labels={editorLabels}
-              {imageLabels}
-              placeholder={t("wa_support_message_placeholder")}
-              sendLabel={creating ? t("wa_support_creating") : t("wa_support_create")}
-              showSendLabel
-              fillAvailable
-              sending={creating}
-              sendDisabled={!subject.trim()}
-              maxLength={maxBodyLength}
-              onSend={createTicket}
-            />
+            {#if composer.component}
+              {const TicketComposer = $derived(composer.component)}
+              <TicketComposer
+                bind:value={body}
+                bind:images
+                labels={editorLabels}
+                {imageLabels}
+                placeholder={t("wa_support_message_placeholder")}
+                sendLabel={creating ? t("wa_support_creating") : t("wa_support_create")}
+                showSendLabel
+                fillAvailable
+                sending={creating}
+                sendDisabled={!subject.trim()}
+                maxLength={maxBodyLength}
+                onSend={createTicket}
+              />
+            {:else if composer.failed}
+              <div class="support-composer-placeholder support-composer-failed" role="alert">
+                <span>{t("wa_screen_load_failed")}</span>
+                <Button onclick={composer.load}>{t("wa_retry")}</Button>
+              </div>
+            {:else}
+              <Skeleton class="support-composer-placeholder" />
+            {/if}
           </div>
         </div>
       </div>
@@ -473,6 +500,23 @@
   .support-create-message-field {
     min-height: 0;
     grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  :global(.support-composer-placeholder) {
+    display: block;
+    min-height: 160px;
+    height: 100%;
+    border-radius: 12px;
+  }
+
+  .support-composer-failed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 13px;
   }
 
   .support-create-details {

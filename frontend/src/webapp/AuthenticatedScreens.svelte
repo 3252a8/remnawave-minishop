@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { getActionsStore } from "$lib/webapp/context";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
@@ -10,7 +10,8 @@
   import type { ServerStatusStore } from "../lib/webapp/stores/serverStatusStore.svelte.js";
   import type { ApiClient } from "../lib/webapp/publicApi.js";
 
-  import { lazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
+  import { lazyScreen, type LazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
+  import { createScreenHold } from "../lib/webapp/screenHold.svelte.js";
   import { visibleMenuButtons } from "../lib/webapp/menuButtons.js";
   import { installTargetSearch } from "$lib/webapp/installTargets.js";
   import { miniAppPathFromStartParam } from "$lib/webapp/miniAppStartRoute.js";
@@ -39,7 +40,6 @@
   import ScreenLoading from "./screens/ScreenLoading.svelte";
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import NotificationSettingsScreen from "./screens/NotificationSettingsScreen.svelte";
-  import SecurityScreen from "./screens/SecurityScreen.svelte";
   import BalanceTopupDialog from "./payment-dialogs/BalanceTopupDialog.svelte";
   import type {
     AppSettings,
@@ -348,10 +348,39 @@
   const supportTicketScreen = lazyScreen(() => import("./screens/SupportTicketScreen.svelte"));
   const surveyScreen = lazyScreen(() => import("./screens/SurveyScreen.svelte"));
   const statusScreen = lazyScreen(() => import("./screens/StatusScreen.svelte"));
+  const securityScreen = lazyScreen(() => import("./screens/SecurityScreen.svelte"));
   // Payment history renders the shared admin payment cells and table; loaded
   // eagerly it pulled those admin chunks, and through them the rich text
   // editor and the chart library, into every customer's first load.
   const paymentHistoryScreen = lazyScreen(() => import("./screens/PaymentHistoryScreen.svelte"));
+  // The message editor behind the new-ticket form is the heaviest code the app
+  // loads; the ticket list opens without it and asks for it afterwards.
+  const ticketComposer = lazyScreen(
+    () => import("$components/patterns/webapp/TicketComposer.svelte")
+  );
+  const lazyViews: Record<string, LazyScreen<unknown> | undefined> = {
+    install: installGuideScreen,
+    trial: trialActivationScreen,
+    invite: inviteScreen,
+    partner: partnerScreen,
+    devices: devicesScreen,
+    support: supportScreen,
+    "support-ticket": supportTicketScreen,
+    status: statusScreen,
+    "payment-history": paymentHistoryScreen,
+    security: securityScreen,
+    surveys: surveyScreen,
+  };
+  // An opened ticket is a view of its own because it has its own chunk.
+  const view = $derived(
+    screen === "support" && supportStore.openedTicketId ? "support-ticket" : screen
+  );
+  // The previous screen stays up while the chunk of the next one is on its way:
+  // dropping it first left an empty content area on every first visit.
+  const hold = createScreenHold(untrack(() => view));
+  const shownView = $derived(hold.current);
+  const shownScreen = $derived(shownView === "support-ticket" ? "support" : shownView);
+  const loadingView = $derived(lazyViews[shownView]?.component ? undefined : lazyViews[shownView]);
   let surveyClosedOpen = $state(false);
 
   function showSurveyClosed() {
@@ -360,18 +389,18 @@
   }
 
   $effect(() => {
-    if (screen === "install") installGuideScreen.load();
-    else if (screen === "trial") trialActivationScreen.load();
-    else if (screen === "invite") inviteScreen.load();
-    else if (screen === "partner") partnerScreen.load();
-    else if (screen === "devices") devicesScreen.load();
-    else if (screen === "support") {
-      supportScreen.load();
-      if (supportStore.openedTicketId) supportTicketScreen.load();
-    } else if (screen === "status") statusScreen.load();
-    else if (screen === "payment-history") paymentHistoryScreen.load();
-    else if (screen === "surveys") surveyScreen.load();
+    lazyViews[view]?.load();
+    // The screen one tap away: the list behind a ticket, security under settings.
+    if (view === "support-ticket") supportScreen.load();
+    else if (view === "settings") securityScreen.load();
   });
+  $effect(() => {
+    const next = lazyViews[view];
+    // A ticket closed on the way out has nothing left to keep on display.
+    const ticketClosed = hold.current === "support-ticket" && !supportStore.openedTicketId;
+    hold.request(view, !next || Boolean(next.component) || next.failed || ticketClosed);
+  });
+  $effect(() => hold.dispose);
 
   // Warm the chunks of the bottom navigation sections once the first screen is
   // up, so a first visit renders the section instead of a loading placeholder.
@@ -567,7 +596,7 @@
 
 <WebAppShell
   {extensionNavigation}
-  {screen}
+  screen={shownScreen}
   activeTab={extensionParent || activeTab}
   {brandTitle}
   {brand}
@@ -597,16 +626,22 @@
   <UserExtensions
     client={apiClient}
     userId={String(user?.id ?? "")}
-    {screen}
+    screen={shownScreen}
     language={currentLang}
     {t}
     {routePrefix}
-    context={{ screen, subscription, ticketId: supportStore.openedTicketId || null }}
+    context={{
+      screen: shownScreen,
+      subscription,
+      ticketId: supportStore.openedTicketId || null,
+    }}
     bind:navigation={extensionNavigation}
     bind:parentSection={extensionParent}
     bind:sections={extensionSections}
   >
-    {#if screen === "home"}
+    {#if loadingView}
+      <ScreenLoading screen={loadingView} {t} />
+    {:else if shownView === "home"}
       {#key user?.id}
         <HomeScreen
           api={apiClient?.api}
@@ -662,141 +697,114 @@
           {t}
         />
       {/key}
-    {:else if screen === "install"}
-      {#if installGuideScreen.component}
-        {const Screen = $derived(installGuideScreen.component)}
-        <Screen
-          {currentLang}
-          {telegramPlatform}
-          {user}
-          {subscription}
-          {goHome}
-          {openConnectLink}
-          {openExternalLink}
-          {openAppLink}
-          {copyText}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={installGuideScreen} {t} />
-      {/if}
-    {:else if screen === "trial"}
-      {#if trialActivationScreen.component}
-        {const Screen = $derived(trialActivationScreen.component)}
-        <Screen
-          {appSettings}
-          {brand}
-          {brandTitle}
-          {subscription}
-          {trialBusy}
-          {linkTelegramBusy}
-          trialResult={trialActivationResult}
-          trialError={trialActivationError}
-          {activateTrial}
-          {linkTelegramAndActivateTrial}
-          openSecurity={goSecurity}
-          openInstallOrConnect={openTrialInstallOrConnect}
-          {goHome}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={trialActivationScreen} {t} />
-      {/if}
-    {:else if screen === "invite"}
-      {#if inviteScreen.component}
-        {const Screen = $derived(inviteScreen.component)}
-        <Screen
-          {referral}
-          language={currentLang}
-          {routePrefix}
-          {referralProgramEnabled}
-          giftsEnabled={appSettings?.gifts_enabled === true}
-          {referralBonusDetails}
-          {referralBonusListMode}
-          {referralBonusListCollapsible}
-          {referralOneBonusPerReferee}
-          {saveRewardChoice}
-          {referralWelcomeBonusDays}
-          {promoCode}
-          {promoFieldError}
-          {promoBusy}
-          {promoIsError}
-          {promoStatus}
-          {applyPromo}
-          {setPromoCode}
-          {clearPromoFieldError}
-          {copyText}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={inviteScreen} {t} />
-      {/if}
-    {:else if screen === "partner"}
-      {#if partnerScreen.component}
-        {const Screen = $derived(partnerScreen.component)}
-        <Screen
-          {api}
-          {copyText}
-          {routePrefix}
-          goBack={activeTab === "settings" ? goSettings : undefined}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={partnerScreen} {t} />
-      {/if}
-    {:else if screen === "devices"}
-      {#if devicesScreen.component}
-        {const Screen = $derived(devicesScreen.component)}
-        <Screen
-          account={String(user?.id ?? "")}
-          {devicesBusy}
-          devicesData={devicesData || undefined}
-          {devicesIsError}
-          {devicesLoaded}
-          {devicesErrorCode}
-          {devicesStatus}
-          {subscription}
-          {loadDevices}
-          openDeviceDisconnectDialog={devicesStore.openDeviceDisconnectDialog}
-          openDeviceRenameDialog={devicesStore.openDeviceRenameDialog}
-          {openDeviceTopupModal}
-          {openPaymentModal}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={devicesScreen} {t} />
-      {/if}
-    {:else if screen === "support"}
-      {#if supportStore.openedTicketId}
-        {#if supportTicketScreen.component}
-          {const Screen = $derived(supportTicketScreen.component)}
-          <Screen
-            maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
-            locale={currentLang}
-            {brand}
-            {user}
-            userAvatarUrl={profileAvatarUrl}
-            userAvatarFallbackUrl={profileAvatarFallbackUrl}
-            userInitials={telegramProfileName ? telegramProfileName.slice(0, 2).toUpperCase() : "U"}
-            {t}
-          />
-        {:else}
-          <ScreenLoading screen={supportTicketScreen} {t} />
-        {/if}
-      {:else if supportScreen.component}
-        {const Screen = $derived(supportScreen.component)}
-        <Screen
-          maxSubjectLength={appSettings?.support_ticket_max_subject_length || 160}
-          locale={currentLang}
-          maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
-          {routePrefix}
-          {user}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={supportScreen} {t} />
-      {/if}
-    {:else if screen === "settings"}
+    {:else if shownView === "install" && installGuideScreen.component}
+      {const Screen = $derived(installGuideScreen.component)}
+      <Screen
+        {currentLang}
+        {telegramPlatform}
+        {user}
+        {subscription}
+        {goHome}
+        {openConnectLink}
+        {openExternalLink}
+        {openAppLink}
+        {copyText}
+        {t}
+      />
+    {:else if shownView === "trial" && trialActivationScreen.component}
+      {const Screen = $derived(trialActivationScreen.component)}
+      <Screen
+        {appSettings}
+        {brand}
+        {brandTitle}
+        {subscription}
+        {trialBusy}
+        {linkTelegramBusy}
+        trialResult={trialActivationResult}
+        trialError={trialActivationError}
+        {activateTrial}
+        {linkTelegramAndActivateTrial}
+        openSecurity={goSecurity}
+        openInstallOrConnect={openTrialInstallOrConnect}
+        {goHome}
+        {t}
+      />
+    {:else if shownView === "invite" && inviteScreen.component}
+      {const Screen = $derived(inviteScreen.component)}
+      <Screen
+        {referral}
+        language={currentLang}
+        {routePrefix}
+        {referralProgramEnabled}
+        giftsEnabled={appSettings?.gifts_enabled === true}
+        {referralBonusDetails}
+        {referralBonusListMode}
+        {referralBonusListCollapsible}
+        {referralOneBonusPerReferee}
+        {saveRewardChoice}
+        {referralWelcomeBonusDays}
+        {promoCode}
+        {promoFieldError}
+        {promoBusy}
+        {promoIsError}
+        {promoStatus}
+        {applyPromo}
+        {setPromoCode}
+        {clearPromoFieldError}
+        {copyText}
+        {t}
+      />
+    {:else if shownView === "partner" && partnerScreen.component}
+      {const Screen = $derived(partnerScreen.component)}
+      <Screen
+        {api}
+        {copyText}
+        {routePrefix}
+        goBack={activeTab === "settings" ? goSettings : undefined}
+        {t}
+      />
+    {:else if shownView === "devices" && devicesScreen.component}
+      {const Screen = $derived(devicesScreen.component)}
+      <Screen
+        account={String(user?.id ?? "")}
+        {devicesBusy}
+        devicesData={devicesData || undefined}
+        {devicesIsError}
+        {devicesLoaded}
+        {devicesErrorCode}
+        {devicesStatus}
+        {subscription}
+        {loadDevices}
+        openDeviceDisconnectDialog={devicesStore.openDeviceDisconnectDialog}
+        openDeviceRenameDialog={devicesStore.openDeviceRenameDialog}
+        {openDeviceTopupModal}
+        {openPaymentModal}
+        {t}
+      />
+    {:else if shownView === "support-ticket" && supportTicketScreen.component}
+      {const Screen = $derived(supportTicketScreen.component)}
+      <Screen
+        maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
+        locale={currentLang}
+        {brand}
+        {user}
+        userAvatarUrl={profileAvatarUrl}
+        userAvatarFallbackUrl={profileAvatarFallbackUrl}
+        userInitials={telegramProfileName ? telegramProfileName.slice(0, 2).toUpperCase() : "U"}
+        {t}
+      />
+    {:else if shownView === "support" && supportScreen.component}
+      {const Screen = $derived(supportScreen.component)}
+      <Screen
+        composer={ticketComposer}
+        maxSubjectLength={appSettings?.support_ticket_max_subject_length || 160}
+        locale={currentLang}
+        maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
+        {routePrefix}
+        {user}
+        {t}
+      />
+    {:else if shownView === "settings"}
       <SettingsScreen
         {api}
         qrLoginEnabled={(
@@ -861,17 +869,14 @@
         {t}
         updateAccountLanguage={accountStore.updateAccountLanguage}
       />
-    {:else if screen === "notifications" && notificationPreferencesEnabled}
+    {:else if shownView === "notifications" && notificationPreferencesEnabled}
       <NotificationSettingsScreen {api} {emailAuthEnabled} {goSettings} {t} {user} />
-    {:else if screen === "payment-history"}
-      {#if paymentHistoryScreen.component}
-        {const Screen = $derived(paymentHistoryScreen.component)}
-        <Screen {api} {currentLang} {goSettings} {t} />
-      {:else}
-        <ScreenLoading screen={paymentHistoryScreen} {t} />
-      {/if}
-    {:else if screen === "security"}
-      <SecurityScreen
+    {:else if shownView === "payment-history" && paymentHistoryScreen.component}
+      {const Screen = $derived(paymentHistoryScreen.component)}
+      <Screen {api} {currentLang} {goSettings} {t} />
+    {:else if shownView === "security" && securityScreen.component}
+      {const Screen = $derived(securityScreen.component)}
+      <Screen
         {api}
         authProviders={(appSettings.auth_providers || appSettings.authProviders || []) as string[]}
         {currentLang}
@@ -888,31 +893,25 @@
         {telegramMiniAppContext}
         {user}
       />
-    {:else if screen === "surveys"}
-      {#if surveyScreen.component}
-        {const Screen = $derived(surveyScreen.component)}
-        <Screen
-          {api}
-          account={String(user?.id ?? "")}
-          {t}
-          {goHome}
-          language={currentLang}
-          onclosed={showSurveyClosed}
-        />
-      {:else}<ScreenLoading screen={surveyScreen} {t} />{/if}
-    {:else if screen === "status"}
-      {#if statusScreen.component}
-        {const Screen = $derived(statusScreen.component)}
-        <Screen
-          {currentLang}
-          {statusStore}
-          goHome={activeTab === "settings" ? goSettings : goHome}
-          {openExternalLink}
-          {t}
-        />
-      {:else}
-        <ScreenLoading screen={statusScreen} {t} />
-      {/if}
+    {:else if shownView === "surveys" && surveyScreen.component}
+      {const Screen = $derived(surveyScreen.component)}
+      <Screen
+        {api}
+        account={String(user?.id ?? "")}
+        {t}
+        {goHome}
+        language={currentLang}
+        onclosed={showSurveyClosed}
+      />
+    {:else if shownView === "status" && statusScreen.component}
+      {const Screen = $derived(statusScreen.component)}
+      <Screen
+        {currentLang}
+        {statusStore}
+        goHome={activeTab === "settings" ? goSettings : goHome}
+        {openExternalLink}
+        {t}
+      />
     {/if}
   </UserExtensions>
   {#if surveyClosedOpen}

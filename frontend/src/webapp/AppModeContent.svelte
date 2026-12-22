@@ -437,7 +437,7 @@
           publicMode
         />
       {:else}
-        <ScreenLoading screen={installGuideScreen} {t} />
+        <ScreenLoading screen={installGuideScreen} delayed {t} />
       {/if}
     </div>
   {:else if mode === "login" && checkoutEntryRequested && emailAuthEnabled}
