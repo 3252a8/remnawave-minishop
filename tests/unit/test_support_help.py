@@ -97,6 +97,7 @@ def test_public_help_lists_only_what_customers_can_open(root: Path) -> None:
             "title": "About install",
             "topic": "connect",
             "action": "install",
+            "link": None,
             "text": "Lead text. Open the shop. Wait.",
         }
     ]
@@ -131,6 +132,7 @@ def test_admin_manages_the_layout_the_switch_and_the_starters(root: Path) -> Non
     assert created["help"] == {
         "topic": "connect",
         "action": "install",
+        "link": None,
         "enabled": True,
         "position": 0,
     }
@@ -172,6 +174,34 @@ def test_admin_layout_rejects_malformed_topics(root: Path, topic: dict[str, obje
         _call(admin_help.admin_help_layout_route, {"topics": [topic]})
     duplicate = {"topics": [CONNECT, CONNECT]}
     assert _call(admin_help.admin_help_layout_route, duplicate)[0] == 400
+
+
+def test_own_link_reaches_the_customer_only_when_it_is_safe(root: Path) -> None:
+    _call(admin_help.admin_help_layout_route, _layout())
+    link = {"label": "Our channel", "url": "https://t.me/shop"}
+    place = {"topic": "connect", "action": "link", "enabled": True}
+
+    created = _call(
+        admin_documents.admin_document_create_route, _article("news", help={**place, "link": link})
+    )
+    assert created[1]["help"]["link"] == link
+    assert _call(support_help.support_help_route)[1]["articles"][0]["link"] == link
+
+    for bad in (
+        None,
+        {"label": "X", "url": "javascript:alert(1)"},
+        {"label": " ", "url": "t.me/x"},
+    ):
+        status, payload = _call(
+            admin_documents.admin_document_update_route,
+            _article("news", help={**place, "link": bad}),
+            "news",
+        )
+        assert (status, payload["error"]) == (400, "help_link_invalid")
+    status, payload = _call(
+        admin_documents.admin_document_create_route, _article("empty", markdown=" ")
+    )
+    assert (status, payload["error"]) == (400, "help_text_required")
 
 
 def test_document_saved_by_a_client_without_the_help_keeps_its_place(root: Path) -> None:

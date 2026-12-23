@@ -20,7 +20,14 @@ from config.document_help import (
     save_help_layout,
     set_help_article_enabled,
 )
-from config.document_help_file import HelpArticle, HelpTopic, read_help_index
+from config.document_help_file import (
+    HelpArticle,
+    HelpLink,
+    HelpTopic,
+    normalize_help_link,
+    read_help_index,
+)
+from config.document_storage import DocumentTextRequiredError
 from config.documents import (
     DocumentConflictError,
     DocumentError,
@@ -142,10 +149,83 @@ def test_unreadable_help_never_stops_documents(root: Path, content: str) -> None
 def test_unknown_action_of_a_newer_release_reads_as_no_button(root: Path) -> None:
     _add(root, "install")
     stored = json.loads(_help_file(root).read_text(encoding="utf-8"))
-    stored["articles"][0]["action"] = "teleport"
-    _help_file(root).write_text(json.dumps(stored), encoding="utf-8")
+    for button in (
+        {"action": "teleport"},
+        {"action": "link"},
+        {"action": "link", "link": {"label": "X", "url": "javascript:alert(1)"}},
+    ):
+        stored["articles"][0].update(button)
+        _help_file(root).write_text(json.dumps(stored), encoding="utf-8")
+        article = load_help(root).entries[0].article
+        assert (article.action, article.link) == ("none", None)
 
-    assert load_help(root).entries[0].article.action == "none"
+
+def test_own_link_is_stored_with_the_article_and_survives_other_changes(root: Path) -> None:
+    link = normalize_help_link(label="  Our   channel ", url="@our_channel")
+    assert link == HelpLink(label="Our channel", url="https://t.me/our_channel")
+    create_document(
+        root,
+        _metadata("channel"),
+        "# Channel",
+        placement=HelpPlacement(HelpArticle("channel", "connect", "link", True, link)),
+    )
+
+    set_help_article_enabled(root, "channel", False)
+    save_help_layout(root, [HelpTopicLayout(DEVICES, ("channel",))])
+    update_document(root, "channel", _metadata("news"), "# News")
+
+    assert load_help(root).entries[0].article == HelpArticle("news", "devices", "link", False, link)
+    for article in (
+        HelpArticle("news", "devices", "link"),
+        HelpArticle("news", "devices", "renew", link=link),
+    ):
+        with pytest.raises(DocumentError):
+            update_document(
+                root, "news", _metadata("news"), "# News", placement=HelpPlacement(article)
+            )
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.test/a?b=1#c", "https://example.test/a?b=1#c"),
+        ("t.me/shop", "https://t.me/shop"),
+        ("tg://resolve?domain=shop&start=x", "tg://resolve?domain=shop&start=x"),
+        ("http://example.test", None),
+        ("javascript:alert(1)", None),
+        ("data:text/html,x", None),
+        ("tg://", None),
+        ("tg://resolve?domain=a b", None),
+        ("https://user:pass@example.test", None),
+        ("/support", None),
+        ("", None),
+        ("https://example.test/" + "a" * 2048, None),
+    ],
+)
+def test_own_link_opens_only_https_and_telegram(url: str, expected: str | None) -> None:
+    if expected is None:
+        with pytest.raises(DocumentError):
+            normalize_help_link(label="Open", url=url)
+    else:
+        assert normalize_help_link(label="Open", url=url).url == expected
+
+
+def test_article_without_a_text_cannot_be_shown(root: Path) -> None:
+    shown = HelpPlacement(HelpArticle(slug="draft", topic="connect", enabled=True))
+    with pytest.raises(DocumentTextRequiredError):
+        create_document(root, _metadata("draft"), " \n", placement=shown)
+    assert get_document(root, "draft") is None
+
+    create_document(
+        root,
+        _metadata("draft"),
+        "",
+        placement=HelpPlacement(HelpArticle(slug="draft", topic="connect")),
+    )
+    with pytest.raises(DocumentTextRequiredError):
+        set_help_article_enabled(root, "draft", True)
+    with pytest.raises(DocumentTextRequiredError):
+        update_document(root, "draft", _metadata("draft"), "", placement=shown)
 
 
 def test_failed_document_write_restores_the_help(

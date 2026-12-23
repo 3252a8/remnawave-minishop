@@ -7532,6 +7532,13 @@ export interface components {
       /** Topics */
       topics: components["schemas"]["AdminHelpTopicBody"][];
     };
+    /** AdminHelpLinkBody */
+    AdminHelpLinkBody: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
     /** AdminHelpPlacementBody */
     AdminHelpPlacementBody: {
       /**
@@ -7539,12 +7546,13 @@ export interface components {
        * @default none
        * @enum {string}
        */
-      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments";
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
       /**
        * Enabled
        * @default false
        */
       enabled: boolean;
+      link?: components["schemas"]["AdminHelpLinkBody"] | null;
       /** Topic */
       topic: string;
     };
@@ -7554,9 +7562,10 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments";
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
       /** Enabled */
       enabled: boolean;
+      link: components["schemas"]["HelpLinkOut"] | null;
       /** Position */
       position: number;
       /** Topic */
@@ -12147,6 +12156,13 @@ export interface components {
        */
       telegram_link: string | null;
     };
+    /** HelpLinkOut */
+    HelpLinkOut: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
     /** HiddenMenuButton */
     HiddenMenuButton: {
       /** Id */
@@ -14354,7 +14370,8 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments";
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      link: components["schemas"]["PublicHelpLinkOut"] | null;
       /** Slug */
       slug: string;
       /** Text */
@@ -14363,6 +14380,13 @@ export interface components {
       title: string;
       /** Topic */
       topic: string;
+    };
+    /** PublicHelpLinkOut */
+    PublicHelpLinkOut: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
     };
     /** PublicHelpOut */
     PublicHelpOut: {

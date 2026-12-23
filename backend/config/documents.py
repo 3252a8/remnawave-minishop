@@ -16,6 +16,7 @@ from .document_storage import (
     DocumentError,
     DocumentNotFoundError,
     DocumentStorageError,
+    DocumentTextRequiredError,
     normalize_document_slug,
 )
 from .document_storage import assert_storage_directories as _assert_storage_directories
@@ -285,6 +286,14 @@ def _write_records(app_root: Path, records: list[tuple[DocumentMetadata, str]]) 
     _atomic_write(_index_path(app_root), body)
 
 
+def _require_text(placement: HelpPlacement | None, markdown: str) -> None:
+    """Customers never see an article without a text, so it is not saved as shown."""
+
+    article = placement.article if placement else None
+    if article is not None and article.enabled and not markdown.strip():
+        raise DocumentTextRequiredError("a shown article needs a text")
+
+
 def _changed_help(
     app_root: Path,
     records: list[tuple[DocumentMetadata, str]],
@@ -520,6 +529,7 @@ def create_document(
 ) -> Document:
     with _locked_storage(app_root):
         body = _normalize_markdown(markdown)
+        _require_text(placement, body)
         records = _read_records(app_root)
         if any(item.slug == metadata.slug for item, _ in records) or (
             metadata.role != "none" and any(item.role == metadata.role for item, _ in records)
@@ -574,6 +584,7 @@ def update_document(
     with _locked_storage(app_root):
         normalized_slug = normalize_document_slug(slug)
         body = _normalize_markdown(markdown)
+        _require_text(placement, body)
         records = _read_records(app_root)
         previous = next(
             ((item, body_name) for item, body_name in records if item.slug == normalized_slug),

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import documents
@@ -23,6 +23,7 @@ from .document_storage import (
     DocumentConflictError,
     DocumentError,
     DocumentNotFoundError,
+    DocumentTextRequiredError,
     locked_storage,
     normalize_document_slug,
 )
@@ -155,12 +156,7 @@ def save_help_layout(app_root: Path, layout: Sequence[HelpTopicLayout]) -> HelpI
         index = HelpIndex(
             topics=tuple(item.topic for item in layout),
             articles=tuple(
-                HelpArticle(
-                    slug=slug,
-                    topic=item.topic.id,
-                    action=current[slug].action,
-                    enabled=current[slug].enabled,
-                )
+                replace(current[slug], topic=item.topic.id)
                 for item in layout
                 for slug in item.slugs
             ),
@@ -172,14 +168,16 @@ def save_help_layout(app_root: Path, layout: Sequence[HelpTopicLayout]) -> HelpI
 def set_help_article_enabled(app_root: Path, slug: object, enabled: bool) -> HelpArticle:
     normalized = normalize_document_slug(slug)
     with locked_storage(app_root):
-        slugs = {document.slug for document in documents.read_documents(app_root)}
-        index = _known(read_help_index(app_root), slugs)
+        texts = {
+            document.slug: document.markdown for document in documents.read_documents(app_root)
+        }
+        index = _known(read_help_index(app_root), set(texts))
         current = index.article(normalized)
         if current is None:
             raise DocumentNotFoundError("document is not in the help")
-        article = HelpArticle(
-            slug=current.slug, topic=current.topic, action=current.action, enabled=enabled
-        )
+        if enabled and not texts[normalized].strip():
+            raise DocumentTextRequiredError("a shown article needs a text")
+        article = replace(current, enabled=enabled)
         if article != current:
             write_help_index(app_root, index.with_article(article))
         return article

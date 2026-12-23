@@ -36,6 +36,10 @@ class DocumentConflictError(DocumentError):
     """Raised when a slug or singleton legal role is already used."""
 
 
+class DocumentTextRequiredError(DocumentError):
+    """Raised when an article without a text is to be shown to customers."""
+
+
 class DocumentStorageError(DocumentError):
     """Raised when persisted document data is malformed or cannot be written."""
 

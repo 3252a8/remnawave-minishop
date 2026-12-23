@@ -32,20 +32,28 @@ class PublicHelpTopicOut(HttpResponseModel):
     icon: str
 
 
+class PublicHelpLinkOut(HttpResponseModel):
+    label: str
+    url: str
+
+
 class PublicHelpArticleOut(HttpResponseModel):
     slug: str
     title: str
     topic: str
     action: HelpAction
+    link: PublicHelpLinkOut | None
     text: str
 
     @classmethod
     def from_entry(cls, entry: HelpEntry) -> PublicHelpArticleOut:
+        link = entry.article.link
         return cls(
             slug=entry.document.slug,
             title=entry.document.title,
             topic=entry.article.topic,
             action=entry.article.action,
+            link=PublicHelpLinkOut(label=link.label, url=link.url) if link else None,
             text=markdown_plain_text(entry.document.markdown),
         )
 
@@ -58,7 +66,7 @@ class PublicHelpOut(HttpResponseModel):
 SUPPORT_HELP_ROUTE_CONTRACTS: dict[str, RouteContract] = {
     "support_help_route": RouteContract(
         response_schema=ok_envelope_for(PublicHelpOut),
-        models=(PublicHelpTopicOut, PublicHelpArticleOut, PublicHelpOut),
+        models=(PublicHelpTopicOut, PublicHelpLinkOut, PublicHelpArticleOut, PublicHelpOut),
     ),
 }
 

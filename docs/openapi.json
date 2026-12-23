@@ -4277,6 +4277,28 @@
         "title": "AdminHelpLayoutBody",
         "type": "object"
       },
+      "AdminHelpLinkBody": {
+        "properties": {
+          "label": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "AdminHelpLinkBody",
+        "type": "object"
+      },
       "AdminHelpPlacementBody": {
         "properties": {
           "action": {
@@ -4287,7 +4309,8 @@
               "renew",
               "traffic",
               "devices",
-              "payments"
+              "payments",
+              "link"
             ],
             "title": "Action",
             "type": "string"
@@ -4296,6 +4319,16 @@
             "default": false,
             "title": "Enabled",
             "type": "boolean"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpLinkBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "topic": {
             "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
@@ -4318,7 +4351,8 @@
               "renew",
               "traffic",
               "devices",
-              "payments"
+              "payments",
+              "link"
             ],
             "title": "Action",
             "type": "string"
@@ -4326,6 +4360,16 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HelpLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "position": {
             "title": "Position",
@@ -4339,6 +4383,7 @@
         "required": [
           "topic",
           "action",
+          "link",
           "enabled",
           "position"
         ],
@@ -15237,6 +15282,24 @@
         "title": "GiftView",
         "type": "object"
       },
+      "HelpLinkOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "HelpLinkOut",
+        "type": "object"
+      },
       "HiddenMenuButton": {
         "properties": {
           "id": {
@@ -20362,10 +20425,21 @@
               "renew",
               "traffic",
               "devices",
-              "payments"
+              "payments",
+              "link"
             ],
             "title": "Action",
             "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicHelpLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "slug": {
             "title": "Slug",
@@ -20389,9 +20463,28 @@
           "title",
           "topic",
           "action",
+          "link",
           "text"
         ],
         "title": "PublicHelpArticleOut",
+        "type": "object"
+      },
+      "PublicHelpLinkOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "PublicHelpLinkOut",
         "type": "object"
       },
       "PublicHelpOut": {

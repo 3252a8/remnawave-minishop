@@ -35,6 +35,7 @@ from .documents import (
     AdminDocumentsOut,
     AdminHelpPlacementOut,
     AdminHelpTopicOut,
+    HelpLinkOut,
     documents_payload,
     invalidate_webapp_settings_cache,
     storage_error,
@@ -72,7 +73,7 @@ class AdminHelpStartersOut(AdminDocumentsOut):
     added: int
 
 
-_DOCUMENT_MODELS = (AdminHelpPlacementOut, AdminHelpTopicOut, AdminDocumentOut)
+_DOCUMENT_MODELS = (HelpLinkOut, AdminHelpPlacementOut, AdminHelpTopicOut, AdminDocumentOut)
 
 register_contract(
     "admin_help_layout_route",

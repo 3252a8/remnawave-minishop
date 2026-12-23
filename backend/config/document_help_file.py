@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, get_args
@@ -25,6 +26,7 @@ from .document_storage import (
     documents_root,
     normalize_document_slug,
 )
+from .link_targets import normalize_button_link
 
 HELP_INDEX_NAME = "help.json"
 HELP_INDEX_VERSION = 1
@@ -33,15 +35,18 @@ MAX_HELP_ARTICLES = 100
 MAX_HELP_TOPIC_ID_LENGTH = 48
 MAX_HELP_TOPIC_TITLE_LENGTH = 80
 MAX_HELP_ICON_LENGTH = 48
+MAX_HELP_LINK_LABEL_LENGTH = 64
+MAX_HELP_LINK_URL_LENGTH = 2048
 DEFAULT_HELP_ICON = "CircleQuestionMark"
 
-HelpAction = Literal["none", "install", "renew", "traffic", "devices", "payments"]
+HelpAction = Literal["none", "install", "renew", "traffic", "devices", "payments", "link"]
 HELP_ACTIONS: tuple[HelpAction, ...] = get_args(HelpAction)
 
 HELP_TOPIC_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,47}$"
 HELP_ICON_PATTERN = r"^[A-Z][A-Za-z0-9]{0,47}$"
 _TOPIC_ID_RE = re.compile(HELP_TOPIC_ID_PATTERN)
 _ICON_RE = re.compile(HELP_ICON_PATTERN)
+_TELEGRAM_APP_LINK_RE = re.compile(r"^tg://[A-Za-z][A-Za-z0-9_-]*/?(?:[?#][^\s\x00-\x1f\x7f]*)?$")
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,14 @@ class HelpTopic:
 
 
 @dataclass(frozen=True)
+class HelpLink:
+    """The owner's own button: its words and the address it opens."""
+
+    label: str
+    url: str
+
+
+@dataclass(frozen=True)
 class HelpArticle:
     """The place of one document in the help."""
 
@@ -59,6 +72,8 @@ class HelpArticle:
     topic: str
     action: HelpAction = "none"
     enabled: bool = False
+    # Only with the action "link", and always with it.
+    link: HelpLink | None = None
 
 
 @dataclass(frozen=True)
@@ -113,17 +128,57 @@ def normalize_help_topic(*, topic_id: object, title: object, icon: object) -> He
     return HelpTopic(id=normalized_id, title=normalized_title, icon=normalized_icon)
 
 
-def normalize_help_action(value: object) -> HelpAction:
-    for action in HELP_ACTIONS:
-        if value == action:
-            return action
-    raise DocumentError("help action is invalid")
+def normalize_help_link(*, label: object, url: object) -> HelpLink:
+    """Accept https:// and tg:// only; a Telegram shortcut becomes its https address."""
+
+    normalized_label = " ".join(str(label or "").split())
+    if not normalized_label or len(normalized_label) > MAX_HELP_LINK_LABEL_LENGTH:
+        raise DocumentError("help link label is invalid")
+    raw = str(url or "").strip()
+    if len(raw) <= MAX_HELP_LINK_URL_LENGTH and _TELEGRAM_APP_LINK_RE.fullmatch(raw):
+        return HelpLink(label=normalized_label, url=raw)
+    normalized_url = normalize_button_link(raw)
+    if normalized_url is None or not normalized_url.startswith("https://"):
+        raise DocumentError("help link address is invalid")
+    return HelpLink(label=normalized_label, url=normalized_url)
 
 
-def _stored_action(value: object) -> HelpAction:
-    """An action a newer release added is no button here, not a broken file."""
+def _stored_button(item: dict[str, object]) -> tuple[HelpAction, HelpLink | None]:
+    """An action a newer release added or a spoiled link is no button, not a broken file."""
 
-    return next((action for action in HELP_ACTIONS if value == action), "none")
+    action: HelpAction = next(
+        (action for action in HELP_ACTIONS if item.get("action") == action), "none"
+    )
+    if action != "link":
+        return action, None
+    raw = item.get("link")
+    if isinstance(raw, dict):
+        with suppress(DocumentError):
+            return action, normalize_help_link(label=raw.get("label"), url=raw.get("url"))
+    return "none", None
+
+
+def _stored_article(item: dict[str, object]) -> HelpArticle:
+    action, link = _stored_button(item)
+    return HelpArticle(
+        slug=normalize_document_slug(item["slug"]),
+        topic=str(item["topic"]),
+        action=action,
+        enabled=item.get("enabled") is True,
+        link=link,
+    )
+
+
+def _article_record(article: HelpArticle) -> dict[str, object]:
+    record: dict[str, object] = {
+        "slug": article.slug,
+        "topic": article.topic,
+        "action": article.action,
+        "enabled": article.enabled,
+    }
+    if article.link is not None:
+        record["link"] = {"label": article.link.label, "url": article.link.url}
+    return record
 
 
 def validate_help_index(index: HelpIndex) -> HelpIndex:
@@ -137,6 +192,8 @@ def validate_help_index(index: HelpIndex) -> HelpIndex:
         raise DocumentError("help articles are invalid")
     if any(article.topic not in topic_ids for article in index.articles):
         raise DocumentError("help article has an unknown topic")
+    if any((article.action == "link") != (article.link is not None) for article in index.articles):
+        raise DocumentError("help article has a wrong button")
     return index
 
 
@@ -172,15 +229,7 @@ def read_help_index(app_root: Path) -> HelpIndex:
                     )
                     for item in raw_topics
                 ),
-                articles=tuple(
-                    HelpArticle(
-                        slug=normalize_document_slug(item["slug"]),
-                        topic=str(item["topic"]),
-                        action=_stored_action(item.get("action")),
-                        enabled=item.get("enabled") is True,
-                    )
-                    for item in raw_articles
-                ),
+                articles=tuple(_stored_article(item) for item in raw_articles),
             )
         )
     except (DocumentError, AttributeError, KeyError, TypeError) as exc:
@@ -196,15 +245,7 @@ def write_help_index(app_root: Path, index: HelpIndex) -> None:
         "topics": [
             {"id": topic.id, "title": topic.title, "icon": topic.icon} for topic in index.topics
         ],
-        "articles": [
-            {
-                "slug": article.slug,
-                "topic": article.topic,
-                "action": article.action,
-                "enabled": article.enabled,
-            }
-            for article in index.articles
-        ],
+        "articles": [_article_record(article) for article in index.articles],
     }
     atomic_write(
         _help_path(app_root),

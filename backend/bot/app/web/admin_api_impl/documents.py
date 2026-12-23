@@ -15,8 +15,17 @@ from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
 from bot.app.web.webapp.asset_paths import APP_ROOT
 from config.document_help import load_help
-from config.document_help_file import HELP_TOPIC_ID_PATTERN, HelpAction, HelpArticle, HelpTopic
-from config.document_storage import MAX_DOCUMENT_SLUG_LENGTH
+from config.document_help_file import (
+    HELP_TOPIC_ID_PATTERN,
+    MAX_HELP_LINK_LABEL_LENGTH,
+    MAX_HELP_LINK_URL_LENGTH,
+    HelpAction,
+    HelpArticle,
+    HelpLink,
+    HelpTopic,
+    normalize_help_link,
+)
+from config.document_storage import MAX_DOCUMENT_SLUG_LENGTH, DocumentTextRequiredError
 from config.documents import (
     MAX_DOCUMENT_BYTES,
     Document,
@@ -42,10 +51,21 @@ from .common import _error, _ok
 logger = logging.getLogger(__name__)
 
 
+class HelpLinkError(DocumentError):
+    """The owner's own button has no words or an address customers must not open."""
+
+
+class AdminHelpLinkBody(HttpBodyModel):
+    label: str = Field(min_length=1, max_length=MAX_HELP_LINK_LABEL_LENGTH)
+    url: str = Field(min_length=1, max_length=MAX_HELP_LINK_URL_LENGTH)
+
+
 class AdminHelpPlacementBody(HttpBodyModel):
     topic: str = Field(pattern=HELP_TOPIC_ID_PATTERN)
     action: HelpAction = "none"
     enabled: StrictBool = False
+    # Read only with the action "link".
+    link: AdminHelpLinkBody | None = Field(default_factory=lambda: None)
 
 
 class AdminDocumentBody(HttpBodyModel):
@@ -86,9 +106,19 @@ class AdminHelpTopicOut(HttpResponseModel):
         return cls(id=topic.id, title=topic.title, icon=topic.icon)
 
 
+class HelpLinkOut(HttpResponseModel):
+    label: str
+    url: str
+
+    @classmethod
+    def from_link(cls, link: HelpLink | None) -> HelpLinkOut | None:
+        return cls(label=link.label, url=link.url) if link else None
+
+
 class AdminHelpPlacementOut(HttpResponseModel):
     topic: str
     action: HelpAction
+    link: HelpLinkOut | None
     enabled: bool
     position: int
 
@@ -97,6 +127,7 @@ class AdminHelpPlacementOut(HttpResponseModel):
         return cls(
             topic=article.topic,
             action=article.action,
+            link=HelpLinkOut.from_link(article.link),
             enabled=article.enabled,
             position=position,
         )
@@ -171,12 +202,21 @@ def _placement(body: AdminDocumentBody, slug: str) -> HelpPlacement | None:
         return None
     if body.help is None:
         return HelpPlacement(article=None)
+    link = None
+    if body.help.action == "link":
+        if body.help.link is None:
+            raise HelpLinkError("the button needs a link")
+        try:
+            link = normalize_help_link(label=body.help.link.label, url=body.help.link.url)
+        except DocumentError as exc:
+            raise HelpLinkError(str(exc)) from exc
     return HelpPlacement(
         article=HelpArticle(
             slug=slug,
             topic=body.help.topic,
             action=body.help.action,
             enabled=body.help.enabled,
+            link=link,
         )
     )
 
@@ -207,6 +247,10 @@ def storage_error(error: DocumentError) -> web.Response:
         return _error(409, "document_conflict")
     if isinstance(error, DocumentStorageError):
         return _error(500, "document_storage_failed")
+    if isinstance(error, DocumentTextRequiredError):
+        return _error(400, "help_text_required")
+    if isinstance(error, HelpLinkError):
+        return _error(400, "help_link_invalid")
     return _error(400, "invalid_document")
 
 
@@ -215,6 +259,7 @@ register_contract(
     RouteContract(
         response_schema=ok_envelope_for(AdminDocumentsOut),
         models=(
+            HelpLinkOut,
             AdminHelpPlacementOut,
             AdminHelpTopicOut,
             AdminDocumentOut,
@@ -228,8 +273,10 @@ register_contract(
         request_model=AdminDocumentCreateBody,
         response_schema=ok_envelope_for(AdminDocumentOut),
         models=(
+            AdminHelpLinkBody,
             AdminHelpPlacementBody,
             AdminDocumentCreateBody,
+            HelpLinkOut,
             AdminHelpPlacementOut,
             AdminDocumentOut,
         ),
@@ -239,7 +286,7 @@ register_contract(
     "admin_document_get_route",
     RouteContract(
         response_schema=ok_envelope_for(AdminDocumentOut),
-        models=(AdminHelpPlacementOut, AdminDocumentOut),
+        models=(HelpLinkOut, AdminHelpPlacementOut, AdminDocumentOut),
     ),
 )
 register_contract(
@@ -248,8 +295,10 @@ register_contract(
         request_model=AdminDocumentUpdateBody,
         response_schema=ok_envelope_for(AdminDocumentOut),
         models=(
+            AdminHelpLinkBody,
             AdminHelpPlacementBody,
             AdminDocumentUpdateBody,
+            HelpLinkOut,
             AdminHelpPlacementOut,
             AdminDocumentOut,
         ),
