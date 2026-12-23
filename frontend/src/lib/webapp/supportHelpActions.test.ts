@@ -7,26 +7,27 @@ const actions = (overrides: Record<string, unknown> = {}) =>
     supportHelpActions({
       t: (key: string) => key,
       settings: { subscription_guides_enabled: true },
-      subscription: { active: true, traffic_limit_bytes: 10, traffic_used_bytes: 9 },
+      subscription: { active: true },
       devicesEnabled: true,
-      trafficTopupUnlocked: true,
+      trafficTopupAvailable: true,
       payLabel: () => "Renew",
       openInstall: run,
       openPayment: run,
       openTrafficTopup: run,
       openDevices: run,
       openPaymentHistory: run,
+      openLink: run,
       ...overrides,
     } as never)
   );
 
 describe("support help actions", () => {
   it("offers everything the customer can use", () => {
-    expect(actions()).toEqual(["install", "renew", "traffic", "devices", "payments"]);
+    expect(actions()).toEqual(["install", "renew", "traffic", "devices", "payments", "openLink"]);
   });
 
   it("leaves out what is unavailable now", () => {
-    expect(actions({ trafficTopupUnlocked: false })).not.toContain("traffic");
+    expect(actions({ trafficTopupAvailable: false })).not.toContain("traffic");
     expect(actions({ devicesEnabled: false })).not.toContain("devices");
     expect(actions({ subscription: { active: false } })).not.toContain("install");
     expect(actions({ settings: {} })).not.toContain("install");

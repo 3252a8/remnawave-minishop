@@ -57,7 +57,7 @@ describe("support help store", () => {
     const first = store.load();
     await Promise.resolve();
     page.dispatchEvent(new CustomEvent(SUPPORT_HELP_CHANGED_EVENT));
-    expect(store.changed).toBe(true);
+    expect(store.revision).toBe(1);
     const second = store.load();
     answer(response);
     await Promise.all([first, second]);

@@ -133,7 +133,12 @@ export function applyDemoDataset(): void {
   DEV_MOCK.config.language = String(demoUser?.language_code || "ru");
   Object.assign(DEV_MOCK.data, {
     user: demoUser,
-    subscription: DATASET.currentSubscription || DEV_MOCK.data.subscription,
+    // The demo tariff sells traffic at any time, so its offers can be tried without
+    // using up the limit first.
+    subscription: {
+      ...(DATASET.currentSubscription || DEV_MOCK.data.subscription),
+      topup_always_available: true,
+    },
     devices: DATASET.devices || DEV_MOCK.data.devices,
     plans: DATASET.plans || DEV_MOCK.data.plans,
     payment_methods: DATASET.paymentMethods || DEV_MOCK.data.payment_methods,

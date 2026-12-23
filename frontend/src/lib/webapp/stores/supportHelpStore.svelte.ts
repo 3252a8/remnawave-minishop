@@ -13,15 +13,15 @@ export function createSupportHelpStore(api: ApiClient["api"]) {
   const bodyRequests = new Map<string, Promise<void>>();
   let loaded = false;
   let inFlight: Promise<void> | null = null;
-  let changed = $state(false);
+  let revision = $state(0);
 
   if (typeof window !== "undefined") {
     window.addEventListener(SUPPORT_HELP_CHANGED_EVENT, () => {
-      changed = true;
+      // The read help stays on the screen until its next visitor has the new one.
       loaded = false;
       inFlight = null;
-      help = null;
       bodies.clear();
+      revision += 1;
     });
   }
 
@@ -72,9 +72,9 @@ export function createSupportHelpStore(api: ApiClient["api"]) {
     get help() {
       return help;
     },
-    /** The owner has just changed the help here, so what the shop said at start is outdated. */
-    get changed() {
-      return changed;
+    /** Grows when the owner changes the help here: what the shop said at start is outdated. */
+    get revision() {
+      return revision;
     },
     articleBody: (slug: string) => bodies.get(slug),
     load,

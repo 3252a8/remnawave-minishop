@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import en from "../../../../locales/en.json";
 import ru from "../../../../locales/ru.json";
 import {
+  articleButton,
   articleCountLabel,
   searchHelp,
   startArticles,
@@ -61,6 +62,26 @@ describe("support help", () => {
     expect(slugs(suggestHelp(help, "продлить"))).toEqual(["renew"]);
     expect(suggestHelp(help, "Не могу выбрать цвет")).toEqual([]);
     expect(suggestHelp(help, "")).toEqual([]);
+  });
+
+  it("gives an article the button of its action or the owner's own link", () => {
+    const run = vi.fn();
+    const openLink = vi.fn();
+    const button = (action: string, link: unknown = null) => {
+      const [item] = supportHelpFromPayload({
+        topics: [{ id: "a", title: "A" }],
+        articles: [{ ...article("x", "a", "X"), action, link }],
+      }).articles;
+      return articleButton(item, { renew: { label: "Renew", run }, openLink });
+    };
+    expect(button("renew")?.label).toBe("Renew");
+    expect(button("traffic")).toBeUndefined();
+    expect(button("link")).toBeUndefined();
+    expect(button("link", { label: "X", url: "javascript:alert(1)" })).toBeUndefined();
+    const own = button("link", { label: "Channel", url: "tg://resolve?domain=shop" });
+    expect(own?.label).toBe("Channel");
+    own?.run();
+    expect(openLink).toHaveBeenCalledWith("tg://resolve?domain=shop");
   });
 
   it.each([

@@ -8,7 +8,11 @@ export type HelpAction = HelpArticle["action"];
 export type SupportHelp = { topics: HelpTopic[]; articles: HelpArticle[] };
 
 /** What the button under an article does; an action missing here cannot be used now. */
-export type HelpActions = Partial<Record<HelpAction, { label: string; run: () => void }>>;
+export type HelpButton = { label: string; run: () => void };
+export type HelpActions = Partial<Record<HelpAction, HelpButton>> & {
+  /** Opens the address of a button the owner has made. */
+  openLink?: (url: string) => void;
+};
 
 export const HELP_QUERY_MIN_LENGTH = 2;
 const START_ARTICLES = 3;
@@ -20,6 +24,14 @@ function record(value: unknown): Record<string, unknown> {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/** The server has checked the address; what it opens is checked once more on this side. */
+function helpLink(value: unknown): HelpArticle["link"] {
+  const { label, url } = record(value);
+  return text(label) && /^(?:https|tg):\/\//i.test(text(url))
+    ? { label: text(label), url: text(url) }
+    : null;
+}
+
 /** Reads the answer of an older or newer server; an article without its topic is dropped. */
 export function supportHelpFromPayload(value: unknown): SupportHelp {
   const payload = record(value);
@@ -30,6 +42,7 @@ export function supportHelpFromPayload(value: unknown): SupportHelp {
       title: text(item.title),
       topic: text(item.topic),
       action: (text(item.action) || "none") as HelpAction,
+      link: helpLink(item.link),
       text: text(item.text),
     }))
     .filter((article) => article.slug && article.title);
@@ -39,6 +52,14 @@ export function supportHelpFromPayload(value: unknown): SupportHelp {
     .filter((topic) => topic.id && articles.some((article) => article.topic === topic.id));
   const known = new Set(topics.map((topic) => topic.id));
   return { topics, articles: articles.filter((article) => known.has(article.topic)) };
+}
+
+/** The button this customer gets under an article now, if any. */
+export function articleButton(article: HelpArticle, actions: HelpActions): HelpButton | undefined {
+  if (article.action !== "link") return actions[article.action];
+  const { link } = article;
+  const { openLink } = actions;
+  return link && openLink ? { label: link.label, run: () => openLink(link.url) } : undefined;
 }
 
 export function topicArticles(help: SupportHelp, topicId: string): HelpArticle[] {

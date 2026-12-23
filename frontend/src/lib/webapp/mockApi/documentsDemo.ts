@@ -3,6 +3,7 @@ import ru from "../../../../../locales/ru.json";
 import type { components } from "$lib/api/openapi.generated";
 import { jsonBody } from "../demoMockRuntime.js";
 import type { DemoRecord } from "./dataset";
+import { SUPPORT_HELP_CHANGED_EVENT } from "../supportHelpEvent";
 import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
 
 type Schemas = components["schemas"];
@@ -32,7 +33,17 @@ const STARTERS: [key: string, slug: string, topic: string, action: Placement["ac
   ["slow", "slow-connection", "traffic", "none"],
 ];
 
-let edited: Shop | null = null;
+/** Only where the browser keeps nothing: otherwise another tab may have changed the shop. */
+let memory: Shop | null = null;
+
+// The owner and the customer are often two tabs of the demo: a change in one of them
+// reaches the other at once, as it does inside one tab.
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === HELP_STORAGE_KEY || event.key === null)
+      window.dispatchEvent(new CustomEvent(SUPPORT_HELP_CHANGED_EVENT));
+  });
+}
 
 function addStarters(shop: Shop, language: string, enabled: boolean): number {
   const texts = (language === "ru" ? ru : en) as Record<string, string>;
@@ -56,7 +67,7 @@ function addStarters(shop: Shop, language: string, enabled: boolean): number {
       group_title: null,
       sort_order: 0,
     });
-    shop.help.articles.push({ slug, topic, action, enabled });
+    shop.help.articles.push({ slug, topic, action, link: null, enabled });
     added += 1;
   }
   return added;
@@ -64,7 +75,7 @@ function addStarters(shop: Shop, language: string, enabled: boolean): number {
 
 function storedHelp(): Help | null {
   try {
-    const value: unknown = JSON.parse(window.sessionStorage.getItem(HELP_STORAGE_KEY) || "null");
+    const value: unknown = JSON.parse(window.localStorage.getItem(HELP_STORAGE_KEY) || "null");
     const help = value as Help | null;
     return help && Array.isArray(help.topics) && Array.isArray(help.articles) ? help : null;
   } catch {
@@ -74,22 +85,23 @@ function storedHelp(): Help | null {
 
 /** Until something is changed the ready articles follow the language of the demo. */
 function shopNow(language: string): Shop {
-  if (edited) return edited;
+  if (memory) return memory;
   const documents = loadDemoDocuments();
   const help = storedHelp();
-  if (help) return (edited = { documents, help });
+  if (help) return { documents, help };
   const shop: Shop = { documents, help: { topics: [], articles: [] } };
   addStarters(shop, language, true);
   return shop;
 }
 
 function store(shop: Shop): void {
-  edited = shop;
+  // The documents go first: the other tab is told about the help and then reads both.
   storeDemoDocuments(shop.documents);
   try {
-    window.sessionStorage.setItem(HELP_STORAGE_KEY, JSON.stringify(shop.help));
+    window.localStorage.setItem(HELP_STORAGE_KEY, JSON.stringify(shop.help));
+    memory = null;
   } catch {
-    // The help remains available in memory when browser storage is unavailable.
+    memory = shop;
   }
 }
 
@@ -111,6 +123,9 @@ function adminList(shop: Shop): DemoRecord {
 function saveDocument(shop: Shop, body: DemoRecord, previous = ""): DemoRecord {
   const { help, ...document } = body as DemoRecord & { help?: Omit<Placement, "slug"> | null };
   const slug = String(document.slug || previous);
+  if (slug !== previous && shop.documents.has(slug))
+    return { ok: false, error: "document_conflict" };
+  if (help?.enabled && !hasText(document)) return { ok: false, error: "help_text_required" };
   const current = shop.help.articles.find((item) => item.slug === previous);
   if (previous) shop.documents.delete(previous);
   shop.documents.set(slug, { ...document, slug });
@@ -127,13 +142,13 @@ const hasText = (document: DemoRecord | undefined): document is DemoRecord =>
   Boolean(document && String(document.markdown || "").trim());
 
 function publicHelp({ documents, help }: Shop): DemoRecord {
-  const articles = help.articles.flatMap(({ slug, topic, action, enabled }) => {
+  const articles = help.articles.flatMap(({ slug, topic, action, link, enabled }) => {
     const document = documents.get(slug);
     if (!enabled || !hasText(document)) return [];
     const text = String(document.markdown)
       .replace(/^\s*(?:#+|>|[-*+]|\d+[.)])\s+/gm, "")
       .replace(/\s+/g, " ");
-    return [{ slug, title: document.title, topic, action, text }];
+    return [{ slug, title: document.title, topic, action, link: link ?? null, text }];
   });
   return {
     ok: true,
@@ -190,6 +205,8 @@ export function documentsDemoResponse(
   if (path === "/admin/help/articles" && method === "PUT") {
     const article = shop.help.articles.find((item) => item.slug === body.slug);
     if (!article) return { ok: false, error: "document_not_found" };
+    if (body.enabled === true && !hasText(shop.documents.get(article.slug)))
+      return { ok: false, error: "help_text_required" };
     article.enabled = body.enabled === true;
     store(shop);
     return { ok: true, slug: article.slug, enabled: article.enabled };

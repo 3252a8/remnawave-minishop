@@ -385,7 +385,7 @@
   let surveyClosedOpen = $state(false);
   const supportHelpStore = getSupportHelpStore();
   const supportHelpAvailable = $derived(
-    supportHelpStore.changed || appSettings?.support_help_enabled === true
+    supportHelpStore.revision > 0 || appSettings?.support_help_enabled === true
   );
   let supportVisit = $state(0);
   const visitSupport = () => {
@@ -819,13 +819,14 @@
           settings: appSettings,
           subscription,
           devicesEnabled,
-          trafficTopupUnlocked: regularTrafficTopupUnlocked,
+          trafficTopupAvailable: regularTrafficTopupBarClickable,
           payLabel: primaryPayActionLabel,
           openInstall: openInstallOrConnect,
           openPayment: openPaymentModal,
           openTrafficTopup: openRegularTopupModal,
           openDevices: goDevices,
           openPaymentHistory: goPaymentHistory,
+          openLink: openAppLink,
         })}
         visit={supportVisit}
         {t}

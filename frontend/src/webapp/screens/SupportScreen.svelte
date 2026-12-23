@@ -175,7 +175,8 @@
   });
 
   $effect(() => {
-    if (helpAvailable && !helpStore.help) void helpStore.load();
+    void helpStore.revision;
+    if (helpAvailable) void helpStore.load();
   });
 
   $effect(() => {

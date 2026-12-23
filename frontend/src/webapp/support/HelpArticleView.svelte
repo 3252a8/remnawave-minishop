@@ -6,7 +6,7 @@
   import { Check, MessageSquarePlus } from "$components/ui/icons.js";
   import MarkdownArticle from "$components/patterns/webapp/MarkdownArticle.svelte";
   import { getSupportHelpStore } from "$lib/webapp/context.js";
-  import type { HelpActions, HelpArticle } from "$lib/webapp/supportHelp.js";
+  import { articleButton, type HelpActions, type HelpArticle } from "$lib/webapp/supportHelp.js";
   import type { Translate } from "$lib/webapp/types.js";
 
   let {
@@ -28,15 +28,18 @@
 
   const store = getSupportHelpStore();
   const body = $derived(store.articleBody(article.slug));
-  const action = $derived(actions[article.action]);
+  const action = $derived(articleButton(article, actions));
   let helped = $state(false);
   let heading = $state<HTMLHeadingElement | null>(null);
 
   $effect(() => {
+    // Also after the owner has changed the help: the read text is dropped then.
+    if (!body) void store.loadArticle(article.slug);
+  });
+  $effect(() => {
     void article.slug;
     untrack(() => {
       helped = false;
-      void store.loadArticle(article.slug);
       heading?.focus({ preventScroll: true });
     });
   });

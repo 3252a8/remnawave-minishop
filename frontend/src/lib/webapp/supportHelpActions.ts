@@ -1,6 +1,5 @@
 import { connectLinkFromSubscription } from "./connectLinks.js";
 import type { HelpActions } from "./supportHelp.js";
-import { regularTrafficLimitVisible } from "./traffic.js";
 import type { AppSettings, SubscriptionView, Translate, VoidAction } from "./types";
 
 type HelpActionInput = {
@@ -8,13 +7,15 @@ type HelpActionInput = {
   settings: AppSettings;
   subscription: SubscriptionView;
   devicesEnabled: boolean;
-  trafficTopupUnlocked: boolean;
+  /** The usage line on the home screen opens the top-up. */
+  trafficTopupAvailable: boolean;
   payLabel: () => string;
   openInstall: VoidAction;
   openPayment: VoidAction;
   openTrafficTopup: VoidAction;
   openDevices: VoidAction;
   openPaymentHistory: VoidAction;
+  openLink: (url: string) => void;
 };
 
 /**
@@ -26,13 +27,14 @@ export function supportHelpActions({
   settings,
   subscription,
   devicesEnabled,
-  trafficTopupUnlocked,
+  trafficTopupAvailable,
   payLabel,
   openInstall,
   openPayment,
   openTrafficTopup,
   openDevices,
   openPaymentHistory,
+  openLink,
 }: HelpActionInput): HelpActions {
   const canInstall =
     Boolean(subscription.active) &&
@@ -41,11 +43,11 @@ export function supportHelpActions({
   return {
     ...(canInstall && { install: { label: t("wa_install_and_configure"), run: openInstall } }),
     renew: { label: payLabel(), run: openPayment },
-    ...(trafficTopupUnlocked &&
-      regularTrafficLimitVisible(subscription) && {
-        traffic: { label: t("wa_add_traffic"), run: openTrafficTopup },
-      }),
+    ...(trafficTopupAvailable && {
+      traffic: { label: t("wa_add_traffic"), run: openTrafficTopup },
+    }),
     ...(devicesEnabled && { devices: { label: t("wa_devices_title"), run: openDevices } }),
     payments: { label: t("wa_payment_history_title"), run: openPaymentHistory },
+    openLink,
   };
 }
