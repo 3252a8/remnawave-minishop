@@ -256,6 +256,30 @@ test.describe("a customer on a phone", () => {
   });
 });
 
+for (const { name, viewport } of [
+  { name: "a phone", viewport: { width: 390, height: 844 } },
+  { name: "a computer", viewport: { width: 1280, height: 1000 } },
+])
+  test(`on ${name} the list fits its tickets and stands right over the help`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    // The screen slides in; only the layout is measured here.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openShop(page, { tickets: [TICKET] });
+    await page.goto("/demo/runtime/support");
+    await expect(page.locator(".ticket-card")).toBeVisible();
+    await expect(page.locator(".support-help-card, .support-help-desk")).toBeVisible();
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const [row, tabs, card] = [
+      await box(".ticket-card"),
+      await box(".support-status-tabs-list"),
+      await box(".support-list-card"),
+    ];
+    expect(Math.abs(row.x - tabs.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(row.width - tabs.width)).toBeLessThanOrEqual(1);
+    // Under the last ticket there is only the padding of the card.
+    expect(card.y + card.height - row.y - row.height).toBeLessThanOrEqual(24);
+  });
+
 test("on a computer topics stay at the left of the article and the form", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await openShop(page);
