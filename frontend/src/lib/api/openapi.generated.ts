@@ -1613,6 +1613,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/help": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Help Layout */
+    put: operations["put_admin_help_layout_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/help/articles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Help Article Switch */
+    put: operations["put_admin_help_article_switch_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/help/starters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Help Starters */
+    post: operations["post_admin_help_starters_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/home/banners": {
     parameters: {
       query?: never;
@@ -5145,6 +5196,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/support/help": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Support Help */
+    get: operations["get_support_help_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/support/help/helped": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Support Help Vote */
+    post: operations["post_support_help_vote_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/support/images/{image_id}": {
     parameters: {
       query?: never;
@@ -7135,6 +7220,7 @@ export interface components {
        * @default null
        */
       group_title: string | null;
+      help?: components["schemas"]["AdminHelpPlacementBody"] | null;
       /**
        * Markdown
        * @default
@@ -7170,6 +7256,7 @@ export interface components {
     AdminDocumentOut: {
       /** Group Title */
       group_title: string | null;
+      help: components["schemas"]["AdminHelpPlacementOut"] | null;
       /** Markdown */
       markdown: string;
       /**
@@ -7195,6 +7282,7 @@ export interface components {
        * @default null
        */
       group_title: string | null;
+      help?: components["schemas"]["AdminHelpPlacementBody"] | null;
       /**
        * Markdown
        * @default
@@ -7230,6 +7318,10 @@ export interface components {
     AdminDocumentsOut: {
       /** Documents */
       documents: components["schemas"]["AdminDocumentOut"][];
+      /** Help Revision */
+      help_revision: string;
+      /** Help Topics */
+      help_topics: components["schemas"]["AdminHelpTopicOut"][];
     };
     /** AdminGiftCreateBody */
     AdminGiftCreateBody: {
@@ -7436,6 +7528,117 @@ export interface components {
       checked_at: string;
       /** @default null */
       panel_compatibility: components["schemas"]["AdminPanelCompatibilityOut"] | null;
+    };
+    /** AdminHelpArticleSwitchBody */
+    AdminHelpArticleSwitchBody: {
+      /** Enabled */
+      enabled: boolean;
+      /** Slug */
+      slug: string;
+    };
+    /** AdminHelpArticleSwitchOut */
+    AdminHelpArticleSwitchOut: {
+      /** Enabled */
+      enabled: boolean;
+      /** Slug */
+      slug: string;
+    };
+    /**
+     * AdminHelpLayoutBody
+     * @description Every topic in order, each with the slugs of all its articles in order.
+     */
+    AdminHelpLayoutBody: {
+      /** Revision */
+      revision: string;
+      /** Topics */
+      topics: components["schemas"]["AdminHelpTopicBody"][];
+    };
+    /** AdminHelpLinkBody */
+    AdminHelpLinkBody: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
+    /** AdminHelpNewTopicBody */
+    AdminHelpNewTopicBody: {
+      /** Icon */
+      icon: string;
+      /** Title */
+      title: string;
+    };
+    /** AdminHelpPlacementBody */
+    AdminHelpPlacementBody: {
+      /**
+       * Action
+       * @default none
+       * @enum {string}
+       */
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      /**
+       * Enabled
+       * @default false
+       */
+      enabled: boolean;
+      link?: components["schemas"]["AdminHelpLinkBody"] | null;
+      new_topic?: components["schemas"]["AdminHelpNewTopicBody"] | null;
+      /** Topic */
+      topic: string;
+    };
+    /** AdminHelpPlacementOut */
+    AdminHelpPlacementOut: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      /** Enabled */
+      enabled: boolean;
+      /** Helped */
+      helped: number;
+      link: components["schemas"]["HelpLinkOut"] | null;
+      /** Position */
+      position: number;
+      /** Topic */
+      topic: string;
+      /** Wrote */
+      wrote: number;
+    };
+    /** AdminHelpStartersBody */
+    AdminHelpStartersBody: {
+      /** Language */
+      language: string;
+    };
+    /** AdminHelpStartersOut */
+    AdminHelpStartersOut: {
+      /** Added */
+      added: number;
+      /** Documents */
+      documents: components["schemas"]["AdminDocumentOut"][];
+      /** Help Revision */
+      help_revision: string;
+      /** Help Topics */
+      help_topics: components["schemas"]["AdminHelpTopicOut"][];
+    };
+    /** AdminHelpTopicBody */
+    AdminHelpTopicBody: {
+      /** Articles */
+      articles?: string[];
+      /** Icon */
+      icon: string;
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+    };
+    /** AdminHelpTopicOut */
+    AdminHelpTopicOut: {
+      /** Icon */
+      icon: string;
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
     };
     /** AdminInformationPageOut */
     AdminInformationPageOut: {
@@ -8759,6 +8962,7 @@ export interface components {
        * @default null
        */
       created_at: string | null;
+      help_article?: components["schemas"]["SupportTicketHelpArticleOut"] | null;
       /**
        * Last Message At
        * @default null
@@ -11428,6 +11632,8 @@ export interface components {
        * @default other
        */
       category: string;
+      /** Help Article */
+      help_article?: string | null;
       /**
        * Payment Id
        * @default null
@@ -11984,6 +12190,18 @@ export interface components {
        * @default null
        */
       telegram_link: string | null;
+    };
+    /** HelpArticleHelpedPayload */
+    HelpArticleHelpedPayload: {
+      /** Slug */
+      slug: string;
+    };
+    /** HelpLinkOut */
+    HelpLinkOut: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
     };
     /** HiddenMenuButton */
     HiddenMenuButton: {
@@ -14186,6 +14404,46 @@ export interface components {
       /** Documents */
       documents: components["schemas"]["PublicDocumentOut"][];
     };
+    /** PublicHelpArticleOut */
+    PublicHelpArticleOut: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      link: components["schemas"]["PublicHelpLinkOut"] | null;
+      /** Slug */
+      slug: string;
+      /** Text */
+      text: string;
+      /** Title */
+      title: string;
+      /** Topic */
+      topic: string;
+    };
+    /** PublicHelpLinkOut */
+    PublicHelpLinkOut: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
+    /** PublicHelpOut */
+    PublicHelpOut: {
+      /** Articles */
+      articles: components["schemas"]["PublicHelpArticleOut"][];
+      /** Topics */
+      topics: components["schemas"]["PublicHelpTopicOut"][];
+    };
+    /** PublicHelpTopicOut */
+    PublicHelpTopicOut: {
+      /** Icon */
+      icon: string;
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+    };
     /** PublicSubscriptionContextOut */
     PublicSubscriptionContextOut: {
       /** Active */
@@ -14610,6 +14868,16 @@ export interface components {
        * @default null
        */
       provider: string | null;
+    };
+    /**
+     * SupportTicketHelpArticleOut
+     * @description The article the customer was reading before writing to support.
+     */
+    SupportTicketHelpArticleOut: {
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
     };
     /** SupportTicketOut */
     SupportTicketOut: {
@@ -19922,6 +20190,87 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminHealthOut"];
+        };
+      };
+    };
+  };
+  put_admin_help_layout_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminHelpLayoutBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminDocumentsOut"];
+        };
+      };
+    };
+  };
+  put_admin_help_article_switch_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminHelpArticleSwitchBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminHelpArticleSwitchOut"];
+        };
+      };
+    };
+  };
+  post_admin_help_starters_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminHelpStartersBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminHelpStartersOut"];
         };
       };
     };
@@ -26250,6 +26599,7 @@ export interface operations {
               subscription_purchase_description?: string;
               subscription_purchase_notice?: string;
               subscription_reissue_enabled?: boolean;
+              support_help_enabled?: boolean;
               support_ticket_max_body_length?: number;
               support_ticket_max_subject_length?: number;
               support_tickets_enabled?: boolean;
@@ -27368,6 +27718,56 @@ export interface operations {
             /** @constant */
             ok: true;
             telegram_sent: boolean;
+          };
+        };
+      };
+    };
+  };
+  get_support_help_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["PublicHelpOut"];
+        };
+      };
+    };
+  };
+  post_support_help_vote_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HelpArticleHelpedPayload"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
           };
         };
       };

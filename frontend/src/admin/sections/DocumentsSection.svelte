@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ExternalLink, FileText, Pencil, Trash2 } from "$components/ui/icons.js";
+  import { ExternalLink, FileText, Pencil, Plus, Trash2 } from "$components/ui/icons.js";
   import {
     AdminBadge,
     AdminButton,
@@ -15,23 +15,34 @@
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import { documentHref } from "$lib/webapp/informationPages.js";
   import { onMount } from "svelte";
+  import { Tabs } from "$components/ui/primitives.js";
   import DocumentEditorDialog from "./documents/DocumentEditorDialog.svelte";
+  import HelpSection from "./documents/HelpSection.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type DocumentGroup = { title: string; documents: AdminDocument[] };
 
   let {
     at,
+    t = at,
+    currentLang = "en",
     routePrefix = "",
   }: {
     at: TranslateFn;
+    /** The customer's words: an article's button is shown as customers read it. */
+    t?: TranslateFn;
+    currentLang?: string;
     routePrefix?: string;
   } = $props();
 
   const documentsStore = getDocumentsStore();
-  const documents = $derived(documentsStore.documents as AdminDocument[]);
-  const editorOpen = $derived(Boolean(documentsStore.documentEditorOpen));
-  const editingDocument = $derived(documentsStore.editingDocument);
+  const documents = $derived(documentsStore.documents.filter((item) => !item.help));
+  const articleCount = $derived(documentsStore.documents.filter((item) => item.help).length);
+  const tabs = $derived([
+    { value: "help", label: at("help_tab"), count: articleCount },
+    { value: "documents", label: at("help_tab_documents"), count: documents.length },
+  ]);
+  const editor = $derived(documentsStore.documentEditor);
   const loading = $derived(Boolean(documentsStore.documentsLoading));
   const saving = $derived(Boolean(documentsStore.documentsSaving));
   const groupedDocuments = $derived(groupDocuments(documents, at));
@@ -66,34 +77,58 @@
   }
 
   async function saveDocument(draft: AdminDocumentDraft): Promise<void> {
-    const saved = editingDocument
-      ? await documentsStore.updateDocument(editingDocument.slug, draft)
+    const saved = editor?.document
+      ? await documentsStore.updateDocument(editor.document.slug, draft)
       : await documentsStore.createDocument(draft);
     if (saved) {
+      // The saved page is on the tab one looks at, also when it was moved there.
+      documentsStore.documentsTab = saved.help ? "help" : "documents";
       documentsStore.closeDocumentEditor();
     }
   }
 
   async function deleteDocument(): Promise<void> {
     if (!deleteTarget) return;
-    if (await documentsStore.deleteDocument(deleteTarget)) deleteTarget = null;
+    if (await documentsStore.deleteDocument(deleteTarget)) {
+      deleteTarget = null;
+      documentsStore.closeDocumentEditor();
+    }
   }
 </script>
 
 <section class="documents-section">
+  <Tabs.Root
+    value={documentsStore.documentsTab}
+    onValueChange={(value) => {
+      documentsStore.documentsTab = value === "documents" ? "documents" : "help";
+    }}
+  >
+    <Tabs.List class="admin-tabs-list" aria-label={at("help_tabs")}>
+      {#each tabs as tab (tab.value)}
+        <Tabs.Trigger value={tab.value} class="admin-tabs-trigger">
+          {tab.label}{#if !loading}<span class="documents-tab-count">{tab.count}</span>{/if}
+        </Tabs.Trigger>
+      {/each}
+    </Tabs.List>
+  </Tabs.Root>
   {#if loading}
     <div class="documents-loading" aria-busy="true">
       {#each Array(3) as _}
         <div class="admin-skeleton documents-loading-row"></div>
       {/each}
     </div>
+  {:else if documentsStore.documentsTab === "help"}
+    <HelpSection {at} {t} language={currentLang} />
   {:else if !documents.length}
     <AdminEmptyState class="documents-empty">
       <FileText size={24} />
       <strong>{at("documents_empty", {}, "No documents yet")}</strong>
       <p>
-        {at("documents_empty_hint", {}, "Create a document to publish it at /:slug.")}
+        {at("documents_empty_hint", {}, "Rules, a policy or an agreement on a page of its own.")}
       </p>
+      <AdminButton variant="primary" onclick={() => documentsStore.openCreateKind("document")}>
+        <Plus size={15} aria-hidden="true" />{at("create_document_button")}
+      </AdminButton>
     </AdminEmptyState>
   {:else}
     <div class="documents-groups">
@@ -168,7 +203,7 @@
                     onclick={() => documentsStore.openEditDocument(document)}
                   >
                     <Pencil size={14} />
-                    <span>{at("documents_edit_title", {}, "Edit")}</span>
+                    <span>{at("documents_edit", {}, "Edit")}</span>
                   </AdminButton>
                   <AdminButton
                     size="sm"
@@ -191,18 +226,23 @@
 
 <DocumentEditorDialog
   {at}
-  document={editingDocument}
-  open={editorOpen}
+  {t}
+  {editor}
+  initialKind={documentsStore.documentsTab === "help" ? "article" : "document"}
+  documents={documentsStore.documents}
+  topics={documentsStore.helpTopics}
+  {routePrefix}
   {saving}
-  onclose={() => {
-    documentsStore.closeDocumentEditor();
-  }}
+  onclose={documentsStore.closeDocumentEditor}
   onsave={saveDocument}
+  ondelete={(document) => (deleteTarget = document)}
 />
 
 <Dialog
   open={Boolean(deleteTarget)}
-  title={at("documents_delete_title", {}, "Delete document?")}
+  title={deleteTarget?.help
+    ? at("help_article_delete_title")
+    : at("documents_delete_title", {}, "Delete document?")}
   description={deleteTarget
     ? at(
         "documents_delete_description",
@@ -233,6 +273,12 @@
   .documents-list {
     display: grid;
     gap: 16px;
+  }
+
+  .documents-tab-count {
+    margin-left: 8px;
+    font-size: 12px;
+    opacity: 0.7;
   }
 
   .document-card-meta {

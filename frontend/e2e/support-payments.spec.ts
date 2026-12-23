@@ -15,7 +15,7 @@ for (const width of [390, 1440]) {
       await page.goto(
         `/demo/runtime/support/new?theme_preview=${language === "en" ? "light" : "dark"}`
       );
-      const screen = page.locator(".support-screen--create");
+      const screen = page.locator(".support-create-panel");
       await screen
         .getByRole("textbox", { name: language === "ru" ? "Тема" : "Subject", exact: true })
         .fill("Payment question");
@@ -78,7 +78,7 @@ for (const scenario of ["empty", "error"]) {
   }) => {
     await page.setViewportSize({ width: 390, height: 720 });
     await page.goto(`/demo/runtime/support/new?mock=support-payments-${scenario}`);
-    const screen = page.locator(".support-screen--create");
+    const screen = page.locator(".support-create-panel");
     await screen.getByRole("textbox", { name: "Тема", exact: true }).fill("Payment question");
     await screen.getByRole("combobox", { name: "Категория", exact: true }).click();
     await page.getByRole("option", { name: "Оплата", exact: true }).click();

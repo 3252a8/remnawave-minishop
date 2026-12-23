@@ -6,7 +6,7 @@ export function loadDemoDocuments(): Map<string, DemoRecord> {
   const documents = new Map<string, DemoRecord>();
   try {
     if (typeof window === "undefined") return documents;
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY);
     const values: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(values)) return documents;
     for (const value of values) {
@@ -30,7 +30,7 @@ export function loadDemoDocuments(): Map<string, DemoRecord> {
 export function storeDemoDocuments(documents: ReadonlyMap<string, DemoRecord>): void {
   try {
     if (typeof window === "undefined") return;
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...documents.values()]));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...documents.values()]));
   } catch {
     // Documents remain available in memory when browser storage is unavailable.
   }

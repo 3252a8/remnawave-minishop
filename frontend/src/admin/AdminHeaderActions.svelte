@@ -84,9 +84,7 @@
   {#if active === "documents"}
     <AdminButton data-admin-action="create-document" variant="primary" onclick={onCreateDocument}>
       <Plus size={14} />
-      <span class="admin-header-action-label"
-        >{at("documents_create_button", {}, "Create document")}</span
-      >
+      <span class="admin-header-action-label">{at("documents_create_button", {}, "Create")}</span>
     </AdminButton>
   {/if}
   <!-- Every section creates from the page header with a verb + object label. -->

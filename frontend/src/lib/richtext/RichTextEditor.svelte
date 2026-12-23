@@ -13,7 +13,9 @@
     insertText,
     toggleBlockquote,
     toggleCodeBlock,
+    toggleHeading,
     toggleMark,
+    toggleOrderedList,
     toolbarMarkButtons,
     type MessageShortcodeInfo,
     type ToolbarMark,
@@ -438,6 +440,12 @@
   }
 
   const markButtons = $derived(toolbarMarkButtons(labels));
+  const documentButtons = $derived(
+    [
+      { name: "heading" as const, label: labels.heading, toggle: toggleHeading },
+      { name: "orderedList" as const, label: labels.steps, toggle: toggleOrderedList },
+    ].filter((button) => button.label)
+  );
   const sourceControlsVisible = $derived(!sourceMode || format.sourceModeControls !== false);
 </script>
 
@@ -493,6 +501,21 @@
         >
           🔗
         </button>
+        {#if documentBlocks && !sourceMode}
+          {#each documentButtons as button (button.name)}
+            <button
+              type="button"
+              class={["rt-tool rt-tool-wide", { "is-active": active[button.name] }]}
+              title={button.label}
+              aria-pressed={active[button.name]}
+              data-rt-format={button.name}
+              {disabled}
+              onclick={() => withEditor(button.toggle)}
+            >
+              {button.label}
+            </button>
+          {/each}
+        {/if}
       {/if}
 
       {#if hasCustomEmojiPicker}

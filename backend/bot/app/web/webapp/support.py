@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from typing import Any
 
 from aiohttp import web
@@ -31,11 +32,14 @@ from bot.services.support_payment_body import SupportPaymentUnavailable
 from bot.services.support_presence import is_support_typing, set_support_typing
 from bot.services.support_service import TicketForbidden, TicketNotFound, TicketRateLimited
 from bot.services.telegram_emoji_catalog import TelegramEmojiError, media
+from config.document_help import published_help_article
+from config.documents import Document, DocumentError
 from config.telegram_menu import CUSTOM_EMOJI_ID_RE
 from db.dal import support_dal, user_dal
 from db.dal.support_payment_dal import SUPPORT_PAYMENT_RECENT_DAYS, list_support_payments
 from db.models import SupportTicket, SupportTicketMessage
 
+from .asset_paths import APP_ROOT
 from .common import (
     _json_error,
     _parse_model_payload,
@@ -46,6 +50,8 @@ from .payloads import (
     TicketReplyPayload,
 )
 from .response_helpers import json_response
+
+logger = logging.getLogger(__name__)
 
 
 def _support_ticket_payload(ticket: SupportTicket) -> dict[str, Any]:
@@ -116,6 +122,22 @@ def _invalid_body_response(body: str, body_format: str) -> web.Response | None:
     return None
 
 
+def _shown_help_article(slug: str | None) -> Document | None:
+    """The article a ticket names.
+
+    One taken down while the customer was writing, or a help that cannot be read, is no
+    reason to refuse the ticket: it is sent without the link.
+    """
+
+    if not slug:
+        return None
+    try:
+        return published_help_article(APP_ROOT, slug)
+    except DocumentError:
+        logger.exception("The help cannot be read; a ticket is created without its article.")
+        return None
+
+
 async def support_create_ticket_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     payload, uploads = await parse_body_with_images_or_400(
@@ -142,6 +164,7 @@ async def support_create_ticket_route(request: web.Request) -> web.Response:
             body_format=payload.body_format,
             images=images,
             payment_id=payload.payment_id,
+            help_article=_shown_help_article(payload.help_article),
         )
     except SupportPaymentUnavailable:
         return _json_error(

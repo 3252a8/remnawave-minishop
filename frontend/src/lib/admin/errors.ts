@@ -12,6 +12,10 @@ type AdminErrorPayload = {
 type AdminTranslate = (key: string, vars?: Record<string, unknown>, fallback?: string) => string;
 
 const ADMIN_ERROR_KEYS: Record<string, string> = {
+  help_changed: "help_layout_changed",
+  help_text_required: "help_text_required",
+  help_link_invalid: "help_link_url_invalid",
+  document_conflict: "documents_conflict",
   unapproved_payment_api_origin: "error_payment_api_origin",
   telegram_chat_menu_text_required: "error_telegram_chat_menu_text_required",
   telegram_chat_menu_url_invalid: "error_telegram_chat_menu_url_invalid",

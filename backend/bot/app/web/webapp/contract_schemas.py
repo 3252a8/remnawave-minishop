@@ -858,6 +858,7 @@ WEBAPP_SETTINGS_SCHEMA: dict[str, Any] = {
         "admin_on_start": BOOLEAN_SCHEMA,
         "support_ticket_max_body_length": INTEGER_SCHEMA,
         "support_ticket_max_subject_length": INTEGER_SCHEMA,
+        "support_help_enabled": BOOLEAN_SCHEMA,
         "traffic_mode": BOOLEAN_SCHEMA,
         "my_devices_enabled": BOOLEAN_SCHEMA,
         "partner_program_enabled": BOOLEAN_SCHEMA,

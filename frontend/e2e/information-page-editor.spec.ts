@@ -10,7 +10,7 @@ for (const platform of ["ios", "android"] as const) {
     let sdkLoads = 0;
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => {
-      window.sessionStorage.setItem(
+      window.localStorage.setItem(
         "minishop-demo-documents",
         JSON.stringify([
           {
@@ -147,7 +147,7 @@ test("ordinary document navigation ignores corrupt Telegram and fullscreen-only 
   await page.addInitScript(() => {
     sessionStorage.setItem("__telegram__initParams", "broken JSON");
     sessionStorage.setItem("__telegram__isFullscreen", '"yes"');
-    sessionStorage.setItem(
+    localStorage.setItem(
       "minishop-demo-documents",
       JSON.stringify([
         {
@@ -184,7 +184,7 @@ for (const theme of ["dark", "light"] as const) {
       page,
     }, testInfo) => {
       await page.addInitScript((showInSidebar) => {
-        window.sessionStorage.setItem(
+        window.localStorage.setItem(
           "minishop-demo-documents",
           JSON.stringify([
             {
@@ -271,6 +271,8 @@ async function openDocuments(page: Page, device: "desktop" | "mobile"): Promise<
     '.admin-section-stage[data-admin-active-section="documents"]:not([inert])'
   );
   await expect(documents).toBeVisible();
+  // Help articles come first; the pages of this test are among the documents.
+  await documents.getByRole("tab", { name: /^Документы/ }).click();
   return documents;
 }
 
@@ -320,27 +322,37 @@ for (const [scenario, device, viewport, telegram] of [
     await expect(page.locator(".admin-header h2", { hasText: "Документы" })).toHaveCount(1);
     await expect(
       page.locator(".admin-header small", {
-        hasText: "Публикуйте справочные и юридические страницы",
+        hasText: "Статьи справки и юридические страницы",
       })
     ).toHaveCount(1);
     await expect(documents.locator(".documents-toolbar")).toHaveCount(0);
     await expect(documents.getByText("Документов пока нет", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Создать документ", exact: true })).toHaveCount(
-      1
-    );
+    await expect(
+      documents.getByRole("button", { name: "Создать документ", exact: true })
+    ).toHaveCount(1);
     await page.locator('[data-admin-action="create-document"]').click();
+    // The choice starts on the kind of the open tab.
+    await expect(page.locator('[data-create-kind="document"]')).toBeFocused();
+    await page.keyboard.press("Enter");
 
     const dialog = page.locator(".dialog-card.admin-document-editor");
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveCSS("transform", "none");
     const dialogBox = await dialog.boundingBox();
     expect(dialogBox?.width).toBeGreaterThan(device === "desktop" ? 700 : 340);
-    expect(dialogBox?.height).toBeLessThanOrEqual(viewport.height - 12);
+    const fullScreen = viewport.width <= 720;
+    expect(dialogBox?.height).toBeLessThanOrEqual(viewport.height - (fullScreen ? 0 : 12));
+    // The actions stay on the screen whatever the form is scrolled to.
+    const save = dialog.getByRole("button", { name: "Сохранить", exact: true });
+    await expect(save).toBeInViewport({ ratio: 1 });
     if (telegram) {
-      expect(dialogBox!.y).toBeGreaterThanOrEqual(110);
-      expect(dialogBox!.y + dialogBox!.height).toBeLessThanOrEqual(viewport.height - 34);
-      expect(dialogBox!.x).toBeGreaterThanOrEqual(20);
-      expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual(viewport.width - 20);
+      // On a phone the window is the whole screen: its contents keep to the safe area.
+      const head = (await dialog.locator(".dialog-head").boundingBox())!;
+      const foot = (await dialog.locator(".document-editor-footer").boundingBox())!;
+      expect(head.y).toBeGreaterThanOrEqual(110);
+      expect(head.x).toBeGreaterThanOrEqual(20);
+      expect(foot.x + foot.width).toBeLessThanOrEqual(viewport.width - 20);
+      expect(foot.y + foot.height).toBeLessThanOrEqual(viewport.height - 34);
       await dialog.locator(".dialog-close-button").click({ trial: true });
       await page.screenshot({ path: testInfo.outputPath("document-safe-area.png") });
     }
@@ -348,13 +360,13 @@ for (const [scenario, device, viewport, telegram] of [
     const visualEditor = dialog.locator(".ProseMirror");
     const editorSurface = dialog.locator(".rt-surface");
     await expect(visualEditor).toBeVisible();
-    await expect(visualEditor).toBeFocused();
+    await expect(dialog.getByRole("textbox", { name: "Название", exact: true })).toBeFocused();
     const emptyParagraph = visualEditor.locator("p.is-editor-empty");
     await expect
       .poll(() =>
         emptyParagraph.evaluate((element) => getComputedStyle(element, "::before").content)
       )
-      .toContain("Текст документа...");
+      .toContain("Текст страницы");
 
     await dialog.getByLabel("Название", { exact: true }).fill(`Документ ${device}`);
     const slug = dialog.getByPlaceholder("privacy-policy", { exact: true });
@@ -365,8 +377,11 @@ for (const [scenario, device, viewport, telegram] of [
     await dialog
       .getByPlaceholder("Юридическая информация", { exact: true })
       .fill("Юридические документы");
-    await dialog.getByLabel("Показывать в настройках пользователя", { exact: true }).click();
-    await dialog.getByLabel("Показывать в сайдбаре", { exact: true }).click();
+    await dialog.getByRole("checkbox", { name: "Показывать в настройках", exact: true }).click();
+    await dialog.getByRole("checkbox", { name: "Показывать в сайдбаре", exact: true }).click();
+    await expect(dialog.locator("[data-document-address]")).toHaveText(
+      new RegExp(`^https?://[^/]+/demo/runtime/docs/${publicSlug}$`)
+    );
 
     await dialog.getByRole("button", { name: "Markdown", exact: true }).click();
     const markdown = dialog.locator("textarea.rt-source");
@@ -383,11 +398,17 @@ for (const [scenario, device, viewport, telegram] of [
     await expect(visualEditor).toBeFocused();
     const layout = await dialog.evaluate((element) => {
       const editor = element.querySelector<HTMLElement>(".ProseMirror");
-      const footer = element.querySelector<HTMLElement>(".admin-dialog-actions");
+      const footer = element.querySelector<HTMLElement>(".document-editor-footer");
       const editorBox = editor?.getBoundingClientRect();
       const footerBox = footer?.getBoundingClientRect();
       return {
-        editorBeforeFooter: Boolean(editorBox && footerBox && editorBox.bottom <= footerBox.top),
+        // The footer is outside of what scrolls, so a long text never pushes it away.
+        editorBeforeFooter: Boolean(
+          editorBox &&
+          footerBox &&
+          editorBox.top < footerBox.top &&
+          footerBox.bottom <= window.innerHeight
+        ),
       };
     });
     expect(layout).toEqual({ editorBeforeFooter: true });
@@ -435,7 +456,7 @@ for (const [scenario, device, viewport, telegram] of [
     const reopenedCard = reopenedDocuments
       .locator(".document-card")
       .filter({ hasText: `Документ ${device}` });
-    await reopenedCard.getByRole("button", { name: "Редактировать документ", exact: true }).click();
+    await reopenedCard.getByRole("button", { name: "Изменить", exact: true }).click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Markdown", exact: true }).click();
     await expect(markdown).toHaveValue(/!\[Logo\]\(https:\/\/example.test\/logo.png\)/);

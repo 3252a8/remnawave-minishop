@@ -143,8 +143,16 @@ class AdminSupportUserOut(HttpResponseModel):
         )
 
 
+class SupportTicketHelpArticleOut(HttpResponseModel):
+    """The article the customer was reading before writing to support."""
+
+    slug: str
+    title: str
+
+
 class AdminSupportTicketOut(SupportTicketOut):
     user: AdminSupportUserOut | EmptyObjectOut
+    help_article: SupportTicketHelpArticleOut | None = Field(default_factory=lambda: None)
 
 
 class SupportMessageButtonOut(HttpResponseModel):

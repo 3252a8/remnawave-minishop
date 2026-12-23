@@ -3527,6 +3527,16 @@
             "default": null,
             "title": "Group Title"
           },
+          "help": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpPlacementBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "markdown": {
             "default": "",
             "title": "Markdown",
@@ -3592,6 +3602,16 @@
             ],
             "title": "Group Title"
           },
+          "help": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpPlacementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "markdown": {
             "title": "Markdown",
             "type": "string"
@@ -3634,7 +3654,8 @@
           "show_in_settings",
           "show_in_sidebar",
           "group_title",
-          "sort_order"
+          "sort_order",
+          "help"
         ],
         "title": "AdminDocumentOut",
         "type": "object"
@@ -3653,6 +3674,16 @@
             ],
             "default": null,
             "title": "Group Title"
+          },
+          "help": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpPlacementBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "markdown": {
             "default": "",
@@ -3714,10 +3745,23 @@
             },
             "title": "Documents",
             "type": "array"
+          },
+          "help_revision": {
+            "title": "Help Revision",
+            "type": "string"
+          },
+          "help_topics": {
+            "items": {
+              "$ref": "#/components/schemas/AdminHelpTopicOut"
+            },
+            "title": "Help Topics",
+            "type": "array"
           }
         },
         "required": [
-          "documents"
+          "documents",
+          "help_topics",
+          "help_revision"
         ],
         "title": "AdminDocumentsOut",
         "type": "object"
@@ -4180,6 +4224,329 @@
           "checked_at"
         ],
         "title": "AdminHealthOut",
+        "type": "object"
+      },
+      "AdminHelpArticleSwitchBody": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "slug": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "enabled"
+        ],
+        "title": "AdminHelpArticleSwitchBody",
+        "type": "object"
+      },
+      "AdminHelpArticleSwitchOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "enabled"
+        ],
+        "title": "AdminHelpArticleSwitchOut",
+        "type": "object"
+      },
+      "AdminHelpLayoutBody": {
+        "description": "Every topic in order, each with the slugs of all its articles in order.",
+        "properties": {
+          "revision": {
+            "maxLength": 64,
+            "title": "Revision",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/AdminHelpTopicBody"
+            },
+            "maxItems": 30,
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics",
+          "revision"
+        ],
+        "title": "AdminHelpLayoutBody",
+        "type": "object"
+      },
+      "AdminHelpLinkBody": {
+        "properties": {
+          "label": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "AdminHelpLinkBody",
+        "type": "object"
+      },
+      "AdminHelpNewTopicBody": {
+        "properties": {
+          "icon": {
+            "pattern": "^[A-Z][A-Za-z0-9]{0,47}$",
+            "title": "Icon",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "icon"
+        ],
+        "title": "AdminHelpNewTopicBody",
+        "type": "object"
+      },
+      "AdminHelpPlacementBody": {
+        "properties": {
+          "action": {
+            "default": "none",
+            "enum": [
+              "none",
+              "install",
+              "renew",
+              "traffic",
+              "devices",
+              "payments",
+              "link"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpLinkBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new_topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpNewTopicBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "title": "AdminHelpPlacementBody",
+        "type": "object"
+      },
+      "AdminHelpPlacementOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "none",
+              "install",
+              "renew",
+              "traffic",
+              "devices",
+              "payments",
+              "link"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "helped": {
+            "title": "Helped",
+            "type": "integer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HelpLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "wrote": {
+            "title": "Wrote",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic",
+          "action",
+          "link",
+          "enabled",
+          "position",
+          "helped",
+          "wrote"
+        ],
+        "title": "AdminHelpPlacementOut",
+        "type": "object"
+      },
+      "AdminHelpStartersBody": {
+        "properties": {
+          "language": {
+            "maxLength": 16,
+            "minLength": 2,
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "AdminHelpStartersBody",
+        "type": "object"
+      },
+      "AdminHelpStartersOut": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/AdminDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "help_revision": {
+            "title": "Help Revision",
+            "type": "string"
+          },
+          "help_topics": {
+            "items": {
+              "$ref": "#/components/schemas/AdminHelpTopicOut"
+            },
+            "title": "Help Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents",
+          "help_topics",
+          "help_revision",
+          "added"
+        ],
+        "title": "AdminHelpStartersOut",
+        "type": "object"
+      },
+      "AdminHelpTopicBody": {
+        "properties": {
+          "articles": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Articles",
+            "type": "array"
+          },
+          "icon": {
+            "pattern": "^[A-Z][A-Za-z0-9]{0,47}$",
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "icon"
+        ],
+        "title": "AdminHelpTopicBody",
+        "type": "object"
+      },
+      "AdminHelpTopicOut": {
+        "properties": {
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "icon"
+        ],
+        "title": "AdminHelpTopicOut",
         "type": "object"
       },
       "AdminInformationPageOut": {
@@ -7403,6 +7770,16 @@
             ],
             "default": null,
             "title": "Created At"
+          },
+          "help_article": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportTicketHelpArticleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "last_message_at": {
             "anyOf": [
@@ -13630,6 +14007,18 @@
             "title": "Category",
             "type": "string"
           },
+          "help_article": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help Article"
+          },
           "payment_id": {
             "anyOf": [
               {
@@ -14948,6 +15337,39 @@
           "duration_days"
         ],
         "title": "GiftView",
+        "type": "object"
+      },
+      "HelpArticleHelpedPayload": {
+        "properties": {
+          "slug": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "title": "HelpArticleHelpedPayload",
+        "type": "object"
+      },
+      "HelpLinkOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "HelpLinkOut",
         "type": "object"
       },
       "HiddenMenuButton": {
@@ -20066,6 +20488,124 @@
         "title": "PublicDocumentsOut",
         "type": "object"
       },
+      "PublicHelpArticleOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "none",
+              "install",
+              "renew",
+              "traffic",
+              "devices",
+              "payments",
+              "link"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicHelpLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "topic",
+          "action",
+          "link",
+          "text"
+        ],
+        "title": "PublicHelpArticleOut",
+        "type": "object"
+      },
+      "PublicHelpLinkOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "PublicHelpLinkOut",
+        "type": "object"
+      },
+      "PublicHelpOut": {
+        "properties": {
+          "articles": {
+            "items": {
+              "$ref": "#/components/schemas/PublicHelpArticleOut"
+            },
+            "title": "Articles",
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/PublicHelpTopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics",
+          "articles"
+        ],
+        "title": "PublicHelpOut",
+        "type": "object"
+      },
+      "PublicHelpTopicOut": {
+        "properties": {
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "icon"
+        ],
+        "title": "PublicHelpTopicOut",
+        "type": "object"
+      },
       "PublicSubscriptionContextOut": {
         "properties": {
           "active": {
@@ -21025,6 +21565,25 @@
           "history_state"
         ],
         "title": "SupportPaymentOut",
+        "type": "object"
+      },
+      "SupportTicketHelpArticleOut": {
+        "description": "The article the customer was reading before writing to support.",
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ],
+        "title": "SupportTicketHelpArticleOut",
         "type": "object"
       },
       "SupportTicketOut": {
@@ -32778,6 +33337,174 @@
           }
         ],
         "summary": "Admin Health",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/help": {
+      "put": {
+        "operationId": "put_admin_help_layout_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHelpLayoutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminDocumentsOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Help Layout",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/help/articles": {
+      "put": {
+        "operationId": "put_admin_help_article_switch_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHelpArticleSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminHelpArticleSwitchOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Help Article Switch",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/help/starters": {
+      "post": {
+        "operationId": "post_admin_help_starters_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminHelpStartersBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminHelpStartersOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Help Starters",
         "tags": [
           "admin"
         ]
@@ -47129,6 +47856,9 @@
                         "subscription_reissue_enabled": {
                           "type": "boolean"
                         },
+                        "support_help_enabled": {
+                          "type": "boolean"
+                        },
                         "support_ticket_max_body_length": {
                           "type": "integer"
                         },
@@ -50107,6 +50837,93 @@
         "summary": "Subscription Reissue",
         "tags": [
           "subscription"
+        ]
+      }
+    },
+    "/api/support/help": {
+      "get": {
+        "operationId": "get_support_help_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PublicHelpOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "summary": "Support Help",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/support/help/helped": {
+      "post": {
+        "operationId": "post_support_help_vote_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpArticleHelpedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Support Help Vote",
+        "tags": [
+          "support"
         ]
       }
     },

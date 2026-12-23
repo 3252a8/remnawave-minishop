@@ -55,6 +55,7 @@ export type SupportUser = Partial<AdminSupportUser & AdminSupportUserSnapshot> &
 
 export type SupportTicket = BaseSupportTicket & {
   user?: AdminSupportTicket["user"] | SupportUser;
+  help_article?: AdminSupportTicket["help_article"];
 };
 
 export type SupportMessage = components["schemas"]["AdminSupportMessageOut"];

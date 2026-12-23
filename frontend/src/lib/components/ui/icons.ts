@@ -77,6 +77,7 @@ export {
   Paperclip,
   Pencil,
   Pin,
+  Plug,
   Plus,
   QrCode,
   Radio,

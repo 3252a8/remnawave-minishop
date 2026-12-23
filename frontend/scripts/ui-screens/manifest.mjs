@@ -58,6 +58,13 @@ const appScreens = [
   ["app.devices", "/devices?mock=devices"],
   ["app.support", "/support", { discover: "tabs" }],
   ["app.support.new", "/support/new"],
+  ["app.support.topic", "/support/topics/connect"],
+  ["app.support.article", "/support/help/how-to-connect"],
+  [
+    "app.support.article.ticket",
+    "/support/help/sites-do-not-open",
+    { steps: [{ click: ".help-article-write" }] },
+  ],
   ["app.support.ticket", "/support", { steps: [{ click: ".ticket-card" }] }],
   ["app.support.waiting", "/support/4103"],
   ["app.support.conversation", "/support/4101", { fullPage: false }],
@@ -173,6 +180,30 @@ const adminScreens = [
     "/admin/support",
     { steps: [{ click: ".support-admin-ticket-tabs button", nth: index + 1 }] },
   ]),
+  [
+    "admin.documents.create",
+    "/admin/documents",
+    { steps: [{ click: '[data-admin-action="create-document"]' }], fullPage: false },
+  ],
+  ...["article", "document"].map((kind) => [
+    `admin.documents.create.${kind}`,
+    "/admin/documents",
+    {
+      steps: [
+        { click: '[data-admin-action="create-document"]' },
+        { click: `[data-create-kind="${kind}"]` },
+      ],
+      fullPage: false,
+    },
+  ]),
+  [
+    "admin.documents.article",
+    "/admin/documents",
+    {
+      steps: [{ click: '[data-help-row="article:renew-subscription"] button[title]' }],
+      fullPage: false,
+    },
+  ],
   ["admin.settings.menu-buttons", "/admin/settings/menu-buttons"],
   ...["user", "internal"].map((scope) => [
     `admin.translations.${scope}`,

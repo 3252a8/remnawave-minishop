@@ -13,6 +13,7 @@ from pydantic import (
 from bot.plugins.extensions.support_categories import validate_support_category
 from bot.services.activation_code_input import ActivationCodeString
 from bot.services.email_auth_service import normalize_email
+from config.document_storage import MAX_DOCUMENT_SLUG_LENGTH
 
 PasswordAuthString = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 PasswordSetupString = Annotated[str, StringConstraints(min_length=8, max_length=128)]
@@ -277,6 +278,9 @@ class CreateTicketPayload(BaseModel):
     body: TicketBodyString
     body_format: TicketBodyFormat = "text"
     payment_id: int | None = Field(default=None, gt=0, le=2_147_483_647)
+    help_article: str | None = Field(
+        default_factory=lambda: None, max_length=MAX_DOCUMENT_SLUG_LENGTH
+    )
 
     @field_validator("subject")
     @classmethod

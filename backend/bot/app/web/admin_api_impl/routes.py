@@ -47,6 +47,11 @@ from .core_updates import (
     admin_core_preference_route,
     admin_core_updates_route,
 )
+from .document_help import (
+    admin_help_article_switch_route,
+    admin_help_layout_route,
+    admin_help_starters_route,
+)
 from .documents import (
     admin_document_create_route,
     admin_document_delete_route,
@@ -561,6 +566,10 @@ def setup_admin_routes(app: web.Application) -> None:
         r"/api/admin/documents/{slug:.+}",
         admin_document_delete_route,
     )
+    # Not under /documents: every path there is a possible document address.
+    router.add_put("/api/admin/help", admin_help_layout_route)
+    router.add_put("/api/admin/help/articles", admin_help_article_switch_route)
+    router.add_post("/api/admin/help/starters", admin_help_starters_route)
     router.add_get("/api/admin/translations", admin_translations_get_route)
     router.add_patch("/api/admin/translations", admin_translations_patch_route)
 
