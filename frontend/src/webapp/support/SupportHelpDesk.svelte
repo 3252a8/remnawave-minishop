@@ -160,7 +160,6 @@
   .help-desk-columns {
     display: grid;
     grid-template-columns: minmax(232px, 280px) minmax(0, 1fr);
-    min-height: 480px;
   }
   aside,
   .help-desk-pane,
