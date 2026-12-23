@@ -174,7 +174,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0160_audience_sources",
     "0161_audience_ended_purchases",
     "0162_broadcast_channels",
-    "0163_support_help_article",
+    "0163_support_help",
 ]
 
 

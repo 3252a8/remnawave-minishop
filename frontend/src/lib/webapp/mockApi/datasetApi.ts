@@ -9,7 +9,7 @@ import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
 import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
-import { demoHelpArticle, documentsDemoResponse } from "./documentsDemo";
+import { demoTicketArticle, documentsDemoResponse } from "./documentsDemo";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
 import { switchDemoLanguage } from "../previewMock/demoLanguage";
@@ -846,7 +846,7 @@ export function demoApiResponse(
       unread_admin_count: 1,
       last_message_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
-      help_article: demoHelpArticle(body.help_article, currentLang),
+      help_article: demoTicketArticle(body.help_article, currentLang),
       user,
     };
     demoSupportTickets().unshift(ticket);

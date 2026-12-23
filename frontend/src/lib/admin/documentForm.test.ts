@@ -22,6 +22,8 @@ const saved: HelpDocument = {
     link: { label: "Open", url: "https://t.me/shop" },
     enabled: false,
     position: 0,
+    helped: 0,
+    wrote: 0,
   },
 };
 const article = (values: object = {}) => ({

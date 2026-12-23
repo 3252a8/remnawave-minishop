@@ -45,6 +45,18 @@ describe("support help store", () => {
     expect(api).toHaveBeenLastCalledWith("/documents/guides/ios");
   });
 
+  it("tells the shop whom an article helped and keeps a failure to itself", async () => {
+    const api = vi.fn().mockResolvedValueOnce({ ok: true }).mockRejectedValue(new Error("down"));
+    const store = create(api);
+    await store.markHelped("guides/ios");
+    expect(api).toHaveBeenLastCalledWith("/support/help/helped", {
+      method: "POST",
+      body: JSON.stringify({ slug: "guides/ios" }),
+      background: true,
+    });
+    await expect(store.markHelped("guides/ios")).resolves.toBeUndefined();
+  });
+
   it("forgets everything when the owner changes the help, late answers included", async () => {
     const page = new EventTarget();
     vi.stubGlobal("window", page);

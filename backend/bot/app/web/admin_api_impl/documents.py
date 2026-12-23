@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 
 from aiohttp import web
@@ -25,7 +26,11 @@ from config.document_help_file import (
     HelpTopic,
     normalize_help_link,
 )
-from config.document_storage import MAX_DOCUMENT_SLUG_LENGTH, DocumentTextRequiredError
+from config.document_storage import (
+    MAX_DOCUMENT_SLUG_LENGTH,
+    DocumentTextRequiredError,
+    normalize_document_slug,
+)
 from config.documents import (
     MAX_DOCUMENT_BYTES,
     Document,
@@ -43,7 +48,8 @@ from config.documents import (
     normalize_document_metadata,
     update_document,
 )
-from db.dal import support_dal
+from db.dal import support_help_dal
+from db.dal.support_help_dal import HelpArticleCounts
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
@@ -121,15 +127,22 @@ class AdminHelpPlacementOut(HttpResponseModel):
     link: HelpLinkOut | None
     enabled: bool
     position: int
+    # Customers who pressed "It helped" and who wrote to support from the article.
+    helped: int
+    wrote: int
 
     @classmethod
-    def from_article(cls, article: HelpArticle, position: int) -> AdminHelpPlacementOut:
+    def from_article(
+        cls, article: HelpArticle, position: int, counts: HelpArticleCounts
+    ) -> AdminHelpPlacementOut:
         return cls(
             topic=article.topic,
             action=article.action,
             link=HelpLinkOut.from_link(article.link),
             enabled=article.enabled,
             position=position,
+            helped=counts.helped,
+            wrote=counts.wrote,
         )
 
 
@@ -166,8 +179,21 @@ class AdminDocumentsOut(HttpResponseModel):
     help_topics: list[AdminHelpTopicOut]
 
 
+async def _help_counts(
+    request: web.Request, slug: str | None = None
+) -> dict[str, HelpArticleCounts]:
+    """The answers of customers; documents stay manageable when they cannot be read."""
+
+    try:
+        async with get_session_factory(request)() as session:
+            return await support_help_dal.help_article_counts(session, slug)
+    except SQLAlchemyError:
+        logger.exception("The answers to help articles cannot be read; none are shown.")
+        return {}
+
+
 def _help_overview(
-    app_root: Path,
+    app_root: Path, counts: Mapping[str, HelpArticleCounts]
 ) -> tuple[list[AdminHelpTopicOut], dict[str, AdminHelpPlacementOut]]:
     """Topics and placements; documents stay manageable when the help cannot be read."""
 
@@ -177,14 +203,16 @@ def _help_overview(
         logger.exception("The help index cannot be read; documents are shown without it.")
         return [], {}
     return [AdminHelpTopicOut.from_topic(topic) for topic in contents.topics], {
-        entry.document.slug: AdminHelpPlacementOut.from_article(entry.article, position)
+        entry.document.slug: AdminHelpPlacementOut.from_article(
+            entry.article, position, counts.get(entry.document.slug, HelpArticleCounts())
+        )
         for position, entry in enumerate(contents.entries)
     }
 
 
-def documents_payload(app_root: Path) -> AdminDocumentsOut:
+async def documents_payload(request: web.Request, app_root: Path) -> AdminDocumentsOut:
     documents = list_documents(app_root)
-    topics, placements = _help_overview(app_root)
+    topics, placements = _help_overview(app_root, await _help_counts(request))
     return AdminDocumentsOut(
         documents=[
             AdminDocumentOut.from_document(item, placements.get(item.slug)) for item in documents
@@ -193,8 +221,13 @@ def documents_payload(app_root: Path) -> AdminDocumentsOut:
     )
 
 
-def _document_out(app_root: Path, document: Document) -> AdminDocumentOut:
-    return AdminDocumentOut.from_document(document, _help_overview(app_root)[1].get(document.slug))
+async def _document_out(
+    request: web.Request, app_root: Path, document: Document
+) -> AdminDocumentOut:
+    counts = await _help_counts(request, document.slug)
+    return AdminDocumentOut.from_document(
+        document, _help_overview(app_root, counts)[1].get(document.slug)
+    )
 
 
 def _placement(body: AdminDocumentBody, slug: str) -> HelpPlacement | None:
@@ -310,21 +343,33 @@ register_contract(
 )
 
 
-async def _rename_in_tickets(request: web.Request, slug: str, new_slug: str) -> None:
-    """Keep "came from the article" working after the article changes its address."""
+async def _move_answers(request: web.Request, slug: str, new_slug: str) -> None:
+    """Tickets and votes follow a document to its new address.
+
+    Also outside the help: an article moved to the documents keeps them for its way back.
+    """
 
     try:
         async with get_session_factory(request)() as session:
-            await support_dal.rename_help_article(session, slug, new_slug)
+            await support_help_dal.rename_help_article(session, slug, new_slug)
             await session.commit()
     except SQLAlchemyError:
-        logger.exception("Tickets keep the old address of the renamed article %s.", slug)
+        logger.exception("Tickets and votes keep the old address of the renamed %s.", slug)
+
+
+async def _drop_votes(request: web.Request, slug: str) -> None:
+    try:
+        async with get_session_factory(request)() as session:
+            await support_help_dal.delete_article_votes(session, slug)
+            await session.commit()
+    except SQLAlchemyError:
+        logger.exception("The votes of the deleted article %s are left behind.", slug)
 
 
 async def admin_documents_list_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     try:
-        payload = documents_payload(APP_ROOT)
+        payload = await documents_payload(request, APP_ROOT)
     except DocumentError as exc:
         return storage_error(exc)
     return _ok(payload.model_dump())
@@ -341,7 +386,7 @@ async def admin_document_create_route(request: web.Request) -> web.Response:
     except DocumentError as exc:
         return storage_error(exc)
     invalidate_webapp_settings_cache(request)
-    return _ok(_document_out(APP_ROOT, document).model_dump())
+    return _ok((await _document_out(request, APP_ROOT, document)).model_dump())
 
 
 async def admin_document_get_route(request: web.Request) -> web.Response:
@@ -352,7 +397,7 @@ async def admin_document_get_route(request: web.Request) -> web.Response:
         return storage_error(exc)
     if document is None:
         return _error(404, "document_not_found")
-    return _ok(_document_out(APP_ROOT, document).model_dump())
+    return _ok((await _document_out(request, APP_ROOT, document)).model_dump())
 
 
 async def admin_document_update_route(request: web.Request) -> web.Response:
@@ -366,18 +411,20 @@ async def admin_document_update_route(request: web.Request) -> web.Response:
         )
     except DocumentError as exc:
         return storage_error(exc)
-    payload = _document_out(APP_ROOT, document)
-    if payload.help is not None and document.slug != slug:
-        await _rename_in_tickets(request, slug, document.slug)
+    previous_slug = normalize_document_slug(slug)
+    if document.slug != previous_slug:
+        await _move_answers(request, previous_slug, document.slug)
     invalidate_webapp_settings_cache(request)
-    return _ok(payload.model_dump())
+    return _ok((await _document_out(request, APP_ROOT, document)).model_dump())
 
 
 async def admin_document_delete_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
+    slug = request.match_info["slug"]
     try:
-        delete_document(APP_ROOT, request.match_info["slug"])
+        delete_document(APP_ROOT, slug)
     except DocumentError as exc:
         return storage_error(exc)
+    await _drop_votes(request, normalize_document_slug(slug))
     invalidate_webapp_settings_cache(request)
     return _ok({})

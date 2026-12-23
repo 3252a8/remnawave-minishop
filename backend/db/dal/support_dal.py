@@ -147,17 +147,6 @@ async def create_ticket(
     return ticket
 
 
-async def rename_help_article(session: AsyncSession, slug: str, new_slug: str) -> None:
-    """Follow an article that got another address."""
-
-    await session.execute(
-        update(SupportTicket)
-        .where(SupportTicket.help_article == slug)
-        .values(help_article=new_slug)
-        .execution_options(synchronize_session=False)
-    )
-
-
 async def add_message(
     session: AsyncSession,
     ticket_id: int,

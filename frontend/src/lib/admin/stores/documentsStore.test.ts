@@ -117,7 +117,15 @@ describe("documentsStore", () => {
       ...defaultAdminDocumentDraft(),
       slug: "one",
       title: "One",
-      help: { topic: "a", action: "none" as const, link: null, enabled, position: 0 },
+      help: {
+        topic: "a",
+        action: "none" as const,
+        link: null,
+        enabled,
+        position: 0,
+        helped: 0,
+        wrote: 0,
+      },
     });
     const list = (order = topics) => ({ ok: true, documents: [article()], help_topics: order });
     const groups = (order: typeof topics, documents: ReturnType<typeof article>[]) =>

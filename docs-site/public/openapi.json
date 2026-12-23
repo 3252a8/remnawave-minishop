@@ -4361,6 +4361,10 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "helped": {
+            "title": "Helped",
+            "type": "integer"
+          },
           "link": {
             "anyOf": [
               {
@@ -4378,6 +4382,10 @@
           "topic": {
             "title": "Topic",
             "type": "string"
+          },
+          "wrote": {
+            "title": "Wrote",
+            "type": "integer"
           }
         },
         "required": [
@@ -4385,7 +4393,9 @@
           "action",
           "link",
           "enabled",
-          "position"
+          "position",
+          "helped",
+          "wrote"
         ],
         "title": "AdminHelpPlacementOut",
         "type": "object"
@@ -15280,6 +15290,21 @@
           "duration_days"
         ],
         "title": "GiftView",
+        "type": "object"
+      },
+      "HelpArticleHelpedPayload": {
+        "properties": {
+          "slug": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "title": "HelpArticleHelpedPayload",
         "type": "object"
       },
       "HelpLinkOut": {
@@ -50801,6 +50826,55 @@
           }
         },
         "summary": "Support Help",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/support/help/helped": {
+      "post": {
+        "operationId": "post_support_help_vote_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HelpArticleHelpedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "UserSession": []
+          },
+          {
+            "UserBearer": []
+          }
+        ],
+        "summary": "Support Help Vote",
         "tags": [
           "support"
         ]

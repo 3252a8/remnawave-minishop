@@ -26,8 +26,9 @@ from bot.services.support_service import SupportService
 from config.document_help import published_help_article
 from config.settings import Settings
 from db.activity_models import SupportChangeClock
-from db.dal import support_dal
+from db.dal import support_help_dal
 from db.models import Base, SupportTicket, User
+from tests.support.empty_database import empty_database
 from tests.support.settings_stub import settings_stub
 
 LOCALES = Path(__file__).resolve().parents[2] / "locales"
@@ -41,7 +42,11 @@ class _Request:
     ) -> None:
         self._body = body or {}
         self.match_info = {"slug": slug}
-        self.app = {"i18n": JsonI18n(str(LOCALES)), **app}
+        self.app = {
+            "i18n": JsonI18n(str(LOCALES)),
+            "async_session_factory": empty_database,
+            **app,
+        }
 
     async def json(self) -> dict[str, object]:
         return self._body
@@ -135,6 +140,8 @@ def test_admin_manages_the_layout_the_switch_and_the_starters(root: Path) -> Non
         "link": None,
         "enabled": True,
         "position": 0,
+        "helped": 0,
+        "wrote": 0,
     }
 
     cache = {"ts": 42.0, "data": {"cached": True}}
@@ -289,7 +296,7 @@ def test_ticket_keeps_the_article_through_a_rename(root: Path) -> None:
                 assert stored is not None
                 assert stored.help_article == "setup"
                 assert admin_support._help_article_payload(stored)["title"] == "About setup"
-                await support_dal.rename_help_article(session, "setup", "gone")
+                await support_help_dal.rename_help_article(session, "setup", "gone")
                 await session.refresh(stored)
                 assert admin_support._help_article_payload(stored) is None
         finally:

@@ -8410,6 +8410,7 @@
   "admin_help_action": "Button under the article",
   "admin_help_action_value": "Button: {action}",
   "admin_help_action_none": "No button",
+  "admin_help_answers": "Helped {helped} · Contacted support {wrote}",
   "admin_support_help_article": "Came from the article:",
   "admin_help_starter_topic_connect": "Connecting",
   "admin_help_starter_topic_payment": "Payment and subscription",

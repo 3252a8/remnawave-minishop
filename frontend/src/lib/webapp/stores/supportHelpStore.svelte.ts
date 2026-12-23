@@ -1,7 +1,7 @@
 import { SvelteMap } from "svelte/reactivity";
 import { buildDocumentApiPath } from "../informationPages.js";
 import { SUPPORT_HELP_CHANGED_EVENT } from "../supportHelpEvent.js";
-import { unwrap, type ApiClient } from "../publicApi.js";
+import { unwrap, type ApiClient, type PostPayload } from "../publicApi.js";
 import { supportHelpFromPayload, type SupportHelp } from "../supportHelp.js";
 
 export type HelpArticleBody = { markdown: string } | { failed: true };
@@ -67,6 +67,20 @@ export function createSupportHelpStore(api: ApiClient["api"]) {
     return request;
   }
 
+  /** The customer is thanked at once; a lost answer is no reason to bother them. */
+  async function markHelped(slug: string): Promise<void> {
+    try {
+      const payload = { slug } satisfies PostPayload<"/api/support/help/helped">;
+      // In the background: maintenance or an ended session must not replace the thanks.
+      await api<"/support/help/helped", { method: "POST"; body: string; background: true }>(
+        "/support/help/helped",
+        { method: "POST", body: JSON.stringify(payload), background: true }
+      );
+    } catch {
+      // Nothing to tell the customer.
+    }
+  }
+
   return {
     /** `null` until the first answer. */
     get help() {
@@ -79,6 +93,7 @@ export function createSupportHelpStore(api: ApiClient["api"]) {
     articleBody: (slug: string) => bodies.get(slug),
     load,
     loadArticle,
+    markHelped,
   };
 }
 

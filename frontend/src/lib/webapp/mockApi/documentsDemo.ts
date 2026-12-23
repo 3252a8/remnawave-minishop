@@ -8,13 +8,19 @@ import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
 
 type Schemas = components["schemas"];
 type Topic = Schemas["AdminHelpTopicOut"];
-type Placement = Omit<NonNullable<Schemas["AdminDocumentOut"]["help"]>, "position"> & {
-  slug: string;
-};
+type Counts = { helped: number; wrote: number };
+/** The counts of an article and which of them the demo's own customer is already in. */
+type Answers = Record<string, Counts & { mine?: (keyof Counts)[] }>;
+type Placement = Omit<
+  NonNullable<Schemas["AdminDocumentOut"]["help"]>,
+  "position" | keyof Counts
+> & { slug: string };
 type Help = { topics: Topic[]; articles: Placement[] };
 type Shop = { documents: Map<string, DemoRecord>; help: Help };
 
 const HELP_STORAGE_KEY = "minishop-demo-help";
+/** On its own: an answer of a customer does not change the help itself. */
+const ANSWERS_STORAGE_KEY = "minishop-demo-help-answers";
 const TOPICS = [
   ["connect", "Plug"],
   ["payment", "CreditCard"],
@@ -33,8 +39,20 @@ const STARTERS: [key: string, slug: string, topic: string, action: Placement["ac
   ["slow", "slow-connection", "traffic", "none"],
 ];
 
+// Believable answers of the other customers of the demo shop.
+const ANSWERS: Answers = {
+  "how-to-connect": { helped: 1284, wrote: 37 },
+  "sites-do-not-open": { helped: 312, wrote: 58 },
+  "move-to-another-device": { helped: 146, wrote: 4 },
+  "renew-subscription": { helped: 97, wrote: 6 },
+  "payment-not-credited": { helped: 24, wrote: 19 },
+  "disconnect-a-device": { helped: 63, wrote: 2 },
+  "what-counts-as-traffic": { helped: 41, wrote: 0 },
+};
+
 /** Only where the browser keeps nothing: otherwise another tab may have changed the shop. */
 let memory: Shop | null = null;
+let answersMemory: Answers | null = null;
 
 // The owner and the customer are often two tabs of the demo: a change in one of them
 // reaches the other at once, as it does inside one tab.
@@ -105,11 +123,46 @@ function store(shop: Shop): void {
   }
 }
 
+function answersNow(): Answers {
+  if (answersMemory) return answersMemory;
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(ANSWERS_STORAGE_KEY) || "null");
+    if (value && typeof value === "object" && !Array.isArray(value)) return value as Answers;
+  } catch {
+    // The numbers of the demo start over.
+  }
+  return structuredClone(ANSWERS);
+}
+
+function storeAnswers(answers: Answers): void {
+  try {
+    window.localStorage.setItem(ANSWERS_STORAGE_KEY, JSON.stringify(answers));
+    answersMemory = null;
+  } catch {
+    answersMemory = answers;
+  }
+}
+
+function countAnswer(slug: string, kind: keyof Counts): void {
+  const answers = answersNow();
+  const { mine = [], ...counts } = answers[slug] ?? { helped: 0, wrote: 0 };
+  if (mine.includes(kind)) return;
+  answers[slug] = { ...counts, [kind]: counts[kind] + 1, mine: [...mine, kind] };
+  storeAnswers(answers);
+}
+
+/** The answers follow a renamed document and leave with a deleted one. */
+function moveAnswers(slug: string, next = ""): void {
+  const { [slug]: moved, ...rest } = answersNow();
+  if (moved) storeAnswers(next ? { ...rest, [next]: moved } : rest);
+}
+
 function adminDocument(shop: Shop, document: DemoRecord): DemoRecord {
   const position = shop.help.articles.findIndex((item) => item.slug === document.slug);
   if (position < 0) return { ...document, help: null };
   const { slug: _slug, ...placement } = shop.help.articles[position];
-  return { ...document, help: { ...placement, position } };
+  const { helped = 0, wrote = 0 } = answersNow()[String(document.slug)] ?? {};
+  return { ...document, help: { ...placement, position, helped, wrote } };
 }
 
 function adminList(shop: Shop): DemoRecord {
@@ -128,6 +181,7 @@ function saveDocument(shop: Shop, body: DemoRecord, previous = ""): DemoRecord {
   if (help?.enabled && !hasText(document)) return { ok: false, error: "help_text_required" };
   const current = shop.help.articles.find((item) => item.slug === previous);
   if (previous) shop.documents.delete(previous);
+  if (previous && slug !== previous) moveAnswers(previous, slug);
   shop.documents.set(slug, { ...document, slug });
   if (help && current?.topic === help.topic) Object.assign(current, help, { slug });
   else if (help !== undefined) {
@@ -157,9 +211,12 @@ function publicHelp({ documents, help }: Shop): DemoRecord {
   };
 }
 
-export function demoHelpArticle(slug: unknown, language: string): DemoRecord | null {
+/** The article a new ticket was opened from; its writer is counted. */
+export function demoTicketArticle(slug: unknown, language: string): DemoRecord | null {
   const document = shopNow(language).documents.get(String(slug || ""));
-  return document ? { slug: document.slug, title: document.title } : null;
+  if (!document) return null;
+  countAnswer(String(document.slug), "wrote");
+  return { slug: document.slug, title: document.title };
 }
 
 export function documentsDemoResponse(
@@ -167,12 +224,19 @@ export function documentsDemoResponse(
   options: RequestInit,
   language: string
 ): DemoRecord | undefined {
-  if (!/^\/(?:admin\/)?(?:documents|help)(?:\/|$)|^\/support\/help$/.test(path)) return undefined;
+  if (!/^\/(?:admin\/)?(?:documents|help)(?:\/|$)|^\/support\/help(?:\/helped)?$/.test(path))
+    return undefined;
   const method = String(options.method || "GET").toUpperCase();
   const shop = shopNow(language);
   const body = jsonBody(options) as DemoRecord;
 
   if (path === "/support/help") return publicHelp(shop);
+  if (path === "/support/help/helped") {
+    const shown = shop.help.articles.some(({ slug, enabled }) => slug === body.slug && enabled);
+    if (!shown) return { ok: false, error: "not_found" };
+    countAnswer(String(body.slug), "helped");
+    return { ok: true };
+  }
   if (path === "/documents") {
     return {
       ok: true,
@@ -225,6 +289,7 @@ export function documentsDemoResponse(
   if (method === "DELETE") {
     shop.documents.delete(slug);
     shop.help.articles = shop.help.articles.filter((item) => item.slug !== slug);
+    moveAnswers(slug);
     store(shop);
     return { ok: true };
   }

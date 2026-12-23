@@ -117,7 +117,7 @@ async def admin_help_layout_route(request: web.Request) -> web.Response:
                 for topic in body.topics
             ],
         )
-        payload = documents_payload(APP_ROOT)
+        payload = await documents_payload(request, APP_ROOT)
     except DocumentConflictError:
         return _error(409, "help_changed")
     except DocumentError as exc:
@@ -144,7 +144,7 @@ async def admin_help_starters_route(request: web.Request) -> web.Response:
         return _error(503, "i18n_unavailable")
     try:
         added = add_help_starters(APP_ROOT, help_starters(i18n, body.language))
-        payload = documents_payload(APP_ROOT)
+        payload = await documents_payload(request, APP_ROOT)
     except DocumentError as exc:
         return storage_error(exc)
     return _ok(AdminHelpStartersOut(**payload.model_dump(), added=added).model_dump())

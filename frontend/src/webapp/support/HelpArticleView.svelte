@@ -32,6 +32,11 @@
   let helped = $state(false);
   let heading = $state<HTMLHeadingElement | null>(null);
 
+  function thank() {
+    helped = true;
+    void store.markHelped(article.slug);
+  }
+
   $effect(() => {
     // Also after the owner has changed the help: the read text is dropped then.
     if (!body) void store.loadArticle(article.slug);
@@ -83,7 +88,7 @@
       </p>
       <Button variant="secondary" onclick={onhome}>{t("wa_help_back")}</Button>
     {:else}
-      <Button variant="secondary" class="help-article-helped" onclick={() => (helped = true)}>
+      <Button variant="secondary" class="help-article-helped" onclick={thank}>
         <span class="help-article-check"><Check size={17} aria-hidden="true" /></span>
         {t("wa_help_helped")}
       </Button>

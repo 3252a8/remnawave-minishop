@@ -5213,6 +5213,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/support/help/helped": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Support Help Vote */
+    post: operations["post_support_help_vote_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/support/images/{image_id}": {
     parameters: {
       query?: never;
@@ -7565,11 +7582,15 @@ export interface components {
       action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
       /** Enabled */
       enabled: boolean;
+      /** Helped */
+      helped: number;
       link: components["schemas"]["HelpLinkOut"] | null;
       /** Position */
       position: number;
       /** Topic */
       topic: string;
+      /** Wrote */
+      wrote: number;
     };
     /** AdminHelpStartersBody */
     AdminHelpStartersBody: {
@@ -12155,6 +12176,11 @@ export interface components {
        * @default null
        */
       telegram_link: string | null;
+    };
+    /** HelpArticleHelpedPayload */
+    HelpArticleHelpedPayload: {
+      /** Slug */
+      slug: string;
     };
     /** HelpLinkOut */
     HelpLinkOut: {
@@ -27702,6 +27728,33 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["PublicHelpOut"];
+        };
+      };
+    };
+  };
+  post_support_help_vote_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HelpArticleHelpedPayload"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
         };
       };
     };

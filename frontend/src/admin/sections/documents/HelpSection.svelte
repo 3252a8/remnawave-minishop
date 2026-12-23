@@ -85,6 +85,16 @@
     const action = articleButtonLabel(t, article);
     return action ? at("help_action_value", { action }) : at("help_action_none");
   }
+
+  const numbers = $derived(new Intl.NumberFormat(language));
+  /** What customers answered; empty until the first answer. */
+  function answers({ help }: AdminDocument): string {
+    if (!help || (!help.helped && !help.wrote)) return "";
+    return at("help_answers", {
+      helped: numbers.format(help.helped),
+      wrote: numbers.format(help.wrote),
+    });
+  }
 </script>
 
 {#snippet starters(large = false)}
@@ -174,7 +184,12 @@
           >
             <span class="help-article-name">
               <strong>{row.article.title}</strong>
-              <small>{note(row.article)}</small>
+              <small>
+                {note(row.article)}
+                {#if answers(row.article)}
+                  <span class="help-article-answers">{answers(row.article)}</span>
+                {/if}
+              </small>
             </span>
             <span class="help-article-state" aria-hidden="true"
               >{at(enabled ? "help_visible" : "help_hidden")}</span
@@ -322,6 +337,15 @@
     font-size: 14px;
     font-weight: 600;
     line-height: 1.3;
+  }
+  /* The counts keep together and go to a line of their own where the note is long. */
+  .help-article-name small {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 14px;
+  }
+  .help-article-answers {
+    font-variant-numeric: tabular-nums;
   }
   .is-hidden .help-article-name strong {
     color: var(--admin-muted);

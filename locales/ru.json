@@ -8410,6 +8410,7 @@
   "admin_help_action": "Кнопка под статьёй",
   "admin_help_action_value": "Кнопка: {action}",
   "admin_help_action_none": "Без кнопки",
+  "admin_help_answers": "Помогло {helped} · Написали {wrote}",
   "admin_support_help_article": "Пришли из статьи:",
   "admin_help_starter_topic_connect": "Подключение",
   "admin_help_starter_topic_payment": "Оплата и подписка",

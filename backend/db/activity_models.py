@@ -75,6 +75,18 @@ class SupportTicket(Base):
     __table_args__ = (Index("ix_support_tickets_status_last_msg", "status", "last_message_at"),)
 
 
+class SupportHelpVote(Base):
+    """A help article helped a customer; one row however often the button is pressed."""
+
+    __tablename__ = "support_help_votes"
+
+    slug = Column(String(256), primary_key=True)
+    user_id = Column(
+        BigInteger, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class SupportTicketMessage(Base):
     __tablename__ = "support_ticket_messages"
 

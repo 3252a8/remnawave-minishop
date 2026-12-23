@@ -201,7 +201,7 @@ from .support import (
     support_tickets_route,
     support_unread_route,
 )
-from .support_help import support_help_route
+from .support_help import support_help_route, support_help_vote_route
 from .telegram_notifications import (
     account_telegram_notifications_probe_route,
 )
@@ -391,6 +391,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_post("/api/balance/topup", balance_topup_route)
     app.router.add_get("/api/status", server_status_route)
     app.router.add_get("/api/support/help", support_help_route)
+    app.router.add_post("/api/support/help/helped", support_help_vote_route)
     app.router.add_get("/api/documents", documents_list_route)
     app.router.add_get(
         r"/api/documents/{slug:.+}",

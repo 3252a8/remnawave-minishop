@@ -24,7 +24,9 @@ const doc = (slug: string, topic: string | null, position = 0): HelpDocument => 
   show_in_sidebar: false,
   group_title: null,
   sort_order: 0,
-  help: topic ? { topic, position, action: "none", link: null, enabled: true } : null,
+  help: topic
+    ? { topic, position, action: "none", link: null, enabled: true, helped: 0, wrote: 0 }
+    : null,
 });
 const documents = [doc("b1", "b", 2), doc("a2", "a", 1), doc("a1", "a", 0), doc("terms", null)];
 const groups = helpGroups(topics, documents);

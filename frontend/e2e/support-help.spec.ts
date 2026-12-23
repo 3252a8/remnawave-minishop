@@ -33,6 +33,7 @@ async function openShop(
 ) {
   const requests: string[] = [];
   const created: Record<string, unknown>[] = [];
+  const helped: object[] = [];
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/demo/runtime/**", async (route) => {
@@ -89,9 +90,14 @@ async function openShop(
     if (path === "/api/support/unread") json = { ok: true, unread: 0 };
     if (path === "/api/extensions/runtime") json = { ok: true, generation: 1, plugins: [] };
     if (path === "/api/gifts") json = { ok: true, enabled: false, gifts: [] };
+    if (path === "/api/support/help/helped") {
+      helped.push(route.request().postDataJSON());
+      await route.fulfill({ status: 500, json: { ok: false, error: "internal_error" } });
+      return;
+    }
     await route.fulfill({ json });
   });
-  return { requests, created, errors };
+  return { requests, created, helped, errors };
 }
 
 const helpCard = (page: Page) => page.locator(".support-help-card");
@@ -174,7 +180,7 @@ test.describe("a customer on a phone", () => {
   });
 
   test("opens a shared article, thanks and returns to the help", async ({ page }) => {
-    await openShop(page);
+    const { helped } = await openShop(page);
     await page.goto("/demo/runtime/support/help/guides/install");
     await expect(page.getByRole("heading", { name: "Как подключиться" })).toBeVisible();
     await expect(page.locator('[data-help-action="install"]')).toHaveText(
@@ -184,8 +190,13 @@ test.describe("a customer on a phone", () => {
     await page.getByRole("button", { name: ru.wa_back, exact: true }).click();
     await expect(page).toHaveURL(/\/support\/topics\/connect/);
     await page.locator('[data-help-article="guides/install"]').click();
+    // The thanks does not depend on the shop: here it has failed to count the answer.
+    const failed = page.waitForResponse((response) => response.url().endsWith("/help/helped"));
     await page.getByRole("button", { name: ru.wa_help_helped }).click();
     await expect(page.getByText(ru.wa_help_thanks)).toBeVisible();
+    await (await failed).finished();
+    expect(helped).toEqual([{ slug: "guides/install" }]);
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await page.getByRole("button", { name: ru.wa_help_back }).click();
     await expect(helpCard(page)).toBeVisible();
 
@@ -467,6 +478,32 @@ test.describe("the owner", () => {
       );
     }
     await expect(page.locator('[data-help-row="article:rules"]')).toHaveCount(1);
+  });
+
+  test("a customer's answer raises the number in the list", async ({ page, context }) => {
+    const row = page.locator('[data-help-row="article:what-counts-as-traffic"]');
+    const counts = row.locator(".help-article-answers");
+    await expect(counts).toHaveText("Помогло 41 · Написали 0");
+    await expect(
+      page.locator('[data-help-row="article:how-to-connect"] .help-article-answers')
+    ).toHaveText(/^Помогло 1\s284 · Написали 37$/);
+    // Nobody has answered yet: there is nothing to say.
+    await expect(
+      page.locator('[data-help-row="article:slow-connection"] .help-article-answers')
+    ).toHaveCount(0);
+
+    const customer = await context.newPage();
+    for (let visit = 0; visit < 2; visit += 1) {
+      await customer.goto("/demo/runtime/support/help/what-counts-as-traffic");
+      await customer.getByRole("button", { name: ru.wa_help_helped }).click();
+      await expect(customer.getByText(ru.wa_help_thanks)).toBeVisible();
+    }
+    await expect
+      .poll(async () => {
+        await page.reload();
+        return counts.textContent();
+      })
+      .toBe("Помогло 42 · Написали 0");
   });
 
   test("an own link made in one tab works in the customer's tab", async ({ page, context }) => {

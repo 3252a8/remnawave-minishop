@@ -610,10 +610,12 @@ async def merge_users(
     from .home_banner_dal import merge_dismissals
     from .login_reward_dal import merge_link_history
     from .reward_dal import merge_grants
+    from .support_help_dal import merge_votes as merge_help_votes
     from .survey_dal import merge_votes
 
     await merge_votes(session, source_user_id, target_user_id)
     await merge_dismissals(session, source_user_id, target_user_id)
+    await merge_help_votes(session, source_user_id, target_user_id)
     await merge_link_history(session, source_user_id, target_user_id)
     await merge_grants(session, source_user_id, target_user_id)
     await merge_promo_activation_history(session, source, target)
