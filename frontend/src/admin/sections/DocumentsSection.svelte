@@ -15,21 +15,31 @@
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import { documentHref } from "$lib/webapp/informationPages.js";
   import { onMount } from "svelte";
+  import { Tabs } from "$components/ui/primitives.js";
+  import { helpGroups, isPlainDocument, type HelpTopic } from "$lib/admin/helpLayout.js";
   import DocumentEditorDialog from "./documents/DocumentEditorDialog.svelte";
+  import HelpSection from "./documents/HelpSection.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type DocumentGroup = { title: string; documents: AdminDocument[] };
 
   let {
     at,
+    currentLang = "en",
     routePrefix = "",
   }: {
     at: TranslateFn;
+    currentLang?: string;
     routePrefix?: string;
   } = $props();
 
   const documentsStore = getDocumentsStore();
-  const documents = $derived(documentsStore.documents as AdminDocument[]);
+  const documents = $derived(documentsStore.documents.filter(isPlainDocument));
+  const articleCount = $derived(documentsStore.documents.filter((item) => item.help).length);
+  const tabs = $derived([
+    { value: "help", label: at("help_tab"), count: articleCount },
+    { value: "documents", label: at("help_tab_documents"), count: documents.length },
+  ]);
   const editorOpen = $derived(Boolean(documentsStore.documentEditorOpen));
   const editingDocument = $derived(documentsStore.editingDocument);
   const loading = $derived(Boolean(documentsStore.documentsLoading));
@@ -65,7 +75,15 @@
     return "";
   }
 
-  async function saveDocument(draft: AdminDocumentDraft): Promise<void> {
+  async function saveDocument(draft: AdminDocumentDraft, newTopic?: HelpTopic): Promise<void> {
+    if (newTopic && !documentsStore.helpTopics.some((topic) => topic.id === newTopic.id)) {
+      const groups = helpGroups(documentsStore.helpTopics, documentsStore.documents);
+      const topicSaved = await documentsStore.saveHelpGroups([
+        ...groups,
+        { topic: newTopic, articles: [] },
+      ]);
+      if (!topicSaved) return;
+    }
     const saved = editingDocument
       ? await documentsStore.updateDocument(editingDocument.slug, draft)
       : await documentsStore.createDocument(draft);
@@ -76,17 +94,36 @@
 
   async function deleteDocument(): Promise<void> {
     if (!deleteTarget) return;
-    if (await documentsStore.deleteDocument(deleteTarget)) deleteTarget = null;
+    if (await documentsStore.deleteDocument(deleteTarget)) {
+      deleteTarget = null;
+      documentsStore.closeDocumentEditor();
+    }
   }
 </script>
 
 <section class="documents-section">
+  <Tabs.Root
+    value={documentsStore.documentsTab}
+    onValueChange={(value) => {
+      documentsStore.documentsTab = value === "documents" ? "documents" : "help";
+    }}
+  >
+    <Tabs.List class="admin-tabs-list" aria-label={at("help_tabs")}>
+      {#each tabs as tab (tab.value)}
+        <Tabs.Trigger value={tab.value} class="admin-tabs-trigger">
+          {tab.label}{#if !loading}<span class="documents-tab-count">{tab.count}</span>{/if}
+        </Tabs.Trigger>
+      {/each}
+    </Tabs.List>
+  </Tabs.Root>
   {#if loading}
     <div class="documents-loading" aria-busy="true">
       {#each Array(3) as _}
         <div class="admin-skeleton documents-loading-row"></div>
       {/each}
     </div>
+  {:else if documentsStore.documentsTab === "help"}
+    <HelpSection {at} language={currentLang} />
   {:else if !documents.length}
     <AdminEmptyState class="documents-empty">
       <FileText size={24} />
@@ -193,11 +230,14 @@
   {at}
   document={editingDocument}
   open={editorOpen}
+  topics={documentsStore.helpTopics}
+  helpByDefault={documentsStore.documentsTab === "help"}
   {saving}
   onclose={() => {
     documentsStore.closeDocumentEditor();
   }}
   onsave={saveDocument}
+  ondelete={(document) => (deleteTarget = document)}
 />
 
 <Dialog
@@ -233,6 +273,12 @@
   .documents-list {
     display: grid;
     gap: 16px;
+  }
+
+  .documents-tab-count {
+    margin-left: 8px;
+    color: var(--admin-muted, currentColor);
+    font-size: 12px;
   }
 
   .document-card-meta {

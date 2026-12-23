@@ -327,7 +327,7 @@ const CORE_ADMIN_SECTIONS: AdminSectionDescriptor[] = [
     titleI18nKey: "section_documents_title",
     fallbackTitle: "Documents",
     subtitleI18nKey: "section_documents_subtitle",
-    fallbackSubtitle: "Publish help and legal pages",
+    fallbackSubtitle: "Help articles and legal pages",
     icon: FileText,
     loadComponent: () => import("./DocumentsSection.svelte").then((module) => module.default),
   },

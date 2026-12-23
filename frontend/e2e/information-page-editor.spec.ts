@@ -271,6 +271,8 @@ async function openDocuments(page: Page, device: "desktop" | "mobile"): Promise<
     '.admin-section-stage[data-admin-active-section="documents"]:not([inert])'
   );
   await expect(documents).toBeVisible();
+  // Help articles come first; the pages of this test are among the documents.
+  await documents.getByRole("tab", { name: /^Документы/ }).click();
   return documents;
 }
 
@@ -320,7 +322,7 @@ for (const [scenario, device, viewport, telegram] of [
     await expect(page.locator(".admin-header h2", { hasText: "Документы" })).toHaveCount(1);
     await expect(
       page.locator(".admin-header small", {
-        hasText: "Публикуйте справочные и юридические страницы",
+        hasText: "Статьи справки и юридические страницы",
       })
     ).toHaveCount(1);
     await expect(documents.locator(".documents-toolbar")).toHaveCount(0);

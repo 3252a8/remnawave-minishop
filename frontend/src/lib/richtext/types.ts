@@ -45,6 +45,9 @@ export type RichTextLabels = {
   link: string;
   linkApply: string;
   linkPlaceholder: string;
+  /** Only for documents, which have headings and numbered steps. */
+  heading?: string;
+  steps?: string;
   /** Caption of the source-mode toggle while the editor is showing markup. */
   sourceOn: string;
   /** …and while it is showing the source. */

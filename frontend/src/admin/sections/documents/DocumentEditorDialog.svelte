@@ -2,6 +2,15 @@
   import { Checkbox, Input } from "$components/ui/index.js";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
   import Dialog from "$components/ui/dialog.svelte";
+  import { Trash2 } from "$components/ui/icons.js";
+  import { documentSlug } from "$lib/admin/documentSlug.js";
+  import {
+    DEFAULT_HELP_ICON,
+    helpTopicId,
+    topicTitleTaken,
+    type HelpAction,
+    type HelpTopic,
+  } from "$lib/admin/helpLayout.js";
   import { adminRichTextLabels } from "$lib/admin/richTextLabels.js";
   import type {
     AdminDocument,
@@ -9,6 +18,7 @@
   } from "$lib/admin/stores/documentsStore.svelte.js";
   import RichTextEditor from "$lib/richtext/RichTextEditor.svelte";
   import { markdownFormat } from "$lib/richtext/markdownFormat.js";
+  import DocumentHelpFields from "./DocumentHelpFields.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
@@ -16,16 +26,24 @@
     at,
     document = null,
     open,
+    topics,
+    helpByDefault = false,
     saving = false,
     onclose,
     onsave,
+    ondelete,
   }: {
     at: TranslateFn;
     document?: AdminDocument | null;
     open: boolean;
+    topics: HelpTopic[];
+    /** A new document starts as an article of the help. */
+    helpByDefault?: boolean;
     saving?: boolean;
     onclose: () => void;
-    onsave: (draft: AdminDocumentDraft) => void | Promise<void>;
+    /** `newTopic` has to exist before the document that names it is saved. */
+    onsave: (draft: AdminDocumentDraft, newTopic?: HelpTopic) => void | Promise<void>;
+    ondelete: (document: AdminDocument) => void;
   } = $props();
 
   let title = $state("");
@@ -36,6 +54,10 @@
   let showInSidebar = $state(false);
   let groupTitle = $state("");
   let sortOrder = $state("0");
+  let showInHelp = $state(false);
+  let topic = $state("");
+  let newTopicTitle = $state("");
+  let action = $state<HelpAction>("none");
   let slugEdited = $state(false);
   let validationError = $state("");
   let loadedDocumentKey = $state("");
@@ -44,6 +66,8 @@
     adminRichTextLabels(at, {
       sourceOn: at("documents_source_on", {}, "Markdown"),
       sourceOff: at("documents_source_off", {}, "Editor"),
+      heading: at("documents_format_heading"),
+      steps: at("documents_format_steps"),
     })
   );
   const roleItems = $derived([
@@ -68,26 +92,17 @@
     showInSidebar = Boolean(document?.show_in_sidebar);
     groupTitle = document?.group_title || "";
     sortOrder = String(document?.sort_order || 0);
+    showInHelp = document ? Boolean(document.help?.enabled) : helpByDefault;
+    topic = document?.help?.topic || topics[0]?.id || "";
+    newTopicTitle = "";
+    action = document?.help?.action || "none";
     slugEdited = Boolean(document);
     validationError = "";
   });
 
-  function slugify(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9/]+/g, "-")
-      .replace(/-+\//g, "/")
-      .replace(/\/-+/g, "/")
-      .replace(/^[-/]+|[-/]+$/g, "")
-      .replace(/\/{2,}/g, "/");
-  }
-
   function titleInput(event: Event): void {
     title = (event.currentTarget as HTMLInputElement).value;
-    if (!slugEdited) slug = slugify(title);
+    if (!slugEdited) slug = documentSlug(title);
   }
 
   function slugInput(event: Event): void {
@@ -99,6 +114,18 @@
     sortOrder = (event.currentTarget as HTMLInputElement).value;
   }
 
+  /**
+   * An article hidden from the customers keeps its topic and button, as the switch in the
+   * list does. A legal or navigation page returns to the documents instead.
+   */
+  function helpPlacement(topicId: string): AdminDocumentDraft["help"] {
+    if (showInHelp) return { topic: topicId, action, enabled: true };
+    const hasOwnPlace = role !== "none" || showInSettings || showInSidebar;
+    return document?.help && !hasOwnPlace
+      ? { topic: document.help.topic, action: document.help.action, enabled: false }
+      : null;
+  }
+
   async function save(): Promise<void> {
     const normalizedTitle = title.trim();
     const normalizedSlug = slug.trim().toLowerCase().replace(/^\/+/, "");
@@ -106,8 +133,17 @@
       validationError = "documents_required";
       return;
     }
+    let newTopic: HelpTopic | undefined;
+    if (showInHelp && !topic) {
+      const name = newTopicTitle.trim();
+      if (!name || topicTitleTaken(name, topics)) {
+        validationError = name ? "help_topic_name_taken" : "help_topic_name_required";
+        return;
+      }
+      newTopic = { id: helpTopicId(name, topics), title: name, icon: DEFAULT_HELP_ICON };
+    }
     validationError = "";
-    await onsave({
+    const draft: AdminDocumentDraft = {
       title: normalizedTitle,
       slug: normalizedSlug,
       markdown,
@@ -116,7 +152,9 @@
       show_in_sidebar: showInSidebar,
       group_title: groupTitle.trim() || null,
       sort_order: Number.isFinite(Number(sortOrder)) ? Math.trunc(Number(sortOrder)) : 0,
-    });
+      help: helpPlacement(newTopic?.id ?? topic),
+    };
+    await onsave(draft, newTopic);
   }
 </script>
 
@@ -176,27 +214,21 @@
           onValueChange={(value) => (role = value)}
         />
       </AdminField>
-      <AdminField
-        label={at("documents_group", {}, "Group")}
-        hint={at("documents_group_hint", {}, "Optional heading for related documents.")}
-      >
-        <Input
-          value={groupTitle}
-          autocomplete="off"
-          placeholder={at("documents_group_placeholder", {}, "Legal information")}
-          oninput={(event) => (groupTitle = (event.currentTarget as HTMLInputElement).value)}
-        />
-      </AdminField>
-      <AdminField
-        label={at("documents_order", {}, "Order")}
-        hint={at("documents_order_hint", {}, "Lower values are displayed first.")}
-      >
-        <Input value={sortOrder} type="number" step="1" oninput={numberInput} />
-      </AdminField>
     </div>
 
     <fieldset class="document-editor-visibility">
       <legend>{at("documents_visibility", {}, "Visibility")}</legend>
+      <label>
+        <Checkbox
+          checked={showInHelp}
+          ariaLabel={at("help_show")}
+          onCheckedChange={(checked) => (showInHelp = checked)}
+        />
+        <span>
+          <strong>{at("help_show")}</strong>
+          <small>{at("help_show_hint")}</small>
+        </span>
+      </label>
       <label>
         <Checkbox
           checked={showInSettings}
@@ -233,6 +265,30 @@
       </label>
     </fieldset>
 
+    {#if showInHelp}
+      <DocumentHelpFields {at} {topics} bind:topic bind:newTopicTitle bind:action />
+    {:else}
+      <div class="document-editor-fields">
+        <AdminField
+          label={at("documents_group", {}, "Group")}
+          hint={at("documents_group_hint", {}, "Optional heading for related documents.")}
+        >
+          <Input
+            value={groupTitle}
+            autocomplete="off"
+            placeholder={at("documents_group_placeholder", {}, "Legal information")}
+            oninput={(event) => (groupTitle = (event.currentTarget as HTMLInputElement).value)}
+          />
+        </AdminField>
+        <AdminField
+          label={at("documents_order", {}, "Order")}
+          hint={at("documents_order_hint", {}, "Lower values are displayed first.")}
+        >
+          <Input value={sortOrder} type="number" step="1" oninput={numberInput} />
+        </AdminField>
+      </div>
+    {/if}
+
     <AdminField
       label={at("documents_markdown", {}, "Document text")}
       hint={at("documents_markdown_hint", {}, "Format visually or switch to Markdown source.")}
@@ -257,6 +313,17 @@
         <p class="document-editor-error" role="alert">
           {at(validationError, {}, "Enter a title and URL slug")}
         </p>
+      {/if}
+      {#if document?.help}
+        {const article = $derived(document)}
+        <AdminButton
+          class="document-editor-delete"
+          variant="dangerSoft"
+          disabled={saving}
+          onclick={() => ondelete(article)}
+        >
+          <Trash2 size={14} />{at("delete", {}, "Delete")}
+        </AdminButton>
       {/if}
       <AdminButton disabled={saving} onclick={onclose}>{at("cancel", {}, "Cancel")}</AdminButton>
       <AdminButton variant="primary" disabled={saving} onclick={save}>
@@ -352,6 +419,10 @@
 
   .document-editor-richtext :global(.rt-editor) {
     min-height: 260px;
+  }
+
+  .document-editor-stack :global(.document-editor-delete) {
+    margin-right: auto;
   }
 
   .document-editor-error {
