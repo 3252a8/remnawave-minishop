@@ -357,13 +357,13 @@ async def _move_answers(request: web.Request, slug: str, new_slug: str) -> None:
         logger.exception("Tickets and votes keep the old address of the renamed %s.", slug)
 
 
-async def _drop_votes(request: web.Request, slug: str) -> None:
+async def _forget_answers(request: web.Request, slug: str) -> None:
     try:
         async with get_session_factory(request)() as session:
-            await support_help_dal.delete_article_votes(session, slug)
+            await support_help_dal.forget_article(session, slug)
             await session.commit()
     except SQLAlchemyError:
-        logger.exception("The votes of the deleted article %s are left behind.", slug)
+        logger.exception("The answers to the deleted article %s are left behind.", slug)
 
 
 async def admin_documents_list_route(request: web.Request) -> web.Response:
@@ -425,6 +425,6 @@ async def admin_document_delete_route(request: web.Request) -> web.Response:
         delete_document(APP_ROOT, slug)
     except DocumentError as exc:
         return storage_error(exc)
-    await _drop_votes(request, normalize_document_slug(slug))
+    await _forget_answers(request, normalize_document_slug(slug))
     invalidate_webapp_settings_cache(request)
     return _ok({})

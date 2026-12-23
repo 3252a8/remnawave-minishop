@@ -228,6 +228,9 @@ def test_answers_follow_the_article_and_leave_with_it(root: Path) -> None:
         await _press(factory, "speed", 1)
         await _admin(admin_documents.admin_document_delete_route, factory, "guide")
         assert await _votes(factory) == {("speed", 1)}
+        # Another article at the same address starts from nothing.
+        async with factory() as session:
+            assert set(await support_help_dal.help_article_counts(session)) == {"speed"}
 
     _run(scenario)
 

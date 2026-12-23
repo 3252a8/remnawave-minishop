@@ -67,15 +67,27 @@ async def rename_help_article(session: AsyncSession, slug: str, new_slug: str) -
         )
         .on_conflict_do_nothing()
     )
-    await delete_article_votes(session, slug)
+    await _delete_votes(session, slug)
 
 
-async def delete_article_votes(session: AsyncSession, slug: str) -> None:
+async def _delete_votes(session: AsyncSession, slug: str) -> None:
     await session.execute(
         delete(SupportHelpVote)
         .where(SupportHelpVote.slug == slug)
         .execution_options(synchronize_session=False)
     )
+
+
+async def forget_article(session: AsyncSession, slug: str) -> None:
+    """A deleted article leaves no answers to another one written at its address."""
+
+    await session.execute(
+        update(SupportTicket)
+        .where(SupportTicket.help_article == slug)
+        .values(help_article=None)
+        .execution_options(synchronize_session=False)
+    )
+    await _delete_votes(session, slug)
 
 
 async def merge_votes(session: AsyncSession, source_id: int, target_id: int) -> None:
