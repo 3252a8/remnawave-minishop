@@ -3746,6 +3746,10 @@
             "title": "Documents",
             "type": "array"
           },
+          "help_revision": {
+            "title": "Help Revision",
+            "type": "string"
+          },
           "help_topics": {
             "items": {
               "$ref": "#/components/schemas/AdminHelpTopicOut"
@@ -3756,7 +3760,8 @@
         },
         "required": [
           "documents",
-          "help_topics"
+          "help_topics",
+          "help_revision"
         ],
         "title": "AdminDocumentsOut",
         "type": "object"
@@ -4262,6 +4267,11 @@
       "AdminHelpLayoutBody": {
         "description": "Every topic in order, each with the slugs of all its articles in order.",
         "properties": {
+          "revision": {
+            "maxLength": 64,
+            "title": "Revision",
+            "type": "string"
+          },
           "topics": {
             "items": {
               "$ref": "#/components/schemas/AdminHelpTopicBody"
@@ -4272,7 +4282,8 @@
           }
         },
         "required": [
-          "topics"
+          "topics",
+          "revision"
         ],
         "title": "AdminHelpLayoutBody",
         "type": "object"
@@ -4297,6 +4308,27 @@
           "url"
         ],
         "title": "AdminHelpLinkBody",
+        "type": "object"
+      },
+      "AdminHelpNewTopicBody": {
+        "properties": {
+          "icon": {
+            "pattern": "^[A-Z][A-Za-z0-9]{0,47}$",
+            "title": "Icon",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "icon"
+        ],
+        "title": "AdminHelpNewTopicBody",
         "type": "object"
       },
       "AdminHelpPlacementBody": {
@@ -4324,6 +4356,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AdminHelpLinkBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new_topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminHelpNewTopicBody"
               },
               {
                 "type": "null"
@@ -4428,6 +4470,10 @@
             "title": "Documents",
             "type": "array"
           },
+          "help_revision": {
+            "title": "Help Revision",
+            "type": "string"
+          },
           "help_topics": {
             "items": {
               "$ref": "#/components/schemas/AdminHelpTopicOut"
@@ -4439,6 +4485,7 @@
         "required": [
           "documents",
           "help_topics",
+          "help_revision",
           "added"
         ],
         "title": "AdminHelpStartersOut",

@@ -11,6 +11,7 @@ an error: readers skip it and the next change drops it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from contextlib import suppress
@@ -110,6 +111,36 @@ class HelpIndex:
                 if item.slug != new_slug or slug == new_slug
             ),
         )
+
+    def with_topic(self, topic: HelpTopic) -> tuple[HelpIndex, str]:
+        """Add a topic last and return its id; one of the same name is used as it is.
+
+        Somebody else may have taken the id in the meantime, so it is only a wish.
+        """
+
+        named = topic.title.casefold()
+        taken = {item.id for item in self.topics}
+        for item in self.topics:
+            if item.title.casefold() == named:
+                return self, item.id
+        topic_id, suffix = topic.id, 2
+        while topic_id in taken:
+            topic_id = f"{topic.id[: MAX_HELP_TOPIC_ID_LENGTH - 4]}-{suffix}"
+            suffix += 1
+        return replace(self, topics=(*self.topics, replace(topic, id=topic_id))), topic_id
+
+    def only(self, slugs: set[str]) -> HelpIndex:
+        return replace(self, articles=tuple(item for item in self.articles if item.slug in slugs))
+
+    @property
+    def revision(self) -> str:
+        """Changes with the topics and with the place of any article, not with its switch."""
+
+        content = [
+            [[topic.id, topic.title, topic.icon] for topic in self.topics],
+            [[article.slug, article.topic] for article in self.articles],
+        ]
+        return hashlib.sha256(json.dumps(content).encode("utf-8")).hexdigest()[:32]
 
     def without(self, slug: str) -> HelpIndex:
         return replace(self, articles=tuple(item for item in self.articles if item.slug != slug))

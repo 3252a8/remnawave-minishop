@@ -127,7 +127,16 @@ describe("documentsStore", () => {
         wrote: 0,
       },
     });
-    const list = (order = topics) => ({ ok: true, documents: [article()], help_topics: order });
+    const list = (order = topics, revision = "r1") => ({
+      ok: true,
+      documents: [article()],
+      help_topics: order,
+      help_revision: revision,
+    });
+    const sentRevisions = (api: ReturnType<typeof vi.fn>) =>
+      api.mock.calls
+        .filter(([path]) => path === "/admin/help")
+        .map(([, options]) => JSON.parse(options.body).revision);
     const groups = (order: typeof topics, documents: ReturnType<typeof article>[]) =>
       order.map((topic) => ({
         topic,
@@ -148,13 +157,14 @@ describe("documentsStore", () => {
       void store.saveHelpGroups(groups([a, b], [article()]));
       void store.saveHelpGroups(groups([b, a], [article()]));
       expect(store.helpTopics.map((topic) => topic.id)).toEqual(["b", "a"]);
-      answers[0](list([a, b]));
+      answers[0](list([a, b], "r2"));
       await vi.waitFor(() => expect(answers).toHaveLength(2));
       expect(store.helpTopics.map((topic) => topic.id)).toEqual(["b", "a"]);
       answers[1](list([b, a]));
 
       expect(await saved).toBe(true);
       expect(api).toHaveBeenCalledTimes(3);
+      expect(sentRevisions(api)).toEqual(["r1", "r2"]);
       const [path, options] = api.mock.lastCall as [string, { method: string; body: string }];
       expect([path, options.method]).toEqual(["/admin/help", "PUT"]);
       expect(JSON.parse(options.body).topics.map((topic: { id: string }) => topic.id)).toEqual([
@@ -176,6 +186,28 @@ describe("documentsStore", () => {
       expect(await store.saveHelpGroups(groups([topics[1], topics[0]], [article()]))).toBe(false);
       expect(store.helpTopics.map((topic) => topic.id)).toEqual(["a", "b"]);
       expect(onToast).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads the list again after an article is saved, before the next order", async () => {
+      const added = { id: "c", title: "C", icon: "Plug" };
+      const api = vi
+        .fn()
+        .mockResolvedValueOnce(list())
+        .mockResolvedValueOnce({ ok: true, ...article() })
+        .mockResolvedValueOnce(list([...topics, added], "r2"))
+        .mockResolvedValueOnce({ ok: true })
+        .mockRejectedValueOnce(new Error("down"))
+        .mockResolvedValue(list());
+      const store = createDocumentsStore({ api, at, onToast: vi.fn() });
+      await store.loadDocuments();
+      await store.updateDocument("one", { ...defaultAdminDocumentDraft(), slug: "one" });
+      expect(store.helpTopics.map((topic) => topic.id)).toEqual(["a", "b", "c"]);
+
+      // Without the fresh list the old revision stays, so an outdated order is refused.
+      await store.deleteDocument(store.documents[0]);
+      expect(store.documents).toEqual([]);
+      await store.saveHelpGroups(groups(topics, []));
+      expect(sentRevisions(api)).toEqual(["r2"]);
     });
 
     it("switches an article at once and back after a failure", async () => {

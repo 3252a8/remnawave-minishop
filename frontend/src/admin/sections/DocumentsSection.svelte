@@ -16,7 +16,6 @@
   import { documentHref } from "$lib/webapp/informationPages.js";
   import { onMount } from "svelte";
   import { Tabs } from "$components/ui/primitives.js";
-  import { helpGroups, type HelpTopic } from "$lib/admin/helpLayout.js";
   import DocumentEditorDialog from "./documents/DocumentEditorDialog.svelte";
   import HelpSection from "./documents/HelpSection.svelte";
 
@@ -77,15 +76,7 @@
     return "";
   }
 
-  async function saveDocument(draft: AdminDocumentDraft, newTopic?: HelpTopic): Promise<void> {
-    if (newTopic && !documentsStore.helpTopics.some((topic) => topic.id === newTopic.id)) {
-      const groups = helpGroups(documentsStore.helpTopics, documentsStore.documents);
-      const topicSaved = await documentsStore.saveHelpGroups([
-        ...groups,
-        { topic: newTopic, articles: [] },
-      ]);
-      if (!topicSaved) return;
-    }
+  async function saveDocument(draft: AdminDocumentDraft): Promise<void> {
     const saved = editor?.document
       ? await documentsStore.updateDocument(editor.document.slug, draft)
       : await documentsStore.createDocument(draft);

@@ -4,13 +4,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal
 
-from .document_help_file import HelpArticle, HelpIndex, read_help_index, write_help_index
+from .document_help_file import (
+    HelpArticle,
+    HelpIndex,
+    HelpTopic,
+    read_help_index,
+    write_help_index,
+)
 from .document_storage import (
     DocumentConflictError,
     DocumentError,
@@ -24,6 +31,8 @@ from .document_storage import atomic_write as _atomic_write
 from .document_storage import bodies_dir as _bodies_dir
 from .document_storage import documents_root as _documents_root
 from .document_storage import locked_storage as _locked_storage
+
+logger = logging.getLogger(__name__)
 
 MAX_DOCUMENT_BYTES = 512 * 1024
 MAX_DOCUMENT_TITLE_LENGTH = 160
@@ -86,6 +95,8 @@ class HelpPlacement:
     """What to do with a document's place in the help; ``article=None`` takes it out."""
 
     article: HelpArticle | None
+    # The topic to create for the article; the article gets the id it ends up with.
+    new_topic: HelpTopic | None = None
 
 
 def document_public_path(slug: object) -> str:
@@ -304,34 +315,35 @@ def _changed_help(
 ) -> HelpIndex | None:
     """Return the help after a document change, or ``None`` when it stays as it is.
 
-    A help index that cannot be read stops only a change of the help itself: documents
-    are edited, renamed and deleted without it, as they were before it existed.
+    A help index that cannot be read stops only putting an article in: documents are
+    edited, renamed, taken out and deleted without it, as they were before it existed.
     """
 
     try:
         current = read_help_index(app_root)
     except DocumentStorageError:
-        if placement is not None:
+        if placement is not None and placement.article is not None:
             raise
+        logger.exception("The help index cannot be read; a document is changed without it.")
         return None
-    changed = current
-    if placement is not None and slug is not None:
-        changed = (
-            changed.without(previous_slug or slug)
-            if placement.article is None
-            else changed.with_article(placement.article, previous_slug=previous_slug)
-        )
+    # A document that takes the address of one an older release has deleted is another
+    # document: it must not find itself in the help.
+    known = {metadata.slug for metadata, _ in records} - {slug}
+    if previous_slug is not None:
+        known.add(previous_slug)
+    changed = current.only(known)
+    if placement is not None and placement.article is not None:
+        article = placement.article
+        if placement.new_topic is not None:
+            changed, topic_id = changed.with_topic(placement.new_topic)
+            article = replace(article, topic=topic_id)
+        changed = changed.with_article(article, previous_slug=previous_slug)
     elif previous_slug is not None:
-        changed = (
-            changed.without(previous_slug) if slug is None else changed.renamed(previous_slug, slug)
-        )
-    if changed == current:
-        return None
-    known = {metadata.slug for metadata, _ in records}
-    return HelpIndex(
-        topics=changed.topics,
-        articles=tuple(article for article in changed.articles if article.slug in known),
-    )
+        if slug is None or placement is not None:
+            changed = changed.without(previous_slug)
+        else:
+            changed = changed.renamed(previous_slug, slug)
+    return None if changed == current else changed
 
 
 def _write_records_with_help(

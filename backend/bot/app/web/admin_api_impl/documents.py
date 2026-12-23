@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 from aiohttp import web
 from pydantic import Field, StrictBool, field_validator
@@ -17,14 +18,17 @@ from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register
 from bot.app.web.webapp.asset_paths import APP_ROOT
 from config.document_help import load_help
 from config.document_help_file import (
+    HELP_ICON_PATTERN,
     HELP_TOPIC_ID_PATTERN,
     MAX_HELP_LINK_LABEL_LENGTH,
     MAX_HELP_LINK_URL_LENGTH,
+    MAX_HELP_TOPIC_TITLE_LENGTH,
     HelpAction,
     HelpArticle,
     HelpLink,
     HelpTopic,
     normalize_help_link,
+    normalize_help_topic,
 )
 from config.document_storage import (
     MAX_DOCUMENT_SLUG_LENGTH,
@@ -66,8 +70,16 @@ class AdminHelpLinkBody(HttpBodyModel):
     url: str = Field(min_length=1, max_length=MAX_HELP_LINK_URL_LENGTH)
 
 
+class AdminHelpNewTopicBody(HttpBodyModel):
+    title: str = Field(min_length=1, max_length=MAX_HELP_TOPIC_TITLE_LENGTH)
+    icon: str = Field(pattern=HELP_ICON_PATTERN)
+
+
 class AdminHelpPlacementBody(HttpBodyModel):
     topic: str = Field(pattern=HELP_TOPIC_ID_PATTERN)
+    # Creates the topic together with the article. "topic" is then the id it gets unless
+    # that is taken; a topic of the same name is used instead of a second one.
+    new_topic: AdminHelpNewTopicBody | None = Field(default_factory=lambda: None)
     action: HelpAction = "none"
     enabled: StrictBool = False
     # Read only with the action "link".
@@ -177,6 +189,14 @@ class AdminDocumentOut(HttpResponseModel):
 class AdminDocumentsOut(HttpResponseModel):
     documents: list[AdminDocumentOut]
     help_topics: list[AdminHelpTopicOut]
+    # Sent back with a new order of the help; empty while the help cannot be read.
+    help_revision: str
+
+
+class _HelpOverview(NamedTuple):
+    topics: list[AdminHelpTopicOut]
+    placements: dict[str, AdminHelpPlacementOut]
+    revision: str
 
 
 async def _help_counts(
@@ -192,32 +212,36 @@ async def _help_counts(
         return {}
 
 
-def _help_overview(
-    app_root: Path, counts: Mapping[str, HelpArticleCounts]
-) -> tuple[list[AdminHelpTopicOut], dict[str, AdminHelpPlacementOut]]:
+def _help_overview(app_root: Path, counts: Mapping[str, HelpArticleCounts]) -> _HelpOverview:
     """Topics and placements; documents stay manageable when the help cannot be read."""
 
     try:
         contents = load_help(app_root)
     except DocumentStorageError:
         logger.exception("The help index cannot be read; documents are shown without it.")
-        return [], {}
-    return [AdminHelpTopicOut.from_topic(topic) for topic in contents.topics], {
-        entry.document.slug: AdminHelpPlacementOut.from_article(
-            entry.article, position, counts.get(entry.document.slug, HelpArticleCounts())
-        )
-        for position, entry in enumerate(contents.entries)
-    }
+        return _HelpOverview([], {}, "")
+    return _HelpOverview(
+        topics=[AdminHelpTopicOut.from_topic(topic) for topic in contents.topics],
+        placements={
+            entry.document.slug: AdminHelpPlacementOut.from_article(
+                entry.article, position, counts.get(entry.document.slug, HelpArticleCounts())
+            )
+            for position, entry in enumerate(contents.entries)
+        },
+        revision=contents.revision,
+    )
 
 
 async def documents_payload(request: web.Request, app_root: Path) -> AdminDocumentsOut:
     documents = list_documents(app_root)
-    topics, placements = _help_overview(app_root, await _help_counts(request))
+    overview = _help_overview(app_root, await _help_counts(request))
     return AdminDocumentsOut(
         documents=[
-            AdminDocumentOut.from_document(item, placements.get(item.slug)) for item in documents
+            AdminDocumentOut.from_document(item, overview.placements.get(item.slug))
+            for item in documents
         ],
-        help_topics=topics,
+        help_topics=overview.topics,
+        help_revision=overview.revision,
     )
 
 
@@ -226,7 +250,7 @@ async def _document_out(
 ) -> AdminDocumentOut:
     counts = await _help_counts(request, document.slug)
     return AdminDocumentOut.from_document(
-        document, _help_overview(app_root, counts)[1].get(document.slug)
+        document, _help_overview(app_root, counts).placements.get(document.slug)
     )
 
 
@@ -243,6 +267,13 @@ def _placement(body: AdminDocumentBody, slug: str) -> HelpPlacement | None:
             link = normalize_help_link(label=body.help.link.label, url=body.help.link.url)
         except DocumentError as exc:
             raise HelpLinkError(str(exc)) from exc
+    new_topic = None
+    if body.help.new_topic is not None:
+        new_topic = normalize_help_topic(
+            topic_id=body.help.topic,
+            title=body.help.new_topic.title,
+            icon=body.help.new_topic.icon,
+        )
     return HelpPlacement(
         article=HelpArticle(
             slug=slug,
@@ -250,7 +281,8 @@ def _placement(body: AdminDocumentBody, slug: str) -> HelpPlacement | None:
             action=body.help.action,
             enabled=body.help.enabled,
             link=link,
-        )
+        ),
+        new_topic=new_topic,
     )
 
 
@@ -307,6 +339,7 @@ register_contract(
         response_schema=ok_envelope_for(AdminDocumentOut),
         models=(
             AdminHelpLinkBody,
+            AdminHelpNewTopicBody,
             AdminHelpPlacementBody,
             AdminDocumentCreateBody,
             HelpLinkOut,
@@ -329,6 +362,7 @@ register_contract(
         response_schema=ok_envelope_for(AdminDocumentOut),
         models=(
             AdminHelpLinkBody,
+            AdminHelpNewTopicBody,
             AdminHelpPlacementBody,
             AdminDocumentUpdateBody,
             HelpLinkOut,

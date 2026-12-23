@@ -91,13 +91,14 @@ export function defaultAdminDocumentDraft(): AdminDocumentDraft {
     show_in_sidebar: false,
     group_title: null,
     sort_order: 0,
-    help: null,
   };
 }
 
 export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions): DocumentsStore {
   let documents = $state.raw<AdminDocument[]>([]);
   let helpTopics = $state.raw<HelpTopic[]>([]);
+  /** The list an order is made from: the server refuses one made from an outdated list. */
+  let helpRevision = "";
   let layoutInFlight: Promise<boolean> | null = null;
   let layoutWaiting: HelpLayout | null = null;
   const state = $state<Omit<DocumentsState, "documents" | "helpTopics">>({
@@ -123,7 +124,25 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
   function showList(payload: components["schemas"]["AdminDocumentsOut"]): void {
     documents = sortedDocuments(payload.documents);
     helpTopics = payload.help_topics || [];
+    helpRevision = payload.help_revision || "";
   }
+
+  /**
+   * Topics and places after an article was saved or deleted. They are read again rather
+   * than worked out here: a revision must never be newer than the list on the screen.
+   */
+  async function refreshHelp(): Promise<void> {
+    try {
+      const list = unwrap(await api(buildAdminDocumentsPath()));
+      if (!layoutInFlight) showList(list);
+    } catch (failure) {
+      onToast(
+        adminErrorMessage(failure, at, at("documents_load_failed", {}, "Could not load documents"))
+      );
+    }
+  }
+
+  const inHelp = (slug: string) => documents.some((item) => item.slug === slug && item.help);
 
   /** The app behind the panel keeps the help it loaded; let it ask again. */
   function helpChanged(): void {
@@ -187,6 +206,7 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
         })
       );
       storeDocument(document);
+      if (document.help) await refreshHelp();
       onToast(savedMessage(document));
       return document;
     } catch (failure) {
@@ -214,7 +234,9 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
           { method: "PUT", body: JSON.stringify(payload) }
         )
       );
+      const placed = Boolean(document.help) || inHelp(previousSlug);
       storeDocument(document, previousSlug);
+      if (placed) await refreshHelp();
       onToast(savedMessage(document));
       return document;
     } catch (failure) {
@@ -235,6 +257,7 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
       unwrap(await api(buildAdminDocumentPath(document.slug), { method: "DELETE" }));
       documents = documents.filter((item) => item.slug !== document.slug);
       helpChanged();
+      if (document.help) await refreshHelp();
       onToast(
         document.help
           ? at("help_article_deleted", {}, "Article deleted")
@@ -265,15 +288,19 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
 
   async function sendLayout(topics: HelpLayout): Promise<boolean> {
     try {
-      const payload = { topics } satisfies components["schemas"]["AdminHelpLayoutBody"];
+      const payload = {
+        topics,
+        revision: helpRevision,
+      } satisfies components["schemas"]["AdminHelpLayoutBody"];
       const saved = unwrap(
         await api<"/admin/help", { method: "PUT"; body: string }>("/admin/help", {
           method: "PUT",
           body: JSON.stringify(payload),
         })
       );
-      // A newer order is already on the screen and on its way.
-      if (!layoutWaiting) showList(saved);
+      // A newer order is already on the screen and on its way, made on top of this one.
+      if (layoutWaiting) helpRevision = saved.help_revision;
+      else showList(saved);
       helpChanged();
       return true;
     } catch (failure) {

@@ -24,6 +24,8 @@ from bot.services.email_templates import render_support_new_ticket_admin
 from bot.services.notification_service import NotificationService
 from bot.services.support_service import SupportService
 from config.document_help import published_help_article
+from config.document_help_file import HelpIndex
+from config.documents import MAX_DOCUMENT_BYTES
 from config.settings import Settings
 from db.activity_models import SupportChangeClock
 from db.dal import support_help_dal
@@ -67,8 +69,8 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def _layout(*slugs: str) -> dict[str, object]:
-    return {"topics": [{**CONNECT, "articles": list(slugs)}]}
+def _layout(*slugs: str, revision: str = HelpIndex().revision) -> dict[str, object]:
+    return {"topics": [{**CONNECT, "articles": list(slugs)}], "revision": revision}
 
 
 def _article(slug: str, **overrides: object) -> dict[str, object]:
@@ -131,6 +133,19 @@ def test_search_text_drops_markup_and_is_cut_at_a_word() -> None:
     assert long.endswith("word")
 
 
+def test_hostile_text_is_cleaned_without_reading_it_again_and_again() -> None:
+    # Text a pattern would read again from every start if it could run past its line.
+    for piece in ("\n", "[", "[a](", "![", "[a](b\n", "_", "a_", ">\n", "- \n", "|", " ", "#"):
+        repeated = "word " + piece * (MAX_DOCUMENT_BYTES // len(piece)) + "a"
+        assert markdown_plain_text(repeated).startswith("word")
+    for pattern in (support_help._LINE_MARK_RE, support_help._FENCE_RE):
+        found = pattern.search("\n \n\n```\n") or pattern.search("\n \n\n- one")
+        assert found is not None
+        assert "\n" not in found[0]
+    label = support_help._LINK_RE.search("[ [ [words](https://example.test)")
+    assert label is not None and label[1] == "words"
+
+
 def test_admin_manages_the_layout_the_switch_and_the_starters(root: Path) -> None:
     assert _call(admin_help.admin_help_layout_route, _layout())[1]["help_topics"] == [CONNECT]
     created = _call(admin_documents.admin_document_create_route, _article("install"))[1]
@@ -153,8 +168,13 @@ def test_admin_manages_the_layout_the_switch_and_the_starters(root: Path) -> Non
     assert switched == (200, {"ok": True, "slug": "install", "enabled": False})
     assert cache == {"ts": 0.0, "data": {}}
 
-    status, payload = _call(admin_help.admin_help_layout_route, _layout())
+    status, payload = _call(admin_help.admin_help_layout_route, _layout("install"))
     assert (status, payload["error"]) == (409, "help_changed")
+    revision = _call(admin_documents.admin_documents_list_route)[1]["help_revision"]
+    status, payload = _call(
+        admin_help.admin_help_layout_route, _layout("install", revision=revision)
+    )
+    assert (status, payload["help_revision"]) == (200, revision)
     status, payload = _call(
         admin_help.admin_help_article_switch_route, {"slug": "missing", "enabled": True}
     )
@@ -178,8 +198,8 @@ def test_admin_manages_the_layout_the_switch_and_the_starters(root: Path) -> Non
 )
 def test_admin_layout_rejects_malformed_topics(root: Path, topic: dict[str, object]) -> None:
     with pytest.raises(web.HTTPBadRequest):
-        _call(admin_help.admin_help_layout_route, {"topics": [topic]})
-    duplicate = {"topics": [CONNECT, CONNECT]}
+        _call(admin_help.admin_help_layout_route, {"topics": [topic], "revision": ""})
+    duplicate = {"topics": [CONNECT, CONNECT], "revision": HelpIndex().revision}
     assert _call(admin_help.admin_help_layout_route, duplicate)[0] == 400
 
 
@@ -209,6 +229,31 @@ def test_own_link_reaches_the_customer_only_when_it_is_safe(root: Path) -> None:
         admin_documents.admin_document_create_route, _article("empty", markdown=" ")
     )
     assert (status, payload["error"]) == (400, "help_text_required")
+
+
+def test_new_topic_comes_with_the_article(root: Path) -> None:
+    place = {"topic": "routers", "new_topic": {"title": " Routers ", "icon": "Router"}}
+    body = _article("setup", help={**place, "enabled": True})
+    status, payload = _call(admin_documents.admin_document_create_route, body)
+    assert (status, payload["help"]["topic"]) == (200, "routers")
+    again = _call(admin_documents.admin_document_create_route, body)
+    assert (again[0], again[1]["error"]) == (409, "document_conflict")
+    listed = _call(admin_documents.admin_documents_list_route)[1]
+    assert listed["help_topics"] == [{"id": "routers", "title": "Routers", "icon": "Router"}]
+
+
+def test_document_is_saved_while_the_help_cannot_be_read(root: Path) -> None:
+    plain = _article("terms", help=None)
+    _call(admin_documents.admin_document_create_route, plain)
+    (root / "data" / "docs" / "help.json").write_text('{"version": 2}', encoding="utf-8")
+    status, payload = _call(
+        admin_documents.admin_document_update_route, {**plain, "title": "Rules"}, "terms"
+    )
+    assert (status, payload["title"], payload["help"]) == (200, "Rules", None)
+    listed = _call(admin_documents.admin_documents_list_route)[1]
+    assert listed["help_revision"] == ""
+    status, payload = _call(admin_documents.admin_document_create_route, _article("install"))
+    assert (status, payload["error"]) == (500, "document_storage_failed")
 
 
 def test_document_saved_by_a_client_without_the_help_keeps_its_place(root: Path) -> None:
@@ -250,6 +295,9 @@ def test_create_ticket_links_only_an_article_of_the_help(root: Path) -> None:
     assert create("missing") is None
     assert create("../../etc") is None
     assert create(None) is None
+    # The customer's question matters more than the help.
+    (root / "data" / "docs" / "help.json").write_text("{", encoding="utf-8")
+    assert create("install") is None
 
 
 def test_ticket_keeps_the_article_through_a_rename(root: Path) -> None:

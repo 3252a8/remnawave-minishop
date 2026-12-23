@@ -43,25 +43,31 @@ describe("document form", () => {
 
   it("saves an unchanged document as it was", () => {
     const { help, ...rest } = saved;
-    const { draft, newTopic } = documentDraft(documentForm(saved, topics), "article", topics);
-    expect(newTopic).toBeUndefined();
-    expect(draft).toEqual({
+    expect(documentDraft(documentForm(saved, topics), "article", topics, "article")).toEqual({
       ...rest,
       help: { topic: help?.topic, action: "link", link: help?.link, enabled: false },
     });
   });
 
   it("takes a page out of the help as a document and keeps the rest of it", () => {
-    const { draft } = documentDraft(documentForm(saved, topics), "document", topics);
+    const draft = documentDraft(documentForm(saved, topics), "document", topics, "article");
     expect(draft).toMatchObject({ slug: "channel", group_title: "News", help: null });
   });
 
-  it("creates the topic named in the form", () => {
+  it("says nothing about the help for a page that is and stays a document", () => {
+    // Somebody else may have moved it to the help since this list was loaded.
+    const form = documentForm({ ...saved, help: null }, topics);
+    expect(documentDraft(form, "document", topics, "document")).not.toHaveProperty("help");
+    expect(documentDraft(article(), "document", topics, null)).not.toHaveProperty("help");
+  });
+
+  it("creates the topic named in the form together with the article", () => {
     const form = article({ topic: "", newTopic: " Routers ", newTopicIcon: "Router" });
-    expect(documentDraft(form, "article", topics)).toMatchObject({
-      newTopic: { id: "routers", title: "Routers", icon: "Router" },
-      draft: { help: { topic: "routers" } },
+    expect(documentDraft(form, "article", topics, null).help).toMatchObject({
+      topic: "routers",
+      new_topic: { title: "Routers", icon: "Router" },
     });
+    expect(documentDraft(article(), "article", topics, null).help).not.toHaveProperty("new_topic");
   });
 
   it("names what is missing at its field", () => {

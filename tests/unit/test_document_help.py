@@ -63,9 +63,13 @@ def _add(root: Path, slug: str, topic: HelpTopic = CONNECT, *, enabled: bool = T
     )
 
 
+def _save_layout(root: Path, layout: list[HelpTopicLayout]) -> None:
+    save_help_layout(root, layout, load_help(root).revision)
+
+
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    save_help_layout(tmp_path, [HelpTopicLayout(CONNECT, ()), HelpTopicLayout(DEVICES, ())])
+    _save_layout(tmp_path, [HelpTopicLayout(CONNECT, ()), HelpTopicLayout(DEVICES, ())])
     return tmp_path
 
 
@@ -137,6 +141,10 @@ def test_unreadable_help_never_stops_documents(root: Path, content: str) -> None
     assert [document.slug for document in list_documents(root)] == ["install"]
     update_document(root, "install", _metadata("setup"), "# Setup")
     create_document(root, _metadata("terms"), "# Terms")
+    # A client may say of a plain document that it is out of the help.
+    out = HelpPlacement(article=None)
+    update_document(root, "terms", _metadata("terms"), "# Typo", placement=out)
+    create_document(root, _metadata("about"), "# About", placement=out)
     delete_document(root, "terms")
     assert get_document(root, "setup") is not None
     assert _help_file(root).read_text(encoding="utf-8") == content
@@ -171,7 +179,7 @@ def test_own_link_is_stored_with_the_article_and_survives_other_changes(root: Pa
     )
 
     set_help_article_enabled(root, "channel", False)
-    save_help_layout(root, [HelpTopicLayout(DEVICES, ("channel",))])
+    _save_layout(root, [HelpTopicLayout(DEVICES, ("channel",))])
     update_document(root, "channel", _metadata("news"), "# News")
 
     assert load_help(root).entries[0].article == HelpArticle("news", "devices", "link", False, link)
@@ -226,6 +234,121 @@ def test_article_without_a_text_cannot_be_shown(root: Path) -> None:
         set_help_article_enabled(root, "draft", True)
     with pytest.raises(DocumentTextRequiredError):
         update_document(root, "draft", _metadata("draft"), "", placement=shown)
+
+
+def test_new_topic_is_created_with_its_article_or_not_at_all(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def add(slug: str, topic: HelpTopic) -> None:
+        create_document(
+            root,
+            _metadata(slug),
+            "# Text",
+            placement=HelpPlacement(HelpArticle(slug, topic.id, enabled=True), new_topic=topic),
+        )
+
+    def topics() -> list[tuple[str, str]]:
+        return [(topic.id, topic.title) for topic in load_help(root).topics]
+
+    before = topics()
+    routers = HelpTopic("routers", "Routers", "Router")
+
+    def fail(*_: object) -> None:
+        raise DocumentStorageError("simulated index failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(documents, "_write_records", fail)
+        with pytest.raises(DocumentStorageError):
+            add("setup", routers)
+    with pytest.raises(DocumentConflictError):
+        create_document(root, _metadata("taken"), "x")
+        add("taken", routers)
+    assert topics() == before
+
+    add("setup", routers)
+    # Another administrator has just made the same topic, or another one with this id.
+    add("firmware", HelpTopic("routers-new", "routers", "Plug"))
+    add("office", HelpTopic("routers", "Office routers", "Plug"))
+    assert topics() == [*before, ("routers", "Routers"), ("routers-2", "Office routers")]
+    places = {entry.document.slug: entry.article.topic for entry in load_help(root).entries}
+    assert places == {"setup": "routers", "firmware": "routers", "office": "routers-2"}
+
+
+def test_document_at_the_address_of_a_deleted_article_is_not_in_the_help(root: Path) -> None:
+    for slug in ("install", "speed", "move"):
+        _add(root, slug)
+    index_path = root / "data" / "docs" / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["documents"] = [item for item in index["documents"] if item["slug"] == "move"]
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+
+    create_document(root, _metadata("install"), "# Another page")
+    assert _slugs(root) == ["move"]
+    update_document(
+        root,
+        "move",
+        _metadata("speed"),
+        "# Text",
+        placement=HelpPlacement(HelpArticle("speed", "connect")),
+    )
+    assert _slugs(root) == ["speed"]
+
+
+def test_article_with_a_damaged_body_keeps_its_place(root: Path) -> None:
+    for slug in ("install", "speed", "move"):
+        _add(root, slug)
+    stored = json.loads((root / "data" / "docs" / "index.json").read_text(encoding="utf-8"))
+    body = next(item["body"] for item in stored["documents"] if item["slug"] == "speed")
+    path = root / "data" / "docs" / "bodies" / body
+    text = path.read_bytes()
+    path.unlink()
+
+    assert _slugs(root) == ["install", "move"]
+    set_help_article_enabled(root, "install", False)
+    _save_layout(
+        root, [HelpTopicLayout(DEVICES, ("move",)), HelpTopicLayout(CONNECT, ("install",))]
+    )
+    with pytest.raises(DocumentNotFoundError):
+        set_help_article_enabled(root, "speed", False)
+
+    path.write_bytes(text)
+    articles = {entry.document.slug: entry.article for entry in load_help(root).entries}
+    assert list(articles) == ["move", "install", "speed"]
+    assert (articles["speed"].topic, articles["speed"].enabled) == ("connect", True)
+
+    # Its topic looks empty to the owner, so it can be removed.
+    path.unlink()
+    _save_layout(root, [HelpTopicLayout(DEVICES, ("install", "move"))])
+    path.write_bytes(text)
+    assert _slugs(root) == ["install", "move"]
+
+
+def test_order_made_from_an_outdated_list_is_refused(root: Path) -> None:
+    for slug in ("install", "move"):
+        _add(root, slug)
+    order = [HelpTopicLayout(DEVICES, ()), HelpTopicLayout(CONNECT, ("move", "install"))]
+
+    def both(connect: HelpTopic, *more: HelpTopic) -> list[HelpTopicLayout]:
+        return [
+            HelpTopicLayout(connect, ("install", "move")),
+            *(HelpTopicLayout(topic, ()) for topic in (DEVICES, *more)),
+        ]
+
+    for change in (
+        both(HelpTopic("connect", "Start", "Plug")),
+        both(HelpTopic("connect", "Start", "Rocket")),
+        both(HelpTopic("connect", "Start", "Rocket"), HelpTopic("new", "New", "Plug")),
+    ):
+        outdated = load_help(root).revision
+        _save_layout(root, change)
+        stored = _help_file(root).read_bytes()
+        with pytest.raises(DocumentConflictError):
+            save_help_layout(root, order, outdated)
+        assert _help_file(root).read_bytes() == stored
+    # A switch does not make the order outdated.
+    revision = load_help(root).revision
+    set_help_article_enabled(root, "move", False)
+    assert load_help(root).revision == revision
 
 
 def test_failed_document_write_restores_the_help(
@@ -288,7 +411,7 @@ def test_layout_reorders_moves_and_removes_only_empty_topics(root: Path) -> None
     for slug in ("install", "no-sites", "move"):
         _add(root, slug)
 
-    save_help_layout(
+    _save_layout(
         root,
         [
             HelpTopicLayout(DEVICES, ("move",)),
@@ -310,8 +433,8 @@ def test_layout_reorders_moves_and_removes_only_empty_topics(root: Path) -> None
         [HelpTopicLayout(CONNECT, ("no-sites", "install", "move", "unknown"))],
     ):
         with pytest.raises(DocumentConflictError):
-            save_help_layout(root, layout)
-    save_help_layout(root, [HelpTopicLayout(CONNECT, ("no-sites", "install", "move"))])
+            _save_layout(root, layout)
+    _save_layout(root, [HelpTopicLayout(CONNECT, ("no-sites", "install", "move"))])
     assert [topic.id for topic in load_help(root).topics] == ["connect"]
 
 

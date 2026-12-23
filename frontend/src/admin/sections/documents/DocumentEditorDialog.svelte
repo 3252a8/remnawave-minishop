@@ -48,8 +48,7 @@
     routePrefix?: string;
     saving?: boolean;
     onclose: () => void;
-    /** `newTopic` has to exist before the document that names it is saved. */
-    onsave: (draft: DocumentDraft, newTopic?: HelpTopic) => void | Promise<void>;
+    onsave: (draft: DocumentDraft) => void | Promise<void>;
     ondelete: (document: AdminDocument) => void;
   } = $props();
 
@@ -139,8 +138,7 @@
       void focusField(first);
       return;
     }
-    const { draft, newTopic } = documentDraft(form, kind, topics);
-    void onsave(draft, newTopic);
+    void onsave(documentDraft(form, kind, topics, savedKind));
   }
 </script>
 

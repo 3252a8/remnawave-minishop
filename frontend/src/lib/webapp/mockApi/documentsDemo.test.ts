@@ -41,6 +41,37 @@ describe("answers to the help of the demo", () => {
       });
   });
 
+  it("refuses an order made from an outdated list", () => {
+    const { help_topics, documents, help_revision } = send(
+      "/admin/documents"
+    ) as components["schemas"]["AdminDocumentsOut"];
+    const topics = help_topics.map((topic) => ({
+      ...topic,
+      articles: documents.filter((item) => item.help?.topic === topic.id).map((item) => item.slug),
+    }));
+    const renamed = [{ ...topics[0], title: "Start" }, ...topics.slice(1)];
+    expect(send("/admin/help", "PUT", { topics: renamed, revision: help_revision }).ok).toBe(true);
+    expect(send("/admin/help", "PUT", { topics, revision: help_revision })).toEqual({
+      ok: false,
+      error: "help_changed",
+    });
+  });
+
+  it("creates a new topic with its article", () => {
+    const help = { topic: "connect", action: "none", enabled: true };
+    const add = (slug: string, title: string) =>
+      send("/admin/documents", "POST", {
+        slug,
+        title: slug,
+        markdown: "Text",
+        help: { ...help, new_topic: { title, icon: "Router" } },
+      });
+    add("one", "Routers");
+    add("two", "routers");
+    expect(helpOf("one").topic).toBe("connect-2");
+    expect(helpOf("two").topic).toBe("connect-2");
+  });
+
   it("follows a renamed article and leaves with a deleted one", () => {
     const { position: _position, helped, wrote, ...help } = helpOf("how-to-connect");
     const document = { title: "Setup", slug: "setup", markdown: "Text", help };

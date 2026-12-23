@@ -18,7 +18,7 @@ from bot.app.web.admin_api_impl import document_help as admin_help
 from bot.app.web.admin_api_impl import documents as admin_documents
 from bot.app.web.webapp import support_help
 from config.document_help import HelpTopicLayout, save_help_layout, set_help_article_enabled
-from config.document_help_file import HelpArticle, HelpTopic
+from config.document_help_file import HelpArticle, HelpIndex, HelpTopic
 from config.documents import DocumentMetadata, HelpPlacement, create_document
 from db.activity_models import SupportHelpVote
 from db.dal import support_help_dal
@@ -38,7 +38,11 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         monkeypatch.setattr(module, "APP_ROOT", tmp_path)
     for module in (admin_help, admin_documents):
         monkeypatch.setattr(module, "_require_admin_user_id", lambda _: 1)
-    save_help_layout(tmp_path, [HelpTopicLayout(HelpTopic("connect", "Connecting", "Plug"), ())])
+    save_help_layout(
+        tmp_path,
+        [HelpTopicLayout(HelpTopic("connect", "Connecting", "Plug"), ())],
+        HelpIndex().revision,
+    )
     for slug in ("install", "speed"):
         create_document(
             tmp_path,

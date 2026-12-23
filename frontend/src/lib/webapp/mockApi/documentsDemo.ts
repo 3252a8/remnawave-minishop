@@ -170,15 +170,38 @@ function adminList(shop: Shop): DemoRecord {
     ok: true,
     documents: [...shop.documents.values()].map((document) => adminDocument(shop, document)),
     help_topics: shop.help.topics,
+    help_revision: helpRevision(shop.help),
   };
 }
 
+/** Changes with the topics and the places of articles, as the shop's own one does. */
+const helpRevision = ({ topics, articles }: Help): string =>
+  JSON.stringify([topics, articles.map(({ slug, topic }) => [slug, topic])]);
+
+type NewPlacement = Omit<Placement, "slug"> & {
+  new_topic?: Schemas["AdminHelpNewTopicBody"] | null;
+};
+
+/** The place named in a request; a new topic is added to the shop on the way. */
+function placementOf(help: Help, { new_topic, ...place }: NewPlacement): Omit<Placement, "slug"> {
+  if (!new_topic) return place;
+  const { title, icon } = new_topic;
+  const same = help.topics.find((item) => item.title.toLowerCase() === title.toLowerCase());
+  if (same) return { ...place, topic: same.id };
+  let id = place.topic;
+  for (let suffix = 2; help.topics.some((item) => item.id === id); suffix += 1)
+    id = `${place.topic}-${suffix}`;
+  help.topics.push({ id, title, icon });
+  return { ...place, topic: id };
+}
+
 function saveDocument(shop: Shop, body: DemoRecord, previous = ""): DemoRecord {
-  const { help, ...document } = body as DemoRecord & { help?: Omit<Placement, "slug"> | null };
+  const { help: requested, ...document } = body as DemoRecord & { help?: NewPlacement | null };
   const slug = String(document.slug || previous);
   if (slug !== previous && shop.documents.has(slug))
     return { ok: false, error: "document_conflict" };
-  if (help?.enabled && !hasText(document)) return { ok: false, error: "help_text_required" };
+  if (requested?.enabled && !hasText(document)) return { ok: false, error: "help_text_required" };
+  const help = requested && placementOf(shop.help, requested);
   const current = shop.help.articles.find((item) => item.slug === previous);
   if (previous) shop.documents.delete(previous);
   if (previous && slug !== previous) moveAnswers(previous, slug);
@@ -249,6 +272,7 @@ export function documentsDemoResponse(
     return method === "POST" ? saveDocument(shop, body) : adminList(shop);
   }
   if (path === "/admin/help" && method === "PUT") {
+    if (body.revision !== helpRevision(shop.help)) return { ok: false, error: "help_changed" };
     const topics = body.topics as Schemas["AdminHelpLayoutBody"]["topics"];
     const known = new Map(shop.help.articles.map((item) => [item.slug, item]));
     const placed = topics.flatMap((topic) => topic.articles ?? []);

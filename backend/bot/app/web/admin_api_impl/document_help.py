@@ -53,6 +53,8 @@ class AdminHelpLayoutBody(HttpBodyModel):
     """Every topic in order, each with the slugs of all its articles in order."""
 
     topics: list[AdminHelpTopicBody] = Field(max_length=MAX_HELP_TOPICS)
+    # "help_revision" of the list the order was made from.
+    revision: str = Field(max_length=64)
 
 
 class AdminHelpArticleSwitchBody(HttpBodyModel):
@@ -116,6 +118,7 @@ async def admin_help_layout_route(request: web.Request) -> web.Response:
                 )
                 for topic in body.topics
             ],
+            body.revision,
         )
         payload = await documents_payload(request, APP_ROOT)
     except DocumentConflictError:

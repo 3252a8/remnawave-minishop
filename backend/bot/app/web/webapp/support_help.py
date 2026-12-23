@@ -24,12 +24,22 @@ from .response_helpers import json_response
 # Enough for any real answer; a long legal text must not weigh the whole help down.
 MAX_SEARCH_TEXT_LENGTH = 4000
 
-_FENCE_RE = re.compile(r"^\s*(?:```|~~~).*$", re.MULTILINE)
-_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
-_LINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
-_LINE_MARK_RE = re.compile(r"^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)+", re.MULTILINE)
-_TABLE_RULE_RE = re.compile(r"^[\s|:-]+$", re.MULTILINE)
-_EMPHASIS_RE = re.compile(r"[*`~\\]+|(?<!\w)_+|_+(?!\w)")
+# Cleaned at most: marks and addresses take room, the rest could not get into the answer.
+_MAX_CLEANED_LENGTH = 4 * MAX_SEARCH_TEXT_LENGTH
+
+# The route is public and the text is up to 512 KB, so no pattern may read the same
+# characters again from every start: the marks of a line stay within the line, a bracket
+# ends at the next one, an address is bounded, and a run of underscores is tried from its
+# beginning only.
+_FENCE_RE = re.compile(r"^[ \t]*(?:```|~~~).*$", re.MULTILINE)
+_IMAGE_RE = re.compile(r"!\[([^\[\]\n]{0,1000})\]\([^)\n]{0,2048}\)")
+_LINK_RE = re.compile(r"\[([^\[\]\n]{0,1000})\]\([^)\n]{0,2048}\)")
+_LINE_MARK_RE = re.compile(
+    r"^[ \t]*(?:#{1,6}(?:[ \t]+|$)|>[ \t]?|[-*+](?:[ \t]+|$)|\d{1,9}[.)](?:[ \t]+|$))+",
+    re.MULTILINE,
+)
+_TABLE_RULE_RE = re.compile(r"^[ \t|:-]+$", re.MULTILINE)
+_EMPHASIS_RE = re.compile(r"[*`~\\]+|(?<!\w)_+|(?<!_)_+(?!\w)")
 
 
 class PublicHelpTopicOut(HttpResponseModel):
@@ -89,7 +99,7 @@ SUPPORT_HELP_ROUTE_CONTRACTS: dict[str, RouteContract] = {
 def markdown_plain_text(markdown: str, limit: int = MAX_SEARCH_TEXT_LENGTH) -> str:
     """Words of a Markdown text for the search, without its marks, in one line."""
 
-    text = _FENCE_RE.sub(" ", markdown)
+    text = _FENCE_RE.sub(" ", markdown[:_MAX_CLEANED_LENGTH])
     text = _LINK_RE.sub(r"\1", _IMAGE_RE.sub(r"\1", text))
     text = _TABLE_RULE_RE.sub(" ", _LINE_MARK_RE.sub("", text))
     text = " ".join(_EMPHASIS_RE.sub("", text).replace("|", " ").split())

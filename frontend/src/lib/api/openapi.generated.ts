@@ -7318,6 +7318,8 @@ export interface components {
     AdminDocumentsOut: {
       /** Documents */
       documents: components["schemas"]["AdminDocumentOut"][];
+      /** Help Revision */
+      help_revision: string;
       /** Help Topics */
       help_topics: components["schemas"]["AdminHelpTopicOut"][];
     };
@@ -7546,6 +7548,8 @@ export interface components {
      * @description Every topic in order, each with the slugs of all its articles in order.
      */
     AdminHelpLayoutBody: {
+      /** Revision */
+      revision: string;
       /** Topics */
       topics: components["schemas"]["AdminHelpTopicBody"][];
     };
@@ -7555,6 +7559,13 @@ export interface components {
       label: string;
       /** Url */
       url: string;
+    };
+    /** AdminHelpNewTopicBody */
+    AdminHelpNewTopicBody: {
+      /** Icon */
+      icon: string;
+      /** Title */
+      title: string;
     };
     /** AdminHelpPlacementBody */
     AdminHelpPlacementBody: {
@@ -7570,6 +7581,7 @@ export interface components {
        */
       enabled: boolean;
       link?: components["schemas"]["AdminHelpLinkBody"] | null;
+      new_topic?: components["schemas"]["AdminHelpNewTopicBody"] | null;
       /** Topic */
       topic: string;
     };
@@ -7603,6 +7615,8 @@ export interface components {
       added: number;
       /** Documents */
       documents: components["schemas"]["AdminDocumentOut"][];
+      /** Help Revision */
+      help_revision: string;
       /** Help Topics */
       help_topics: components["schemas"]["AdminHelpTopicOut"][];
     };

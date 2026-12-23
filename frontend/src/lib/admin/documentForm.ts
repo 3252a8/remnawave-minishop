@@ -107,41 +107,43 @@ export function documentFormErrors(
   return errors;
 }
 
-/** The request for a form without errors, and the topic that has to exist before it. */
+/** The place of an article in the help; a topic named in the form is created with it. */
+function articlePlace(form: DocumentForm, topics: HelpTopic[]): DocumentDraft["help"] {
+  const name = form.newTopic.trim();
+  return {
+    topic: form.topic || helpTopicId(name, topics),
+    ...(!form.topic && { new_topic: { title: name, icon: form.newTopicIcon } }),
+    action: form.action,
+    enabled: form.shown,
+    link:
+      form.action === "link"
+        ? { label: form.linkLabel.trim(), url: helpButtonLink(form.linkUrl) ?? "" }
+        : null,
+  };
+}
+
+/**
+ * The request for a form without errors. `savedKind` is what the page was when the form was
+ * opened. A page that is and stays a document says nothing about the help: somebody else may
+ * have moved it there since, and a correction of its text must not take it out.
+ */
 export function documentDraft(
   form: DocumentForm,
   kind: DocumentKind,
-  topics: HelpTopic[]
-): { draft: DocumentDraft; newTopic?: HelpTopic } {
+  topics: HelpTopic[],
+  savedKind: DocumentKind | null
+): DocumentDraft {
   const order = Number(form.sortOrder);
-  const name = form.newTopic.trim();
-  const newTopic =
-    kind === "article" && !form.topic
-      ? { id: helpTopicId(name, topics), title: name, icon: form.newTopicIcon }
-      : undefined;
   return {
-    newTopic,
-    draft: {
-      title: form.title.trim(),
-      slug: normalizedSlug(form.slug),
-      markdown: form.markdown,
-      role: form.role,
-      show_in_settings: form.showInSettings,
-      show_in_sidebar: form.showInSidebar,
-      group_title: form.groupTitle.trim() || null,
-      sort_order: Number.isFinite(order) ? Math.trunc(order) : 0,
-      help:
-        kind === "article"
-          ? {
-              topic: newTopic?.id ?? form.topic,
-              action: form.action,
-              enabled: form.shown,
-              link:
-                form.action === "link"
-                  ? { label: form.linkLabel.trim(), url: helpButtonLink(form.linkUrl) ?? "" }
-                  : null,
-            }
-          : null,
-    },
+    title: form.title.trim(),
+    slug: normalizedSlug(form.slug),
+    markdown: form.markdown,
+    role: form.role,
+    show_in_settings: form.showInSettings,
+    show_in_sidebar: form.showInSidebar,
+    group_title: form.groupTitle.trim() || null,
+    sort_order: Number.isFinite(order) ? Math.trunc(order) : 0,
+    ...(kind === "article" && { help: articlePlace(form, topics) }),
+    ...(kind === "document" && savedKind === "article" && { help: null }),
   };
 }
