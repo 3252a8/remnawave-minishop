@@ -423,13 +423,19 @@ test("a computer in the preview is large enough to read, and shows the real wind
     const before = (await settings.boundingBox())!.width;
     // A window picked for a computer turns the preview to it; what was clicked stays in sight.
     const choice = editor.getByRole("button", { name: "По центру", exact: true });
+    if (width === 1366) {
+      // Reproduce a late column resize even on a fast renderer.
+      await page.addStyleTag({
+        content: '.cb-editor[data-preview="wide"] { transition-delay: 550ms; }',
+      });
+    }
     await choice.click();
     await expect(pane).toHaveAttribute("data-preview", "wide");
     const frame = editor.locator(".cb-preview-desktop");
     await expect
       .poll(async () => (await frame.boundingBox())?.width, `${width}`)
       .toBeGreaterThan(least);
-    await expect(choice).toBeInViewport();
+    await expect(choice).toBeInViewport({ ratio: 0.95 });
     expect((await settings.boundingBox())!.width).toBeGreaterThan(370);
 
     await editor.getByRole("button", { name: "Рисунок и заказ", exact: true }).click();
