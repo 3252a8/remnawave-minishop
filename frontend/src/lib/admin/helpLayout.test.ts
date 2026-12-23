@@ -5,7 +5,6 @@ import {
   helpGroups,
   helpRows,
   helpTopicId,
-  isPlainDocument,
   layoutOf,
   moveRow,
   nearestRow,
@@ -25,7 +24,7 @@ const doc = (slug: string, topic: string | null, position = 0): HelpDocument => 
   show_in_sidebar: false,
   group_title: null,
   sort_order: 0,
-  help: topic ? { topic, position, action: "none", enabled: true } : null,
+  help: topic ? { topic, position, action: "none", link: null, enabled: true } : null,
 });
 const documents = [doc("b1", "b", 2), doc("a2", "a", 1), doc("a1", "a", 0), doc("terms", null)];
 const groups = helpGroups(topics, documents);
@@ -76,13 +75,6 @@ describe("help layout", () => {
     const next = applyLayout(moveRow(groups, 4, 5), documents);
     expect(shape(helpGroups(next.topics, next.documents))).toEqual(["a:a1,a2", "b:", "c:b1"]);
     expect(next.documents.find((item) => item.slug === "terms")?.help).toBeNull();
-  });
-
-  it("keeps legal and navigation pages among the documents", () => {
-    expect(isPlainDocument(doc("terms", null))).toBe(true);
-    expect(isPlainDocument(doc("a1", "a"))).toBe(false);
-    expect(isPlainDocument({ ...doc("a1", "a"), role: "privacy_policy" })).toBe(true);
-    expect(isPlainDocument({ ...doc("a1", "a"), show_in_settings: true })).toBe(true);
   });
 
   it("names topics and addresses in Latin", () => {

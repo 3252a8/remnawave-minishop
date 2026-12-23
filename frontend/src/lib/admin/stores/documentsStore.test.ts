@@ -42,14 +42,15 @@ describe("documentsStore", () => {
     expect(store.documents[0].group_title).toBe("");
 
     store.openEditDocument(store.documents[0]);
-    expect(store.documentEditorOpen).toBe(true);
-    expect(store.editingDocument?.slug).toBe("about");
+    expect(store.documentEditor).toMatchObject({ step: "document", document: { slug: "about" } });
 
     store.openCreateDocument();
-    expect(store.editingDocument).toBeNull();
+    expect(store.documentEditor).toEqual({ step: "choice", document: null, topic: "" });
+    store.openCreateKind("article", "connect");
+    expect(store.documentEditor).toEqual({ step: "article", document: null, topic: "connect" });
 
     store.closeDocumentEditor();
-    expect(store.documentEditorOpen).toBe(false);
+    expect(store.documentEditor).toBeNull();
   });
 
   it("replaces the prior slug after an edited document is saved", async () => {
@@ -116,7 +117,7 @@ describe("documentsStore", () => {
       ...defaultAdminDocumentDraft(),
       slug: "one",
       title: "One",
-      help: { topic: "a", action: "none" as const, enabled, position: 0 },
+      help: { topic: "a", action: "none" as const, link: null, enabled, position: 0 },
     });
     const list = (order = topics) => ({ ok: true, documents: [article()], help_topics: order });
     const groups = (order: typeof topics, documents: ReturnType<typeof article>[]) =>
@@ -177,6 +178,8 @@ describe("documentsStore", () => {
         .mockRejectedValueOnce(new Error("down"));
       const store = createDocumentsStore({ api, at, onToast: vi.fn() });
       await store.loadDocuments();
+      store.openEditDocument(store.documents[0]);
+      expect(store.documentEditor?.step).toBe("article");
 
       await store.switchHelpArticle(store.documents[0], true);
       expect(store.documents[0].help?.enabled).toBe(true);

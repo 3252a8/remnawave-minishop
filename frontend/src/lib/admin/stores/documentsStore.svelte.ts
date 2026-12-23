@@ -8,6 +8,7 @@ import {
   type PostPayload,
 } from "../../webapp/publicApi.js";
 import type { components } from "../../api/openapi.generated.js";
+import type { DocumentKind } from "../documentForm.js";
 import { SUPPORT_HELP_CHANGED_EVENT } from "../../webapp/supportHelpEvent.js";
 import {
   applyLayout,
@@ -29,11 +30,19 @@ export type AdminDocument = components["schemas"]["AdminDocumentOut"];
 
 export type DocumentsTab = "help" | "documents";
 
+/** What the editor shows: the choice of a kind first, or the form of one of them. */
+export type DocumentEditor = {
+  step: "choice" | DocumentKind;
+  /** The document being changed; a new one without it. */
+  document: AdminDocument | null;
+  /** The topic a new article starts in. */
+  topic: string;
+};
+
 type DocumentsState = {
   documentsTab: DocumentsTab;
   helpTopics: HelpTopic[];
-  documentEditorOpen: boolean;
-  editingDocument: AdminDocument | null;
+  documentEditor: DocumentEditor | null;
   documents: AdminDocument[];
   documentsLoading: boolean;
   documentsSaving: boolean;
@@ -47,6 +56,8 @@ export type DocumentsStore = DocumentsState & {
   closeDocumentEditor: () => void;
   loadDocuments: () => Promise<void>;
   openCreateDocument: () => void;
+  /** Opens the form of one kind at once, where the choice is already made. */
+  openCreateKind: (kind: DocumentKind, topic?: string) => void;
   openEditDocument: (document: AdminDocument) => void;
   createDocument: (draft: AdminDocumentDraft) => Promise<AdminDocument | null>;
   updateDocument: (
@@ -91,8 +102,7 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
   let layoutWaiting: HelpLayout | null = null;
   const state = $state<Omit<DocumentsState, "documents" | "helpTopics">>({
     documentsTab: "help",
-    documentEditorOpen: false,
-    editingDocument: null,
+    documentEditor: null,
     documentsLoading: false,
     documentsSaving: false,
   });
@@ -136,18 +146,19 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
   }
 
   function openCreateDocument(): void {
-    state.editingDocument = null;
-    state.documentEditorOpen = true;
+    state.documentEditor = { step: "choice", document: null, topic: "" };
+  }
+
+  function openCreateKind(kind: DocumentKind, topic = ""): void {
+    state.documentEditor = { step: kind, document: null, topic };
   }
 
   function openEditDocument(document: AdminDocument): void {
-    state.editingDocument = document;
-    state.documentEditorOpen = true;
+    state.documentEditor = { step: document.help ? "article" : "document", document, topic: "" };
   }
 
   function closeDocumentEditor(): void {
-    state.documentEditorOpen = false;
-    state.editingDocument = null;
+    state.documentEditor = null;
   }
 
   function storeDocument(document: AdminDocument, previousSlug = document.slug): void {
@@ -157,6 +168,11 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
     ]);
     helpChanged();
   }
+
+  const savedMessage = (document: AdminDocument) =>
+    document.help
+      ? at("help_article_saved", {}, "Article saved")
+      : at("documents_saved", {}, "Document saved");
 
   async function createDocument(draft: AdminDocumentDraft): Promise<AdminDocument | null> {
     state.documentsSaving = true;
@@ -171,7 +187,7 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
         })
       );
       storeDocument(document);
-      onToast(at("documents_created", {}, "Document created"));
+      onToast(savedMessage(document));
       return document;
     } catch (failure) {
       onToast(
@@ -199,7 +215,7 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
         )
       );
       storeDocument(document, previousSlug);
-      onToast(at("documents_saved", {}, "Document saved"));
+      onToast(savedMessage(document));
       return document;
     } catch (failure) {
       onToast(
@@ -219,7 +235,11 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
       unwrap(await api(buildAdminDocumentPath(document.slug), { method: "DELETE" }));
       documents = documents.filter((item) => item.slug !== document.slug);
       helpChanged();
-      onToast(at("documents_deleted", {}, "Document deleted"));
+      onToast(
+        document.help
+          ? at("help_article_deleted", {}, "Article deleted")
+          : at("documents_deleted", {}, "Document deleted")
+      );
       return true;
     } catch (failure) {
       onToast(
@@ -352,6 +372,7 @@ export function createDocumentsStore({ api, at, onToast }: DocumentsStoreOptions
     closeDocumentEditor,
     loadDocuments,
     openCreateDocument,
+    openCreateKind,
     openEditDocument,
     createDocument,
     updateDocument,

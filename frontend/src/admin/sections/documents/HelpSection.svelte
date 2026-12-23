@@ -4,6 +4,7 @@
   import { LifeBuoy, Pencil, Plus, Sparkles, Trash2 } from "$components/ui/icons.js";
   import { AdminButton, AdminEmptyState } from "$components/patterns/admin/index.js";
   import { getDocumentsStore } from "$lib/admin/context.js";
+  import { articleButtonLabel } from "$lib/admin/helpButton.js";
   import {
     helpGroups,
     helpRows,
@@ -19,7 +20,11 @@
   import HelpTopicIcon from "../../../webapp/support/HelpTopicIcon.svelte";
   import HelpTopicDialog from "./HelpTopicDialog.svelte";
 
-  let { at, language }: { at: Translate; language: string } = $props();
+  let {
+    at,
+    t,
+    language,
+  }: { at: Translate; /** The customer's words. */ t: Translate; language: string } = $props();
 
   const store = getDocumentsStore();
   const topics = $derived(store.helpTopics);
@@ -77,34 +82,20 @@
 
   function note(article: AdminDocument): string {
     if (!article.markdown.trim()) return at("help_no_text");
-    const action = article.help?.action ?? "none";
-    return action === "none"
-      ? at("help_action_none")
-      : at("help_action_value", { action: at(`help_action_${action}`) });
+    const action = articleButtonLabel(t, article);
+    return action ? at("help_action_value", { action }) : at("help_action_none");
   }
 </script>
 
-{#snippet starters(primary = false)}
+{#snippet starters(large = false)}
   <AdminButton
-    variant={primary ? "primary" : "ghost"}
-    size={primary ? "default" : "sm"}
+    variant={large ? "default" : "ghost"}
+    size={large ? "default" : "sm"}
     disabled={store.documentsSaving}
     title={at("help_starters_hint")}
     onclick={() => store.addHelpStarters(language)}
   >
     <Sparkles size={15} aria-hidden="true" />{at("help_starters_add")}
-  </AdminButton>
-{/snippet}
-
-{#snippet addTopic(primary = false)}
-  <AdminButton
-    variant={primary ? "default" : "ghost"}
-    size={primary ? "default" : "sm"}
-    disabled={topics.length >= MAX_HELP_TOPICS}
-    title={topics.length >= MAX_HELP_TOPICS ? at("help_topic_limit") : undefined}
-    onclick={() => (topicDialog = { topic: null })}
-  >
-    <Plus size={15} aria-hidden="true" />{at("help_topic_add")}
   </AdminButton>
 {/snippet}
 
@@ -114,7 +105,12 @@
       <LifeBuoy size={24} aria-hidden="true" />
       <strong>{at("help_empty")}</strong>
       <p>{at("help_empty_hint")}</p>
-      <div class="help-empty-actions">{@render starters(true)}{@render addTopic(true)}</div>
+      <div class="help-empty-actions">
+        <AdminButton variant="primary" onclick={() => store.openCreateKind("article")}>
+          <Plus size={15} aria-hidden="true" />{at("create_article_button")}
+        </AdminButton>
+        {@render starters(true)}
+      </div>
       <p>{at("help_starters_hint")}</p>
     </AdminEmptyState>
   {:else}
@@ -150,6 +146,16 @@
                 <Trash2 size={16} />
               </AdminButton>
             {/if}
+            <AdminButton
+              size="icon"
+              variant="ghost"
+              data-help-topic-add={row.topic.id}
+              aria-label={at("help_article_add", { topic: row.topic.title })}
+              title={at("help_article_add", { topic: row.topic.title })}
+              onclick={() => store.openCreateKind("article", row.topic.id)}
+            >
+              <Plus size={17} />
+            </AdminButton>
             <AdminButton
               size="icon"
               variant="ghost"
@@ -194,7 +200,18 @@
         {/if}
       {/snippet}
     </Sortable>
-    <div class="help-section-actions">{@render addTopic()}{@render starters()}</div>
+    <div class="help-section-actions">
+      <AdminButton
+        variant="ghost"
+        size="sm"
+        disabled={topics.length >= MAX_HELP_TOPICS}
+        title={topics.length >= MAX_HELP_TOPICS ? at("help_topic_limit") : undefined}
+        onclick={() => (topicDialog = { topic: null })}
+      >
+        <Plus size={15} aria-hidden="true" />{at("help_topic_add")}
+      </AdminButton>
+      {@render starters()}
+    </div>
   {/if}
   <p class="sr-only" aria-live="polite">{spoken}</p>
 </div>
@@ -256,8 +273,10 @@
   }
   .help-section :global(.help-item > .ui-sortable-handle) {
     flex: none;
-    width: 40px;
-    height: auto;
+    align-self: center;
+    width: 32px;
+    height: 40px;
+    margin-inline: 4px;
   }
   .help-topic-row,
   .help-article-row {

@@ -15,6 +15,7 @@ export const HELP_ACTIONS: HelpAction[] = [
   "traffic",
   "devices",
   "payments",
+  "link",
 ];
 export const DEFAULT_HELP_ICON = "CircleQuestionMark";
 export const MAX_HELP_TOPICS = 30;
@@ -27,19 +28,6 @@ export function helpGroups(topics: HelpTopic[], documents: HelpDocument[]): Help
       .filter((document) => document.help?.topic === topic.id)
       .sort((left, right) => (left.help?.position ?? 0) - (right.help?.position ?? 0)),
   }));
-}
-
-/**
- * A document has a place among the documents when it is not an article, or when it is
- * also a legal page or stands in the settings or the public navigation.
- */
-export function isPlainDocument(document: HelpDocument): boolean {
-  return (
-    !document.help ||
-    document.role !== "none" ||
-    document.show_in_settings ||
-    document.show_in_sidebar
-  );
 }
 
 export function layoutOf(groups: HelpGroup[]): HelpLayout {

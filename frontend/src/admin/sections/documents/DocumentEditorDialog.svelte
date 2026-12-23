@@ -1,439 +1,274 @@
 <script lang="ts">
-  import { Checkbox, Input } from "$components/ui/index.js";
-  import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
+  import { tick, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import { AdminButton } from "$components/patterns/admin/index.js";
   import Dialog from "$components/ui/dialog.svelte";
-  import { Trash2 } from "$components/ui/icons.js";
-  import { documentSlug } from "$lib/admin/documentSlug.js";
+  import { ArrowLeft, Trash2 } from "$components/ui/icons.js";
   import {
-    DEFAULT_HELP_ICON,
-    helpTopicId,
-    topicTitleTaken,
-    type HelpAction,
-    type HelpTopic,
-  } from "$lib/admin/helpLayout.js";
-  import { adminRichTextLabels } from "$lib/admin/richTextLabels.js";
-  import type {
-    AdminDocument,
-    AdminDocumentDraft,
-  } from "$lib/admin/stores/documentsStore.svelte.js";
-  import RichTextEditor from "$lib/richtext/RichTextEditor.svelte";
-  import { markdownFormat } from "$lib/richtext/markdownFormat.js";
-  import DocumentHelpFields from "./DocumentHelpFields.svelte";
+    documentDraft,
+    documentForm,
+    documentFormErrors,
+    freeSlug,
+    type DocumentDraft,
+    type DocumentFormErrors,
+    type DocumentKind,
+  } from "$lib/admin/documentForm.js";
+  import type { HelpTopic } from "$lib/admin/helpLayout.js";
+  import type { AdminDocument, DocumentEditor } from "$lib/admin/stores/documentsStore.svelte.js";
+  import type { Translate } from "$lib/webapp/types.js";
+  import ArticleForm from "./ArticleForm.svelte";
+  import DocumentForm from "./DocumentForm.svelte";
+  import DocumentKindChoice from "./DocumentKindChoice.svelte";
 
-  type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-
+  // One window for the choice and both forms. They share what was typed, so going back to
+  // the choice, or moving a page between the help and the documents, loses nothing.
   let {
     at,
-    document = null,
-    open,
+    t,
+    editor,
+    initialKind,
+    documents,
     topics,
-    helpByDefault = false,
+    routePrefix = "",
     saving = false,
     onclose,
     onsave,
     ondelete,
   }: {
-    at: TranslateFn;
-    document?: AdminDocument | null;
-    open: boolean;
+    at: Translate;
+    /** The customer's words, for the button as customers see it. */
+    t: Translate;
+    /** What to show; closed without it. */
+    editor: DocumentEditor | null;
+    /** The kind the choice starts on. */
+    initialKind: DocumentKind;
+    documents: AdminDocument[];
     topics: HelpTopic[];
-    /** A new document starts as an article of the help. */
-    helpByDefault?: boolean;
+    routePrefix?: string;
     saving?: boolean;
     onclose: () => void;
     /** `newTopic` has to exist before the document that names it is saved. */
-    onsave: (draft: AdminDocumentDraft, newTopic?: HelpTopic) => void | Promise<void>;
+    onsave: (draft: DocumentDraft, newTopic?: HelpTopic) => void | Promise<void>;
     ondelete: (document: AdminDocument) => void;
   } = $props();
 
-  let title = $state("");
-  let slug = $state("");
-  let markdown = $state("");
-  let role = $state("none");
-  let showInSettings = $state(false);
-  let showInSidebar = $state(false);
-  let groupTitle = $state("");
-  let sortOrder = $state("0");
-  let showInHelp = $state(false);
-  let topic = $state("");
-  let newTopicTitle = $state("");
-  let action = $state<HelpAction>("none");
-  let slugEdited = $state(false);
-  let validationError = $state("");
-  let loadedDocumentKey = $state("");
+  let step = $state<"choice" | DocumentKind>("choice");
+  let form = $state(documentForm(null, []));
+  let errors = $state<DocumentFormErrors>({});
+  let detailsOpen = $state(false);
+  let body = $state<HTMLElement | null>(null);
+  const touch = new MediaQuery("(pointer: coarse)");
 
-  const labels = $derived(
-    adminRichTextLabels(at, {
-      sourceOn: at("documents_source_on", {}, "Markdown"),
-      sourceOff: at("documents_source_off", {}, "Editor"),
-      heading: at("documents_format_heading"),
-      steps: at("documents_format_steps"),
-    })
+  const current = $derived(editor?.document ?? null);
+  const savedKind = $derived<DocumentKind | null>(
+    current ? (current.help ? "article" : "document") : null
   );
-  const roleItems = $derived([
-    { value: "none", label: at("documents_role_none", {}, "No special role") },
-    { value: "privacy_policy", label: at("documents_role_privacy_policy", {}, "Privacy policy") },
-    { value: "user_agreement", label: at("documents_role_user_agreement", {}, "User agreement") },
-  ]);
+  const kind = $derived<DocumentKind>(step === "choice" ? initialKind : step);
+  const taken = $derived(
+    documents.map((document) => document.slug).filter((slug) => slug !== current?.slug)
+  );
+  const title = $derived(
+    step === "choice"
+      ? at("create_title")
+      : step === "article"
+        ? at(current ? "help_article_edit_title" : "help_article_new_title")
+        : at(current ? "documents_edit_title" : "documents_create_title")
+  );
 
   $effect(() => {
-    const key = document?.slug || "new";
-    if (!open) {
-      loadedDocumentKey = "";
-      return;
-    }
-    if (key === loadedDocumentKey) return;
-    loadedDocumentKey = key;
-    title = document?.title || "";
-    slug = document?.slug || "";
-    markdown = document?.markdown || "";
-    role = document?.role || "none";
-    showInSettings = Boolean(document?.show_in_settings);
-    showInSidebar = Boolean(document?.show_in_sidebar);
-    groupTitle = document?.group_title || "";
-    sortOrder = String(document?.sort_order || 0);
-    showInHelp = document ? Boolean(document.help?.enabled) : helpByDefault;
-    topic = document?.help?.topic || topics[0]?.id || "";
-    newTopicTitle = "";
-    action = document?.help?.action || "none";
-    slugEdited = Boolean(document);
-    validationError = "";
+    if (!editor) return;
+    const { document, topic, step: first } = editor;
+    untrack(() => {
+      form = documentForm(document, topics, topic);
+      step = first;
+      errors = {};
+      detailsOpen = false;
+    });
   });
 
-  function titleInput(event: Event): void {
-    title = (event.currentTarget as HTMLInputElement).value;
-    if (!slugEdited) slug = documentSlug(title);
+  $effect(() => {
+    if (!form.slugEdited) form.slug = freeSlug(form.title, kind, taken);
+  });
+
+  // A corrected field is quiet at once; a new complaint waits for the next attempt.
+  $effect(() => {
+    const now = documentFormErrors(form, kind, topics, taken);
+    untrack(() => {
+      const left = Object.entries(errors).filter(
+        ([field, key]) => now[field as keyof DocumentFormErrors] === key
+      );
+      if (left.length !== Object.keys(errors).length) errors = Object.fromEntries(left);
+    });
+  });
+
+  async function focusField(field: string) {
+    await tick();
+    const target = body?.querySelector<HTMLElement>(`[data-field="${field}"]`);
+    target?.scrollIntoView({ block: "center" });
+    target
+      ?.querySelector<HTMLElement>("input, .ProseMirror, textarea")
+      ?.focus({ preventScroll: true });
   }
 
-  function slugInput(event: Event): void {
-    slug = (event.currentTarget as HTMLInputElement).value.toLowerCase();
-    slugEdited = true;
+  function open(next: DocumentKind) {
+    step = next;
+    errors = {};
+    detailsOpen = false;
+    // On a phone the keyboard would cover half of a form nobody has seen yet.
+    if (!touch.current) void focusField("title");
   }
+  $effect(() => {
+    if (editor && editor.step !== "choice" && !editor.document) {
+      untrack(() => {
+        if (!touch.current) void focusField("title");
+      });
+    }
+  });
 
-  function numberInput(event: Event): void {
-    sortOrder = (event.currentTarget as HTMLInputElement).value;
-  }
-
-  /**
-   * An article hidden from the customers keeps its topic and button, as the switch in the
-   * list does. A legal or navigation page returns to the documents instead.
-   */
-  function helpPlacement(topicId: string): AdminDocumentDraft["help"] {
-    if (showInHelp) return { topic: topicId, action, enabled: true };
-    const hasOwnPlace = role !== "none" || showInSettings || showInSidebar;
-    return document?.help && !hasOwnPlace
-      ? { topic: document.help.topic, action: document.help.action, enabled: false }
-      : null;
-  }
-
-  async function save(): Promise<void> {
-    const normalizedTitle = title.trim();
-    const normalizedSlug = slug.trim().toLowerCase().replace(/^\/+/, "");
-    if (!normalizedTitle || !normalizedSlug) {
-      validationError = "documents_required";
+  function save() {
+    errors = documentFormErrors(form, kind, topics, taken);
+    const [first] = ["title", "topic", "markdown", "linkLabel", "linkUrl", "slug"].filter(
+      (field) => field in errors
+    );
+    if (first) {
+      // In an article the address waits among the rarely needed fields.
+      if (first === "slug") detailsOpen = true;
+      void focusField(first);
       return;
     }
-    let newTopic: HelpTopic | undefined;
-    if (showInHelp && !topic) {
-      const name = newTopicTitle.trim();
-      if (!name || topicTitleTaken(name, topics)) {
-        validationError = name ? "help_topic_name_taken" : "help_topic_name_required";
-        return;
-      }
-      newTopic = { id: helpTopicId(name, topics), title: name, icon: DEFAULT_HELP_ICON };
-    }
-    validationError = "";
-    const draft: AdminDocumentDraft = {
-      title: normalizedTitle,
-      slug: normalizedSlug,
-      markdown,
-      role: role === "privacy_policy" || role === "user_agreement" ? role : "none",
-      show_in_settings: showInSettings,
-      show_in_sidebar: showInSidebar,
-      group_title: groupTitle.trim() || null,
-      sort_order: Number.isFinite(Number(sortOrder)) ? Math.trunc(Number(sortOrder)) : 0,
-      help: helpPlacement(newTopic?.id ?? topic),
-    };
-    await onsave(draft, newTopic);
+    const { draft, newTopic } = documentDraft(form, kind, topics);
+    void onsave(draft, newTopic);
   }
 </script>
 
+{#snippet actions()}
+  <div class="document-editor-footer">
+    {#if current}
+      {const saved = $derived(current)}
+      <AdminButton
+        class="document-editor-delete"
+        variant="dangerSoft"
+        disabled={saving}
+        onclick={() => ondelete(saved)}
+      >
+        <Trash2 size={15} aria-hidden="true" />{at("delete", {}, "Delete")}
+      </AdminButton>
+    {:else}
+      <AdminButton
+        class="document-editor-back"
+        variant="ghost"
+        disabled={saving}
+        onclick={() => (step = "choice")}
+      >
+        <ArrowLeft size={15} aria-hidden="true" />{at("back", {}, "Back")}
+      </AdminButton>
+    {/if}
+    <AdminButton disabled={saving} onclick={onclose}>{at("cancel", {}, "Cancel")}</AdminButton>
+    <AdminButton variant="primary" disabled={saving} onclick={save}>
+      {at(saving ? "documents_saving" : "save", {}, saving ? "Saving…" : "Save")}
+    </AdminButton>
+  </div>
+{/snippet}
+
 <Dialog
-  {open}
-  title={document
-    ? at("documents_edit_title", {}, "Edit document")
-    : at("documents_create_title", {}, "New document")}
-  description={at(
-    "documents_editor_description",
-    {},
-    "Documents are published at /:slug. Raw HTML is shown as text."
-  )}
+  open={Boolean(editor)}
+  {title}
   closeLabel={at("close", {}, "Close")}
-  focusOnOpen={false}
+  focusOnOpen={step !== "choice" && (Boolean(current) || touch.current)}
+  focusKey={step}
+  mobileFullscreen={step !== "choice"}
   onclose={() => {
     if (!saving) onclose();
   }}
-  class="admin-dialog admin-document-editor"
+  class={step === "choice"
+    ? "admin-dialog admin-document-choice"
+    : "admin-dialog admin-document-editor"}
+  footer={step === "choice" ? undefined : actions}
 >
-  <div class="document-editor-stack">
-    <div class="document-editor-fields">
-      <AdminField label={at("documents_title", {}, "Title")}>
-        <Input
-          value={title}
-          autocomplete="off"
-          placeholder={at("documents_title_placeholder", {}, "Privacy policy")}
-          oninput={titleInput}
-        />
-      </AdminField>
-      <AdminField
-        label={at("documents_slug", {}, "URL slug")}
-        hint={at("documents_slug_hint", {}, "The public address is /:slug.")}
-      >
-        <div class="document-slug-input">
-          <span>/</span>
-          <Input
-            value={slug}
-            autocomplete="off"
-            placeholder={at("documents_slug_placeholder", {}, "privacy-policy")}
-            oninput={slugInput}
-          />
-        </div>
-      </AdminField>
-      <AdminField
-        label={at("documents_role", {}, "Role")}
-        hint={at(
-          "documents_role_hint",
-          {},
-          "Privacy policy and user agreement are used on registration and payment screens."
-        )}
-      >
-        <AdminSelect
-          value={role}
-          items={roleItems}
-          ariaLabel={at("documents_role", {}, "Role")}
-          onValueChange={(value) => (role = value)}
-        />
-      </AdminField>
-    </div>
-
-    <fieldset class="document-editor-visibility">
-      <legend>{at("documents_visibility", {}, "Visibility")}</legend>
-      <label>
-        <Checkbox
-          checked={showInHelp}
-          ariaLabel={at("help_show")}
-          onCheckedChange={(checked) => (showInHelp = checked)}
-        />
-        <span>
-          <strong>{at("help_show")}</strong>
-          <small>{at("help_show_hint")}</small>
-        </span>
-      </label>
-      <label>
-        <Checkbox
-          checked={showInSettings}
-          ariaLabel={at("documents_show_in_settings", {}, "Show in user settings")}
-          onCheckedChange={(checked) => (showInSettings = checked)}
-        />
-        <span>
-          <strong>{at("documents_show_in_settings", {}, "Show in user settings")}</strong>
-          <small
-            >{at(
-              "documents_show_in_settings_hint",
-              {},
-              "Always display this document there."
-            )}</small
-          >
-        </span>
-      </label>
-      <label>
-        <Checkbox
-          checked={showInSidebar}
-          ariaLabel={at("documents_show_in_sidebar", {}, "Show in sidebar")}
-          onCheckedChange={(checked) => (showInSidebar = checked)}
-        />
-        <span>
-          <strong>{at("documents_show_in_sidebar", {}, "Show in sidebar")}</strong>
-          <small
-            >{at(
-              "documents_show_in_sidebar_hint",
-              {},
-              "Place it in the public document navigation."
-            )}</small
-          >
-        </span>
-      </label>
-    </fieldset>
-
-    {#if showInHelp}
-      <DocumentHelpFields {at} {topics} bind:topic bind:newTopicTitle bind:action />
-    {:else}
-      <div class="document-editor-fields">
-        <AdminField
-          label={at("documents_group", {}, "Group")}
-          hint={at("documents_group_hint", {}, "Optional heading for related documents.")}
-        >
-          <Input
-            value={groupTitle}
-            autocomplete="off"
-            placeholder={at("documents_group_placeholder", {}, "Legal information")}
-            oninput={(event) => (groupTitle = (event.currentTarget as HTMLInputElement).value)}
-          />
-        </AdminField>
-        <AdminField
-          label={at("documents_order", {}, "Order")}
-          hint={at("documents_order_hint", {}, "Lower values are displayed first.")}
-        >
-          <Input value={sortOrder} type="number" step="1" oninput={numberInput} />
-        </AdminField>
-      </div>
-    {/if}
-
-    <AdminField
-      label={at("documents_markdown", {}, "Document text")}
-      hint={at("documents_markdown_hint", {}, "Format visually or switch to Markdown source.")}
-    >
-      <div class="document-editor-richtext">
-        <RichTextEditor
-          value={markdown}
-          onInput={(value) => (markdown = value)}
-          {labels}
-          format={markdownFormat}
-          showSource
-          documentBlocks
-          autofocus
-          minHeight="260px"
-          placeholder={at("documents_markdown_placeholder", {}, "Document text...")}
-        />
-      </div>
-    </AdminField>
-
-    <div class="admin-dialog-actions">
-      {#if validationError}
-        <p class="document-editor-error" role="alert">
-          {at(validationError, {}, "Enter a title and URL slug")}
+  {#if step === "choice"}
+    <DocumentKindChoice {at} initial={initialKind} onchoose={open} />
+  {:else}
+    <div class="document-editor-form" data-document-form={step} bind:this={body}>
+      {#if savedKind && savedKind !== step}
+        <p class="document-editor-note" role="status">
+          {at(step === "article" ? "documents_move_to_help_note" : "help_move_to_documents_note")}
         </p>
       {/if}
-      {#if document?.help}
-        {const article = $derived(document)}
-        <AdminButton
-          class="document-editor-delete"
-          variant="dangerSoft"
-          disabled={saving}
-          onclick={() => ondelete(article)}
-        >
-          <Trash2 size={14} />{at("delete", {}, "Delete")}
-        </AdminButton>
+      {#if step === "article"}
+        <ArticleForm
+          {at}
+          {t}
+          bind:form
+          {errors}
+          {topics}
+          bind:detailsOpen
+          {routePrefix}
+          onmove={current ? () => open("document") : undefined}
+        />
+      {:else}
+        <DocumentForm
+          {at}
+          bind:form
+          {errors}
+          bind:detailsOpen
+          {routePrefix}
+          onmove={current ? () => open("article") : undefined}
+        />
       {/if}
-      <AdminButton disabled={saving} onclick={onclose}>{at("cancel", {}, "Cancel")}</AdminButton>
-      <AdminButton variant="primary" disabled={saving} onclick={save}>
-        {at(saving ? "documents_saving" : "save", {}, saving ? "Saving…" : "Save")}
-      </AdminButton>
     </div>
-  </div>
+  {/if}
 </Dialog>
 
 <style>
-  .document-editor-stack {
+  :global(.dialog-card.admin-document-choice) {
+    width: min(620px, 100%);
+  }
+  /* On a phone the window is the whole screen (mobileFullscreen). */
+  @media (min-width: 721px) {
+    :global(.dialog-card.admin-document-editor) {
+      width: min(720px, 100%);
+      max-height: min(920px, var(--dialog-available-height));
+    }
+  }
+  .document-editor-form {
     display: grid;
-    gap: 18px;
+    gap: 20px;
+    /* Focus rings of the fields are not cut by the scrolling edge. */
+    padding: 2px 3px 8px;
   }
-
-  :global(.admin-document-editor) {
-    width: min(860px, 100%);
-    max-height: var(--dialog-available-height);
+  .document-editor-form :global(.admin-select-trigger) {
+    width: 100%;
+    min-height: 44px;
   }
-
-  :global(.admin-document-editor .dialog-body-scroll) {
-    min-height: 0;
+  .document-editor-form :global(.input) {
+    min-height: 44px;
   }
-
-  .document-editor-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+  .document-editor-note {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    font-size: 13px;
+    line-height: 1.45;
   }
-
-  .document-editor-fields :global(.admin-field-label > :last-child) {
-    margin-top: auto;
-  }
-
-  .document-editor-fields :global(.admin-select-trigger) {
-    min-height: 46px;
-  }
-
-  .document-slug-input {
+  .document-editor-footer {
     display: flex;
     align-items: center;
-    min-width: 0;
-    border: 1px solid var(--admin-border, var(--border));
-    border-radius: 9px;
-    background: var(--admin-surface, var(--panel));
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--admin-border);
   }
-
-  .document-slug-input > span {
-    flex: 0 0 auto;
-    padding-left: 11px;
-    color: var(--admin-muted, currentColor);
-    font-family: var(--font-mono, monospace);
-    font-size: 13px;
+  .document-editor-footer :global(.admin-btn) {
+    min-height: 40px;
   }
-
-  .document-slug-input :global(.input) {
-    border: 0;
-    box-shadow: none;
-  }
-
-  .document-editor-visibility {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 14px;
-    border: 1px solid var(--admin-border, var(--border));
-    border-radius: 10px;
-  }
-
-  .document-editor-visibility legend {
-    padding: 0 4px;
-    color: var(--admin-muted, currentColor);
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .document-editor-visibility label {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    cursor: pointer;
-  }
-
-  .document-editor-visibility label > span {
-    display: grid;
-    gap: 2px;
-  }
-
-  .document-editor-visibility small {
-    color: var(--admin-muted, currentColor);
-    line-height: 1.35;
-  }
-
-  .document-editor-richtext :global(.rt-editor) {
-    min-height: 260px;
-  }
-
-  .document-editor-stack :global(.document-editor-delete) {
+  .document-editor-footer :global(.admin-btn:first-child) {
     margin-right: auto;
   }
-
-  .document-editor-error {
-    flex: 1 1 auto;
-    margin: 0;
-    color: var(--danger);
-  }
-
-  @media (max-width: 640px) {
-    .document-editor-fields {
-      grid-template-columns: 1fr;
+  @media (max-width: 720px) {
+    .document-editor-footer :global(.admin-btn) {
+      min-height: 44px;
+      padding-inline: 12px;
     }
   }
 </style>

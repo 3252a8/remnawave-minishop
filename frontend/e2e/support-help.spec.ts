@@ -271,7 +271,7 @@ test.describe("the owner", () => {
   ) =>
     expect
       .poll(async () => {
-        const help = await page.evaluate(() => sessionStorage.getItem("minishop-demo-help"));
+        const help = await page.evaluate(() => localStorage.getItem("minishop-demo-help"));
         return Boolean(help) && check(JSON.parse(String(help)));
       })
       .toBe(true);
@@ -336,26 +336,28 @@ test.describe("the owner", () => {
       ru.admin_help_topic_empty
     );
 
-    await page.locator('[data-admin-action="create-document"]').click();
+    await page.locator('[data-help-topic-add="routery"]').click();
     const editor = page.locator(".admin-document-editor");
-    await editor.getByRole("textbox", { name: "Название" }).fill("Настройка роутера");
-    await expect(editor.getByRole("textbox", { name: "Часть URL" })).toHaveValue(
-      "nastroyka-routera"
-    );
-    const inHelp = editor.getByRole("checkbox", { name: ru.admin_help_show });
-    await expect(inHelp).toBeChecked();
-    await expect(editor.getByRole("spinbutton")).toHaveCount(0);
-    await inHelp.click();
-    await expect(editor.getByRole("spinbutton")).toHaveCount(1);
-    await inHelp.click();
-    await editor.getByRole("combobox", { name: ru.admin_help_topic }).click();
-    await page.getByRole("option", { name: "Роутеры" }).click();
+    await expect(editor.getByRole("combobox", { name: "Тема", exact: true })).toHaveText("Роутеры");
+    await editor.getByRole("textbox", { name: ru.admin_help_question }).fill("Настройка роутера");
     await editor.getByRole("combobox", { name: ru.admin_help_action, exact: true }).click();
-    await page.getByRole("option", { name: ru.admin_help_action_payments }).click();
+    await page.getByRole("option", { name: ru.wa_payment_history_title }).click();
+    // The button is shown as customers see it, and it is only a picture here.
+    await expect(editor.locator("[data-help-button-preview] .btn")).toHaveText(
+      ru.wa_payment_history_title
+    );
+    await expect(editor.getByText(ru.admin_help_action_hint_payments)).toBeVisible();
+
+    // An article without a text would be invisible: it is not saved as shown.
+    await editor.getByRole("button", { name: "Сохранить" }).click();
+    await expect(editor.getByRole("alert")).toHaveText(ru.admin_help_text_required);
+    await expect(editor.locator(".ProseMirror")).toBeFocused();
     await editor.locator(".ProseMirror").fill("Откройте настройки роутера");
+    await expect(editor.getByRole("alert")).toHaveCount(0);
     await editor.getByRole("button", { name: ru.admin_documents_format_steps }).click();
     await expect(editor.locator(".ProseMirror ol > li")).toHaveCount(1);
     await editor.getByRole("button", { name: "Сохранить" }).click();
+    await expect(page.getByText(ru.admin_help_article_saved)).toBeVisible();
     await expect(editor).toHaveCount(0);
     const row = page.locator('[data-help-row="article:nastroyka-routera"]');
     await expect(row).toContainText("Кнопка: История платежей");
@@ -383,6 +385,128 @@ test.describe("the owner", () => {
     await expect(link).toHaveAttribute("href", "/demo/runtime/nastroyka-routera");
   });
 
+  test("chooses what to create and keeps what was typed on the way back", async ({ page }) => {
+    const choice = page.getByRole("dialog", { name: ru.admin_create_title });
+    const editor = page.locator(".admin-document-editor");
+    await page.locator('[data-admin-action="create-document"]').click();
+    await expect(choice.locator('[data-create-kind="article"]')).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(choice).toHaveCount(0);
+
+    await page.locator('[data-admin-action="create-document"]').click();
+    await page.keyboard.press("ArrowRight");
+    await expect(choice.locator('[data-create-kind="document"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+    const name = editor.getByRole("textbox", { name: "Название", exact: true });
+    await expect(name).toBeFocused();
+    await name.fill("Правила магазина");
+    await editor.locator(".ProseMirror").fill("Будьте вежливы");
+    await expect(editor.getByRole("combobox", { name: "Тема", exact: true })).toHaveCount(0);
+    await editor.getByRole("button", { name: "Назад" }).click();
+    await page.locator('[data-create-kind="article"]').click();
+    const question = editor.getByRole("textbox", { name: ru.admin_help_question });
+    await expect(question).toHaveValue("Правила магазина");
+    await expect(editor.locator(".ProseMirror")).toHaveText("Будьте вежливы");
+    await expect(editor.getByRole("combobox", { name: ru.admin_documents_role })).toHaveCount(0);
+
+    // A topic named in place, and an address that is already taken.
+    await editor.getByRole("combobox", { name: "Тема", exact: true }).click();
+    await page.getByRole("option", { name: ru.admin_help_topic_add_option }).click();
+    await editor.getByRole("textbox", { name: ru.admin_help_topic_name }).fill("Правила");
+    await editor.getByText(ru.admin_documents_more).click();
+    const address = editor.getByRole("textbox", { name: ru.admin_documents_address });
+    await expect(address).toHaveValue("pravila-magazina");
+    await address.fill("how-to-connect");
+    await editor.getByRole("button", { name: "Сохранить" }).click();
+    await expect(editor.getByRole("alert")).toHaveText(ru.admin_documents_address_taken);
+    await address.fill("rules");
+    await editor.getByRole("button", { name: "Сохранить" }).click();
+    await expect(editor).toHaveCount(0);
+    expect((await rows(page)).slice(-2)).toEqual(["topic:pravila", "article:rules"]);
+
+    // The article becomes a document and comes back.
+    for (const [tab, note] of [
+      ["Документы", ru.admin_help_move_to_documents_note],
+      ["Справка", ru.admin_documents_move_to_help_note],
+    ]) {
+      await (
+        tab === "Документы"
+          ? page.locator('[data-help-row="article:rules"] button[title^="Редактировать"]')
+          : page.locator(".document-card").getByRole("button", { name: "Изменить", exact: true })
+      ).click();
+      await editor.getByText(ru.admin_documents_more).click();
+      await editor.locator("[data-document-move]").click();
+      await expect(editor.getByText(note)).toBeVisible();
+      await editor.getByRole("button", { name: "Сохранить" }).click();
+      await expect(editor).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+    }
+    await expect(page.locator('[data-help-row="article:rules"]')).toHaveCount(1);
+  });
+
+  test("an own link made in one tab works in the customer's tab", async ({ page, context }) => {
+    await context.route("https://example.test/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Our news</h1>" })
+    );
+    const customer = await context.newPage();
+    await customer.goto("/demo/runtime/support/topics/connect");
+    await expect(customer.locator(".help-row")).toHaveCount(3);
+
+    await page.locator('[data-help-topic-add="connect"]').click();
+    const editor = page.locator(".admin-document-editor");
+    await editor.getByRole("textbox", { name: ru.admin_help_question }).fill("Где новости?");
+    await editor.locator(".ProseMirror").fill("На нашем сайте");
+    await editor.getByRole("combobox", { name: ru.admin_help_action, exact: true }).click();
+    await page.getByRole("option", { name: ru.admin_help_action_link }).click();
+    await editor.getByRole("textbox", { name: ru.admin_help_link_label }).fill("Новости");
+    const url = editor.getByRole("textbox", { name: ru.admin_help_link_url });
+    await url.fill("javascript:alert(1)");
+    await editor.getByRole("button", { name: "Сохранить" }).click();
+    await expect(editor.getByRole("alert")).toHaveText(ru.admin_help_link_url_invalid);
+    await url.fill("https://example.test/news");
+    await editor.getByRole("button", { name: "Сохранить" }).click();
+    await expect(editor).toHaveCount(0);
+
+    // At once, and after a reload too.
+    await expect(customer.locator(".help-row")).toHaveCount(4);
+    await customer.reload();
+    await customer.locator(".help-row").filter({ hasText: "Где новости?" }).click();
+    await customer.getByRole("button", { name: "Новости", exact: true }).click();
+    await expect(customer).toHaveURL("https://example.test/news");
+  });
+
+  test("the form fits a low window and a phone", async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 640 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.locator('[data-help-topic-add="traffic"]').click();
+      const editor = page.locator(".admin-document-editor");
+      const save = editor.getByRole("button", { name: "Сохранить" });
+      await expect(save).toBeInViewport({ ratio: 1 });
+      const select = editor.getByRole("combobox", { name: ru.admin_help_action, exact: true });
+      await select.click();
+      const menu = (await page.locator(".admin-select-content").boundingBox())!;
+      expect(menu.y).toBeGreaterThanOrEqual(0);
+      expect(menu.y + menu.height).toBeLessThanOrEqual(viewport.height);
+      await page.getByRole("option", { name: ru.wa_add_traffic, exact: true }).click();
+      await expect(save).toBeInViewport({ ratio: 1 });
+      if (viewport.width < 720) {
+        const box = (await editor.boundingBox())!;
+        expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 390, 844]);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      ).toBeLessThanOrEqual(0);
+      await editor.getByRole("button", { name: "Отмена" }).click();
+      await expect(editor).toHaveCount(0);
+    }
+  });
+
   test("hides an article, removes everything and adds the ready ones", async ({ page }) => {
     const slow = page.getByRole("switch", { name: /Низкая скорость/ });
     await slow.click();
@@ -404,6 +528,7 @@ test.describe("the owner", () => {
     }
     await expect(page.getByText(ru.admin_help_empty, { exact: true })).toBeVisible();
 
+    await expect(page.getByRole("button", { name: ru.admin_create_article_button })).toBeVisible();
     await page.getByRole("button", { name: ru.admin_help_starters_add }).click();
     await toast(page, "Добавлено 8 статей. Проверьте тексты и включите нужные.");
     await expect(page.locator(".help-article-row.is-hidden")).toHaveCount(8);
