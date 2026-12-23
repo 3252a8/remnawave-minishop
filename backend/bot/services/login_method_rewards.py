@@ -108,9 +108,10 @@ async def record_method(
     subject: str,
     *,
     explicit_link: bool,
-) -> None:
+) -> int | None:
+    """Return a grant ID only for the link that earned it, never for a replay."""
     if method not in METHODS:
-        return
+        return None
     prefix = "LINK_REWARD_" + method.upper()
     reward_enabled = explicit_link and getattr(settings, prefix + "_ENABLED", False)
     requires_purchase = reward_enabled and settings.LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION
@@ -119,24 +120,26 @@ async def record_method(
         await user_dal.lock_user_entitlement(session, user_id)
     eligible = await login_reward_dal.reserve_method(session, user_id, method, subject)
     if not (reward_enabled and eligible):
-        return
+        return None
     if method == "email" and is_disposable_email(subject, settings):
-        return
+        return None
     reward = _configured_reward(settings, method)
-    if reward is not None:
-        wait_for_purchase = (
-            requires_purchase
-            and not await login_reward_dal.has_active_paid_subscription(session, user_id)
-        )
-        await grant_reward(
-            session,
-            settings,
-            user_id=user_id,
-            source="login_method",
-            event_key=method,
-            reward=reward,
-            wait_for_purchase=wait_for_purchase,
-        )
+    if reward is None:
+        return None
+    wait_for_purchase = (
+        requires_purchase
+        and not await login_reward_dal.has_active_paid_subscription(session, user_id)
+    )
+    grant = await grant_reward(
+        session,
+        settings,
+        user_id=user_id,
+        source="login_method",
+        event_key=method,
+        reward=reward,
+        wait_for_purchase=wait_for_purchase,
+    )
+    return grant.id
 
 
 async def release_after_purchase(

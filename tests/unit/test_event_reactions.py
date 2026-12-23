@@ -325,6 +325,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
 
         notification_service.notify_account_email_linked.assert_awaited_once_with(
             user_id=42,
+            reward_grant_id=None,
             email="alice@example.test",
             telegram_id=42,
             username="alice",
@@ -332,10 +333,35 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         )
         notification_service.notify_account_telegram_linked.assert_awaited_once_with(
             user_id=42,
+            reward_grant_id=None,
             email="alice@example.test",
             telegram_id=42,
             username="alice",
             first_name="Alice",
+        )
+        with patch.object(
+            event_reactions.CoreEventReactions, "_load_user", AsyncMock(return_value=user)
+        ):
+            await events.emit(
+                events.ACCOUNT_EMAIL_LINKED,
+                {
+                    "user_id": 42,
+                    "email": "alice@example.test",
+                    "first_link": False,
+                    "reward_grant_id": 6,
+                },
+            )
+            await events.emit(
+                events.ACCOUNT_TELEGRAM_LINKED,
+                {"user_id": 42, "telegram_id": 42, "first_link": False, "reward_grant_id": 7},
+            )
+        assert (
+            notification_service.notify_account_email_linked.await_args.kwargs["reward_grant_id"]
+            == 6
+        )
+        assert (
+            notification_service.notify_account_telegram_linked.await_args.kwargs["reward_grant_id"]
+            == 7
         )
 
     async def test_external_identity_link_event_includes_provider_and_source(self):
@@ -368,6 +394,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
 
         notification_service.notify_account_external_identity_linked.assert_awaited_once_with(
             user_id=42,
+            reward_grant_id=None,
             provider="google",
             link_source="email_confirmation",
             email="google@example.test",

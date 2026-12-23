@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 AutoRenewFailureReason = Literal[
     "provider_unavailable",
@@ -258,6 +258,7 @@ class AccountEmailLinkedPayload(EventPayload):
     user_id: int
     email: str
     first_link: bool
+    reward_grant_id: int | None = Field(default=None, exclude_if=lambda value: value is None)
     telegram_id: int | None = None
     username: str | None = None
     first_name: str | None = None
@@ -269,6 +270,7 @@ class AccountTelegramLinkedPayload(EventPayload):
     user_id: int
     telegram_id: int | None = None
     first_link: bool
+    reward_grant_id: int | None = Field(default=None, exclude_if=lambda value: value is None)
     email: str | None = None
     username: str | None = None
     first_name: str | None = None
@@ -280,10 +282,18 @@ class AccountExternalIdentityLinkedPayload(EventPayload):
     user_id: int
     provider: Literal["discord", "google", "yandex"]
     link_source: Literal["settings", "email_confirmation", "provider_verified_email"]
+    reward_grant_id: int | None = Field(default=None, exclude_if=lambda value: value is None)
     email: str | None = None
     telegram_id: int | None = None
     username: str | None = None
     first_name: str | None = None
+
+
+class AccountPasskeyLinkedPayload(EventPayload):
+    EVENT_NAME: ClassVar[str] = "account.passkey_linked"
+
+    user_id: int
+    reward_grant_id: int | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AccountMergedPayload(EventPayload):
@@ -340,6 +350,7 @@ class RewardGrantedPayload(EventPayload):
     permanent: bool
     amount_minor: int
     currency: str
+    deferred_login_method: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ReferralBonusGrantedPayload(EventPayload):

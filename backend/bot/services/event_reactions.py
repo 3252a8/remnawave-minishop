@@ -22,6 +22,7 @@ from bot.services.event_reactions_external_auth import (
     ACCOUNT_MERGE_NOTIFY_REASONS,
     EXTERNAL_MERGE_PROVIDERS,
     EXTERNAL_REGISTRATION_PROVIDERS,
+    react_to_account_contact_link,
     react_to_external_identity_link,
 )
 from bot.services.event_reactions_partner import PartnerEventReactionsMixin
@@ -474,55 +475,29 @@ class CoreEventReactions(PartnerEventReactionsMixin):
 
     async def on_account_email_linked(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
-        if not _truthy(payload.get("first_link")):
-            return
-        user_id = payload.get("user_id")
-        email = payload.get("email")
-        if user_id is None or not email:
-            return
-        service = self._notification_service()
-        if service is None:
-            return
-        user = await self._load_user(user_id)
-        try:
-            await service.notify_account_email_linked(
-                user_id=int(user_id),
-                email=str(email),
-                telegram_id=payload.get("telegram_id") or getattr(user, "telegram_id", None),
-                username=payload.get("username") or getattr(user, "username", None),
-                first_name=payload.get("first_name") or getattr(user, "first_name", None),
-            )
-        except Exception:
-            logger.exception("Failed to react to email link for user %s.", user_id)
+        if _truthy(payload.get("first_link")) or payload.get("reward_grant_id"):
+            await react_to_account_contact_link(self, "email", payload)
 
     async def on_account_telegram_linked(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
-        if not _truthy(payload.get("first_link")):
-            return
-        user_id = payload.get("user_id")
-        telegram_id = payload.get("telegram_id")
-        if user_id is None or not telegram_id:
-            return
-        service = self._notification_service()
-        if service is None:
-            return
-        user = await self._load_user(user_id)
-        try:
-            await service.notify_account_telegram_linked(
-                user_id=int(user_id),
-                email=payload.get("email") or getattr(user, "email", None),
-                telegram_id=int(telegram_id),
-                username=payload.get("username") or getattr(user, "username", None),
-                first_name=payload.get("first_name") or getattr(user, "first_name", None),
-            )
-        except Exception:
-            logger.exception("Failed to react to Telegram link for user %s.", user_id)
+        if _truthy(payload.get("first_link")) or payload.get("reward_grant_id"):
+            await react_to_account_contact_link(self, "telegram", payload)
 
     async def on_account_external_identity_linked(
         self, event_name: str, payload: dict[str, Any]
     ) -> None:
         del event_name
         await react_to_external_identity_link(self, payload)
+
+    async def on_account_passkey_linked(self, event_name: str, payload: dict[str, Any]) -> None:
+        del event_name
+        if not payload.get("reward_grant_id"):
+            return
+        service = self._notification_service()
+        if service is not None:
+            await service.notify_login_method(
+                int(payload["user_id"]), "passkey", int(payload["reward_grant_id"])
+            )
 
     async def on_payment_succeeded(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
@@ -772,6 +747,15 @@ class CoreEventReactions(PartnerEventReactionsMixin):
             return
 
         user_id = int(payload["user_id"])
+        if source == "login_method" and (method := payload.get("deferred_login_method")):
+            service = self._notification_service()
+            if service is not None:
+                try:
+                    await service.notify_login_method(
+                        user_id, method, int(payload["grant_id"]), completed=True
+                    )
+                except Exception:
+                    logger.exception("Failed to log login reward for user %s.", user_id)
         user = await self._load_user(user_id)
         if user is None:
             return
@@ -980,6 +964,7 @@ def register_core_reactions(ctx: PluginContext) -> None:
         (events.ACCOUNT_EMAIL_LINKED, reactions.on_account_email_linked),
         (events.ACCOUNT_TELEGRAM_LINKED, reactions.on_account_telegram_linked),
         (events.ACCOUNT_EXTERNAL_IDENTITY_LINKED, reactions.on_account_external_identity_linked),
+        (events.ACCOUNT_PASSKEY_LINKED, reactions.on_account_passkey_linked),
         (events.PAYMENT_SUCCEEDED, reactions.on_payment_succeeded),
         (events.PAYMENT_CANCELED, reactions.on_payment_canceled),
         (events.REWARD_GRANTED, reactions.on_reward_granted),

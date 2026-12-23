@@ -400,7 +400,9 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             )
 
     async def test_first_link_pays_balance_once_and_preserves_other_resources(self):
+        from bot.middlewares.i18n import JsonI18n
         from bot.services.login_method_rewards import record_method
+        from bot.services.notification_service import NotificationService
 
         async def link(user_id, subject, enabled):
             settings = settings_stub(
@@ -414,14 +416,41 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
                 LINK_REWARD_GOOGLE_BALANCE_MINOR=1250,
             )
             async with self.sessions.begin() as session:
-                await record_method(
+                return await record_method(
                     session, settings, user_id, "google", subject, explicit_link=True
                 )
 
-        await link(1, "first", True)
-        await link(1, "first", True)
+        grant_id = await link(1, "first", True)
+        self.assertIsNotNone(grant_id)
+        self.assertIsNone(await link(1, "first", True))
         await link(2, "second", False)
         await link(2, "second", True)
+        service = NotificationService(
+            None,
+            settings_stub(DEFAULT_LANGUAGE="ru", LOG_NEW_USERS=True, LOG_NEW_USERS_THREAD_ID=17),
+            JsonI18n(str(LOCALES_DIR)),
+            session_factory=self.sessions,
+        )
+        with patch.object(service, "_send_to_log_channel", AsyncMock()) as send:
+            for receipt in (grant_id, None):
+                await service.notify_account_external_identity_linked(
+                    user_id=1,
+                    provider="google",
+                    link_source="settings",
+                    email=None,
+                    telegram_id=None,
+                    reward_grant_id=receipt,
+                )
+            first, replay = send.await_args_list
+            self.assertEqual(first.kwargs["thread_id"], 17)
+            credited, waiting = first.args[0].split("⏳ <b>В обработке</b>")
+            self.assertIn("Начислено за привязку", credited)
+            self.assertIn("+12.50 USD на личный баланс", credited)
+            self.assertIn("+1 день подписки", waiting)
+            self.assertIn("+2 ГБ обычного трафика", waiting)
+            self.assertIn("+3 ГБ премиум-трафика", waiting)
+            self.assertNotIn("🎁", replay.args[0])
+            self.assertNotIn("⏳", replay.args[0])
         async with self.sessions() as session:
             rows = (await session.scalars(select(RewardGrant).order_by(RewardGrant.user_id))).all()
             self.assertEqual(
@@ -465,13 +494,20 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             self.assertEqual([(r.days, r.regular_bytes) for r in rows], [(2, GIB)])
 
     async def test_link_rewards_wait_for_paid_activation_and_keep_original_terms(self):
+        from bot.infra import events
+        from bot.middlewares.i18n import JsonI18n
+        from bot.plugins import PluginContext
+        from bot.services.event_reactions import CoreEventReactions
         from bot.services.login_method_rewards import (
             record_method,
             release_after_purchase,
             reward_views,
         )
+        from bot.services.notification_service import NotificationService
 
         settings = settings_stub(
+            LOG_NEW_USERS=True,
+            DEFAULT_LANGUAGE="en",
             USER_BALANCE_ENABLED=True,
             USER_BALANCE_CURRENCY="USD",
             LINK_REWARD_GOOGLE_ENABLED=True,
@@ -501,13 +537,34 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
                 )
             )
             await record_method(session, settings, 1, "google", "first", explicit_link=True)
-            await record_method(session, settings, 1, "passkey", "second", explicit_link=True)
+            passkey_id = await record_method(
+                session, settings, 1, "passkey", "second", explicit_link=True
+            )
             await record_method(session, settings, 1, "google", "replay", explicit_link=True)
             await release_after_purchase(session, settings, 1, mode="subscription", amount=0)
             await release_after_purchase(session, settings, 1, mode="topup", amount=100)
 
+        service = NotificationService(
+            None, settings, JsonI18n(str(LOCALES_DIR)), session_factory=self.sessions
+        )
+        reactions = CoreEventReactions(
+            PluginContext(settings=settings, services={"notification_service": service})
+        )
+        with patch.object(service, "_send_to_log_channel", AsyncMock()) as send:
+            await reactions.on_account_passkey_linked(
+                events.ACCOUNT_PASSKEY_LINKED, {"user_id": 1, "reward_grant_id": passkey_id}
+            )
+            await reactions.on_account_passkey_linked(events.ACCOUNT_PASSKEY_LINKED, {"user_id": 1})
+            send.assert_awaited_once()
+            message = send.await_args.args[0]
+            self.assertIn("Passkey linked", message)
+            self.assertIn("after subscription payment", message)
+            self.assertIn("+25.00 USD", message)
+            self.assertNotIn("Credited", message)
+
         worker = RewardWorker(self.sessions, SimpleNamespace(settings=settings))
         await worker.tick()
+        emit = self.enterContext(patch.object(events, "emit_model", AsyncMock()))
         async with self.sessions.begin() as session:
             totals = await received_totals(session, 1, "login_method")
             self.assertEqual(
@@ -522,6 +579,17 @@ class RewardGrantTests(IsolatedAsyncioTestCase):
             )
             await release_after_purchase(session, settings, 1, mode="subscription", amount=100)
             await release_after_purchase(session, settings, 1, mode="subscription", amount=100)
+
+        emit.assert_awaited_once()
+        receipt = emit.await_args.args[0]
+        self.assertEqual(receipt.deferred_login_method, "passkey")
+        with patch.object(service, "_send_to_log_channel", AsyncMock()) as send:
+            await reactions.on_reward_granted(events.REWARD_GRANTED, receipt.to_payload())
+            send.assert_awaited_once()
+            message = send.await_args.args[0]
+            self.assertIn("Sign-in reward credited", message)
+            self.assertIn("Passkey", message)
+            self.assertIn("+25.00 USD", message)
 
         async with self.sessions() as session:
             receipts = await reward_views(session, settings, 1, {"google", "passkey"})

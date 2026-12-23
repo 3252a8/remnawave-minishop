@@ -18,6 +18,7 @@
 | `user_id` | `int` | обязательно |
 | `email` | `str` | обязательно |
 | `first_link` | `bool` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
 | `telegram_id` | `int | None` | `None` |
 | `username` | `str | None` | `None` |
 | `first_name` | `str | None` | `None` |
@@ -35,6 +36,7 @@
 | `user_id` | `int` | обязательно |
 | `provider` | `'discord' | 'google' | 'yandex'` | обязательно |
 | `link_source` | `'settings' | 'email_confirmation' | 'provider_verified_email'` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
 | `email` | `str | None` | `None` |
 | `telegram_id` | `int | None` | `None` |
 | `username` | `str | None` | `None` |
@@ -65,6 +67,19 @@
 | `language` | `str | None` | `None` |
 | `final_end_date` | `datetime | None` | `None` |
 
+## `account.passkey_linked`
+
+Модель данных события: `AccountPasskeyLinkedPayload`
+
+Источники события: `backend/bot/app/web/webapp/passkeys.py`
+
+Реакции Core: `CoreEventReactions.on_account_passkey_linked`
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
+
 ## `account.telegram_linked`
 
 Модель данных события: `AccountTelegramLinkedPayload`
@@ -78,6 +93,7 @@
 | `user_id` | `int` | обязательно |
 | `telegram_id` | `int | None` | `None` |
 | `first_link` | `bool` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
 | `email` | `str | None` | `None` |
 | `username` | `str | None` | `None` |
 | `first_name` | `str | None` | `None` |
@@ -467,6 +483,7 @@
 | `permanent` | `bool` | обязательно |
 | `amount_minor` | `int` | обязательно |
 | `currency` | `str` | обязательно |
+| `deferred_login_method` | `str | None` | `None` |
 
 ## `subscription.auto_renew_failed`
 

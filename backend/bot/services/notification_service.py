@@ -16,10 +16,12 @@ from bot.infra.payment_events import (
     sale_mode_base,
 )
 from bot.middlewares.i18n import JsonI18n
+from bot.payment_providers.shared.common import make_translator
 from bot.services.email_auth_service import EmailAuthService
 from bot.services.notification_partner import NotificationPartnerMixin
 from bot.services.notification_support import NotificationSupportMixin
 from bot.services.payment_log_purchases import format_payment_purchase_summary
+from bot.services.reward_notifications import login_reward_log
 from bot.utils.message_queue import get_queue_manager
 from bot.utils.subscription_periods import format_duration_days
 from bot.utils.telegram_markup import (
@@ -29,6 +31,7 @@ from bot.utils.telegram_markup import (
 from config.settings import Settings
 from db.auth_models import AccountRole
 from db.models import User
+from db.reward_models import RewardGrant
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +62,9 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
             "discord": "log_auth_provider_discord",
             "google": "log_auth_provider_google",
             "yandex": "log_auth_provider_yandex",
+            "email": "wa_notification_preferences_email",
+            "telegram": "wa_notification_preferences_telegram",
+            "passkey": "wa_security_passkey_default_name",
         }.get(str(provider or "").lower())
         return hd.quote(translate(key) if key else str(provider or ""))
 
@@ -342,38 +348,16 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
         telegram_id: int | None = None,
         username: str | None = None,
         first_name: str | None = None,
+        reward_grant_id: int | None = None,
     ) -> None:
-        """Send notification when an email is linked to a Telegram-created account."""
-        if not self.settings.LOG_NEW_USERS:
-            return
-
-        admin_lang = self.settings.DEFAULT_LANGUAGE
-        _ = lambda k, **kw: self.i18n.gettext(admin_lang, k, **kw) if self.i18n else k
-        public_id = await self._public_user_id(user_id)
-
-        user_display, profile_keyboard = await self._user_log_context(
-            _,
+        await self.notify_login_method(
             user_id,
-            minishop_id=public_id,
-            username=username,
-            first_name=first_name,
+            "email",
+            reward_grant_id,
             email=email,
             telegram_id=telegram_id,
-        )
-
-        message = _(
-            "log_account_email_linked",
-            user_id=hd.quote(public_id),
-            telegram_id=telegram_id or "—",
-            user_display=user_display,
-            email=hd.quote(email),
-            timestamp=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
-        )
-
-        await self._send_to_log_channel(
-            message,
-            thread_id=self.settings.LOG_NEW_USERS_THREAD_ID,
-            reply_markup=profile_keyboard,
+            username=username,
+            first_name=first_name,
         )
 
     async def notify_account_telegram_linked(
@@ -383,38 +367,16 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
         telegram_id: int,
         username: str | None = None,
         first_name: str | None = None,
+        reward_grant_id: int | None = None,
     ) -> None:
-        """Send notification when Telegram is linked to an email-created account."""
-        if not self.settings.LOG_NEW_USERS:
-            return
-
-        admin_lang = self.settings.DEFAULT_LANGUAGE
-        _ = lambda k, **kw: self.i18n.gettext(admin_lang, k, **kw) if self.i18n else k
-        public_id = await self._public_user_id(user_id)
-
-        user_display, profile_keyboard = await self._user_log_context(
-            _,
+        await self.notify_login_method(
             user_id,
-            minishop_id=public_id,
-            username=username,
-            first_name=first_name,
+            "telegram",
+            reward_grant_id,
             email=email,
             telegram_id=telegram_id,
-        )
-
-        message = _(
-            "log_account_telegram_linked",
-            user_id=hd.quote(public_id),
-            telegram_id=telegram_id,
-            user_display=user_display,
-            email=hd.quote(email or ""),
-            timestamp=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
-        )
-
-        await self._send_to_log_channel(
-            message,
-            thread_id=self.settings.LOG_NEW_USERS_THREAD_ID,
-            reply_markup=profile_keyboard,
+            username=username,
+            first_name=first_name,
         )
 
     async def notify_account_external_identity_linked(
@@ -427,37 +389,91 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
         telegram_id: int | None,
         username: str | None = None,
         first_name: str | None = None,
+        reward_grant_id: int | None = None,
     ) -> None:
-        """Send a provider-aware notification when an external identity is linked."""
+        await self.notify_login_method(
+            user_id,
+            provider,
+            reward_grant_id,
+            link_source=link_source,
+            email=email,
+            telegram_id=telegram_id,
+            username=username,
+            first_name=first_name,
+        )
+
+    async def notify_login_method(
+        self,
+        user_id: int,
+        method: str,
+        reward_grant_id: int | None,
+        *,
+        completed: bool = False,
+        link_source: str = "settings",
+        email: str | None = None,
+        telegram_id: int | None = None,
+        username: str | None = None,
+        first_name: str | None = None,
+    ) -> None:
         if not self.settings.LOG_NEW_USERS:
             return
 
-        admin_lang = self.settings.DEFAULT_LANGUAGE
-        _ = lambda k, **kw: self.i18n.gettext(admin_lang, k, **kw) if self.i18n else k
-        source_key = {
-            "settings": "log_external_link_source_settings",
-            "email_confirmation": "log_external_link_source_email_confirmation",
-            "provider_verified_email": "log_external_link_source_provider_verified_email",
-        }.get(link_source, "log_external_link_source_settings")
-        display_user_id = await self._public_user_id(user_id)
+        lang = self.settings.DEFAULT_LANGUAGE
+        tr = make_translator(self.i18n, lang)
+        reward = ""
+        if reward_grant_id is not None and self.session_factory is not None:
+            try:
+                async with self.session_factory() as session:
+                    grant = await session.get(RewardGrant, reward_grant_id)
+                    if (
+                        grant is not None
+                        and grant.user_id == user_id
+                        and grant.source == "login_method"
+                        and grant.event_key == method
+                    ):
+                        reward = login_reward_log(tr, lang, grant)
+            except Exception:
+                logger.exception("Failed to load login reward %s for log.", reward_grant_id)
+        if (completed or method == "passkey") and not reward:
+            return
+
+        public_id = await self._public_user_id(user_id)
         user_display, profile_keyboard = await self._user_log_context(
-            _,
+            tr,
             user_id,
-            minishop_id=display_user_id,
+            minishop_id=public_id,
             username=username,
             first_name=first_name,
             email=email,
             telegram_id=telegram_id,
         )
-        message = _(
-            "log_account_external_identity_linked",
-            user_id=hd.quote(display_user_id),
-            provider=self._external_auth_provider_label(_, provider),
-            link_source=hd.quote(_(source_key)),
+        template = {
+            "email": "log_account_email_linked",
+            "telegram": "log_account_telegram_linked",
+            "passkey": "log_account_passkey_linked",
+        }.get(method, "log_account_external_identity_linked")
+        details = {}
+        if completed:
+            template = "log_login_reward_completed"
+            details["provider"] = self._external_auth_provider_label(tr, method)
+        elif template == "log_account_external_identity_linked":
+            source_key = {
+                "email_confirmation": "log_external_link_source_email_confirmation",
+                "provider_verified_email": "log_external_link_source_provider_verified_email",
+            }.get(link_source, "log_external_link_source_settings")
+            details["provider"] = self._external_auth_provider_label(tr, method)
+            details["link_source"] = hd.quote(tr(source_key))
+        message = tr(
+            template,
+            user_id=hd.quote(public_id),
+            telegram_id=telegram_id or "—",
             user_display=user_display,
             email=hd.quote(email or ""),
             timestamp=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
+            **details,
         )
+        if reward:
+            message += "\n\n" + reward
         await self._send_to_log_channel(
             message,
             thread_id=self.settings.LOG_NEW_USERS_THREAD_ID,

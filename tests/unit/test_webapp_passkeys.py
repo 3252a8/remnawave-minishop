@@ -108,6 +108,7 @@ class WebAppPasskeyTests(IsolatedAsyncioTestCase):
                 "_invalidate_webapp_user_caches",
                 AsyncMock(),
             ) as invalidate_cache,
+            patch.object(passkeys_module, "defer_event_until_commit") as defer,
         ):
             response = await passkeys_module.account_passkey_register_route(request)
 
@@ -120,6 +121,10 @@ class WebAppPasskeyTests(IsolatedAsyncioTestCase):
         self.assertEqual(credential.sign_count, 7)
         self.assertEqual(credential.transports, "internal")
         session.commit.assert_awaited_once()
+        defer.assert_called_once()
+        event = defer.call_args.args[1]
+        self.assertEqual(event.EVENT_NAME, "account.passkey_linked")
+        self.assertEqual(event.to_payload(), {"user_id": 42})
         verify_registration.assert_called_once_with(
             credential=payload.credential,
             expected_challenge=b"\x01\x02\x03",

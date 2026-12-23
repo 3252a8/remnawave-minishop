@@ -214,7 +214,7 @@ async def account_email_verify_route(request: web.Request) -> web.Response:
                 is_primary=True,
                 is_notification=True,
             )
-            await record_method(
+            reward_grant_id = await record_method(
                 session, settings, user_id, "email", email, explicit_link=new_email_method
             )
             if not merge_notice:
@@ -231,6 +231,7 @@ async def account_email_verify_route(request: web.Request) -> web.Response:
                     user_id=final_user_id,
                     email=email,
                     first_link=should_notify_email_linked,
+                    reward_grant_id=reward_grant_id,
                     telegram_id=final_telegram_id,
                     username=final_username,
                     first_name=final_first_name,

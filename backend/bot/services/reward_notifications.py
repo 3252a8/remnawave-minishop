@@ -1,11 +1,15 @@
 """Describe credited rewards and the benefits of personal survey promo codes."""
 
+from html import escape
+
 from sqlalchemy import String, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.payment_providers.shared.common import Translator
 from bot.services.partner_common import currency_scale, minor_to_decimal_string
+from bot.services.reward_service import GIB
 from bot.utils.plurals import integer_plural_form
+from db.dal.reward_dal import AWAITING_PAYMENT
 from db.reward_models import RewardGrant
 from db.survey_models import Survey
 
@@ -73,6 +77,45 @@ def reward_lines(
             )
         )
     return lines
+
+
+def login_reward_log(tr: Translator, language: str, grant: RewardGrant) -> str:
+    """Keep posted components separate from those still waiting on payment or the panel."""
+    credited: list[str] = []
+    waiting: list[str] = []
+    if grant.days and not grant.skip_days:
+        form = integer_plural_form(grant.days, language)
+        parts = credited if grant.days_applied else waiting
+        parts.append(tr(f"wa_reward_subscription_days_{form}", days=grant.days))
+    if not grant.skip_traffic:
+        parts = credited if grant.traffic_applied else waiting
+        parts.extend(
+            reward_lines(
+                tr,
+                language,
+                regular_gb=grant.regular_bytes / GIB,
+                premium_gb=grant.premium_bytes / GIB,
+            )
+        )
+    if grant.amount_minor:
+        parts = waiting if grant.balance_pending else credited
+        amount = minor_to_decimal_string(grant.amount_minor, scale=currency_scale(grant.currency))
+        parts.append(
+            tr(
+                "log_login_reward_balance",
+                amount=amount,
+                currency="₽" if grant.currency == "RUB" else grant.currency,
+            )
+        )
+    pending_key = {
+        AWAITING_PAYMENT: "log_login_reward_after_payment",
+        "failed": "log_login_reward_failed",
+    }.get(grant.status, "log_login_reward_pending")
+    sections = []
+    for key, items in (("log_login_reward_credited", credited), (pending_key, waiting)):
+        if items:
+            sections.append("\n".join([tr(key), *(f"• {escape(item)}" for item in items)]))
+    return "\n".join(sections)
 
 
 def credited_reward_message(
