@@ -45,6 +45,30 @@ describe("support help store", () => {
     expect(api).toHaveBeenLastCalledWith("/documents/guides/ios");
   });
 
+  it("ignores an old article response after a newer revision has loaded", async () => {
+    const page = new EventTarget();
+    vi.stubGlobal("window", page);
+    try {
+      let finish: (value: unknown) => void = () => {};
+      const api = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+        .mockResolvedValue({ ok: true, markdown: "New" });
+      const store = create(api);
+      const old = store.loadArticle("guides/ios");
+      await Promise.resolve();
+      page.dispatchEvent(new CustomEvent(SUPPORT_HELP_CHANGED_EVENT));
+      const current = store.loadArticle("guides/ios");
+      expect(current).not.toBe(old);
+      await current;
+      finish({ ok: true, markdown: "Old" });
+      await old;
+      expect(store.articleBody("guides/ios")).toEqual({ markdown: "New" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("tells the shop whom an article helped and keeps a failure to itself", async () => {
     const api = vi.fn().mockResolvedValueOnce({ ok: true }).mockRejectedValue(new Error("down"));
     const store = create(api);

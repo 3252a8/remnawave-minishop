@@ -297,12 +297,19 @@ def _write_records(app_root: Path, records: list[tuple[DocumentMetadata, str]]) 
     _atomic_write(_index_path(app_root), body)
 
 
-def _require_text(placement: HelpPlacement | None, markdown: str) -> None:
-    """Customers never see an article without a text, so it is not saved as shown."""
+def _article_placement(
+    metadata: DocumentMetadata, placement: HelpPlacement | None, markdown: str
+) -> HelpPlacement | None:
+    """Keep legal pages out of help, including when a legacy editor assigns a role."""
 
     article = placement.article if placement else None
+    if metadata.role != "none":
+        if article is not None:
+            raise DocumentError("a legal document cannot be a help article")
+        return HelpPlacement(article=None)
     if article is not None and article.enabled and not markdown.strip():
         raise DocumentTextRequiredError("a shown article needs a text")
+    return placement
 
 
 def _changed_help(
@@ -484,7 +491,9 @@ def read_document_metadata(app_root: Path) -> list[DocumentMetadata]:
     return [metadata for metadata, _ in _read_records(app_root)]
 
 
-def read_documents(app_root: Path, *, bootstrap_legacy: bool = True) -> list[Document]:
+def read_documents(
+    app_root: Path, *, bootstrap_legacy: bool = True, slugs: set[str] | None = None
+) -> list[Document]:
     """List documents for a caller that already holds the storage lock."""
 
     if bootstrap_legacy:
@@ -492,6 +501,7 @@ def read_documents(app_root: Path, *, bootstrap_legacy: bool = True) -> list[Doc
     documents = [
         Document(**asdict(metadata), markdown=markdown)
         for metadata, body_name in _read_records(app_root)
+        if slugs is None or metadata.slug in slugs
         if (markdown := _read_markdown(app_root, metadata.slug, body_name)) is not None
     ]
     return _ordered(documents)
@@ -506,14 +516,11 @@ def list_documents(app_root: Path, *, bootstrap_legacy: bool = True) -> list[Doc
 
 def get_document(app_root: Path, slug: object, *, bootstrap_legacy: bool = True) -> Document | None:
     normalized_slug = normalize_document_slug(slug)
-    return next(
-        (
-            document
-            for document in list_documents(app_root, bootstrap_legacy=bootstrap_legacy)
-            if document.slug == normalized_slug
-        ),
-        None,
-    )
+    with _locked_storage(app_root):
+        matches = read_documents(
+            app_root, bootstrap_legacy=bootstrap_legacy, slugs={normalized_slug}
+        )
+    return matches[0] if matches else None
 
 
 def get_document_by_role(
@@ -541,7 +548,7 @@ def create_document(
 ) -> Document:
     with _locked_storage(app_root):
         body = _normalize_markdown(markdown)
-        _require_text(placement, body)
+        placement = _article_placement(metadata, placement, body)
         records = _read_records(app_root)
         if any(item.slug == metadata.slug for item, _ in records) or (
             metadata.role != "none" and any(item.role == metadata.role for item, _ in records)
@@ -596,7 +603,7 @@ def update_document(
     with _locked_storage(app_root):
         normalized_slug = normalize_document_slug(slug)
         body = _normalize_markdown(markdown)
-        _require_text(placement, body)
+        placement = _article_placement(metadata, placement, body)
         records = _read_records(app_root)
         previous = next(
             ((item, body_name) for item, body_name in records if item.slug == normalized_slug),

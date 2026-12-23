@@ -69,7 +69,14 @@ export const normalizedSlug = (slug: string) => slug.trim().toLowerCase().replac
 /** An address made of the title that no other document has. */
 export function freeSlug(title: string, kind: DocumentKind, taken: string[]): string {
   if (!title.trim()) return "";
-  const base = documentSlug(title) || (kind === "article" ? "article" : "page");
+  // Leave room for a numeric suffix in both the last segment and the whole address.
+  const base =
+    documentSlug(title)
+      .split("/")
+      .map((part) => part.slice(0, 56).replace(/-+$/, ""))
+      .join("/")
+      .slice(0, 248)
+      .replace(/[-/]+$/, "") || (kind === "article" ? "article" : "page");
   let slug = base;
   for (let suffix = 2; taken.includes(slug); suffix += 1) slug = `${base}-${suffix}`;
   return slug;

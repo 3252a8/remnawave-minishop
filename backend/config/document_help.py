@@ -69,7 +69,11 @@ def _stored_help(app_root: Path) -> HelpIndex:
     """
 
     return read_help_index(app_root).only(
-        {metadata.slug for metadata in documents.read_document_metadata(app_root)}
+        {
+            metadata.slug
+            for metadata in documents.read_document_metadata(app_root)
+            if metadata.role == "none"
+        }
     )
 
 
@@ -90,18 +94,33 @@ def load_help(app_root: Path) -> HelpContents:
     )
 
 
-def published_help(app_root: Path) -> HelpContents:
+def published_help(app_root: Path, *, slug: str | None = None) -> HelpContents:
     """The help as customers see it: switched on, written, and without empty topics."""
 
-    contents = load_help(app_root)
+    with locked_storage(app_root):
+        index = read_help_index(app_root)
+        visible = {
+            article.slug
+            for article in index.articles
+            if article.enabled and (slug is None or article.slug == slug)
+        }
+        if not visible:
+            return HelpContents(topics=(), entries=())
+        by_slug = {
+            document.slug: document
+            for document in documents.read_documents(
+                app_root, bootstrap_legacy=False, slugs=visible
+            )
+            if document.role == "none" and document.markdown.strip()
+        }
     entries = tuple(
-        entry
-        for entry in contents.entries
-        if entry.article.enabled and entry.document.markdown.strip()
+        HelpEntry(article=article, document=by_slug[article.slug])
+        for article in index.articles
+        if article.slug in by_slug
     )
     used = {entry.article.topic for entry in entries}
     return HelpContents(
-        topics=tuple(topic for topic in contents.topics if topic.id in used), entries=entries
+        topics=tuple(topic for topic in index.topics if topic.id in used), entries=entries
     )
 
 
@@ -112,14 +131,8 @@ def published_help_article(app_root: Path, slug: object) -> Document | None:
         normalized = normalize_document_slug(slug)
     except DocumentError:
         return None
-    return next(
-        (
-            entry.document
-            for entry in published_help(app_root).entries
-            if entry.document.slug == normalized
-        ),
-        None,
-    )
+    entries = published_help(app_root, slug=normalized).entries
+    return entries[0].document if entries else None
 
 
 def help_article_title(app_root: Path, slug: object) -> str | None:

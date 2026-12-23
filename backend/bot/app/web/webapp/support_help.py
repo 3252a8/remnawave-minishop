@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 from aiohttp import web
@@ -108,18 +109,22 @@ def markdown_plain_text(markdown: str, limit: int = MAX_SEARCH_TEXT_LENGTH) -> s
     return text[:limit].rsplit(" ", 1)[0]
 
 
-async def support_help_route(_: web.Request) -> web.Response:
-    try:
-        contents = published_help(APP_ROOT)
-    except DocumentError:
-        return json_response({"ok": False, "error": "help_unavailable"}, status=503)
-    payload = PublicHelpOut(
+def _public_help() -> PublicHelpOut:
+    contents = published_help(APP_ROOT)
+    return PublicHelpOut(
         topics=[
             PublicHelpTopicOut(id=topic.id, title=topic.title, icon=topic.icon)
             for topic in contents.topics
         ],
         articles=[PublicHelpArticleOut.from_entry(entry) for entry in contents.entries],
     )
+
+
+async def support_help_route(_: web.Request) -> web.Response:
+    try:
+        payload = await asyncio.to_thread(_public_help)
+    except DocumentError:
+        return json_response({"ok": False, "error": "help_unavailable"}, status=503)
     response = json_response({"ok": True, **payload.model_dump(mode="json")})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -131,7 +136,7 @@ async def support_help_vote_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     payload = await _parse_model_payload(request, HelpArticleHelpedPayload)
     try:
-        article = published_help_article(APP_ROOT, payload.slug)
+        article = await asyncio.to_thread(published_help_article, APP_ROOT, payload.slug)
     except DocumentError:
         return json_response({"ok": False, "error": "help_unavailable"}, status=503)
     if article is None:

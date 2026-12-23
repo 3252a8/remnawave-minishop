@@ -93,6 +93,16 @@ describe("document form", () => {
     expect(freeSlug("\u5982\u4f55", "document", ["page"])).toBe("page-2");
     expect(freeSlug("  ", "article", [])).toBe("");
   });
+
+  it("keeps long generated addresses valid even when they need a suffix", () => {
+    const title = Array(5).fill("\u0449".repeat(30)).join("/");
+    const first = freeSlug(title, "article", []);
+    const second = freeSlug(title, "article", [first]);
+    expect(second).toMatch(/-2$/);
+    for (const slug of [first, second]) {
+      expect(documentFormErrors(article({ slug }), "article", topics, [])).toEqual({});
+    }
+  });
 });
 
 describe("the button of an article", () => {

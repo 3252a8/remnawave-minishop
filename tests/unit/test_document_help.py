@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -79,6 +80,44 @@ def _help_file(root: Path) -> Path:
 
 def _slugs(root: Path) -> list[str]:
     return [entry.document.slug for entry in load_help(root).entries]
+
+
+def test_public_help_reads_only_the_requested_visible_bodies(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _add(root, "first")
+    _add(root, "second")
+    _add(root, "draft", enabled=False)
+    create_document(root, _metadata("other"), "Unrelated")
+    reads: list[str] = []
+    read: Callable[[Path, str, str], str | None] = documents._read_markdown
+
+    def track(app_root: Path, slug: str, body_name: str) -> str | None:
+        reads.append(slug)
+        return read(app_root, slug, body_name)
+
+    monkeypatch.setattr(documents, "_read_markdown", track)
+    assert len(published_help(root).entries) == 2
+    assert sorted(reads) == ["first", "second"]
+    reads.clear()
+    assert published_help_article(root, "draft") is None
+    assert published_help_article(root, "second") is not None
+    assert reads == ["second"]
+    reads.clear()
+    assert get_document(root, "other") is not None
+    assert reads == ["other"]
+
+
+def test_legal_documents_stay_out_of_help_even_with_an_older_client(root: Path) -> None:
+    legal = DocumentMetadata(title="Terms", slug="terms", role="user_agreement")
+    placement = HelpPlacement(HelpArticle(slug="terms", topic=CONNECT.id, enabled=True))
+    with pytest.raises(DocumentError):
+        create_document(root, legal, "Terms", placement=placement)
+    _add(root, "terms")
+    update_document(root, "terms", legal, "New terms")
+    assert not load_help(root).entries
+    assert published_help_article(root, "terms") is None
+    assert get_document(root, "terms") is not None
 
 
 def test_help_lives_in_its_own_file_and_leaves_the_document_index_as_it_was(root: Path) -> None:

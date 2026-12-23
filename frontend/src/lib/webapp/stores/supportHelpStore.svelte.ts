@@ -20,6 +20,7 @@ export function createSupportHelpStore(api: ApiClient["api"]) {
       // The read help stays on the screen until its next visitor has the new one.
       loaded = false;
       inFlight = null;
+      bodyRequests.clear();
       bodies.clear();
       revision += 1;
     });
@@ -49,21 +50,21 @@ export function createSupportHelpStore(api: ApiClient["api"]) {
   function loadArticle(slug: string): Promise<void> {
     const body = bodies.get(slug);
     if (body && !("failed" in body)) return Promise.resolve();
-    let request = bodyRequests.get(slug);
-    if (!request) {
-      request = Promise.resolve()
-        .then(() => api(buildDocumentApiPath(slug)))
-        .then((response) => {
-          bodies.set(slug, { markdown: unwrap(response).markdown });
-        })
-        .catch(() => {
-          bodies.set(slug, { failed: true });
-        })
-        .finally(() => {
-          bodyRequests.delete(slug);
-        });
-      bodyRequests.set(slug, request);
-    }
+    const pending = bodyRequests.get(slug);
+    if (pending) return pending;
+    const request = Promise.resolve()
+      .then(() => api(buildDocumentApiPath(slug)))
+      .then((response) => {
+        if (bodyRequests.get(slug) !== request) return;
+        bodies.set(slug, { markdown: unwrap(response).markdown });
+      })
+      .catch(() => {
+        if (bodyRequests.get(slug) === request) bodies.set(slug, { failed: true });
+      })
+      .finally(() => {
+        if (bodyRequests.get(slug) === request) bodyRequests.delete(slug);
+      });
+    bodyRequests.set(slug, request);
     return request;
   }
 

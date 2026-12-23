@@ -201,7 +201,9 @@ function saveDocument(shop: Shop, body: DemoRecord, previous = ""): DemoRecord {
   if (slug !== previous && shop.documents.has(slug))
     return { ok: false, error: "document_conflict" };
   if (requested?.enabled && !hasText(document)) return { ok: false, error: "help_text_required" };
-  const help = requested && placementOf(shop.help, requested);
+  const legal = document.role && document.role !== "none";
+  if (legal && requested) return { ok: false, error: "invalid_document" };
+  const help = legal ? null : requested && placementOf(shop.help, requested);
   const current = shop.help.articles.find((item) => item.slug === previous);
   if (previous) shop.documents.delete(previous);
   if (previous && slug !== previous) moveAnswers(previous, slug);
