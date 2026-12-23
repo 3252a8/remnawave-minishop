@@ -4,6 +4,7 @@
   import type { DocumentForm, DocumentFormErrors } from "$lib/admin/documentForm.js";
   import type { HelpTopic } from "$lib/admin/helpLayout.js";
   import type { Translate } from "$lib/webapp/types.js";
+  import HelpTopicIcon from "../../../webapp/support/HelpTopicIcon.svelte";
   import ArticleButtonField from "./ArticleButtonField.svelte";
   import DocumentAddressField from "./DocumentAddressField.svelte";
   import DocumentPlaces from "./DocumentPlaces.svelte";
@@ -18,6 +19,7 @@
     topics,
     detailsOpen = $bindable(false),
     routePrefix = "",
+    onpickicon,
     onmove,
   }: {
     at: Translate;
@@ -27,6 +29,8 @@
     topics: HelpTopic[];
     detailsOpen?: boolean;
     routePrefix?: string;
+    /** Opens the choice of an icon for a new topic. */
+    onpickicon: () => void;
     /** Turns a saved article into a document; a new one is not one yet. */
     onmove?: () => void;
   } = $props();
@@ -65,12 +69,22 @@
       label={at(topics.length ? "help_topic_name" : "help_topic")}
       error={errors.topic ? at(errors.topic) : ""}
     >
-      <Input
-        bind:value={form.newTopic}
-        maxlength={80}
-        autocomplete="off"
-        placeholder={at("help_topic_name_placeholder")}
-      />
+      <div class="article-new-topic">
+        <Input
+          bind:value={form.newTopic}
+          maxlength={80}
+          autocomplete="off"
+          placeholder={at("help_topic_name_placeholder")}
+        />
+        <AdminButton
+          data-topic-icon={form.newTopicIcon}
+          aria-label={at("help_topic_icon_change")}
+          onclick={onpickicon}
+        >
+          <HelpTopicIcon icon={form.newTopicIcon} size={18} />
+          {at("help_topic_icon")}
+        </AdminButton>
+      </div>
     </AdminField>
   {/if}
 </div>
@@ -115,6 +129,16 @@
   .article-topic {
     display: grid;
     gap: 12px;
+  }
+  .article-new-topic {
+    display: flex;
+    gap: 8px;
+  }
+  /* As tall as the field beside it. */
+  .article-new-topic :global(.admin-btn) {
+    flex: none;
+    height: auto;
+    min-height: 0;
   }
   .article-shown {
     display: flex;

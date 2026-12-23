@@ -55,9 +55,9 @@ describe("document form", () => {
   });
 
   it("creates the topic named in the form", () => {
-    const form = article({ topic: "", newTopic: " Routers " });
+    const form = article({ topic: "", newTopic: " Routers ", newTopicIcon: "Router" });
     expect(documentDraft(form, "article", topics)).toMatchObject({
-      newTopic: { id: "routers", title: "Routers" },
+      newTopic: { id: "routers", title: "Routers", icon: "Router" },
       draft: { help: { topic: "routers" } },
     });
   });

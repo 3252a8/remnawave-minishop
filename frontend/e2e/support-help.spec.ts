@@ -322,6 +322,28 @@ test.describe("the owner", () => {
     await expect.poll(() => rows(page)).toEqual(order);
   });
 
+  test("names a new topic and picks its icon while writing an article", async ({ page }) => {
+    await page.locator('[data-help-topic-add="connect"]').click();
+    const editor = page.locator(".admin-document-editor");
+    await editor.getByRole("textbox", { name: ru.admin_help_question }).fill("Настройка роутера");
+    await editor.getByRole("combobox", { name: "Тема", exact: true }).click();
+    await page.getByRole("option", { name: ru.admin_help_topic_add_option }).click();
+    await editor.getByRole("textbox", { name: ru.admin_help_topic_name }).fill("Роутеры");
+    await editor.locator(".ProseMirror").fill("Откройте настройки роутера.");
+    await editor.getByRole("button", { name: ru.admin_help_topic_icon_change }).click();
+    await expect(editor).toBeHidden();
+    await page.getByRole("button", { name: "Router", exact: true }).click();
+    // The form comes back with everything that was typed.
+    await expect(editor.locator('[data-topic-icon="Router"]')).toBeVisible();
+    await expect(editor.getByRole("textbox", { name: ru.admin_help_question })).toHaveValue(
+      "Настройка роутера"
+    );
+    await expect(editor.locator(".ProseMirror")).toHaveText("Откройте настройки роутера.");
+    await editor.getByRole("button", { name: "Сохранить" }).click();
+    const topic = page.locator('[data-help-row="topic:routery"]');
+    await expect(topic.locator("svg.lucide-router")).toBeVisible();
+  });
+
   test("adds a topic, writes an article and shows it to customers", async ({ page }) => {
     await page.getByRole("button", { name: "Новая тема", exact: true }).click();
     const topicDialog = page.locator(".admin-help-topic-dialog");

@@ -28,6 +28,7 @@ export type DocumentForm = {
   /** The chosen topic; empty stands for a new one named in `newTopic`. */
   topic: string;
   newTopic: string;
+  newTopicIcon: string;
   action: HelpAction;
   linkLabel: string;
   linkUrl: string;
@@ -55,6 +56,7 @@ export function documentForm(
     showInSidebar: Boolean(document?.show_in_sidebar),
     topic: document?.help?.topic || topic || topics[0]?.id || "",
     newTopic: "",
+    newTopicIcon: DEFAULT_HELP_ICON,
     action: document?.help?.action ?? "none",
     linkLabel: document?.help?.link?.label ?? "",
     linkUrl: document?.help?.link?.url ?? "",
@@ -115,7 +117,7 @@ export function documentDraft(
   const name = form.newTopic.trim();
   const newTopic =
     kind === "article" && !form.topic
-      ? { id: helpTopicId(name, topics), title: name, icon: DEFAULT_HELP_ICON }
+      ? { id: helpTopicId(name, topics), title: name, icon: form.newTopicIcon }
       : undefined;
   return {
     newTopic,

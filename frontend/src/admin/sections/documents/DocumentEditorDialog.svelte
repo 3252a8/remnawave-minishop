@@ -19,6 +19,7 @@
   import ArticleForm from "./ArticleForm.svelte";
   import DocumentForm from "./DocumentForm.svelte";
   import DocumentKindChoice from "./DocumentKindChoice.svelte";
+  import HelpIconPicker from "./HelpIconPicker.svelte";
 
   // One window for the choice and both forms. They share what was typed, so going back to
   // the choice, or moving a page between the help and the documents, loses nothing.
@@ -56,6 +57,7 @@
   let form = $state(documentForm(null, []));
   let errors = $state<DocumentFormErrors>({});
   let detailsOpen = $state(false);
+  let iconOpen = $state(false);
   let body = $state<HTMLElement | null>(null);
   const touch = new MediaQuery("(pointer: coarse)");
 
@@ -83,6 +85,7 @@
       step = first;
       errors = {};
       detailsOpen = false;
+      iconOpen = false;
     });
   });
 
@@ -171,14 +174,14 @@
 {/snippet}
 
 <Dialog
-  open={Boolean(editor)}
+  open={Boolean(editor) && !iconOpen}
   {title}
   closeLabel={at("close", {}, "Close")}
   focusOnOpen={step !== "choice" && (Boolean(current) || touch.current)}
   focusKey={step}
   mobileFullscreen={step !== "choice"}
   onclose={() => {
-    if (!saving) onclose();
+    if (!saving && !iconOpen) onclose();
   }}
   class={step === "choice"
     ? "admin-dialog admin-document-choice"
@@ -203,6 +206,7 @@
           {topics}
           bind:detailsOpen
           {routePrefix}
+          onpickicon={() => (iconOpen = true)}
           onmove={current ? () => open("document") : undefined}
         />
       {:else}
@@ -218,6 +222,14 @@
     </div>
   {/if}
 </Dialog>
+
+<HelpIconPicker
+  {at}
+  bind:open={() => Boolean(editor) && iconOpen, (next) => (iconOpen = next)}
+  bind:icon={form.newTopicIcon}
+  topic={form.newTopic}
+  onclosed={() => void focusField("topic")}
+/>
 
 <style>
   :global(.dialog-card.admin-document-choice) {

@@ -2,7 +2,6 @@
   import { Input } from "$components/ui/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminButton, AdminField } from "$components/patterns/admin/index.js";
-  import * as UiIcons from "$components/ui/icons.js";
   import {
     DEFAULT_HELP_ICON,
     helpTopicId,
@@ -10,8 +9,8 @@
     type HelpTopic,
   } from "$lib/admin/helpLayout.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import type { DynamicComponent } from "../../adminLazyComponents";
-  import IconPickerDialog from "../settings/IconPickerDialog.svelte";
+  import HelpTopicIcon from "../../../webapp/support/HelpTopicIcon.svelte";
+  import HelpIconPicker from "./HelpIconPicker.svelte";
 
   let {
     at,
@@ -36,17 +35,6 @@
   let icon = $state(DEFAULT_HELP_ICON);
   let error = $state("");
   let pickerOpen = $state(false);
-  let iconSearch = $state("");
-
-  const iconNames = Object.keys(UiIcons)
-    .filter((name) => /^[A-Z]/.test(name))
-    .sort((left, right) => left.localeCompare(right));
-  const foundIcons = $derived(
-    iconNames.filter((name) => name.toLowerCase().includes(iconSearch.trim().toLowerCase()))
-  );
-  const iconComponent = (name: unknown) =>
-    ((UiIcons as Record<string, unknown>)[String(name)] as DynamicComponent) ?? null;
-  const CurrentIcon = $derived(iconComponent(icon) ?? iconComponent(DEFAULT_HELP_ICON));
 
   $effect(() => {
     if (!open) return;
@@ -88,11 +76,10 @@
         class="help-topic-icon-button"
         aria-label={at("help_topic_icon_change")}
         onclick={() => {
-          iconSearch = "";
           pickerOpen = true;
         }}
       >
-        <CurrentIcon size={18} />
+        <HelpTopicIcon {icon} size={18} />
         <span>{at("help_topic_icon_change")}</span>
       </AdminButton>
     </AdminField>
@@ -106,25 +93,11 @@
   </form>
 </Dialog>
 
-<IconPickerDialog
+<HelpIconPicker
   {at}
-  open={open && pickerOpen}
-  description={title.trim() || at("help_topic_add")}
-  bind:search={iconSearch}
-  options={foundIcons}
-  currentIconName={icon}
-  currentIconLabel={icon}
-  isDefault={icon === DEFAULT_HELP_ICON}
-  {iconComponent}
-  onClose={() => (pickerOpen = false)}
-  onUseDefault={() => {
-    icon = DEFAULT_HELP_ICON;
-    pickerOpen = false;
-  }}
-  onSelect={(name) => {
-    icon = name;
-    pickerOpen = false;
-  }}
+  bind:open={() => open && pickerOpen, (next) => (pickerOpen = next)}
+  bind:icon
+  topic={title}
 />
 
 <style>
