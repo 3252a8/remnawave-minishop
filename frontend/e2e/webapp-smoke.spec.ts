@@ -586,15 +586,16 @@ async function assertUserTicketScrolling(page: Page, nav: Locator): Promise<void
   await page.setViewportSize(DESKTOP_VIEWPORT);
   await page.locator(".support-new-ticket-button").click();
   await expect(page).toHaveURL(/\/support\/new(?:[?#]|$)/);
+  // On a computer the form opens beside the help topics, on a phone it takes the screen.
+  const deskForm = page.locator(".support-help-desk .support-create-panel");
+  await expect(deskForm).toBeVisible();
+  await expect(deskForm.getByRole("toolbar")).toBeHidden();
+  await expect(deskForm.locator("details")).toHaveCount(0);
+  await expect(deskForm.getByRole("combobox", { name: "Категория", exact: true })).toHaveCount(1);
+  await page.setViewportSize(MOBILE_VIEWPORT);
   const createScreen = page.locator(".support-screen--create");
   await expect(createScreen).toBeVisible();
   await expect(page.locator(".support-list-card")).toBeHidden();
-  await expect(createScreen.getByRole("toolbar")).toBeHidden();
-  await expect(createScreen.locator("details")).toHaveCount(0);
-  await expect(createScreen.getByRole("combobox", { name: "Категория", exact: true })).toHaveCount(
-    1
-  );
-  await page.setViewportSize(MOBILE_VIEWPORT);
   await expect(createScreen.locator(".ticket-composer-send")).toBeInViewport();
   await expect
     .poll(() =>

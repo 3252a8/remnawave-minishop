@@ -9,7 +9,7 @@ import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
 import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
-import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
+import { demoHelpArticle, documentsDemoResponse } from "./documentsDemo";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
 import { switchDemoLanguage } from "../previewMock/demoLanguage";
@@ -57,7 +57,6 @@ import {
 } from "./users";
 
 const demoInformationPages = new Map<string, string>();
-const demoDocuments = loadDemoDocuments();
 let demoBirthdayCampaign: Record<string, unknown> = { enabled: false, valid_days: 7, effects: {} };
 const promoSourceRank = { manual: 0, birthday: 1, plugin: 2, survey: 3, unknown: 4 };
 
@@ -686,51 +685,8 @@ export function demoApiResponse(
     };
   }
 
-  if (cleanPath === "/documents" && method === "GET") {
-    return {
-      ok: true,
-      documents: [...demoDocuments.values()]
-        .filter((document) => String(document.markdown || "").trim())
-        .map(({ markdown: _markdown, ...document }) => clone(document)),
-    };
-  }
-
-  if (cleanPath === "/admin/documents") {
-    if (method === "POST") {
-      const document = clone(jsonBody(options)) as DemoRecord;
-      demoDocuments.set(String(document.slug || ""), document);
-      storeDemoDocuments(demoDocuments);
-      return { ok: true, ...clone(document) };
-    }
-    return { ok: true, documents: [...demoDocuments.values()].map(clone) };
-  }
-
-  const adminDocumentMatch = cleanPath.match(/^\/admin\/documents\/(.+)$/);
-  if (adminDocumentMatch) {
-    const slug = decodeURIComponent(adminDocumentMatch[1]);
-    const current = demoDocuments.get(slug);
-    if (method === "DELETE") {
-      demoDocuments.delete(slug);
-      storeDemoDocuments(demoDocuments);
-      return { ok: true };
-    }
-    if (method === "PUT") {
-      const document = clone(jsonBody(options)) as DemoRecord;
-      demoDocuments.delete(slug);
-      demoDocuments.set(String(document.slug || slug), document);
-      storeDemoDocuments(demoDocuments);
-      return { ok: true, ...clone(document) };
-    }
-    return current ? { ok: true, ...clone(current) } : { ok: false, error: "document_not_found" };
-  }
-
-  const publicDocumentMatch = cleanPath.match(/^\/documents\/(.+)$/);
-  if (publicDocumentMatch && method === "GET") {
-    const document = demoDocuments.get(decodeURIComponent(publicDocumentMatch[1]));
-    return document && String(document.markdown || "").trim()
-      ? { ok: true, ...clone(document) }
-      : { ok: false, error: "document_not_found" };
-  }
+  const documents = documentsDemoResponse(cleanPath, options, currentLang);
+  if (documents !== undefined) return clone(documents);
 
   if (cleanPath === "/admin/information-pages") {
     const path = String(params.get("path") || "").trim();
@@ -890,6 +846,7 @@ export function demoApiResponse(
       unread_admin_count: 1,
       last_message_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
+      help_article: demoHelpArticle(body.help_article, currentLang),
       user,
     };
     demoSupportTickets().unshift(ticket);

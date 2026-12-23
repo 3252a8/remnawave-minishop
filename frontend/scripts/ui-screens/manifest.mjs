@@ -58,6 +58,13 @@ const appScreens = [
   ["app.devices", "/devices?mock=devices"],
   ["app.support", "/support", { discover: "tabs" }],
   ["app.support.new", "/support/new"],
+  ["app.support.topic", "/support/topics/connect"],
+  ["app.support.article", "/support/help/how-to-connect"],
+  [
+    "app.support.article.ticket",
+    "/support/help/sites-do-not-open",
+    { steps: [{ click: ".help-article-write" }] },
+  ],
   ["app.support.ticket", "/support", { steps: [{ click: ".ticket-card" }] }],
   ["app.support.waiting", "/support/4103"],
   ["app.support.conversation", "/support/4101", { fullPage: false }],

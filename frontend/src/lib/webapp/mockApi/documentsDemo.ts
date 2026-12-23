@@ -1,0 +1,217 @@
+import en from "../../../../../locales/en.json";
+import ru from "../../../../../locales/ru.json";
+import type { components } from "$lib/api/openapi.generated";
+import { jsonBody } from "../demoMockRuntime.js";
+import type { DemoRecord } from "./dataset";
+import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
+
+type Schemas = components["schemas"];
+type Topic = Schemas["AdminHelpTopicOut"];
+type Placement = Omit<NonNullable<Schemas["AdminDocumentOut"]["help"]>, "position"> & {
+  slug: string;
+};
+type Help = { topics: Topic[]; articles: Placement[] };
+type Shop = { documents: Map<string, DemoRecord>; help: Help };
+
+const HELP_STORAGE_KEY = "minishop-demo-help";
+const TOPICS = [
+  ["connect", "Plug"],
+  ["payment", "CreditCard"],
+  ["devices", "Smartphone"],
+  ["traffic", "Gauge"],
+] as const;
+// The same ready articles the shop adds (backend/bot/services/help_starters.py).
+const STARTERS: [key: string, slug: string, topic: string, action: Placement["action"]][] = [
+  ["install", "how-to-connect", "connect", "install"],
+  ["nosites", "sites-do-not-open", "connect", "none"],
+  ["move", "move-to-another-device", "connect", "devices"],
+  ["renew", "renew-subscription", "payment", "renew"],
+  ["failed", "payment-not-credited", "payment", "payments"],
+  ["limit", "disconnect-a-device", "devices", "devices"],
+  ["count", "what-counts-as-traffic", "traffic", "traffic"],
+  ["slow", "slow-connection", "traffic", "none"],
+];
+
+let edited: Shop | null = null;
+
+function addStarters(shop: Shop, language: string, enabled: boolean): number {
+  const texts = (language === "ru" ? ru : en) as Record<string, string>;
+  const word = (key: string) => texts[`admin_help_starter_${key}`];
+  const taken = new Set([...shop.documents.values()].map((item) => String(item.title)));
+  let added = 0;
+  for (const [key, slug, topic, action] of STARTERS) {
+    const title = word(`${key}_title`);
+    if (shop.documents.has(slug) || taken.has(title)) continue;
+    if (!shop.help.topics.some((item) => item.id === topic)) {
+      const icon = TOPICS.find(([id]) => id === topic)?.[1] ?? "CircleQuestionMark";
+      shop.help.topics.push({ id: topic, title: word(`topic_${topic}`), icon });
+    }
+    shop.documents.set(slug, {
+      title,
+      slug,
+      markdown: word(`${key}_text`),
+      role: "none",
+      show_in_settings: false,
+      show_in_sidebar: false,
+      group_title: null,
+      sort_order: 0,
+    });
+    shop.help.articles.push({ slug, topic, action, enabled });
+    added += 1;
+  }
+  return added;
+}
+
+function storedHelp(): Help | null {
+  try {
+    const value: unknown = JSON.parse(window.sessionStorage.getItem(HELP_STORAGE_KEY) || "null");
+    const help = value as Help | null;
+    return help && Array.isArray(help.topics) && Array.isArray(help.articles) ? help : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Until something is changed the ready articles follow the language of the demo. */
+function shopNow(language: string): Shop {
+  if (edited) return edited;
+  const documents = loadDemoDocuments();
+  const help = storedHelp();
+  if (help) return (edited = { documents, help });
+  const shop: Shop = { documents, help: { topics: [], articles: [] } };
+  addStarters(shop, language, true);
+  return shop;
+}
+
+function store(shop: Shop): void {
+  edited = shop;
+  storeDemoDocuments(shop.documents);
+  try {
+    window.sessionStorage.setItem(HELP_STORAGE_KEY, JSON.stringify(shop.help));
+  } catch {
+    // The help remains available in memory when browser storage is unavailable.
+  }
+}
+
+function adminDocument(shop: Shop, document: DemoRecord): DemoRecord {
+  const position = shop.help.articles.findIndex((item) => item.slug === document.slug);
+  if (position < 0) return { ...document, help: null };
+  const { slug: _slug, ...placement } = shop.help.articles[position];
+  return { ...document, help: { ...placement, position } };
+}
+
+function adminList(shop: Shop): DemoRecord {
+  return {
+    ok: true,
+    documents: [...shop.documents.values()].map((document) => adminDocument(shop, document)),
+    help_topics: shop.help.topics,
+  };
+}
+
+function saveDocument(shop: Shop, body: DemoRecord, previous = ""): DemoRecord {
+  const { help, ...document } = body as DemoRecord & { help?: Omit<Placement, "slug"> | null };
+  const slug = String(document.slug || previous);
+  const current = shop.help.articles.find((item) => item.slug === previous);
+  if (previous) shop.documents.delete(previous);
+  shop.documents.set(slug, { ...document, slug });
+  if (help && current?.topic === help.topic) Object.assign(current, help, { slug });
+  else if (help !== undefined) {
+    shop.help.articles = shop.help.articles.filter((item) => item !== current);
+    if (help) shop.help.articles.push({ ...help, slug });
+  } else if (current) current.slug = slug;
+  store(shop);
+  return { ok: true, ...adminDocument(shop, shop.documents.get(slug) ?? {}) };
+}
+
+const hasText = (document: DemoRecord | undefined): document is DemoRecord =>
+  Boolean(document && String(document.markdown || "").trim());
+
+function publicHelp({ documents, help }: Shop): DemoRecord {
+  const articles = help.articles.flatMap(({ slug, topic, action, enabled }) => {
+    const document = documents.get(slug);
+    if (!enabled || !hasText(document)) return [];
+    const text = String(document.markdown)
+      .replace(/^\s*(?:#+|>|[-*+]|\d+[.)])\s+/gm, "")
+      .replace(/\s+/g, " ");
+    return [{ slug, title: document.title, topic, action, text }];
+  });
+  return {
+    ok: true,
+    topics: help.topics.filter((topic) => articles.some((article) => article.topic === topic.id)),
+    articles,
+  };
+}
+
+export function demoHelpArticle(slug: unknown, language: string): DemoRecord | null {
+  const document = shopNow(language).documents.get(String(slug || ""));
+  return document ? { slug: document.slug, title: document.title } : null;
+}
+
+export function documentsDemoResponse(
+  path: string,
+  options: RequestInit,
+  language: string
+): DemoRecord | undefined {
+  if (!/^\/(?:admin\/)?(?:documents|help)(?:\/|$)|^\/support\/help$/.test(path)) return undefined;
+  const method = String(options.method || "GET").toUpperCase();
+  const shop = shopNow(language);
+  const body = jsonBody(options) as DemoRecord;
+
+  if (path === "/support/help") return publicHelp(shop);
+  if (path === "/documents") {
+    return {
+      ok: true,
+      documents: [...shop.documents.values()]
+        .filter(hasText)
+        .map(({ markdown: _markdown, ...document }) => document),
+    };
+  }
+  if (path === "/admin/documents") {
+    return method === "POST" ? saveDocument(shop, body) : adminList(shop);
+  }
+  if (path === "/admin/help" && method === "PUT") {
+    const topics = body.topics as Schemas["AdminHelpLayoutBody"]["topics"];
+    const known = new Map(shop.help.articles.map((item) => [item.slug, item]));
+    const placed = topics.flatMap((topic) => topic.articles ?? []);
+    if (placed.length !== known.size || placed.some((slug) => !known.has(slug)))
+      return { ok: false, error: "help_changed" };
+    shop.help = {
+      topics: topics.map(({ id, title, icon }) => ({ id, title, icon })),
+      articles: topics.flatMap(({ id, articles = [] }) =>
+        articles.flatMap((slug) => {
+          const article = known.get(slug);
+          return article ? [{ ...article, topic: id }] : [];
+        })
+      ),
+    };
+    store(shop);
+    return adminList(shop);
+  }
+  if (path === "/admin/help/articles" && method === "PUT") {
+    const article = shop.help.articles.find((item) => item.slug === body.slug);
+    if (!article) return { ok: false, error: "document_not_found" };
+    article.enabled = body.enabled === true;
+    store(shop);
+    return { ok: true, slug: article.slug, enabled: article.enabled };
+  }
+  if (path === "/admin/help/starters" && method === "POST") {
+    const added = addStarters(shop, String(body.language || language), false);
+    store(shop);
+    return { ...adminList(shop), added };
+  }
+
+  const [, admin, address] = path.match(/^\/(admin\/)?documents\/(.+)$/) ?? [];
+  const slug = decodeURIComponent(address || "");
+  const document = shop.documents.get(slug);
+  if (!admin) return hasText(document) ? { ok: true, ...document } : notFound();
+  if (method === "PUT") return saveDocument(shop, body, slug);
+  if (method === "DELETE") {
+    shop.documents.delete(slug);
+    shop.help.articles = shop.help.articles.filter((item) => item.slug !== slug);
+    store(shop);
+    return { ok: true };
+  }
+  return document ? { ok: true, ...adminDocument(shop, document) } : notFound();
+}
+
+const notFound = (): DemoRecord => ({ ok: false, error: "document_not_found" });

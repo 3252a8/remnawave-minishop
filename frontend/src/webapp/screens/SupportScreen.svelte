@@ -1,26 +1,28 @@
 <script lang="ts">
+  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
-  import { getSupportStore } from "$lib/webapp/context";
-  import { onDestroy, onMount, tick } from "svelte";
-  import { observeVisualViewport } from "$lib/visualViewport";
-  import { fade } from "svelte/transition";
+  import type TicketComposerComponent from "$components/patterns/webapp/TicketComposer.svelte";
   import { ArrowLeft, LifeBuoy, MessageSquarePlus } from "$components/ui/icons.js";
   import Card from "$components/ui/card.svelte";
-  import { Button, Input, ScrollArea, Skeleton } from "$components/ui/index.js";
-  import { isSupportCreatePath, withRoutePrefix } from "$lib/webapp/routes.js";
-  import { webappRichTextLabels } from "$lib/webapp/richTextLabels.js";
-  import { TicketCard } from "$components/patterns/webapp/index.js";
-  import type TicketComposerComponent from "$components/patterns/webapp/TicketComposer.svelte";
+  import { Button } from "$components/ui/index.js";
+  import { observeVisualViewport } from "$lib/visualViewport";
+  import { getSupportHelpStore, getSupportStore } from "$lib/webapp/context";
   import type { LazyScreen } from "$lib/webapp/lazyScreen.svelte.js";
-  import SupportTicketFields from "$components/patterns/webapp/SupportTicketFields.svelte";
   import type { PostPayload } from "$lib/webapp/publicApi";
-  import { Tabs } from "$components/ui/primitives.js";
+  import { supportCategoryOptions } from "$lib/webapp/supportCategories.js";
   import {
     clearSupportDraft,
     readSupportDraft,
     supportDraftScope,
     writeSupportDraft,
   } from "$lib/webapp/supportDrafts.js";
+  import {
+    suggestHelp,
+    type HelpActions,
+    type HelpArticle,
+    type HelpTopic,
+  } from "$lib/webapp/supportHelp.js";
   import type { SupportTicketCounts } from "$lib/webapp/supportListHint.js";
   import {
     expectedTicketCount,
@@ -29,14 +31,19 @@
   } from "$lib/webapp/supportListHint.js";
   import type { SupportListRevealState } from "$lib/webapp/supportListReveal.js";
   import { createSupportListReveal } from "$lib/webapp/supportListReveal.js";
-  import { supportCategoryOptions } from "$lib/webapp/supportCategories.js";
+  import { createSupportNavigation } from "$lib/webapp/supportNavigation.svelte.js";
+  import SupportCreateForm from "../support/SupportCreateForm.svelte";
+  import SupportHelp from "../support/SupportHelp.svelte";
+  import SupportHelpDesk from "../support/SupportHelpDesk.svelte";
+  import SupportHelpPages from "../support/SupportHelpPages.svelte";
+  import SupportTicketList from "../support/SupportTicketList.svelte";
 
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-  type TicketRecord = Record<string, unknown> & { ticket_id?: number };
   type DraftPayload = {
     category: NonNullable<PostPayload<"/api/support/tickets">["category"]>;
     paymentId: string;
     body: string;
+    article: string;
     maxSubjectLength: number;
     open: boolean;
     subject: string;
@@ -50,6 +57,9 @@
     maxBodyLength = 4000,
     user = {},
     routePrefix = "",
+    helpAvailable = false,
+    helpActions = {},
+    visit = 0,
   }: {
     /** The message editor, fetched apart from the ticket list it is not part of. */
     composer: LazyScreen<typeof TicketComposerComponent>;
@@ -59,15 +69,27 @@
     maxBodyLength?: number;
     user?: Record<string, unknown>;
     routePrefix?: string;
+    /** The shop has at least one article switched on. */
+    helpAvailable?: boolean;
+    helpActions?: HelpActions;
+    /** Grows with every tap on the section in the menu, also when it is already open. */
+    visit?: number;
   } = $props();
 
   const supportStore = getSupportStore();
+  const helpStore = getSupportHelpStore();
+  const navigation = createSupportNavigation(() => routePrefix);
+  const desktop = new MediaQuery("(min-width: 1024px)");
   let subject = $state("");
   let category = $state<DraftPayload["category"]>("other");
   let paymentId = $state("");
   let body = $state("");
   let images = $state<File[]>([]);
-  let createOpen = $state(false);
+  /** The article a new ticket names, by its address. */
+  let articleSlug = $state("");
+  /** The subject an article filled in: it goes when the article does, unless it was edited. */
+  let articleSubject = $state("");
+  let query = $state("");
   let viewportHeight = $state("100dvh");
   let viewportTop = $state("0px");
   let compactViewport = $state(false);
@@ -79,64 +101,38 @@
   let persistedCountsKey = "";
   const revealController = createSupportListReveal({ onChange: (next) => (listReveal = next) });
 
-  const tickets = $derived(supportStore.tickets);
-  const creating = $derived(supportStore.creating);
+  const view = $derived(navigation.view);
+  const createOpen = $derived(view.name === "new");
+  const help = $derived(helpStore.help);
+  // Without a single article the section is what it was before the help existed.
+  const withHelp = $derived(helpAvailable && (!help || help.articles.length > 0));
+  const desk = $derived(withHelp && desktop.current);
+  const attachedArticle = $derived(
+    help?.articles.find((article) => article.slug === articleSlug) ?? null
+  );
+  const suggestions = $derived(
+    help && createOpen && !attachedArticle ? suggestHelp(help, subject) : []
+  );
+
   const categories = $derived(supportCategoryOptions(supportStore.pluginCategories, t));
   const selectedCategory = $derived(
     categories.some((option) => option.value === category) ? category : "other"
   );
-  const statusFilter = $derived(supportStore.statusFilter);
   const counts = $derived(supportStore.counts);
-  const activeFilter = $derived(statusFilter || "all");
-  // The store keeps the previous tab's tickets until the new request lands; they are not an answer
-  // for the tab the user is looking at now.
+  const activeFilter = $derived(supportStore.statusFilter || "all");
   const listResolved = $derived(supportStore.loadedFilter === activeFilter);
-  const visibleTickets = $derived(listResolved ? tickets : []);
   // Live counts beat the cached ones the moment a list response has landed in this session.
-  const expectedCount = $derived(
-    expectedTicketCount(supportStore.loadedFilter ? counts : countsHint, activeFilter)
-  );
-  const statusTabs = $derived([
-    {
-      value: "active",
-      label: t("wa_support_filter_active", {}, "Open"),
-      count: counts?.active || 0,
-    },
-    {
-      value: "closed",
-      label: t("wa_support_filter_history", {}, "History"),
-      count: counts?.closed || 0,
-    },
-  ]);
-  const emptyState = $derived(
-    activeFilter === "closed"
-      ? {
-          title: t("wa_support_no_history_tickets", {}, "No ticket history"),
-          hint: t(
-            "wa_support_history_empty_hint",
-            {},
-            "Resolved and closed requests will appear here."
-          ),
-        }
-      : {
-          title: t("wa_support_no_open_tickets", {}, "No open requests"),
-          hint: t("wa_support_empty_hint"),
-        }
-  );
-  const draftScope = $derived(supportDraftScope(user));
-  const editorLabels = $derived(webappRichTextLabels(t));
-  const imageLabels = $derived({
-    drop: t("wa_message_image_drop"),
-    choose: t("wa_message_image_choose"),
-    upload: t("wa_message_image_upload"),
-    remove: t("wa_message_image_remove"),
-    hint: t("wa_message_image_hint"),
-    invalidType: t("wa_message_image_invalid_type"),
-    tooLarge: t("wa_message_image_too_large"),
-    previewAlt: t("wa_message_image_preview_alt"),
-    tooMany: t("wa_support_images_too_many"),
-    totalTooLarge: t("wa_support_images_too_large"),
+  const knownCounts = $derived(supportStore.loadedFilter ? counts : countsHint);
+  const expectedCount = $derived(expectedTicketCount(knownCounts, activeFilter));
+  // An open ticket is what the customer comes for, so it stands above the help. Until it
+  // is known whether there is one, neither card is drawn: they would change places.
+  const orderKnown = $derived(Boolean(knownCounts) || listReveal.phase === "content");
+  const openedInside = untrack(() => {
+    navigation.sync();
+    return navigation.view.name !== "home";
   });
+  const ticketsFirst = $derived(Boolean(knownCounts?.active) && !(desktop.current && openedInside));
+  const draftScope = $derived(supportDraftScope(user));
   // A stored draft is markup, so it cannot be cut at the message limit without
   // splitting a tag. The message limit is enforced on the visible text below;
   // this only keeps a runaway draft out of local storage.
@@ -172,9 +168,19 @@
       category,
       paymentId,
       body,
+      article: articleSlug,
       open: createOpen,
       maxSubjectLength,
     });
+  });
+
+  $effect(() => {
+    if (helpAvailable && !helpStore.help) void helpStore.load();
+  });
+
+  $effect(() => {
+    void visit;
+    untrack(navigation.sync);
   });
 
   onMount(() => {
@@ -183,15 +189,11 @@
       viewportTop = `${top}px`;
       compactViewport = height <= 600;
     });
-    const syncCreateRoute = () => {
-      createOpen = isSupportCreatePath(window.location.pathname, routePrefix);
-    };
-    syncCreateRoute();
-    window.addEventListener("popstate", syncCreateRoute);
+    window.addEventListener("popstate", navigation.sync);
     supportStore.loadList();
     return () => {
       stopViewport();
-      window.removeEventListener("popstate", syncCreateRoute);
+      window.removeEventListener("popstate", navigation.sync);
     };
   });
 
@@ -211,35 +213,37 @@
   });
 
   async function openCreatePage() {
-    createOpen = true;
-    const target = withRoutePrefix("/support/new", routePrefix);
-    if (window.location.protocol !== "file:" && window.location.pathname !== target) {
-      window.history.pushState(
-        { minishopSupportCreate: true },
-        "",
-        `${target}${window.location.search}${window.location.hash}`
-      );
-    }
+    navigation.open({ name: "new" });
     await tick();
     createHeading?.focus();
-    window.scrollTo(0, 0);
   }
 
-  function closeCreatePage() {
-    if (window.history.state?.minishopSupportCreate === true) {
-      window.history.back();
-      return;
+  function detachArticle() {
+    if (subject === articleSubject) subject = "";
+    articleSlug = "";
+    articleSubject = "";
+  }
+
+  function writePlain() {
+    if (articleSlug) detachArticle();
+    void openCreatePage();
+  }
+
+  function writeFrom(article: HelpArticle) {
+    if (!subject.trim() || subject === articleSubject) {
+      subject = article.title.slice(0, maxSubjectLength);
+      articleSubject = subject;
     }
-    createOpen = false;
-    const target = withRoutePrefix("/support", routePrefix);
-    if (window.location.protocol !== "file:" && window.location.pathname !== target) {
-      window.history.pushState(
-        null,
-        "",
-        `${target}${window.location.search}${window.location.hash}`
-      );
-    }
-    window.scrollTo(0, 0);
+    articleSlug = article.slug;
+    void openCreatePage();
+  }
+
+  const openTopic = (topic: HelpTopic) => navigation.open({ name: "topic", id: topic.id });
+  const openArticle = (article: HelpArticle) =>
+    navigation.open({ name: "article", slug: article.slug });
+  function openHelpHome() {
+    query = "";
+    navigation.open({ name: "home" });
   }
 
   async function createTicket() {
@@ -252,6 +256,7 @@
         category: selectedCategory,
         payment_id: selectedCategory === "billing" && paymentId ? Number(paymentId) : null,
         priority: "normal",
+        help_article: attachedArticle?.slug ?? null,
       },
       images
     );
@@ -262,7 +267,8 @@
       paymentId = "";
       body = "";
       images = [];
-      createOpen = false;
+      articleSlug = "";
+      articleSubject = "";
     }
   }
 
@@ -272,6 +278,8 @@
     category = typeof draft?.category === "string" ? draft.category : "other";
     paymentId = typeof draft?.paymentId === "string" ? draft.paymentId : "";
     body = typeof draft?.body === "string" ? draft.body.slice(0, DRAFT_BODY_STORAGE_CAP) : "";
+    articleSlug = typeof draft?.article === "string" ? draft.article : "";
+    articleSubject = articleSlug ? subject : "";
     loadedCreateDraftScope = scope;
   }
 
@@ -290,163 +298,123 @@
       category: draft.category,
       paymentId: draft.paymentId,
       body: draftBody,
+      article: draft.article,
       open: draft.open || Boolean(draftSubject.trim() || draftBody.trim()),
     });
   }
 </script>
 
+{#snippet createForm()}
+  <SupportCreateForm
+    {composer}
+    {t}
+    bind:subject
+    bind:category={() => selectedCategory, (value) => (category = value)}
+    bind:paymentId
+    bind:body
+    bind:images
+    {categories}
+    {maxSubjectLength}
+    {maxBodyLength}
+    {help}
+    article={attachedArticle}
+    {suggestions}
+    onsend={createTicket}
+    onopenarticle={openArticle}
+    ondetach={detachArticle}
+  />
+{/snippet}
+
+{#snippet ticketList()}
+  <SupportTicketList reveal={listReveal} resolved={listResolved} {locale} {t} />
+{/snippet}
+
+{#snippet overview()}
+  <Card class="support-overview-card">
+    <ScreenHeading title={t("wa_support_title")} stackActions>
+      {#snippet icon()}<LifeBuoy />{/snippet}
+      {#snippet actions()}
+        <Button class="support-new-ticket-button" onclick={writePlain}>
+          <MessageSquarePlus size={16} aria-hidden="true" />
+          {t("wa_support_new_ticket")}
+        </Button>
+      {/snippet}
+    </ScreenHeading>
+  </Card>
+{/snippet}
+
 <main
   class={[
     "content with-nav support-screen",
     {
-      "support-screen--create": createOpen,
-      "support-screen--compact": createOpen && compactViewport,
+      "support-screen--create": createOpen && !desk,
+      "support-screen--compact": createOpen && !desk && compactViewport,
     },
   ]}
   style={`--support-create-viewport-height:${viewportHeight};--support-create-viewport-top:${viewportTop}`}
 >
-  <Card class={createOpen ? "support-overview-card support-create-card" : "support-overview-card"}>
-    {#if createOpen}
+  {#if createOpen && !desk}
+    <Card class="support-overview-card support-create-card">
       <header class="support-create-header">
         <Button
           variant="ghost"
           size="icon"
           aria-label={t("wa_back")}
           title={t("wa_back")}
-          onclick={closeCreatePage}
+          onclick={() => navigation.back()}
         >
           <ArrowLeft size={20} />
         </Button>
         <h1 bind:this={createHeading} tabindex="-1">{t("wa_support_new_ticket")}</h1>
       </header>
-    {:else}
-      <ScreenHeading title={t("wa_support_title")} stackActions>
-        {#snippet icon()}<LifeBuoy />{/snippet}
-        {#snippet actions()}
-          <Button class="support-new-ticket-button" onclick={openCreatePage}>
-            <MessageSquarePlus size={16} aria-hidden="true" />
-            {t("wa_support_new_ticket")}
-          </Button>
-        {/snippet}
-      </ScreenHeading>
-    {/if}
-
-    {#if createOpen}
-      <div class="support-create-panel">
-        <div class="support-create-panel-inner">
-          <div class="support-create-details">
-            <label class="support-field">
-              <span>{t("wa_support_subject")}</span>
-              <Input
-                class="input"
-                bind:value={subject}
-                maxlength={maxSubjectLength}
-                placeholder={t("wa_support_subject_placeholder")}
-              />
-            </label>
-            <SupportTicketFields
-              {categories}
-              bind:category={() => selectedCategory, (value) => (category = value)}
-              bind:paymentId
-              disabled={creating}
-              {t}
-              loadPayments={supportStore.loadPaymentOptions}
-            />
-          </div>
-
-          <div class="support-field support-create-message-field">
-            <span>{t("wa_support_message")}</span>
-            {#if composer.component}
-              {const TicketComposer = $derived(composer.component)}
-              <TicketComposer
-                bind:value={body}
-                bind:images
-                labels={editorLabels}
-                {imageLabels}
-                placeholder={t("wa_support_message_placeholder")}
-                sendLabel={creating ? t("wa_support_creating") : t("wa_support_create")}
-                showSendLabel
-                fillAvailable
-                sending={creating}
-                sendDisabled={!subject.trim()}
-                maxLength={maxBodyLength}
-                onSend={createTicket}
-              />
-            {:else if composer.failed}
-              <div class="support-composer-placeholder support-composer-failed" role="alert">
-                <span>{t("wa_screen_load_failed")}</span>
-                <Button onclick={composer.load}>{t("wa_retry")}</Button>
-              </div>
-            {:else}
-              <Skeleton class="support-composer-placeholder" />
-            {/if}
-          </div>
-        </div>
-      </div>
-    {/if}
-  </Card>
-
-  {#if !createOpen}
-    <Card class="support-list-card">
-      <Tabs.Root
-        value={statusFilter}
-        onValueChange={(value) => supportStore.setStatusFilter(value || "all")}
-        class="support-status-tabs"
-      >
-        <Tabs.List class="support-status-tabs-list" aria-label={t("wa_support_filter_label")}>
-          {#each statusTabs as tab (tab.value)}
-            <Tabs.Trigger value={tab.value} class="support-status-tabs-trigger">
-              <span>{tab.label}</span>
-              <b>{tab.count}</b>
-            </Tabs.Trigger>
-          {/each}
-        </Tabs.List>
-      </Tabs.Root>
-
-      {#if listReveal.phase === "skeleton"}
-        <ScrollArea class="support-ticket-list-scroll" maxHeight="none">
-          <div
-            class="support-user-list-skeleton motion-fade-up"
-            role="status"
-            aria-label={t("wa_loading")}
-          >
-            {#each Array(listReveal.skeletonCount) as _, index (index)}
-              <article class="support-user-ticket-skeleton">
-                <span class="support-user-ticket-skeleton-main">
-                  <Skeleton variant="title" width="min(420px, 76%)" />
-                  <Skeleton variant="short" width="min(260px, 58%)" />
-                </span>
-                <span class="support-user-ticket-skeleton-side">
-                  <Skeleton variant="badge" width="92px" />
-                  <Skeleton variant="tiny" width="64px" />
-                </span>
-              </article>
-            {/each}
-          </div>
-        </ScrollArea>
-      {:else if listReveal.phase === "pending"}
-        <div class="support-list-probe" aria-hidden="true"></div>
-      {:else if visibleTickets.length}
-        <ScrollArea class="support-ticket-list-scroll" maxHeight="none">
-          <div class="ticket-list">
-            {#each visibleTickets as ticket (ticket.ticket_id)}
-              <TicketCard
-                {ticket}
-                {locale}
-                {t}
-                onOpen={(item: TicketRecord) => supportStore.openTicket(item.ticket_id || 0)}
-              />
-            {/each}
-          </div>
-        </ScrollArea>
-      {:else}
-        <div class="support-empty-state" in:fade={{ duration: 180 }}>
-          <MessageSquarePlus size={34} />
-          <strong>{emptyState.title}</strong>
-          <small>{emptyState.hint}</small>
-        </div>
-      {/if}
+      {@render createForm()}
     </Card>
+  {:else if desk}
+    {@render overview()}
+    {#if orderKnown && ticketsFirst}{@render ticketList()}{/if}
+    <SupportHelpDesk
+      {help}
+      {view}
+      bind:query
+      language={locale}
+      {t}
+      actions={helpActions}
+      form={createForm}
+      ontopic={openTopic}
+      onarticle={openArticle}
+      onback={navigation.back}
+      onwrite={writeFrom}
+      onhome={openHelpHome}
+    />
+    {#if orderKnown && !ticketsFirst}{@render ticketList()}{/if}
+  {:else if withHelp && (view.name === "topic" || view.name === "article")}
+    <SupportHelpPages
+      {help}
+      {view}
+      {t}
+      actions={helpActions}
+      onarticle={openArticle}
+      onback={navigation.back}
+      onwrite={writeFrom}
+      onwriteplain={writePlain}
+      onhome={openHelpHome}
+    />
+  {:else}
+    {@render overview()}
+    {#if !withHelp}
+      {@render ticketList()}
+    {:else}
+      {#if orderKnown && ticketsFirst}{@render ticketList()}{/if}
+      <SupportHelp
+        help={orderKnown ? help : null}
+        bind:query
+        language={locale}
+        {t}
+        ontopic={openTopic}
+        onarticle={openArticle}
+      />
+      {#if orderKnown && !ticketsFirst}{@render ticketList()}{/if}
+    {/if}
   {/if}
 </main>
 
@@ -474,15 +442,19 @@
     padding-bottom: 0;
   }
 
+  /* A column, not rows: a theme's title bar is a child of the card too, and it would take
+     the row of the heading and push the form down. */
   :global(.support-screen--create > .support-create-card) {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr);
     gap: 18px;
     overflow: hidden;
     padding: 18px;
   }
 
   :global(.support-create-card .support-create-panel) {
+    flex: 1 1 0;
     min-height: 0;
     grid-template-rows: minmax(0, 1fr);
     border: 0;
@@ -495,36 +467,6 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: 18px;
     padding: 0;
-  }
-
-  .support-create-message-field {
-    min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  :global(.support-composer-placeholder) {
-    display: block;
-    min-height: 160px;
-    height: 100%;
-    border-radius: 12px;
-  }
-
-  .support-composer-failed {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    align-items: center;
-    justify-content: center;
-    color: var(--muted);
-    font-size: 13px;
-  }
-
-  .support-create-details {
-    display: grid;
-    gap: 14px;
-    min-height: 0;
-    max-height: 40dvh;
-    overflow-y: auto;
   }
 
   @media (min-width: 1024px) {

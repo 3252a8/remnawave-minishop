@@ -9,6 +9,8 @@ import {
   normalizeAdminSection,
   sectionFromPath,
   supportTicketIdFromPath,
+  supportViewFromPath,
+  supportViewPath,
 } from "./routes";
 
 describe("admin user links", () => {
@@ -121,5 +123,24 @@ describe("adminPartnersDeepLinkFromPath", () => {
     expect(adminPartnersDeepLinkFromPath("/admin/partners")).toBe("");
     expect(adminPartnersDeepLinkFromPath("/admin/partners/unknown/PT-104")).toBe("");
     expect(adminPartnersDeepLinkFromPath("/admin/partners/partner/PT-104/more")).toBe("");
+  });
+
+  it("reads and writes the addresses inside support", () => {
+    for (const [path, view] of [
+      ["/support", { name: "home" }],
+      ["/support/new", { name: "new" }],
+      ["/support/topics/connect", { name: "topic", id: "connect" }],
+      ["/support/help/guides/install", { name: "article", slug: "guides/install" }],
+    ] as const) {
+      expect(supportViewFromPath(`/shop${path}/`, "/shop")).toEqual(view);
+      expect(supportViewPath(view, "/shop")).toBe(`/shop${path}`);
+    }
+    for (const path of [
+      "/support/42",
+      "/support/help",
+      "/support/help/a//b",
+      "/support/topics/A b",
+    ])
+      expect(supportViewFromPath(path)).toEqual({ name: "home" });
   });
 });

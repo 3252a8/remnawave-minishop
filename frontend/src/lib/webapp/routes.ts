@@ -107,7 +107,7 @@ export function isCustomerSectionPath(path: string): boolean {
     Boolean(inviteSubsectionFromPath(path)) ||
     PARTNER_SUBSECTIONS.some((subsection) => path === `/partner/${subsection}`) ||
     path === PLANS_PATH ||
-    path === "/support/new" ||
+    supportViewFromPath(path).name !== "home" ||
     /^\/support\/\d+$/.test(path)
   );
 }
@@ -216,6 +216,40 @@ export function adminPaymentsUserIdFromPath(
   const normalized = stripRoutePrefix(pathname, routePrefix).toLowerCase().replace(/\/+$/, "");
   const m = normalized.match(/^\/admin\/payments\/users\/(-?\d+|ms_[a-f0-9]{32})$/);
   return m ? (m[1].startsWith("ms_") ? m[1] : Number(m[1])) : null;
+}
+
+/** What the support section shows apart from an opened ticket. */
+export type SupportView =
+  | { name: "home" }
+  | { name: "new" }
+  | { name: "topic"; id: string }
+  | { name: "article"; slug: string };
+
+const SUPPORT_TOPIC_RE = /^\/support\/topics\/([a-z0-9][a-z0-9-]{0,47})$/;
+const SUPPORT_ARTICLE_RE =
+  /^\/support\/help\/([a-z0-9][a-z0-9-]{0,63}(?:\/[a-z0-9][a-z0-9-]{0,63})*)$/;
+
+export function supportViewFromPath(pathname: unknown, routePrefix: unknown = ""): SupportView {
+  const path = stripRoutePrefix(pathname, routePrefix).toLowerCase();
+  if (isSupportCreatePath(path)) return { name: "new" };
+  const topic = path.match(SUPPORT_TOPIC_RE);
+  if (topic) return { name: "topic", id: topic[1] };
+  const article = path.match(SUPPORT_ARTICLE_RE);
+  return article && article[1].length <= 256
+    ? { name: "article", slug: article[1] }
+    : { name: "home" };
+}
+
+export function supportViewPath(view: SupportView, routePrefix: unknown = ""): string {
+  const path =
+    view.name === "new"
+      ? "/support/new"
+      : view.name === "topic"
+        ? `/support/topics/${view.id}`
+        : view.name === "article"
+          ? `/support/help/${view.slug}`
+          : "/support";
+  return withRoutePrefix(path, routePrefix);
 }
 
 export function isSupportCreatePath(pathname: unknown, routePrefix: unknown = ""): boolean {

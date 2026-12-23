@@ -387,6 +387,7 @@ export const DEV_MOCK: PreviewMock = {
     },
     settings: {
       support_url: "https://t.me/support",
+      support_help_enabled: true,
       traffic_mode: false,
       my_devices_enabled: true,
       payment_methods_display_mode: "dropdown",

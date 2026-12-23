@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { getActionsStore } from "$lib/webapp/context";
+  import { getActionsStore, getSupportHelpStore } from "$lib/webapp/context";
+  import { supportHelpActions } from "$lib/webapp/supportHelpActions.js";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
   import { giftState } from "$lib/webapp/gifts.svelte.js";
   import { THEME_PREFERENCE_DEFAULT, type ThemeOption } from "$lib/webapp/themePreference.js";
@@ -382,6 +383,15 @@
   const shownScreen = $derived(shownView === "support-ticket" ? "support" : shownView);
   const loadingView = $derived(lazyViews[shownView]?.component ? undefined : lazyViews[shownView]);
   let surveyClosedOpen = $state(false);
+  const supportHelpStore = getSupportHelpStore();
+  const supportHelpAvailable = $derived(
+    supportHelpStore.changed || appSettings?.support_help_enabled === true
+  );
+  let supportVisit = $state(0);
+  const visitSupport = () => {
+    goSupport();
+    supportVisit += 1;
+  };
 
   function showSurveyClosed() {
     if (screen === "surveys") goHome();
@@ -392,6 +402,7 @@
     lazyViews[view]?.load();
     // The screen one tap away: the list behind a ticket, security under settings.
     if (view === "support-ticket") supportScreen.load();
+    else if (view === "support" && supportHelpAvailable) void supportHelpStore.load();
     else if (view === "settings") securityScreen.load();
   });
   $effect(() => {
@@ -562,7 +573,7 @@
         goDevices();
         break;
       case "support":
-        goSupport();
+        visitSupport();
         break;
       case "settings":
         goSettings();
@@ -616,7 +627,7 @@
     extensionSections.includes("invite")}
   partnerNavigationVisible={programEntryPlacement.partnerNavigationVisible}
   partnerSettingsVisible={programEntryPlacement.partnerSettingsVisible}
-  {goSupport}
+  goSupport={visitSupport}
   {goSettings}
   {goNotifications}
   {goPaymentHistory}
@@ -802,6 +813,21 @@
         maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
         {routePrefix}
         {user}
+        helpAvailable={supportHelpAvailable}
+        helpActions={supportHelpActions({
+          t,
+          settings: appSettings,
+          subscription,
+          devicesEnabled,
+          trafficTopupUnlocked: regularTrafficTopupUnlocked,
+          payLabel: primaryPayActionLabel,
+          openInstall: openInstallOrConnect,
+          openPayment: openPaymentModal,
+          openTrafficTopup: openRegularTopupModal,
+          openDevices: goDevices,
+          openPaymentHistory: goPaymentHistory,
+        })}
+        visit={supportVisit}
         {t}
       />
     {:else if shownView === "settings"}
