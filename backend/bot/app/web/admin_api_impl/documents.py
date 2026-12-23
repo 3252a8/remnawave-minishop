@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import logging
+from pathlib import Path
+
 from aiohttp import web
 from pydantic import Field, StrictBool, field_validator
+from sqlalchemy.exc import SQLAlchemyError
 
+from bot.app.web.context import get_session_factory
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import RouteContract, ok_envelope_for, register_contract
 from bot.app.web.webapp.asset_paths import APP_ROOT
+from config.document_help import load_help
+from config.document_help_file import HELP_TOPIC_ID_PATTERN, HelpAction, HelpArticle, HelpTopic
+from config.document_storage import MAX_DOCUMENT_SLUG_LENGTH
 from config.documents import (
     MAX_DOCUMENT_BYTES,
-    MAX_DOCUMENT_SLUG_LENGTH,
     Document,
     DocumentConflictError,
     DocumentError,
@@ -19,6 +26,7 @@ from config.documents import (
     DocumentNotFoundError,
     DocumentRole,
     DocumentStorageError,
+    HelpPlacement,
     create_document,
     delete_document,
     get_document,
@@ -26,9 +34,18 @@ from config.documents import (
     normalize_document_metadata,
     update_document,
 )
+from db.dal import support_dal
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
+
+logger = logging.getLogger(__name__)
+
+
+class AdminHelpPlacementBody(HttpBodyModel):
+    topic: str = Field(pattern=HELP_TOPIC_ID_PATTERN)
+    action: HelpAction = "none"
+    enabled: StrictBool = False
 
 
 class AdminDocumentBody(HttpBodyModel):
@@ -39,6 +56,9 @@ class AdminDocumentBody(HttpBodyModel):
     show_in_sidebar: StrictBool = False
     group_title: str | None = Field(default=None, max_length=120)
     sort_order: int = Field(default=0, ge=-100_000, le=100_000)
+    # Absent leaves the document's place in the help alone, so a client that knows
+    # nothing about the help cannot take an article out of it; null takes it out.
+    help: AdminHelpPlacementBody | None = Field(default_factory=lambda: None)
 
     @field_validator("markdown")
     @classmethod
@@ -56,6 +76,32 @@ class AdminDocumentUpdateBody(AdminDocumentBody):
     slug: str = Field(min_length=1, max_length=MAX_DOCUMENT_SLUG_LENGTH)
 
 
+class AdminHelpTopicOut(HttpResponseModel):
+    id: str
+    title: str
+    icon: str
+
+    @classmethod
+    def from_topic(cls, topic: HelpTopic) -> AdminHelpTopicOut:
+        return cls(id=topic.id, title=topic.title, icon=topic.icon)
+
+
+class AdminHelpPlacementOut(HttpResponseModel):
+    topic: str
+    action: HelpAction
+    enabled: bool
+    position: int
+
+    @classmethod
+    def from_article(cls, article: HelpArticle, position: int) -> AdminHelpPlacementOut:
+        return cls(
+            topic=article.topic,
+            action=article.action,
+            enabled=article.enabled,
+            position=position,
+        )
+
+
 class AdminDocumentOut(HttpResponseModel):
     title: str
     slug: str
@@ -65,9 +111,12 @@ class AdminDocumentOut(HttpResponseModel):
     show_in_sidebar: bool
     group_title: str | None
     sort_order: int
+    help: AdminHelpPlacementOut | None
 
     @classmethod
-    def from_document(cls, document: Document) -> AdminDocumentOut:
+    def from_document(
+        cls, document: Document, help_placement: AdminHelpPlacementOut | None = None
+    ) -> AdminDocumentOut:
         return cls(
             title=document.title,
             slug=document.slug,
@@ -77,11 +126,59 @@ class AdminDocumentOut(HttpResponseModel):
             show_in_sidebar=document.show_in_sidebar,
             group_title=document.group_title,
             sort_order=document.sort_order,
+            help=help_placement,
         )
 
 
 class AdminDocumentsOut(HttpResponseModel):
     documents: list[AdminDocumentOut]
+    help_topics: list[AdminHelpTopicOut]
+
+
+def _help_overview(
+    app_root: Path,
+) -> tuple[list[AdminHelpTopicOut], dict[str, AdminHelpPlacementOut]]:
+    """Topics and placements; documents stay manageable when the help cannot be read."""
+
+    try:
+        contents = load_help(app_root)
+    except DocumentStorageError:
+        logger.exception("The help index cannot be read; documents are shown without it.")
+        return [], {}
+    return [AdminHelpTopicOut.from_topic(topic) for topic in contents.topics], {
+        entry.document.slug: AdminHelpPlacementOut.from_article(entry.article, position)
+        for position, entry in enumerate(contents.entries)
+    }
+
+
+def documents_payload(app_root: Path) -> AdminDocumentsOut:
+    documents = list_documents(app_root)
+    topics, placements = _help_overview(app_root)
+    return AdminDocumentsOut(
+        documents=[
+            AdminDocumentOut.from_document(item, placements.get(item.slug)) for item in documents
+        ],
+        help_topics=topics,
+    )
+
+
+def _document_out(app_root: Path, document: Document) -> AdminDocumentOut:
+    return AdminDocumentOut.from_document(document, _help_overview(app_root)[1].get(document.slug))
+
+
+def _placement(body: AdminDocumentBody, slug: str) -> HelpPlacement | None:
+    if "help" not in body.model_fields_set:
+        return None
+    if body.help is None:
+        return HelpPlacement(article=None)
+    return HelpPlacement(
+        article=HelpArticle(
+            slug=slug,
+            topic=body.help.topic,
+            action=body.help.action,
+            enabled=body.help.enabled,
+        )
+    )
 
 
 def _metadata(body: AdminDocumentBody, slug: str) -> DocumentMetadata:
@@ -96,14 +193,14 @@ def _metadata(body: AdminDocumentBody, slug: str) -> DocumentMetadata:
     )
 
 
-def _invalidate_webapp_settings_cache(request: web.Request) -> None:
+def invalidate_webapp_settings_cache(request: web.Request) -> None:
     cache = request.app.get("webapp_settings_cache")
     if isinstance(cache, dict):
         cache["ts"] = 0.0
         cache["data"] = {}
 
 
-def _storage_error(error: DocumentError) -> web.Response:
+def storage_error(error: DocumentError) -> web.Response:
     if isinstance(error, DocumentNotFoundError):
         return _error(404, "document_not_found")
     if isinstance(error, DocumentConflictError):
@@ -117,7 +214,12 @@ register_contract(
     "admin_documents_list_route",
     RouteContract(
         response_schema=ok_envelope_for(AdminDocumentsOut),
-        models=(AdminDocumentOut, AdminDocumentsOut),
+        models=(
+            AdminHelpPlacementOut,
+            AdminHelpTopicOut,
+            AdminDocumentOut,
+            AdminDocumentsOut,
+        ),
     ),
 )
 register_contract(
@@ -125,19 +227,32 @@ register_contract(
     RouteContract(
         request_model=AdminDocumentCreateBody,
         response_schema=ok_envelope_for(AdminDocumentOut),
-        models=(AdminDocumentCreateBody, AdminDocumentOut),
+        models=(
+            AdminHelpPlacementBody,
+            AdminDocumentCreateBody,
+            AdminHelpPlacementOut,
+            AdminDocumentOut,
+        ),
     ),
 )
 register_contract(
     "admin_document_get_route",
-    RouteContract(response_schema=ok_envelope_for(AdminDocumentOut), models=(AdminDocumentOut,)),
+    RouteContract(
+        response_schema=ok_envelope_for(AdminDocumentOut),
+        models=(AdminHelpPlacementOut, AdminDocumentOut),
+    ),
 )
 register_contract(
     "admin_document_update_route",
     RouteContract(
         request_model=AdminDocumentUpdateBody,
         response_schema=ok_envelope_for(AdminDocumentOut),
-        models=(AdminDocumentUpdateBody, AdminDocumentOut),
+        models=(
+            AdminHelpPlacementBody,
+            AdminDocumentUpdateBody,
+            AdminHelpPlacementOut,
+            AdminDocumentOut,
+        ),
     ),
 )
 register_contract(
@@ -146,15 +261,23 @@ register_contract(
 )
 
 
+async def _rename_in_tickets(request: web.Request, slug: str, new_slug: str) -> None:
+    """Keep "came from the article" working after the article changes its address."""
+
+    try:
+        async with get_session_factory(request)() as session:
+            await support_dal.rename_help_article(session, slug, new_slug)
+            await session.commit()
+    except SQLAlchemyError:
+        logger.exception("Tickets keep the old address of the renamed article %s.", slug)
+
+
 async def admin_documents_list_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     try:
-        documents = list_documents(APP_ROOT)
+        payload = documents_payload(APP_ROOT)
     except DocumentError as exc:
-        return _storage_error(exc)
-    payload = AdminDocumentsOut(
-        documents=[AdminDocumentOut.from_document(item) for item in documents]
-    )
+        return storage_error(exc)
     return _ok(payload.model_dump())
 
 
@@ -162,11 +285,14 @@ async def admin_document_create_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     body = await parse_body_or_400(request, AdminDocumentCreateBody)
     try:
-        document = create_document(APP_ROOT, _metadata(body, body.slug), body.markdown)
+        metadata = _metadata(body, body.slug)
+        document = create_document(
+            APP_ROOT, metadata, body.markdown, placement=_placement(body, metadata.slug)
+        )
     except DocumentError as exc:
-        return _storage_error(exc)
-    _invalidate_webapp_settings_cache(request)
-    return _ok(AdminDocumentOut.from_document(document).model_dump())
+        return storage_error(exc)
+    invalidate_webapp_settings_cache(request)
+    return _ok(_document_out(APP_ROOT, document).model_dump())
 
 
 async def admin_document_get_route(request: web.Request) -> web.Response:
@@ -174,10 +300,10 @@ async def admin_document_get_route(request: web.Request) -> web.Response:
     try:
         document = get_document(APP_ROOT, request.match_info["slug"])
     except DocumentError as exc:
-        return _storage_error(exc)
+        return storage_error(exc)
     if document is None:
         return _error(404, "document_not_found")
-    return _ok(AdminDocumentOut.from_document(document).model_dump())
+    return _ok(_document_out(APP_ROOT, document).model_dump())
 
 
 async def admin_document_update_route(request: web.Request) -> web.Response:
@@ -185,11 +311,17 @@ async def admin_document_update_route(request: web.Request) -> web.Response:
     body = await parse_body_or_400(request, AdminDocumentUpdateBody)
     slug = request.match_info["slug"]
     try:
-        document = update_document(APP_ROOT, slug, _metadata(body, body.slug), body.markdown)
+        metadata = _metadata(body, body.slug)
+        document = update_document(
+            APP_ROOT, slug, metadata, body.markdown, placement=_placement(body, metadata.slug)
+        )
     except DocumentError as exc:
-        return _storage_error(exc)
-    _invalidate_webapp_settings_cache(request)
-    return _ok(AdminDocumentOut.from_document(document).model_dump())
+        return storage_error(exc)
+    payload = _document_out(APP_ROOT, document)
+    if payload.help is not None and document.slug != slug:
+        await _rename_in_tickets(request, slug, document.slug)
+    invalidate_webapp_settings_cache(request)
+    return _ok(payload.model_dump())
 
 
 async def admin_document_delete_route(request: web.Request) -> web.Response:
@@ -197,6 +329,6 @@ async def admin_document_delete_route(request: web.Request) -> web.Response:
     try:
         delete_document(APP_ROOT, request.match_info["slug"])
     except DocumentError as exc:
-        return _storage_error(exc)
-    _invalidate_webapp_settings_cache(request)
+        return storage_error(exc)
+    invalidate_webapp_settings_cache(request)
     return _ok({})

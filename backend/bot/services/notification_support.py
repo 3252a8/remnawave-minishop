@@ -448,6 +448,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
         body_format: str = BODY_FORMAT_TEXT,
         image_id: str | None = None,
         additional_image_ids: list[str] | None = None,
+        help_article_title: str | None = None,
     ) -> None:
         if not getattr(self.settings, "LOG_SUPPORT", True):
             return
@@ -455,6 +456,16 @@ class NotificationSupportMixin(NotificationUserContextMixin):
             ticket.priority,
             "🟡",
         )
+        # The article follows the subject instead of having a place of its own in the
+        # template: a shop that rewrote the message sees the line too.
+        subject_html = hd.quote(ticket.subject)
+        if help_article_title:
+            subject_html += "\n" + self._support_text(
+                self.settings.DEFAULT_LANGUAGE,
+                "support_admin_ticket_help_article",
+                "<b>Came from the article:</b> {title}",
+                title=hd.quote(help_article_title),
+            )
         preview = self._support_preview(first_message, body_format)
         preview_html = self._support_preview_html(first_message, body_format)
         user_display = self._support_user_display(user)
@@ -470,7 +481,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                 "status: {status}\n\n<b>Message</b>\n{message}"
             ),
             ticket_id=ticket.ticket_id,
-            subject=hd.quote(ticket.subject),
+            subject=subject_html,
             priority_emoji=priority_emoji,
             priority=hd.quote(ticket.priority),
             category=hd.quote(ticket.category),
@@ -511,6 +522,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
             snapshot_rows=self._support_snapshot_rows(snapshot),
             ticket_url=self._support_ticket_url(ticket.ticket_id, admin=True),
             images=email_images,
+            help_article_title=help_article_title,
         )
 
     async def notify_support_user_reply(

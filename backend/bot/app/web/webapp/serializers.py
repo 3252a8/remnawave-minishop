@@ -53,6 +53,7 @@ from bot.services.user_notification_preferences import UserNotificationPreferenc
 from bot.utils.invite_links import invitation_link_prefix
 from bot.utils.locale_defaults import subscription_purchase_description_text
 from bot.utils.traffic_reset import format_traffic_reset_date, parse_panel_datetime
+from config.document_help import help_is_enabled
 from config.menu_buttons import public_menu_buttons
 from config.settings import Settings
 from config.subscription_guides_config import subscription_guides_available
@@ -62,6 +63,7 @@ from db.balance_renewal import GRANT_PROVIDERS, renewal_provider
 from db.dal import payment_dal, subscription_dal, support_dal, user_dal
 from db.models import UserEmailAddress, UserExternalIdentity, UserPasskeyCredential
 
+from .asset_paths import APP_ROOT
 from .assets import (
     _get_cached_webapp_settings,
 )
@@ -583,6 +585,7 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             "support_tickets_enabled": bool(support_settings.tickets_enabled),
             "admin_on_start": bool(settings.WEBAPP_ADMIN_ON_START),
             "support_ticket_max_body_length": int(support_settings.ticket_max_body_length or 4000),
+            "support_help_enabled": help_is_enabled(APP_ROOT),
             "support_ticket_max_subject_length": int(
                 support_settings.ticket_max_subject_length or 160
             ),

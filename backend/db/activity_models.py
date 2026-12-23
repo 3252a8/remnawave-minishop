@@ -61,6 +61,8 @@ class SupportTicket(Base):
     closed_by_admin_id = Column(BigInteger, nullable=True)
     revision = Column(BigInteger, nullable=False, default=1, server_default="1")
     change_cursor = Column(BigInteger, nullable=False, default=0, server_default="0", index=True)
+    # The address of the help article the customer was reading, if they came from one.
+    help_article = Column(String(256), nullable=True)
 
     user = relationship("User")
     messages = relationship(

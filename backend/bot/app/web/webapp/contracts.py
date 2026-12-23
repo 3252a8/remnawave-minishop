@@ -20,6 +20,7 @@ from .payment_history_contracts import PAYMENT_HISTORY_ROUTE_CONTRACTS
 from .server_status_contracts import SERVER_STATUS_ROUTE_CONTRACTS
 from .subscription_reissue_contracts import SUBSCRIPTION_REISSUE_ROUTE_CONTRACTS
 from .support_contracts import SUPPORT_ROUTE_CONTRACTS
+from .support_help import SUPPORT_HELP_ROUTE_CONTRACTS
 from .telegram_notifications_contracts import TELEGRAM_NOTIFICATIONS_ROUTE_CONTRACTS
 
 WEBAPP_ROUTE_CONTRACTS: dict[str, RouteContract] = {
@@ -30,6 +31,7 @@ WEBAPP_ROUTE_CONTRACTS: dict[str, RouteContract] = {
     **BILLING_ROUTE_CONTRACTS,
     **DEVICES_ROUTE_CONTRACTS,
     **DOCUMENTS_ROUTE_CONTRACTS,
+    **SUPPORT_HELP_ROUTE_CONTRACTS,
     **EXTENSION_ORDER_ROUTE_CONTRACTS,
     **EXTENSION_RUNTIME_ROUTE_CONTRACTS,
     **GUIDES_ROUTE_CONTRACTS,

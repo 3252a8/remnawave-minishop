@@ -18,6 +18,7 @@ _PUBLIC_PATHS = {
     "/api/i18n",
     "/api/theme-effects",
     "/api/documents",
+    "/api/support/help",
     "/api/notification-preferences/unsubscribe",
 }
 _PUBLIC_PREFIXES = (

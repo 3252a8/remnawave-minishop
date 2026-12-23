@@ -1,0 +1,305 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from bot.middlewares.i18n import JsonI18n
+from bot.services.backup_worker import BackupWorker
+from bot.services.help_starters import help_starters
+from config import documents
+from config.document_help import (
+    HelpTopicLayout,
+    add_help_starters,
+    help_article_title,
+    help_is_enabled,
+    load_help,
+    published_help,
+    published_help_article,
+    save_help_layout,
+    set_help_article_enabled,
+)
+from config.document_help_file import HelpArticle, HelpTopic, read_help_index
+from config.documents import (
+    DocumentConflictError,
+    DocumentError,
+    DocumentMetadata,
+    DocumentNotFoundError,
+    DocumentStorageError,
+    HelpPlacement,
+    create_document,
+    delete_document,
+    get_document,
+    list_documents,
+    update_document,
+)
+from tests.support.settings_stub import settings_stub
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONNECT = HelpTopic(id="connect", title="Connecting", icon="Plug")
+DEVICES = HelpTopic(id="devices", title="Devices", icon="Smartphone")
+
+
+def _metadata(slug: str) -> DocumentMetadata:
+    return DocumentMetadata(title=slug.replace("-", " ").title(), slug=slug)
+
+
+def _add(root: Path, slug: str, topic: HelpTopic = CONNECT, *, enabled: bool = True) -> None:
+    create_document(
+        root,
+        _metadata(slug),
+        f"# {slug}",
+        placement=HelpPlacement(
+            HelpArticle(slug=slug, topic=topic.id, action="install", enabled=enabled)
+        ),
+    )
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    save_help_layout(tmp_path, [HelpTopicLayout(CONNECT, ()), HelpTopicLayout(DEVICES, ())])
+    return tmp_path
+
+
+def _help_file(root: Path) -> Path:
+    return root / "data" / "docs" / "help.json"
+
+
+def _slugs(root: Path) -> list[str]:
+    return [entry.document.slug for entry in load_help(root).entries]
+
+
+def test_help_lives_in_its_own_file_and_leaves_the_document_index_as_it_was(root: Path) -> None:
+    _add(root, "install")
+
+    index = json.loads((root / "data" / "docs" / "index.json").read_text(encoding="utf-8"))
+    stored = json.loads(_help_file(root).read_text(encoding="utf-8"))
+
+    assert set(index) == {"version", "documents", "legacy_imported_roles"}
+    assert set(index["documents"][0]) == {
+        "title",
+        "slug",
+        "role",
+        "show_in_settings",
+        "show_in_sidebar",
+        "group_title",
+        "sort_order",
+        "body",
+    }
+    assert stored["topics"][0] == {"id": "connect", "title": "Connecting", "icon": "Plug"}
+    assert stored["articles"] == [
+        {"slug": "install", "topic": "connect", "action": "install", "enabled": True}
+    ]
+
+
+def test_help_follows_a_renamed_and_a_deleted_document(root: Path) -> None:
+    for slug in ("install", "no-sites", "move"):
+        _add(root, slug)
+
+    update_document(root, "no-sites", _metadata("guides/no-sites"), "# New")
+    assert _slugs(root) == ["install", "guides/no-sites", "move"]
+    assert published_help_article(root, "no-sites") is None
+
+    delete_document(root, "install")
+    assert _slugs(root) == ["guides/no-sites", "move"]
+
+
+def test_document_edited_by_an_older_release_does_not_break_the_help(root: Path) -> None:
+    _add(root, "install")
+    _add(root, "move")
+    index_path = root / "data" / "docs" / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    # An older release knows nothing about help.json: it deletes and creates freely.
+    index["documents"] = [item for item in index["documents"] if item["slug"] != "install"]
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+
+    assert _slugs(root) == ["move"]
+    set_help_article_enabled(root, "move", False)
+    assert [article.slug for article in read_help_index(root).articles] == ["move"]
+
+
+@pytest.mark.parametrize("content", ["{", '{"version": 2}', '{"version": 1, "topics": 1}'])
+def test_unreadable_help_never_stops_documents(root: Path, content: str) -> None:
+    _add(root, "install")
+    _help_file(root).write_text(content, encoding="utf-8")
+
+    with pytest.raises(DocumentStorageError):
+        load_help(root)
+    assert help_is_enabled(root) is False
+    assert [document.slug for document in list_documents(root)] == ["install"]
+    update_document(root, "install", _metadata("setup"), "# Setup")
+    create_document(root, _metadata("terms"), "# Terms")
+    delete_document(root, "terms")
+    assert get_document(root, "setup") is not None
+    assert _help_file(root).read_text(encoding="utf-8") == content
+    # A change of the help itself must not overwrite what could not be read.
+    with pytest.raises(DocumentStorageError):
+        _add(root, "another")
+    assert get_document(root, "another") is None
+
+
+def test_unknown_action_of_a_newer_release_reads_as_no_button(root: Path) -> None:
+    _add(root, "install")
+    stored = json.loads(_help_file(root).read_text(encoding="utf-8"))
+    stored["articles"][0]["action"] = "teleport"
+    _help_file(root).write_text(json.dumps(stored), encoding="utf-8")
+
+    assert load_help(root).entries[0].article.action == "none"
+
+
+def test_failed_document_write_restores_the_help(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _add(root, "install")
+    before = _help_file(root).read_bytes()
+
+    def fail(*_: object) -> None:
+        raise DocumentStorageError("simulated index failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(documents, "_write_records", fail)
+        with pytest.raises(DocumentStorageError):
+            update_document(root, "install", _metadata("setup"), "# Setup")
+        with pytest.raises(DocumentStorageError):
+            _add(root, "move")
+    assert _help_file(root).read_bytes() == before
+    assert _slugs(root) == ["install"]
+
+
+def test_placement_moves_keeps_and_takes_out_an_article(root: Path) -> None:
+    for slug in ("install", "no-sites", "move"):
+        _add(root, slug)
+
+    # The same topic keeps the place, another topic appends, no placement changes nothing.
+    update_document(
+        root,
+        "install",
+        _metadata("install"),
+        "# Edited",
+        placement=HelpPlacement(HelpArticle(slug="install", topic="connect", enabled=False)),
+    )
+    assert _slugs(root) == ["install", "no-sites", "move"]
+    update_document(
+        root,
+        "install",
+        _metadata("setup"),
+        "# Edited",
+        placement=HelpPlacement(HelpArticle(slug="setup", topic="devices")),
+    )
+    assert _slugs(root) == ["no-sites", "move", "setup"]
+    update_document(root, "move", _metadata("move"), "# Edited")
+    assert _slugs(root) == ["no-sites", "move", "setup"]
+    update_document(
+        root, "move", _metadata("move"), "# Edited", placement=HelpPlacement(article=None)
+    )
+    assert _slugs(root) == ["no-sites", "setup"]
+    with pytest.raises(DocumentError):
+        update_document(
+            root,
+            "move",
+            _metadata("move"),
+            "# Edited",
+            placement=HelpPlacement(HelpArticle(slug="move", topic="missing")),
+        )
+
+
+def test_layout_reorders_moves_and_removes_only_empty_topics(root: Path) -> None:
+    for slug in ("install", "no-sites", "move"):
+        _add(root, slug)
+
+    save_help_layout(
+        root,
+        [
+            HelpTopicLayout(DEVICES, ("move",)),
+            HelpTopicLayout(CONNECT, ("no-sites", "install")),
+        ],
+    )
+    contents = load_help(root)
+    assert [topic.id for topic in contents.topics] == ["devices", "connect"]
+    assert [(entry.document.slug, entry.article.topic) for entry in contents.entries] == [
+        ("move", "devices"),
+        ("no-sites", "connect"),
+        ("install", "connect"),
+    ]
+    assert all(entry.article.enabled for entry in contents.entries)
+
+    for layout in (
+        [HelpTopicLayout(CONNECT, ("no-sites", "install"))],
+        [HelpTopicLayout(CONNECT, ("no-sites", "install", "move", "move"))],
+        [HelpTopicLayout(CONNECT, ("no-sites", "install", "move", "unknown"))],
+    ):
+        with pytest.raises(DocumentConflictError):
+            save_help_layout(root, layout)
+    save_help_layout(root, [HelpTopicLayout(CONNECT, ("no-sites", "install", "move"))])
+    assert [topic.id for topic in load_help(root).topics] == ["connect"]
+
+
+def test_customers_see_only_written_articles_that_are_switched_on(root: Path) -> None:
+    _add(root, "install", enabled=False)
+    assert help_is_enabled(root) is False
+    assert published_help(root).topics == ()
+
+    set_help_article_enabled(root, "install", True)
+    assert help_is_enabled(root) is True
+    assert [topic.id for topic in published_help(root).topics] == ["connect"]
+    document = published_help_article(root, "install")
+    assert document is not None and document.title == "Install"
+    assert published_help_article(root, "../install") is None
+
+    update_document(root, "install", _metadata("install"), "  ")
+    assert published_help(root).entries == ()
+    # A ticket keeps the title of an article that is no longer shown.
+    assert help_article_title(root, "install") == "Install"
+    assert help_article_title(root, "missing") is None
+    with pytest.raises(DocumentNotFoundError):
+        set_help_article_enabled(root, "missing", True)
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_starters_are_translated_added_once_and_switched_off(tmp_path: Path, language: str) -> None:
+    starters = help_starters(JsonI18n(str(REPO_ROOT / "locales")), language)
+    assert len(starters) == 8
+    for starter in starters:
+        assert "admin_help" not in starter.title + starter.markdown + starter.topic.title
+        assert "1. " in starter.markdown
+
+    assert add_help_starters(tmp_path, starters) == 8
+    contents = load_help(tmp_path)
+    assert [topic.id for topic in contents.topics] == ["connect", "payment", "devices", "traffic"]
+    assert not any(entry.article.enabled for entry in contents.entries)
+    assert published_help(tmp_path).entries == ()
+    assert add_help_starters(tmp_path, starters) == 0
+
+
+def test_starters_skip_what_exists_by_address_or_title(tmp_path: Path) -> None:
+    starters = help_starters(JsonI18n(str(REPO_ROOT / "locales")), "en")
+    create_document(tmp_path, _metadata(starters[0].slug), "# Mine")
+    create_document(
+        tmp_path, DocumentMetadata(title=starters[5].title.upper(), slug="my-device"), "# Mine"
+    )
+
+    assert add_help_starters(tmp_path, starters) == 6
+    own = get_document(tmp_path, starters[0].slug)
+    assert own is not None and own.markdown == "# Mine"
+    # Its only article exists already, so the topic would have been empty.
+    assert "devices" not in [topic.id for topic in load_help(tmp_path).topics]
+
+
+def test_backup_of_the_compose_folder_includes_the_help(root: Path, tmp_path: Path) -> None:
+    _add(root, "install")
+    (root / "docker-compose.yml").write_text("services: {}", encoding="utf-8")
+    worker = object.__new__(BackupWorker)
+    worker.settings = settings_stub(
+        BACKUP_COMPOSE_SOURCE_DIR=str(root),
+        BACKUP_COMPOSE_EXCLUDE_DIRS="",
+        WEBAPP_THEMES_DIR=str(root / "data" / "themes"),
+    )
+    target = tmp_path.parent / f"{tmp_path.name}-staged"
+
+    worker._stage_compose_source(target, [])
+
+    for name in ("index.json", "help.json"):
+        assert (target / "data" / "docs" / name).read_bytes() == (
+            root / "data" / "docs" / name
+        ).read_bytes()

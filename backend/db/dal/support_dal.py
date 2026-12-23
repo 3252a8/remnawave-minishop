@@ -107,6 +107,7 @@ async def create_ticket(
     first_message_format: str = "text",
     image_id: str | None = None,
     additional_image_ids: Sequence[str] = (),
+    help_article: str | None = None,
 ) -> SupportTicket:
     now = datetime.now(UTC)
     ticket = SupportTicket(
@@ -121,6 +122,7 @@ async def create_ticket(
         unread_user_count=0,
         admin_last_notified_at=now,
         admin_last_emailed_at=now,
+        help_article=help_article,
     )
     session.add(ticket)
     await session.flush()
@@ -143,6 +145,17 @@ async def create_ticket(
     await session.flush()
     await session.refresh(ticket)
     return ticket
+
+
+async def rename_help_article(session: AsyncSession, slug: str, new_slug: str) -> None:
+    """Follow an article that got another address."""
+
+    await session.execute(
+        update(SupportTicket)
+        .where(SupportTicket.help_article == slug)
+        .values(help_article=new_slug)
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def add_message(

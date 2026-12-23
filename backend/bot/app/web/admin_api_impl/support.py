@@ -34,9 +34,11 @@ from bot.app.web.support_schemas import (
     EmptyObjectOut,
     SupportCategoryOut,
     SupportMessageButtonOut,
+    SupportTicketHelpArticleOut,
     SupportTicketOut,
     SupportTypingIn,
 )
+from bot.app.web.webapp.asset_paths import APP_ROOT
 from bot.app.web.webapp.payloads import SupportCategory
 from bot.services.broadcast_personalization import (
     known_shortcodes,
@@ -57,6 +59,7 @@ from bot.services.support_message_buttons import (
 )
 from bot.services.support_presence import is_support_typing, set_support_typing
 from bot.services.support_service import TicketNotFound
+from config.document_help import help_article_title
 from db.dal import partner_dal, support_dal, user_dal
 from db.models import SupportTicket, SupportTicketMessage, User
 
@@ -118,7 +121,13 @@ register_contract(
                 "plugin_categories": {"type": "array", "items": schema_ref(SupportCategoryOut)},
             }
         ),
-        models=(AdminSupportTicketOut, AdminSupportUserOut, EmptyObjectOut, SupportCategoryOut),
+        models=(
+            SupportTicketHelpArticleOut,
+            AdminSupportTicketOut,
+            AdminSupportUserOut,
+            EmptyObjectOut,
+            SupportCategoryOut,
+        ),
     ),
 )
 register_contract(
@@ -142,6 +151,7 @@ register_contract(
         ),
         models=(
             AdminSupportMessageOut,
+            SupportTicketHelpArticleOut,
             AdminSupportTicketOut,
             AdminSupportUserOut,
             AdminSupportUserSnapshotOut,
@@ -220,6 +230,14 @@ def _invalid_request_payload_response(_exc: Exception) -> web.Response:
 
 def _support_ticket_payload(ticket: SupportTicket) -> dict[str, Any]:
     return SupportTicketOut.from_orm_ticket(ticket).model_dump(mode="json")
+
+
+def _help_article_payload(ticket: SupportTicket) -> dict[str, Any] | None:
+    slug = ticket.__dict__.get("help_article")
+    title = help_article_title(APP_ROOT, slug) if slug else None
+    if not title:
+        return None
+    return SupportTicketHelpArticleOut(slug=str(slug), title=title).model_dump(mode="json")
 
 
 def _user_display_name(user: User | None) -> str | None:
@@ -312,6 +330,7 @@ async def admin_support_ticket_detail_route(request: web.Request) -> web.Respons
             "ticket": {
                 **_support_ticket_payload(ticket),
                 "user": _admin_support_user_payload(user),
+                "help_article": _help_article_payload(ticket),
             },
             "messages": [_support_message_payload(m, authors=authors) for m in messages],
             "user_snapshot": snapshot,

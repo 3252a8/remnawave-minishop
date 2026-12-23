@@ -31,11 +31,13 @@ from bot.services.support_payment_body import SupportPaymentUnavailable
 from bot.services.support_presence import is_support_typing, set_support_typing
 from bot.services.support_service import TicketForbidden, TicketNotFound, TicketRateLimited
 from bot.services.telegram_emoji_catalog import TelegramEmojiError, media
+from config.document_help import published_help_article
 from config.telegram_menu import CUSTOM_EMOJI_ID_RE
 from db.dal import support_dal, user_dal
 from db.dal.support_payment_dal import SUPPORT_PAYMENT_RECENT_DAYS, list_support_payments
 from db.models import SupportTicket, SupportTicketMessage
 
+from .asset_paths import APP_ROOT
 from .common import (
     _json_error,
     _parse_model_payload,
@@ -142,6 +144,13 @@ async def support_create_ticket_route(request: web.Request) -> web.Response:
             body_format=payload.body_format,
             images=images,
             payment_id=payload.payment_id,
+            # An article taken down while the customer was writing is no reason to
+            # refuse the ticket: it is sent without the link.
+            help_article=(
+                published_help_article(APP_ROOT, payload.help_article)
+                if payload.help_article
+                else None
+            ),
         )
     except SupportPaymentUnavailable:
         return _json_error(

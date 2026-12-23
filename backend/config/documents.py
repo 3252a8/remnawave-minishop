@@ -2,32 +2,35 @@
 
 from __future__ import annotations
 
-import errno
 import hashlib
 import json
-import os
 import re
-import sys
-import threading
-import time
-from collections.abc import Iterator
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Literal
+
+from .document_help_file import HelpArticle, HelpIndex, read_help_index, write_help_index
+from .document_storage import (
+    DocumentConflictError,
+    DocumentError,
+    DocumentNotFoundError,
+    DocumentStorageError,
+    normalize_document_slug,
+)
+from .document_storage import assert_storage_directories as _assert_storage_directories
+from .document_storage import atomic_write as _atomic_write
+from .document_storage import bodies_dir as _bodies_dir
+from .document_storage import documents_root as _documents_root
+from .document_storage import locked_storage as _locked_storage
 
 MAX_DOCUMENT_BYTES = 512 * 1024
 MAX_DOCUMENT_TITLE_LENGTH = 160
 MAX_DOCUMENT_GROUP_TITLE_LENGTH = 120
-MAX_DOCUMENT_SLUG_LENGTH = 256
 DOCUMENTS_INDEX_VERSION = 1
 DOCUMENTS_INDEX_NAME = "index.json"
-DOCUMENTS_BODIES_DIR_NAME = "bodies"
 DocumentRole = Literal["none", "privacy_policy", "user_agreement"]
 DOCUMENT_ROLES = frozenset({"none", "privacy_policy", "user_agreement"})
-_SLUG_SEGMENT = r"[a-z0-9][a-z0-9-]{0,63}"
-_SLUG_RE = re.compile(rf"^{_SLUG_SEGMENT}(?:/{_SLUG_SEGMENT})*$")
 DOCUMENT_RESERVED_ROOTS = frozenset(
     {
         "admin",
@@ -59,23 +62,6 @@ DOCUMENT_RESERVED_ROOTS = frozenset(
         "webapp-uploaded-logo",
     }
 )
-_DOCUMENTS_LOCK = threading.RLock()
-
-
-class DocumentError(ValueError):
-    """Base error for document storage operations."""
-
-
-class DocumentNotFoundError(DocumentError):
-    """Raised when a requested document does not exist."""
-
-
-class DocumentConflictError(DocumentError):
-    """Raised when a slug or singleton legal role is already used."""
-
-
-class DocumentStorageError(DocumentError):
-    """Raised when persisted document data is malformed or cannot be written."""
 
 
 @dataclass(frozen=True)
@@ -94,11 +80,11 @@ class Document(DocumentMetadata):
     markdown: str = ""
 
 
-def normalize_document_slug(value: object) -> str:
-    slug = str(value or "").strip().lower().lstrip("/")
-    if len(slug) > MAX_DOCUMENT_SLUG_LENGTH or not _SLUG_RE.fullmatch(slug):
-        raise DocumentError("document slug is invalid")
-    return slug
+@dataclass(frozen=True)
+class HelpPlacement:
+    """What to do with a document's place in the help; ``article=None`` takes it out."""
+
+    article: HelpArticle | None
 
 
 def document_public_path(slug: object) -> str:
@@ -182,24 +168,8 @@ def normalize_document_metadata(
     )
 
 
-def _documents_root(app_root: Path) -> Path:
-    return app_root / "data" / "docs"
-
-
 def _index_path(app_root: Path) -> Path:
     return _documents_root(app_root) / DOCUMENTS_INDEX_NAME
-
-
-def _bodies_dir(app_root: Path) -> Path:
-    return _documents_root(app_root) / DOCUMENTS_BODIES_DIR_NAME
-
-
-def _assert_storage_directories(app_root: Path) -> None:
-    root = _documents_root(app_root)
-    bodies = _bodies_dir(app_root)
-    for path in (root, bodies):
-        if path.is_symlink() or (path.exists() and not path.is_dir()):
-            raise DocumentStorageError("document storage has an unsafe directory")
 
 
 def _body_name(slug: str, markdown: str) -> str:
@@ -219,73 +189,6 @@ def _body_path(app_root: Path, body_name: str) -> Path:
     _assert_storage_directories(app_root)
     path = _bodies_dir(app_root) / body_name
     return path
-
-
-@contextmanager
-def _locked_storage(app_root: Path) -> Iterator[None]:
-    """Serialize metadata changes across threads and backend worker processes."""
-
-    with _DOCUMENTS_LOCK:
-        lock_path = _documents_root(app_root) / ".lock"
-        try:
-            _assert_storage_directories(app_root)
-            lock_path.parent.mkdir(parents=True, exist_ok=True)
-            with lock_path.open("a+b") as lock_file:
-                if sys.platform == "win32":
-                    import msvcrt
-
-                    lock_file.seek(0, os.SEEK_END)
-                    if lock_file.tell() == 0:
-                        lock_file.write(b"\0")
-                        lock_file.flush()
-                    while True:
-                        lock_file.seek(0)
-                        try:
-                            msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
-                            break
-                        except OSError as exc:
-                            if exc.errno != errno.EACCES:
-                                raise
-                            time.sleep(0.05)
-                else:
-                    import fcntl
-
-                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    if sys.platform == "win32":
-                        import msvcrt
-
-                        lock_file.seek(0)
-                        msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
-                    else:
-                        import fcntl
-
-                        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-        except OSError as exc:
-            raise DocumentStorageError("could not lock document storage") from exc
-
-
-def _atomic_write(path: Path, body: bytes) -> None:
-    temporary_path: Path | None = None
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(
-            mode="wb", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
-        ) as temporary:
-            temporary.write(body)
-            temporary.flush()
-            os.fsync(temporary.fileno())
-            temporary_path = Path(temporary.name)
-        os.replace(temporary_path, path)
-        temporary_path = None
-    except OSError as exc:
-        raise DocumentStorageError("could not write document storage") from exc
-    finally:
-        if temporary_path is not None:
-            with suppress(OSError):
-                temporary_path.unlink(missing_ok=True)
 
 
 def _record(metadata: DocumentMetadata, body_name: str) -> dict[str, object]:
@@ -380,6 +283,66 @@ def _write_records(app_root: Path, records: list[tuple[DocumentMetadata, str]]) 
         "utf-8"
     )
     _atomic_write(_index_path(app_root), body)
+
+
+def _changed_help(
+    app_root: Path,
+    records: list[tuple[DocumentMetadata, str]],
+    *,
+    previous_slug: str | None,
+    slug: str | None,
+    placement: HelpPlacement | None,
+) -> HelpIndex | None:
+    """Return the help after a document change, or ``None`` when it stays as it is.
+
+    A help index that cannot be read stops only a change of the help itself: documents
+    are edited, renamed and deleted without it, as they were before it existed.
+    """
+
+    try:
+        current = read_help_index(app_root)
+    except DocumentStorageError:
+        if placement is not None:
+            raise
+        return None
+    changed = current
+    if placement is not None and slug is not None:
+        changed = (
+            changed.without(previous_slug or slug)
+            if placement.article is None
+            else changed.with_article(placement.article, previous_slug=previous_slug)
+        )
+    elif previous_slug is not None:
+        changed = (
+            changed.without(previous_slug) if slug is None else changed.renamed(previous_slug, slug)
+        )
+    if changed == current:
+        return None
+    known = {metadata.slug for metadata, _ in records}
+    return HelpIndex(
+        topics=changed.topics,
+        articles=tuple(article for article in changed.articles if article.slug in known),
+    )
+
+
+def _write_records_with_help(
+    app_root: Path,
+    records: list[tuple[DocumentMetadata, str]],
+    help_index: HelpIndex | None,
+) -> None:
+    """Write both indexes so that a failure leaves neither of them changed."""
+
+    if help_index is None:
+        _write_records(app_root, records)
+        return
+    previous = read_help_index(app_root)
+    write_help_index(app_root, help_index)
+    try:
+        _write_records(app_root, records)
+    except DocumentError:
+        with suppress(DocumentError):
+            write_help_index(app_root, previous)
+        raise
 
 
 def _read_markdown(app_root: Path, slug: str, body_name: str) -> str | None:
@@ -494,18 +457,30 @@ def bootstrap_legacy_documents(app_root: Path) -> None:
         _bootstrap_legacy_documents(app_root)
 
 
+def read_document_metadata(app_root: Path) -> list[DocumentMetadata]:
+    """List what the index names, for a caller that already holds the storage lock."""
+
+    return [metadata for metadata, _ in _read_records(app_root)]
+
+
+def read_documents(app_root: Path, *, bootstrap_legacy: bool = True) -> list[Document]:
+    """List documents for a caller that already holds the storage lock."""
+
+    if bootstrap_legacy:
+        _bootstrap_legacy_documents(app_root)
+    documents = [
+        Document(**asdict(metadata), markdown=markdown)
+        for metadata, body_name in _read_records(app_root)
+        if (markdown := _read_markdown(app_root, metadata.slug, body_name)) is not None
+    ]
+    return _ordered(documents)
+
+
 def list_documents(app_root: Path, *, bootstrap_legacy: bool = True) -> list[Document]:
     """Return every indexed document whose separately stored body validates."""
 
     with _locked_storage(app_root):
-        if bootstrap_legacy:
-            _bootstrap_legacy_documents(app_root)
-        documents = [
-            Document(**asdict(metadata), markdown=markdown)
-            for metadata, body_name in _read_records(app_root)
-            if (markdown := _read_markdown(app_root, metadata.slug, body_name)) is not None
-        ]
-        return _ordered(documents)
+        return read_documents(app_root, bootstrap_legacy=bootstrap_legacy)
 
 
 def get_document(app_root: Path, slug: object, *, bootstrap_legacy: bool = True) -> Document | None:
@@ -536,7 +511,13 @@ def get_document_by_role(
     )
 
 
-def create_document(app_root: Path, metadata: DocumentMetadata, markdown: object) -> Document:
+def create_document(
+    app_root: Path,
+    metadata: DocumentMetadata,
+    markdown: object,
+    *,
+    placement: HelpPlacement | None = None,
+) -> Document:
     with _locked_storage(app_root):
         body = _normalize_markdown(markdown)
         records = _read_records(app_root)
@@ -545,16 +526,50 @@ def create_document(app_root: Path, metadata: DocumentMetadata, markdown: object
         ):
             raise DocumentConflictError("document slug or role already exists")
         body_name = _write_new_body(app_root, metadata, body)
+        records = [*records, (metadata, body_name)]
         try:
-            _write_records(app_root, [*records, (metadata, body_name)])
+            changed_help = _changed_help(
+                app_root,
+                records,
+                previous_slug=None,
+                slug=metadata.slug,
+                placement=placement,
+            )
+            _write_records_with_help(app_root, records, changed_help)
         except DocumentError:
             _remove_body(app_root, body_name)
             raise
         return Document(**asdict(metadata), markdown=body)
 
 
+def add_documents(
+    app_root: Path,
+    additions: list[tuple[DocumentMetadata, str]],
+    help_index: HelpIndex,
+) -> None:
+    """Add several documents and the help that names them; the caller holds the lock."""
+
+    records = _read_records(app_root)
+    bodies: list[str] = []
+    try:
+        for metadata, markdown in additions:
+            body_name = _write_new_body(app_root, metadata, _normalize_markdown(markdown))
+            bodies.append(body_name)
+            records.append((metadata, body_name))
+        _write_records_with_help(app_root, records, help_index)
+    except DocumentError:
+        for body_name in bodies:
+            _remove_body(app_root, body_name)
+        raise
+
+
 def update_document(
-    app_root: Path, slug: object, metadata: DocumentMetadata, markdown: object
+    app_root: Path,
+    slug: object,
+    metadata: DocumentMetadata,
+    markdown: object,
+    *,
+    placement: HelpPlacement | None = None,
 ) -> Document:
     with _locked_storage(app_root):
         normalized_slug = normalize_document_slug(slug)
@@ -578,7 +593,14 @@ def update_document(
             for item, body_name in records
         ]
         try:
-            _write_records(app_root, replaced)
+            changed_help = _changed_help(
+                app_root,
+                replaced,
+                previous_slug=normalized_slug,
+                slug=metadata.slug,
+                placement=placement,
+            )
+            _write_records_with_help(app_root, replaced, changed_help)
         except DocumentError:
             if new_body_name != previous[1]:
                 _remove_body(app_root, new_body_name)
@@ -597,6 +619,9 @@ def delete_document(app_root: Path, slug: object) -> None:
         if not removed:
             raise DocumentNotFoundError("document does not exist")
         remaining = [(item, name) for item, name in records if item.slug != normalized_slug]
-        _write_records(app_root, remaining)
+        changed_help = _changed_help(
+            app_root, remaining, previous_slug=normalized_slug, slug=None, placement=None
+        )
+        _write_records_with_help(app_root, remaining, changed_help)
         with suppress(OSError):
             _body_path(app_root, removed[0][1]).unlink(missing_ok=True)

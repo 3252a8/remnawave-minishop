@@ -1,0 +1,212 @@
+"""The help built from public documents: its model and its own index file.
+
+``help.json`` lies next to the document index instead of inside it on purpose. An
+older release rewrites ``index.json`` with the fields it knows, so anything added
+there would be lost by one edit after a rollback; a file it has never heard of is
+left alone, and the documents themselves stay exactly as readable as before.
+
+An entry whose document is gone (renamed or deleted by such an older release) is not
+an error: readers skip it and the next change drops it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Literal, get_args
+
+from .document_storage import (
+    DocumentError,
+    DocumentStorageError,
+    assert_storage_directories,
+    atomic_write,
+    documents_root,
+    normalize_document_slug,
+)
+
+HELP_INDEX_NAME = "help.json"
+HELP_INDEX_VERSION = 1
+MAX_HELP_TOPICS = 30
+MAX_HELP_ARTICLES = 100
+MAX_HELP_TOPIC_ID_LENGTH = 48
+MAX_HELP_TOPIC_TITLE_LENGTH = 80
+MAX_HELP_ICON_LENGTH = 48
+DEFAULT_HELP_ICON = "CircleQuestionMark"
+
+HelpAction = Literal["none", "install", "renew", "traffic", "devices", "payments"]
+HELP_ACTIONS: tuple[HelpAction, ...] = get_args(HelpAction)
+
+HELP_TOPIC_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,47}$"
+HELP_ICON_PATTERN = r"^[A-Z][A-Za-z0-9]{0,47}$"
+_TOPIC_ID_RE = re.compile(HELP_TOPIC_ID_PATTERN)
+_ICON_RE = re.compile(HELP_ICON_PATTERN)
+
+
+@dataclass(frozen=True)
+class HelpTopic:
+    id: str
+    title: str
+    icon: str = DEFAULT_HELP_ICON
+
+
+@dataclass(frozen=True)
+class HelpArticle:
+    """The place of one document in the help."""
+
+    slug: str
+    topic: str
+    action: HelpAction = "none"
+    enabled: bool = False
+
+
+@dataclass(frozen=True)
+class HelpIndex:
+    """Topics and articles in the order the customer sees them."""
+
+    topics: tuple[HelpTopic, ...] = ()
+    articles: tuple[HelpArticle, ...] = ()
+
+    def article(self, slug: str) -> HelpArticle | None:
+        return next((item for item in self.articles if item.slug == slug), None)
+
+    def in_topic(self, topic_id: str) -> tuple[HelpArticle, ...]:
+        return tuple(item for item in self.articles if item.topic == topic_id)
+
+    def with_article(self, article: HelpArticle, *, previous_slug: str | None = None) -> HelpIndex:
+        """Put an article in: where it was within its topic, or last in a new one."""
+
+        slug = previous_slug or article.slug
+        current = self.article(slug)
+        if current is not None and current.topic == article.topic:
+            articles = tuple(article if item.slug == slug else item for item in self.articles)
+        else:
+            articles = (*(item for item in self.articles if item.slug != slug), article)
+        return replace(self, articles=articles)
+
+    def renamed(self, slug: str, new_slug: str) -> HelpIndex:
+        return replace(
+            self,
+            articles=tuple(
+                replace(item, slug=new_slug) if item.slug == slug else item
+                for item in self.articles
+                # A leftover of a deleted document must not claim the name twice.
+                if item.slug != new_slug or slug == new_slug
+            ),
+        )
+
+    def without(self, slug: str) -> HelpIndex:
+        return replace(self, articles=tuple(item for item in self.articles if item.slug != slug))
+
+
+def normalize_help_topic(*, topic_id: object, title: object, icon: object) -> HelpTopic:
+    normalized_id = str(topic_id or "").strip()
+    normalized_title = " ".join(str(title or "").split())
+    normalized_icon = str(icon or "").strip() or DEFAULT_HELP_ICON
+    if not _TOPIC_ID_RE.fullmatch(normalized_id):
+        raise DocumentError("help topic id is invalid")
+    if not normalized_title or len(normalized_title) > MAX_HELP_TOPIC_TITLE_LENGTH:
+        raise DocumentError("help topic title is invalid")
+    if not _ICON_RE.fullmatch(normalized_icon):
+        raise DocumentError("help topic icon is invalid")
+    return HelpTopic(id=normalized_id, title=normalized_title, icon=normalized_icon)
+
+
+def normalize_help_action(value: object) -> HelpAction:
+    for action in HELP_ACTIONS:
+        if value == action:
+            return action
+    raise DocumentError("help action is invalid")
+
+
+def _stored_action(value: object) -> HelpAction:
+    """An action a newer release added is no button here, not a broken file."""
+
+    return next((action for action in HELP_ACTIONS if value == action), "none")
+
+
+def validate_help_index(index: HelpIndex) -> HelpIndex:
+    """Reject an index that names a topic twice or places an article nowhere."""
+
+    topic_ids = {topic.id for topic in index.topics}
+    if len(topic_ids) != len(index.topics) or len(index.topics) > MAX_HELP_TOPICS:
+        raise DocumentError("help topics are invalid")
+    slugs = {article.slug for article in index.articles}
+    if len(slugs) != len(index.articles) or len(index.articles) > MAX_HELP_ARTICLES:
+        raise DocumentError("help articles are invalid")
+    if any(article.topic not in topic_ids for article in index.articles):
+        raise DocumentError("help article has an unknown topic")
+    return index
+
+
+def _help_path(app_root: Path) -> Path:
+    path = documents_root(app_root) / HELP_INDEX_NAME
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise DocumentStorageError("help index is unsafe")
+    return path
+
+
+def read_help_index(app_root: Path) -> HelpIndex:
+    """Read the stored help; a storage error never says anything about documents."""
+
+    assert_storage_directories(app_root)
+    path = _help_path(app_root)
+    if not path.exists():
+        return HelpIndex()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise DocumentStorageError("help index is unreadable") from exc
+    if not isinstance(raw, dict) or raw.get("version") != HELP_INDEX_VERSION:
+        raise DocumentStorageError("help index has an unsupported version")
+    raw_topics, raw_articles = raw.get("topics"), raw.get("articles")
+    if not isinstance(raw_topics, list) or not isinstance(raw_articles, list):
+        raise DocumentStorageError("help index is malformed")
+    try:
+        return validate_help_index(
+            HelpIndex(
+                topics=tuple(
+                    normalize_help_topic(
+                        topic_id=item["id"], title=item["title"], icon=item.get("icon")
+                    )
+                    for item in raw_topics
+                ),
+                articles=tuple(
+                    HelpArticle(
+                        slug=normalize_document_slug(item["slug"]),
+                        topic=str(item["topic"]),
+                        action=_stored_action(item.get("action")),
+                        enabled=item.get("enabled") is True,
+                    )
+                    for item in raw_articles
+                ),
+            )
+        )
+    except (DocumentError, AttributeError, KeyError, TypeError) as exc:
+        raise DocumentStorageError("help index is malformed") from exc
+
+
+def write_help_index(app_root: Path, index: HelpIndex) -> None:
+    """Replace the stored help atomically; the caller holds the document lock."""
+
+    validate_help_index(index)
+    payload = {
+        "version": HELP_INDEX_VERSION,
+        "topics": [
+            {"id": topic.id, "title": topic.title, "icon": topic.icon} for topic in index.topics
+        ],
+        "articles": [
+            {
+                "slug": article.slug,
+                "topic": article.topic,
+                "action": article.action,
+                "enabled": article.enabled,
+            }
+            for article in index.articles
+        ],
+    }
+    atomic_write(
+        _help_path(app_root),
+        (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+    )
