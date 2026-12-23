@@ -44,6 +44,7 @@
     paymentId: string;
     body: string;
     article: string;
+    articleSubject: string;
     maxSubjectLength: number;
     open: boolean;
     subject: string;
@@ -169,6 +170,7 @@
       paymentId,
       body,
       article: articleSlug,
+      articleSubject,
       open: createOpen,
       maxSubjectLength,
     });
@@ -280,7 +282,7 @@
     paymentId = typeof draft?.paymentId === "string" ? draft.paymentId : "";
     body = typeof draft?.body === "string" ? draft.body.slice(0, DRAFT_BODY_STORAGE_CAP) : "";
     articleSlug = typeof draft?.article === "string" ? draft.article : "";
-    articleSubject = articleSlug ? subject : "";
+    articleSubject = typeof draft?.articleSubject === "string" ? draft.articleSubject : "";
     loadedCreateDraftScope = scope;
   }
 
@@ -300,6 +302,7 @@
       paymentId: draft.paymentId,
       body: draftBody,
       article: draft.article,
+      articleSubject: draft.articleSubject,
       open: draft.open || Boolean(draftSubject.trim() || draftBody.trim()),
     });
   }

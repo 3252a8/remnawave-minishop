@@ -172,6 +172,9 @@ test.describe("a customer on a phone", () => {
     await suggestions.locator(".help-row").click();
     await page.getByRole("button", { name: ru.wa_help_write }).click();
     await expect(subject).toHaveValue("Не могу продлить подписку");
+    // Also after a reload it is the customer's subject, not the title of the article.
+    await page.reload();
+    await expect(page.locator("[data-help-note]")).toBeVisible();
     await page.getByRole("button", { name: ru.wa_help_ticket_note_remove }).click();
     await expect(subject).toHaveValue("Не могу продлить подписку");
     await page.locator(".ticket-composer-send").click();
@@ -189,6 +192,11 @@ test.describe("a customer on a phone", () => {
     // There is nothing behind a shared link, so back leads to the topic.
     await page.getByRole("button", { name: ru.wa_back, exact: true }).click();
     await expect(page).toHaveURL(/\/support\/topics\/connect/);
+    // And from the topic up to the section, not down to the article again.
+    await page.getByRole("button", { name: ru.wa_back, exact: true }).click();
+    await expect(helpCard(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/support$/);
+    await page.goto("/demo/runtime/support/topics/connect");
     await page.locator('[data-help-article="guides/install"]').click();
     // The thanks does not depend on the shop: here it has failed to count the answer.
     const failed = page.waitForResponse((response) => response.url().endsWith("/help/helped"));
@@ -504,6 +512,54 @@ test.describe("the owner", () => {
         return counts.textContent();
       })
       .toBe("Помогло 42 · Написали 0");
+  });
+
+  test("two administrators do not undo each other's changes", async ({ page, context }) => {
+    const other = await context.newPage();
+    await other.setViewportSize({ width: 1280, height: 1000 });
+    await other.goto("/demo/runtime/admin/documents");
+    await expect(other.locator("[data-help-row]")).toHaveCount(12);
+    const editor = page.locator(".admin-document-editor");
+    const otherEditor = other.locator(".admin-document-editor");
+    const save = (where: typeof editor) => where.getByRole("button", { name: "Сохранить" }).click();
+
+    // One renames a topic, the other moves an article in the list loaded before.
+    await page.getByRole("button", { name: "Изменить тему «Подключение»" }).click();
+    const topicDialog = page.locator(".admin-help-topic-dialog");
+    await topicDialog.getByRole("textbox").fill("Начало работы");
+    await save(topicDialog);
+    await expect(topicDialog).toHaveCount(0);
+    await saved(page, (help) => JSON.stringify(help).includes("Начало работы"));
+    const order = await rows(page);
+    await other.getByRole("button", { name: "Переместить статью «Как продлить подписку»" }).focus();
+    await other.keyboard.press("ArrowUp");
+    await toast(other, ru.admin_help_layout_changed);
+    await expect(other.locator('[data-help-row="topic:connect"]')).toContainText("Начало работы");
+    expect(await rows(other)).toEqual(order);
+
+    // A new topic whose article could not be saved is not left behind, and the article is
+    // saved on the next attempt.
+    for (const form of [editor, otherEditor]) {
+      await form.page().locator('[data-help-topic-add="connect"]').click();
+      await form.getByRole("textbox", { name: ru.admin_help_question }).fill("Router setup");
+      await form.locator(".ProseMirror").fill("Откройте настройки роутера.");
+    }
+    await save(editor);
+    await expect(editor).toHaveCount(0);
+    await otherEditor.getByRole("combobox", { name: "Тема", exact: true }).click();
+    await other.getByRole("option", { name: ru.admin_help_topic_add_option }).click();
+    await otherEditor.getByRole("textbox", { name: ru.admin_help_topic_name }).fill("Роутеры");
+    await save(otherEditor);
+    await toast(other, ru.admin_documents_conflict);
+    expect(await other.evaluate(() => localStorage.getItem("minishop-demo-help"))).not.toContain(
+      "Роутеры"
+    );
+    await otherEditor.locator("summary").click();
+    await otherEditor.locator('[data-field="slug"] input').fill("router-setup-office");
+    await save(otherEditor);
+    await expect(otherEditor).toHaveCount(0);
+    await expect(other.locator('[data-help-row="topic:routery"]')).toBeVisible();
+    await expect(other.locator('[data-help-row="article:router-setup-office"]')).toBeVisible();
   });
 
   test("an own link made in one tab works in the customer's tab", async ({ page, context }) => {

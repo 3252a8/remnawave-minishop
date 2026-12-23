@@ -18,12 +18,12 @@ export function createSupportNavigation(getRoutePrefix: () => string) {
     if (supportViewPath(next) !== supportViewPath(view)) view = next;
   }
 
-  function open(next: SupportView) {
+  function show(next: SupportView, write: "pushState" | "replaceState", nextDepth: number) {
     view = next;
     const target = supportViewPath(next, getRoutePrefix());
     if (usesHistory() && window.location.pathname !== target) {
-      window.history.pushState(
-        { minishopSupportDepth: depth() + 1 },
+      window.history[write](
+        { minishopSupportDepth: nextDepth },
         "",
         `${target}${window.location.search}${window.location.hash}`
       );
@@ -31,10 +31,15 @@ export function createSupportNavigation(getRoutePrefix: () => string) {
     window.scrollTo(0, 0);
   }
 
-  /** Back to where the customer came from, or to `parent` when the view was opened by a link. */
+  const open = (next: SupportView) => show(next, "pushState", depth() + 1);
+
+  /**
+   * Back to where the customer came from, or to `parent` when the view was opened by a link.
+   * The parent takes the place of the view: after it, back would lead down again.
+   */
   function back(parent: SupportView = HOME) {
     if (usesHistory() && depth() > 0) window.history.back();
-    else open(parent);
+    else show(parent, "replaceState", 0);
   }
 
   return {
