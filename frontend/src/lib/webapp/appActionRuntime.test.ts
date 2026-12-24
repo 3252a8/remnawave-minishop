@@ -141,6 +141,19 @@ function createDeps(overrides: Partial<AppActionRuntimeDeps> = {}) {
 }
 
 describe("appActionRuntime", () => {
+  it("refreshes eligibility with the devices section and still loads devices if the profile fails", async () => {
+    const { deps } = createDeps();
+    const runtime = createAppActionRuntime(deps);
+    await runtime.loadDevices(true);
+    expect(deps.loadData).toHaveBeenCalledWith({ fresh: true, preserveView: true });
+    expect(deps.devicesStore.loadDevices).not.toHaveBeenCalled();
+
+    vi.mocked(deps.loadData).mockRejectedValueOnce(new Error("offline"));
+    await runtime.loadDevices(true);
+    expect(deps.showToast).toHaveBeenCalledWith("wa_devices_subscription_refresh_failed");
+    expect(deps.devicesStore.loadDevices).toHaveBeenCalledWith(true, true);
+  });
+
   it("keeps billing modal inputs live through getters", () => {
     const { billingStore, deps, state } = createDeps();
     const runtime = createAppActionRuntime(deps);

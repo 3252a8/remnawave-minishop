@@ -1,7 +1,35 @@
 .appearance-library {
   display: grid;
-  gap: 26px;
+  gap: 16px;
   color: var(--admin-text);
+}
+.appearance-jumps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.appearance-jumps .admin-btn {
+  min-width: 0;
+  white-space: normal;
+  height: auto;
+  padding: 10px 8px;
+  line-height: 1.35;
+}
+.appearance-jumps .admin-btn svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+#appearance-settings,
+#appearance-themes,
+#appearance-banners,
+#appearance-checkout {
+  scroll-margin-top: 16px;
+  min-width: 0;
+}
+@media (max-width: 1060px) {
+  .appearance-jumps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .appearance-library .demo-banner {
   display: flex;
@@ -65,14 +93,14 @@
   margin-left: auto;
 }
 .appearance-library .appearance-unsaved-note {
-  margin: -14px 0 0;
+  margin: 0;
   color: var(--admin-muted);
   font-size: 12px;
 }
 .appearance-library .appearance-preferences-card {
   display: grid;
   gap: 0;
-  padding: 18px;
+  padding: 16px;
   border: 1px solid var(--admin-border);
   border-radius: 13px;
   background: var(--admin-surface);
@@ -121,8 +149,8 @@
 }
 .appearance-library .library-title h3 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: 700;
 }
 .appearance-library .theme-search {
   display: flex;
@@ -464,7 +492,7 @@
     margin-left: 0;
   }
   .appearance-library {
-    gap: 20px;
+    gap: 16px;
   }
   .appearance-library .demo-banner {
     gap: 6px;
@@ -521,8 +549,11 @@
   .appearance-library .theme-description {
     min-height: 0;
   }
+  .appearance-library .theme-card-actions {
+    flex-wrap: wrap;
+  }
   .appearance-library .theme-card-actions > button:not(:last-child) {
-    flex: 1;
+    flex: 1 1 auto;
   }
   .appearance-editor-trigger {
     padding: 13px;

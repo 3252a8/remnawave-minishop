@@ -10,12 +10,13 @@ export type BulkUserAction =
   | { type: "traffic-grant"; kind: "regular" | "premium"; gb: number }
   | { type: "tariff"; tariffKey: string }
   | { type: "extend"; days: number }
-  | { type: "traffic-reset" | "subscription-reissue" | "delete" };
+  | { type: "traffic-reset" | "reset-trial" | "subscription-reissue" | "delete" };
 
 export const bulkUserActionLabels = {
   "traffic-grant": "users_bulk_traffic",
   tariff: "users_bulk_tariff",
   extend: "users_bulk_extend",
+  "reset-trial": "user_btn_reset_trial",
   "traffic-reset": "users_bulk_reset",
   "subscription-reissue": "users_bulk_reissue",
   delete: "users_bulk_delete",

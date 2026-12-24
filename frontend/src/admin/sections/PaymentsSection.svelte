@@ -66,6 +66,13 @@
   {/snippet}
   {#snippet actions()}
     <AdminButton
+      variant={paymentsStore.reviewReceipts ? "primary" : "default"}
+      aria-pressed={paymentsStore.reviewReceipts}
+      disabled={paymentsLoading}
+      onclick={() => paymentsStore.setReviewReceipts(!paymentsStore.reviewReceipts)}
+      >{at("payments_receipts_review")}</AdminButton
+    >
+    <AdminButton
       variant="ghost"
       disabled={paymentsLoading}
       onclick={() => paymentsStore.loadPayments({ refresh: true })}

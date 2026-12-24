@@ -6,13 +6,31 @@ export function settingsSearchTargetKey(): string {
   return window.location.hash.startsWith(prefix) ? window.location.hash.slice(prefix.length) : "";
 }
 
-export function focusSettingsSearchTarget(key: string): boolean {
-  const row = Array.from(document.querySelectorAll<HTMLElement>(".admin-setting")).find((element) =>
-    Array.from(element.querySelectorAll("code")).some((code) => code.textContent === key)
+export function clearSettingsSearchTarget(key: string): void {
+  if (key && settingsSearchTargetKey() === key) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + window.location.search
+    );
+  }
+}
+
+export function settingAnchor(key: string, root: ParentNode = document): HTMLElement | null {
+  return root.querySelector<HTMLElement>(
+    `[data-settings-anchor="${CSS.escape(settingsFieldAnchorKey(key))}"]`
   );
+}
+
+export function focusSettingsSearchTarget(key: string): boolean {
+  const row =
+    settingAnchor(key) ??
+    Array.from(document.querySelectorAll<HTMLElement>(".admin-setting")).find((element) =>
+      Array.from(element.querySelectorAll("code")).some((code) => code.textContent === key)
+    );
   if (!row) return false;
   row.classList.add("is-search-highlighted");
-  row.tabIndex = -1;
+  if (!row.matches("input, button, textarea, select")) row.tabIndex = -1;
   row.focus({ preventScroll: true });
   row.scrollIntoView({ block: "center" });
   return true;

@@ -79,6 +79,18 @@ export function moneySymbol(currency?: string | null): string {
   return code.toUpperCase() === "RUB" ? "₽" : code;
 }
 
+export function formatPaymentTotals(
+  totals: Record<string, number> | undefined,
+  format: (amount: number, currency: string) => string,
+  legacyAmount: number | null | undefined,
+  currency: string | null | undefined
+): string {
+  const entries = Object.entries(totals ?? {});
+  return entries.length
+    ? entries.map(([code, amount]) => format(amount, code)).join(" + ")
+    : format(legacyAmount ?? 0, currency || "RUB");
+}
+
 export function fmtMoney(amount: unknown, currency?: string | null): string {
   return `${fmtAmount(amount)}\u00a0${moneySymbol(currency)}`.trim();
 }

@@ -258,9 +258,9 @@ class AdminPanelActivityTests(unittest.IsolatedAsyncioTestCase):
                 AsyncMock(return_value=active_sub),
             ),
             patch.object(
-                users_module.payment_dal,
-                "get_user_total_paid",
-                AsyncMock(return_value=0),
+                users_detail,
+                "_bulk_user_payment_summaries",
+                AsyncMock(return_value={}),
             ),
             patch.object(
                 users_module.message_log_dal,

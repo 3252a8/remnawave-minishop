@@ -7,7 +7,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -25,7 +25,7 @@ class _FakeBot:
 
 
 class _FakePgDumpBackupWorker(BackupWorker):
-    async def _dump_database(self, dump_path: Path) -> dict[str, object]:
+    async def _dump_database(self, dump_path: Path, *, scheduled: bool) -> dict[str, object]:
         await asyncio.to_thread(dump_path.write_bytes, b"fake custom pg dump")
         return {"migration_ids": ["0001_initial"], "postgres_version": "17"}
 
@@ -59,6 +59,27 @@ def _settings(tmp_path: Path, compose_dir: Path, **overrides) -> Settings:
     }
     values.update(overrides)
     return Settings(**values)
+
+
+@pytest.mark.parametrize("kind", ["scheduled", "manual", "pre-restore", "extension"])
+def test_only_scheduled_dumps_omit_telegram_avatar_rows(tmp_path, kind):
+    settings = _settings(tmp_path, tmp_path / "compose", BACKUP_COMPOSE_ENABLED=False)
+    worker = BackupWorker(settings, _FakeBot())
+    with patch.object(worker, "_dump_database", new_callable=AsyncMock, return_value={}) as dump:
+        asyncio.run(worker.create_backup(backup_type=kind))
+    with (
+        patch("bot.services.backup_worker.shutil.which", return_value="/usr/bin/pg_dump"),
+        patch(
+            "bot.services.backup_worker.subprocess.run", return_value=SimpleNamespace(returncode=0)
+        ) as run,
+    ):
+        worker._run_pg_dump(tmp_path / "shop.dump", "test-snapshot", **dump.await_args.kwargs)
+    command = run.call_args.args[0]
+    assert "--snapshot=test-snapshot" in command
+    exclusions = [arg for arg in command if arg.startswith("--exclude")]
+    assert exclusions == (
+        ["--exclude-table-data=public.user_telegram_avatars"] if kind == "scheduled" else []
+    )
 
 
 def test_backup_worker_creates_archive_with_db_dump_and_compose_snapshot(tmp_path):

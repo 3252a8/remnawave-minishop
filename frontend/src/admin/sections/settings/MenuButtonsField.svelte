@@ -91,24 +91,10 @@
     { value: "webapp", label: at("menu_buttons_kind_webapp", {}, "Web App section") },
     { value: "page", label: at("menu_buttons_kind_page", {}, "Information page") },
   ]);
-  const sectionFallbacks: Record<string, string> = {
-    plans: "Plans and checkout",
-    home: "Home",
-    install: "Connection",
-    trial: "Trial",
-    invite: "Invite friends",
-    partner: "Partner program",
-    devices: "Devices",
-    support: "Support",
-    settings: "Settings",
-    notifications: "Notification settings",
-    "payment-history": "Payment history",
-    status: "Service status",
-  };
   const sectionOptions = $derived([
-    ...[...CUSTOMER_WEBAPP_SECTIONS, "status"].map((section) => ({
+    ...CUSTOMER_WEBAPP_SECTIONS.map((section) => ({
       value: section,
-      label: at(`menu_buttons_section_${section}`, {}, sectionFallbacks[section]),
+      label: at(`menu_buttons_section_${section}`),
     })),
     ...targets.sections.map((section) => ({
       value: section.id,
@@ -243,7 +229,7 @@
       onReorder={(from, to) => commit(reorderMenuButtonDrafts(buttons, from, to))}
     >
       {#snippet children(button: MenuButtonDraft, index: number)}
-        {@const WebappIcon = iconComponent(button.webapp_icon)}
+        {const WebappIcon = $derived(iconComponent(button.webapp_icon))}
         <div class="menu-buttons-presentation">
           <div class="menu-buttons-field">
             <span class="menu-buttons-field-label">

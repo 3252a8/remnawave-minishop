@@ -511,11 +511,13 @@ Callback URL, настройка Google/Yandex, требования passkey, п
 | Переменная | Назначение |
 | --- | --- |
 | `PAYMENT_METHODS_ORDER` | Порядок способов оплаты в выпадающем списке или отдельных кнопках. Для Platega доступны `platega_sbp`, `platega_card`, `platega_crypto`, `platega_international`, `platega_all_methods`, `platega_subscription`; legacy-значение `platega` разворачивается во все варианты. Для RollyPay: `rollypay`, `rollypay_sbp`, `rollypay_card`, `rollypay_international`, `rollypay_crypto`, `rollypay_subscription`. |
-| `PAYMENT_METHODS_DISPLAY_MODE` | Представление способов оплаты в Mini App: компактный `dropdown` (по умолчанию) или отдельные `buttons`. В админке: **Платежи → Оформление оплаты**. |
+| `PAYMENT_METHODS_DISPLAY_MODE` | Представление способов оплаты в Mini App: компактный `dropdown` (по умолчанию) или отдельные `buttons`. Действует в «Классическом» оформлении; в остальных шаблонах вид задаёт блок «Способ оплаты». В админке: **Внешний вид → Оформление покупки**. |
+| `WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT` | Сразу раскрывать ползунки докупок в «Классическом» оформлении. По умолчанию `false`. |
+| `WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED` | Плавно менять цифры в «Классическом» оформлении. По умолчанию `true`. В других [шаблонах](../features/checkout-layouts.md#настройки-классического) оба параметра задаются отдельно. |
 | `SUBSCRIPTION_DAYS_DEVICES_ENABLED` | Докупка устройств за дни оплаченной подписки. По умолчанию `False`; в админке: **Платежи → Оплата днями подписки**. |
 | `SUBSCRIPTION_DAYS_TRAFFIC_ENABLED` | Докупка обычного и премиум-трафика за дни оплаченной подписки. По умолчанию `False`. |
 | `SUBSCRIPTION_DAYS_MIN_REMAINING` | Минимальный остаток срока после докупки: от 1 до 3650 дней, по умолчанию `1`. См. [правила оплаты днями](../features/payments.md#оплата-докупок-днями-подписки). |
-| `SUBSCRIPTION_PURCHASE_DESCRIPTION_ENABLED` | Показывать описание подписки перед выбором срока. |
+| `SUBSCRIPTION_PURCHASE_DESCRIPTION_ENABLED` | Показывать описание подписки при покупке и продлении в Mini App и боте. Место в Mini App задаёт [шаблон оформления](../features/checkout-layouts.md). В админке: **Внешний вид → Оформление покупки**. |
 | `SUBSCRIPTION_PURCHASE_DESCRIPTION_RU` / `SUBSCRIPTION_PURCHASE_DESCRIPTION_EN` | Локализованное описание подписки. |
 | `PAYMENT_REQUEST_TIMEOUT_SECONDS` | Общий таймаут одного API-запроса к платёжному провайдеру, в секундах. По умолчанию `20`. |
 | `PAYMENT_FAILURE_NOTIFICATION_GRACE_SECONDS` | Задержка уведомления о неуспешной оплате. По умолчанию `300`: успешная повторная оплата за это время подавляет устаревшие ошибки; `0` отключает задержку. |
@@ -1167,7 +1169,7 @@ openssl rand -base64 32 | tr '+/' '-_'
 | `LOG_PARTNER_THREAD_ID` | Отдельная тема. Партнёрская программа. |
 | `LOG_PANEL_SYNC_THREAD_ID` | Отдельная тема. Синхронизация панели. |
 | `LOG_DEBUG_THREAD_ID` | Отдельная тема. Отладочные логи сообщений. |
-| `LOG_NEW_USERS` | Логировать новые регистрации. |
+| `LOG_NEW_USERS` | Логировать регистрации, привязки способов входа, [начисления за первую привязку](../features/login-methods.md#награда-за-первую-привязку) и объединения аккаунтов. |
 | `LOG_PAYMENT_FAILURES` | Отправлять в лог-чат сводку ошибок платежей по провайдеру за 10 минут. По умолчанию выключено. Используется тема `LOG_PAYMENTS_THREAD_ID`. |
 | `LOG_PAYMENTS` | Логировать платежи. |
 | `LOG_SUPPORT` | Логировать тикеты поддержки. |

@@ -27,6 +27,8 @@
     periodAriaLabel: string;
     granularityAriaLabel: string;
     plotHeight?: number;
+    /** What the chart is narrowed to, next to the title. */
+    filter?: Snippet;
     chart: Snippet;
   };
 
@@ -45,6 +47,7 @@
     periodAriaLabel,
     granularityAriaLabel,
     plotHeight = 204,
+    filter,
     chart,
   }: Props = $props();
 
@@ -56,7 +59,14 @@
 <div class="admin-revenue-chart" data-stats-chart={chartId}>
   <div class="admin-revenue-chart-head">
     <div>
-      <div class="admin-revenue-chart-title">{title}</div>
+      {#if filter}
+        <div class="admin-revenue-chart-heading">
+          <div class="admin-revenue-chart-title">{title}</div>
+          {@render filter()}
+        </div>
+      {:else}
+        <div class="admin-revenue-chart-title">{title}</div>
+      {/if}
       <p class="admin-revenue-chart-hint admin-muted">{subtitle}</p>
     </div>
     <div class="admin-revenue-chart-toolbar">

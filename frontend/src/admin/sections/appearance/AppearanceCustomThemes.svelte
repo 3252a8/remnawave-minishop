@@ -122,9 +122,9 @@
 <section class="appearance-theme-section">
   {#if customThemes.length}
     {#each customThemes as theme (theme.key)}
-      {@const variant = themeVariant(theme)}
-      {@const selectedVariant = selectedThemeVariant(selectedVariants[theme.key], variant)}
-      {@const tokens = customThemeTokens(theme, selectedVariant)}
+      {const variant = $derived(themeVariant(theme))}
+      {const selectedVariant = $derived(selectedThemeVariant(selectedVariants[theme.key], variant))}
+      {const tokens = $derived(customThemeTokens(theme, selectedVariant))}
       <AppearanceDefaultThemeEditor
         {prepareLogoPreview}
         {at}
@@ -196,8 +196,10 @@
         </summary>
         <div class="appearance-custom-extras-content">
           <label
-            class="admin-theme-card-option"
-            class:is-dirty={isThemePropertyDirty(theme, "use_in_admin")}
+            class={[
+              "admin-theme-card-option",
+              { "is-dirty": isThemePropertyDirty(theme, "use_in_admin") },
+            ]}
           >
             <Checkbox
               checked={theme.use_in_admin !== false}
@@ -210,10 +212,12 @@
           {#if Object.keys(themeCssVariables(theme, selectedVariant)).length}
             <div class="appearance-custom-css-list">
               {#each Object.entries(themeCssVariables(theme, selectedVariant)) as [key, cssValue] (key)}
-                {@const resolvedColor = themeCssPickerHex(theme, key, selectedVariant)}
+                {const resolvedColor = $derived(themeCssPickerHex(theme, key, selectedVariant))}
                 <label
-                  class="appearance-custom-css-row"
-                  class:is-dirty={isThemeTokenDirty(theme, key, selectedVariant)}
+                  class={[
+                    "appearance-custom-css-row",
+                    { "is-dirty": isThemeTokenDirty(theme, key, selectedVariant) },
+                  ]}
                 >
                   <code title={key}>{key}</code>
                   <ColorInput

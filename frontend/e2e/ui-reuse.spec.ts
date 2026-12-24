@@ -11,13 +11,16 @@ const adminUrl = (route: string) =>
   `/demo/runtime/admin/${route}?theme_preview=dark&mock=checkout-addons`;
 
 for (const width of [1440, 390]) {
-  test(`bulk traffic grant preserves only rejected selection at ${width}px`, async ({ page }) => {
+  test(`bulk actions keep rejected users and reset trials only for confirmed targets at ${width}px`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => {
       type Api = (path: string, options?: RequestInit) => Promise<unknown>;
       type Bundle = { mount: (target: HTMLElement, props: { api: Api }) => unknown };
       let bundle: Bundle | undefined;
       const grants: { path: string; body: unknown }[] = [];
+      const resets: string[] = [];
       Object.defineProperty(window, "SubscriptionWebAppAdmin", {
         configurable: true,
         get: () => bundle,
@@ -27,6 +30,11 @@ for (const width of [1440, 390]) {
             mount(target, {
               ...props,
               api: async (path, options) => {
+                if (path.endsWith("/reset-trial")) {
+                  resets.push(`${options?.method} ${path}`);
+                  document.documentElement.dataset.testResets = JSON.stringify(resets);
+                  return { ok: true };
+                }
                 if (!path.endsWith("/traffic-grant")) return props.api(path, options);
                 grants.push({ path, body: JSON.parse(String(options?.body)) });
                 document.documentElement.dataset.testGrants = JSON.stringify(grants);
@@ -81,6 +89,44 @@ for (const width of [1440, 390]) {
     await expect(checkboxes.nth(0)).not.toBeChecked();
     await expect(checkboxes.nth(1)).toBeChecked();
     await expect(checkboxes.nth(2)).not.toBeChecked();
+    await checkboxes.first().press("Space");
+    const reset = page.locator('[data-users-bulk-action="reset-trial"]');
+    const trial = page.getByRole("dialog", { name: "Сбросить триал" });
+    const submit = trial.getByRole("button", { name: "Сбросить триал" });
+    const review = trial.getByRole("button", { name: "Проверить выбор" });
+    const targets = trial.getByRole("checkbox");
+    await actionMenu.click();
+    await reset.click();
+    await expect(trial).toContainText("Активные триалы завершатся сразу");
+    await expect(submit).toBeDisabled();
+    await review.click();
+    await targets.last().click();
+    await page.keyboard.press("Escape");
+    await expect(actionMenu).toBeFocused();
+    await expect(bulk.getByRole("status")).toHaveText("Выбрано: 2");
+    await actionMenu.click();
+    await reset.click();
+    await review.click();
+    const word = trial.getByRole("textbox", { name: /СБРОС/ });
+    await word.fill("СБРОС");
+    await expect(submit).toBeEnabled();
+    await trial.getByRole("listitem").last().click();
+    await expect(targets.last()).not.toBeChecked();
+    await expect(word).toHaveValue("");
+    await targets.first().click();
+    await word.fill("СБРОС");
+    await expect(submit).toBeDisabled();
+    await targets.first().click();
+    await expect(trial).toContainText("Выбрано: 1");
+    await word.fill("сброс");
+    await submit.click();
+    await expect(trial.locator("[data-users-bulk-result]")).toContainText("Выполнено: 1");
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-test-resets",
+      JSON.stringify([`POST ${grants[1].path.replace("/traffic-grant", "/reset-trial")}`])
+    );
+    await trial.getByRole("button", { name: "Закрыть", exact: true }).last().click();
+    await expect(bulk).toBeHidden();
     if (width === 390) {
       const card = page.locator("[data-mobile-user-id]").first();
       const checkbox = card.locator(".admin-user-mobile-status").getByRole("checkbox");
@@ -669,6 +715,11 @@ for (const width of [1440, 768, 390, 320]) {
         });
         const session = await page.context().newCDPSession(page);
         try {
+          // A slow CDP round trip can exceed the 80 ms hold threshold. Drive
+          // the flick at one move per frame independently of runner load.
+          const now = Date.now();
+          await page.clock.install({ time: now });
+          await page.clock.pauseAt(now + 1000);
           await session.send("Input.dispatchTouchEvent", {
             type: "touchStart",
             touchPoints: [{ ...touch, id: 1 }],
@@ -692,12 +743,14 @@ for (const width of [1440, 768, 390, 320]) {
             return { pan: { ...cy.pan() }, zoom: cy.zoom() };
           });
           for (let step = 1; step <= 8; step++) {
+            await page.clock.runFor(16);
             await session.send("Input.dispatchTouchEvent", {
               type: "touchMove",
               touchPoints: [{ x: touch.x + 20 + step * 5, y: touch.y + 10 + step * 2.5, id: 1 }],
             });
           }
           await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await page.clock.resume();
           const touchAfter = await readReleasedViewport();
           expect(touchAfter.pan.x - touchBefore.pan.x).toBeCloseTo(40 * 1.5, 0);
           expect(touchAfter.pan.y - touchBefore.pan.y).toBeCloseTo(20 * 1.5, 0);

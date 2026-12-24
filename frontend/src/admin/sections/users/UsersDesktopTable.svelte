@@ -112,11 +112,10 @@
     getKey={(user) => user.user_id}
   >
     {#snippet children(user)}
-      {@const avatar = resolvedAvatarUrl(user)}
-      {@const badge = panelStatusBadge(user)}
+      {const avatar = $derived(resolvedAvatarUrl(user))}
+      {const badge = $derived(panelStatusBadge(user))}
       <tr
-        class="is-clickable"
-        class:bulk-selected={isSelected(user.user_id)}
+        class={["is-clickable", { "bulk-selected": isSelected(user.user_id) }]}
         data-user-id={user.user_id}
         {@attach openUserOnClick(() => onopen(user))}
       >

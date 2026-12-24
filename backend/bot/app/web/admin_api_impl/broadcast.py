@@ -20,6 +20,7 @@ from bot.app.web.route_contracts import (
     ok_envelope_for,
     register_contract,
 )
+from bot.plugins.extensions.broadcasts import registered_channels
 from bot.services.audience_segmentation import (
     AUDIENCE_ACTIVE_NEVER_CONNECTED,
     AUDIENCE_ADMINS,
@@ -46,6 +47,7 @@ from bot.services.message_image_service import (
     persist_message_image,
     prepare_message_image,
 )
+from bot.services.plugin_broadcasts import plugin_recipients, validate_channels
 from bot.utils import MessageContent, send_message_via_queue
 from bot.utils.message_queue import get_queue_manager
 from bot.utils.ttl_cache import AsyncTTLCache
@@ -66,6 +68,7 @@ from .broadcast_content import (
     resolve_localized_text,
     telegram_markup_for_buttons,
 )
+from .broadcast_drafts import lock_draft, save_draft
 from .common import (
     _error,
     _ok,
@@ -74,6 +77,7 @@ from .response_schemas import (
     AdminBroadcastAudienceCountsOut,
     AdminBroadcastAudienceOut,
     AdminBroadcastButtonOut,
+    AdminBroadcastChannelOut,
     AdminBroadcastCreateOut,
     AdminBroadcastDeleteOut,
     AdminBroadcastFailureOut,
@@ -139,7 +143,11 @@ register_contract(
     "admin_broadcast_audience_counts_route",
     RouteContract(
         response_schema=ok_envelope_for(AdminBroadcastAudienceCountsOut),
-        models=(AdminBroadcastAudienceCountsOut, AdminBroadcastAudienceOut),
+        models=(
+            AdminBroadcastAudienceCountsOut,
+            AdminBroadcastAudienceOut,
+            AdminBroadcastChannelOut,
+        ),
         query_parameters=(
             {
                 "name": "scope",
@@ -527,7 +535,9 @@ def _personal_broadcast_target_id(target: str) -> int | None:
         return None
 
 
-def _broadcast_out(item: AdminBroadcast) -> AdminBroadcastOut:
+def _broadcast_out(
+    item: AdminBroadcast, stats: dict[str, dict[str, int]] | None = None
+) -> AdminBroadcastOut:
     created_at = _utc_datetime(cast(datetime | None, item.created_at))
     updated_at = _utc_datetime(cast(datetime | None, item.updated_at) or created_at)
     image_id = getattr(item, "image_id", None)
@@ -535,6 +545,7 @@ def _broadcast_out(item: AdminBroadcast) -> AdminBroadcastOut:
     return AdminBroadcastOut(
         broadcast_id=int(item.broadcast_id),
         status=str(item.status),
+        survey_id=getattr(item, "survey_id", None),
         target=str(item.target),
         targets=list(getattr(item, "targets", None) or [str(item.target)]),
         channels=[str(value) for value in list(item.channels or [])],
@@ -577,6 +588,7 @@ def _broadcast_out(item: AdminBroadcast) -> AdminBroadcastOut:
         telegram_failed=int(item.telegram_failed or 0),
         email_sent=int(item.email_sent or 0),
         email_failed=int(item.email_failed or 0),
+        channel_stats=stats or {},
         last_error=str(item.last_error) if item.last_error else None,
     )
 
@@ -590,10 +602,31 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
         return _error(400, exc.code, exc.detail)
     from .broadcast_survey import append_survey, survey_matches_preview
 
+    settings: Settings = get_settings(request)
+    if body.save_as_draft:
+        if len(body.buttons) > 4 or any(len(name) > 128 for name in body.targets or [body.target]):
+            return _error(400, "invalid_body")
+        exclude = body.exclude_blocked_telegram
+        if exclude is None:
+            exclude = settings.ADMIN_BROADCAST_EXCLUDE_BLOCKED_TELEGRAM
+        async with get_session_factory(request)() as session:
+            if body.survey_id is not None:
+                from db.survey_models import Survey
+
+                if await session.get(Survey, body.survey_id) is None:
+                    return _error(409, "survey_unavailable")
+            draft = await save_draft(
+                session, actor_id, body, settings.DEFAULT_LANGUAGE or "en", exclude, image
+            )
+            if draft is None:
+                return _error(409, "broadcast_draft_changed")
+            result = AdminBroadcastCreateOut(
+                broadcast=_broadcast_out(draft), target=str(draft.target), channels=body.channels
+            )
+        return _ok(result.model_dump(mode="json"))
     revision = await append_survey(request, body)
     if revision is None:
         return _error(409, "survey_unavailable")
-    settings: Settings = get_settings(request)
     targets = (
         list(dict.fromkeys(value.strip().lower() for value in body.targets))
         if body.targets
@@ -614,7 +647,7 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
         email_subjects.setdefault(default_language, email_subject)
 
     try:
-        channels = normalize_broadcast_channels(body.channels)
+        channels = validate_channels(body.channels, texts)
         resolved_buttons = resolve_broadcast_buttons(
             body.buttons,
             settings=settings,
@@ -675,6 +708,12 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
 
     async_session_factory = get_session_factory(request)
     async with async_session_factory() as session:
+        if body.draft_id is not None:
+            draft = await lock_draft(session, actor_id, body)
+            if draft is None:
+                return _error(409, "broadcast_draft_changed")
+            # Consume only in the same commit as the validated outgoing message.
+            broadcast_dal.consume_draft(draft)
         personal_target_id = _personal_broadcast_target_id(target)
         if body.survey_id is not None and not await survey_matches_preview(
             session, body.survey_id, revision
@@ -685,6 +724,10 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
         )
         if promo_error is not None:
             return promo_error
+        try:
+            selected = await plugin_recipients(session, channels, user_ids)
+        except BroadcastValidationError as exc:
+            return _error(503, exc.code, exc.detail)
         stored_image = await persist_message_image(session, image)
         if personal_target_id is not None:
             audit_text = text or next(iter(texts.values()), "") or "[image]"
@@ -701,6 +744,7 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
             )
         item = await broadcast_dal.create_broadcast(
             session,
+            plugin_recipients=selected,
             actor_id=actor_id,
             target=target,
             targets=targets,
@@ -727,10 +771,22 @@ async def admin_broadcast_route(request: web.Request) -> web.Response:
 
 
 async def admin_broadcasts_list_route(request: web.Request) -> web.Response:
-    _require_admin_user_id(request)
+    actor_id = _require_admin_user_id(request)
     async with get_session_factory(request)() as session:
+        drafts = await broadcast_dal.list_drafts(session, actor_id)
         broadcasts = await broadcast_dal.list_broadcasts(session)
-    payload = AdminBroadcastListOut(broadcasts=[_broadcast_out(item) for item in broadcasts])
+        stats = await broadcast_dal.plugin_channel_stats(
+            session,
+            [
+                int(item.broadcast_id)
+                for item in broadcasts
+                if any(":" in key for key in item.channels)
+            ],
+        )
+    payload = AdminBroadcastListOut(
+        drafts=[_broadcast_out(item) for item in drafts],
+        broadcasts=[_broadcast_out(item, stats.get(int(item.broadcast_id))) for item in broadcasts],
+    )
     return _ok(payload.model_dump(mode="json"))
 
 
@@ -784,10 +840,10 @@ async def admin_broadcast_reschedule_route(request: web.Request) -> web.Response
 
 
 async def admin_broadcast_delete_route(request: web.Request) -> web.Response:
-    _require_admin_user_id(request)
+    actor_id = _require_admin_user_id(request)
     broadcast_id = int(request.match_info["id"])
     async with get_session_factory(request)() as session:
-        item = await broadcast_dal.delete_broadcast(session, broadcast_id)
+        item = await broadcast_dal.delete_broadcast(session, broadcast_id, actor_id=actor_id)
     if item is None:
         return _error(404, "broadcast_not_found")
     payload = AdminBroadcastDeleteOut(broadcast_id=broadcast_id)
@@ -849,6 +905,10 @@ async def admin_broadcast_audience_counts_route(request: web.Request) -> web.Res
 
     return _ok(
         AdminBroadcastAudienceCountsOut(
+            plugin_channels=[
+                AdminBroadcastChannelOut(key=key, label=channel.label, label_key=channel.label_key)
+                for key, channel in registered_channels().items()
+            ],
             counts=counts,
             audiences=[
                 AdminBroadcastAudienceOut(

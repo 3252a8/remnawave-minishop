@@ -243,8 +243,10 @@
             style="border: 0; padding: 0; margin: 0; min-width: 0;"
           >
             <section
-              class="admin-settings-field-group"
-              class:is-dirty={dirtyCount(TRIAL_SWITCH_KEYS, settingsDirty)}
+              class={[
+                "admin-settings-field-group",
+                { "is-dirty": dirtyCount(TRIAL_SWITCH_KEYS, settingsDirty) },
+              ]}
             >
               <header class="admin-settings-field-group-head">
                 <div class="admin-settings-field-group-head-copy">
@@ -269,8 +271,10 @@
               </header>
               <div class="admin-settings-field-group-body">
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_ENABLED", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_ENABLED", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -312,8 +316,10 @@
                   </div>
                 </div>
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_CAPTCHA_ENABLED", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_CAPTCHA_ENABLED", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -369,8 +375,10 @@
             </section>
 
             <section
-              class="admin-settings-field-group"
-              class:is-dirty={dirtyCount(TRIAL_PURCHASE_KEYS, settingsDirty)}
+              class={[
+                "admin-settings-field-group",
+                { "is-dirty": dirtyCount(TRIAL_PURCHASE_KEYS, settingsDirty) },
+              ]}
             >
               <header class="admin-settings-field-group-head">
                 <div class="admin-settings-field-group-head-copy">
@@ -395,8 +403,10 @@
               </header>
               <div class="admin-settings-field-group-body">
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_DAYS_STRATEGY", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_DAYS_STRATEGY", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -443,8 +453,10 @@
             </section>
 
             <section
-              class="admin-settings-field-group"
-              class:is-dirty={dirtyCount(TRIAL_PAYMENT_KEYS, settingsDirty)}
+              class={[
+                "admin-settings-field-group",
+                { "is-dirty": dirtyCount(TRIAL_PAYMENT_KEYS, settingsDirty) },
+              ]}
             >
               <header class="admin-settings-field-group-head">
                 <div class="admin-settings-field-group-head-copy">
@@ -469,8 +481,10 @@
               </header>
               <div class="admin-settings-field-group-body">
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_PAYMENT_ENABLED", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_PAYMENT_ENABLED", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -516,8 +530,10 @@
                   </div>
                 </div>
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_PAYMENT_PRICE", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_PAYMENT_PRICE", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -552,8 +568,10 @@
                   </div>
                 </div>
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_PAYMENT_STARS_PRICE", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_PAYMENT_STARS_PRICE", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -614,8 +632,10 @@
             />
 
             <section
-              class="admin-settings-field-group"
-              class:is-dirty={dirtyCount(TRIAL_RESET_KEYS, settingsDirty)}
+              class={[
+                "admin-settings-field-group",
+                { "is-dirty": dirtyCount(TRIAL_RESET_KEYS, settingsDirty) },
+              ]}
             >
               <header class="admin-settings-field-group-head">
                 <div class="admin-settings-field-group-head-copy">
@@ -640,8 +660,10 @@
               </header>
               <div class="admin-settings-field-group-body">
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_TRAFFIC_STRATEGY", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_TRAFFIC_STRATEGY", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -681,8 +703,10 @@
             </section>
 
             <section
-              class="admin-settings-field-group"
-              class:is-dirty={dirtyCount(TRIAL_SQUAD_KEYS, settingsDirty)}
+              class={[
+                "admin-settings-field-group",
+                { "is-dirty": dirtyCount(TRIAL_SQUAD_KEYS, settingsDirty) },
+              ]}
             >
               <header class="admin-settings-field-group-head">
                 <div class="admin-settings-field-group-head-copy">
@@ -707,8 +731,10 @@
               </header>
               <div class="admin-settings-field-group-body">
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_SQUAD_UUIDS", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_SQUAD_UUIDS", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>
@@ -766,8 +792,10 @@
                   </div>
                 </div>
                 <div
-                  class="admin-setting admin-trial-setting-row"
-                  class:is-dirty={isSettingDirty("TRIAL_PREMIUM_SQUAD_UUIDS", settingsDirty)}
+                  class={[
+                    "admin-setting admin-trial-setting-row",
+                    { "is-dirty": isSettingDirty("TRIAL_PREMIUM_SQUAD_UUIDS", settingsDirty) },
+                  ]}
                 >
                   <div class="admin-setting-meta">
                     <strong>

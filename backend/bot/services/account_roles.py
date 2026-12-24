@@ -50,14 +50,14 @@ async def active_admin_user_ids(session: AsyncSession) -> list[int]:
     return list(result.scalars().all())
 
 
-async def can_ban_account(session: AsyncSession, actor_id: int, target_id: int) -> bool:
+async def can_ban_account(session: AsyncSession, actor_id: int | None, target_id: int) -> bool:
     """Serialize owner protection with role changes until the caller commits."""
     await session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": _ROLE_LOCK_ID})
     if actor_id == target_id:
         return False
     if not await has_role(session, target_id, ROLE_OWNER):
         return True
-    if not await has_role(session, actor_id, ROLE_OWNER):
+    if actor_id is None or not await has_role(session, actor_id, ROLE_OWNER):
         return False
     accessible_owners = await session.scalar(
         select(func.count())

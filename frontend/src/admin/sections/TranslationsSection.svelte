@@ -527,19 +527,20 @@
 {/snippet}
 
 {#snippet renderLocaleEditor(item: TranslationItem, language: TranslationLanguage)}
-  {@const lang = language.code}
-  {@const dirtyEntry = translationsDirty[dirtyKey(lang, item.key)] || null}
-  {@const overridden = isOverridden(item, lang, dirtyEntry)}
-  {@const dirty = isDirty(item, lang, dirtyEntry)}
-  {@const localeId = localePanelId(item.key, lang)}
-  {@const expanded =
+  {const lang = $derived(language.code)}
+  {const dirtyEntry = $derived(translationsDirty[dirtyKey(lang, item.key)] || null)}
+  {const overridden = $derived(isOverridden(item, lang, dirtyEntry))}
+  {const dirty = $derived(isDirty(item, lang, dirtyEntry))}
+  {const localeId = $derived(localePanelId(item.key, lang))}
+  {const expanded = $derived(
     openLocaleEditorSet.has(localeId) ||
-    ((overridden || dirty) && !closedLocaleEditorSet.has(localeId))}
+      ((overridden || dirty) && !closedLocaleEditorSet.has(localeId))
+  )}
   <div
-    class="admin-translation-locale"
-    class:is-overridden={overridden}
-    class:is-dirty={dirty}
-    class:is-expanded={expanded}
+    class={[
+      "admin-translation-locale",
+      { "is-overridden": overridden, "is-dirty": dirty, "is-expanded": expanded },
+    ]}
   >
     <button
       type="button"
@@ -598,7 +599,7 @@
 {/snippet}
 
 {#snippet renderTranslationItem(item: TranslationItem, group: TranslationGroup)}
-  {@const audience = itemAudience(item, group)}
+  {const audience = $derived(itemAudience(item, group))}
   <div class="admin-translation-row">
     <div class="admin-setting-meta">
       <strong>
@@ -672,7 +673,7 @@
     </div>
     <div class="admin-translations-language-list">
       {#each translationLanguages as language (language.code)}
-        <span class="admin-translations-language-chip" class:is-custom={!language.base}>
+        <span class={["admin-translations-language-chip", { "is-custom": !language.base }]}>
           <strong>{language.label}</strong>
           <code>{language.code}</code>
         </span>
@@ -704,7 +705,7 @@
       type="button"
       role="tab"
       aria-selected={scopeFilter === "core"}
-      class:is-active={scopeFilter === "core"}
+      class={{ "is-active": scopeFilter === "core" }}
       data-admin-translation-scope="core"
       onclick={() => {
         scopeFilter = "core";
@@ -719,7 +720,7 @@
       type="button"
       role="tab"
       aria-selected={scopeFilter === "plugins"}
-      class:is-active={scopeFilter === "plugins"}
+      class={{ "is-active": scopeFilter === "plugins" }}
       data-admin-translation-scope="plugins"
       onclick={() => {
         scopeFilter = "plugins";
@@ -738,7 +739,7 @@
         type="button"
         role="tab"
         aria-selected={audienceFilter === option}
-        class:is-active={audienceFilter === option}
+        class={{ "is-active": audienceFilter === option }}
         data-admin-translation-audience={option}
         onclick={() => {
           audienceFilter = option;
@@ -805,18 +806,17 @@
           {#if !section.plugin || openPlugins.includes(section.id)}
             <div class="admin-accordion">
               {#each section.groups as group (groupPanelId(section.id, group.id))}
-                {@const dirtyCount = groupDirtyCount(
-                  group,
-                  translationsDirty,
-                  translationLanguages
+                {const dirtyCount = $derived(
+                  groupDirtyCount(group, translationsDirty, translationLanguages)
                 )}
-                {@const overrideCount =
+                {const overrideCount = $derived(
                   group.storedOverrides ??
-                  groupOverrideCount(group, translationsDirty, translationLanguages)}
-                {@const panelId = groupPanelId(section.id, group.id)}
-                {@const visibleCount = renderedItemCounts[panelId] || PAGE_SIZE}
-                {@const groupOpen = openGroupSet.has(panelId)}
-                {@const groupReady = !group.counts && readyGroupSet.has(panelId)}
+                    groupOverrideCount(group, translationsDirty, translationLanguages)
+                )}
+                {const panelId = $derived(groupPanelId(section.id, group.id))}
+                {const visibleCount = $derived(renderedItemCounts[panelId] || PAGE_SIZE)}
+                {const groupOpen = $derived(openGroupSet.has(panelId))}
+                {const groupReady = $derived(!group.counts && readyGroupSet.has(panelId))}
                 <div
                   class="admin-accordion-item admin-card"
                   data-state={groupOpen ? "open" : "closed"}

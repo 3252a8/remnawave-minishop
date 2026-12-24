@@ -249,7 +249,7 @@ async def _link_telegram_to_user(
 
     new_method = not _telegram_id_for_user(current_user)
     first_link = bool(current_user.email) and new_method
-    await record_method(
+    reward_grant_id = await record_method(
         session, settings, current_user_id, "telegram", str(telegram_id), explicit_link=new_method
     )
     _apply_telegram_profile_to_user(current_user, telegram_user, settings)
@@ -261,6 +261,7 @@ async def _link_telegram_to_user(
             user_id=current_user_id,
             telegram_id=telegram_id,
             first_link=first_link,
+            reward_grant_id=reward_grant_id,
             email=current_user.email,
             username=current_user.username,
             first_name=current_user.first_name,

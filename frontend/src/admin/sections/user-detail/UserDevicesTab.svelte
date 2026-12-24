@@ -270,7 +270,7 @@
                 class="admin-muted">{device.default_name}</div
               >{/if}
             {#if device.admin_note}
-              {@const noteLabel = at("user_device_note_label")}
+              {const noteLabel = $derived(at("user_device_note_label"))}
               <div class="device-private-note" title={noteLabel}>
                 <FileText size={12} aria-hidden="true" />
                 <span><span class="sr-only">{noteLabel}: </span>{device.admin_note}</span>

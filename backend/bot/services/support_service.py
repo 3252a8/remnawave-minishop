@@ -30,6 +30,7 @@ from bot.services.support_message_body import (
     sanitize_support_body,
 )
 from bot.services.support_payment_body import SupportPaymentUnavailable, attach_payment_summary
+from config.documents import Document
 from config.settings import Settings
 from config.settings_models import SupportSettings
 from db.dal import message_log_dal, subscription_dal, support_dal, user_dal
@@ -315,6 +316,7 @@ class SupportService:
         payment_id: int | None = None,
         *,
         images: Sequence[PreparedMessageImage] = (),
+        help_article: Document | None = None,
     ) -> SupportTicket:
         support_settings = self.settings.support_settings
         stored_body, stored_format = self._prepare_body(
@@ -358,6 +360,7 @@ class SupportService:
                 first_message_format=stored_format,
                 image_id=image_id,
                 additional_image_ids=additional_image_ids,
+                help_article=help_article.slug if help_article else None,
             )
             snapshot = await self.build_user_snapshot(user, session=session)
             _created_ticket, initial_messages = await support_dal.get_ticket(
@@ -386,6 +389,7 @@ class SupportService:
                 body_format=stored_format,
                 image_id=image_id,
                 additional_image_ids=additional_image_ids,
+                help_article_title=help_article.title if help_article else None,
             )
         except Exception:
             logger.exception("Failed to notify about support ticket %s", ticket.ticket_id)

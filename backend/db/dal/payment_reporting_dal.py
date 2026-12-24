@@ -109,10 +109,11 @@ async def _daily_revenue_series_utc(
     now = datetime.now(UTC)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     range_start = today_start - timedelta(days=days - 1) if days is not None else None
-    day_col = cast(func.date_trunc("day", Payment.created_at), Date).label("d")
+    paid_at = func.coalesce(Payment.fulfilled_at, Payment.created_at)
+    day_col = cast(func.date_trunc("day", paid_at), Date).label("d")
     filters = _external_revenue_filters(currency)
     if range_start is not None:
-        filters.append(Payment.created_at >= range_start)
+        filters.append(paid_at >= range_start)
     fee = fee if fee is not None else func.coalesce(Payment.provider_fee_amount, 0.0)
     result = await session.execute(
         select(day_col, func.sum(Payment.amount), func.sum(fee))
@@ -149,20 +150,21 @@ async def get_financial_statistics(
 
     now = datetime.now(UTC)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    periods = (today_start, today_start - timedelta(days=7), today_start - timedelta(days=30))
+    paid_at = func.coalesce(Payment.fulfilled_at, Payment.created_at)
+    periods = (today_start, now - timedelta(days=7), now - timedelta(days=30))
     filters = _external_revenue_filters(currency)
     fee = _reported_fee(provider_fee_rates)
     revenue_row = (
         await session.execute(
             select(
                 *(
-                    func.sum(case((Payment.created_at >= start, value), else_=0))
+                    func.sum(case((paid_at >= start, value), else_=0))
                     for value in (Payment.amount, fee)
                     for start in periods
                 ),
                 func.sum(Payment.amount),
                 func.sum(fee),
-                func.count().filter(Payment.created_at >= today_start),
+                func.count().filter(paid_at >= today_start),
             ).where(*filters)
         )
     ).one()
@@ -221,12 +223,15 @@ def ranked_active_purchases(now: datetime, *, exclude_gifts: bool = False):
     mode = func.coalesce(Payment.sale_mode, "subscription")
     own_purchase = (~mode.like("%|gift"), ~mode.like("%|gift|%")) if exclude_gifts else ()
     linked = Payment.renewal_subscription_id == Subscription.subscription_id
-    # Older orders have no fulfillment timestamp. A status update can predate
-    # the subscription start within the same transaction, so use the matching
-    # provider and start day as a fallback for those records only.
-    legacy_start = and_(
-        Payment.fulfilled_at.is_(None),
+    # Legacy status updates can precede activation within one transaction.
+    # Historical offline payments have only a date, stored at noon UTC even
+    # when the grant started later that day. Keep exact times for other orders.
+    same_day_start = and_(
         Payment.provider == Subscription.provider,
+        or_(
+            Payment.fulfilled_at.is_(None),
+            and_(Payment.provider == "offline", Payment.fulfillment_source == "admin"),
+        ),
         func.date(paid_at) == func.date(Subscription.start_date),
     )
     return (
@@ -264,7 +269,7 @@ def ranked_active_purchases(now: datetime, *, exclude_gifts: bool = False):
             or_(linked, Payment.renewal_subscription_id.is_(None)),
             or_(
                 paid_at >= Subscription.start_date,
-                legacy_start,
+                same_day_start,
                 and_(linked, Subscription.start_date.is_(None)),
             ),
             paid_at <= now,
@@ -338,18 +343,23 @@ async def get_renewal_revenue(
     return float(amount or 0), float(fees or 0)
 
 
-async def get_user_total_paid(session: AsyncSession, user_id: int) -> float:
+async def get_user_total_paid(
+    session: AsyncSession, user_id: int, *, currency: str = "RUB"
+) -> float:
     result = await session.execute(
         select(func.sum(Payment.amount)).where(
             Payment.user_id == user_id,
             Payment.status == "succeeded",
             Payment.funding_source == "external",
+            func.upper(Payment.currency) == currency.upper(),
         )
     )
     return float(result.scalar() or 0)
 
 
-async def get_referral_revenue(session: AsyncSession, referrer_id: int) -> float:
+async def get_referral_revenue(
+    session: AsyncSession, referrer_id: int, *, currency: str = "RUB"
+) -> float:
     result = await session.execute(
         select(func.sum(Payment.amount))
         .join(User, Payment.user_id == User.user_id)
@@ -357,6 +367,7 @@ async def get_referral_revenue(session: AsyncSession, referrer_id: int) -> float
             User.referred_by_id == referrer_id,
             Payment.status == "succeeded",
             Payment.funding_source == "external",
+            func.upper(Payment.currency) == currency.upper(),
         )
     )
     return float(result.scalar() or 0)

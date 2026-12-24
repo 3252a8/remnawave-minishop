@@ -9,6 +9,7 @@ export type PreviewTheme = {
   active_variant?: string;
   variant_alias_for?: string;
   css_file?: string;
+  use_primary_accent?: boolean;
   assets_version?: number;
   tokens?: PreviewThemeTokens;
   variants?: Record<string, PreviewThemeTokens>;

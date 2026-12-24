@@ -239,7 +239,7 @@ jobs:
       - name: Install Cosign for Docker Hub
         uses: sigstore/cosign-installer@v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.7
 
       - name: Sign and verify the Docker Hub candidate
         env:

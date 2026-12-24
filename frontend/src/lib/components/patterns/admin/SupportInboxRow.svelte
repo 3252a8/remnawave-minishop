@@ -59,8 +59,7 @@
 </script>
 
 <button
-  class:active
-  class="support-inbox-row"
+  class={["support-inbox-row", { active }]}
   type="button"
   data-ticket-id={ticket?.ticket_id}
   data-status={ticket?.status}

@@ -23,6 +23,7 @@ describe("Mini App start routes", () => {
     ["invite", "/invite"],
     ["page_ref", "/invite/referrals"],
     ["page_gifts", "/invite/gifts"],
+    ["page_gift-new", "/invite/gifts/new"],
     ["page_codes", "/invite/codes"],
     ["page_support-new", "/support/new"],
     ["page_security", "/settings/security"],

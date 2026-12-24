@@ -1,3 +1,4 @@
+import { retryPluginStyle, watchPluginStyle } from "$lib/pluginStyles";
 /** Runtime descriptors from verified packages. The host owns their metadata. */
 
 import { Key, ShieldX, Sparkles, TrendingUp, Zap } from "$components/ui/icons.js";
@@ -120,6 +121,7 @@ export function registerRuntimeExtensions(plugins: readonly RuntimePlugin[]): vo
     runtimeSlots.every((slot) => ADMIN_UI_SLOTS.includes(slot)) &&
     runtimeStyles.every((style) => style.parentNode === document.head)
   ) {
+    runtimeStyles.forEach(retryPluginStyle);
     return;
   }
 
@@ -219,6 +221,7 @@ export function registerRuntimeExtensions(plugins: readonly RuntimePlugin[]): vo
     for (const style of plugin.styles || []) {
       if (!style.startsWith(`/api/admin/plugins/assets/${plugin.id}/${plugin.digest}/`)) continue;
       const link = document.createElement("link");
+      watchPluginStyle(link);
       link.rel = "stylesheet";
       link.href = style;
       document.head.appendChild(link);

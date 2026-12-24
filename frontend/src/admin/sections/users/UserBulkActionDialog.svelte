@@ -1,18 +1,26 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { getUsersStore } from "$lib/admin/context";
   import { adminErrorMessage } from "$lib/admin/errors";
   import { tariffOptionName } from "$lib/admin/subscriptionPlans";
-  import { userDisplayName } from "$lib/admin/users";
+  import { userDisplayName, userInitials, userSecondaryName } from "$lib/admin/users";
   import type { BulkSelectionUser } from "$lib/admin/stores/usersStoreState";
   import {
     bulkUserActionLabels,
     type BulkUserAction,
     type BulkUserActionResult,
   } from "$lib/admin/stores/usersStoreBulkActions";
-  import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
+  import {
+    AdminButton,
+    AdminField,
+    AdminPagination,
+    AdminSelect,
+    AdminUserCell,
+  } from "$components/patterns/admin/index.js";
   import type { TranslateFn } from "$components/patterns/admin/types";
-  import { Input } from "$components/ui/index.js";
+  import { Checkbox, Input } from "$components/ui/index.js";
+  import { ChevronDown, ChevronUp } from "$components/ui/icons.js";
   import Dialog from "$components/ui/dialog.svelte";
 
   let {
@@ -32,7 +40,13 @@
   const store = getUsersStore();
   let gb = $state<string | number>("");
   let days = $state<string | number>("");
-  let deleteConfirmation = $state<string | number>("");
+  let confirmation = $state<string | number>("");
+  let reviewOpen = $derived(type === "delete");
+  let reviewPage = $state(0);
+  const pageSize = 10;
+  const reviewUsers = $derived(users.slice(reviewPage * pageSize, (reviewPage + 1) * pageSize));
+  const excluded = new SvelteSet<BulkSelectionUser["user_id"]>();
+  const targetCount = $derived(users.length - excluded.size);
   let kind = $state<"regular" | "premium">("regular");
   let tariffKey = $state("");
   let tariffs = $state.raw<Awaited<ReturnType<typeof store.loadBulkTariffs>>>([]);
@@ -63,8 +77,16 @@
   const amount = $derived(Number(gb));
   const validGb = $derived(amount <= 1_000_000 && Math.round(amount * 1024 ** 3) > 0);
   const duration = $derived(Number(days));
-  const deleteWord = $derived(at("users_bulk_delete_word"));
+  const confirmationWord = $derived(
+    type === "reset-trial" ? at("users_bulk_trial_word") : at("users_bulk_delete_word")
+  );
+  const needsConfirmation = $derived(type === "delete" || type === "reset-trial");
+  const confirmationLabel = $derived(
+    at("users_bulk_delete_confirmation", { word: confirmationWord })
+  );
   const canSubmit = $derived.by(() => {
+    if (!targetCount) return false;
+    if (needsConfirmation) return String(confirmation).trim().toUpperCase() === confirmationWord;
     switch (type) {
       case "tariff":
         return tariffItems.some((item) => item.value === tariffKey);
@@ -72,14 +94,19 @@
         return validGb;
       case "extend":
         return Number.isSafeInteger(duration) && duration > 0;
-      case "delete":
-        return String(deleteConfirmation).trim().toLocaleUpperCase() === deleteWord;
       default:
         return true;
     }
   });
   const userById = $derived(new Map(users.map((user) => [user.user_id, user])));
   const title = $derived(at(bulkUserActionLabels[type]));
+
+  function selectTarget(userId: BulkSelectionUser["user_id"], checked: boolean) {
+    if (busy) return;
+    if (checked) excluded.delete(userId);
+    else excluded.add(userId);
+    confirmation = "";
+  }
 
   async function loadTariffs() {
     tariffLoading = true;
@@ -107,7 +134,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!canSubmit || busy || completed || !users.length) return;
+    if (!canSubmit || busy || completed) return;
     let action: BulkUserAction;
     switch (type) {
       case "tariff":
@@ -126,7 +153,7 @@
     try {
       await store.applyBulkAction(
         action,
-        users.map((user) => user.user_id),
+        users.filter((user) => !excluded.has(user.user_id)).map((user) => user.user_id),
         (result) => {
           results = [...results, result];
         }
@@ -144,7 +171,7 @@
   portal
   class="admin-users-bulk-dialog"
   {title}
-  description={at("users_bulk_selected", { count: users.length })}
+  description={at("users_bulk_selected", { count: targetCount })}
   closeLabel={at("close")}
   showCloseButton={!busy}
   focusKey={completed ? "result" : "form"}
@@ -162,7 +189,7 @@
       {#if rejected || unconfirmed}
         <ul class="bulk-failures">
           {#each results as result (result.userId)}
-            {@const user = userById.get(result.userId)}
+            {const user = $derived(userById.get(result.userId))}
             {#if result.status !== "applied" && user}
               <li>
                 <strong>{userDisplayName(user)}</strong>
@@ -179,6 +206,59 @@
       {/if}
     </div>
   {:else}
+    {#if type === "reset-trial"}
+      <p class="bulk-warning">{at("users_bulk_trial_hint")}</p>
+    {:else if type === "delete"}
+      <p class="bulk-warning">{at("users_bulk_delete_hint")}</p>
+    {/if}
+    <div class="bulk-review">
+      <AdminButton
+        variant="ghost"
+        size="sm"
+        aria-expanded={reviewOpen}
+        onclick={() => (reviewOpen = !reviewOpen)}
+      >
+        {at("users_bulk_review")}
+        {#if reviewOpen}<ChevronUp size={14} />{:else}<ChevronDown size={14} />{/if}
+      </AdminButton>
+      {#if reviewOpen}
+        <ul class="bulk-targets">
+          {#each reviewUsers as user (user.user_id)}
+            {const id = $derived(String(user.minishop_id || user.user_id))}
+            <li>
+              <Checkbox
+                ariaLabel={at("users_bulk_select_user", {
+                  user: `${userDisplayName(user)} · ${id}`,
+                })}
+                checked={!excluded.has(user.user_id)}
+                disabled={busy}
+                onCheckedChange={(checked) => selectTarget(user.user_id, checked)}
+              />
+              <AdminUserCell
+                name={userDisplayName(user)}
+                secondary={userSecondaryName(user)}
+                idText={id}
+                initials={userInitials(user)}
+              />
+            </li>
+          {/each}
+        </ul>
+        {#if users.length > pageSize}
+          <AdminPagination
+            page={reviewPage}
+            pageCount={Math.ceil(users.length / pageSize)}
+            pageLabel={at("page_short")}
+            ofLabel={at("pagination_of")}
+            prevLabel={at("back")}
+            nextLabel={at("next")}
+            jumpLabel={at("page_short")}
+            jumpAriaLabel={at("pagination_jump_aria")}
+            goLabel={at("pagination_go")}
+            onPageChange={(page) => (reviewPage = page)}
+          />
+        {/if}
+      {/if}
+    </div>
     <form id="admin-users-bulk-form" class="bulk-form" onsubmit={submit}>
       {#if type === "tariff"}
         <p>{at("users_bulk_tariff_hint")}</p>
@@ -240,29 +320,20 @@
         <p>{at("users_bulk_reset_hint")}</p>
       {:else if type === "subscription-reissue"}
         <p>{at("user_subscription_reissue_confirm_subtitle")}</p>
-      {:else}
-        <p>{at("users_bulk_delete_hint")}</p>
-        <ul class="bulk-targets">
-          {#each users as user (user.user_id)}
-            <li>
-              <strong>{userDisplayName(user)}</strong>
-              <small>{user.minishop_id || user.user_id}</small>
-            </li>
-          {/each}
-        </ul>
-        <AdminField label={at("users_bulk_delete_confirmation", { word: deleteWord })}>
+      {:else if needsConfirmation}
+        <AdminField label={confirmationLabel}>
           <Input
             autocomplete="off"
             spellcheck={false}
             disabled={busy}
-            aria-label={at("users_bulk_delete_confirmation", { word: deleteWord })}
-            bind:value={deleteConfirmation}
+            aria-label={confirmationLabel}
+            bind:value={confirmation}
           />
         </AdminField>
       {/if}
       {#if busy}
         <p role="status"
-          >{at("users_bulk_progress", { done: results.length, total: users.length })}</p
+          >{at("users_bulk_progress", { done: results.length, total: targetCount })}</p
         >
       {/if}
     </form>
@@ -276,10 +347,10 @@
         <AdminButton
           type="submit"
           form="admin-users-bulk-form"
-          variant={type === "delete" ? "danger" : "primary"}
+          variant={needsConfirmation ? "danger" : "primary"}
           disabled={!canSubmit || busy}
         >
-          {type === "delete" ? at("users_bulk_delete_submit", { count: users.length }) : title}
+          {type === "delete" ? at("users_bulk_delete_submit", { count: targetCount }) : title}
         </AdminButton>
       {/if}
     </div>
@@ -304,17 +375,32 @@
     margin: 0;
   }
 
-  .bulk-targets {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding-inline-start: 20px;
-    overflow-wrap: anywhere;
+  .bulk-warning,
+  .bulk-review {
+    margin-bottom: 12px;
   }
 
-  .bulk-targets small {
-    display: block;
-    color: var(--admin-muted);
+  .bulk-targets {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bulk-targets li {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+
+  /* Keep the compact checkbox while making the whole identity a tap target. */
+  .bulk-targets :global(.ui-checkbox)::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
   }
 
   .bulk-form p,

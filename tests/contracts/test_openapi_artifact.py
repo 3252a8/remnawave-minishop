@@ -163,6 +163,10 @@ def test_openapi_json_responses_use_ok_envelope():
 
     for path, methods in document["paths"].items():
         for method, operation in methods.items():
+            if (path, method) == ("/api/admin/mcp", "post"):
+                assert operation.get("x-wire-protocol") == "json-rpc"
+                continue
+            assert "x-wire-protocol" not in operation, (path, method)
             response = operation["responses"]["200"]
             content = response.get("content", {})
             json_response = content.get("application/json")

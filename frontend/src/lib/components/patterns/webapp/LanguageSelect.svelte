@@ -47,8 +47,7 @@
 
 {#if open || clickGuard}
   <button
-    class="language-select-guard"
-    class:language-select-guard--armed={clickGuardArmed}
+    class={["language-select-guard", { "language-select-guard--armed": clickGuardArmed }]}
     type="button"
     aria-label={closeLabel}
     onpointerdown={closeFromGuard}

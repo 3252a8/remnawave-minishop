@@ -164,6 +164,7 @@ export default defineConfig({
             { label: 'Темы и внешний вид', slug: 'features/webapp-themes' },
             { label: 'Создание и публикация тем', slug: 'features/theme-packages' },
             { label: 'JavaScript-эффекты тем', slug: 'features/theme-effects' },
+            { label: 'Оформление покупки', slug: 'features/checkout-layouts' },
             { label: 'Уведомления', slug: 'features/notifications' },
             { label: 'Поддержка/тикеты', slug: 'features/support' },
             { label: 'Статус серверов', slug: 'features/server-status' },
@@ -189,6 +190,7 @@ export default defineConfig({
             { label: 'Обзор API', slug: 'api' },
             { label: 'Интерактивная спецификация', link: '/api/reference/' },
             { label: 'HTTP-контракты', slug: 'architecture/http-api' },
+            { label: 'Агенты и MCP', slug: 'api/agents' },
             {
               label: 'Совместимость Remnawave API',
               slug: 'architecture/remnawave-api-compatibility',

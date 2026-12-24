@@ -74,6 +74,7 @@ SHORTCODES: dict[str, ShortcodeSpec] = {
         _spec("install_link", "db"),
         _spec("miniapp_link", "db"),
         _spec("gifts_link", "db"),
+        _spec("gift_checkout_link", "db"),
         _spec("config_link", "panel"),
         _spec("referral_code", "db"),
         _spec("referral_bot_link", "db"),
@@ -618,10 +619,11 @@ def _resolve_value(
 
     if name == "miniapp_link":
         return mini_app_url
-    if name == "gifts_link":
+    if name in {"gifts_link", "gift_checkout_link"}:
         from bot.services.message_composition import mini_app_section_link
 
-        return mini_app_section_link(mini_app_url, "invite") or ""
+        section = "gift-new" if name == "gift_checkout_link" else "gifts"
+        return mini_app_section_link(mini_app_url, section) or ""
 
     if ctx is None:
         # Raw-id "admins" test target: no local user row → localized fallbacks.

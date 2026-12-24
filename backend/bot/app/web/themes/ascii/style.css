@@ -1,8 +1,4 @@
-/*
- * ASCII / console theme.
- * Pure black background, white foreground, monospace everything,
- * 1px white borders, animated ASCII spinners and block-progress bars.
- */
+/* ASCII terminal with dark and paper variants. */
 
 .theme-key-ascii {
   color-scheme: dark;
@@ -12,7 +8,7 @@
   --ascii-panel-3: #0c0c0c;
   --ascii-surface-muted: #0a0a0a;
   --ascii-muted: #b0b0b0;
-  --ascii-dim: #6a6a6a;
+  --ascii-dim: #889490;
   --ascii-danger: #ff5555;
   --ascii-danger-soft: #ffaaaa;
   --accent: var(--ascii-fg);
@@ -106,39 +102,7 @@
 }
 
 .theme-key-ascii.app-shell {
-  background: var(--bg) !important;
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.025) 0,
-      rgba(255, 255, 255, 0.025) 1px,
-      transparent 1px,
-      transparent 3px
-    ) !important;
-}
-
-/* Slight CRT-like flicker on the shell. */
-@keyframes ascii-flicker {
-  0%, 96%, 100% { opacity: 1; }
-  97% { opacity: 0.96; }
-  98% { opacity: 1; }
-  99% { opacity: 0.94; }
-}
-
-.theme-key-ascii.app-shell::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9998;
-  background: repeating-linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.02) 0,
-    rgba(255, 255, 255, 0.02) 1px,
-    transparent 1px,
-    transparent 2px
-  );
-  animation: ascii-flicker 5s infinite;
+  background: var(--ascii-bg);
 }
 
 /* ---------- Panels / cards ---------- */
@@ -150,6 +114,18 @@
 .theme-key-ascii .method-card,
 .theme-key-ascii .settings-row,
 .theme-key-ascii .option-row,
+.theme-key-ascii .co-option,
+.theme-key-ascii .co-period-card,
+.theme-key-ascii .co-tariff-card,
+.theme-key-ascii .co-tile,
+.theme-key-ascii .co-current,
+.theme-key-ascii .co-pair-card,
+.theme-key-ascii .co-pair-choice button,
+.theme-key-ascii .co-changes,
+.theme-key-ascii .co-place,
+.theme-key-ascii .co-sum-after,
+.theme-key-ascii .co-sum-presets button,
+.theme-key-ascii .co-order,
 .theme-key-ascii .tariff-selected-card,
 .theme-key-ascii .tariff-action-card,
 .theme-key-ascii .tariff-warning-card,
@@ -202,10 +178,6 @@
   box-shadow: none;
 }
 
-/* No ribbon/corner overlays: those caused dialog overflow scrollbars.
- * The console feel comes from the crisp 1px borders, monospace text,
- * and the animated marquees / glitches applied to interactive elements. */
-
 /* ---------- Buttons ---------- */
 
 .theme-key-ascii .btn,
@@ -236,6 +208,10 @@
 }
 
 .theme-key-ascii .btn:hover:not(:disabled),
+.theme-key-ascii .co-icon-button:hover,
+.theme-key-ascii .co-stepper-button:hover:not(:disabled),
+.theme-key-ascii .co-pair-choice button:hover,
+.theme-key-ascii .co-sum-presets button:hover:not(:disabled),
 .theme-key-ascii .admin-btn:hover:not(:disabled),
 .theme-key-ascii .admin-nav-item:hover,
 .theme-key-ascii .admin-tabs-trigger:hover,
@@ -262,6 +238,9 @@
 .theme-key-ascii .period-card.active,
 .theme-key-ascii .method-card.active,
 .theme-key-ascii .option-row.active,
+.theme-key-ascii .co-segmented button.is-active,
+.theme-key-ascii .co-pair-choice button.is-active,
+.theme-key-ascii .co-sum-presets button.is-active,
 .theme-key-ascii .support-new-ticket-button.active,
 .theme-key-ascii .support-status-tabs-trigger[data-state="active"],
 .theme-key-ascii .support-select-item[data-highlighted],
@@ -283,12 +262,6 @@
   outline-offset: -2px;
 }
 
-/* Blinking caret-style focus ring. */
-@keyframes ascii-caret {
-  0%, 49% { outline-color: var(--ascii-fg); }
-  50%, 100% { outline-color: transparent; }
-}
-
 .theme-key-ascii .btn:focus-visible,
 .theme-key-ascii .admin-btn:focus-visible,
 .theme-key-ascii .admin-nav-item:focus-visible,
@@ -296,13 +269,23 @@
 .theme-key-ascii .admin-revenue-period-btn:focus-visible,
 .theme-key-ascii .admin-mobile-toggle:focus-visible,
 .theme-key-ascii .language-select-trigger:focus-visible,
+.theme-key-ascii .co-option:focus-visible,
+.theme-key-ascii .co-period-card:focus-visible,
+.theme-key-ascii .co-tile:focus-visible,
+.theme-key-ascii .co-pair-choice button:focus-visible,
+.theme-key-ascii .co-sum-presets button:focus-visible,
+.theme-key-ascii .co-row-button:focus-visible,
+.theme-key-ascii .co-segmented button:focus-visible,
+.theme-key-ascii .co-icon-button:focus-visible,
+.theme-key-ascii .co-stepper-button:focus-visible,
+.theme-key-ascii .co-carousel-card:focus-visible .co-tariff-card,
+.theme-key-ascii .co-tariff-grid-item:focus-visible .co-tariff-card,
 .theme-key-ascii .install-platform-trigger:focus-visible,
 .theme-key-ascii .install-platform-trigger[data-state="open"],
 .theme-key-ascii .install-app-button:focus-visible,
 .theme-key-ascii .bottom-nav button:focus-visible {
   outline: 2px solid var(--ascii-fg);
   outline-offset: 1px;
-  animation: ascii-caret 1s steps(1) infinite;
 }
 
 /* ---------- Inputs ---------- */
@@ -516,10 +499,7 @@
 }
 
 .theme-key-ascii .ticket-card::before {
-  inset: 0 auto 0 0;
-  width: 1px;
-  border-radius: 0;
-  background: var(--ascii-fg);
+  content: none;
 }
 
 .theme-key-ascii .ticket-status-badge,
@@ -528,6 +508,14 @@
   border-color: var(--ascii-fg);
   background: var(--ascii-bg);
   color: var(--ascii-fg);
+}
+
+.theme-key-ascii .support-status-tabs-trigger[data-state] b {
+  display: inline-flex;
+  justify-content: center;
+  padding-inline: 0;
+  background: transparent;
+  color: inherit;
 }
 
 .theme-key-ascii .ticket-status-badge::before,
@@ -555,20 +543,6 @@
 .theme-key-ascii .ticket-message-bubble,
 .theme-key-ascii .ticket-message-row--outgoing .ticket-message-bubble {
   border-radius: 0;
-}
-
-.theme-key-ascii .ticket-message-row--outgoing .ticket-message-bubble::after,
-.theme-key-ascii .ticket-message-row--incoming .ticket-message-bubble::before {
-  color: var(--ascii-fg);
-  font-family: var(--font-mono);
-}
-
-.theme-key-ascii .ticket-message-row--outgoing .ticket-message-bubble::after {
-  content: " >";
-}
-
-.theme-key-ascii .ticket-message-row--incoming .ticket-message-bubble::before {
-  content: "< ";
 }
 
 .theme-key-ascii .ticket-composer:focus-within,
@@ -631,52 +605,8 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   }
 
   .theme-key-ascii .bottom-nav button {
-    border: 1px solid var(--ascii-fg) !important;
-    border-radius: 0 !important;
-    background: var(--ascii-bg) !important;
-    color: var(--ascii-fg) !important;
-    box-shadow: none !important;
+    min-height: 42px;
   }
-
-  .theme-key-ascii .bottom-nav button.active {
-    background: var(--ascii-fg) !important;
-    color: var(--ascii-bg) !important;
-  }
-}
-
-/* ---------- ASCII progress bar ---------- *
- * Empty track:  ░░░░░░░░░░░  (low-contrast dotted fill).
- * Filled span:  ██████        (solid white blocks).
- */
-
-.theme-key-ascii .progress {
-  height: 14px;
-  border: 1px solid var(--ascii-fg);
-  border-radius: 0 !important;
-  background-color: var(--ascii-bg);
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.22) 0,
-    rgba(255, 255, 255, 0.22) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-  position: relative;
-  overflow: hidden;
-  font-family: var(--font-mono);
-}
-
-.theme-key-ascii .progress span {
-  border-radius: 0 !important;
-  background: var(--ascii-fg) !important;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.0) 0,
-    rgba(0, 0, 0, 0.0) 5px,
-    rgba(0, 0, 0, 0.35) 5px,
-    rgba(0, 0, 0, 0.35) 6px
-  ) !important;
-  box-shadow: none;
 }
 
 /* Indeterminate scanning effect for any progress lacking a width-set span. */
@@ -753,6 +683,7 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 }
 
 /* Section heading prompt prefix. */
+.theme-key-ascii .checkout-block-caption::before,
 .theme-key-ascii .admin-card-head h2::before,
 .theme-key-ascii .admin-card-head h3::before,
 .theme-key-ascii .card > h2:first-child::before,
@@ -784,6 +715,9 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 
 /* ---------- Badges / chips ---------- */
 
+.theme-key-ascii .co-pill,
+.theme-key-ascii .co-save,
+.theme-key-ascii .co-tariff-label,
 .theme-key-ascii .admin-badge,
 .theme-key-ascii .admin-cn-badge {
   border: 1px solid var(--ascii-fg);
@@ -795,11 +729,17 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   letter-spacing: 0.04em;
 }
 
+.theme-key-ascii .co-pill::before,
+.theme-key-ascii .co-save::before,
+.theme-key-ascii .co-tariff-label::before,
 .theme-key-ascii .admin-badge::before,
 .theme-key-ascii .admin-cn-badge::before {
   content: "[";
 }
 
+.theme-key-ascii .co-pill::after,
+.theme-key-ascii .co-save::after,
+.theme-key-ascii .co-tariff-label::after,
 .theme-key-ascii .admin-badge::after,
 .theme-key-ascii .admin-cn-badge::after {
   content: "]";
@@ -875,6 +815,8 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 .theme-key-ascii .period-card.active svg.lucide,
 .theme-key-ascii .method-card.active svg.lucide,
 .theme-key-ascii .option-row.active svg.lucide,
+.theme-key-ascii .co-icon-button:hover svg.lucide,
+.theme-key-ascii .co-stepper-button:hover:not(:disabled) svg.lucide,
 .theme-key-ascii .admin-btn-primary svg.lucide,
 .theme-key-ascii .admin-nav-item.active svg.lucide,
 .theme-key-ascii .admin-tabs-trigger[data-state="active"] svg.lucide,
@@ -1003,50 +945,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   letter-spacing: 0;
 }
 
-/* ---------- Buttons: glitch on hover ---------- */
-
-@keyframes ascii-glitch {
-  0%, 100% { transform: translate(0, 0); clip-path: inset(0 0 0 0); }
-  20%      { transform: translate(-1px, 0); clip-path: inset(20% 0 50% 0); }
-  40%      { transform: translate(1px, 0);  clip-path: inset(40% 0 30% 0); }
-  60%      { transform: translate(-1px, 0); clip-path: inset(10% 0 70% 0); }
-  80%      { transform: translate(1px, 0);  clip-path: inset(60% 0 10% 0); }
-}
-
-.theme-key-ascii .btn:hover:not(:disabled)::after,
-.theme-key-ascii .admin-btn:hover:not(:disabled)::after {
-  content: attr(data-label, "");
-  pointer-events: none;
-}
-
-/* Disable glitch text duplication if the button has no data-label.
- * Apply a subtle scanline overlay instead, which is content-agnostic. */
-.theme-key-ascii .btn,
-.theme-key-ascii .admin-btn,
-.theme-key-ascii .admin-nav-item,
-.theme-key-ascii .bottom-nav button {
-  overflow: hidden;
-}
-
-.theme-key-ascii .btn:hover:not(:disabled)::before,
-.theme-key-ascii .admin-btn:hover:not(:disabled)::before,
-.theme-key-ascii .admin-nav-item:hover::before,
-.theme-key-ascii .bottom-nav button:hover::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.4) 0,
-    rgba(0, 0, 0, 0.4) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  animation: ascii-glitch 0.6s steps(1) infinite;
-  z-index: 1;
-}
-
 /* ---------- Bottom nav active markers "> item <" ---------- */
 
 .theme-key-ascii .bottom-nav button.active::before,
@@ -1058,7 +956,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   transform: translateY(-50%);
   font-family: var(--font-mono);
   color: var(--ascii-bg);
-  animation: ascii-blink 1s steps(1) infinite;
   z-index: 2;
 }
 
@@ -1071,8 +968,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   transform: translateY(-50%);
   font-family: var(--font-mono);
   color: var(--ascii-bg);
-  animation: ascii-blink 1s steps(1) infinite;
-  animation-delay: 0.5s;
   z-index: 2;
 }
 
@@ -1087,76 +982,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   .theme-key-ascii .bottom-nav button.active::after {
     content: none;
   }
-}
-
-/* ---------- ASCII block progress fill ---------- *
- * The actual fill renders as alternating █ blocks via the existing span
- * gradient. We also overlay a slow scanning highlight to make it feel
- * "live", and add a soft typed counter to the right edge.
- */
-
-/* (duplicate progress fill rules removed — see definition above) */
-
-/* ---------- Headings: subtle CRT glitch on hover ---------- */
-
-@keyframes ascii-heading-jitter {
-  0%, 92%, 100% { transform: translate(0, 0); }
-  93% { transform: translate(-1px, 0); }
-  94% { transform: translate(1px, 0); }
-  95% { transform: translate(0, -1px); }
-  96% { transform: translate(0, 1px); }
-}
-
-.theme-key-ascii h1,
-.theme-key-ascii h2,
-.theme-key-ascii h3,
-.theme-key-ascii .login-brand h1,
-.theme-key-ascii .admin-sidebar-brand strong,
-.theme-key-ascii .admin-card-head h2,
-.theme-key-ascii .admin-card-head h3 {
-  display: inline-block;
-  animation: ascii-heading-jitter 7s steps(1) infinite;
-}
-
-/* ---------- App-shell boot banner ---------- *
- * A non-blocking strip at the very top of the viewport that displays a
- * typed "booting…" line, then settles. Pure CSS so it cannot interfere
- * with any DOM. The animation runs once on mount.
- */
-
-@keyframes ascii-boot-type {
-  0%   { width: 0; }
-  85%  { width: 28ch; }
-  100% { width: 28ch; }
-}
-
-@keyframes ascii-boot-fade {
-  0%, 70%   { opacity: 1; }
-  100%      { opacity: 0; visibility: hidden; }
-}
-
-.theme-key-ascii.app-shell::after {
-  content: "$ remnawave --start --tty=0";
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 9999;
-  display: block;
-  padding: 2px 8px;
-  max-width: 28ch;
-  overflow: hidden;
-  white-space: nowrap;
-  background: var(--ascii-bg);
-  color: var(--ascii-fg);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.5;
-  border-right: 1px solid var(--ascii-fg);
-  border-bottom: 1px solid var(--ascii-fg);
-  pointer-events: none;
-  animation:
-    ascii-boot-type 1.6s steps(28) 1 both,
-    ascii-boot-fade 3s linear 1.6s 1 forwards;
 }
 
 /* ---------- Toggle / checkbox squareification (best-effort) ---------- */
@@ -1296,7 +1121,7 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 
 .theme-key-ascii .install-feature-star.attention-dot {
   background: var(--ascii-fg) !important;
-  animation: ascii-caret 1s steps(1) infinite !important;
+  animation: none !important;
 }
 
 .theme-key-ascii .install-loading .ui-spinner {
@@ -1390,8 +1215,9 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   border-radius: 0;
 }
 
-/* Render flag emoji as monochrome glyphs to stay in the console palette. */
-.theme-key-ascii .emoji-flag {
+/* Render flag emoji and tariff pictures as monochrome glyphs to stay in the console palette. */
+.theme-key-ascii .emoji-flag,
+.theme-key-ascii .co-picture {
   filter: grayscale(1) contrast(1.05);
 }
 
@@ -1406,7 +1232,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
   background: var(--ascii-fg);
   color: var(--ascii-bg);
   box-shadow: none;
-  animation: ascii-caret 1s steps(1) infinite;
 }
 
 /* Every panel below is a plain console box: black fill, 1px white rule. */
@@ -1414,7 +1239,6 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 .theme-key-ascii .pending-payment-facts > span,
 .theme-key-ascii .pending-payment-icon,
 .theme-key-ascii .payment-method-tooltip,
-.theme-key-ascii .auto-renew-row,
 .theme-key-ascii .checkout-promo-discount-marker,
 .theme-key-ascii .promo-status-chip,
 .theme-key-ascii .checkout-promo-clear,
@@ -1465,8 +1289,10 @@ body:has(.theme-key-ascii) .install-platform-item[data-selected] svg {
 }
 
 .theme-key-ascii .admin-setting.is-search-highlighted {
-  background: var(--ascii-bg);
-  box-shadow: inset 3px 0 0 var(--ascii-fg);
+  background: var(--terminal-surface);
+  outline: 1px dashed var(--terminal-bright);
+  outline-offset: -2px;
+  box-shadow: none;
 }
 
 /* Dirty and invalid states have no colour to spend, so they mark the row. */
@@ -1528,4 +1354,961 @@ body:has(.theme-key-ascii) .app-toast {
   box-shadow: 0 0 0 1px var(--ascii-fg);
   font-family: "JetBrains Mono", "Cascadia Code", "Consolas", "Courier New",
     ui-monospace, monospace;
+}
+
+/* ============================================================
+ * Checkout templates (.checkout windows built of blocks). The
+ * shared sheet paints everything from the tokens below, so most
+ * boxes turn into 1px console frames on their own. What is chosen
+ * gets a double line and its name in reverse video; filled blocks
+ * are left to the pay button and to short switches.
+ * ============================================================ */
+
+/* A tariff's own colour has no place in a two-colour console. */
+.theme-key-ascii .checkout[data-window] {
+  --accent: var(--ascii-fg);
+  --accent-contrast: var(--ascii-bg);
+  --co-accent-ink: var(--ascii-fg);
+  --co-surface: var(--ascii-bg);
+  --co-sunken: var(--ascii-bg);
+  --co-ground: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-tariff-card,
+.theme-key-ascii .co-current {
+  --tc-accent: var(--ascii-fg);
+  --tc-ink: var(--ascii-bg);
+}
+
+/* These carry the tariff's colour in their own style attribute. */
+.theme-key-ascii .co-pair-card,
+.theme-key-ascii .co-pair-choice button {
+  --tariff-accent: var(--ascii-fg) !important;
+}
+
+/* A console has no light behind a window and no glow around a card. */
+.theme-key-ascii .co-backdrop {
+  display: none;
+}
+
+/* The boot line types itself in the corner where a full screen has its back button. */
+.theme-key-ascii.app-shell:has(.co-window:is([data-window="page"], [data-window="wide"]))::after {
+  visibility: hidden;
+}
+
+.theme-key-ascii .co-current.is-card,
+.theme-key-ascii .co-place.is-added {
+  box-shadow: none;
+}
+
+/* ---------- What is chosen ---------- */
+
+.theme-key-ascii .co-option.is-active,
+.theme-key-ascii .co-period-card.is-active,
+.theme-key-ascii .co-tariff-card.is-active,
+.theme-key-ascii .co-tile.is-active,
+.theme-key-ascii .co-pair-card.is-target {
+  border-color: var(--ascii-fg);
+  background: var(--ascii-bg);
+  color: var(--ascii-fg);
+  box-shadow:
+    inset 0 0 0 2px var(--ascii-bg),
+    inset 0 0 0 3px var(--ascii-fg);
+}
+
+.theme-key-ascii .co-option.is-active :is(b.co-option-title, .co-option-title > b),
+.theme-key-ascii .co-period-card.is-active .co-period-card-title,
+.theme-key-ascii .co-tariff-card.is-active .co-tariff-name,
+.theme-key-ascii .co-pair-card.is-target .co-pair-name,
+.theme-key-ascii .co-tile.is-active > :is(.co-tile-label, .co-tile-value):first-child,
+.theme-key-ascii .co-tile.is-active :is(
+  .co-period-card-title,
+  .co-period-featured-name > b,
+  .co-tile-title,
+  .co-tile-name
+) {
+  justify-self: start;
+  background: var(--ascii-fg);
+  box-shadow:
+    -3px 0 0 var(--ascii-fg),
+    3px 0 0 var(--ascii-fg);
+  color: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-pair-card.is-target .co-pair-name {
+  letter-spacing: 0;
+}
+
+/* Two classic pieces that templates may use keep their inverted tile. */
+.theme-key-ascii .checkout .period-card.active,
+.theme-key-ascii .checkout .method-card.active {
+  --accent: var(--ascii-bg);
+  --text: var(--ascii-bg);
+  --muted: var(--ascii-bg);
+  --co-accent-ink: var(--ascii-bg);
+  box-shadow: none;
+}
+
+/* The pay button: a block of light in a frame of its own. */
+.theme-key-ascii .checkout[data-window] .btn.payment-submit-button {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 3px var(--co-ground, var(--ascii-bg));
+}
+
+/* The filled check mark of a ticked box, and the arrow of a pay button that
+ * turns black on hover: the global rule above paints every glyph white. */
+.theme-key-ascii .checkout .ui-checkbox[data-state="checked"] {
+  border-color: var(--ascii-fg);
+  background: var(--ascii-fg);
+}
+
+.theme-key-ascii .checkout .ui-checkbox svg.lucide,
+.theme-key-ascii .co-place.is-added svg.lucide {
+  color: var(--ascii-bg) !important;
+  stroke: var(--ascii-bg) !important;
+}
+
+.theme-key-ascii .checkout .btn-primary:hover:not(:disabled) svg.lucide {
+  color: var(--ascii-fg) !important;
+  stroke: var(--ascii-fg) !important;
+}
+
+.theme-key-ascii .co-option-accent,
+.theme-key-ascii .co-saving,
+.theme-key-ascii .co-segmented button.is-active .co-saving {
+  color: inherit;
+  opacity: 1;
+}
+
+.theme-key-ascii .co-option:hover:not(:disabled):not(.is-active),
+.theme-key-ascii .co-period-card:hover:not(.is-active),
+.theme-key-ascii .co-tile:hover:not(:disabled):not(.is-active),
+.theme-key-ascii .co-segmented button:hover:not(.is-active),
+.theme-key-ascii .co-row-button:hover:not(:disabled) {
+  border-color: var(--ascii-fg);
+  background: var(--surface-hover);
+}
+
+/* A row that cannot be opened still says why ("not needed"): the words stay readable,
+ * without hatching under them. */
+.theme-key-ascii .checkout .co-row-button:disabled {
+  background: var(--ascii-bg);
+  color: var(--ascii-muted) !important;
+  opacity: 1;
+}
+
+/* A locked method says why it is locked: a dashed frame, no hatching under the words. */
+.theme-key-ascii .checkout .co-option:disabled,
+.theme-key-ascii .checkout .co-tile:disabled {
+  border-style: dashed;
+  border-color: var(--ascii-dim) !important;
+  background: var(--ascii-bg);
+  color: var(--ascii-muted) !important;
+}
+
+/* The focus caret blinks inside the option: the scroll area and the grouped
+ * rows clip anything drawn around it. */
+.theme-key-ascii .co-option:focus-visible,
+.theme-key-ascii .co-period-card:focus-visible,
+.theme-key-ascii .co-tile:focus-visible,
+.theme-key-ascii .co-row-button:focus-visible,
+.theme-key-ascii .co-segmented button:focus-visible,
+.theme-key-ascii .co-pair-choice button:focus-visible,
+.theme-key-ascii .co-sum-presets button:focus-visible,
+.theme-key-ascii .co-icon-button:focus-visible,
+.theme-key-ascii .co-stepper-button:focus-visible,
+.theme-key-ascii .co-carousel-card:focus-visible .co-tariff-card,
+.theme-key-ascii .co-tariff-grid-item:focus-visible .co-tariff-card {
+  outline-color: currentColor;
+  outline-offset: -5px;
+}
+
+/* Inside the double line of a chosen box the caret needs a gap of its own. */
+.theme-key-ascii :is(.co-option, .co-period-card, .co-tile).is-active:focus-visible,
+.theme-key-ascii :is(.co-carousel-card, .co-tariff-grid-item):focus-visible .co-tariff-card.is-active {
+  outline-offset: -8px;
+}
+
+/* ---------- Small parts ---------- */
+
+/* Radio mark: the same [x] box as a checkbox. */
+.theme-key-ascii .co-radio,
+.theme-key-ascii .co-option.is-active .co-radio {
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.theme-key-ascii .co-option.is-active .co-radio::after {
+  content: "x";
+  font-family: var(--font-mono);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Balance rows: a frame without the accent wash. */
+.theme-key-ascii .checkout .checkout-block .balance-discount,
+.theme-key-ascii .checkout .co-topup-current,
+.theme-key-ascii .checkout .co-topup-icon,
+.theme-key-ascii .checkout .balance-icon {
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .checkout:not([data-edges="lines"]) .co-topup-current {
+  border: 1px solid var(--ascii-fg);
+}
+
+/* Step bar and carousel dots: empty and filled character cells. */
+.theme-key-ascii .co-progress span {
+  height: 8px;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-carousel-dot {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-carousel-dot.is-active {
+  width: 26px;
+  background: var(--ascii-fg);
+}
+
+/* Short switches are as high as a finger needs. */
+.theme-key-ascii .co-segmented button {
+  min-height: 44px;
+}
+
+/* Monospaced prices are wide: the old and the new one may take two lines. */
+.theme-key-ascii .co-period-card .promo-price-pair {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.theme-key-ascii .checkout[data-align="center"] .co-period-card .promo-price-pair {
+  justify-content: center;
+}
+
+.theme-key-ascii .co-compare-table {
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-change + .co-change {
+  border-top-style: dashed;
+}
+
+/* The crossed-out price is told by its line; fading it too would hide the number. */
+.theme-key-ascii .checkout .promo-price-pair s {
+  opacity: 1;
+}
+
+/* ---------- Tariff cards ---------- */
+
+/* Monospaced lines fill a small card to its edge, where the lower corner is. */
+.theme-key-ascii .co-tariff-card.is-small .co-tariff-corner.is-bottom {
+  display: none;
+}
+
+.theme-key-ascii .co-tariff-picture,
+.theme-key-ascii .co-tariff-picture.is-empty {
+  background: none;
+}
+
+/* A limit that grew with an add-on has no colour of its own here: it is underlined. */
+.theme-key-ascii .co-figure.is-grown b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Two numbers side by side do not fit a narrow card in this print: each takes a
+ * line with its words after it. */
+@container (max-width: 200px) {
+  .theme-key-ascii .co-tariff-card .co-figures {
+    display: grid;
+    gap: 2px;
+  }
+
+  .theme-key-ascii .co-tariff-card .co-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1ch;
+  }
+
+  .theme-key-ascii .checkout[data-align="center"] .co-tariff-card .co-figure {
+    justify-content: center;
+  }
+
+  .theme-key-ascii .checkout[data-align="center"] .co-tariff-card .co-figure + .co-figure::before {
+    content: none;
+  }
+}
+
+/* The emblem: a letter in a box of double lines instead of rings. */
+.theme-key-ascii .co-emblem {
+  width: auto;
+  height: 66%;
+  margin: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+  box-shadow:
+    inset 0 0 0 3px var(--ascii-bg),
+    inset 0 0 0 4px var(--ascii-fg);
+}
+
+.theme-key-ascii :is(.co-tariff-thumb, .co-current.is-row) .co-emblem {
+  height: 84%;
+}
+
+.theme-key-ascii .co-emblem :is(g, .co-emblem-core) {
+  display: none;
+}
+
+.theme-key-ascii .co-emblem text {
+  fill: var(--ascii-fg);
+  font-family: var(--font-mono);
+  font-size: 130px;
+  transform: translateY(24px);
+}
+
+/* The gift ribbon: a line of the box drawing with a bow typed on it. */
+.theme-key-ascii .co-ribbon {
+  border-block: 1px solid var(--ascii-fg);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ascii-fg) 0,
+    var(--ascii-fg) 1px,
+    var(--ascii-bg) 1px,
+    var(--ascii-bg) 7px
+  );
+}
+
+.theme-key-ascii .co-ribbon svg {
+  display: none;
+}
+
+.theme-key-ascii .co-ribbon::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 0 1ch;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+  color: var(--ascii-fg);
+  content: ">o<";
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  translate: -50% -50%;
+}
+
+.theme-key-ascii .co-tariff-card.is-small .co-ribbon::after {
+  font-size: 15px;
+  line-height: 18px;
+}
+
+/* ---------- The customer's tariff and a tariff change ---------- */
+
+/* The tear line of the pass runs in dashes between two square notches. */
+.theme-key-ascii .co-current.is-card .co-current-term {
+  border-top: 1px dashed var(--ascii-fg);
+}
+
+.theme-key-ascii .co-current.is-card .co-current-term::before,
+.theme-key-ascii .co-current.is-card .co-current-term::after {
+  width: 10px;
+  border-width: 1px;
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-current.is-card .co-current-term::before {
+  left: -1px;
+}
+
+.theme-key-ascii .co-current.is-card .co-current-term::after {
+  right: -1px;
+}
+
+/* The same bar as everywhere: solid cells for what is left, a light shade for
+ * what the payment adds. */
+.theme-key-ascii .co-term-bar,
+.theme-key-ascii .co-current.is-card .co-term-bar {
+  height: 14px;
+  border: 1px solid var(--ascii-fg);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ascii-fg) 0,
+    var(--ascii-fg) 1px,
+    var(--ascii-bg) 1px,
+    var(--ascii-bg) 4px
+  );
+}
+
+.theme-key-ascii .co-term-bar::before {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ascii-fg) 0,
+    var(--ascii-fg) 6px,
+    var(--ascii-muted) 6px,
+    var(--ascii-muted) 7px
+  );
+  clip-path: inset(0 calc((1 - var(--co-term-now, 0)) * 100%) 0 0);
+  transform: none;
+}
+
+.theme-key-ascii .co-pair-card.is-current {
+  border-style: dashed;
+}
+
+.theme-key-ascii .co-pair-arrow {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+/* Two names in a row are a pair of [x] marks; three have no room for them and the
+ * chosen one is inverted, like a tab. */
+.theme-key-ascii .co-pair-choice[data-columns="2"] button::before {
+  content: "[ ] ";
+  content: "[ ] " / "";
+  white-space: pre;
+}
+
+.theme-key-ascii .co-pair-choice[data-columns="2"] button.is-active {
+  background: var(--ascii-bg);
+  box-shadow:
+    inset 0 0 0 2px var(--ascii-bg),
+    inset 0 0 0 3px var(--ascii-fg);
+  color: var(--ascii-fg);
+}
+
+.theme-key-ascii .co-pair-choice[data-columns="2"] button.is-active::before {
+  content: "[x] ";
+  content: "[x] " / "";
+}
+
+/* ---------- Devices of an add-on and the amount of a top-up ---------- */
+
+.theme-key-ascii .co-place.is-added {
+  background: var(--ascii-fg);
+}
+
+.theme-key-ascii .co-place.is-free {
+  border-style: dashed;
+  border-color: var(--ascii-dim);
+}
+
+.theme-key-ascii .co-place.is-free svg.lucide {
+  color: var(--ascii-dim) !important;
+  stroke: var(--ascii-dim) !important;
+}
+
+.theme-key-ascii .checkout .co-sum-field .input.co-sum-input:focus {
+  box-shadow: none;
+}
+
+/* ---------- Summary bar and the order of a wide window ---------- */
+
+.theme-key-ascii .co-window[data-bar].dialog-card > .dialog-footer {
+  background: var(--ascii-bg);
+}
+
+/* Monospaced words are wide: a smaller print keeps the tariff and the period on
+ * one line beside the button. */
+.theme-key-ascii .co-bar-copy b {
+  font-size: 13px;
+}
+
+.theme-key-ascii .co-bar-copy span {
+  font-size: 12px;
+}
+
+.theme-key-ascii .checkout[data-window] .checkout-block[data-view="bar"] > .payment-submit-button {
+  padding-inline: 16px;
+}
+
+/* The choices scroll away under the total: a dashed rule, not a fade. */
+.theme-key-ascii .co-order-pay {
+  padding-top: 14px;
+  border-top: 1px dashed var(--ascii-fg);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .co-order-head {
+  border-bottom-style: dashed;
+}
+
+/* A sheet sits on the screen edge; the second shadow keeps covering the gap
+ * under it while its height animates. */
+.theme-key-ascii .dialog--sheet .checkout {
+  border-bottom: 0;
+  box-shadow: 0 160px 0 0 var(--ascii-bg);
+}
+
+/* ---------- Pictured windows (`backdrop: picture`) ----------
+ * The picture is the one colourful thing of the console; the header over its
+ * light top edge is written in ink, the cross included. */
+.theme-key-ascii .checkout[data-picture-light] .co-header.is-caption svg.lucide,
+.theme-key-ascii .checkout[data-picture-light] > .dialog-head > .dialog-close-button svg.lucide {
+  color: #04120e !important;
+  stroke: #04120e !important;
+}
+
+.theme-key-ascii .checkout .co-strip-cell.is-active .promo-price-pair :is(b, s) {
+  color: inherit;
+}
+
+.theme-key-ascii.app-shell:has(.co-window[data-window="split"])::after {
+  visibility: hidden;
+}
+
+/* ---------- Windows of thin lines (`surface.edges: lines`) ---------- */
+
+.theme-key-ascii .checkout[data-edges="lines"] .checkout-block .balance-discount {
+  background: transparent;
+}
+
+/* The choices do not run under the total here: one rule over it is enough. */
+.theme-key-ascii .co-window[data-window="split"] .co-order-pay {
+  border-top: 0;
+}
+
+/* Monospaced values are wider than the cell counts on: a name keeps its line. */
+.theme-key-ascii .co-strip-value {
+  font-size: clamp(
+    10px,
+    calc((100cqi * var(--co-span) / 12 - 17px) / (var(--co-chars, 7) * 0.61)),
+    calc(17px * var(--co-price-scale, 1))
+  );
+  letter-spacing: 0;
+}
+
+/* A locked method says why: no hatching under the words, and they are not faded. */
+.theme-key-ascii .checkout .co-strip-cell:disabled {
+  background: transparent;
+  color: var(--muted) !important;
+  border-color: var(--border) !important;
+}
+
+.theme-key-ascii .co-strip-cell:disabled:not(.is-active) {
+  opacity: 1;
+}
+
+.theme-key-ascii .co-strip-cell:disabled:not(.is-active) .co-strip-value {
+  color: inherit;
+}
+
+/* On paper the row about extra devices has no panel of its own under small print. */
+.theme-key-ascii .checkout[data-edges="lines"] .hwid-renewal-option {
+  background: transparent;
+}
+
+/* Two terminal phosphors on black or paper. Only the main command and the
+   active line are inverted. Keep data and descriptions in the foreground. */
+.theme-key-ascii {
+  --terminal-line: #405957;
+  --terminal-bright: #66ffbc;
+  --terminal-data: #7ddcff;
+  --terminal-warn: #ffcd73;
+  --terminal-surface: #071210;
+  --terminal-ink: #e5f4ed;
+  --font-ui: var(--font-country-flags), var(--font-mono);
+}
+
+.theme-key-ascii.theme-variant-light {
+  --terminal-line: #91a7a3;
+  --terminal-bright: #005a41;
+  --terminal-data: #00557f;
+  --terminal-warn: #8e4400;
+  --terminal-surface: #eff7f4;
+  --terminal-ink: #0c2123;
+}
+
+.theme-key-ascii .home-screen {
+  isolation: isolate;
+  --signal: var(--terminal-bright);
+}
+
+.theme-key-ascii .home-screen:has(.traffic-card-depleted, .premium-traffic-card-limited, .status-card-warning) {
+  --signal: var(--terminal-warn);
+}
+
+.theme-key-ascii .home-screen:has(.trial-offer-card, .status-card-inactive) {
+  --signal: var(--terminal-data);
+}
+
+.theme-key-ascii .home-brand h1 {
+  padding: .08em .35em;
+  max-width: 100%;
+  color: var(--signal);
+  overflow-wrap: anywhere;
+  text-shadow: 2px 2px var(--terminal-line);
+}
+
+.theme-key-ascii .home-brand h1::after {
+  content: "";
+  width: .56em;
+  height: .85em;
+  vertical-align: -.05em;
+  background: currentColor;
+}
+
+/* Scan through the header only. No fixed layer in front of controls. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes terminal-sweep {
+    0% { top: 0; opacity: 0; }
+    15%, 70% { opacity: .75; }
+    100% { top: 99%; opacity: 0; }
+  }
+
+  .theme-key-ascii .home-brand::after {
+    content: "";
+    position: absolute;
+    inset-inline: 8%;
+    height: 1px;
+    background: var(--signal);
+    pointer-events: none;
+    animation: terminal-sweep .9s steps(36) both;
+  }
+}
+
+.theme-key-ascii :is(.brand-row strong, .rail-brand strong, .admin-brand-title strong, .app-header.accent-title) {
+  color: var(--terminal-bright);
+}
+
+.theme-key-ascii .card,
+.theme-key-ascii .settings-row,
+.theme-key-ascii .ticket-message-bubble,
+.theme-key-ascii .announcement,
+.theme-key-ascii .admin-cn-card[data-slot="card"] {
+  border-color: var(--terminal-line);
+  background: var(--ascii-bg);
+  color: var(--terminal-ink);
+}
+
+.theme-key-ascii .announcement {
+  border-style: dashed;
+  color: var(--terminal-data);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .announcement .copy p {
+  color: var(--terminal-ink);
+}
+
+.theme-key-ascii .announcement .home-banner-close {
+  border: none;
+  background: transparent;
+}
+
+.theme-key-ascii .home-bottom :is(.status-card, .home-compact-summary, .trial-card) {
+  background: var(--terminal-surface);
+  border: 1px solid var(--signal);
+  box-shadow: none;
+}
+
+.theme-key-ascii .home-bottom :is(.sub-status, .compact-status-copy, .trial-card-head, .sub-status-icon) {
+  color: var(--signal) !important;
+}
+
+.theme-key-ascii .btn-primary:not(:disabled),
+.theme-key-ascii .admin-btn-primary:not(:disabled),
+.theme-key-ascii .bottom-nav button.active,
+.theme-key-ascii .admin-nav-item.active,
+.theme-key-ascii .install-app-button.active {
+  background: var(--signal, var(--terminal-bright));
+  color: var(--ascii-bg);
+  border-color: var(--signal, var(--terminal-bright));
+  box-shadow: inset 0 0 0 2px var(--ascii-bg);
+}
+
+.theme-key-ascii .btn-primary:hover:not(:disabled),
+.theme-key-ascii .admin-btn-primary:hover:not(:disabled) {
+  background: var(--ascii-fg);
+  color: var(--ascii-bg);
+}
+
+.theme-key-ascii .btn-primary:hover:not(:disabled) svg.lucide,
+.theme-key-ascii .admin-btn-primary:hover:not(:disabled) svg.lucide {
+  stroke: currentColor !important;
+  color: inherit !important;
+}
+
+.theme-key-ascii .btn:disabled,
+.theme-key-ascii .admin-btn:disabled {
+  color: var(--muted);
+  border-color: var(--terminal-line);
+  opacity: 1;
+}
+
+.theme-key-ascii .bottom-nav button:not(.active),
+.theme-key-ascii .admin-nav-item:not(.active) {
+  border-color: transparent;
+}
+
+.theme-key-ascii .bottom-nav button:not(.active):hover,
+.theme-key-ascii .admin-nav-item:not(.active):hover {
+  background: var(--terminal-surface);
+  color: var(--terminal-bright);
+  border-color: var(--terminal-line);
+}
+
+.theme-key-ascii .admin-sidebar,
+.theme-key-ascii .bottom-nav {
+  border-color: var(--terminal-line);
+}
+
+.theme-key-ascii button:focus-visible,
+.theme-key-ascii a:focus-visible,
+.theme-key-ascii input:focus-visible,
+.theme-key-ascii [role="tab"]:focus-visible {
+  outline: 2px dashed var(--terminal-data);
+  outline-offset: -3px;
+}
+
+.theme-key-ascii .ticket-message-row--outgoing .ticket-message-bubble {
+  background: var(--terminal-surface);
+  border-color: var(--terminal-line);
+}
+
+.theme-key-ascii .device-icon,
+.theme-key-ascii .install-step-icon,
+.theme-key-ascii .install-subscription-header-icon {
+  background: var(--terminal-surface);
+  border: 1px solid var(--terminal-line);
+}
+
+.theme-key-ascii .device-icon svg.lucide,
+.theme-key-ascii .install-step-icon svg.lucide,
+.theme-key-ascii .home-bottom .sub-status-icon {
+  stroke: var(--signal, var(--terminal-bright)) !important;
+}
+
+.theme-key-ascii .settings-row:focus-within,
+.theme-key-ascii .device-card:focus-within,
+.theme-key-ascii .install-step:focus-within {
+  border-color: var(--terminal-data);
+}
+
+.theme-key-ascii .admin-header,
+.theme-key-ascii .admin-list-toolbar,
+.theme-key-ascii .appearance-preferences-card,
+.theme-key-ascii .library-theme-card,
+.theme-key-ascii .cb-card,
+.theme-key-ascii .broadcast-control-panel,
+.theme-key-ascii .bulk-actions,
+.theme-key-ascii .admin-setting-card,
+.theme-key-ascii .admin-kpi-tile {
+  border: 1px solid var(--terminal-line);
+  background: var(--ascii-bg);
+  box-shadow: none;
+}
+
+.theme-key-ascii .admin-header-title h2,
+.theme-key-ascii .library-title h2,
+.theme-key-ascii .cb-library-title h2,
+.theme-key-ascii .admin-card-head h2::before,
+.theme-key-ascii .admin-card-head h3::before {
+  color: var(--terminal-bright);
+}
+
+.theme-key-ascii .library-theme-card.active,
+.theme-key-ascii .cb-card.is-active,
+.theme-key-ascii .admin-users-bulk-popover,
+.theme-key-ascii .admin-users-bulk-sheet,
+.theme-key-ascii .admin-popover-content {
+  border: 1px solid var(--terminal-bright);
+  box-shadow: 3px 3px var(--terminal-line);
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .preview-active,
+.theme-key-ascii .cb-card-active,
+.theme-key-ascii .bulk-option:is(:hover, :focus-visible) {
+  background: var(--terminal-bright);
+  color: var(--ascii-bg);
+}
+
+.theme-key-ascii .bulk-delete .bulk-option {
+  color: var(--danger);
+}
+
+.theme-key-ascii .admin-table thead th {
+  color: var(--terminal-data);
+  background: var(--terminal-surface);
+  border-color: var(--terminal-line);
+}
+
+.theme-key-ascii .admin-table tbody tr:is(:hover, :focus-within) td {
+  background-color: var(--terminal-surface);
+}
+
+.theme-key-ascii .progress {
+  --meter: var(--terminal-bright);
+  height: 12px;
+  border: 1px solid var(--terminal-line);
+  background: var(--ascii-bg);
+  overflow: hidden;
+}
+
+.theme-key-ascii .premium-progress {
+  --meter: var(--terminal-data);
+}
+
+.theme-key-ascii .progress[data-state="reached"],
+.theme-key-ascii :is(.traffic-card-depleted, .premium-traffic-card-limited) .progress {
+  --meter: var(--terminal-warn);
+}
+
+.theme-key-ascii .progress > span {
+  inset-block: 1px;
+  background: repeating-linear-gradient(to right, var(--meter) 0 5px, transparent 5px 7px);
+  box-shadow: none;
+}
+
+.theme-key-ascii .traffic-summary-right {
+  color: var(--terminal-ink);
+}
+
+.theme-key-ascii .traffic-card-depleted .traffic-summary-right {
+  color: var(--terminal-warn);
+}
+
+@media (max-width: 1023px) {
+  .theme-key-ascii .bottom-nav button {
+    padding-inline: 0;
+  }
+
+  .theme-key-ascii .bottom-nav .bottom-nav-label {
+    font-size: clamp(9px, 2.55vw, 11px);
+    letter-spacing: -.03em;
+  }
+
+  .theme-key-ascii .traffic-summary-row {
+    gap: 4px;
+  }
+
+  .theme-key-ascii .traffic-summary-left,
+  .theme-key-ascii .traffic-summary-right {
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-key-ascii .login-brand h1::after,
+  .theme-key-ascii .admin-sidebar-brand strong::after,
+  .theme-key-ascii .brand-row strong::after,
+  .theme-key-ascii .attention-dot,
+  .theme-key-ascii [class*="skeleton"],
+  .theme-key-ascii [role="progressbar"]::after {
+    animation: none !important;
+  }
+}
+
+.theme-key-ascii .period-card.active .period-unit-price {
+  color: inherit;
+  opacity: 1;
+}
+
+.theme-key-ascii .btn-primary:not(:disabled) svg.lucide {
+  color: inherit !important;
+  stroke: currentColor !important;
+}
+
+.theme-key-ascii .install-app-button.active .install-svg {
+  filter: brightness(0);
+}
+
+.theme-key-ascii.theme-variant-light .install-app-button.active .install-svg {
+  filter: brightness(0) invert(1);
+}
+
+.theme-key-ascii .admin-main :is(.cb-chip, .cb-sketch, .cb-look-views button)[aria-pressed="true"],
+.theme-key-ascii .ui-checkbox:is([data-state="checked"], [data-state="indeterminate"]) {
+  color: var(--ascii-bg);
+  background: var(--terminal-bright);
+  border-color: var(--terminal-bright);
+}
+
+.theme-key-ascii .ui-checkbox svg.lucide {
+  stroke: var(--ascii-bg) !important;
+}
+
+@media (max-width: 430px) {
+  .theme-key-ascii .home-bottom .sub-status-details {
+    flex-wrap: wrap;
+    gap: 0 5px;
+  }
+
+  .theme-key-ascii .home-bottom .sub-status-details p,
+  .theme-key-ascii .home-bottom .sub-status h2,
+  .theme-key-ascii .premium-server-trigger .premium-summary-copy {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .theme-key-ascii .premium-server-trigger {
+    align-items: center;
+    text-align: left;
+  }
+}
+
+.theme-key-ascii .status-card .auto-renew-row {
+  margin-top: 12px;
+  padding: 12px 2px 2px;
+  border-top: 1px dashed var(--terminal-line);
+  gap: clamp(8px, 2.5vw, 12px);
+}
+
+.theme-key-ascii .auto-renew-copy {
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.theme-key-ascii .notification-preferences__switch {
+  background: var(--ascii-bg);
+  box-shadow: inset 0 0 0 1px var(--terminal-line);
+}
+
+.theme-key-ascii .notification-preferences__switch[data-state="checked"] {
+  background: var(--terminal-bright);
+  filter: none;
+}
+
+.theme-key-ascii .notification-preferences__thumb {
+  background: var(--ascii-fg);
+  box-shadow: none;
+}
+
+.theme-key-ascii .notification-preferences__thumb[data-state="checked"] {
+  background: var(--ascii-bg);
+}
+
+.theme-key-ascii .cb-editor-dialog > .dialog-head {
+  background: var(--terminal-surface);
+  border-bottom: 1px solid var(--terminal-line);
+}
+
+.theme-key-ascii .cb-editor .cb-card:not(.has-error),
+.theme-key-ascii .cb-editor .cb-tabs-list,
+.theme-key-ascii .cb-editor-aside {
+  border-color: var(--terminal-line);
+}
+
+.theme-key-ascii .cb-editor .cb-rail-item[aria-current],
+.theme-key-ascii .cb-editor .cb-tabs-trigger[data-state="active"] {
+  color: var(--terminal-bright);
+  background: var(--terminal-surface);
+  box-shadow: inset 0 0 0 1px var(--terminal-bright);
+}
+
+.theme-key-ascii .cb-editor .cb-rail-item[aria-current] svg.lucide {
+  stroke: var(--terminal-bright) !important;
 }

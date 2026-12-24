@@ -20,7 +20,7 @@
     <p role="alert">
       {store.settingsLoadError}
       {#if store.settingsRetryAt}
-        {@const time = new Date(store.settingsRetryAt).toLocaleTimeString(currentLang)}
+        {const time = $derived(new Date(store.settingsRetryAt).toLocaleTimeString(currentLang))}
         {at("settings_retry_at", { time }, `Try again at ${time}.`)}
       {/if}
     </p>

@@ -204,4 +204,57 @@ describe("settingsStore", () => {
     expect(onToast).toHaveBeenCalledWith("Settings saved");
     expect(store.settingsSections[0].fields[0].value).toBe("New title");
   });
+
+  it("saves only the named settings and keeps the rest pending", async () => {
+    const api = vi.fn(async (_path: string, _options?: RequestInit) => ({
+      ok: true,
+      sections: [],
+    }));
+    const store = createSettingsStore({
+      api: api as never,
+      at: (_key, _params, fallback) => fallback || "",
+      onToast: vi.fn(),
+    });
+    const extraSaver = vi.fn();
+    store.registerExtraSaver(extraSaver);
+    store.markDirty("WEBAPP_TITLE", "New title");
+    store.markDirty("PAYMENT_METHODS_DISPLAY_MODE", "buttons");
+
+    const only = ["PAYMENT_METHODS_DISPLAY_MODE"];
+    await expect(store.saveSettings(undefined, { only })).resolves.toBe(true);
+
+    expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({
+      updates: { PAYMENT_METHODS_DISPLAY_MODE: "buttons" },
+      deletes: [],
+    });
+    expect(extraSaver).not.toHaveBeenCalled();
+    expect(store.settingsDirty).toEqual({ WEBAPP_TITLE: { value: "New title", deleted: false } });
+    // Nothing of these is pending any more: no request.
+    const requests = api.mock.calls.length;
+    await expect(store.saveSettings(undefined, { only })).resolves.toBe(true);
+    expect(api.mock.calls).toHaveLength(requests);
+  });
+
+  it("keeps what was typed while the request ran", async () => {
+    let answer: (value: unknown) => void = () => {};
+    const api = vi.fn((_path: string, options?: RequestInit) =>
+      options?.method === "PATCH"
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve({ ok: true, sections: [] })
+    );
+    const store = createSettingsStore({
+      api: api as never,
+      at: (_key, _params, fallback) => fallback || "",
+      onToast: vi.fn(),
+    });
+    store.markDirty("WEBAPP_TITLE", "One");
+    store.markDirty("PAYMENT_METHODS_DISPLAY_MODE", "buttons");
+    const saving = store.saveSettings();
+    store.markDirty("WEBAPP_TITLE", "One and more");
+    answer({ ok: true });
+    await expect(saving).resolves.toBe(true);
+    expect(store.settingsDirty).toEqual({
+      WEBAPP_TITLE: { value: "One and more", deleted: false },
+    });
+  });
 });

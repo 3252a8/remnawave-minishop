@@ -504,9 +504,11 @@
                     </Button>
                   {/if}
                   {#if !["telegram", "email", "google", "yandex", "discord", "passkey", "qr"].includes(provider)}
-                    {@const label = t("wa_login_provider", {
-                      provider: authProviderName(provider, t),
-                    })}
+                    {const label = $derived(
+                      t("wa_login_provider", {
+                        provider: authProviderName(provider, t),
+                      })
+                    )}
                     <Button
                       class={`${isCompact(provider) ? "auth-provider-compact" : "wide"} auth-provider-button`}
                       variant="secondary"
@@ -632,8 +634,10 @@
           {#if showLanguageSelect}
             {#if languageMenuOpen || languageClickGuard}
               <button
-                class="language-select-guard"
-                class:language-select-guard--armed={languageClickGuardArmed}
+                class={[
+                  "language-select-guard",
+                  { "language-select-guard--armed": languageClickGuardArmed },
+                ]}
                 type="button"
                 aria-label={t("wa_close")}
                 onpointerdown={closeLanguageFromGuard}

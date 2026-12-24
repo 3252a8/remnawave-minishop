@@ -73,15 +73,14 @@
 {#if onclick}
   <button
     type="button"
-    class="admin-entity-link is-actionable"
-    class:is-person={isPerson}
+    class={["admin-entity-link is-actionable", { "is-person": isPerson }]}
     title={title || label}
     {onclick}
   >
     {@render body()}
   </button>
 {:else}
-  <span class="admin-entity-link" class:is-person={isPerson}>
+  <span class={["admin-entity-link", { "is-person": isPerson }]}>
     {@render body()}
   </span>
 {/if}

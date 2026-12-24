@@ -1,5 +1,5 @@
 import { createDemoPromo } from "./promoCodes";
-import { mockAudienceHistory } from "./audienceHistory";
+import { demoAudienceStats } from "./audienceHistory";
 import { demoPartnerIdentity } from "./partnerProgram";
 import { mockRenewalForecast } from "./renewalForecast";
 import { demoPaymentIconUpload } from "./paymentIconUpload";
@@ -9,12 +9,19 @@ import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
 import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
-import { loadDemoDocuments, storeDemoDocuments } from "./documentsState";
+import { demoTicketArticle, documentsDemoResponse } from "./documentsDemo";
 import { DEV_MOCK } from "../previewMock.js";
 import { adminGiftDemoStats } from "./giftsDemo";
+import { switchDemoLanguage } from "../previewMock/demoLanguage";
 import { withDemoAvatarTicket } from "../demoAvatars.js";
-import { jsonBody, paged, queryParams, writeDemoLanguage } from "../demoMockRuntime.js";
-import { DATASET, defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
+import { jsonBody, paged, queryParams } from "../demoMockRuntime.js";
+import {
+  DATASET,
+  defaultClone,
+  receiptNeedsReview,
+  type DemoRecord,
+  type MockApiContext,
+} from "./dataset";
 import {
   adminDemoBalance,
   applyDemoBalanceAdjustment,
@@ -50,7 +57,6 @@ import {
 } from "./users";
 
 const demoInformationPages = new Map<string, string>();
-const demoDocuments = loadDemoDocuments();
 let demoBirthdayCampaign: Record<string, unknown> = { enabled: false, valid_days: 7, effects: {} };
 const promoSourceRank = { manual: 0, birthday: 1, plugin: 2, survey: 3, unknown: 4 };
 
@@ -83,29 +89,13 @@ export function demoApiResponse(
   if (cleanPath === "/admin/stats") {
     const stats = clone(DATASET.stats) as DemoRecord;
     if (params.get("include_panel") === "false") delete stats.panel;
-    const users = Object.fromEntries(
-      Object.entries({
-        total_users: "active",
-        active_today: "active_today",
-        banned_users: "banned",
-        referral_users: "referred",
-        active_subscriptions: "active_subscription",
-        paid_subscriptions: "paid",
-        trial_users: "trial",
-        free_subscription_users: "free",
-        inactive_users: "inactive_subscription",
-        expired_subscription_users: "expired_subscription",
-      }).map(([key, filter]) => [key, filterDemoUsers(new URLSearchParams({ filter })).length])
-    );
     return {
       ...stats,
-      users,
-      audience_history: mockAudienceHistory(users.active_subscriptions),
+      ...demoAudienceStats(filterDemoUsers, demoActiveTariffs()),
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
       manual_maintenance_enabled:
         demoSettingsChanges.get("MAINTENANCE_MODE_ENABLED")?.value === true,
-      active_tariffs: demoActiveTariffs(),
       financial: { ...(stats.financial as DemoRecord), ...adminGiftDemoStats() },
     };
   }
@@ -178,6 +168,7 @@ export function demoApiResponse(
       .replace(/^[@#]+/, "")
       .toLowerCase();
     const payments = (DATASET.adminPayments || []).filter((payment) => {
+      if (params.get("receipt") === "review" && !receiptNeedsReview(payment)) return false;
       if (!query) return true;
       const user = (DATASET.adminUsers || []).find((item) => item.user_id === payment.user_id);
       return (
@@ -694,51 +685,8 @@ export function demoApiResponse(
     };
   }
 
-  if (cleanPath === "/documents" && method === "GET") {
-    return {
-      ok: true,
-      documents: [...demoDocuments.values()]
-        .filter((document) => String(document.markdown || "").trim())
-        .map(({ markdown: _markdown, ...document }) => clone(document)),
-    };
-  }
-
-  if (cleanPath === "/admin/documents") {
-    if (method === "POST") {
-      const document = clone(jsonBody(options)) as DemoRecord;
-      demoDocuments.set(String(document.slug || ""), document);
-      storeDemoDocuments(demoDocuments);
-      return { ok: true, ...clone(document) };
-    }
-    return { ok: true, documents: [...demoDocuments.values()].map(clone) };
-  }
-
-  const adminDocumentMatch = cleanPath.match(/^\/admin\/documents\/(.+)$/);
-  if (adminDocumentMatch) {
-    const slug = decodeURIComponent(adminDocumentMatch[1]);
-    const current = demoDocuments.get(slug);
-    if (method === "DELETE") {
-      demoDocuments.delete(slug);
-      storeDemoDocuments(demoDocuments);
-      return { ok: true };
-    }
-    if (method === "PUT") {
-      const document = clone(jsonBody(options)) as DemoRecord;
-      demoDocuments.delete(slug);
-      demoDocuments.set(String(document.slug || slug), document);
-      storeDemoDocuments(demoDocuments);
-      return { ok: true, ...clone(document) };
-    }
-    return current ? { ok: true, ...clone(current) } : { ok: false, error: "document_not_found" };
-  }
-
-  const publicDocumentMatch = cleanPath.match(/^\/documents\/(.+)$/);
-  if (publicDocumentMatch && method === "GET") {
-    const document = demoDocuments.get(decodeURIComponent(publicDocumentMatch[1]));
-    return document && String(document.markdown || "").trim()
-      ? { ok: true, ...clone(document) }
-      : { ok: false, error: "document_not_found" };
-  }
+  const documents = documentsDemoResponse(cleanPath, options, currentLang);
+  if (documents !== undefined) return clone(documents);
 
   if (cleanPath === "/admin/information-pages") {
     const path = String(params.get("path") || "").trim();
@@ -898,6 +846,7 @@ export function demoApiResponse(
       unread_admin_count: 1,
       last_message_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
+      help_article: demoTicketArticle(body.help_article, currentLang),
       user,
     };
     demoSupportTickets().unshift(ticket);
@@ -977,9 +926,7 @@ export function demoApiResponse(
 
   if (cleanPath === "/account/language" && method === "POST") {
     const language = normalizeLangCode(jsonBody(options).language || currentLang);
-    DEV_MOCK.data.user.language_code = language;
-    DEV_MOCK.config.language = language;
-    writeDemoLanguage(language);
+    switchDemoLanguage(language);
     return { ok: true, language };
   }
 

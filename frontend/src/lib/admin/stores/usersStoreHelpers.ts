@@ -48,17 +48,7 @@ export function isCurrentUserRequest(
 // Catalog keys are trimmed. A leading space keeps this UI-only value distinct even from "trial".
 export const KEEP_TRIAL_KEY = " trial";
 
-export function isTrialSubscription(sub: Record<string, unknown> | null | undefined): boolean {
-  return Boolean(
-    sub?.is_trial ||
-    String(sub?.provider || "")
-      .trim()
-      .toLowerCase() === "trial" ||
-    String(sub?.status_from_panel || "")
-      .trim()
-      .toUpperCase() === "TRIAL"
-  );
-}
+export { isTrialSubscription } from "../../webapp/subscriptionSources.js";
 
 function gbDraftFromBytes(bytes: unknown) {
   const value = Number(bytes || 0);

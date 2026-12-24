@@ -143,7 +143,14 @@ class AdminBroadcastAudienceOut(HttpResponseModel):
     icon: str | None = None
 
 
+class AdminBroadcastChannelOut(HttpResponseModel):
+    key: str
+    label: str
+    label_key: str | None = None
+
+
 class AdminBroadcastAudienceCountsOut(HttpResponseModel):
+    plugin_channels: list[AdminBroadcastChannelOut] = Field(default_factory=list)
     counts: dict[str, int | None]
     audiences: list[AdminBroadcastAudienceOut] = Field(default_factory=list)
     email_enabled: bool = False
@@ -163,6 +170,7 @@ class AdminBroadcastButtonOut(HttpResponseModel):
 
 
 class AdminBroadcastOut(HttpResponseModel):
+    survey_id: int | None = None
     broadcast_id: int
     status: str
     target: str
@@ -186,6 +194,7 @@ class AdminBroadcastOut(HttpResponseModel):
     telegram_failed: int = 0
     email_sent: int = 0
     email_failed: int = 0
+    channel_stats: dict[str, dict[str, int]] = Field(default_factory=dict)
     last_error: str | None = None
 
 
@@ -199,6 +208,7 @@ class AdminBroadcastCreateOut(HttpResponseModel):
 
 
 class AdminBroadcastListOut(HttpResponseModel):
+    drafts: list[AdminBroadcastOut] = Field(default_factory=list)
     broadcasts: list[AdminBroadcastOut]
 
 

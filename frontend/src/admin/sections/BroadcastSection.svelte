@@ -1,7 +1,15 @@
 <script lang="ts">
-  import { getAdminApi, getBroadcastStore, getTranslationsStore } from "$lib/admin/context";
-  import { Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
-  import { Send } from "$components/ui/icons.js";
+  import {
+    getAdminApiBlob,
+    getAdminApi,
+    getBroadcastStore,
+    getTranslationsStore,
+  } from "$lib/admin/context";
+  import { channelLabel } from "$lib/admin/stores/broadcastChannels";
+  import { Card, Checkbox, DateInput, ImageAttachment, Input } from "$components/ui/index.js";
+  import { draftTitle, messageFingerprint } from "$lib/admin/stores/broadcastEditor";
+  import type { BroadcastHistoryItem } from "$lib/admin/stores/broadcastHistory";
+  import { Plus, Save, Send, Trash2 } from "$components/ui/icons.js";
   import { onMount } from "svelte";
   import { Label } from "$components/ui/primitives.js";
   import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
@@ -10,13 +18,18 @@
   import MessageLocaleTabs from "$lib/admin/components/MessageLocaleTabs.svelte";
   import MessageSurveyAttachment from "$lib/admin/components/MessageSurveyAttachment.svelte";
   import { escapeHtml } from "$lib/richtext/escape";
-  import { previewHtmlFromWire } from "$lib/richtext/telegramHtml";
+  import TelegramPreview from "$lib/richtext/TelegramPreview.svelte";
   import { unwrap, type GetResponse } from "$lib/webapp/publicApi";
   import BroadcastHistory from "./BroadcastHistory.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
-  let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
+  type Props = {
+    at: TranslateFn;
+    currentLang?: string;
+    onOpenUserCard: (userId: number) => void;
+  };
+  let { at, currentLang = "en", onOpenUserCard }: Props = $props();
   const api = getAdminApi();
   type Survey = Extract<GetResponse<"/api/admin/surveys/options">, { ok: true }>["surveys"][number];
   let surveys = $state<Survey[]>([]);
@@ -82,6 +95,8 @@
     traffic_left: "70",
     install_link: "https://app.example/s/demo",
     miniapp_link: "https://app.example/",
+    gifts_link: "https://app.example/invite/gifts",
+    gift_checkout_link: "https://app.example/invite/gifts/new",
     config_link: "happ://crypt4/demo",
     referral_code: "AB12CD",
     referral_bot_link: "https://t.me/demo_bot?start=ref_uAB12CD",
@@ -96,19 +111,14 @@
       .filter(Boolean)
       .join("\n\n")
   );
-  const clientPreviewHtml = $derived(
-    previewResult?.renderedText
-      ? previewHtmlFromWire(previewResult.renderedText)
-      : previewWire
-        ? previewHtmlFromWire(previewWire, PREVIEW_SAMPLES)
-        : ""
-  );
+  const previewText = $derived(previewResult?.renderedText || previewWire);
 
   const broadcastTargets = $derived(broadcastStore.broadcastTarget.split(",").filter(Boolean));
   const broadcastTargetError = $derived(broadcastStore.broadcastTargetError);
   const broadcastBusy = $derived(broadcastStore.broadcastBusy);
   const broadcastCounts = $derived(broadcastStore.broadcastCounts);
   const broadcastCountsLoading = $derived(Boolean(broadcastStore.broadcastCountsLoading));
+  const selectedPlugins = $derived(broadcastStore.broadcastSelectedPlugins);
   const telegramEnabled = $derived(broadcastStore.broadcastTelegramEnabled);
   const emailEnabled = $derived(broadcastStore.broadcastEmailEnabled);
   const emailAvailable = $derived(broadcastStore.broadcastEmailAvailable);
@@ -200,14 +210,97 @@
   }
 
   // Append the resolved audience size to each option once counts are loaded.
-  const targetOptions = $derived(
-    broadcastTargetOptions.map((option) => {
+  const targetOptions = $derived([
+    ...broadcastTargets
+      .filter((name) => /^user:-?\d+$/.test(name))
+      .map((value) => ({
+        value,
+        label: `${at("broadcast_personal_target")} · ${value.slice(5)}`,
+        disabled: false,
+      })),
+    ...broadcastTargetOptions.map((option) => {
       const count = broadcastCounts?.[option.value];
       if (count != null) return { ...option, label: `${option.label} (${count})` };
       if (broadcastCountsLoading) return { ...option, label: `${option.label} (...)` };
       return option;
-    })
+    }),
+  ]);
+
+  const apiBlob = getAdminApiBlob();
+  const draftId = $derived(broadcastStore.broadcastDraftId);
+  const drafts = $derived(broadcastStore.broadcastDrafts);
+  const hasContent = $derived(
+    Boolean(
+      broadcastStore.broadcastText ||
+      writtenLanguages.length ||
+      broadcastStore.broadcastImage ||
+      broadcastStore.broadcastSurveyId ||
+      broadcastButtons.length ||
+      emailSubject ||
+      Object.values(broadcastStore.broadcastEmailSubjects).some(Boolean)
+    )
   );
+  let editorHeading = $state<HTMLHeadingElement>();
+  let restoreError = $state(false);
+  let savedContent = $state("");
+  let savingDraft = $state(false);
+  let submitting = $state(false);
+
+  async function sendMessage() {
+    submitting = true;
+    try {
+      await broadcastStore.runBroadcast();
+    } finally {
+      submitting = false;
+    }
+  }
+
+  async function saveDraft() {
+    const snapshot = messageFingerprint(broadcastStore);
+    const revision = broadcastStore.broadcastDraftRevision;
+    savingDraft = true;
+    try {
+      await broadcastStore.saveDraft();
+    } finally {
+      savingDraft = false;
+    }
+    if (revision !== broadcastStore.broadcastDraftRevision) savedContent = snapshot;
+  }
+
+  async function openMessage(item: BroadcastHistoryItem | null): Promise<boolean> {
+    if (
+      broadcastBusy ||
+      (hasContent &&
+        (!draftId || savedContent !== messageFingerprint(broadcastStore)) &&
+        !window.confirm(at("broadcast_replace_confirm")))
+    )
+      return false;
+    restoreError = false;
+    broadcastStore.updateField({ broadcastBusy: true });
+    try {
+      let image: File | null = null;
+      if (item?.imageId) {
+        const blob = await apiBlob(`/admin/message-images/${encodeURIComponent(item.imageId)}`);
+        image = new File([blob], `image.${blob.type.split("/")[1] || "webp"}`, { type: blob.type });
+      }
+      broadcastStore.openMessage(item, image);
+      savedContent = messageFingerprint(broadcastStore);
+      hasChosenTarget = Boolean(item);
+      writeTargetToRoute(null);
+      if (broadcastStore.broadcastButtons.some((b) => b.kind.startsWith("promo_")))
+        void broadcastStore.loadPromoOptions();
+      requestAnimationFrame(() => {
+        editorHeading?.focus({ preventScroll: true });
+        editorHeading?.scrollIntoView({ block: "start" });
+      });
+      return true;
+    } catch {
+      restoreError = true;
+      return false;
+    } finally {
+      broadcastStore.updateField({ broadcastBusy: false });
+    }
+  }
 
   onMount(() => {
     void loadSurveys();
@@ -238,11 +331,48 @@
   });
 </script>
 
-<div class="admin-card">
-  <header class="admin-card-head">
-    <h3>{at("broadcast_title", {}, "New message")}</h3>
-  </header>
-  <div class="admin-card-body">
+<Card.Root>
+  <Card.Header class="broadcast-editor-head">
+    <h3 tabindex="-1" bind:this={editorHeading}
+      >{draftId ? at("broadcast_draft_edit") : at("broadcast_title")}</h3
+    >
+    {#if drafts.length || draftId}
+      <div class="broadcast-draft-tools">
+        <AdminSelect
+          value={draftId ? String(draftId) : ""}
+          items={drafts.map((draft) => ({
+            value: String(draft.broadcastId),
+            label: draftTitle(draft),
+          }))}
+          placeholder={at("broadcast_drafts")}
+          ariaLabel={at("broadcast_drafts")}
+          disabled={broadcastBusy}
+          onValueChange={(id) => {
+            const item = drafts.find((d) => d.broadcastId === Number(id));
+            if (item) void openMessage(item);
+          }}
+        />
+        {#if draftId}
+          <AdminButton
+            size="icon"
+            variant="ghost"
+            aria-label={at("broadcast_draft_remove")}
+            disabled={broadcastBusy}
+            onclick={() => {
+              if (draftId && window.confirm(at("broadcast_draft_remove_confirm")))
+                void broadcastStore.deleteBroadcast(draftId);
+            }}><Trash2 size={16} /></AdminButton
+          >
+          <AdminButton size="sm" disabled={broadcastBusy} onclick={() => openMessage(null)}>
+            <Plus size={14} />{at("broadcast_title")}</AdminButton
+          >
+        {/if}
+      </div>
+    {/if}
+  </Card.Header>
+  {#if restoreError}<p class="admin-field-error" role="alert">{at("broadcast_restore_error")}</p
+    >{/if}
+  <Card.Content>
     <div class="admin-form">
       <div class="broadcast-setup-grid">
         <div class="admin-field-label broadcast-control-panel broadcast-audience-control">
@@ -284,6 +414,22 @@
               />
               <span>{at("broadcast_channel_email", {}, "Email")}</span>
             </label>
+            {#each broadcastStore.broadcastPlugins as plugin (plugin.key)}
+              {const name = $derived(channelLabel(plugin.key, broadcastStore.broadcastPlugins, at))}
+              <label class="broadcast-channel">
+                <Checkbox
+                  checked={selectedPlugins.includes(plugin.key)}
+                  ariaLabel={name}
+                  onCheckedChange={(checked) =>
+                    broadcastStore.updateField({
+                      broadcastSelectedPlugins: checked
+                        ? [...selectedPlugins, plugin.key]
+                        : selectedPlugins.filter((key) => key !== plugin.key),
+                    })}
+                />
+                <span>{name}</span>
+              </label>
+            {/each}
           </div>
           {#if emailAvailabilityKnown && !emailAvailable}
             <small class="admin-muted"
@@ -306,8 +452,10 @@
           />
         </div>
         <div
-          class="admin-field-label broadcast-control-panel broadcast-schedule-control"
-          class:is-invalid={scheduleInvalid}
+          class={[
+            "admin-field-label broadcast-control-panel broadcast-schedule-control",
+            { "is-invalid": scheduleInvalid },
+          ]}
         >
           <span>{at("broadcast_schedule_label", {}, "Send time")}</span>
           <div class="broadcast-schedule-row">
@@ -423,10 +571,12 @@
             </AdminButton>
           </div>
         </div>
-        {#if clientPreviewHtml}
-          <!-- previewHtmlFromWire escapes all text and emits only whitelisted tags -->
-          <div class="broadcast-preview"
-            >{@html clientPreviewHtml}
+        {#if previewText}
+          <div class="broadcast-preview">
+            <TelegramPreview
+              wire={previewText}
+              samples={previewResult?.renderedText ? undefined : PREVIEW_SAMPLES}
+            />
             {#if selectedSurvey}<div class="survey-buttons">
                 {#each selectedSurvey.multiple_questions ? [at("survey_start_button")] : selectedSurvey.options as label (label)}<span
                     >{label}</span
@@ -486,14 +636,13 @@
           onload={() => void loadSurveys()}
         />
       </section>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <AdminButton
-          variant="primary"
-          onclick={broadcastStore.runBroadcast}
-          disabled={!submitEnabled}
-        >
+      <div class="broadcast-send-actions">
+        <AdminButton onclick={saveDraft} disabled={broadcastBusy || !hasContent}>
+          <Save size={14} />{savingDraft ? at("saving") : at("broadcast_save_draft")}
+        </AdminButton>
+        <AdminButton variant="primary" onclick={sendMessage} disabled={!submitEnabled}>
           <Send size={14} />
-          {broadcastBusy
+          {submitting
             ? at("btn_sending", {}, "Sending...")
             : scheduleEnabled
               ? at("broadcast_schedule_action", {}, "Schedule broadcast")
@@ -501,12 +650,47 @@
         </AdminButton>
       </div>
     </div>
-  </div>
-</div>
+  </Card.Content>
+</Card.Root>
 
-<BroadcastHistory {at} {currentLang} />
+<BroadcastHistory {at} {currentLang} {onOpenUserCard} onreuse={openMessage} />
 
 <style>
+  :global(.broadcast-editor-head),
+  .broadcast-draft-tools,
+  .broadcast-send-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  :global(.broadcast-editor-head) {
+    justify-content: space-between;
+  }
+  :global(.broadcast-editor-head) h3 {
+    font-size: 16px;
+    margin: 0;
+    scroll-margin-top: 24px;
+  }
+  .broadcast-draft-tools :global(.admin-select-trigger) {
+    max-width: min(320px, 100%);
+    min-width: 0;
+  }
+  @media (max-width: 640px) {
+    .broadcast-draft-tools,
+    .broadcast-send-actions :global(button) {
+      width: 100%;
+    }
+    .broadcast-draft-tools :global(.admin-select-trigger) {
+      flex: 1 1 calc(100% - 48px);
+      max-width: 100%;
+    }
+    .broadcast-draft-tools :global(.admin-btn-sm) {
+      width: 100%;
+    }
+  }
+
   .broadcast-extras {
     display: grid;
     gap: 0.85rem;
@@ -573,6 +757,8 @@
 
   .broadcast-channel {
     display: inline-flex;
+    min-width: 0;
+    overflow-wrap: anywhere;
     gap: 8px;
     align-items: center;
     cursor: pointer;

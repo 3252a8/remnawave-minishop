@@ -29,6 +29,24 @@ class _Session:
 
 
 class WebAppReferralWelcomeBonusTests(IsolatedAsyncioTestCase):
+    async def test_failed_subscription_check_does_not_assign_inviter(self):
+        user = SimpleNamespace(user_id=20, referred_by_id=None)
+        service = SimpleNamespace(has_active_subscription=AsyncMock(side_effect=TimeoutError()))
+        session = AsyncMock()
+        with (
+            patch.object(auth_referral.user_dal, "lock_user_by_id", AsyncMock(return_value=user)),
+            patch.object(auth_referral, "get_settings"),
+            patch.object(auth_referral, "_resolve_referrer_id", AsyncMock(return_value=7)),
+            patch.object(auth_referral, "get_subscription_service", return_value=service),
+        ):
+            applied = await auth_referral._apply_referral_to_existing_user(
+                AsyncMock(), session, user, "uCODE"
+            )
+        service.has_active_subscription.assert_awaited_once_with(session, 20)
+        self.assertFalse(applied)
+        self.assertIsNone(user.referred_by_id)
+        session.flush.assert_not_awaited()
+
     async def test_partner_link_registration_can_receive_shared_welcome_bonus_once(self):
         end_date = datetime(2026, 1, 9, 3, 4, tzinfo=UTC)
         settings = settings_stub(

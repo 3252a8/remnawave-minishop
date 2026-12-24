@@ -179,6 +179,16 @@ def redis_settings(environment):
     return prefix + ":core-update:", str(url.port or 6379), str(int(url.path.strip("/") or "0"))
 
 
+def image_registry(service, image):
+    role = "backend" if service == "migrate" else service
+    reference = f"3252a8/remnawave-minishop-{role}:{MARKER}"
+    if image == f"ghcr.io/{reference}":
+        return "ghcr.io"
+    if image in (reference, f"docker.io/{reference}"):
+        return "docker.io"
+    raise ValueError("Expected official Minishop images controlled by IMAGE_TAG")
+
+
 def enroll(directory):
     directory = directory.resolve(strict=True)
     before = fingerprint(directory)
@@ -232,15 +242,7 @@ def enroll(directory):
     registries = set()
     for service in SERVICES:
         config = model["services"][service]
-        image = config["image"]
-        repo = "3252a8/remnawave-minishop-" + ("backend" if service == "migrate" else service)
-        if image not in {
-            f"{repo}:{MARKER}",
-            f"docker.io/{repo}:{MARKER}",
-            f"ghcr.io/{repo}:{MARKER}",
-        }:
-            raise ValueError("Expected official Minishop images controlled by IMAGE_TAG")
-        registries.add("ghcr.io" if image.startswith("ghcr.io/") else "docker.io")
+        registries.add(image_registry(service, config["image"]))
         config.pop("build", None)
     if len(registries) != 1 or before != fingerprint(directory):
         raise ValueError("Registry or deployment changed during enrollment")

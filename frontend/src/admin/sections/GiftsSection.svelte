@@ -342,10 +342,10 @@
 
 {#snippet userLink(id: number | null, label: string, minishopId: string | null, full = false)}
   {#if id}
-    {@const identifier = minishopId || String(id)}
-    {@const displayId = compactUserId(identifier)}
-    {@const name = label && label !== identifier ? label : ""}
-    <span class="gift-user-cell" class:full>
+    {const identifier = $derived(minishopId || String(id))}
+    {const displayId = $derived(compactUserId(identifier))}
+    {const name = $derived(label && label !== identifier ? label : "")}
+    <span class={["gift-user-cell", { full }]}>
       <AdminEntityLink
         label={name || (full ? at("payments_open_user", {}, "Open user card") : displayId)}
         idText={name && !full ? displayId : ""}
@@ -403,7 +403,7 @@
   onclose={() => (selected = null)}
   class="admin-dialog admin-gift-dialog"
 >
-  {#if selected}{@const gift = selected}
+  {#if selected}{const gift = $derived(selected)}
     <div class="gift-modal-summary">
       <div>
         <strong>{gift.tariff_title || at("gifts_subscription")}</strong><span class="gift-secondary"

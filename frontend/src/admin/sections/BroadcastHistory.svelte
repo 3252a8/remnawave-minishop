@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { TableHandler } from "@vincjo/datatables";
+  import { channelLabel } from "$lib/admin/stores/broadcastChannels";
   import { getBroadcastStore } from "$lib/admin/context";
   import { broadcastPlatformLabel } from "$lib/admin/broadcastPlatformLabel";
   import type { BroadcastHistoryItem } from "$lib/admin/stores/broadcastHistory";
   import { sortAdminRows, type AdminSortColumn } from "$lib/admin/tableSort.js";
   import { DateInput } from "$components/ui/index.js";
-  import { CalendarDays, CircleQuestionMark, Trash2 } from "$components/ui/icons.js";
+  import { Copy, CalendarDays, CircleQuestionMark, Trash2 } from "$components/ui/icons.js";
   import {
     AdminBadge,
     AdminButton,
@@ -23,7 +24,13 @@
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
-  let { at, currentLang = "en" }: { at: TranslateFn; currentLang?: string } = $props();
+  type Props = {
+    at: TranslateFn;
+    currentLang?: string;
+    onOpenUserCard: (userId: number) => void;
+    onreuse: (item: BroadcastHistoryItem) => Promise<boolean>;
+  };
+  let { at, currentLang = "en", onOpenUserCard, onreuse }: Props = $props();
   const broadcastStore = getBroadcastStore();
   const HISTORY_PAGE_SIZE = 10;
   const ACTIVE_STATUSES = new Set(["scheduled", "queued", "running"]);
@@ -133,11 +140,12 @@
     return () => window.clearInterval(timer);
   });
 
+  function channelName(key: string): string {
+    return channelLabel(key, broadcastStore.broadcastPlugins, at);
+  }
+
   function channelsLabel(channels: string[]): string {
-    const names = channels.map((channel) =>
-      at(`broadcast_channel_${channel}`, {}, channel.charAt(0).toUpperCase() + channel.slice(1))
-    );
-    return names.join(" · ") || "—";
+    return channels.map(channelName).join(" · ") || "—";
   }
 
   function statusLabel(status: string): string {
@@ -235,6 +243,14 @@
     }
   }
 
+  function recipientId(item: BroadcastHistoryItem): number | null {
+    const targets = item.targets ?? [item.target];
+    if (targets.length !== 1) return null;
+    const match = /^user:(-?\d+)$/.exec(targets[0]);
+    const id = Number(match?.[1]);
+    return Number.isSafeInteger(id) && id !== 0 ? id : null;
+  }
+
   function targetLabel(item: BroadcastHistoryItem): string {
     return (item.targets || [item.target])
       .map(
@@ -248,10 +264,17 @@
   }
 
   function buttonLabel(button: BroadcastHistoryItem["buttons"][number]): string {
-    return button.label || Object.values(button.labels)[0] || button.kind;
+    return (
+      button.label ||
+      button.labels[currentLang] ||
+      Object.values(button.labels)[0] ||
+      at(`broadcast_button_kind_${button.kind}`, {}, button.kind)
+    );
   }
 
   function buttonTarget(button: BroadcastHistoryItem["buttons"][number]): string {
+    if (button.kind === "webapp_section" && !button.section.startsWith("/"))
+      return at(`broadcast_button_section_${button.section}`, {}, button.section);
     return button.url || button.promoCode || button.section || "—";
   }
 
@@ -460,6 +483,7 @@
   class="admin-dialog admin-broadcast-dialog"
 >
   {#if selectedBroadcast}
+    {const userId = $derived(recipientId(selectedBroadcast))}
     <div class="broadcast-detail-card">
       <div class="broadcast-detail-status-row">
         {#if selectedBroadcast.status === "completed_with_errors" || selectedBroadcast.status === "failed"}
@@ -486,7 +510,21 @@
       <dl class="broadcast-detail-meta">
         <div>
           <dt>{at("broadcast_label_audience", {}, "Audience")}</dt>
-          <dd>{targetLabel(selectedBroadcast)}</dd>
+          <dd class="broadcast-recipient">
+            {targetLabel(selectedBroadcast)}
+            {#if userId !== null}
+              <AdminButton
+                variant="ghost"
+                size="sm"
+                onclick={() => {
+                  onOpenUserCard(userId);
+                  closeDetails();
+                }}
+              >
+                {at("payments_open_user", {}, "Open user card")}
+              </AdminButton>
+            {/if}
+          </dd>
         </div>
         <div>
           <dt>{at("broadcast_channels_label", {}, "Delivery channels")}</dt>
@@ -528,7 +566,7 @@
         {/if}
       </dl>
 
-      <div class="broadcast-progress" class:is-running={selectedBroadcast.status === "running"}>
+      <div class={["broadcast-progress", { "is-running": selectedBroadcast.status === "running" }]}>
         <div class="broadcast-progress-label">
           <span>{at("broadcast_progress", {}, "Delivery progress")}</span><b
             >{progressText(selectedBroadcast)}</b
@@ -546,11 +584,15 @@
           {#if selectedBroadcast.channels.includes("email")}
             <span>Email: {selectedBroadcast.emailSent} ✓ · {selectedBroadcast.emailFailed} ×</span>
           {/if}
+          {#each selectedBroadcast.channels.filter((key) => key.includes(":")) as key (key)}
+            {const stats = $derived(selectedBroadcast.channelStats[key])}
+            <span>{channelName(key)}: {stats?.sent ?? 0} ✓ · {stats?.failed ?? 0} ×</span>
+          {/each}
         </div>
       </div>
 
       <div class="broadcast-history-texts">
-        {#each Object.entries(selectedBroadcast.texts) as [language, text]}
+        {#each Object.entries(selectedBroadcast.texts) as [language, text] (language)}
           <div class="broadcast-history-text">
             <span class="broadcast-language-chip">{language.toUpperCase()}</span>
             <p>{text}</p>
@@ -570,7 +612,7 @@
       {#if selectedBroadcast.emailSubjects && Object.keys(selectedBroadcast.emailSubjects).length}
         <div class="broadcast-history-subjects">
           <b>{at("broadcast_email_subject_label", {}, "Email subject")}</b>
-          {#each Object.entries(selectedBroadcast.emailSubjects) as [language, subject]}
+          {#each Object.entries(selectedBroadcast.emailSubjects) as [language, subject] (language)}
             <span>{language.toUpperCase()}: {subject}</span>
           {/each}
         </div>
@@ -579,7 +621,7 @@
       {#if selectedBroadcast.buttons.length}
         <div class="broadcast-history-buttons">
           <b>{at("broadcast_buttons_label", {}, "Buttons")}</b>
-          {#each selectedBroadcast.buttons as button}
+          {#each selectedBroadcast.buttons as button (button)}
             <span class="broadcast-history-button"
               >{buttonLabel(button)} <small>→ {buttonTarget(button)}</small></span
             >
@@ -619,8 +661,21 @@
           {/if}
         </div>
       {/if}
-
+    </div>
+  {/if}
+  {#snippet footer()}
+    {#if selectedBroadcast}
       <div class="broadcast-history-actions">
+        {#if ["completed", "completed_with_errors", "failed"].includes(selectedBroadcast.status)}
+          <AdminButton
+            size="sm"
+            variant="primary"
+            disabled={broadcastStore.broadcastBusy}
+            onclick={async () => {
+              if (selectedBroadcast && (await onreuse(selectedBroadcast))) closeDetails();
+            }}><Copy size={14} />{at("broadcast_reuse")}</AdminButton
+          >
+        {/if}
         {#if reschedulable(selectedBroadcast)}
           <AdminButton size="sm" variant="ghost" onclick={() => editSchedule(selectedBroadcast)}
             ><CalendarDays size={14} />{at("broadcast_reschedule", {}, "Change time")}</AdminButton
@@ -632,8 +687,8 @@
             : at("btn_delete", {}, "Delete")}</AdminButton
         >
       </div>
-    </div>
-  {/if}
+    {/if}
+  {/snippet}
 </Dialog>
 
 <BroadcastFailuresDialog
@@ -641,6 +696,7 @@
   broadcast={failuresBroadcast}
   {currentLang}
   {at}
+  {channelName}
   loadFailures={broadcastStore.loadFailures}
   onclose={() => (failuresBroadcastId = null)}
 />
@@ -752,6 +808,12 @@
     gap: 10px 16px;
     margin: 0;
   }
+  .broadcast-recipient {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
   .broadcast-detail-meta div {
     min-width: 0;
   }
@@ -843,7 +905,8 @@
     animation: broadcast-progress-pulse 1.2s linear infinite;
   }
   .broadcast-progress-stats {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    overflow-wrap: anywhere;
   }
   .broadcast-reschedule-row,
   .broadcast-history-actions {
@@ -866,8 +929,7 @@
   }
   .broadcast-history-actions {
     justify-content: flex-end;
-    padding-top: 12px;
-    border-top: 1px solid var(--admin-border);
+    width: 100%;
   }
   @keyframes broadcast-progress-pulse {
     to {
@@ -883,7 +945,8 @@
       padding: 12px;
     }
     .broadcast-detail-meta {
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+      overflow-wrap: anywhere;
     }
     .broadcast-reschedule-row :global(.date-input-shell) {
       flex-basis: 100%;

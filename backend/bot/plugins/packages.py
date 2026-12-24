@@ -18,6 +18,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from bot.utils.app_version import resolve_app_version_tag
 from config.theme_packages.paths import atomic_bytes, registry_lock
 
 from .capabilities import CORE_PLUGIN_CAPABILITIES
+from .image_selection import image_serves_selection
 from .shipped import BLACKLIST_ENTRY, BLACKLIST_ID, blacklist_installation, is_bundled
 
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
@@ -91,6 +93,19 @@ def _path(name: str) -> PurePosixPath:
     ):
         raise PluginPackageError("invalid_package_path")
     return path
+
+
+def read_frontend_asset(release: Path, relative: str) -> bytes | None:
+    """Read a manifest-approved asset only inside this release's frontend tree."""
+    try:
+        # Keep frontend itself inside the release even if it is replaced by a symlink.
+        frontend = release.resolve(strict=True) / "frontend"
+        target = (frontend / _path(relative)).resolve(strict=True)
+        if not target.is_relative_to(frontend) or not target.is_file():
+            return None
+        return target.read_bytes()
+    except (FileNotFoundError, NotADirectoryError, ValueError, RuntimeError):
+        return None
 
 
 def _canonical_manifest(manifest: dict[str, Any]) -> bytes:
@@ -644,8 +659,7 @@ def managed_entry_points(root: Path) -> list[metadata.EntryPoint]:
         if not entry["enabled"]:
             continue
         if is_bundled(plugin_id, entry):
-            shipped = blacklist_installation()
-            if not shipped or entry["digest"] != shipped["digest"]:
+            if not image_serves_selection({"installations": {plugin_id: entry}}):
                 raise PluginPackageError("image_package_backend_not_ready")
             entry_points.append(
                 metadata.EntryPoint(
@@ -728,25 +742,33 @@ def bootstrap_image_package(root: Path, role: str) -> None:
     verified = inspect_archive(root, archive_path, image_public_key=public_key)
     plugin_id = verified.manifest["id"]
     publisher = verified.manifest["publisher"]
-    if role == "worker":
-        import time
-
-        for _ in range(120):
-            installed = read_state(root)["installations"].get(plugin_id)
+    if role not in {"backend", "worker"}:
+        raise PluginPackageError("invalid_image_package_role")
+    if role == "backend" and not verified.trusted:
+        trust_publisher(root, publisher, public_key, verified.manifest["publisher_fingerprint"])
+    for _ in range(120):
+        with registry_lock(root):
+            state = read_state(root)
+            installed = state["installations"].get(plugin_id)
             if installed and installed["digest"] == verified.digest:
                 if _trust_keys(root).get(publisher) != public_key:
                     raise PluginPackageError("image_package_not_trusted")
+                # A filesystem restore can retain the selection but omit the
+                # image payload. Either role may arrive first on a shared store.
+                if installed.get("source") == {"kind": "image"}:
+                    releases = root / "releases"
+                    directory = releases / plugin_id
+                    release = directory / verified.digest
+                    for path in (releases, directory, release):
+                        if path.is_symlink() or path.is_junction():
+                            raise PluginPackageError("invalid_plugin_release")
+                    _install_verified_release(archive_path, verified, release)
                 return
-            time.sleep(0.5)
+            if role == "backend":
+                break
+        time.sleep(0.5)
+    else:
         raise PluginPackageError("image_package_backend_not_ready")
-    if role != "backend":
-        raise PluginPackageError("invalid_image_package_role")
-    if not verified.trusted:
-        trust_publisher(root, publisher, public_key, verified.manifest["publisher_fingerprint"])
-    state = read_state(root)
-    installed = state["installations"].get(plugin_id)
-    if installed and installed["digest"] == verified.digest:
-        return
     if installed and (installed.get("source") or {}).get("kind") != "image":
         raise PluginPackageError("package_source_conflict", status=409)
     should_enable = installed["enabled"] if installed else True
@@ -791,14 +813,19 @@ def observe_role(root: Path, role: str, generation: int, status: str) -> None:
             "generation": generation,
             "status": status,
         }
-        if all(
+        active = all(
             state["observations"].get(name)
             == {"generation": state["generation"], "status": "active"}
             for name in ("backend", "worker")
-        ):
+        )
+        if active:
             for entry in state["installations"].values():
                 entry["status"] = "active" if entry["enabled"] else "disabled"
         _write_state(root, state)
+        if active and state.get("prepared_generation") == generation:
+            from .package_retention import prune_releases
+
+            prune_releases(root, state)
 
 
 def mark_generation(root: Path, generation: int, *, prepared: bool, error: str = "") -> None:

@@ -46,7 +46,7 @@
 </script>
 
 {#if settingsFieldMap.has(TRIAL_LOGIN_KEYS[0])}
-  <section class="admin-settings-field-group" class:is-dirty={changes > 0}>
+  <section class={["admin-settings-field-group", { "is-dirty": changes > 0 }]}>
     <header class="admin-settings-field-group-head">
       <div class="admin-settings-field-group-head-copy">
         <strong>{at("tariffs_trial_login_title")}</strong>
@@ -72,9 +72,9 @@
         </div>
       </div>
       {#each TRIAL_LOGIN_FIELDS as field (trialLoginKey(method, field.suffix))}
-        {@const key = trialLoginKey(method, field.suffix)}
-        {@const dirty = isSettingDirty(key, settingsDirty)}
-        <div class="admin-setting admin-trial-setting-row" class:is-dirty={dirty}>
+        {const key = $derived(trialLoginKey(method, field.suffix))}
+        {const dirty = $derived(isSettingDirty(key, settingsDirty))}
+        <div class={["admin-setting admin-trial-setting-row", { "is-dirty": dirty }]}>
           <div class="admin-setting-meta">
             <strong>
               {at(field.label)}

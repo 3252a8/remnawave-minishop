@@ -33,7 +33,7 @@
   ]);
 </script>
 
-<div class="admin-promo-field-shell" class:is-dirty={dirty("subscription_tariff_key")}>
+<div class={["admin-promo-field-shell", { "is-dirty": dirty("subscription_tariff_key") }]}>
   <AdminField label={at("promo_subscription_tariff")}>
     <AdminSelect
       {items}
@@ -47,7 +47,7 @@
     <AdminBadge variant="warning">{at("settings_badge_dirty", {}, "Changed")}</AdminBadge>
   {/if}
 </div>
-<div class="admin-promo-field-shell" class:is-dirty={dirty("exact_subscription_days")}>
+<div class={["admin-promo-field-shell", { "is-dirty": dirty("exact_subscription_days") }]}>
   <AdminField label={at("promo_exact_subscription_days")}>
     <Input
       type="number"

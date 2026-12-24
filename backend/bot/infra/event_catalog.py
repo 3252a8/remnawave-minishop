@@ -32,7 +32,7 @@ _CANONICAL_EMITTER_PATHS = {
 
 
 def _event_models() -> list[type[event_payloads.EventPayload]]:
-    models = [
+    models: list[type[event_payloads.EventPayload]] = [
         value
         for value in vars(event_payloads).values()
         if (

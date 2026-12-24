@@ -18,12 +18,14 @@ _PUBLIC_PATHS = {
     "/api/i18n",
     "/api/theme-effects",
     "/api/documents",
+    "/api/support/help",
     "/api/notification-preferences/unsubscribe",
 }
 _PUBLIC_PREFIXES = (
     "/api/auth/",
     "/api/admin/",
     "/api/theme-effects/assets/",
+    "/api/checkout-layouts/assets/",
     "/api/documents/",
     "/api/pages/",
 )

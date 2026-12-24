@@ -9,6 +9,11 @@ from .ads import (
     admin_ad_toggle_route,
     admin_ads_list_route,
 )
+from .api_tokens import (
+    admin_api_token_create_route,
+    admin_api_token_revoke_route,
+    admin_api_tokens_list_route,
+)
 from .backups import (
     admin_backup_detail_route,
     admin_backup_download_route,
@@ -42,6 +47,11 @@ from .core_updates import (
     admin_core_preference_route,
     admin_core_updates_route,
 )
+from .document_help import (
+    admin_help_article_switch_route,
+    admin_help_layout_route,
+    admin_help_starters_route,
+)
 from .documents import (
     admin_document_create_route,
     admin_document_delete_route,
@@ -70,6 +80,7 @@ from .marketing_audiences import (
     admin_audience_save_route,
     admin_audiences_route,
 )
+from .mcp import admin_mcp_route
 from .message_targets import admin_message_targets_route
 from .panel import (
     admin_panel_external_squads_route,
@@ -222,11 +233,13 @@ from .users_devices import (
 )
 from .users_merge import admin_user_merge_route
 from .users_merge_context import admin_user_merge_context_route
+from .users_offline_payment import admin_user_offline_payment_route
 from .users_suspension import admin_user_subscription_suspension_route
 from .users_traffic_reset import admin_user_traffic_reset_route
 
 
 def setup_admin_routes(app: web.Application) -> None:
+    from bot.app.web.checkout_layouts import setup_checkout_layout_routes
     from bot.app.web.home_banners import setup_banner_routes
 
     from .payment_icons import setup_payment_icon_routes
@@ -234,6 +247,7 @@ def setup_admin_routes(app: web.Application) -> None:
     from .theme_library import setup_theme_jobs, setup_theme_library
 
     setup_banner_routes(app.router)
+    setup_checkout_layout_routes(app.router)
     setup_theme_jobs(app)
     setup_theme_library(app.router)
     setup_plugin_packages(app.router)
@@ -256,6 +270,10 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/telegram-emoji/previews", admin_telegram_emoji_previews_route)
     router.add_get("/api/admin/telegram-emoji/media/{emoji_id}", admin_telegram_emoji_media_route)
     router.add_get("/api/admin/me", admin_me_route)
+    router.add_get("/api/admin/api-tokens", admin_api_tokens_list_route)
+    router.add_post("/api/admin/api-tokens", admin_api_token_create_route)
+    router.add_post("/api/admin/api-tokens/{token_id:\\d+}/revoke", admin_api_token_revoke_route)
+    router.add_post("/api/admin/mcp", admin_mcp_route)
     router.add_get("/api/admin/roles", admin_roles_list_route)
     router.add_get("/api/admin/roles/candidates", admin_role_candidates_route)
     router.add_post("/api/admin/roles", admin_role_grant_route)
@@ -421,6 +439,10 @@ def setup_admin_routes(app: web.Application) -> None:
         admin_user_squad_overrides_refresh_route,
     )
     router.add_post("/api/admin/users/{user_id:-?\\d+}/extend", admin_user_extend_route)
+    router.add_post(
+        "/api/admin/users/{user_id:-?\\d+}/offline-payment",
+        admin_user_offline_payment_route,
+    )
     router.add_post("/api/admin/users/{user_id:-?\\d+}/tariff", admin_user_tariff_route)
     router.add_post(
         "/api/admin/users/{user_id:-?\\d+}/premium-override",
@@ -544,6 +566,10 @@ def setup_admin_routes(app: web.Application) -> None:
         r"/api/admin/documents/{slug:.+}",
         admin_document_delete_route,
     )
+    # Not under /documents: every path there is a possible document address.
+    router.add_put("/api/admin/help", admin_help_layout_route)
+    router.add_put("/api/admin/help/articles", admin_help_article_switch_route)
+    router.add_post("/api/admin/help/starters", admin_help_starters_route)
     router.add_get("/api/admin/translations", admin_translations_get_route)
     router.add_patch("/api/admin/translations", admin_translations_patch_route)
 

@@ -38,8 +38,10 @@
 </script>
 
 <section
-  class="admin-user-action-sheet admin-user-action-sheet--hwid-limit"
-  class:is-dirty={hwidLimitDirty}
+  class={[
+    "admin-user-action-sheet admin-user-action-sheet--hwid-limit",
+    { "is-dirty": hwidLimitDirty },
+  ]}
 >
   <AdminSectionHeader
     title={at("user_hwid_limit_card_title", {}, "HWID devices")}

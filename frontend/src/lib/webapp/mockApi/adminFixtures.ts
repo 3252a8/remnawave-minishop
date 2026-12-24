@@ -137,6 +137,8 @@ export function buildAdminDemoFixtures(): AdminDemoFixtures {
       provider_payment_id: "2f3a7c9e-yk-preview",
       yookassa_payment_id: "2f3a7c9e-yk-preview",
       idempotence_key: "admin-preview-payment-12",
+      lknpd_receipt_status: "failed",
+      lknpd_receipt_at: "2026-05-01T14:15:05Z",
       amount: 790,
       currency: "RUB",
       status: "succeeded",

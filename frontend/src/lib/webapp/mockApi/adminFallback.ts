@@ -1,4 +1,4 @@
-import { mockAudienceHistory } from "./audienceHistory";
+import { fallbackAudienceStats } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { surveyMock } from "./surveys";
 import { DEV_MOCK } from "../previewMock.js";
@@ -7,7 +7,7 @@ import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
 import { adminGiftDemoStats } from "./giftsDemo";
-import { defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
+import { defaultClone, receiptNeedsReview, type DemoRecord, type MockApiContext } from "./dataset";
 import type { AdminDemoFixtures } from "./adminFixtures";
 import { demoProviderCurrencySupport } from "./providers";
 import { persistDemoSettings } from "./settings";
@@ -51,21 +51,9 @@ export function adminFallbackResponse(
     return {
       ok: true,
       currency_symbol: "RUB",
-      audience_history: mockAudienceHistory(172),
+      ...fallbackAudienceStats(),
       subscription_mrr: 42_750,
       renewal_forecast: mockRenewalForecast(),
-      users: {
-        total_users: 248,
-        active_today: 9,
-        active_subscriptions: 172,
-        paid_subscriptions: 141,
-        trial_users: 8,
-        free_subscription_users: 23,
-        inactive_users: 76,
-        expired_subscription_users: 31,
-        banned_users: 3,
-        referral_users: 34,
-      },
       financial: {
         ...adminGiftDemoStats(),
         today_revenue: 1240,
@@ -85,10 +73,13 @@ export function adminFallbackResponse(
     };
   }
   if (cleanPath === "/admin/payments") {
+    const params = new URLSearchParams(path.split("?")[1]);
+    const payments =
+      params.get("receipt") === "review" ? adminPayments.filter(receiptNeedsReview) : adminPayments;
     return {
       ok: true,
-      payments: clone(adminPayments),
-      total: adminPayments.length,
+      payments: clone(payments),
+      total: payments.length,
       page: 0,
       page_size: 25,
     };

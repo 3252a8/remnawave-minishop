@@ -38,6 +38,7 @@ type PaymentsState = {
   paymentsPage: number;
   paymentsSort: string;
   paymentsSearch: string;
+  reviewReceipts: boolean;
   paymentsLoading: boolean;
   openedPaymentId: number | null;
   openedPayment: AdminPayment | null;
@@ -75,6 +76,7 @@ export type PaymentsStore = PaymentsState & {
   setPage: (page: number) => void;
   setSort: (sort: string) => void;
   setSearch: (search: string) => void;
+  setReviewReceipts: (value: boolean) => void;
   openPayment: (
     paymentOrId: AdminPayment | PaymentOut | number | string,
     opts?: PaymentOpenOptions
@@ -124,6 +126,7 @@ export function createPaymentsStore({
     paymentsPage: 0,
     paymentsSort: "date_desc",
     paymentsSearch: "",
+    reviewReceipts: false,
     paymentsLoading: false,
     openedPaymentId: null,
     openedPayment: null,
@@ -156,7 +159,12 @@ export function createPaymentsStore({
     window.history.pushState(null, "", `${target}${window.location.search}${window.location.hash}`);
   }
 
-  function paymentsListQueryKey(page: number, sort: string, search: string): AdminQueryKey {
+  function paymentsListQueryKey(
+    page: number,
+    sort: string,
+    search: string,
+    review: boolean
+  ): AdminQueryKey {
     return [
       PAYMENTS_QUERY_KEY[0],
       PAYMENTS_QUERY_KEY[1],
@@ -164,6 +172,7 @@ export function createPaymentsStore({
         page,
         sort,
         search,
+        ...(review ? { receipt: "review" } : {}),
       },
     ];
   }
@@ -171,7 +180,8 @@ export function createPaymentsStore({
   async function requestPayments(
     page: number,
     sort: string,
-    search: string
+    search: string,
+    review: boolean
   ): Promise<PaymentsListResponse> {
     const data = await api(
       buildAdminPaymentsPath(
@@ -180,6 +190,7 @@ export function createPaymentsStore({
           page_size: String(PAYMENTS_PAGE_SIZE),
           sort,
           ...(search ? { search } : {}),
+          ...(review ? { receipt: "review" } : {}),
         })
       )
     );
@@ -216,13 +227,14 @@ export function createPaymentsStore({
     const currentPage = state.paymentsPage;
     const currentSort = state.paymentsSort;
     const currentSearch = state.paymentsSearch;
+    const review = state.reviewReceipts;
     const perf = createAdminPerfSpan("payments");
 
     try {
       const data = await fetchAdminQuery({
         queryClient,
-        queryKey: paymentsListQueryKey(currentPage, currentSort, currentSearch),
-        queryFn: () => requestPayments(currentPage, currentSort, currentSearch),
+        queryKey: paymentsListQueryKey(currentPage, currentSort, currentSearch, review),
+        queryFn: () => requestPayments(currentPage, currentSort, currentSearch, review),
         refresh,
       });
       perf.apiResponse();
@@ -418,6 +430,10 @@ export function createPaymentsStore({
     setPage,
     setSort,
     setSearch,
+    setReviewReceipts(value: boolean) {
+      state.reviewReceipts = value;
+      setPage(0);
+    },
     openPayment,
     closePayment,
     finalizePayment,

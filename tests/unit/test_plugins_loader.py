@@ -150,6 +150,33 @@ def test_build_root_router_without_context_skips_plugins(fresh_core_routers):
     assert plugin.user_router not in root.sub_routers
 
 
+def test_external_admin_operations_have_distinct_ids_and_section_scopes():
+    from bot.app.web.admin_mcp.catalog import build_admin_catalog
+    from bot.services.admin_api_tokens import normalize_scopes
+
+    class SectionsPlugin(RecordingPlugin):
+        def setup_web(self, ctx, app, *, scope):
+            app.router.add_post("/api/admin/sample/jobs/{id}", self._handler)
+            app.router.add_post("/api/admin/sample/settings", self._handler)
+            app.router.add_get("/api/admin/sample/reports", self._handler)
+
+    register(SectionsPlugin())
+    app = web.Application()
+    setup_web_plugins(PluginContext(settings=make_settings()), app, scope=WEB_SCOPE_WEBAPP)
+    catalog = build_admin_catalog(app)
+    operations = [op for op in catalog.operations if op.area.startswith("sample.")]
+    assert {op.area for op in operations} == {"sample.jobs", "sample.settings", "sample.reports"}
+    for op in operations:
+        assert catalog.get(op.operation_id) == op
+    assert normalize_scopes(["*", "sample.jobs:write"], catalog.area_names) == (
+        "*",
+        "sample.jobs:write",
+    )
+    assert {
+        a.area for a in catalog.areas if a.area.startswith("sample.") and a.high_risk_write
+    } == {"sample.jobs", "sample.settings"}
+
+
 def test_setup_web_registers_routes_per_scope():
     plugin = RecordingPlugin()
     register(plugin)

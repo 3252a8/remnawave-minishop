@@ -64,8 +64,10 @@
 <header class="admin-user-hero">
   <button
     type="button"
-    class="admin-avatar admin-avatar-lg admin-avatar-preview-trigger"
-    class:is-clickable={Boolean(visibleAvatarUrl)}
+    class={[
+      "admin-avatar admin-avatar-lg admin-avatar-preview-trigger",
+      { "is-clickable": Boolean(visibleAvatarUrl) },
+    ]}
     disabled={!visibleAvatarUrl}
     onclick={openAvatarPreview}
     aria-label={at("user_avatar_open", {}, "Open avatar")}

@@ -101,7 +101,7 @@
       <HomeBannerClose {dismissals} bannerKey={row.key} {t} />
     {/snippet}
     {#snippet bannerButton()}
-      {@const action = row.action}
+      {const action = $derived(row.action)}
       {#if action}
         <Button
           type="button"

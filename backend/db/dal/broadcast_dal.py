@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.broadcast_models import AdminBroadcast, AdminBroadcastDelivery
 from db.dal import user_broadcast_dal
 
+DRAFT_STATUSES = ("draft", "draft_scheduled")
 ACTIVE_BROADCAST_STATUSES = ("scheduled", "queued", "running")
 FINAL_DELIVERY_STATUSES = ("sent", "failed")
 
@@ -39,6 +40,7 @@ async def create_broadcast(
     image_id: str | None = None,
     targets: list[str] | None = None,
     survey_id: int | None = None,
+    plugin_recipients: dict[str, set[int]] | None = None,
 ) -> AdminBroadcast:
     recipient_ids: set[int] = set()
     total_deliveries = 0
@@ -60,6 +62,10 @@ async def create_broadcast(
         }
         recipient_ids.update(email_ids)
         total_deliveries += len(email_ids)
+
+    for selected in (plugin_recipients or {}).values():
+        recipient_ids.update(selected)
+        total_deliveries += len(selected)
 
     status = "scheduled" if scheduled_at > utc_now() else "queued"
     item = AdminBroadcast(
@@ -108,6 +114,44 @@ async def list_broadcasts(session: AsyncSession, *, limit: int = 60) -> list[Adm
         .limit(max(1, min(int(limit), 100)))
     )
     return list((await session.execute(stmt)).scalars().all())
+
+
+def consume_draft(item: AdminBroadcast) -> None:
+    item.deleted_at = utc_now()
+
+
+async def list_drafts(session: AsyncSession, actor_id: int) -> list[AdminBroadcast]:
+    stmt = (
+        select(AdminBroadcast)
+        .where(
+            AdminBroadcast.status.in_(DRAFT_STATUSES),
+            AdminBroadcast.created_by_admin_id == actor_id,
+            AdminBroadcast.deleted_at.is_(None),
+        )
+        .order_by(AdminBroadcast.updated_at.desc(), AdminBroadcast.broadcast_id.desc())
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def plugin_channel_stats(
+    session: AsyncSession, ids: list[int]
+) -> dict[int, dict[str, dict[str, int]]]:
+    if not ids:
+        return {}
+    row = AdminBroadcastDelivery
+    stmt = (
+        select(row.broadcast_id, row.channel, row.status, func.count())
+        .where(
+            row.broadcast_id.in_(ids),
+            row.channel.contains(":"),
+            row.status.in_(FINAL_DELIVERY_STATUSES),
+        )
+        .group_by(row.broadcast_id, row.channel, row.status)
+    )
+    result: dict[int, dict[str, dict[str, int]]] = {}
+    for broadcast_id, key, status, count in await session.execute(stmt):
+        result.setdefault(broadcast_id, {}).setdefault(key, {})[status] = count
+    return result
 
 
 async def list_failed_deliveries(
@@ -267,7 +311,9 @@ async def add_deliveries(
                 channel=key[1],
                 destination=str(payload["destination"]),
                 language_code=payload.get("language_code"),
-                status="pending",
+                status="failed" if payload.get("error") else "pending",
+                error=payload.get("error"),
+                finished_at=utc_now() if payload.get("error") else None,
             )
         )
     await session.flush()
@@ -458,9 +504,11 @@ async def reschedule_broadcast(
     return item
 
 
-async def delete_broadcast(session: AsyncSession, broadcast_id: int) -> AdminBroadcast | None:
+async def delete_broadcast(
+    session: AsyncSession, broadcast_id: int, *, actor_id: int | None = None
+) -> AdminBroadcast | None:
     item = await get_broadcast(session, broadcast_id, for_update=True)
-    if item is None:
+    if item is None or (item.status in DRAFT_STATUSES and item.created_by_admin_id != actor_id):
         return None
     now = utc_now()
     item.deleted_at = now

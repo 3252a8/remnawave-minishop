@@ -38,8 +38,10 @@
 </script>
 
 <form
-  class={cn("admin-list-toolbar", className)}
-  class:single-row={Boolean(search && !filters && !metadata && (actions || total !== undefined))}
+  class={[
+    cn("admin-list-toolbar", className),
+    { "single-row": Boolean(search && !filters && !metadata && (actions || total !== undefined)) },
+  ]}
   data-mobile-filters={mobileFilterMode}
   style={`--toolbar-columns: ${columns}; --toolbar-mobile-columns: ${mobileColumns ?? Math.min(2, columns)}`}
   style:--toolbar-filter-basis={filterBasis}
@@ -49,14 +51,14 @@
   }}
 >
   {#if search}
-    <div class="admin-list-toolbar-search" class:stacked={mobileFilters && total !== undefined}>
+    <div class={["admin-list-toolbar-search", { stacked: mobileFilters && total !== undefined }]}>
       <div class="admin-list-toolbar-input">{@render search()}</div>
       {@render searchActions?.()}
       {#if mobileFilters}<div class="admin-list-toolbar-mobile">{@render mobileFilters()}</div>{/if}
     </div>
   {/if}
   {#if filters || actions || metadata || total !== undefined}
-    <div class="admin-list-toolbar-controls" class:without-filters={!filters}>
+    <div class={["admin-list-toolbar-controls", { "without-filters": !filters }]}>
       {#if filters}<div class="admin-list-toolbar-filters">{@render filters()}</div>{/if}
       {#if total !== undefined}
         <div class="admin-list-toolbar-summary">

@@ -71,7 +71,7 @@
   weekStartsOn={1}
 >
   <DatePicker.Label class="sr-only">{ariaLabel}</DatePicker.Label>
-  <div class="date-input-shell" class:with-time={withTime}>
+  <div class={["date-input-shell", { "with-time": withTime }]}>
     <DatePicker.Input
       {id}
       class={`input date-input ${className} ${invalid ? "input-error" : ""}`.trim()}

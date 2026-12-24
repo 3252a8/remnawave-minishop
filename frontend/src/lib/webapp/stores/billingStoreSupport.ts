@@ -67,7 +67,10 @@ export type BillingState = {
   checkoutPromoMinSubscriptionDays: number | null;
   checkoutPromoExactSubscriptionDays: number | null;
   checkoutPromoMinTrafficGb: number | null;
+  checkoutPromoTrafficMultiplier: number;
   checkoutAddonPreset: CheckoutAddonPreset | null;
+  /** The dialog was opened for exactly the selected plan; a template keeps it. */
+  paymentPlanRequested: boolean;
 };
 export type BillingStore = BillingState & {
   update(updater: (snapshot: BillingState) => BillingState): void;
@@ -107,28 +110,14 @@ export type BillingStore = BillingState & {
   createDeviceTopupPayment(options?: PartnerBalancePaymentOptions): Promise<void>;
 };
 
-// Why device packages cannot be bought: the API refuses with `device_topup_<reason>`, and the
-// devices screen already explains each reason.
-const DEVICE_TOPUP_UNAVAILABLE_REASONS = [
-  "section_disabled",
-  "tariffs_unavailable",
-  "subscription_inactive",
-  "missing_tariff",
-  "trial_subscription",
-  "tariff_not_found",
-  "tariff_disabled",
-  "unsupported_billing_model",
-  "unlimited_devices",
-  "no_purchasable_packages",
-  "tariff_mismatch",
-] as const;
-
-export const DEVICE_TOPUP_UNAVAILABLE_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
-  DEVICE_TOPUP_UNAVAILABLE_REASONS.map((reason) => [
-    `device_topup_${reason}`,
-    `wa_device_topup_unavailable_${reason}`,
-  ])
-);
+// A stale purchase button may be refused. Keep catalog configuration details out of the cabinet.
+export const DEVICE_TOPUP_UNAVAILABLE_KEYS: Readonly<Record<string, string>> = {
+  balance_recurring_conflict: "wa_device_topup_unavailable_balance_recurring",
+  device_topup_subscription_inactive: "wa_device_topup_unavailable_subscription_inactive",
+  device_topup_trial_subscription: "wa_device_topup_unavailable_trial_subscription",
+  device_topup_tariff_mismatch: "wa_device_topup_unavailable_tariff_mismatch",
+  device_topup_unlimited_devices: "wa_device_topup_unavailable_unlimited_devices",
+};
 
 export function asBillingRecord(value: unknown): BillingRecord {
   return value && typeof value === "object" ? (value as BillingRecord) : {};

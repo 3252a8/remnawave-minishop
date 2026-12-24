@@ -20,7 +20,10 @@
 </script>
 
 {#each settings as setting (setting.key)}
-  <section class="appearance-theme-mode-setting">
+  <section
+    data-settings-anchor={`settings-field:${setting.key}`}
+    class="appearance-theme-mode-setting"
+  >
     <div class="appearance-theme-mode-copy">
       <strong>{at(setting.labelKey, {}, setting.labelFallback)}</strong>
       <small>{at(setting.descriptionKey, {}, setting.descriptionFallback)}</small>

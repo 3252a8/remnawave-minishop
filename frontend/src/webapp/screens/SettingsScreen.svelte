@@ -352,7 +352,9 @@
       />
     {/if}
   </UserExtensionPoint>
-  <div class="settings-list settings-group" class:settings-list--language-open={languageMenuOpen}>
+  <div
+    class={["settings-list settings-group", { "settings-list--language-open": languageMenuOpen }]}
+  >
     {#if partnerSettingsVisible}
       <button
         data-webapp-action="open-partner-program"

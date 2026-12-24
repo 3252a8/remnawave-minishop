@@ -494,8 +494,11 @@ def test_subscription_purchase_description_settings_i18n_keys_exist():
         messages = _locale(language)
         for setting_key in SUBSCRIPTION_PURCHASE_DESCRIPTION_SETTINGS:
             field = manifest[setting_key]
-            assert field["section"] == "payments"
-            assert field["subsection"] == "checkout"
+            if setting_key.startswith("SUBSCRIPTION_PURCHASE_DESCRIPTION_"):
+                # Edited next to the checkout templates that place the text.
+                assert (field["section"], field["subsection"]) == ("appearance", None)
+            else:
+                assert (field["section"], field["subsection"]) == ("payments", "checkout")
             assert field["i18n_label_key"] in messages
             assert field["i18n_description_key"] in messages
 

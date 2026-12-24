@@ -16,6 +16,7 @@ from aiohttp.typedefs import Handler
 from bot.app.web.context import (
     get_bot_username,
     get_i18n,
+    get_session_factory,
     get_settings,
     get_webapp_settings_cache,
 )
@@ -26,6 +27,8 @@ from bot.middlewares.i18n import (
     normalize_locale_language_code,
 )
 from bot.plugins.extensions.auth import public_login_providers
+from bot.services.checkout_layout_store import cached_active_layout, load_active_layout
+from bot.services.checkout_layouts import layout_for_tariffs
 from bot.services.legal_document_links import legal_document_links
 from bot.utils.invite_links import invitation_link_prefix
 from config.settings import Settings
@@ -599,6 +602,7 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
                 initial_language,
                 tariff_access_code=request_tariff_access_code(request),
             ),
+            "checkoutLayout": layout_for_tariffs(cached_active_layout(), settings.tariffs_config),
             "appVersion": _resolve_app_version(),
             "appRepositoryUrl": APP_REPOSITORY_URL,
         },
@@ -606,7 +610,18 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
     }
 
 
+async def _load_checkout_layout(request: web.Request) -> None:
+    """Refresh the shared checkout layout when the local cache expires."""
+
+    try:
+        session_factory = get_session_factory(request)
+    except (KeyError, LookupError):
+        return
+    await load_active_layout(session_factory)
+
+
 async def bootstrap_route(request: web.Request) -> web.Response:
+    await _load_checkout_layout(request)
     payload = {"ok": True, **_build_webapp_bootstrap_payload(request)}
     payload["config"]["maintenanceModeEnabled"] = await request_maintenance_mode_enabled(request)
     return _cached_json_response(
@@ -719,6 +734,7 @@ async def index_route(request: web.Request) -> web.Response:
         themes_catalog,
         user_theme_mode=bool(settings.webapp_settings.user_theme_mode_enabled),
     )
+    await _load_checkout_layout(request)
     bootstrap = _build_webapp_bootstrap_payload(request)
     config = bootstrap["config"]
     config["maintenanceModeEnabled"] = await request_maintenance_mode_enabled(request)

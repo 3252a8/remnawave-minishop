@@ -1,11 +1,12 @@
 import { activeTabForWebappSection, resolveAvailableWebappSection } from "./sectionAvailability.js";
 import {
-  isSupportCreatePath,
   normalizeAdminSection,
   normalizeSection,
   sectionFromPath,
   stripRoutePrefix,
   supportTicketIdFromPath,
+  supportViewFromPath,
+  supportViewPath,
   withRoutePrefix,
 } from "./routes.js";
 
@@ -143,12 +144,13 @@ export function resolveSupportLoadRoute({
 }): SupportLoadRoute {
   const initialSupportTicketId =
     section === "support" ? supportTicketIdFromPath(pathname, routePrefix) : null;
+  const view = supportViewFromPath(pathname, routePrefix);
   return {
     initialSupportTicketId,
     targetPath: initialSupportTicketId
       ? withRoutePrefix(`/support/${initialSupportTicketId}`, routePrefix)
-      : section === "support" && isSupportCreatePath(pathname, routePrefix)
-        ? withRoutePrefix("/support/new", routePrefix)
+      : section === "support" && view.name !== "home"
+        ? supportViewPath(view, routePrefix)
         : null,
   };
 }

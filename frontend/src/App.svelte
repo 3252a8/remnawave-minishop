@@ -1,6 +1,8 @@
 <script lang="ts">
   import { setTrafficUnitLabel } from "$lib/webapp/trafficUnit.svelte";
   import { onMount, tick, untrack } from "svelte";
+  import { startCheckoutTemplate } from "./webapp/checkout/checkoutTemplate.svelte.js";
+  import CheckoutWaiting from "./webapp/checkout/CheckoutWaiting.svelte";
   import { provideBannerMedia } from "./lib/webapp/bannerAppearance";
   import { captureAdvertising } from "./lib/webapp/advertising";
   import { Toaster, toast as sonnerToast } from "svelte-sonner";
@@ -173,6 +175,7 @@
     ...(MOCK ? MOCK.config : {}),
     ...(injectedConfig || {}),
   } as WebappConfig;
+  startCheckoutTemplate(CFG);
   const docsDemoRouter = createDocsDemoRouter({
     currentSearchParams,
     getParentRouteConsumed: () => docsDemoParentRouteConsumed,
@@ -840,7 +843,7 @@
     toastOptions={{ class: "app-toast", unstyled: true }}
   />
   {#if isPreviewBoard}
-    {@const PreviewBoardComponent = previewBoardComponent}
+    {const PreviewBoardComponent = $derived(previewBoardComponent)}
     <PreviewBoardComponent config={CFG} mockData={MOCK_DATA} />
   {:else}
     <AppModeContent
@@ -854,6 +857,7 @@
       bind:languageMenuOpen={shellState.languageMenuOpen}
       bind:screen={shellState.screen}
     />
+    <CheckoutWaiting label={t("wa_loading")} />
   {/if}
 </Tooltip.Provider>
 

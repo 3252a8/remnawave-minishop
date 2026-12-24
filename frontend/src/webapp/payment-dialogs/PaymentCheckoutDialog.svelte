@@ -1,12 +1,44 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { billingErrorMessage } from "$lib/webapp/billingActions.js";
   import {
     balanceRecurringEligible,
     balanceSourceSupportsRenewal,
   } from "$lib/webapp/balanceUiPolicy.js";
   import { createCheckoutPaymentFallback } from "$lib/webapp/checkoutPaymentFallback.svelte.js";
   import CheckoutHeader from "./CheckoutHeader.svelte";
+  import {
+    activeCheckoutLayout,
+    checkoutWindows,
+    createCheckoutOpening,
+    type CheckoutWindows,
+  } from "../checkout/checkoutTemplate.svelte.js";
+  import type { ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
+  import {
+    addonsChargedFromStart,
+    addonsDifferFromStart,
+    initialAddonSelection,
+    limitFactsWithSelection,
+    methodRefusesAddons,
+    offersAddonChoice,
+    planWithAddons,
+  } from "./checkoutAddonPolicy.js";
+  import HwidRenewalOption from "./HwidRenewalOption.svelte";
+  import {
+    addonPresetValue,
+    checkoutAddonDefinitionsFor,
+    checkoutDialogDescription,
+    checkoutDialogTitle,
+    showCheckoutPurchaseDescription,
+    checkoutPaymentPart as paymentPart,
+    showCompactCheckoutHeader,
+  } from "./checkoutDialogText.js";
+  import { createCheckoutQuote, type CheckoutQuoteBody } from "./checkoutQuote.svelte.js";
+  import {
+    hwidRenewalAvailable,
+    hwidRenewalOptionFor,
+    hwidRenewalUnavailableNote,
+    planWithHwidRenewal,
+  } from "./hwidRenewalOption.js";
   import { checkoutUnitPrice } from "$lib/webapp/checkoutUnitPrice.js";
   import { ArrowLeft, ArrowRight } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
@@ -39,8 +71,7 @@
     checkoutBalanceLookupPlan,
     createCheckoutBalancePreload,
   } from "$lib/webapp/checkoutBalancePreload.svelte.js";
-  import { formatCompactNumber, formatMoney } from "$lib/webapp/formatters.js";
-  import { buildSubscriptionQuotePath, unwrap, type PostPayload } from "$lib/webapp/publicApi.js";
+  import { formatMoney } from "$lib/webapp/formatters.js";
   import * as wataCheckout from "$lib/webapp/wataSubscriptionCheckout.js";
   import {
     planKey as planKeyFn,
@@ -55,6 +86,7 @@
     methodManagesPrice,
     methodMinimumAmount,
     methodsForPlan,
+    tariffLimitFacts,
   } from "$lib/webapp/tariffs.js";
   import type {
     CheckoutAddonDefinition,
@@ -86,6 +118,7 @@
     singleTariffMode = false,
     subscription = {},
     subscriptionPurchaseDescription = "",
+    subscriptionPurchaseNotice = "",
     tariffCatalog = [],
     tariffMode = false,
     trafficMode = false,
@@ -104,6 +137,8 @@
     checkoutPromoExactSubscriptionDays = null,
     checkoutPromoMinTrafficGb = null,
     checkoutAddonPreset = null,
+    planRequested = false,
+    currentLang = "ru",
     applyCheckoutPromo = () => {},
     backToTariffList = () => {},
     clearCheckoutPromo = () => {},
@@ -150,11 +185,13 @@
   let balanceAutoRenew = $state(true);
   let checkoutRegularLimitGb = $state<number | null>(null);
   let checkoutPremiumLimitGb = $state<number | null>(null);
+  // The window opened with paid add-ons: a template shows them even without their block.
+  let addonsCharged = $state(false);
   let checkoutPlanIdentity = $state("");
-  let checkoutQuote = $state<Record<string, unknown> | null>(null);
-  let checkoutQuoteBusy = $state(false);
-  let checkoutQuoteError = $state("");
-  let checkoutQuoteRequestId = 0;
+  const quote = createCheckoutQuote(
+    () => api,
+    () => t
+  );
   let checkoutSliderInteracting = $state(false);
   const checkoutAddonSelection = $derived<CheckoutAddonSelection>({
     device_count: checkoutDeviceCount,
@@ -164,81 +201,23 @@
   function checkoutAddonDefinitions(
     plan: PlanView | null
   ): Partial<Record<CheckoutAddonKind, CheckoutAddonDefinition>> {
-    if (!isSubscriptionPlan(plan)) return {};
-    const definitions = plan?.checkout_addons || {};
-    if (!methodUsesStars()) return definitions;
-    const supported: Partial<Record<CheckoutAddonKind, CheckoutAddonDefinition>> = {};
-    for (const kind of ["devices", "traffic", "premium_traffic"] as CheckoutAddonKind[]) {
-      const definition = definitions[kind];
-      if (!definition) continue;
-      const options = definition.options.filter(
-        (option) => Number(option.extra_units || 0) <= 0 || Number(option.stars_price || 0) > 0
-      );
-      if (options.length > 1) supported[kind] = { ...definition, options };
-    }
-    return supported;
-  }
-
-  function selectedAddonOption(plan: PlanView | null, kind: CheckoutAddonKind) {
-    const definitions = checkoutAddonDefinitions(plan);
-    const selected =
-      kind === "devices"
-        ? checkoutDeviceCount
-        : kind === "traffic"
-          ? checkoutRegularLimitGb
-          : checkoutPremiumLimitGb;
-    return definitions[kind]?.options?.find(
-      (option) =>
-        Math.abs(
-          Number(kind === "devices" ? option.extra_units || 0 : option.total_units || 0) -
-            Number(selected || 0)
-        ) < 1e-9
-    );
+    return checkoutAddonDefinitionsFor(plan, methodUsesStars());
   }
 
   function planWithSelectedCheckoutAddons(plan: PlanView | null): PlanView | null {
-    if (!plan) return plan;
-    const next: PlanView = { ...plan };
-    for (const kind of ["devices", "traffic", "premium_traffic"] as CheckoutAddonKind[]) {
-      const option = selectedAddonOption(plan, kind);
-      next.price = Number(next.price || 0) + Number(option?.price || 0);
-      if (Number(next.stars_price || 0) > 0) {
-        next.stars_price = Number(next.stars_price || 0) + Number(option?.stars_price || 0);
-      }
-    }
-    return next;
+    return planWithAddons(plan, checkoutAddonDefinitions(plan), checkoutAddonSelection);
   }
 
   function checkoutAddonsSelected(): boolean {
-    if (checkoutDeviceCount > 0) return true;
-    const definitions = checkoutAddonDefinitions(selectedPlan);
-    for (const kind of ["traffic", "premium_traffic"] as CheckoutAddonKind[]) {
-      const definition = definitions[kind];
-      const option = selectedAddonOption(selectedPlan, kind);
-      if (!definition || !option) continue;
-      const initialUnits = Number(definition.initial_units ?? definition.base_units ?? 0);
-      const selectedUnits = Number(option.total_units || 0);
-      if (Number(option.extra_units || 0) > 0 || Math.abs(selectedUnits - initialUnits) > 1e-9) {
-        return true;
-      }
-    }
-    return false;
+    return addonsDifferFromStart(checkoutAddonDefinitions(selectedPlan), checkoutAddonSelection);
   }
 
   function checkoutAddonsUnavailableForMethod(plan: PlanView | null): boolean {
-    if (balanceFullyCovers) return false;
-    const method = String(selectedMethod || "").toLowerCase();
-    return Boolean(
-      method &&
-      plan?.checkout_addons_unavailable_payment_method_ids?.some(
-        (methodId) => String(methodId).toLowerCase() === method
-      )
-    );
+    return !balanceFullyCovers && methodRefusesAddons(plan, selectedMethod);
   }
 
   function updateCheckoutAddon(kind: CheckoutAddonKind, value: number): void {
-    checkoutQuote = null;
-    checkoutQuoteError = "";
+    quote.clear();
     if (kind === "devices") {
       checkoutDeviceCount = value;
       if (value > 0) renewHwidDevices = false;
@@ -254,29 +233,13 @@
     requested: number | null,
     fallback: number | null
   ): number | null {
-    if (requested == null) return fallback;
-    const definition = checkoutAddonDefinitions(selectedPlan)[kind];
-    if (!definition) return fallback;
-    const option = definition.options.find((candidate) => {
-      const candidateValue =
-        kind === "devices"
-          ? Number(candidate.total_units ?? candidate.extra_units ?? 0)
-          : Number(candidate.total_units || 0);
-      return Math.abs(candidateValue - requested) < 1e-9;
-    });
-    if (!option) return fallback;
-    return kind === "devices" ? Number(option.extra_units || 0) : Number(option.total_units || 0);
+    return addonPresetValue(checkoutAddonDefinitions(selectedPlan), kind, requested, fallback);
   }
 
   function handleCheckoutSliderInteraction(active: boolean): void {
     if (checkoutSliderInteracting === active) return;
     checkoutSliderInteracting = active;
-    if (active) {
-      checkoutQuoteRequestId += 1;
-      checkoutQuote = null;
-      checkoutQuoteError = "";
-      checkoutQuoteBusy = false;
-    }
+    if (active) quote.pause();
   }
 
   function checkoutPaymentOptions(): CheckoutPaymentOptions {
@@ -292,40 +255,17 @@
 
   function checkoutQuotePlan(plan: PlanView | null): PlanView | null {
     const optimistic = planWithCheckoutSelection(plan);
-    if (!optimistic || checkoutSliderInteracting || !checkoutQuote || checkoutQuoteError) {
+    if (!optimistic || checkoutSliderInteracting || !quote.value || quote.error) {
       return optimistic;
     }
     return {
       ...optimistic,
-      price: Number(checkoutQuote.effective_amount ?? optimistic.price ?? 0),
+      price: Number(quote.value.effective_amount ?? optimistic.price ?? 0),
       stars_price:
-        checkoutQuote.effective_stars == null
+        quote.value.effective_stars == null
           ? optimistic.stars_price
-          : Number(checkoutQuote.effective_stars),
+          : Number(quote.value.effective_stars),
     };
-  }
-
-  async function requestCheckoutQuote(
-    requestId: number,
-    body: PostPayload<"/api/subscription/quote">
-  ): Promise<void> {
-    try {
-      const response = await api(buildSubscriptionQuotePath(), {
-        method: "POST",
-        body: JSON.stringify(body),
-      });
-      if (requestId !== checkoutQuoteRequestId) return;
-      // A rejected quote ({ok:false}) must reach the catch below: its inline error
-      // disables Pay instead of showing the client's own estimate as the price.
-      checkoutQuote = unwrap(response) as Record<string, unknown>;
-      checkoutQuoteError = "";
-    } catch (error: unknown) {
-      if (requestId !== checkoutQuoteRequestId) return;
-      checkoutQuote = null;
-      checkoutQuoteError = billingErrorMessage(error, t, "wa_checkout_quote_failed");
-    } finally {
-      if (requestId === checkoutQuoteRequestId) checkoutQuoteBusy = false;
-    }
   }
 
   function applyPromoWithCheckoutAddons(): unknown {
@@ -342,45 +282,23 @@
       void applyCheckoutPromo({ paymentMethod, updateContextOnly: true });
     });
   });
-  function hwidRenewalFor(plan: PlanView | null) {
-    return plan?.hwid_renewal?.available ? plan.hwid_renewal : null;
-  }
   function hwidRenewalAvailableForMethod(plan: PlanView | null) {
-    const renewal = hwidRenewalFor(plan);
-    if (
-      providerManagesPrice() ||
-      tributeShopSubscriptionSelected() ||
-      !subscription?.active ||
-      !isSubscriptionPlan(plan) ||
-      !renewal
-    ) {
-      return false;
-    }
-    if (methodUsesStars()) return Number(renewal.stars_price || 0) > 0;
-    return Number(renewal.price || 0) > 0;
+    if (providerManagesPrice() || tributeShopSubscriptionSelected()) return false;
+    return hwidRenewalAvailable(plan, subscription, methodUsesStars());
   }
   function planWithSelectedHwidRenewal(plan: PlanView | null) {
     if (!plan || !renewHwidDevices || !hwidRenewalAvailableForMethod(plan)) return plan;
-    const renewal = hwidRenewalFor(plan);
-    if (!renewal) return plan;
-    const withRenewal: PlanView = {
-      ...plan,
-      price: Number(plan.price || 0) + Number(renewal.price || 0),
-    };
-    if (Number(plan.stars_price || 0) > 0 && Number(renewal.stars_price || 0) > 0) {
-      withRenewal.stars_price = Number(plan.stars_price || 0) + Number(renewal.stars_price || 0);
-    }
-    return withRenewal;
+    return planWithHwidRenewal(plan);
   }
   function planWithCheckoutSelection(plan: PlanView | null): PlanView | null {
     return planWithSelectedHwidRenewal(planWithSelectedCheckoutAddons(plan));
   }
-  function checkoutPaymentPriceLabel(plan: PlanView | null) {
+  function checkoutPaymentPriceLabel(plan: PlanView | null, method = calculationMethod) {
     if (providerManagesPrice()) return t("wa_price_managed_by_provider");
     const discountedPlan = checkoutPromoPlanParts(plan)?.discounted;
-    if (discountedPlan) return priceLabelFn(discountedPlan, calculationMethod);
+    if (discountedPlan) return priceLabelFn(discountedPlan, method);
     if (selectedCheckoutPromoCode && checkoutPromoPriceText) return checkoutPromoPriceText;
-    return priceLabelFn(planWithCheckoutSelection(plan), calculationMethod);
+    return priceLabelFn(planWithCheckoutSelection(plan), method);
   }
   function checkoutPromoDiscount() {
     return normalizedCheckoutPromoDiscount(checkoutPromoAppliedCode, checkoutPromoDiscountPercent);
@@ -505,22 +423,18 @@
       !selectedPlan ||
       (!selectedMethod && !balanceSource)
     ) {
-      checkoutQuote = null;
-      checkoutQuoteError = "";
-      checkoutQuoteBusy = false;
+      quote.reset();
       return;
     }
     if (isTrialPaymentPlan(selectedPlan)) {
-      checkoutQuote = null;
-      checkoutQuoteError = "";
-      checkoutQuoteBusy = false;
+      quote.reset();
       return;
     }
     if (checkoutSliderInteracting) {
-      checkoutQuoteBusy = false;
+      quote.idle();
       return;
     }
-    const body = {
+    return quote.request({
       gift,
       duration_days: selectedPlan.duration_days,
       months: selectedPlan.duration_days ? undefined : selectedPlan.months,
@@ -535,13 +449,7 @@
         checkoutDeviceCount <= 0,
       checkout_addons: checkoutAddonSelection,
       promo_code: selectedCheckoutPromoCode || undefined,
-    } as PostPayload<"/api/subscription/quote">;
-    const requestId = ++checkoutQuoteRequestId;
-    checkoutQuote = null;
-    checkoutQuoteBusy = true;
-    checkoutQuoteError = "";
-    const timer = window.setTimeout(() => void requestCheckoutQuote(requestId, body), 90);
-    return () => window.clearTimeout(timer);
+    } as CheckoutQuoteBody);
   });
   $effect(() => {
     const identity = [
@@ -554,76 +462,33 @@
     if (identity !== checkoutPlanIdentity) {
       checkoutPlanIdentity = identity;
       const definitions = checkoutAddonDefinitions(selectedPlan);
-      const defaultDevices = Number(definitions.devices?.initial_units || 0);
-      const defaultRegular =
-        Number(definitions.traffic?.initial_units ?? definitions.traffic?.base_units ?? 0) || null;
-      const defaultPremium =
-        Number(
-          definitions.premium_traffic?.initial_units ?? definitions.premium_traffic?.base_units ?? 0
-        ) || null;
+      const initial = initialAddonSelection(definitions);
       checkoutDeviceCount = Number(
-        checkoutPresetValue("devices", checkoutAddonPreset?.deviceTotal ?? null, defaultDevices) ||
-          0
+        checkoutPresetValue(
+          "devices",
+          checkoutAddonPreset?.deviceTotal ?? null,
+          initial.device_count
+        ) || 0
       );
       checkoutRegularLimitGb = checkoutPresetValue(
         "traffic",
         checkoutAddonPreset?.regularLimitGb ?? null,
-        defaultRegular
+        initial.regular_limit_gb
       );
       checkoutPremiumLimitGb = checkoutPresetValue(
         "premium_traffic",
         checkoutAddonPreset?.premiumLimitGb ?? null,
-        defaultPremium
+        initial.premium_limit_gb
       );
-    }
-  });
-  function hwidRenewalPriceLabel(plan: PlanView | null = selectedPlan) {
-    const renewal = hwidRenewalFor(plan);
-    if (!renewal) return "";
-    return priceLabelFn(
-      {
-        price: renewal.price || 0,
-        stars_price: renewal.stars_price,
-        currency: renewal.currency || plan?.currency,
-      },
-      calculationMethod
-    );
-  }
-  function showHwidRenewalBlock() {
-    return checkoutDeviceCount <= 0 && hwidRenewalAvailableForMethod(selectedPlan);
-  }
-  function showHwidRenewalUnavailableNote() {
-    return Boolean(
-      subscription?.active &&
-      Number(subscription?.extra_hwid_devices || 0) > 0 &&
-      isSubscriptionPlan(selectedPlan) &&
-      !showHwidRenewalBlock()
-    );
-  }
-  function hwidRenewalCount(plan: PlanView | null = selectedPlan) {
-    return Number(hwidRenewalFor(plan)?.device_count || subscription?.extra_hwid_devices || 0);
-  }
-  function hwidRenewalBonusLabel(plan: PlanView | null = selectedPlan) {
-    const renewal = hwidRenewalFor(plan);
-    const bonusGb = Number(renewal?.traffic_bonus_gb || 0);
-    if (!(bonusGb > 0)) return "";
-    return t("wa_hwid_devices_traffic_bonus", { gb: formatCompactNumber(bonusGb) });
-  }
-  function hwidRenewalHint(plan: PlanView | null = selectedPlan) {
-    const renewal = hwidRenewalFor(plan);
-    if (renewal?.valid_from_text && renewal?.valid_until_text) {
-      return t("wa_hwid_devices_renewal_checkbox_hint", {
-        from: renewal.valid_from_text,
-        to: renewal.valid_until_text,
+      addonsCharged = addonsChargedFromStart(definitions, {
+        device_count: checkoutDeviceCount,
+        regular_limit_gb: checkoutRegularLimitGb,
+        premium_limit_gb: checkoutPremiumLimitGb,
       });
     }
-    return t("wa_hwid_devices_renewal_checkbox_hint_short");
-  }
-  function showHwidDesyncNotice() {
-    return Boolean(
-      subscription?.device_topup_renewal_available &&
-      subscription?.extra_hwid_devices_valid_until_text
-    );
+  });
+  function showHwidRenewalBlock() {
+    return checkoutDeviceCount <= 0 && hwidRenewalAvailableForMethod(selectedPlan);
   }
   const planKey = (plan: PlanView | null) => planKeyFn(plan);
   function planDisplayTitle(plan: PlanView | null) {
@@ -656,20 +521,10 @@
   }
   function checkoutRenewalOption(): CheckoutRenewalOption | null {
     if (!showHwidRenewalBlock()) return null;
-    return {
-      label: t("wa_hwid_devices_renewal_checkbox", {
-        count: hwidRenewalCount(),
-        price: hwidRenewalPriceLabel(),
-      }),
-      hint: hwidRenewalHint(),
-      bonusLabel: hwidRenewalBonusLabel(),
-      warning: showHwidDesyncNotice()
-        ? t("wa_hwid_devices_desync_notice", {
-            date: subscription.extra_hwid_devices_valid_until_text,
-          })
-        : "",
-    };
+    return hwidRenewalOptionFor(selectedPlan, subscription, calculationMethod, t);
   }
+  const hwidRenewalNote = () =>
+    showHwidRenewalBlock() ? "" : hwidRenewalUnavailableNote(selectedPlan, subscription, t);
   function checkoutPromoBlock() {
     return (
       !isTrialPaymentPlan(selectedPlan) &&
@@ -680,46 +535,104 @@
       )
     );
   }
-  function paymentTitle() {
-    if (gift) return t("wa_gift_buy_title");
-    if (isTrialPaymentPlan(selectedPlan)) return t("wa_trial_payment_title");
-    if (singleTariffMode) {
-      return selectedTariff?.billing_model === "traffic"
-        ? t("wa_traffic_packages_title")
-        : t("wa_subscription_title");
-    }
-    if (tariffMode) return t("wa_tariffs_title");
-    return trafficMode ? t("wa_traffic_packages_title") : t("wa_subscription_title");
+  const dialogText = () => ({
+    gift,
+    trial: isTrialPaymentPlan(selectedPlan),
+    singleTariffMode,
+    tariffMode,
+    trafficMode,
+    paymentStep,
+    selectedTariff,
+    purchaseDescription: subscriptionPurchaseDescription,
+    t,
+  });
+  const paymentTitle = () => checkoutDialogTitle(dialogText());
+  const paymentDescription = () => checkoutDialogDescription(dialogText());
+  const showSubscriptionPurchaseDescription = () => showCheckoutPurchaseDescription(dialogText());
+  const showCompactSubscriptionHeader = () => showCompactCheckoutHeader(dialogText());
+
+  // Checkout templates: the window frame and blocks; logic above stays shared.
+  // Their code comes on demand, so it may arrive after this component is there.
+  const checkoutLayout = $derived(inline ? null : activeCheckoutLayout());
+  const windows = $derived(inline ? null : checkoutWindows());
+  const opening = createCheckoutOpening(() => paymentModalOpen && !inline);
+  type LayoutState = ReturnType<CheckoutWindows["createCheckoutLayoutState"]>;
+  let layoutState = $state.raw<LayoutState | null>(null);
+  $effect.pre(() => {
+    const create = windows?.createCheckoutLayoutState;
+    if (create) layoutState = untrack(() => createLayoutState(create));
+  });
+  function createLayoutState(create: CheckoutWindows["createCheckoutLayoutState"]): LayoutState {
+    return create({
+      layout: () => checkoutLayout,
+      gift: () => gift,
+      open: () => paymentModalOpen,
+      plans: () => plans,
+      tariffMode: () => tariffMode,
+      singleTariffMode: () => singleTariffMode,
+      catalog: () => tariffCatalog,
+      subscription: () => subscription,
+      selectedTariffKey: () => selectedTariffKey,
+      selectedPlan: () => selectedPlan,
+      planRequested: () => planRequested,
+      addonsCharged: () => addonsCharged,
+      promoInUse: () =>
+        Boolean(checkoutPromoAppliedCode || checkoutPromoInput.trim() || checkoutPromoStatus),
+      select: ({ tariffKey, plan, step }) => {
+        if (tariffKey !== undefined && tariffKey !== selectedTariffKey) {
+          selectedTariffKey = tariffKey;
+          renewHwidDevices = true;
+        }
+        if (plan !== undefined && planKeyFn(plan) !== planKeyFn(selectedPlan)) selectedPlan = plan;
+        if (step && step !== paymentStep) paymentStep = step;
+      },
+    });
   }
-  function paymentDescription() {
-    if (gift) return "";
-    if (isTrialPaymentPlan(selectedPlan)) return t("wa_trial_payment_description");
-    if (tariffMode) {
-      if (singleTariffMode) {
-        return selectedTariff?.billing_model === "traffic"
-          ? t("wa_traffic_packages_choose")
-          : t("wa_subscription_choose_period");
-      }
-      return paymentStep === "checkout" && selectedTariff
-        ? t("wa_tariff_choose_period_payment", { tariff: selectedTariff.title })
-        : t("wa_tariffs_choose");
-    }
-    return trafficMode ? t("wa_traffic_packages_choose") : t("wa_subscription_choose_period");
-  }
-  function showSubscriptionPurchaseDescription() {
-    if (isTrialPaymentPlan(selectedPlan)) return false;
-    if (!subscriptionPurchaseDescription.trim() || trafficMode) return false;
-    if (!tariffMode) return true;
-    if (paymentStep === "tariff") return false;
-    return String(selectedTariff?.billing_model || "period").toLowerCase() !== "traffic";
-  }
-  function showCompactSubscriptionHeader() {
-    if (gift) return false;
-    if (isTrialPaymentPlan(selectedPlan)) return false;
-    if (trafficMode) return false;
-    if (!tariffMode) return true;
-    if (paymentStep === "tariff") return false;
-    return String(selectedTariff?.billing_model || "period").toLowerCase() !== "traffic";
+  const blockLabel = (block: ResolvedCheckoutBlock | null) =>
+    (block && windows?.localizedText(block.label, currentLang)) || "";
+  // The store setting belongs to the classic window; a template has its own choice.
+  const animateValues = $derived(
+    windows && layoutState?.resolved
+      ? windows.rollsValues(layoutState.resolved)
+      : checkoutAddonValueAnimationEnabled
+  );
+  // Both add-on views follow it: a hidden limit must never be a charged one.
+  const showPremiumAddon = $derived(
+    gift ||
+      !subscription.tariff_key ||
+      subscription.tariff_key !== selectedPlan?.tariff_key ||
+      selectedPlan?.shop_premium_enabled !== false
+  );
+  const addonChoice = $derived(
+    offersAddonChoice(checkoutAddonDefinitions(selectedPlan), showPremiumAddon)
+  );
+  // A gift starts when the recipient activates it: no end date.
+  const layoutEndText = $derived(
+    (!gift && windows?.checkoutEndDateText(selectedPlan, subscription, quote.value)) || ""
+  );
+  /** A subscription counted in gigabytes has no term to show. */
+  const renewalTerm = () =>
+    String(subscription.billing_model || "") === "traffic"
+      ? null
+      : windows?.checkoutTerm(
+          selectedPlan,
+          subscription,
+          quote.value,
+          new Date(),
+          layoutState?.periodPlans
+        );
+  function layoutRecap() {
+    if (!selectedPlan || !windows) return null;
+    // A store without tariffs sells the plan itself: its term or its gigabytes.
+    const title =
+      [selectedTariff?.title, planSubtitle(selectedPlan)].filter(Boolean).join(" · ") ||
+      planDisplayTitle(selectedPlan) ||
+      windows.periodShortLabel(selectedPlan, t, currentLang);
+    const price = checkoutPaymentPriceLabel(
+      selectedPlan,
+      windows.priceMethod(selectedPlan, calculationMethod)
+    );
+    return { title, detail: "", price };
   }
 
   let payerEmail = $state("");
@@ -733,8 +646,8 @@
   });
 
   function checkoutAmount(plan: PlanView | null) {
-    const quotedAmount = Number(checkoutQuote?.effective_amount);
-    if (checkoutQuote && Number.isFinite(quotedAmount) && quotedAmount >= 0) return quotedAmount;
+    const quotedAmount = Number(quote.value?.effective_amount);
+    if (quote.value && Number.isFinite(quotedAmount) && quotedAmount >= 0) return quotedAmount;
     const quotedPromoAmount = Number(checkoutPromoEffectiveAmount || 0);
     if (checkoutPromoMinSubscriptionDays !== null || checkoutPromoExactSubscriptionDays !== null) {
       return Number(
@@ -783,8 +696,21 @@
   }
 </script>
 
-{#snippet checkoutTariffCard()}
-  {#if selectedPlan && isSubscriptionPlan(selectedPlan)}
+{#snippet checkoutTariffCard(block: ResolvedCheckoutBlock | null = null)}
+  {const layoutView = $derived(block?.view || "")}
+  {#if windows && layoutView === "stepper" && selectedPlan && isSubscriptionPlan(selectedPlan)}
+    <windows.CheckoutAddonStepper
+      addons={checkoutAddonDefinitions(selectedPlan)}
+      selection={checkoutAddonSelection}
+      currency={String(selectedPlan.currency || "RUB")}
+      method={calculationMethod}
+      disabled={checkoutAddonsUnavailableForMethod(selectedPlan)}
+      showPremium={showPremiumAddon}
+      premiumTitle={String(selectedPlan.premium_title || "")}
+      {t}
+      onChange={updateCheckoutAddon}
+    />
+  {:else if selectedPlan && isSubscriptionPlan(selectedPlan)}
     <CheckoutAddonSliders
       addons={checkoutAddonDefinitions(selectedPlan)}
       selection={checkoutAddonSelection}
@@ -796,12 +722,10 @@
       method={calculationMethod}
       currency={String(selectedPlan.currency || "RUB")}
       disabled={checkoutAddonsUnavailableForMethod(selectedPlan)}
-      animateValues={checkoutAddonValueAnimationEnabled}
-      expandedByDefault={checkoutAddonEditorExpandedByDefault}
-      showPremium={gift ||
-        !subscription.tariff_key ||
-        subscription.tariff_key !== selectedPlan.tariff_key ||
-        selectedPlan.shop_premium_enabled !== false}
+      {animateValues}
+      expandedByDefault={block ? Boolean(block.expanded) : checkoutAddonEditorExpandedByDefault}
+      showPremium={showPremiumAddon}
+      showSummary={!block || !layoutState?.showsLimits}
       {t}
       onChange={updateCheckoutAddon}
       onInteractionChange={handleCheckoutSliderInteraction}
@@ -809,8 +733,13 @@
   {/if}
 {/snippet}
 
-{#snippet checkoutPaymentControls()}
+{#snippet checkoutPaymentControls(block: ResolvedCheckoutBlock | null = null)}
   <CheckoutPaymentControls
+    part={paymentPart(block)}
+    methodsView={block?.type === "methods" ? block.view : ""}
+    methodsLabel={block?.type === "methods" ? blockLabel(block) : ""}
+    promoView={block?.type === "promo" ? block.view : "field"}
+    balanceView={block?.type === "balance" ? block.view : "checkbox"}
     {verifyCheckoutEmail}
     {api}
     {paymentModalOpen}
@@ -827,6 +756,7 @@
     hasMethods={Boolean(paymentMethods.length)}
     {balanceFullyCovers}
     {paymentMethods}
+    offeredMethods={methods}
     {selectedMethod}
     failedPaymentMethods={paymentFallback.failedMethods}
     unavailableFallbackMethods={checkoutAddonsSelected()
@@ -837,7 +767,7 @@
     bind:payerPhone
     {paymentMethodsDisplayMode}
     {selectPaymentMethod}
-    {checkoutQuoteError}
+    checkoutQuoteError={quote.error}
     showCheckoutPromo={checkoutPromoBlock()}
     {checkoutPromoInput}
     {checkoutPromoAppliedCode}
@@ -849,12 +779,13 @@
     payDisabled={!selectedPlan ||
       !paymentMethodSelected ||
       payBusy ||
-      checkoutQuoteBusy ||
-      Boolean(checkoutQuoteError) ||
+      (windows && layoutState?.resolved ? quote.late : quote.busy) ||
+      Boolean(quote.error) ||
       !wataCheckout.wataSubscriptionContactsValid(effectivePaymentMethod, payerEmail, payerPhone) ||
       (!balanceFullyCovers &&
         checkoutAddonsSelected() &&
         checkoutAddonsUnavailableForMethod(selectedPlan))}
+    payWaits={quote.busy}
     createPayment={() => createPayment(checkoutPaymentOptions())}
     scheduleBalanceRenewal={subscription?.active &&
     recurringBalanceSelected &&
@@ -873,10 +804,29 @@
     quotedPlan={selectedQuotedPlanForPayment}
     providerManagesPrice={methodManagesPrice(methods, selectedPlan, effectivePaymentMethod)}
     fallbackPrice={selectedPlan ? checkoutPaymentPriceLabel(selectedPlan) : ""}
-    animated={checkoutAddonValueAnimationEnabled}
+    animated={animateValues}
     priceUpdateIntervalMs={checkoutSliderInteracting ? 420 : 0}
+    action={gift ? "gift" : layoutState?.scenario === "renewal" ? "renew" : "pay"}
     {t}
   />
+{/snippet}
+
+{#snippet layoutPayment(block: ResolvedCheckoutBlock)}
+  {#if block.type === "delivery"}{@render giftDelivery?.(block)}
+  {:else}{@render checkoutPaymentControls(block)}{/if}
+{/snippet}
+
+{#snippet pendingCard()}
+  {#if pendingPayment}
+    <PendingPaymentCard
+      payment={pendingPayment}
+      {payBusy}
+      resume={resumePendingPayment}
+      cancel={cancelPendingPayment}
+      {t}
+      {termUnitLabel}
+    />
+  {/if}
 {/snippet}
 
 {#snippet paymentHeader()}
@@ -890,19 +840,25 @@
   />
 {/snippet}
 
-{#snippet checkoutPeriodOptions(periodPlans: PlanView[])}
+{#snippet checkoutPeriodOptions(
+  periodPlans: PlanView[],
+  block: ResolvedCheckoutBlock | null = null
+)}
   <CheckoutPeriodOptions
+    view={block?.view || "tiles"}
+    badgeIndex={(block && windows?.periodBadgeIndex(periodPlans, block.badge)) ?? -1}
+    perMonth={block?.per_month ?? true}
+    wholeUnits={Boolean(block)}
+    untilText={layoutEndText}
+    skipSingle={Boolean(block && layoutState?.resolved?.skip_single_choice)}
     options={periodPlans.map(checkoutPeriodOption)}
     selectedKey={planKey(selectedPlan)}
-    renewalOption={checkoutRenewalOption()}
-    renewalUnavailableNote={showHwidRenewalUnavailableNote()
-      ? t("wa_hwid_devices_renewal_unavailable", {
-          count: Number(subscription.extra_hwid_devices || 0),
-          date: subscription.extra_hwid_devices_valid_until_text || "",
-        })
-      : ""}
+    lang={currentLang}
+    caption={blockLabel(block)}
+    renewalOption={block ? null : checkoutRenewalOption()}
+    renewalUnavailableNote={block ? "" : hwidRenewalNote()}
     bind:renewHwidDevices
-    animated={checkoutAddonValueAnimationEnabled}
+    animated={animateValues}
     method={calculationMethod}
     updateIntervalMs={checkoutSliderInteracting ? 420 : 0}
     onSelect={(plan) => (selectedPlan = plan)}
@@ -910,19 +866,19 @@
   />
 {/snippet}
 
+{#snippet hwidRenewal()}
+  <HwidRenewalOption
+    option={checkoutRenewalOption()}
+    unavailableNote={hwidRenewalNote()}
+    bind:checked={renewHwidDevices}
+    {t}
+  />
+{/snippet}
+
 {#snippet paymentBody()}
   <div class="payment-dialog-body">
-    {#if gift && paymentStep === "checkout"}{@render giftDelivery?.()}{/if}
-    {#if pendingPayment}
-      <PendingPaymentCard
-        payment={pendingPayment}
-        {payBusy}
-        resume={resumePendingPayment}
-        cancel={cancelPendingPayment}
-        {t}
-        {termUnitLabel}
-      />
-    {/if}
+    {#if gift && paymentStep === "checkout"}{@render giftDelivery?.(null)}{/if}
+    {@render pendingCard()}
     {#if isTrialPaymentPlan(selectedPlan)}
       <TrialPaymentSummary plan={selectedPlan as PlanView} {t} />
       {@render checkoutPaymentControls()}
@@ -985,9 +941,52 @@
     {@render paymentHeader()}
     {@render paymentBody()}
   </section>
+{:else if windows && layoutState?.resolved}
+  {const view = $derived(layoutState)}
+  <windows.CheckoutWindow
+    resolved={layoutState.resolved}
+    device={view.device}
+    open={opening.open && balancePreload.ready}
+    onclose={closePaymentModal}
+    {t}
+    lang={currentLang}
+    title={view.scenario === "renewal" ? t("wa_co_title_renewal") : paymentTitle()}
+    subtitle={windows.checkoutLayoutSubtitle(selectedPlan, gift, paymentDescription(), t)}
+    tariffName={String(selectedTariff?.title || "")}
+    validUntil={layoutEndText}
+    currentUntil={windows.currentEndDateText(subscription)}
+    note={showSubscriptionPurchaseDescription() ? subscriptionPurchaseDescription : ""}
+    notice={showSubscriptionPurchaseDescription() && !gift ? subscriptionPurchaseNotice : ""}
+    tariffs={view.tariffOptions(t, currentLang, calculationMethod)}
+    tariffOrder={tariffCatalog.map((tariff) => tariff.key)}
+    tariffChoice={view.tariffChoice}
+    {selectedTariffKey}
+    onSelectTariff={view.selectTariff}
+    limitFacts={limitFactsWithSelection(
+      tariffLimitFacts(selectedTariff || selectedPlan, { t }),
+      checkoutAddonDefinitions(selectedPlan),
+      checkoutAddonSelection
+    )}
+    limitsTitle={String(selectedTariff?.title || "")}
+    periodCount={view.periodPlans.length}
+    packages={windows.isTrafficPlan(selectedPlan)}
+    hasAddons={view.offersAddons && addonChoice}
+    periodsExtra={checkoutRenewalOption() || hwidRenewalNote() ? hwidRenewal : undefined}
+    top={pendingCard}
+    recap={layoutRecap()}
+    barDetail={windows.checkoutBarDetail(selectedPlan, gift, layoutEndText, t)}
+    barPrice={Boolean(verifyCheckoutEmail)}
+    currentTerm={view.renewsOwnTariff ? renewalTerm() : undefined}
+    addons={addonChoice ? checkoutTariffCard : undefined}
+    payment={layoutPayment}
+  >
+    {#snippet periods(block: ResolvedCheckoutBlock)}
+      {@render checkoutPeriodOptions(view.periodPlans, block)}
+    {/snippet}
+  </windows.CheckoutWindow>
 {:else}
   <Dialog
-    open={paymentModalOpen && balancePreload.ready}
+    open={opening.open && balancePreload.ready}
     title={paymentTitle()}
     description={paymentDescription()}
     closeLabel={t("wa_close")}

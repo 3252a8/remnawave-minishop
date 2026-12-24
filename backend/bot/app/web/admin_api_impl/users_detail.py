@@ -30,10 +30,10 @@ from bot.utils.install_links import ensure_user_install_guide_share_url
 from bot.utils.invite_links import invitation_link_prefix
 from bot.utils.traffic_reset import panel_traffic_limit_strategy
 from config.settings import Settings
+from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import (
     message_log_dal,
     partner_dal,
-    payment_dal,
     subscription_dal,
     user_dal,
     user_reads_dal,
@@ -142,6 +142,7 @@ async def _bulk_active_subscriptions_for_users(
 async def _bulk_user_payment_summaries(
     session: AsyncSession,
     user_ids: list[int],
+    currency: str = "RUB",
 ) -> dict[int, dict[str, Any]]:
     if not user_ids:
         return {}
@@ -151,24 +152,27 @@ async def _bulk_user_payment_summaries(
             Payment.user_id,
             sa_func.coalesce(sa_func.sum(Payment.amount), 0.0),
             sa_func.count(Payment.payment_id),
-            sa_func.max(Payment.currency),
+            sa_func.upper(Payment.currency),
         )
         .where(
             Payment.user_id.in_(user_ids),
             Payment.status == "succeeded",
             Payment.funding_source == "external",
         )
-        .group_by(Payment.user_id)
+        .group_by(Payment.user_id, sa_func.upper(Payment.currency))
+        .order_by(Payment.user_id, sa_func.upper(Payment.currency))
     )
-    rows = (await session.execute(stmt)).all()
-    return {
-        int(user_id): {
-            "total_amount": float(total_amount or 0),
-            "count": int(payments_count or 0),
-            "currency": currency,
-        }
-        for user_id, total_amount, payments_count, currency in rows
-    }
+    summaries: dict[int, dict[str, Any]] = {}
+    for user_id, amount, count, code in (await session.execute(stmt)).all():
+        summary = summaries.setdefault(int(user_id), {"count": 0, "by_currency": {}})
+        summary["count"] += int(count or 0)
+        summary["by_currency"][code] = float(amount or 0)
+    for summary in summaries.values():
+        amounts = summary["by_currency"]
+        # Keep the legacy scalar for plugins. Never add amounts in different units.
+        primary = next(iter(amounts)) if len(amounts) == 1 else currency
+        summary.update(currency=primary, total_amount=amounts.get(primary, 0.0))
+    return summaries
 
 
 async def _bulk_user_referral_counts(
@@ -237,7 +241,12 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
             .order_by(Subscription.start_date.asc().nullslast(), Subscription.end_date.asc())
         )
         trial_subs = (await session.execute(trial_subs_stmt)).scalars().all()
-        total_paid = await payment_dal.get_user_total_paid(session, target_id)
+        payment_totals = (
+            await _bulk_user_payment_summaries(
+                session, [target_id], default_payment_currency_code_for_settings(settings)
+            )
+        ).get(target_id, {})
+        total_paid = payment_totals.get("total_amount", 0.0)
         recent_payments_stmt = (
             select(Payment)
             .where(Payment.user_id == target_id)
@@ -465,6 +474,7 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
             "subscriptions": [_serialize_subscription(s) for s in (latest_subs or [])],
             "trial": trial_payload,
             "total_paid": float(total_paid),
+            "payments_by_currency": payment_totals.get("by_currency", {}),
             "recent_payments": [_serialize_payment(p) for p in recent_payments],
             "log_count": int(log_count or 0),
             "balance": {"ok": True, **balance_payload},

@@ -1,7 +1,13 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { getThemesStore } from "$lib/admin/context";
+  import { CHECKOUT_EDITOR_SETTING_KEYS } from "$lib/admin/checkoutStoreSettings.svelte";
+  import {
+    clearSettingsSearchTarget,
+    focusSettingsSearchTarget,
+    settingsSearchTargetKey,
+  } from "$lib/admin/settingsSearchTarget";
   import {
     AdminBadge,
     AdminButton,
@@ -10,6 +16,9 @@
   } from "$components/patterns/admin/index.js";
   import { Button, Checkbox, Dialog, FileInput, Input } from "$components/ui/index.js";
   import {
+    Palette,
+    ShoppingCart,
+    Megaphone,
     Check,
     ExternalLink,
     Eye,
@@ -113,6 +122,12 @@
   );
   onMount(() => {
     void library.load();
+    const key = settingsSearchTargetKey();
+    if (!key || CHECKOUT_EDITOR_SETTING_KEYS.includes(key)) return;
+    if (key !== "WEBAPP_DEFAULT_THEME") preferencesOpen = true;
+    void tick().then(() => {
+      if (focusSettingsSearchTarget(key)) clearSettingsSearchTarget(key);
+    });
   });
   async function activate(theme: LibraryTheme) {
     if (blocked) return;
@@ -135,6 +150,13 @@
     openImport();
     await library.inspect(file);
   }
+  async function jumpTo(id: string) {
+    if (id === "appearance-settings") preferencesOpen = true;
+    await tick();
+    const section = document.getElementById(id);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  }
 </script>
 
 <div class="appearance-library">
@@ -153,48 +175,6 @@
         )}</small
       >
     </div>{/if}
-  <AdminListToolbar class="appearance-action-bar">
-    {#snippet actions()}
-      <AdminButton
-        size="sm"
-        variant="primary"
-        disabled={blocked}
-        onclick={() => {
-          openImport();
-        }}><Plus size={15} />{at("appearance_demo_add", {}, "Add themes")}</AdminButton
-      >
-      <AdminButton
-        size="sm"
-        disabled={blocked}
-        onclick={() => library.exportThemes(catalog.map((theme) => theme.key))}
-        ><Download size={14} />{at(
-          "appearance_export_collection",
-          {},
-          "Download collection"
-        )}</AdminButton
-      >
-      <AdminButton
-        size="sm"
-        onclick={() => {
-          guideOpen = true;
-        }}
-        ><FileText size={15} />{at(
-          "appearance_demo_author_guide",
-          {},
-          "Create a theme"
-        )}</AdminButton
-      >
-      <AdminButton size="sm" disabled={blocked} onclick={library.refresh}
-        ><RefreshCw size={14} />{at("btn_refresh", {}, "Refresh")}</AdminButton
-      >
-      <AdminButton
-        size="sm"
-        variant="primary"
-        disabled={!dirty || library.busy || saving}
-        onclick={onsave}><Save size={14} />{at("btn_save", {}, "Save")}</AdminButton
-      >
-    {/snippet}
-  </AdminListToolbar>
   {#if dirty}<p class="appearance-unsaved-note">
       {at("appearance_unsaved", {}, "Save your changes before managing themes.")}
     </p>{/if}
@@ -206,7 +186,21 @@
         "Theme storage is read-only. Check the volume permissions on the server."
       )}
     </p>{/if}
-  <section class="appearance-preferences-card">
+  <nav class="appearance-jumps" aria-label={at("appearance_nav")}>
+    <AdminButton onclick={() => jumpTo("appearance-settings")}
+      ><Settings size={16} />{at("appearance_nav_general")}</AdminButton
+    >
+    <AdminButton onclick={() => jumpTo("appearance-themes")}
+      ><Palette size={16} />{at("appearance_nav_themes")}</AdminButton
+    >
+    <AdminButton onclick={() => jumpTo("appearance-checkout")}
+      ><ShoppingCart size={16} />{at("appearance_nav_checkout")}</AdminButton
+    >
+    <AdminButton onclick={() => jumpTo("appearance-banners")}
+      ><Megaphone size={16} />{at("appearance_nav_banners")}</AdminButton
+    >
+  </nav>
+  <section class="appearance-preferences-card" id="appearance-settings" tabindex="-1">
     <header class="appearance-preferences-header">
       <button
         type="button"
@@ -216,7 +210,7 @@
       >
         <span>
           <strong>{at("appearance_preferences_title", {}, "Appearance settings")}</strong>
-          <small>{at("appearance_preferences_sub", {}, "Behavior and branding")}</small>
+          <small>{at("appearance_preferences_sub", {}, "Behavior, branding and logo")}</small>
         </span>
         <ChevronDown size={17} />
       </button>
@@ -228,11 +222,58 @@
       </div>
     {/if}
   </section>
-  <section class="library-section">
+  <section
+    data-settings-anchor="settings-field:WEBAPP_DEFAULT_THEME"
+    class="library-section"
+    id="appearance-themes"
+    tabindex="-1"
+  >
     <div class="library-title">
       <h3>{at("appearance_demo_library", {}, "Theme library")}</h3>
       <AdminBadge>{catalog.length}</AdminBadge>
     </div>
+    <AdminListToolbar class="appearance-action-bar">
+      {#snippet actions()}
+        <AdminButton
+          size="sm"
+          variant="primary"
+          disabled={blocked}
+          onclick={() => {
+            openImport();
+          }}><Plus size={15} />{at("appearance_demo_add", {}, "Add themes")}</AdminButton
+        >
+        <AdminButton
+          size="sm"
+          disabled={blocked}
+          onclick={() => library.exportThemes(catalog.map((theme) => theme.key))}
+          ><Download size={14} />{at(
+            "appearance_export_collection",
+            {},
+            "Download collection"
+          )}</AdminButton
+        >
+        <AdminButton
+          size="sm"
+          onclick={() => {
+            guideOpen = true;
+          }}
+          ><FileText size={15} />{at(
+            "appearance_demo_author_guide",
+            {},
+            "Create a theme"
+          )}</AdminButton
+        >
+        <AdminButton size="sm" disabled={blocked} onclick={library.refresh}
+          ><RefreshCw size={14} />{at("btn_refresh", {}, "Refresh")}</AdminButton
+        >
+        <AdminButton
+          size="sm"
+          variant="primary"
+          disabled={!dirty || library.busy || saving}
+          onclick={onsave}><Save size={14} />{at("btn_save", {}, "Save")}</AdminButton
+        >
+      {/snippet}
+    </AdminListToolbar>
     <AdminListToolbar>
       {#snippet search()}
         <Input
@@ -262,8 +303,7 @@
       {#each filtered as theme (theme.key)}
         <article
           data-theme-key={theme.key}
-          class="library-theme-card"
-          class:active={active === theme.key}
+          class={["library-theme-card", { active: active === theme.key }]}
         >
           <div class="card-preview-wrap">
             <AppearanceThemePreview
@@ -350,8 +390,7 @@
         </article>
       {/each}
       {#if !query}<div
-          class="theme-add-card"
-          class:dragging={addCardDragging}
+          class={["theme-add-card", { dragging: addCardDragging }]}
           role="button"
           tabindex={blocked ? -1 : 0}
           aria-disabled={blocked}
@@ -592,7 +631,7 @@
       )}
     </p>
     <div class="appearance-settings-footer">
-      {#each catalog.filter( (theme) => ["dark", "ascii", "windows95"].includes(theme.key) ) as theme}<AdminButton
+      {#each catalog.filter( (theme) => ["dark", "ascii", "windows95"].includes(theme.key) ) as theme (theme.key)}<AdminButton
           onclick={() => {
             newKey = theme.key;
             includeOverrides = true;

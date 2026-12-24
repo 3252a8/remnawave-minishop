@@ -6,7 +6,10 @@
   import HelpPopover from "$components/patterns/webapp/HelpPopover.svelte";
   import { Check, WalletCards } from "$components/ui/icons.js";
   import { Select, Switch } from "$components/ui/primitives.js";
+  import { floatingLook, type FloatingLook } from "$lib/webapp/floatingLook.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
+  import { checkoutFrame } from "../checkout/checkoutFrame.js";
+  import { revealInCheckout } from "../checkout/revealInCheckout.js";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
   import type { Translate } from "$lib/webapp/types.js";
 
@@ -27,6 +30,7 @@
     autoRenew = $bindable(true),
     source = $bindable<BalanceSource | null>(null),
     discount = $bindable(0),
+    toggle = "checkbox",
     t = (key) => key,
   }: {
     api: ApiClient["api"];
@@ -42,9 +46,16 @@
     autoRenew?: boolean;
     source?: BalanceSource | null;
     discount?: number;
+    /** A checkout template may draw the choice as a switch at the end of the row. */
+    toggle?: "checkbox" | "switch";
     t?: Translate;
   } = $props();
 
+  // The rows of a templated window glide to their places themselves.
+  const glides = checkoutFrame().inWindow === true;
+
+  let root = $state<HTMLElement | null>(null);
+  let look = $state.raw<FloatingLook>({});
   let loadedSources = $state<SourceView[]>([]);
   let loading = $state(false);
   let requestKey = $state("");
@@ -170,13 +181,32 @@
     </div>
   </div>
 {:else if visible}
-  <div class="balance-discount" class:selected={Boolean(source)} aria-busy={loading}>
-    <Checkbox
-      checked={Boolean(source)}
-      disabled={loading}
-      ariaLabel={t("wa_balance_checkout_aria", {}, "Use balance for this payment")}
-      onCheckedChange={toggleSelected}
-    />
+  <div
+    bind:this={root}
+    class={[
+      "balance-discount",
+      { "balance-discount--switch": toggle === "switch", selected: Boolean(source) },
+    ]}
+    aria-busy={loading}
+  >
+    {#if toggle === "switch"}
+      <Switch.Root
+        class="balance-recurring-switch balance-discount-switch"
+        checked={Boolean(source)}
+        disabled={loading}
+        aria-label={t("wa_balance_checkout_aria", {}, "Use balance for this payment")}
+        onCheckedChange={toggleSelected}
+      >
+        <Switch.Thumb class="balance-recurring-thumb" />
+      </Switch.Root>
+    {:else}
+      <Checkbox
+        checked={Boolean(source)}
+        disabled={loading}
+        ariaLabel={t("wa_balance_checkout_aria", {}, "Use balance for this payment")}
+        onCheckedChange={toggleSelected}
+      />
+    {/if}
     <span class="balance-icon"><WalletCards size={19} /></span>
     <div class="balance-copy">
       <div class="balance-title-row">
@@ -187,6 +217,9 @@
             value={displayedSource?.id || "user"}
             items={sources.map((item) => ({ value: item.id, label: sourceLabel(item.id) }))}
             onValueChange={selectSource}
+            onOpenChange={(open) => {
+              if (open) look = floatingLook(root);
+            }}
           >
             <Select.Trigger
               class="balance-source-trigger"
@@ -196,6 +229,7 @@
             </Select.Trigger>
             <Select.Portal>
               <Select.Content
+                {...look}
                 class="balance-source-select-content"
                 side="bottom"
                 align="start"
@@ -233,7 +267,8 @@
     {#if source && recurringEligible && recurringEnabled}
       <div
         class="balance-recurring-row"
-        transition:slide={{ duration: prefersReducedMotion.current ? 0 : 220 }}
+        {@attach revealInCheckout}
+        transition:slide={{ duration: prefersReducedMotion.current || glides ? 0 : 220 }}
       >
         <div class="balance-recurring-copy">
           <label for="balance-checkout-recurring">{t("wa_balance_recurring_label")}</label>
@@ -275,6 +310,13 @@
     border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
     border-radius: var(--radius-control);
     background: color-mix(in srgb, var(--accent) 8%, var(--panel-2));
+  }
+  .balance-discount--switch {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .balance-discount--switch :global(.balance-discount-switch) {
+    grid-row: 1;
+    grid-column: 3;
   }
   .balance-discount.selected {
     border-color: color-mix(in srgb, var(--accent) 68%, var(--border));

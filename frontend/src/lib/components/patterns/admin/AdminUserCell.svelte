@@ -35,7 +35,7 @@
   {/if}
 {/snippet}
 
-<div class="admin-user-cell" class:with-details={Boolean(details)}>
+<div class={["admin-user-cell", { "with-details": Boolean(details) }]}>
   <span class="admin-avatar admin-avatar-sm">
     {#if avatarUrl}
       <img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />

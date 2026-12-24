@@ -2,9 +2,13 @@
   import PaymentMethodIcon from "./PaymentMethodIcon.svelte";
   import { LockKeyhole as LockIcon } from "$components/ui/icons.js";
   import { Tooltip } from "$components/ui/primitives.js";
-  import { formatMoney } from "$lib/webapp/formatters.js";
-  import { paymentMethodMinimum, TELEGRAM_STARS_MINI_APP_REQUIRED } from "$lib/webapp/tariffs.js";
+  import { floatingLook, type FloatingLook } from "$lib/webapp/floatingLook.js";
+  import { paymentMethodDisabledReason } from "$lib/webapp/paymentMethodReason.js";
+  import { TELEGRAM_STARS_MINI_APP_REQUIRED } from "$lib/webapp/tariffs.js";
   import type { PaymentMethod, StringAction, Translate } from "$lib/webapp/types.js";
+
+  let root = $state<HTMLElement | null>(null);
+  let look = $state.raw<FloatingLook>({});
 
   let {
     methods = [],
@@ -30,38 +34,27 @@
       : t("wa_method_other_title");
   }
 
-  function disabledTitle(method: PaymentMethod) {
-    if (!method?.disabled) return "";
-    if (typeof method.disabled_message === "string" && method.disabled_message)
-      return method.disabled_message;
-    if (method.disabled_reason === TELEGRAM_STARS_MINI_APP_REQUIRED) {
-      return t(
-        "wa_payment_stars_telegram_required",
-        {},
-        "Open Minishop from the bot in Telegram to pay with Stars"
-      );
-    }
-    const minimum = paymentMethodMinimum(method);
-    if (!minimum) return "";
-    const amount = minimum.text || formatMoney(minimum.amount, minimum.currency);
-    return t("wa_payment_method_minimum", { amount }, `Minimum payment amount: ${amount}`);
-  }
-
   function requiresTelegramMiniApp(method: PaymentMethod) {
     return method.disabled_reason === TELEGRAM_STARS_MINI_APP_REQUIRED;
   }
 </script>
 
 <div
-  class:method-grid-single={methods.length === 1}
-  class:method-grid-many={methods.length > 2}
-  class="method-grid"
+  bind:this={root}
+  class={[
+    "method-grid",
+    { "method-grid-single": methods.length === 1, "method-grid-many": methods.length > 2 },
+  ]}
 >
   {#each methods as method (methodId(method))}
-    {@const id = methodId(method)}
-    {@const disabledMessage = disabledTitle(method)}
+    {const id = $derived(methodId(method))}
+    {const disabledMessage = $derived(paymentMethodDisabledReason(method, t))}
     {#if !disabled && method.disabled && disabledMessage}
-      <Tooltip.Root>
+      <Tooltip.Root
+        onOpenChange={(open) => {
+          if (open) look = floatingLook(root);
+        }}
+      >
         <Tooltip.Trigger
           aria-disabled="true"
           aria-label={`${methodTitle(method)}: ${disabledMessage}`}
@@ -78,16 +71,17 @@
           </span>
         </Tooltip.Trigger>
         <Tooltip.Portal>
-          <Tooltip.Content class="payment-method-tooltip" role="tooltip" side="top">
+          <Tooltip.Content {...look} class="payment-method-tooltip" role="tooltip" side="top">
             {disabledMessage}
           </Tooltip.Content>
         </Tooltip.Portal>
       </Tooltip.Root>
     {:else}
       <button
-        class:active={selectedMethod === id}
-        class:disabled={disabled || method.disabled}
-        class="method-card"
+        class={[
+          "method-card",
+          { active: selectedMethod === id, disabled: disabled || method.disabled },
+        ]}
         disabled={disabled || method.disabled}
         type="button"
         onclick={() => !disabled && !method.disabled && onSelect(id)}

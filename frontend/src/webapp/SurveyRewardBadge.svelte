@@ -10,7 +10,7 @@
 </script>
 
 {#if reward}
-  <div class="survey-reward" class:reward-inline={inline}>
+  <div class={["survey-reward", { "reward-inline": inline }]}>
     <Badge wrap {variant}>{reward}</Badge>
   </div>
 {/if}

@@ -23,7 +23,7 @@ describe("runtime UI registrations", () => {
     };
     vi.stubGlobal("document", {
       head,
-      createElement: () => ({ parentNode: null, remove: vi.fn() }),
+      createElement: () => ({ parentNode: null, remove: vi.fn(), removeAttribute: vi.fn() }),
     });
     const sample = plugin("sample");
     const styles = [sample.entry.replace("index.js", "style.css")];
@@ -35,8 +35,11 @@ describe("runtime UI registrations", () => {
     expect(initialSection).toBeDefined();
     expect(head.appendChild).toHaveBeenCalledOnce();
 
+    const sheet = head.appendChild.mock.calls[0][0] as unknown as HTMLLinkElement;
+    sheet.onerror?.(new Event("error"));
     const refreshed = [{ styles, sections: [{ view: "screen", id: "sample-screen" }], ...sample }];
     registerRuntimeExtensions(refreshed);
+    expect(sheet.removeAttribute).toHaveBeenCalledExactlyOnceWith("href");
     expect(get(adminExtensionRevision)).toBe(initialRevision);
     expect(ADMIN_SECTIONS.find((section) => section.id === "sample-screen")).toBe(initialSection);
     expect(head.appendChild).toHaveBeenCalledOnce();

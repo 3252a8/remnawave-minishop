@@ -8,14 +8,18 @@ import hashlib
 import io
 import json
 import platform
+import shutil
 import sys
 import zipfile
 from pathlib import Path
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from bot.app.web.admin_api_impl import plugin_packages
 from bot.plugins.package_backup import snapshot_packages
 from bot.plugins.packages import (
     PluginPackageError,
@@ -24,6 +28,7 @@ from bot.plugins.packages import (
     inspect_archive,
     managed_entry_points,
     mark_generation,
+    observe_role,
     read_state,
     remove_plugin,
     set_enabled,
@@ -220,6 +225,52 @@ def test_archive_rejects_case_collisions_and_bad_signature(tmp_path: Path) -> No
         inspect_archive(tmp_path, _archive(other))
 
 
+def test_admin_assets_stay_inside_the_selected_frontend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, symlink_support: None
+) -> None:
+    digest = "a" * 64
+    installation = {"digest": digest, "enabled": False}
+    state = {"installations": {"sample-plugin": installation}}
+    monkeypatch.setattr(plugin_packages, "_require_admin_user_id", lambda _: 1)
+    monkeypatch.setattr(plugin_packages, "package_root", lambda: tmp_path)
+    monkeypatch.setattr(plugin_packages, "read_state", lambda _: state)
+    release = tmp_path / "releases/sample-plugin" / digest
+    assets = release / "frontend/assets"
+    assets.mkdir(parents=True)
+    data = b"sample"
+    (assets / "preview.png").write_bytes(data)
+    (assets / "unlisted.js").write_bytes(data)
+    (release / "outside.js").write_bytes(data)
+    (assets / "entry.js").symlink_to(release / "outside.js")
+    manifest = {
+        "frontend": {"preview": "assets/preview.png"},
+        "files": {
+            "frontend/assets/preview.png": hashlib.sha256(data).hexdigest(),
+            "frontend/assets/entry.js": hashlib.sha256(data).hexdigest(),
+        },
+    }
+    (release / "plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    async def fetch(path: str) -> int:
+        request = make_mocked_request(
+            "GET",
+            f"/api/admin/plugins/assets/sample-plugin/{digest}/{path}",
+            match_info={"plugin_id": "sample-plugin", "digest": digest, "path": path},
+        )
+        response: web.Response = await plugin_packages.admin_plugin_asset_route(request)
+        return response.status
+
+    assert asyncio.run(fetch("assets/preview.png")) == 200
+    installation["enabled"] = True
+    assert asyncio.run(fetch("assets/unlisted.js")) == 404
+    assert asyncio.run(fetch("assets/entry.js")) == 404
+    (assets / "entry.js").unlink()
+    (assets / "entry.js").write_bytes(data)
+    assert asyncio.run(fetch("assets/entry.js")) == 200
+    (assets / "entry.js").write_bytes(b"changed")
+    assert asyncio.run(fetch("assets/entry.js")) == 503
+
+
 def test_hidden_runtime_section_requires_boolean_flag(tmp_path: Path) -> None:
     private = Ed25519PrivateKey.generate()
     files = {
@@ -270,6 +321,117 @@ def test_image_package_bootstrap_is_idempotent_across_roles(
     bootstrap_image_package(tmp_path, "backend")
     bootstrap_image_package(tmp_path, "worker")
     assert read_state(tmp_path)["installations"]["sample-plugin"]["enabled"] is False
+
+
+@pytest.mark.parametrize("first_role", ["backend", "worker"])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_image_package_restores_omitted_release_without_reinstalling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first_role: str, enabled: bool
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    archive = tmp_path / "image.zip"
+    archive.write_bytes(_archive(private))
+    key = tmp_path / "publisher.pub"
+    key.write_bytes(base64.b64encode(private.public_key().public_bytes_raw()))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(archive))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(key))
+    bootstrap_image_package(tmp_path, "backend")
+    if not enabled:
+        set_enabled(tmp_path, "sample-plugin", False, actor=7, generation=2)
+    state = read_state(tmp_path)
+    release = (
+        tmp_path / "releases/sample-plugin" / state["installations"]["sample-plugin"]["digest"]
+    )
+    shutil.rmtree(release.parent)
+
+    bootstrap_image_package(tmp_path, first_role)
+    assert (release / "backend/sample_plugin_module.py").read_bytes() == b"loaded = 42\n"
+    assert (release / "signatures/ed25519.sig").is_file()
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    assert bool(managed_entry_points(tmp_path)) is enabled
+    assert read_state(tmp_path) == state
+
+
+def test_existing_image_releases_are_pruned_only_after_both_roles_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    archive = tmp_path / "image.zip"
+    key = tmp_path / "publisher.pub"
+    key.write_bytes(base64.b64encode(private.public_key().public_bytes_raw()))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_ARCHIVE", str(archive))
+    monkeypatch.setenv("MINISHOP_BUNDLED_PLUGIN_PUBLIC_KEY", str(key))
+    releases = tmp_path / "releases/sample-plugin"
+    versions = [
+        _archive(private, files={"backend/sample_plugin_module.py": f"loaded = {n}\n".encode()})
+        for n in range(4)
+    ]
+    paths = [releases / hashlib.sha256(body).hexdigest() for body in versions]
+    for body in versions:
+        archive.write_bytes(body)
+        bootstrap_image_package(tmp_path, "backend")
+    # A downgrade and a repeated start must use the installation journal, not mtimes.
+    archive.write_bytes(versions[1])
+    bootstrap_image_package(tmp_path, "backend")
+    bootstrap_image_package(tmp_path, "backend")
+    bootstrap_image_package(tmp_path, "worker")
+    generation = read_state(tmp_path)["generation"]
+    mark_generation(tmp_path, generation, prepared=True)
+    observe_role(tmp_path, "backend", generation, "active")
+    observe_role(tmp_path, "worker", generation, "safe_mode")
+    observe_role(tmp_path, "worker", generation - 1, "active")
+    assert all(path.is_dir() for path in paths)
+    unknown = releases / ("f" * 64)
+    unknown.mkdir()
+    observe_role(tmp_path, "worker", generation, "active")
+    assert set(releases.iterdir()) == {paths[1], paths[3], unknown}
+    observe_role(tmp_path, "backend", generation, "active")
+    assert read_state(tmp_path)["generation"] == generation
+    assert set(releases.iterdir()) == {paths[1], paths[3], unknown}
+    archive.write_bytes(versions[0])
+    bootstrap_image_package(tmp_path, "backend")
+    mark_generation(tmp_path, generation + 1, prepared=True)
+    observe_role(tmp_path, "worker", generation + 1, "active")
+    observe_role(tmp_path, "backend", generation + 1, "active")
+    assert (paths[0] / "backend/sample_plugin_module.py").read_bytes() == b"loaded = 0\n"
+    assert set(releases.iterdir()) == {paths[0], paths[1], unknown}
+
+
+def test_disabled_package_retention_retries_detached_release_and_skips_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private = Ed25519PrivateKey.generate()
+    _trust(tmp_path, private)
+    releases = tmp_path / "releases/sample-plugin"
+    paths = []
+    for generation in range(4):
+        body = _archive(
+            private, files={"backend/sample_plugin_module.py": f"loaded = {generation}\n".encode()}
+        )
+        staged = stage_archive(tmp_path, body, actor=7)
+        activate_staged(tmp_path, staged["operation_id"], staged["digest"], 7, generation)
+        paths.append(releases / staged["digest"])
+    outside = tmp_path / "outside"
+    paths[0].rename(outside)
+    try:
+        paths[0].symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory symlinks are unavailable")
+    mark_generation(tmp_path, 4, prepared=True)
+    observe_role(tmp_path, "backend", 4, "active")
+    with monkeypatch.context() as patch:
+
+        def busy(path: Path) -> None:
+            raise PermissionError(path)
+
+        patch.setattr("bot.plugins.package_retention.shutil.rmtree", busy)
+        observe_role(tmp_path, "worker", 4, "active")
+    assert not paths[1].exists()
+    assert (releases / f".retired-{paths[1].name}").is_dir()
+    observe_role(tmp_path, "worker", 4, "active")
+    assert set(releases.iterdir()) == {paths[0], paths[2], paths[3]}
+    assert paths[0].is_symlink() and (outside / "plugin.json").is_file()
+    assert read_state(tmp_path)["installations"]["sample-plugin"]["status"] == "disabled"
 
 
 def test_image_package_rejects_invalid_signature_before_pinning_publisher(

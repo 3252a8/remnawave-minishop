@@ -1,0 +1,1223 @@
+/*
+ * A lit stage with one object behind a window, the plate with the name and the
+ * numbers of what is bought, two ways to turn to another tariff, and glass tiles.
+ */
+
+/* The stage --------------------------------------------------------------- */
+
+.co-stage {
+  --co-object-most: 106.7cqw;
+  /* The grain is laid over the ground of the window, so the stage paints it itself. */
+  background: var(--co-sky, var(--co-ground, var(--bg)));
+  container-type: size;
+}
+
+/* The object stands in the middle of what is free between the header and the words:
+   pictureRoom.ts measures it. Its visible part is as high as that place allows, so
+   every figure has the same air over and under it, and none jumps when they turn. */
+.co-stage-set {
+  --co-stage-room: calc(var(--co-stage-end, 340px) - var(--co-stage-top, 40px));
+  --co-stage-mid: calc((var(--co-stage-end, 340px) + var(--co-stage-top, 40px)) / 2);
+  --co-stage-air: clamp(4px, calc(var(--co-stage-room) * 0.055), 16px);
+  --co-object-room: max(0px, calc(var(--co-stage-room) - 2 * var(--co-stage-air)));
+  /* The light is one for all figures: it does not change its size with them. */
+  --co-light-size: min(var(--co-object-most), calc(var(--co-object-room) / 0.8));
+  position: absolute;
+  inset: 0;
+  opacity: calc(var(--co-picture-strength, 1) * (1 - var(--co-veil, 0) * 0.75));
+}
+
+/* Registered, so that one colour turns into the next instead of replacing it. */
+@property --co-stage-glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+.co-stage-light {
+  --co-stage-glow: color-mix(in srgb, var(--co-accent, var(--muted)) 34%, transparent);
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 52% var(--co-stage-mid),
+    var(--co-stage-glow),
+    transparent calc(var(--co-light-size) * 0.6)
+  );
+}
+
+.co-stage:not([data-motion="none"]) .co-stage-light {
+  transition: --co-stage-glow 0.4s ease;
+}
+
+.theme-light .co-stage-light {
+  background: radial-gradient(
+    circle at 52% var(--co-stage-mid),
+    #fff3,
+    transparent calc(var(--co-light-size) * 0.72)
+  );
+}
+
+/* The pictures stand on the cards: the light falls on them from above. */
+.co-stage.is-bare .co-stage-set {
+  --co-stage-mid: 150px;
+  --co-light-size: 130cqw;
+  opacity: calc(1 - var(--co-veil, 0) * 0.75);
+}
+
+/* Only beside the object: never through the words over and under it. */
+.co-stage-lines {
+  position: absolute;
+  inset: var(--co-stage-top, 40px) 0 auto;
+  height: var(--co-stage-room);
+  overflow: hidden;
+  opacity: var(--co-sides, 1);
+  mask-image: linear-gradient(transparent, var(--co-mask) 22px calc(100% - 22px), transparent);
+}
+
+.co-stage-lines svg {
+  width: 100%;
+  height: 100%;
+  stroke: var(--text);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+
+.co-stage-lines i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+}
+
+.co-object {
+  --co-object: min(
+    var(--co-object-most),
+    calc(var(--co-object-room) / var(--co-figure, 0.8)),
+    calc((100cqw - 12px) / var(--co-figure, 0.8))
+  );
+  position: absolute;
+  top: var(--co-stage-mid);
+  left: 50%;
+  width: var(--co-object);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+
+.theme-light .checkout {
+  --co-floor-shadow: #1d2a3399;
+  --co-plate-light: #ffffff59;
+  --co-bar-shade: #143a20;
+  --co-tile-shadow: 0 8px 20px #22303a2e;
+  --co-order-light: #ffffff47;
+  --co-order-floor: #dfe6ea;
+}
+
+/* In the studio it stands on the floor. */
+.theme-light .co-object::before {
+  position: absolute;
+  top: calc(43% + 50% * var(--co-figure, 0.8));
+  left: 22.5%;
+  width: 55%;
+  height: 6.2%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--co-floor-shadow), transparent);
+  content: "";
+  filter: blur(5px);
+}
+
+.co-glass,
+.co-stage-picture {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+
+.co-stage-picture {
+  width: 76%;
+}
+
+/* A card has a shadow of its own. */
+.co-object:has(.is-solid)::before {
+  content: none;
+}
+
+.co-float,
+.co-sharp,
+.co-soft {
+  position: absolute;
+  inset: 0;
+}
+
+.co-own {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.16s linear;
+}
+
+.co-own.is-loaded {
+  opacity: 1;
+}
+
+.co-own > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* A photo or a square logo is a card: with round corners and a thickness of its own. */
+.co-own.is-solid > * {
+  border-radius: 6.5%;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent),
+    0 18px 34px -12px #0009;
+}
+
+.co-stage .co-art {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+  transform: none;
+}
+
+.co-stage-picture.is-of-set {
+  overflow: hidden;
+  border-radius: 50%;
+  mask-image: radial-gradient(closest-side, var(--co-mask) 72%, transparent);
+}
+
+/* The shapes of a flat picture are in the upper part of it. */
+.co-stage .is-of-set .co-art {
+  inset: 34% auto auto 50%;
+  width: 118%;
+  aspect-ratio: 390 / 620;
+  transform: translate(-50%, -34%);
+}
+
+.co-sharp > :is(img, canvas),
+.co-soft {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.co-glass img {
+  opacity: 0;
+  transition: opacity 0.16s linear;
+}
+
+.co-glass.is-loaded img {
+  opacity: 1;
+}
+
+/* The clip melts in over the very same picture, and only then replaces it. */
+.co-sharp > canvas {
+  animation: co-glass-in 0.16s linear;
+}
+
+.co-glass.is-playing img {
+  visibility: hidden;
+  transition: visibility 0s 0.2s;
+}
+
+/* An object that came once starts to sway from where it stands. */
+.co-glass.is-swaying .co-sharp {
+  animation: co-glass-sway 6s infinite;
+  will-change: transform;
+}
+
+.co-glass.is-held .co-sharp {
+  animation-play-state: paused;
+}
+
+@keyframes co-glass-sway {
+  0%,
+  100% {
+    transform: perspective(900px);
+    animation-timing-function: cubic-bezier(0.33, 0.5, 0.65, 1);
+  }
+
+  25% {
+    transform: perspective(900px) rotateX(1.2deg) rotateY(5deg) translateY(-3px);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  75% {
+    transform: perspective(900px) rotateX(-1.2deg) rotateY(-5deg) translateY(3px);
+    animation-timing-function: cubic-bezier(0.35, 0, 0.67, 0.5);
+  }
+}
+
+@keyframes co-glass-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A gift is put down when the window opens; it grows out of its place, so that it never
+   crosses the header on the way. */
+.co-stage[data-motion="slide"][data-object="gift"] .co-glass {
+  animation: co-object-down 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes co-object-down {
+  from {
+    opacity: 0;
+    scale: 0.78;
+    transform: translateY(-9%);
+  }
+}
+
+/* Neighbours ---------------------------------------------------------------- */
+
+.co-stage.has-sides {
+  --co-beside: calc(0.5 * var(--co-sides, 1));
+}
+
+.theme-light .co-stage.has-sides {
+  --co-beside: calc(0.62 * var(--co-sides, 1));
+}
+
+.has-sides .co-scene-page {
+  transform-origin: 50% var(--co-stage-mid);
+}
+
+.has-sides .co-scene-page.is-front {
+  z-index: 1;
+}
+
+/* On the way to the edge the sharp picture gives way to the soft one. */
+.has-sides .co-sharp {
+  opacity: calc(1 - var(--co-away, 0));
+}
+
+.co-soft {
+  opacity: var(--co-away, 0);
+}
+
+.has-sides .co-object::before {
+  opacity: calc(1 - var(--co-away, 0));
+}
+
+.has-sides :is(.co-sharp, .co-soft),
+.has-sides .co-object::before {
+  transition: opacity var(--co-speed) ease;
+}
+
+.has-sides.is-dragging :is(.co-sharp, .co-soft),
+.has-sides.is-dragging .co-object::before {
+  transition: none;
+}
+
+.co-beside {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  margin: 0 -2px 4px;
+}
+
+.co-beside button {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: calc(14.5px * var(--co-tight, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.co-beside button:is(.is-before, .is-after) {
+  position: static;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  width: auto;
+  min-width: 44px;
+  max-width: calc(50% - 8px - (1 - var(--co-sides, 1)) * 38px);
+  height: auto;
+  min-height: 44px;
+  clip-path: none;
+  opacity: 0.86;
+  cursor: pointer;
+}
+
+.co-beside button.is-after {
+  margin-left: auto;
+}
+
+/* Other names come in while the figures go to their places. Two names for one motion:
+   a tariff that changes sides starts it anew. */
+.co-beside button.is-before {
+  animation: co-beside-before var(--co-speed) ease;
+}
+
+.co-beside button.is-after {
+  animation: co-beside-after var(--co-speed) ease;
+}
+
+@keyframes co-beside-before {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes co-beside-after {
+  from {
+    opacity: 0;
+  }
+}
+
+.co-beside button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.co-beside button svg {
+  flex: none;
+  margin-inline: -5px;
+}
+
+/* The chosen one is not drawn here: the whole row says that it has the keyboard. */
+.co-beside:has(:focus-visible) {
+  border-radius: var(--co-radius-tile);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .co-beside button:hover {
+    opacity: 1;
+  }
+}
+
+.co-beside-tap {
+  position: absolute;
+  inset: 0 auto 0 calc(-1 * var(--co-edge, 18px));
+  width: calc(22% + var(--co-edge, 18px));
+  cursor: pointer;
+}
+
+.co-beside-tap.is-after {
+  inset: 0 calc(-1 * var(--co-edge, 18px)) 0 auto;
+}
+
+.co-picture-room:has(> .co-beside-tap) {
+  position: relative;
+}
+
+/* A picture that floats -------------------------------------------------------- */
+
+/* One swing to the other side and back, over and over. A picture that waits stands at the
+   end of it, so it always starts without a jerk; one animation goes on the video card. */
+.is-floating .co-float {
+  animation: co-float 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate both;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.is-floating.is-moving .co-float {
+  animation-play-state: running;
+}
+
+.is-calm .is-floating .co-float {
+  animation-iteration-count: 2;
+}
+
+/* It comes closer and rises: that takes a little more air. */
+.co-stage.is-afloat .co-stage-set {
+  --co-object-room: max(0px, calc((var(--co-stage-room) - 2 * var(--co-stage-air)) * 0.96 - 6px));
+}
+
+.theme-light .co-object:has(.is-floating)::before {
+  animation: co-float-shade 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate both;
+  animation-play-state: paused;
+}
+
+.theme-light .co-object:has(.is-floating.is-moving)::before {
+  animation-play-state: running;
+}
+
+.theme-light .is-calm .co-object:has(.is-floating)::before {
+  animation-iteration-count: 2;
+}
+
+@keyframes co-float {
+  from {
+    transform: perspective(700px) rotateX(1.6deg) rotateY(-5.5deg) translateY(1px);
+  }
+
+  to {
+    transform: perspective(700px) rotateX(-1.6deg) rotateY(5.5deg) translateY(-5px);
+  }
+}
+
+@keyframes co-float-shade {
+  from {
+    scale: 1.04;
+  }
+
+  to {
+    scale: 0.9;
+  }
+}
+
+/* The tariff that is being left: pale, out of focus, behind the new one. */
+.co-object.is-before {
+  margin-left: calc(var(--co-light-size) * -0.28);
+  opacity: 0.42;
+  filter: grayscale(0.7) blur(1.5px);
+  scale: 0.72;
+}
+
+.has-before .co-scene-page .co-object {
+  margin-left: calc(var(--co-light-size) * 0.08);
+  scale: 0.87;
+}
+
+.co-object-gain {
+  position: absolute;
+  top: var(--co-stage-mid);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  color: var(--text);
+  translate: -50% -50%;
+}
+
+.co-object-gain b {
+  white-space: nowrap;
+  font-size: max(14px, calc(var(--co-light-size) * 0.096));
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+/* Rolling digits are higher than plain ones. */
+.co-object-gain number-flow-svelte {
+  margin-block: -0.25em;
+}
+
+.co-object-gain small {
+  margin-top: 3px;
+  color: color-mix(in srgb, var(--muted) 60%, var(--text));
+  font-size: max(9px, min(10px, calc(var(--co-light-size) * 0.034)));
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.co-stage::before {
+  content: none;
+}
+
+.co-stage::after {
+  background-size: 120px;
+  opacity: 0.2;
+}
+
+.theme-light .co-stage::after {
+  opacity: 0.1;
+}
+
+.co-stage .co-scene-veil {
+  background: linear-gradient(transparent, var(--co-ground) 120px);
+}
+
+.co-window[data-backdrop="object"] {
+  --co-edge: 22px;
+}
+
+/* The place over the words takes all the height the choices leave. A phone on its
+   side has the words beside the choices instead. */
+@media not ((max-height: 520px) and (min-width: 600px)) {
+  .co-window[data-backdrop="object"][data-window="page"] :is(.co-body, .co-step) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .co-window[data-backdrop="object"][data-window="page"] .co-body {
+    min-height: 100cqh;
+  }
+
+  .co-window[data-backdrop="object"][data-window="page"] .co-step {
+    flex: 1 0 auto;
+  }
+
+  .co-window[data-backdrop="object"][data-window="page"] .co-picture-room {
+    flex: 1 0 auto;
+  }
+}
+
+/* Words of the header stand on the stage itself. */
+.co-window[data-backdrop="object"]
+  .co-header.is-caption
+  :is(.co-title-line, .co-subtitle, .co-header-number)::before {
+  content: none;
+}
+
+.co-window[data-backdrop="object"]:not([data-picture-light])
+  :is(.co-header.is-caption .co-icon-button, .dialog-close-button) {
+  background: none;
+}
+
+/* The plate --------------------------------------------------------------- */
+
+.co-lead-piece.is-plate,
+.co-poster.is-plate {
+  --co-lead-size: calc(33px * var(--co-lead-scale, 1));
+  --co-plate-width: calc(100cqi - 2 * var(--co-edge, 18px) - 32px);
+  --co-plate-pad: clamp(9px, calc(15px + (100cqi - 390px) * 0.12), 15px);
+  padding-bottom: calc(10px + var(--co-more) * 0.4);
+}
+
+.co-lead-piece.is-plate:not(:has(.co-current-term)) {
+  padding-bottom: calc(10px + var(--co-more) * 0.4);
+}
+
+.co-plate {
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: color-mix(in srgb, var(--co-ground, var(--bg)) 52%, transparent);
+  backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+.theme-light .co-plate {
+  background: var(--co-plate-light);
+}
+
+.co-poster.is-plate .co-poster-stack {
+  align-items: stretch;
+}
+
+.co-plate .co-poster-stack > .co-poster-page {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Plates of one stack are as high as the highest: a short name stands in the middle. */
+.co-plate-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-block: auto;
+  padding: calc(13px + var(--co-more) * 0.5) 15px calc(11px + var(--co-more) * 0.25);
+}
+
+.co-plate-head.is-stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* Counted here, where it is known what stands beside the name. */
+.co-plate-head {
+  --co-lead-room: calc((var(--co-plate-width) - var(--co-side, 0px)) / var(--co-text-zoom, 1));
+}
+
+/* A plate has a ground of its own. */
+.co-plate .co-lead-title:has(number-flow-svelte)::before,
+.co-plate .co-lead-title > span:only-child::before,
+.co-plate .co-lead-tag::before {
+  content: none;
+}
+
+.co-plate-note {
+  flex: 0 1 auto;
+  max-width: 132px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  text-align: right;
+  text-transform: uppercase;
+  text-wrap: balance;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+
+.is-stacked > .co-plate-note {
+  max-width: none;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.co-plate-cells {
+  display: flex;
+  border-top: 1px solid var(--border);
+}
+
+.co-plate-cell {
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  min-width: 0;
+  padding: calc(9px + var(--co-more) * 0.5) var(--co-plate-pad) calc(10px + var(--co-more) * 0.5);
+  border-left: 1px solid var(--border);
+}
+
+.co-plate-cell:first-child {
+  border-left: 0;
+}
+
+.co-plate-cell small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.co-plate-cell b {
+  color: var(--text);
+  font-size: clamp(14px, calc(18px + (100cqi - 380px) * 0.045), 18px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.co-plate-cell.is-next {
+  border-left: 0;
+  text-align: right;
+}
+
+.co-plate-cell.is-next b {
+  color: var(--co-accent-ink);
+}
+
+.co-plate-cells.is-line .co-plate-cell {
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding-block: calc(7px + var(--co-more) * 0.4);
+}
+
+.co-plate-cells.is-line .co-plate-cell b {
+  font-size: 15px;
+}
+
+.co-plate-cell.is-scale {
+  flex: 0 0 clamp(64px, calc(82px + (100cqi - 390px) * 0.25), 82px);
+  place-content: center;
+  padding: 0;
+}
+
+.co-scale {
+  display: block;
+  overflow: visible;
+}
+
+.co-scale .is-off {
+  fill: var(--text);
+  opacity: 0.2;
+}
+
+.co-scale .is-had {
+  fill: var(--text);
+  opacity: 0.75;
+}
+
+.co-scale .is-on {
+  --co-bar: var(--co-level, var(--co-hue, var(--co-accent, var(--accent))));
+  fill: var(--co-bar);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--co-bar) 55%, transparent));
+}
+
+.theme-light .co-scale .is-on {
+  fill: color-mix(in oklab, var(--co-bar) 86%, var(--co-bar-shade));
+  filter: none;
+}
+
+/* Names that turn ----------------------------------------------------------- */
+
+.co-turner {
+  --co-turner-arrow: 42px;
+  --co-turner-fade: 18px;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: calc(56px + var(--co-more));
+}
+
+.co-turner-arrow {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  width: var(--co-turner-arrow);
+  min-width: 44px;
+  margin-right: calc(var(--co-turner-arrow) - 44px);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.co-turner-names + .co-turner-arrow {
+  margin: 0 0 0 calc(var(--co-turner-arrow) - 44px);
+}
+
+.co-turner-arrow svg {
+  stroke-width: 1.9;
+  transition: opacity 0.2s ease;
+}
+
+.co-turner-arrow[aria-disabled="true"] {
+  cursor: default;
+}
+
+.co-turner-arrow[aria-disabled="true"] svg {
+  opacity: 0.22;
+}
+
+/* All names lie in one cell, so the row is as high as the highest of them. */
+.co-turner-names {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--co-turner-fade) calc(100% - var(--co-turner-fade)),
+    transparent
+  );
+}
+
+.co-turner-names .co-lead-title {
+  --co-lead-room: calc(
+    (var(--co-plate-width) + 32px - 2 * (var(--co-turner-arrow) + var(--co-turner-fade))) /
+      var(--co-text-zoom, 1)
+  );
+  grid-area: 1 / 1;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--co-turner-fade));
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+
+.is-ready .co-lead-title {
+  transition:
+    transform var(--co-speed) var(--co-ease),
+    opacity var(--co-speed) ease;
+}
+
+.is-dragging .is-ready .co-lead-title,
+.co-poster:not([data-motion="slide"]) .is-ready .co-lead-title {
+  transition: none;
+}
+
+.co-turner :focus-visible {
+  border-radius: 10px;
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
+}
+
+.co-turner-notes {
+  display: grid;
+  padding: 0 15px;
+  text-align: center;
+}
+
+.co-turner-notes p {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(13.5px * var(--co-tight, 1));
+  line-height: 1.4;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.co-plate .co-turner-notes .co-mark {
+  justify-content: center;
+  margin-bottom: 1px;
+  padding: 0;
+  text-align: center;
+}
+
+/* A part for every tariff; a finger has more to hit than the line itself. */
+.co-turner-parts {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  padding: 0 15px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.co-turner-parts i {
+  flex: 1;
+  height: 3.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.co-turner-parts i.is-active {
+  background: var(--text);
+}
+
+.checkout[data-tiles="glass"] .co-turner-parts i.is-active {
+  background: var(--co-iris-line);
+}
+
+.co-turner-parts.is-line::before {
+  position: absolute;
+  inset: calc(50% - 1.75px) 15px auto;
+  height: 3.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+  content: "";
+}
+
+.co-turner-parts.is-line i {
+  position: relative;
+  flex: 0 0 calc(100% / var(--co-parts));
+  transform: translateX(calc(100% * var(--co-part)));
+  transition: transform var(--co-speed) var(--co-ease);
+}
+
+.co-poster:not([data-motion="slide"]) .co-turner-parts i {
+  transition: none;
+}
+
+.co-poster.is-plate > .co-names {
+  margin: 0 0 9px;
+}
+
+/* The owner's words over the name. */
+.co-plate .co-mark {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: none;
+  margin: 0;
+  padding: 11px 15px 0;
+  text-align: left;
+}
+
+.co-plate .co-mark i {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.co-plate .co-mark + .co-plate-head {
+  padding-top: 5px;
+}
+
+/* Glass tiles ------------------------------------------------------------- */
+
+/* Digits of this print are of different widths: a price does not stand like a column. */
+.checkout[data-title-font="grotesque"] :is(number-flow-svelte, .animated-price) {
+  font-variant-numeric: normal;
+}
+
+.checkout[data-tiles="glass"] {
+  --co-iris-line: linear-gradient(90deg, #7ad7ff, #b18cff, #ff8ad1, #ffd08a);
+  --co-iris: conic-gradient(
+    from 200deg at 60% 40%,
+    #7ad7ff,
+    #b18cff,
+    #ff8ad1,
+    #ffd08a,
+    #9bffcf,
+    #7ad7ff
+  );
+  /* Light falls on glass from above: it is told by its upper edge. */
+  --co-glass:
+    linear-gradient(168deg, #ffffff1a, #ffffff05 62%), var(--co-cell, var(--surface-muted));
+  --co-glass-edge: inset 0 1px 0 #ffffff2e;
+}
+
+.theme-light .checkout[data-tiles="glass"] {
+  --co-iris-line: linear-gradient(90deg, #2b9fe0, #8a5cf0, #e2559f, #e89a2e);
+  --co-glass:
+    linear-gradient(168deg, #fffffff2, #ffffff6b 70%), var(--co-cell, var(--surface-muted));
+  --co-glass-edge: inset 0 1px 0 #fff, 0 2px 7px #22303a14;
+}
+
+/* Beside the order its price has a line of its own: the button shows the way on. */
+.co-window[data-tiles="glass"][data-edges="lines"] .co-order-pay .payment-submit-button {
+  justify-content: space-between;
+}
+
+.co-window[data-tiles="glass"] .co-order-pay .payment-submit-button::after {
+  content: "\2192";
+}
+
+.checkout[data-tiles="glass"] .payment-submit-button {
+  border-radius: var(--co-radius-tile);
+}
+
+.checkout[data-tiles="glass"] .co-strip {
+  gap: calc(8px + var(--co-more) * 0.3);
+  border: 0;
+}
+
+.checkout[data-tiles="glass"] .co-names {
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+}
+
+.checkout[data-tiles="glass"] .co-names button {
+  border: 1.5px solid var(--border);
+  border-radius: calc(var(--co-radius-tile) * 0.86);
+  background: var(--co-glass);
+  box-shadow: var(--co-glass-edge);
+}
+
+.checkout[data-tiles="glass"] .co-strip-cell {
+  padding: calc(10px + var(--co-more) * 0.5) 2px calc(10px + var(--co-more) * 0.5) 11px;
+  border: 1.5px solid var(--border);
+  border-radius: calc(var(--co-radius-tile) * 0.86);
+  background: var(--co-glass);
+  box-shadow: var(--co-glass-edge);
+  font-size: 11px;
+}
+
+.checkout[data-tiles="glass"] .co-strip-cell .co-strip-value {
+  font-size: clamp(
+    calc(12px / var(--co-text-zoom, 1)),
+    calc((100cqi * var(--co-span) / 12 - 22px) / (var(--co-ems, 4) * var(--co-text-zoom, 1))),
+    calc(15px * var(--co-price-scale, 1))
+  );
+}
+
+/* A chosen tile takes the colour of another tariff together with the light behind it.
+   The row of tiles turns from colour to colour: its tiles are made anew for a tariff,
+   and one that comes meanwhile has the colour of this moment. */
+@property --co-chosen {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.checkout[data-tiles="glass"],
+.checkout[data-tiles="glass"] :is(.co-strip, .co-tiles, .co-names) {
+  --co-chosen: var(--co-accent, var(--co-hue, var(--accent)));
+}
+
+.checkout[data-tiles="glass"] :is(.co-strip, .co-tiles, .co-names) {
+  transition: --co-chosen var(--co-speed) ease;
+}
+
+.checkout[data-tiles="glass"] :is(.co-strip-label, .co-strip-mark) + .co-strip-value {
+  margin-top: 0;
+}
+
+.checkout[data-tiles="glass"] :is(.co-strip-cell, .co-tile, .co-sum-presets button).is-active,
+.theme-light
+  .checkout[data-tiles="glass"]
+  :is(.co-strip-cell, .co-tile, .co-sum-presets button).is-active {
+  --co-glass-ground: var(--co-ground, var(--bg));
+  border-color: transparent;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--co-chosen) 26%, var(--co-glass-ground)),
+        color-mix(in srgb, var(--co-chosen) 14%, var(--co-glass-ground))
+      )
+      padding-box,
+    var(--co-iris) border-box;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--co-chosen) 32%, transparent);
+  color: var(--text);
+}
+
+.checkout[data-tiles="glass"] .co-strip-cell.is-active,
+.theme-light .checkout[data-tiles="glass"] .co-strip-cell.is-active {
+  color: color-mix(in srgb, var(--muted) 65%, var(--text));
+}
+
+.theme-light
+  .checkout[data-tiles="glass"]
+  :is(.co-strip-cell, .co-tile, .co-sum-presets button).is-active {
+  background:
+    linear-gradient(#fff, #f3f7f9) padding-box,
+    var(--co-iris) border-box;
+  box-shadow: var(--co-tile-shadow);
+}
+
+.checkout[data-tiles="glass"] .co-strip-cell.is-active :is(.co-strip-value, .co-strip-mark),
+.theme-light
+  .checkout[data-tiles="glass"][data-palette]
+  .co-strip-cell.is-active
+  :is(.co-strip-value, .co-strip-mark) {
+  color: var(--text);
+}
+
+/* Other tiles of a choice are of the same glass, and so is what stands beside them. */
+.checkout[data-tiles="glass"] :is(.co-tile, .co-sum-presets button):not(.is-active) {
+  border-width: 1.5px;
+  border-color: var(--border);
+  background: var(--co-glass);
+  box-shadow: var(--co-glass-edge);
+}
+
+.checkout[data-tiles="glass"] .co-sum-after {
+  background: var(--co-glass);
+  box-shadow: var(--co-glass-edge);
+}
+
+/* A sum of the customer's own is in no tile: the field itself is what is chosen. */
+.checkout[data-tiles="glass"] .co-topup-input .input.co-topup-amount {
+  border-width: 1.5px;
+  background: var(--co-glass);
+  box-shadow: var(--co-glass-edge);
+}
+
+.checkout[data-tiles="glass"]
+  .co-topup:not(:has(.co-sum-presets .is-active))
+  .co-topup-input
+  .input.co-topup-amount,
+.checkout[data-tiles="glass"] .co-topup-input .input.co-topup-amount:focus {
+  border-color: transparent;
+  background:
+    linear-gradient(color-mix(in srgb, var(--co-chosen) 14%, var(--co-ground, var(--bg))) 0 0)
+      padding-box,
+    var(--co-iris) border-box;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--co-chosen) 26%, transparent);
+}
+
+/* The object's colour is too light for small words on the grey of a light studio. */
+.theme-light .checkout[data-palette="studio"] .co-addon-bonus {
+  color: var(--text);
+}
+
+.theme-dark .checkout[data-tiles="glass"] .co-names button.is-active,
+.checkout[data-tiles="glass"] .co-names button.is-active {
+  border-color: transparent;
+  background:
+    linear-gradient(color-mix(in srgb, var(--co-chosen) 26%, var(--co-ground, var(--bg))) 0 0)
+      padding-box,
+    var(--co-iris) border-box;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.checkout[data-tiles="glass"][data-edges="lines"]
+  :is(.checkout-block, .co-row-group)
+  + .checkout-block:has(> .co-strip),
+.checkout[data-tiles="glass"][data-edges="lines"]
+  .checkout-block:has(> .co-strip)
+  + :is(.checkout-block, .co-row-group) {
+  margin-top: 8px;
+}
+
+.co-window[data-tiles="glass"][data-edges="lines"]
+  :is(.checkout-block, .co-row-group)
+  + .checkout-block:has(> .co-strip-caption) {
+  margin-top: 20px;
+}
+
+/* A caption over tiles is small print, close to them. */
+.checkout[data-tiles="glass"] .checkout-block > .co-strip-caption {
+  display: block;
+  margin-bottom: 8px;
+}
+
+/* Beside the order ------------------------------------------------------- */
+
+.co-window[data-window="split"] .co-stage {
+  --co-object-most: 96.7cqw;
+}
+
+.co-window[data-backdrop="object"][data-window="split"] .co-order {
+  background: color-mix(in srgb, var(--co-ground) 45%, transparent);
+}
+
+.theme-light .co-window[data-backdrop="object"][data-window="split"] .co-order {
+  background: var(--co-order-light);
+}
+
+.theme-light .co-window[data-palette="studio"][data-window="split"] .co-order-pay {
+  background: linear-gradient(transparent, var(--co-order-floor) 24px);
+}
+
+.co-window[data-window="split"][data-lead="plate"] .co-header.is-caption .co-header-row {
+  flex-direction: column;
+  gap: 0;
+}
+
+.co-window[data-window="split"] :is(.co-lead-piece, .co-poster).is-plate {
+  --co-lead-size: calc(54px * var(--co-lead-scale, 1));
+  --co-plate-width: calc(50.85cqi - 80px - 42px);
+  --co-plate-pad: 20px;
+}
+
+.co-window[data-window="split"] .co-plate-head {
+  padding: calc(18px + var(--co-more) * 0.6) 20px calc(15px + var(--co-more) * 0.35);
+}
+
+/* A phone on its side: the plate has two fifths of the width. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .dialog:not(.dialog--contained)
+    > .co-window[data-pictured]:not([data-window="split"]):has(.co-step .co-lead-title)
+    :is(.co-lead-piece, .co-poster).is-plate {
+    --co-lead-size: calc(26px * var(--co-lead-scale, 1));
+    --co-plate-width: calc(41cqi - var(--co-edge) - 14px - 32px);
+    --co-plate-pad: 9px;
+    padding-bottom: 0;
+  }
+
+  .is-plate .co-plate-head {
+    padding: 9px 12px 7px;
+  }
+
+  .is-plate .co-plate-note {
+    max-width: 112px;
+    font-size: 9.5px;
+  }
+
+  .is-plate .co-plate-cell {
+    padding-block: 6px;
+  }
+
+  .is-plate .co-plate-cell:not(.is-scale) b {
+    font-size: 14px;
+  }
+
+  .is-plate .co-plate-cell.is-scale {
+    flex-basis: 58px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co-sharp > canvas,
+  .co-glass.is-swaying .co-sharp {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co-stage .co-float,
+  .co-stage .co-object::before {
+    animation: none !important;
+  }
+}

@@ -84,11 +84,13 @@ export function withRoutePrefix(pathname: unknown, routePrefix: unknown = ""): s
   return `${prefix}${path}`;
 }
 
+export const GIFT_CHECKOUT_PATH = "/invite/gifts/new";
 const INVITE_SUBSECTIONS = ["referrals", "gifts", "codes"] as const;
 const PARTNER_SUBSECTIONS = ["links", "balance", "clients", "commissions", "withdrawals"] as const;
 
 export function inviteSubsectionFromPath(pathname: unknown, routePrefix = "") {
   const path = stripRoutePrefix(pathname, routePrefix).toLowerCase();
+  if (path === GIFT_CHECKOUT_PATH) return "gifts";
   return INVITE_SUBSECTIONS.find((subsection) => path === `/invite/${subsection}`);
 }
 
@@ -102,10 +104,10 @@ export function isCustomerSectionPath(path: string): boolean {
     Object.entries(APP_SECTION_PATHS).some(
       ([section, value]) => section !== "admin" && value === path
     ) ||
-    INVITE_SUBSECTIONS.some((subsection) => path === `/invite/${subsection}`) ||
+    Boolean(inviteSubsectionFromPath(path)) ||
     PARTNER_SUBSECTIONS.some((subsection) => path === `/partner/${subsection}`) ||
     path === PLANS_PATH ||
-    path === "/support/new" ||
+    supportViewFromPath(path).name !== "home" ||
     /^\/support\/\d+$/.test(path)
   );
 }
@@ -216,6 +218,40 @@ export function adminPaymentsUserIdFromPath(
   return m ? (m[1].startsWith("ms_") ? m[1] : Number(m[1])) : null;
 }
 
+/** What the support section shows apart from an opened ticket. */
+export type SupportView =
+  | { name: "home" }
+  | { name: "new" }
+  | { name: "topic"; id: string }
+  | { name: "article"; slug: string };
+
+const SUPPORT_TOPIC_RE = /^\/support\/topics\/([a-z0-9][a-z0-9-]{0,47})$/;
+const SUPPORT_ARTICLE_RE =
+  /^\/support\/help\/([a-z0-9][a-z0-9-]{0,63}(?:\/[a-z0-9][a-z0-9-]{0,63})*)$/;
+
+export function supportViewFromPath(pathname: unknown, routePrefix: unknown = ""): SupportView {
+  const path = stripRoutePrefix(pathname, routePrefix).toLowerCase();
+  if (isSupportCreatePath(path)) return { name: "new" };
+  const topic = path.match(SUPPORT_TOPIC_RE);
+  if (topic) return { name: "topic", id: topic[1] };
+  const article = path.match(SUPPORT_ARTICLE_RE);
+  return article && article[1].length <= 256
+    ? { name: "article", slug: article[1] }
+    : { name: "home" };
+}
+
+export function supportViewPath(view: SupportView, routePrefix: unknown = ""): string {
+  const path =
+    view.name === "new"
+      ? "/support/new"
+      : view.name === "topic"
+        ? `/support/topics/${view.id}`
+        : view.name === "article"
+          ? `/support/help/${view.slug}`
+          : "/support";
+  return withRoutePrefix(path, routePrefix);
+}
+
 export function isSupportCreatePath(pathname: unknown, routePrefix: unknown = ""): boolean {
   const normalized = stripRoutePrefix(pathname, routePrefix).toLowerCase().replace(/\/+$/, "");
   return normalized === "/support/new";
@@ -250,6 +286,8 @@ export function syncSectionPath(
   const normalized = normalizeSection(section);
   let targetPath = APP_SECTION_PATHS[normalized] || APP_SECTION_PATHS.home;
   if (replace && normalized === "invite") {
+    // The invite screen consumes the checkout intent once it is mounted after sign-in.
+    if (stripRoutePrefix(window.location.pathname, routePrefix) === GIFT_CHECKOUT_PATH) return;
     const subsection = inviteSubsectionFromPath(window.location.pathname, routePrefix);
     if (subsection) targetPath = `/invite/${subsection}`;
   }

@@ -328,7 +328,7 @@
       </div>
     {/if}
     <div class="admin-card-body backups-restore-body">
-      <label class="backups-check" class:is-disabled={!selectedArchive?.has_database}>
+      <label class={["backups-check", { "is-disabled": !selectedArchive?.has_database }]}>
         <Checkbox
           bind:checked={restoreDatabase}
           disabled={!selectedArchive?.has_database || backupsRestoring}
@@ -337,7 +337,7 @@
         <Database size={16} />
         <span>{at("backups_target_database", {}, "Database")}</span>
       </label>
-      <label class="backups-check" class:is-disabled={!selectedArchive?.has_compose}>
+      <label class={["backups-check", { "is-disabled": !selectedArchive?.has_compose }]}>
         <Checkbox
           bind:checked={restoreCompose}
           disabled={!selectedArchive?.has_compose || backupsRestoring}
@@ -521,7 +521,7 @@
           </thead>
           <tbody>
             {#each backupsTable.rows as archive (archive.name)}
-              <tr class="backups-row" class:is-selected={archive.name === selectedName}>
+              <tr class={["backups-row", { "is-selected": archive.name === selectedName }]}>
                 <td
                   class="admin-cell-primary admin-cell-wrap backups-name"
                   data-label={at("backups_col_archive", {}, "Archive")}

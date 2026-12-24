@@ -23,6 +23,53 @@ function makeStore(api = vi.fn()) {
 }
 
 describe("broadcastStore", () => {
+  it("reuses translations, audiences and buttons without rescheduling the original", async () => {
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      broadcast: {
+        broadcast_id: 56,
+        status: "draft",
+        updated_at: "2030-01-03T03:00:00Z",
+      },
+    });
+    const store = makeStore(api);
+    const item = historyItemFromWire({
+      broadcast_id: 55,
+      status: "completed",
+      targets: ["active", "expired"],
+      channels: ["telegram", "notify:push"],
+      texts: { en: "Hello", ru: "Привет" },
+      email_subjects: { en: "News" },
+      scheduled_at: "2020-01-01T10:00:00Z",
+      buttons: [
+        { kind: "webapp_section", section: "gift-new", labels: { en: "Gift" } },
+        { kind: "url", url: "https://example.com", icon_emoji: "🚀" },
+      ],
+    })!;
+    store.openMessage(item, null);
+    expect(store.broadcastScheduleEnabled).toBe(false);
+    expect(store.broadcastDraftId).toBeNull();
+    expect(store.broadcastTarget).toBe("active,expired");
+    expect(store.broadcastButtons[0].id).not.toEqual(store.broadcastButtons[1].id);
+    await store.saveDraft();
+    expect(JSON.parse(api.mock.calls[0][1].body)).toMatchObject({
+      save_as_draft: true,
+      draft_id: null,
+      scheduled_at: null,
+      channels: item.channels,
+      texts: item.texts,
+      email_subjects: { en: "News" },
+      targets: item.targets,
+      buttons: [
+        { section: "gift-new", labels: { en: "Gift" } },
+        { url: "https://example.com", icon_emoji: "🚀" },
+      ],
+    });
+    expect(store.broadcastDraftId).toBe(56);
+    expect(store.broadcastHistory).toEqual([]);
+    expect(store.broadcastTexts).toEqual(item.texts);
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -274,6 +321,29 @@ describe("broadcastStore", () => {
       expect(api).not.toHaveBeenCalled();
     }
   );
+
+  it("keeps a plugin-only selection through preview, sending and cached discovery", async () => {
+    vi.stubGlobal("window", { sessionStorage: makeSessionStorage() });
+    const api = vi.fn().mockResolvedValue({
+      ok: true,
+      counts: { all: 2 },
+      email_enabled: false,
+      audiences: [],
+      plugin_channels: [{ key: "example:push", label: "Push" }],
+    });
+    const store = makeStore(api);
+    await store.loadCounts();
+    expect(makeStore(api).broadcastPlugins).toEqual([{ key: "example:push", label: "Push" }]);
+    store.updateField({ broadcastText: "Hello", broadcastTelegramEnabled: false });
+    expect(store.canSubmit()).toBe(false);
+    store.updateField({ broadcastSelectedPlugins: ["example:push"] });
+    expect(store.canSubmit()).toBe(true);
+    await store.sendPreview("render");
+    await store.runBroadcast();
+    for (const index of [1, 2]) {
+      expect(JSON.parse(api.mock.calls[index][1].body).channels).toEqual(["example:push"]);
+    }
+  });
 
   it("uses the server-side blocked-recipient default for broadcasts", async () => {
     const api = vi.fn().mockResolvedValue({

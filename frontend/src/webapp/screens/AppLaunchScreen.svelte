@@ -163,8 +163,7 @@
     <p>{hint}</p>
     <div class="app-launch-actions">
       <a
-        class="app-launch-button"
-        class:disabled={isUnavailable}
+        class={["app-launch-button", { disabled: isUnavailable }]}
         href={activeTarget || "#"}
         aria-disabled={isUnavailable ? "true" : undefined}
         rel="noreferrer"

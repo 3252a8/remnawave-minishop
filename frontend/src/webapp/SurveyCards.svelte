@@ -76,6 +76,10 @@
     void refresh();
     return () => abort.abort();
   });
+  function openSurvey(id: number) {
+    window.history.pushState(null, "", surveyLink(routePrefix, id));
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
   async function answer(item: UserSurvey, choice: number) {
     if (busy !== null) return;
     busy = item.id;
@@ -108,7 +112,7 @@
 </script>
 
 {#each visible as item (item.id)}
-  {@const long = item.questions.length > 1}
+  {const long = $derived(item.questions.length > 1)}
   <div class="survey-card" data-survey-id={item.id}>
     {#snippet dismissAction()}
       <HomeBannerClose
@@ -143,11 +147,7 @@
                     { count: item.questions.length }
                   )}</span
             >
-            <Button
-              type="button"
-              variant="secondary"
-              onclick={() => window.location.assign(surveyLink(routePrefix, item.id))}
-            >
+            <Button type="button" variant="secondary" onclick={() => openSurvey(item.id)}>
               {item.progress?.length ? t("wa_survey_continue") : t("wa_survey_start")}
             </Button>
           </div>
@@ -163,7 +163,7 @@
             {/each}
           </div>
         {:else}
-          {@const reward = completedSurveyReward(item, t, language)}
+          {const reward = $derived(completedSurveyReward(item, t, language))}
           <div class="survey-result" role="status" tabindex="-1">
             <p>{t("wa_survey_completed")}</p>
             {#if reward}<SurveyRewardBadge

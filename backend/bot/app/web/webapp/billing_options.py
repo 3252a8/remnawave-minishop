@@ -46,6 +46,7 @@ from .serializers import (
     _serialize_topup_packages,
     _traffic_percent,
 )
+from .serializers_billing_options import serialize_changed_tariff
 
 
 async def plans_viewed_route(request: web.Request) -> web.Response:
@@ -207,12 +208,8 @@ async def tariff_change_options_route(request: web.Request) -> web.Response:
         return json_response(
             {
                 "ok": True,
-                "current": {
-                    "tariff_key": current.key,
-                    "title": current.name(lang),
-                    "description": current.description(lang),
-                    "billing_model": current.billing_model,
-                },
+                # With its limits: the comparison shows both tariffs.
+                "current": serialize_changed_tariff(settings, current, lang),
                 "targets": targets_for_client(request, targets),
             }
         )

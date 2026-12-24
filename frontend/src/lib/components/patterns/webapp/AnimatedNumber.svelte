@@ -7,6 +7,7 @@
     suffix = "",
     ariaLabel = "",
     format = {},
+    locales,
     className = "",
     animated = true,
     replaceAnimations = false,
@@ -17,6 +18,8 @@
     suffix?: string;
     ariaLabel?: string;
     format?: Format;
+    /** The number format of a language; by default the browser's own. */
+    locales?: string;
     className?: string;
     animated?: boolean;
     replaceAnimations?: boolean;
@@ -81,6 +84,7 @@
   {suffix}
   aria-label={ariaLabel}
   format={resolvedFormat}
+  {locales}
   {animated}
   {willChange}
 />

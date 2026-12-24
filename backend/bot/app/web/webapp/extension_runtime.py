@@ -14,7 +14,12 @@ from bot.app.web.route_contracts import BINARY_RESPONSE_SCHEMA, ok_envelope_for
 from bot.plugins.extensions import ExtensionError, UserContext
 from bot.plugins.extensions.presentation import preferences
 from bot.plugins.extensions.registry import get_registry, split_key
-from bot.plugins.packages import generation_is_current, package_root, read_state
+from bot.plugins.packages import (
+    generation_is_current,
+    package_root,
+    read_frontend_asset,
+    read_state,
+)
 from bot.plugins.shipped import release_directory
 from db.dal import user_dal
 
@@ -114,8 +119,6 @@ async def extension_asset_route(request: web.Request) -> web.Response:
             or not installation
             or not installation["enabled"]
             or installation["digest"] != digest
-            or "\\" in relative
-            or any(part in {"", ".", ".."} or ":" in part for part in relative.split("/"))
         ):
             raise web.HTTPNotFound()
         release = release_directory(package_root(), owner, digest)
@@ -124,13 +127,12 @@ async def extension_asset_route(request: web.Request) -> web.Response:
         )
         frontend = manifest.get("frontend", {}).get("user", {})
         allowed = {frontend.get("entry"), *frontend.get("styles", []), *frontend.get("assets", [])}
-        if relative not in allowed or f"frontend/{relative}" not in manifest["files"]:
+        expected = manifest["files"].get(f"frontend/{relative}")
+        if relative not in allowed or expected is None:
             raise web.HTTPNotFound()
-        expected = manifest["files"][f"frontend/{relative}"]
-        try:
-            data = await asyncio.to_thread((release / "frontend" / relative).read_bytes)
-        except FileNotFoundError:
-            raise web.HTTPNotFound() from None
+        data = await asyncio.to_thread(read_frontend_asset, release, relative)
+        if data is None:
+            raise web.HTTPNotFound()
         if hashlib.sha256(data).hexdigest() != expected:
             raise web.HTTPServiceUnavailable()
         headers = {

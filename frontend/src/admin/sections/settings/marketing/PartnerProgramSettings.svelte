@@ -347,7 +347,7 @@
      structure, so a program section reads exactly like every other settings
      section: label + env key on the left, control on the right. -->
 {#snippet settingRow(label: string, envKey: string, control: Snippet)}
-  <div class="admin-setting">
+  <div data-settings-anchor={`settings-field:${envKey}`} class="admin-setting">
     <div class="admin-setting-meta">
       <strong>{label}</strong>
       {#if envKey}<code>{envKey}</code>{/if}
@@ -392,7 +392,10 @@
         enabledControl
       )}
 
-      <div class="admin-setting">
+      <div
+        data-settings-anchor="settings-field:PARTNER_AUTO_ENROLLMENT_ENABLED"
+        class="admin-setting"
+      >
         <div class="admin-setting-meta">
           <strong>
             {at("partner_settings_auto_enrollment", {}, "Automatic enrollment for all users")}
@@ -776,7 +779,7 @@
           {#each ["RUB", "USD", "EUR", "USDT"] as item (item)}
             <button
               type="button"
-              class:active={config.eligibleCurrencies.includes(item)}
+              class={{ active: config.eligibleCurrencies.includes(item) }}
               aria-pressed={config.eligibleCurrencies.includes(item)}
               onclick={() => toggleCurrency(item)}>{item}</button
             >
@@ -798,7 +801,7 @@
           {#each ["traffic", "hwid", "upgrade", "auto_renew"] as item (item)}
             <button
               type="button"
-              class:active={config.excludedSaleModes.includes(item)}
+              class={{ active: config.excludedSaleModes.includes(item) }}
               aria-pressed={config.excludedSaleModes.includes(item)}
               onclick={() => toggleExcludedMode(item)}
               >{at(`partner_settings_mode_${item}`, {}, item)}</button

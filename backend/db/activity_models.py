@@ -61,6 +61,8 @@ class SupportTicket(Base):
     closed_by_admin_id = Column(BigInteger, nullable=True)
     revision = Column(BigInteger, nullable=False, default=1, server_default="1")
     change_cursor = Column(BigInteger, nullable=False, default=0, server_default="0", index=True)
+    # The address of the help article the customer was reading, if they came from one.
+    help_article = Column(String(256), nullable=True)
 
     user = relationship("User")
     messages = relationship(
@@ -71,6 +73,18 @@ class SupportTicket(Base):
     )
 
     __table_args__ = (Index("ix_support_tickets_status_last_msg", "status", "last_message_at"),)
+
+
+class SupportHelpVote(Base):
+    """A help article helped a customer; one row however often the button is pressed."""
+
+    __tablename__ = "support_help_votes"
+
+    slug = Column(String(256), primary_key=True)
+    user_id = Column(
+        BigInteger, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class SupportTicketMessage(Base):

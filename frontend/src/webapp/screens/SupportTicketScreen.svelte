@@ -187,8 +187,10 @@
         <div class="ticket-message-list ticket-message-list--loading" aria-label={t("wa_loading")}>
           {#each Array(4) as _, index (index)}
             <div
-              class:ticket-message-skeleton-row--outgoing={index % 2 === 1}
-              class="ticket-message-skeleton-row"
+              class={[
+                "ticket-message-skeleton-row",
+                { "ticket-message-skeleton-row--outgoing": index % 2 === 1 },
+              ]}
             >
               <Skeleton variant="dot" width="32px" height="32px" />
               <span class="ticket-message-skeleton-content">

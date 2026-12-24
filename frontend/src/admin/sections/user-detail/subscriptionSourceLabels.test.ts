@@ -3,6 +3,7 @@ import ru from "../../../../../locales/ru.json";
 import en from "../../../../../locales/en.json";
 
 import { subscriptionProviderLabel, tariffBindingSourceLabel } from "./subscriptionSourceLabels";
+import { isUnpaidSubscription } from "$lib/webapp/subscriptionSources";
 
 function translator(bundle: Record<string, string>) {
   return (key: string, _params: Record<string, unknown> = {}, fallback = "") =>
@@ -24,6 +25,19 @@ describe("subscription source labels", () => {
     expect(tariffBindingSourceLabel("promo", at)).toBe(ru.admin_user_tariff_binding_promo);
   });
 
+  it("tells grants nobody paid for from paid subscriptions", () => {
+    for (const source of ["", "admin", "Promo", "referral", "bonus", null])
+      expect(isUnpaidSubscription({ provider: source }), String(source)).toBe(true);
+    for (const source of ["offline", "platega", "gift", "trial", "user_balance"])
+      expect(isUnpaidSubscription({ provider: source }), source).toBe(false);
+    expect(isUnpaidSubscription({ provider: "admin", status_from_panel: " Trial " })).toBe(false);
+    expect(isUnpaidSubscription({ is_trial: true })).toBe(false);
+    expect(isUnpaidSubscription(null)).toBe(false);
+    expect(subscriptionProviderLabel("offline", at)).toBe(
+      ru.admin_user_subscription_source_offline
+    );
+  });
+
   it("shows a dash for an empty value", () => {
     expect(subscriptionProviderLabel(null, at)).toBe("—");
     expect(tariffBindingSourceLabel("", at)).toBe("—");
@@ -35,7 +49,7 @@ describe("subscription source labels", () => {
       Record<string, string>,
     ][]) {
       const translate = translator(bundle);
-      for (const source of ["admin", "bonus", "promo", "referral", "trial"]) {
+      for (const source of ["admin", "bonus", "offline", "promo", "referral", "trial"]) {
         expect(bundle[`admin_user_subscription_source_${source}`], `${locale}:${source}`).toBe(
           subscriptionProviderLabel(source, translate)
         );

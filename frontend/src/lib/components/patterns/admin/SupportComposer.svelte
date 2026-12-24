@@ -169,9 +169,7 @@
 </script>
 
 <div
-  class="support-admin-composer"
-  class:internal
-  class:tools-open={toolsOpen}
+  class={["support-admin-composer", { internal, "tools-open": toolsOpen }]}
   bind:this={pasteTarget}
 >
   <div class="support-composer-mode">
@@ -217,7 +215,7 @@
         onSubmit={submit}
         {onTyping}
       />
-      <small class="support-admin-composer-counter" class:is-over={overLimit}>
+      <small class={["support-admin-composer-counter", { "is-over": overLimit }]}>
         {length}/{maxLength}
       </small>
     </div>

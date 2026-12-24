@@ -193,10 +193,12 @@ for (const width of [390, 1440]) {
     await completion.getByRole("button", { name: "ОК", exact: true }).click();
     await expect(quick.getByRole("status")).toContainText("+3 дня подписки");
     const invitation = page.locator('[data-survey-id="2"]');
+    const homeDocument = await page.evaluate(() => performance.timeOrigin);
     await invitation.getByRole("button", { name: "Начать опрос" }).click();
     await expect(page).toHaveURL(/\/surveys\/?\?/);
     const next = page.getByRole("button", { name: "Дальше" });
     await expect(next).toBeDisabled();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(homeDocument);
     await page.getByRole("radio", { name: "Телефон" }).check();
     await next.click();
     await expect(page.getByText("Вопрос 2 из 2")).toBeVisible();

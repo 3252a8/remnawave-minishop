@@ -1,0 +1,556 @@
+/* Checkout template editor: its frame and the parts every tab shares. */
+.dialog-card.admin-dialog.cb-editor-dialog {
+  --cb-width: min(1480px, calc(100vw - 32px));
+  gap: 0;
+  width: var(--cb-width);
+  inline-size: var(--cb-width);
+  transition: inline-size 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  max-width: none;
+  height: var(--dialog-available-height);
+  max-height: var(--dialog-available-height);
+  padding: 0;
+  overflow: hidden;
+  background: var(--admin-bg);
+}
+.cb-editor-dialog > .dialog-body-scroll,
+.cb-editor-dialog .dialog-body-scroll > .scroll-area__viewport {
+  height: 100%;
+  min-height: 0;
+}
+.cb-editor-dialog .dialog-body-scroll > .scroll-area__viewport > div {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100%;
+}
+/* The columns inside scroll, not the dialog: its content keeps the dialog's height. */
+.cb-editor-dialog .dialog-body-scroll > .scroll-area__viewport,
+.cb-preview-over .dialog-body-scroll > .scroll-area__viewport {
+  grid-template-rows: minmax(0, 1fr);
+}
+.cb-editor-dialog > .dialog-head {
+  min-height: 64px;
+  margin: 0;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--admin-border);
+}
+.cb-editor-dialog .admin-btn.cb-head-button {
+  height: 38px;
+  border-radius: 11px;
+}
+.cb-editor-dialog .admin-btn.admin-btn-icon.cb-head-button {
+  width: 38px;
+}
+
+.cb-editor {
+  /* Anchors visually hidden labels and file inputs inside the scrolled content:
+     left to the dialog they make the dialog card itself scrollable, and any
+     focus or scroll then shifts the header out of view. */
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / var(--cb-rail, 216px) minmax(0, 1fr) var(--cb-aside, 396px);
+  transition: grid-template-columns 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--admin-text);
+}
+.cb-editor-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+/* Only this column scrolls: the list of screens, the tabs and the preview stay. */
+.cb-editor-middle {
+  --cb-edge: 28px;
+  position: relative;
+  grid-row: 2;
+  min-width: 0;
+  padding: 0 var(--cb-edge) 28px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  container: cb-mid / inline-size;
+}
+.cb-editor-aside {
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 24px;
+  border-left: 1px solid var(--admin-border);
+  overflow: hidden;
+}
+.cb-editor-alert {
+  margin: 0;
+  padding: 12px 28px;
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 55%, var(--admin-border));
+  background: color-mix(in srgb, var(--danger) 14%, var(--admin-surface));
+  color: var(--admin-text);
+  font-size: 13px;
+}
+.cb-screen-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 22px;
+  margin-bottom: 14px;
+}
+.cb-screen-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.cb-screen-head p {
+  margin: 3px 0 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cb-screen-head .admin-btn {
+  flex: none;
+}
+
+.cb-tabs-list {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-bg);
+}
+.cb-tabs-trigger {
+  height: 46px;
+  margin-bottom: -1px;
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease;
+}
+.cb-tabs-trigger:hover {
+  color: var(--admin-text);
+}
+.cb-tabs-trigger[data-state="active"] {
+  border-color: var(--accent);
+  color: var(--admin-text);
+}
+.cb-tabs-trigger:focus-visible {
+  outline: 2px solid var(--admin-ring, var(--accent));
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.cb-tab-body {
+  outline: none;
+}
+/* The way back to the screen a shortcut led from: it stays while the settings scroll. */
+.cb-return {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-inline: calc(-1 * var(--cb-edge));
+  padding-inline: var(--cb-edge);
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-bg);
+}
+.cb-return button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--admin-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cb-return button > svg {
+  color: var(--accent);
+}
+.cb-return button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cb-return button:focus-visible {
+  outline: 2px solid var(--admin-ring, var(--accent));
+  outline-offset: -3px;
+}
+.cb-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+/* One line about the tab: that it differs from purchase, or what was just replaced. */
+.cb-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin: -14px 0 6px;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+.cb-change > span {
+  flex: 1 1 auto;
+}
+.cb-change .cb-dot {
+  margin: 0 10px 0 0;
+}
+.cb-change button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--admin-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cb-change button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cb-change button:focus-visible {
+  outline: 2px solid var(--admin-ring, var(--accent));
+  outline-offset: 2px;
+}
+
+.cb-editor .cb-card {
+  min-width: 0;
+  margin-bottom: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+  background: var(--admin-surface);
+}
+.cb-editor .cb-card.has-error {
+  border-color: var(--danger);
+}
+.cb-editor .cb-card > h3 {
+  margin: 0;
+  padding: 16px 20px 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cb-editor .cb-card-body {
+  padding: 0 20px 16px;
+}
+/* Rows are parted by one line; under the heading of a card there is one too. */
+.cb-editor .cb-rows > .cb-row + .cb-row,
+.cb-editor .cb-card > h3 + .cb-rows {
+  border-top: 1px solid var(--admin-border);
+}
+.cb-editor .cb-note {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cb-editor .cb-screen-head + .cb-note {
+  margin-bottom: 16px;
+}
+.cb-editor .cb-card-body > .cb-note {
+  margin-top: 12px;
+}
+.cb-editor .cb-note.is-error {
+  color: var(--danger-text, var(--danger));
+}
+.cb-editor .cb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cb-editor .cb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.cb-editor .cb-chip:hover:not(:disabled) {
+  color: var(--admin-text);
+}
+.cb-editor .cb-chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--admin-text);
+}
+.cb-editor .cb-chip:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.cb-editor .cb-chip:focus-visible {
+  outline: 2px solid var(--admin-ring, var(--accent));
+  outline-offset: 2px;
+}
+.cb-editor .ui-control.ui-control-md[data-control-size] {
+  --ui-control-height: 40px;
+  border-radius: 11px;
+}
+.cb-editor .cb-row .admin-btn {
+  height: 40px;
+  border-radius: 11px;
+}
+.cb-editor .cb-row .admin-btn.admin-btn-icon {
+  width: 40px;
+}
+
+.dialog-card.admin-dialog.cb-take-dialog {
+  width: min(820px, calc(100vw - 32px));
+  inline-size: min(820px, calc(100vw - 32px));
+  max-width: none;
+}
+/* A computer in the preview: the editor takes the whole screen, the settings a
+   column of it, and the rest is for the window as the customer sees it. */
+.dialog-card.admin-dialog.cb-editor-dialog:has([data-preview]) {
+  --cb-width: min(2200px, calc(100vw - 32px));
+}
+.cb-editor[data-preview] {
+  --cb-rail: 68px;
+  --cb-aside: min(calc(var(--cb-width) * 0.615), calc(var(--cb-width) - 488px));
+}
+.cb-editor[data-preview] .cb-editor-middle {
+  --cb-edge: 22px;
+}
+/* The large preview lies over everything else of the editor. */
+.cb-editor-dialog:has([data-preview="large"]) > .dialog-head {
+  display: none;
+}
+.cb-editor[data-preview="large"] > .cb-editor-aside {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  padding-block: 14px 16px;
+  border-left: 0;
+  background: var(--admin-bg);
+}
+.cb-editor[data-preview="large"] .cb-preview {
+  --cb-preview-phone-width: 408px;
+}
+.cb-editor[data-preview="large"] > :is(.cb-rail, .cb-editor-main) {
+  visibility: hidden;
+}
+.dialog-card.admin-dialog.cb-preview-over {
+  width: 100%;
+  inline-size: 100%;
+  max-width: 560px;
+  height: var(--dialog-available-height);
+}
+.dialog-card.admin-dialog.cb-preview-over:has([data-device="desktop"]) {
+  max-width: none;
+}
+.cb-preview-over > .dialog-body-scroll,
+.cb-preview-over .dialog-body-scroll > .scroll-area__viewport,
+.cb-preview-over .dialog-body-scroll > .scroll-area__viewport > div {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100%;
+  min-height: 0;
+}
+
+@media (max-width: 1280px) {
+  .cb-editor {
+    --cb-aside: 340px;
+  }
+  .cb-editor-middle {
+    --cb-edge: 22px;
+  }
+  .cb-editor-alert {
+    padding-inline: 22px;
+  }
+  .cb-editor-aside {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 1179px) {
+  .cb-editor {
+    --cb-aside: clamp(300px, 34vw, 380px);
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--cb-aside);
+  }
+  .cb-editor[data-preview] {
+    --cb-aside: min(calc(var(--cb-width) * 0.56), calc(var(--cb-width) - 400px));
+  }
+  .cb-editor > .cb-rail {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 899px) {
+  .cb-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .dialog-mobile-fullscreen .dialog-card.admin-dialog.cb-editor-dialog {
+    width: 100%;
+    inline-size: 100%;
+    height: 100%;
+    max-height: none;
+    padding: var(--content-safe-area-top, 0) 0 0;
+  }
+  .dialog-mobile-fullscreen .dialog-card.admin-dialog.cb-preview-over {
+    height: 100%;
+    max-width: none;
+  }
+  .cb-editor-dialog > .dialog-head {
+    padding: 10px 16px;
+  }
+  .cb-editor-dialog .admin-btn.cb-head-button {
+    height: 44px;
+  }
+  .cb-editor-dialog .admin-btn.admin-btn-icon.cb-head-button {
+    width: 44px;
+  }
+  .cb-editor-middle {
+    --cb-edge: 16px;
+    padding-bottom: calc(24px + var(--content-safe-area-bottom));
+  }
+  .cb-editor-alert {
+    padding-inline: 16px;
+  }
+  .cb-screen-head {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 16px;
+  }
+  .cb-screen-head .admin-btn {
+    width: 100%;
+  }
+  /* A tab is as wide as its name: four of them fit the narrowest phone in a wide print. */
+  .cb-tabs-list {
+    grid-auto-columns: auto;
+    margin: 0 calc(-1 * var(--cb-edge)) 16px;
+    padding-inline: 8px;
+  }
+  .cb-tabs-trigger {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .cb-change {
+    margin-top: -10px;
+  }
+  .cb-editor .cb-card > h3 {
+    padding-inline: 16px;
+  }
+  .cb-editor .cb-card-body {
+    padding-inline: 16px;
+  }
+  .cb-editor .cb-chip {
+    min-height: 44px;
+  }
+  .cb-editor .ui-control.ui-control-md[data-control-size] {
+    --ui-control-height: 44px;
+  }
+  .cb-editor .cb-row .admin-btn {
+    height: 44px;
+  }
+  .cb-editor .cb-row .admin-btn.admin-btn-icon {
+    width: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-editor,
+  .dialog-card.admin-dialog.cb-editor-dialog {
+    transition: none;
+  }
+}
+
+/* The editor head lives in the dialog header, outside `.cb-editor`. */
+.cb-editor-dialog .cb-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+.cb-editor-dialog .cb-editor-title {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  min-width: 0;
+}
+.cb-editor-dialog .cb-editor-title h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.cb-editor-dialog .cb-editor-state {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+.cb-editor-dialog .cb-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Phones: the name on the first line, the actions on the second. */
+@media (max-width: 620px) {
+  .cb-editor-dialog .cb-editor-head {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .cb-editor-dialog .cb-editor-title {
+    display: grid;
+  }
+  .cb-editor-dialog .cb-editor-actions {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cb-editor-dialog .cb-editor-actions > .admin-btn {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+  .cb-editor-dialog .cb-editor-actions > .cb-head-export {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  .cb-editor-dialog .cb-editor-actions > .cb-head-export span {
+    display: none;
+  }
+}
+/* 320 px holds the words of three buttons, not their icons too. */
+@media (max-width: 360px) {
+  .cb-editor-dialog .cb-editor-actions > .admin-btn:not(.cb-head-export) svg {
+    display: none;
+  }
+}

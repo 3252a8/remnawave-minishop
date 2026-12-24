@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import Subquery
 
 from ..models import Subscription, User
+from .user_subscription_segments import UNPAID_SUBSCRIPTION_PROVIDERS
 
 
 def user_subscription_plans_sq(
@@ -19,12 +20,14 @@ def user_subscription_plans_sq(
     consistent even when imported subscriptions overlap.
     """
     live = and_(Subscription.is_active.is_(True), Subscription.end_date > now)
-    provider = func.lower(func.coalesce(Subscription.provider, ""))
+    provider = func.lower(func.trim(func.coalesce(Subscription.provider, "")))
     trial = or_(
         provider == "trial",
-        func.upper(func.coalesce(Subscription.status_from_panel, "")) == "TRIAL",
+        func.upper(func.trim(func.coalesce(Subscription.status_from_panel, ""))) == "TRIAL",
     )
-    priority = case((and_(provider != "", ~trial), 0), (trial, 1), else_=2)
+    priority = case(
+        (and_(provider.not_in(UNPAID_SUBSCRIPTION_PROVIDERS), ~trial), 0), (trial, 1), else_=2
+    )
     tariff_key = case(
         (func.trim(func.coalesce(Subscription.tariff_key, "")) == "", None),
         else_=Subscription.tariff_key,

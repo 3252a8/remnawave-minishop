@@ -29,7 +29,7 @@
   />
   <span class="otp-slots" aria-hidden="true">
     {#each Array.from({ length: 6 }) as _, index}
-      <span class:filled={code[index]}>{code[index] || ""}</span>
+      <span class={{ filled: code[index] }}>{code[index] || ""}</span>
     {/each}
   </span>
 </label>

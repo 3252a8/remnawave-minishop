@@ -1,16 +1,20 @@
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from config.settings import Settings
+from db.dal import subscription_dal
 from db.models import User
 
 from .auth_common import _referral_welcome_telegram_required_reason
 
 
-def resolve_referral_welcome_state(
+async def resolve_referral_welcome_state(
+    session: AsyncSession,
     settings: Settings,
     user: User,
     *,
     ordinary_referral_enabled_for_user: bool,
     partner_client_eligible: bool,
-    has_active_subscription: bool,
+    has_subscription: bool,
 ) -> tuple[int, str | None]:
     from bot.services.referral_traffic import welcome_premium_gb
 
@@ -28,8 +32,12 @@ def resolve_referral_welcome_state(
     if (
         not eligible_source
         or already_claimed
-        or has_active_subscription
+        or has_subscription
         or (welcome_days <= 0 and not welcome_premium_gb(settings))
     ):
         return welcome_days, None
-    return welcome_days, _referral_welcome_telegram_required_reason(settings, user)
+    reason = _referral_welcome_telegram_required_reason(settings, user)
+    # The grant checks the entire account, including subscriptions on an old panel link.
+    if reason and await subscription_dal.has_any_subscription_for_user(session, user.user_id):
+        return welcome_days, None
+    return welcome_days, reason

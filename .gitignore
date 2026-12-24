@@ -27,6 +27,7 @@ node_modules/
 docs-site/.astro/
 docs-site/dist/
 docs-site/public/demo/runtime/
+docs-site/public/checkout-art/
 docs-site/public/fonts/
 docs-site/public/provider-logos/
 docs-site/src/content/docs/
@@ -88,6 +89,7 @@ backend/bot/app/web/templates/subscription_webapp_docs_demo.*.css.br
 backend/bot/app/web/templates/subscription_webapp_docs_demo.*.css.gz
 backend/bot/app/web/templates/provider-logos/
 backend/bot/app/web/templates/fonts/
+backend/bot/app/web/templates/checkout-art/
 .claude
 
 # Игнорировать кэш Python

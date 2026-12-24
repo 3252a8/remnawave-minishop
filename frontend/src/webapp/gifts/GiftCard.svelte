@@ -22,7 +22,7 @@
       <strong>{gift.tariff_title || t("wa_subscription_title")}</strong>
       <p>{t("wa_gift_days", { days: gift.duration_days })}</p>
     </div>
-    <span class:activated={gift.status === "activated"} class="gift-status"
+    <span class={["gift-status", { activated: gift.status === "activated" }]}
       >{#if gift.status === "activated"}<CheckCircle2 size={13} />{:else}<Clock size={13} />{/if}{t(
         `wa_gift_status_${gift.status}`
       )}</span

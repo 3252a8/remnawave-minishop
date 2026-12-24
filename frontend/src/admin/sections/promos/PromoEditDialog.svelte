@@ -152,7 +152,7 @@
   class="admin-dialog admin-promo-dialog admin-promo-edit-dialog"
 >
   {#if promoEditing}
-    {@const editStatus = promoStatus(promoEditing)}
+    {const editStatus = $derived(promoStatus(promoEditing))}
     <div class="admin-promo-edit-body" data-dialog-content>
       <div class="admin-promo-edit-summary">
         <div class="admin-promo-edit-summary-main">
@@ -196,8 +196,10 @@
         <Tabs.Content value="settings" class="admin-tabs-content admin-promo-settings-tab">
           <div class="admin-promo-settings-grid">
             <section
-              class="admin-editor-section admin-promo-editor-section admin-promo-basics-section"
-              class:is-dirty={promoBasicsDirtyCount}
+              class={[
+                "admin-editor-section admin-promo-editor-section admin-promo-basics-section",
+                { "is-dirty": promoBasicsDirtyCount },
+              ]}
             >
               <header class="admin-editor-section-head">
                 <div class="admin-editor-section-title">
@@ -214,7 +216,9 @@
                 {/if}
               </header>
               <div class="admin-promo-fields-grid admin-promo-basics-grid">
-                <div class="admin-promo-field-shell" class:is-dirty={editFieldDirty("is_active")}>
+                <div
+                  class={["admin-promo-field-shell", { "is-dirty": editFieldDirty("is_active") }]}
+                >
                   <AdminField label={at("promo_col_status", {}, "Status")}>
                     <label class="admin-promo-check-row">
                       <Checkbox
@@ -232,7 +236,9 @@
                     >
                   {/if}
                 </div>
-                <div class="admin-promo-field-shell" class:is-dirty={editFieldDirty("applies_to")}>
+                <div
+                  class={["admin-promo-field-shell", { "is-dirty": editFieldDirty("applies_to") }]}
+                >
                   <AdminField label={at("promo_label_scope", {}, "Scope")}>
                     <AdminSelect
                       value={promoEditDraft.applies_to || "all"}
@@ -249,8 +255,10 @@
                   {/if}
                 </div>
                 <div
-                  class="admin-promo-field-shell"
-                  class:is-dirty={editFieldDirty("max_activations")}
+                  class={[
+                    "admin-promo-field-shell",
+                    { "is-dirty": editFieldDirty("max_activations") },
+                  ]}
                 >
                   <AdminField label={at("promo_label_max_activations", {}, "Max uses")}>
                     <Input
@@ -279,7 +287,9 @@
                     />
                   </AdminField>
                 </div>
-                <div class="admin-promo-field-shell" class:is-dirty={editFieldDirty("valid_until")}>
+                <div
+                  class={["admin-promo-field-shell", { "is-dirty": editFieldDirty("valid_until") }]}
+                >
                   <AdminField label={at("promo_col_valid_until", {}, "Valid until")}>
                     <DateInput
                       withTime
@@ -304,7 +314,9 @@
                     >
                   {/if}
                 </div>
-                <div class="admin-promo-field-shell" class:is-dirty={editFieldDirty("valid_until")}>
+                <div
+                  class={["admin-promo-field-shell", { "is-dirty": editFieldDirty("valid_until") }]}
+                >
                   <AdminField label={at("unlimited", {}, "Unlimited")}>
                     <label class="admin-promo-check-row">
                       <!-- A code without an end date is already unlimited, not "unset". -->
@@ -341,8 +353,10 @@
             </section>
 
             <section
-              class="admin-editor-section admin-promo-editor-section admin-promo-effect-section"
-              class:is-dirty={promoEffectDirtyCount}
+              class={[
+                "admin-editor-section admin-promo-editor-section admin-promo-effect-section",
+                { "is-dirty": promoEffectDirtyCount },
+              ]}
             >
               <header class="admin-editor-section-head">
                 <div class="admin-editor-section-title">
@@ -400,8 +414,10 @@
 
             {#if !promoEditDraft.balance_amount_minor}
               <section
-                class="admin-editor-section admin-promo-editor-section admin-promo-eligibility-section"
-                class:is-dirty={promoEligibilityDirtyCount}
+                class={[
+                  "admin-editor-section admin-promo-editor-section admin-promo-eligibility-section",
+                  { "is-dirty": promoEligibilityDirtyCount },
+                ]}
               >
                 <header class="admin-editor-section-head">
                   <div class="admin-editor-section-title">
@@ -445,8 +461,10 @@
                       promosStore.updateEditDraft({ exact_subscription_days })}
                   />
                   <div
-                    class="admin-promo-field-shell"
-                    class:is-dirty={editFieldDirty("min_subscription_days")}
+                    class={[
+                      "admin-promo-field-shell",
+                      { "is-dirty": editFieldDirty("min_subscription_days") },
+                    ]}
                   >
                     <AdminField label={at("promo_label_min_days", {}, "Minimum duration, days")}>
                       <Input
@@ -467,8 +485,10 @@
                     {/if}
                   </div>
                   <div
-                    class="admin-promo-field-shell"
-                    class:is-dirty={editFieldDirty("min_traffic_gb")}
+                    class={[
+                      "admin-promo-field-shell",
+                      { "is-dirty": editFieldDirty("min_traffic_gb") },
+                    ]}
                   >
                     <AdminField label={at("promo_label_min_gb", {}, "Min GB")}>
                       <Input

@@ -16,6 +16,7 @@
     CheckoutAddonSelection,
     Translate,
   } from "$lib/webapp/types.js";
+  import { checkoutHaptics } from "$lib/checkout/haptics.js";
   import TariffLimitFacts from "./TariffLimitFacts.svelte";
 
   let {
@@ -30,6 +31,7 @@
     animateValues = true,
     expandedByDefault = false,
     showPremium = true,
+    showSummary = true,
     t = (key) => key,
     onChange = () => {},
     onInteractionChange = () => {},
@@ -45,6 +47,8 @@
     animateValues?: boolean;
     expandedByDefault?: boolean;
     showPremium?: boolean;
+    /** Off in a checkout template that shows the chosen limits in a block of their own. */
+    showSummary?: boolean;
     t?: Translate;
     onChange?: (kind: CheckoutAddonKind, extraUnits: number) => void;
     onInteractionChange?: (active: boolean) => void;
@@ -93,6 +97,13 @@
   function definitionFor(kind: CheckoutAddonKind): CheckoutAddonDefinition | undefined {
     const definition = addons[kind];
     return definition && definition.options.length > 1 ? definition : undefined;
+  }
+
+  // Inside a templated checkout window every new amount ticks.
+  const haptics = checkoutHaptics();
+  function change(kind: CheckoutAddonKind, value: number) {
+    if (value !== selectedUnits(kind)) haptics.selection();
+    onChange(kind, value);
   }
 
   function selectedUnits(kind: CheckoutAddonKind): number {
@@ -179,6 +190,17 @@
       : formatMoney(option?.price || 0, currency);
     return t("wa_checkout_addon_extra_price", { price }, `Add-on: ${price}`);
   }
+
+  /** What the chosen add-ons cost together; empty while nothing extra is chosen. */
+  const extraPrice = $derived.by(() => {
+    const stars = isStarsPaymentMethod(method);
+    const total = kinds.reduce((sum, kind) => {
+      const option = optionFor(kind);
+      return sum + Number((stars ? option?.stars_price : option?.price) || 0);
+    }, 0);
+    if (!(total > 0)) return "";
+    return stars ? `${total} ⭐` : formatMoney(total, currency);
+  });
 
   // Rendered next to the subtitle separator by the markup, never inside it,
   // so themes keep control over the separator character.
@@ -280,7 +302,7 @@
 {#snippet editorControls()}
   <div class="checkout-tariff-editor-facts">
     {#each kinds as kind (kind)}
-      {@const definition = definitionFor(kind)}
+      {const definition = $derived(definitionFor(kind))}
       {#if definition}
         <div class="checkout-tariff-editor-fact">
           <div class="checkout-tariff-editor-copy">
@@ -301,7 +323,7 @@
             )}
             ariaLabel={title(kind)}
             {disabled}
-            onValueChange={(value) => !disabled && onChange(kind, value)}
+            onValueChange={(value) => !disabled && change(kind, value)}
             onInteractionChange={handleSliderInteraction}
           />
         </div>
@@ -321,12 +343,16 @@
 {/snippet}
 
 <section
-  class:has-adjustable-limits={hasAdjustableLimits}
-  class:is-editing={editorExpanded}
-  class:is-opening={phase === "opening"}
-  class:is-closing={phase === "closing"}
-  class:is-animating={animating}
-  class="checkout-tariff-card"
+  class={[
+    "checkout-tariff-card",
+    {
+      "has-adjustable-limits": hasAdjustableLimits,
+      "is-editing": editorExpanded,
+      "is-opening": phase === "opening",
+      "is-closing": phase === "closing",
+      "is-animating": animating,
+    },
+  ]}
 >
   {#if hasAdjustableLimits && phase === "compact"}
     <button
@@ -340,8 +366,7 @@
 
   <header class="checkout-tariff-card-head">
     <span
-      class:is-wrapped={titleDescriptionWrapped}
-      class="checkout-tariff-title-line"
+      class={["checkout-tariff-title-line", { "is-wrapped": titleDescriptionWrapped }]}
       bind:this={titleLineElement}
     >
       <strong bind:this={tariffTitleElement}>
@@ -364,8 +389,10 @@
     </span>
     {#if hasAdjustableLimits}
       <button
-        class:checkout-tariff-close={phase !== "compact"}
-        class="checkout-tariff-edit checkout-tariff-toggle"
+        class={[
+          "checkout-tariff-edit checkout-tariff-toggle",
+          { "checkout-tariff-close": phase !== "compact" },
+        ]}
         type="button"
         aria-label={phase !== "compact"
           ? t("wa_close", {}, "Close")
@@ -385,9 +412,19 @@
     {/if}
   </header>
 
-  <div class="checkout-tariff-summary-static">
-    <TariffLimitFacts {facts} {animateValues} updateIntervalMs={sliderInteracting ? 420 : 0} {t} />
-  </div>
+  {#if showSummary}
+    <div class="checkout-tariff-summary-static">
+      <TariffLimitFacts
+        {facts}
+        {animateValues}
+        updateIntervalMs={sliderInteracting ? 420 : 0}
+        {t}
+      />
+    </div>
+  {:else if extraPrice}
+    <!-- The limits are elsewhere in the window; what they add to the price is said here. -->
+    <small class="checkout-tariff-extra">{t("wa_co_addon_extra", { price: extraPrice })}</small>
+  {/if}
 
   {#if hasAdjustableLimits}
     <div class="checkout-tariff-editor-mode" aria-hidden={!editorExpanded} inert={!editorExpanded}>

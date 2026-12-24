@@ -1,5 +1,6 @@
 <script lang="ts">
   import { saveAppearanceChanges } from "$lib/admin/saveAppearance";
+  import { CHECKOUT_EDITOR_SETTING_KEYS } from "$lib/admin/checkoutStoreSettings.svelte";
   import { getSettingsStore, getThemesStore } from "$lib/admin/context";
   import { AdminEmptyState } from "$components/patterns/admin/index.js";
   import { onMount } from "svelte";
@@ -35,6 +36,7 @@
   import AppearanceLibrary from "./appearance/AppearanceLibrary.svelte";
   import HomeLogoPreview from "./appearance/HomeLogoPreview.svelte";
   import HomeBannersPanel from "./appearance/HomeBannersPanel.svelte";
+  import CheckoutLayoutsPanel from "./appearance/checkout/CheckoutLayoutsPanel.svelte";
   import AppearanceBrandCard from "./appearance/AppearanceBrandCard.svelte";
   import AppearanceDefaultThemeEditor from "./appearance/AppearanceDefaultThemeEditor.svelte";
   import AppearanceCustomThemes from "./appearance/AppearanceCustomThemes.svelte";
@@ -75,8 +77,6 @@
     "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
     "WEBAPP_COMPACT_HOME_ENABLED",
     "WEBAPP_COMPACT_LOGIN_ENABLED",
-    "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
-    "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
     "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
     "WEBAPP_LOGO_URL",
     "WEBAPP_FAVICON_URL",
@@ -94,6 +94,12 @@
   const themesCatalog: ThemeCatalog = $derived(themesStore.themesCatalog);
   const savedThemesCatalog: ThemeCatalog = $derived(themesStore.savedThemesCatalog);
   const themesLoading = $derived(themesStore.themesLoading);
+  // A save reloads both lists; the section stays on screen meanwhile, or an open
+  // checkout template editor would close and lose its changes.
+  const firstLoad = $derived(
+    (themesLoading && !themesCatalog.themes?.length) ||
+      (settingsLoading && !settingsSections.length)
+  );
   const themesDir = $derived(themesStore.themesDir);
   const themesSaving = $derived(themesStore.themesSaving);
   const themesDirty = $derived(themesStore.themesDirty);
@@ -139,16 +145,10 @@
   const adminThemeEffectsEnabled = $derived(
     boolAppearanceSettingValue("WEBAPP_ADMIN_THEME_EFFECTS_ENABLED", false)
   );
-  const checkoutAddonValueAnimationEnabled = $derived(
-    boolAppearanceSettingValue("WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", true)
-  );
-  const checkoutAddonEditorExpandedByDefault = $derived(
-    boolAppearanceSettingValue("WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", false)
-  );
 
   const behaviorSettings = $derived([
     {
-      key: "admin-theme-effects",
+      key: "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
       labelKey: "settings_field_webapp_admin_theme_effects_enabled_label",
       labelFallback: "Theme JavaScript for administrators",
       descriptionKey: "settings_field_webapp_admin_theme_effects_enabled_description",
@@ -158,7 +158,7 @@
       onChange: setAdminThemeEffectsEnabled,
     },
     {
-      key: "theme-mode",
+      key: "WEBAPP_USER_THEME_MODE_ENABLED",
       labelKey: "appearance_user_theme_mode_title",
       labelFallback: "User theme mode selection",
       descriptionKey: "appearance_user_theme_mode_sub",
@@ -167,7 +167,7 @@
       onChange: setUserThemeModeEnabled,
     },
     {
-      key: "compact-home",
+      key: "WEBAPP_COMPACT_HOME_ENABLED",
       labelKey: "settings_field_webapp_compact_home_enabled_label",
       labelFallback: "Compact Home screen",
       descriptionKey: "settings_field_webapp_compact_home_enabled_description",
@@ -177,7 +177,7 @@
       onChange: setCompactHomeEnabled,
     },
     {
-      key: "compact-login",
+      key: "WEBAPP_COMPACT_LOGIN_ENABLED",
       labelKey: "settings_field_webapp_compact_login_enabled_label",
       labelFallback: "Compact login methods",
       descriptionKey: "settings_field_webapp_compact_login_enabled_description",
@@ -187,25 +187,7 @@
       onChange: setCompactLoginEnabled,
     },
     {
-      key: "addon-animation",
-      labelKey: "settings_field_webapp_checkout_addon_value_animation_enabled_label",
-      labelFallback: "Animate tariff parameter values",
-      descriptionKey: "settings_field_webapp_checkout_addon_value_animation_enabled_description",
-      descriptionFallback: "Animate numeric values while tariff parameters change in checkout.",
-      enabled: checkoutAddonValueAnimationEnabled,
-      onChange: setCheckoutAddonValueAnimationEnabled,
-    },
-    {
-      key: "addon-expanded",
-      labelKey: "settings_field_webapp_checkout_addon_editor_expanded_by_default_label",
-      labelFallback: "Expand tariff parameters by default",
-      descriptionKey: "settings_field_webapp_checkout_addon_editor_expanded_by_default_description",
-      descriptionFallback: "Open the tariff parameter editor when checkout is shown.",
-      enabled: checkoutAddonEditorExpandedByDefault,
-      onChange: setCheckoutAddonEditorExpandedByDefault,
-    },
-    {
-      key: "referral-bonus-list",
+      key: "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
       labelKey: "settings_field_webapp_referral_bonus_list_collapsible_label",
       labelFallback: "Collapse referral bonuses",
       descriptionKey: "settings_field_webapp_referral_bonus_list_collapsible_description",
@@ -218,6 +200,8 @@
   ]);
 
   function isAppearanceSettingKey(key: string): boolean {
+    // Stored with the appearance settings but saved by the checkout template editor.
+    if (CHECKOUT_EDITOR_SETTING_KEYS.includes(key)) return false;
     return APPEARANCE_SETTING_KEYS.has(key) || appearanceFields.some((field) => field.key === key);
   }
 
@@ -252,14 +236,6 @@
 
   function setCompactLoginEnabled(enabled: boolean): void {
     settingsStore.markDirty("WEBAPP_COMPACT_LOGIN_ENABLED", Boolean(enabled));
-  }
-
-  function setCheckoutAddonValueAnimationEnabled(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", Boolean(enabled));
-  }
-
-  function setCheckoutAddonEditorExpandedByDefault(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", Boolean(enabled));
   }
 
   function themeTitle(theme: ThemeEntry): string {
@@ -785,7 +761,24 @@
     {settingsSaving}
     {themesSaving}
     onSave={saveAppearance}
-  />
+  >
+    {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
+      {const variant = $derived(themeVariant(theme))}
+      <HomeLogoPreview
+        {at}
+        prepare={() => prepareLogoPreview(theme.key, variant)}
+        height={(mode) => homeLogoScale(theme, mode, variant)}
+        width={(mode) =>
+          Number(
+            customThemeTokens(theme, variant)["home_logo_width_" + mode] ??
+              homeLogoScale(theme, mode, variant)
+          )}
+        setHeight={(mode, value) => setThemeHomeLogoScale(theme, mode, value, variant)}
+        setWidth={(mode, value) =>
+          setCustomThemeToken(theme, "home_logo_width_" + mode, String(value), variant)}
+      />
+    {/each}
+  </AppearanceBrandCard>
 {/snippet}
 
 {#snippet defaultEditor()}
@@ -878,7 +871,7 @@
   />
 {/snippet}
 
-{#if themesLoading || settingsLoading}
+{#if firstLoad}
   <AdminEmptyState>{at("loading", {}, "Loading…")}</AdminEmptyState>
 {:else}
   <AppearanceLibrary
@@ -896,22 +889,7 @@
     onpreview={previewTheme}
     oncapture={captureTheme}
   />
-  {#each visibleThemes.filter((entry) => entry.key === activeKey) as theme (theme.key)}
-    {@const variant = themeVariant(theme)}
-    <HomeLogoPreview
-      {at}
-      prepare={() => prepareLogoPreview(theme.key, variant)}
-      height={(mode) => homeLogoScale(theme, mode, variant)}
-      width={(mode) =>
-        Number(
-          customThemeTokens(theme, variant)["home_logo_width_" + mode] ??
-            homeLogoScale(theme, mode, variant)
-        )}
-      setHeight={(mode, value) => setThemeHomeLogoScale(theme, mode, value, variant)}
-      setWidth={(mode, value) =>
-        setCustomThemeToken(theme, "home_logo_width_" + mode, String(value), variant)}
-    />
-  {/each}
+  <CheckoutLayoutsPanel {at} {currentLang} {onSettingsSaved} />
   <HomeBannersPanel
     {at}
     {currentLang}

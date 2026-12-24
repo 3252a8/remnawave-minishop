@@ -116,12 +116,10 @@
 </script>
 
 {#snippet primary(id: string, label: string, Icon: typeof Home, onclick: Action, attention = false)}
-  {@const parent = id === "settings" && settingsChild}
+  {const parent = $derived(id === "settings" && settingsChild)}
   <button
     data-nav-level="primary"
-    class:active={activeTab === id}
-    class:has-active-child={parent}
-    class:attention-wrap={attention}
+    class={{ active: activeTab === id, "has-active-child": parent, "attention-wrap": attention }}
     type="button"
     aria-label={label}
     aria-current={activeTab === id && !parent ? "page" : undefined}
@@ -135,11 +133,15 @@
 {/snippet}
 
 <nav
-  class:bottom-nav-devices={devicesEnabled}
-  class:bottom-nav-many={visibleNavItems > 5}
-  class:bottom-nav-five={visibleNavItems === 5}
-  class:bottom-nav-scroll={visibleNavItems > 6}
-  class="bottom-nav"
+  class={[
+    "bottom-nav",
+    {
+      "bottom-nav-devices": devicesEnabled,
+      "bottom-nav-many": visibleNavItems > 5,
+      "bottom-nav-five": visibleNavItems === 5,
+      "bottom-nav-scroll": visibleNavItems > 6,
+    },
+  ]}
   style={`--bottom-nav-visible-items: ${visibleNavItems}`}
   aria-label={t("wa_navigation")}
 >
@@ -168,10 +170,10 @@
   {/if}
   {@render primary("settings", t("wa_nav_settings"), SettingsIcon, onSettings, hasUnlinkedIdentity)}
   {#each extensionNavigation as item (item.id)}
-    {@const Icon = extensionIcons[item.icon as keyof typeof extensionIcons] || Star}
+    {const Icon = $derived(extensionIcons[item.icon as keyof typeof extensionIcons] || Star)}
     <button
       data-nav-level="primary"
-      class:active={screen === "extensions" && pathname === item.path}
+      class={{ active: screen === "extensions" && pathname === item.path }}
       aria-current={screen === "extensions" && pathname === item.path ? "page" : undefined}
       type="button"
       onclick={() => navigateExtension(item.path)}
@@ -184,7 +186,7 @@
   <div class="rail-settings-subnav">
     <button
       data-webapp-action="open-payment-history"
-      class:active={screen === "payment-history"}
+      class={{ active: screen === "payment-history" }}
       aria-current={screen === "payment-history" ? "page" : undefined}
       type="button"
       onclick={onPaymentHistory}
@@ -193,7 +195,7 @@
       <span class="bottom-nav-label">{t("wa_payment_history_title")}</span>
     </button>
     <button
-      class:active={screen === "notifications"}
+      class={{ active: screen === "notifications" }}
       aria-current={screen === "notifications" ? "page" : undefined}
       type="button"
       onclick={onNotifications}
@@ -204,7 +206,7 @@
       >
     </button>
     <button
-      class:active={screen === "security"}
+      class={{ active: screen === "security" }}
       aria-current={screen === "security" ? "page" : undefined}
       type="button"
       onclick={onSecurity}
@@ -214,7 +216,7 @@
     </button>
     {#if partnerSettingsVisible}
       <button
-        class:active={screen === "partner"}
+        class={{ active: screen === "partner" }}
         aria-current={screen === "partner" ? "page" : undefined}
         type="button"
         onclick={onPartner}

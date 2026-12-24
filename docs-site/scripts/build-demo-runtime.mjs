@@ -38,6 +38,12 @@ const providerLogosSourceDir = path.join(
 const providerLogosTargetDir = path.join(siteRoot, "public", "provider-logos");
 const fontsSourceDir = path.join(frontendRoot, "public", "fonts");
 const fontsTargetDir = path.join(siteRoot, "public", "fonts");
+const checkoutArtSourceDir = path.join(
+  frontendRoot,
+  "public",
+  "checkout-art",
+);
+const checkoutArtTargetDir = path.join(siteRoot, "public", "checkout-art");
 const runtimeBase = "/demo/runtime";
 const isWindows = process.platform === "win32";
 const npmExecPath = process.env.npm_execpath || "";
@@ -244,6 +250,7 @@ await runNpm(["--prefix", frontendRoot, "run", "build:docs-demo"]);
 await rm(runtimeDir, { recursive: true, force: true });
 await rm(providerLogosTargetDir, { recursive: true, force: true });
 await rm(fontsTargetDir, { recursive: true, force: true });
+await rm(checkoutArtTargetDir, { recursive: true, force: true });
 await mkdir(runtimeDir, { recursive: true });
 await mkdir(path.join(runtimeDir, "app"), { recursive: true });
 
@@ -264,6 +271,7 @@ const [, , , , bundleChunkNames] = await Promise.all([
   copyDirectory(themesDir, path.join(runtimeDir, "themes"), copyThemeFile),
   copyDirectory(providerLogosSourceDir, providerLogosTargetDir),
   copyDirectory(fontsSourceDir, fontsTargetDir),
+  copyDirectory(checkoutArtSourceDir, checkoutArtTargetDir),
   writeFile(path.join(runtimeDir, "app", "index.html"), html, "utf8"),
   installGuidesConfigPayload({
     configFile: process.env.MINISHOP_DEMO_INSTALL_GUIDES_CONFIG,

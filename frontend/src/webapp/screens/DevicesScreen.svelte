@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import {
     ArrowRight,
     CircleX,
@@ -73,6 +74,7 @@
     t = (key: string) => key,
   }: Props = $props();
 
+  const desktop = new MediaQuery("(min-width: 1024px)");
   const deviceList = $derived(Array.isArray(devicesData?.devices) ? devicesData.devices : []);
   // The first visit after a start draws as many placeholder cards as the list
   // had last time on this device, instead of a one-line card the list replaces.
@@ -96,23 +98,42 @@
   const progressState = $derived(
     devicesProgressState(devicesData, devicesLoaded, effectiveMaxDevices)
   );
-  const progressStatusText = $derived(t(`wa_devices_progress_${progressState}`));
   const hasReachedDeviceLimit = $derived(
     devicesLoaded && deviceLimitReached(devicesData, effectiveMaxDevices)
   );
-  const deviceTopupUnavailableReason = $derived(
-    String(subscription?.device_topup_unavailable_reason || "").trim()
-  );
+  const deviceTopupUnavailableReason = $derived.by(() => {
+    const reason = subscription?.device_topup_unavailable_reason;
+    return reason === "trial_subscription" || reason === "balance_recurring" ? reason : null;
+  });
   const showDeviceTopupAction = $derived(
     Boolean(subscription?.active && hasFiniteDevices && subscription?.can_topup_devices)
   );
-  const showDeviceTopupUnavailable = $derived(
+  const progressStatusText = $derived.by(() => {
+    if (progressState === "reached") {
+      if (showDeviceTopupAction) return t("wa_devices_progress_reached_topup");
+      if (subscription?.active === false)
+        return t("wa_device_topup_unavailable_subscription_inactive");
+    }
+    return t(`wa_devices_progress_${progressState}`);
+  });
+  const showTopupGuidance = $derived(
     Boolean(subscription?.active && hasReachedDeviceLimit && deviceTopupUnavailableReason) &&
       !showDeviceTopupAction
   );
   const showTrialTariffAction = $derived(
-    showDeviceTopupUnavailable && deviceTopupUnavailableReason === "trial_subscription"
+    showTopupGuidance && deviceTopupUnavailableReason === "trial_subscription"
   );
+
+  let refreshing = $state(false);
+  async function refreshDevices() {
+    if (devicesBusy || refreshing) return;
+    refreshing = true;
+    try {
+      await loadDevices(true);
+    } finally {
+      refreshing = false;
+    }
+  }
 
   // A renamed device keeps its model visible next to the platform.
   function deviceSubtitle(device: DeviceView): string {
@@ -129,6 +150,18 @@
   }
 </script>
 
+{#snippet buyDevices()}
+  <Button
+    data-webapp-action="open-device-topup"
+    variant={hasReachedDeviceLimit ? "default" : "secondary"}
+    class={desktop.current ? "" : "wide"}
+    onclick={openDeviceTopupModal}
+  >
+    <Plus size={17} />
+    {t("wa_buy_hwid_devices")}
+  </Button>
+{/snippet}
+
 <main class="content with-nav">
   {#if !hideDevicesSummary}
     <Card class="devices-summary-card">
@@ -138,11 +171,14 @@
       >
         {#snippet icon()}<Smartphone />{/snippet}
         {#snippet actions()}
+          {#if desktop.current && showDeviceTopupAction}
+            {@render buyDevices()}
+          {/if}
           <Button
             variant="icon"
             size="icon"
-            onclick={() => loadDevices(true)}
-            disabled={devicesBusy}
+            onclick={refreshDevices}
+            disabled={devicesBusy || refreshing}
             aria-label={t("wa_devices_refresh")}
           >
             <RefreshCw size={18} />
@@ -167,24 +203,16 @@
           })}
         </p>
       {/if}
-      {#if showDeviceTopupUnavailable}
+      {#if showTopupGuidance}
         <StatusMessage>
           {t(`wa_device_topup_unavailable_${deviceTopupUnavailableReason}`)}
         </StatusMessage>
       {/if}
-      {#if showDeviceTopupAction || showTrialTariffAction}
+      {#if (!desktop.current && showDeviceTopupAction) || showTrialTariffAction}
         <div class="devices-summary-actions">
           {#if showDeviceTopupAction}
-            <Button
-              data-webapp-action="open-device-topup"
-              variant={hasReachedDeviceLimit ? "default" : "secondary"}
-              class="wide"
-              onclick={openDeviceTopupModal}
-            >
-              <Plus size={17} />
-              {t("wa_buy_hwid_devices")}
-            </Button>
-          {:else if showTrialTariffAction}
+            {@render buyDevices()}
+          {:else}
             <Button
               data-webapp-action="open-trial-tariff-purchase"
               variant="secondary"
@@ -249,7 +277,7 @@
   {:else}
     <div class="devices-list">
       {#each deviceList as device (device.token || device.index)}
-        {@const deviceContext = { device: Object.freeze({ ...device }) }}
+        {const deviceContext = $derived({ device: Object.freeze({ ...device }) })}
         <UserExtensionPoint target="user.devices.card" context={deviceContext}>
           <Card class="device-card">
             <UserExtensionPoint target="user.devices.card.header" context={deviceContext}>

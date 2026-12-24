@@ -18,6 +18,7 @@ from bot.services.subscription_service_impl.squad_overrides import (
     normalize_panel_internal_squad_uuids,
 )
 from db.dal.user_reads_dal import panel_user_reference
+from db.dal.user_sources import USER_SOURCES, user_source
 from db.models import Payment, Subscription, User
 
 USER_FILTER_PARAMETERS = (
@@ -26,6 +27,7 @@ USER_FILTER_PARAMETERS = (
     "expires_from",
     "expires_to",
     "payments",
+    "source",
     "squad",
     "platform",
     "device",
@@ -57,6 +59,9 @@ async def user_filter_predicates(
     payment_filter = values["payments"]
     if payment_filter not in {"", "paid", "unpaid"}:
         raise ValueError("invalid payment filter")
+    source_filter = values["source"]
+    if source_filter and source_filter not in USER_SOURCES:
+        raise ValueError("invalid source filter")
 
     conditions: list[ColumnElement[bool]] = []
     if registered_from:
@@ -87,6 +92,8 @@ async def user_filter_predicates(
             .exists()
         )
         conditions.append(paid if payment_filter == "paid" else ~paid)
+    if source_filter:
+        conditions.append(user_source() == source_filter)
 
     squad = values["squad"]
     has_devices = any(filters.get(key) for key in ("platform", "device", "client", "app"))

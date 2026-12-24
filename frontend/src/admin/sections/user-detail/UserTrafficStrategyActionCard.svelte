@@ -36,8 +36,10 @@
 </script>
 
 <section
-  class="admin-user-action-sheet admin-user-action-sheet--traffic-strategy"
-  class:is-dirty={trafficStrategyDirty}
+  class={[
+    "admin-user-action-sheet admin-user-action-sheet--traffic-strategy",
+    { "is-dirty": trafficStrategyDirty },
+  ]}
 >
   <AdminSectionHeader
     title={at("user_traffic_strategy_card_title", {}, "Traffic reset")}

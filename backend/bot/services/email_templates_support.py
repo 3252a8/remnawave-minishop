@@ -115,6 +115,7 @@ def render_support_new_ticket_admin(
     image: EmailInlineImage | None = None,
     images: Sequence[EmailInlineImage] = (),
     body_preview_html: str | None = None,
+    help_article_title: str | None = None,
 ) -> EmailContent:
     i18n = _resolve_i18n(i18n)
     lang = _normalize_lang(language, settings)
@@ -122,6 +123,7 @@ def render_support_new_ticket_admin(
         ("email_support_row_ticket", f"#{ticket_id}"),
         ("email_support_row_user", user_display),
         ("email_support_row_subject", subject),
+        *([("email_support_row_help_article", help_article_title)] if help_article_title else []),
         *snapshot_rows,
     ]
     return _support_email(

@@ -616,7 +616,7 @@ async def _google_link_offers_merge_of_the_account_with_its_email(
         patch.object(external_oauth.user_dal, "merge_users", merge_users),
         patch.object(external_oauth.user_dal, "get_user_by_id", AsyncMock(return_value=target)),
         patch.object(external_oauth.user_email_dal, "upsert_user_email_address", upsert_address),
-        patch.object(external_oauth, "record_method", AsyncMock()),
+        patch.object(external_oauth, "record_method", AsyncMock(return_value=71)),
         patch.object(external_oauth, "_sync_panel_identity_for_user", AsyncMock()),
         patch.object(external_oauth, "_invalidate_webapp_user_caches", AsyncMock()),
         patch.object(external_oauth.events, "emit_model", emit_model),
@@ -630,6 +630,8 @@ async def _google_link_offers_merge_of_the_account_with_its_email(
     assert factory.session.add.call_args.args[0].user_id == 42
     factory.session.commit.assert_awaited_once()
     emit_model.assert_awaited_once()
+    assert emit_model.await_args is not None
+    assert emit_model.await_args.args[0].reward_grant_id == 71
     merge_users.assert_not_awaited()
     upsert_address.assert_not_awaited()
     assert target.email is None

@@ -148,7 +148,7 @@
           aria-hidden="true"
         ></span>{/if}
       {#if selectedIcon}
-        {@const SelectedIcon = dynamicComponent(selectedIcon)}
+        {const SelectedIcon = $derived(dynamicComponent(selectedIcon))}
         <SelectedIcon size={14} class="admin-select-item-icon" />
       {/if}
       <span class="admin-select-value" title={multipleValues ? triggerLabel : undefined}
@@ -170,7 +170,7 @@
           {#if item.group && item.group !== items[index - 1]?.group}
             <div class="admin-select-group-label" aria-hidden="true">{item.group}</div>
           {/if}
-          {@const itemIcon = iconFor(item.icon)}
+          {const itemIcon = $derived(iconFor(item.icon))}
           <Select.Item
             value={item.value}
             label={item.label}
@@ -183,7 +183,7 @@
                 aria-hidden="true"
               ></span>{/if}
             {#if itemIcon}
-              {@const ItemIcon = dynamicComponent(itemIcon)}
+              {const ItemIcon = $derived(dynamicComponent(itemIcon))}
               <ItemIcon size={14} class="admin-select-item-icon" />
             {/if}
             <span>{item.label}</span>

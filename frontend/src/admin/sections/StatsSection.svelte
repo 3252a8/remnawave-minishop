@@ -15,10 +15,9 @@
   import MaintenanceStatus from "./MaintenanceStatus.svelte";
   import PaymentTable from "./PaymentTable.svelte";
   import StatsPanelDashboard from "./stats/StatsPanelDashboard.svelte";
-  import StatsAudienceChart from "./stats/StatsAudienceChart.svelte";
+  import StatsAudienceOverview from "./stats/StatsAudienceOverview.svelte";
   import StatsChartPanel from "./stats/StatsChartPanel.svelte";
   import StatsRenewalForecast from "./stats/StatsRenewalForecast.svelte";
-  import StatsTariffDistribution from "./stats/StatsTariffDistribution.svelte";
   import StatsSkeleton from "./stats/StatsSkeleton.svelte";
   import StatsSyncStrip from "./stats/StatsSyncStrip.svelte";
   import {
@@ -42,7 +41,11 @@
   import { paymentDescriptionDisplay } from "$lib/admin/paymentTable.js";
   import type { PaymentOut } from "$lib/admin/stores/paymentsStore";
   import type { StatsState } from "$lib/admin/stores/statsStore";
-  import type { UsersFilter, UsersTariffFilter } from "$lib/admin/usersRouteFilters";
+  import type {
+    UsersAdvancedFilters,
+    UsersFilter,
+    UsersTariffFilter,
+  } from "$lib/admin/usersRouteFilters";
   import { sortAdminRows, type AdminSortColumn } from "$lib/admin/tableSort.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -68,7 +71,11 @@
     fmtMoney?: FormatterFn;
     paymentStatusVariant?: (status: unknown) => AdminBadgeVariant;
     onOpenUserCard?: (userId: unknown) => void;
-    onOpenUsersFilter?: (filter: UsersFilter, tariffFilter?: UsersTariffFilter) => void;
+    onOpenUsersFilter?: (
+      filter: UsersFilter,
+      tariffFilter?: UsersTariffFilter,
+      advancedFilters?: UsersAdvancedFilters
+    ) => void;
   } = $props();
 
   const statsStore = getStatsStore();
@@ -423,16 +430,15 @@
     </AdminDashboardGrid>
 
     <Card.Root class="admin-audience-overview">
-      <StatsAudienceChart rows={stats.audience_history ?? []} {at} {currentLang} />
-
-      {#if stats.active_tariffs}
-        <StatsTariffDistribution
-          {at}
-          {currentLang}
-          rows={stats.active_tariffs}
-          onOpenTariff={(filter) => onOpenUsersFilter("active_subscription", filter)}
-        />
-      {/if}
+      <StatsAudienceOverview
+        {at}
+        {currentLang}
+        {users}
+        history={stats.audience_history ?? []}
+        tariffs={stats.active_tariffs ?? []}
+        sources={stats.active_sources ?? {}}
+        onOpenUsers={onOpenUsersFilter}
+      />
     </Card.Root>
 
     <Card.Root>

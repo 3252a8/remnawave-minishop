@@ -112,10 +112,14 @@
 </script>
 
 <article
-  class={`ticket-message-row ticket-message-row--${messageRole}`.trim()}
-  class:ticket-message-row--outgoing={outgoing}
-  class:ticket-message-row--incoming={!outgoing}
-  class:ticket-message-row--internal={isInternalNote}
+  class={[
+    `ticket-message-row ticket-message-row--${messageRole}`.trim(),
+    {
+      "ticket-message-row--outgoing": outgoing,
+      "ticket-message-row--incoming": !outgoing,
+      "ticket-message-row--internal": isInternalNote,
+    },
+  ]}
 >
   <span class="ticket-message-avatar" aria-hidden="true">
     {#if isInternalNote}
@@ -147,8 +151,7 @@
       {/if}
       {#if showReceipt}
         <span
-          class:ticket-message-receipt--read={messageRead}
-          class="ticket-message-receipt"
+          class={["ticket-message-receipt", { "ticket-message-receipt--read": messageRead }]}
           title={receiptLabel}
           aria-label={receiptLabel}
         >
@@ -159,7 +162,7 @@
 
     <div class="ticket-message-bubble">
       {#if imageUrls.length}
-        <div class="ticket-message-images" class:is-gallery={imageUrls.length > 1}>
+        <div class={["ticket-message-images", { "is-gallery": imageUrls.length > 1 }]}>
           {#each imageUrls as imageUrl (imageUrl)}
             <TicketMessageImage {imageUrl} {loadImage} {imageViewerLabels} {t} />
           {/each}

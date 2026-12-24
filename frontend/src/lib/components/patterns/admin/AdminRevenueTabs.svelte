@@ -17,17 +17,23 @@
 </script>
 
 <div
-  class:admin-revenue-period={variant === "period"}
-  class:admin-revenue-granularity={variant === "granularity"}
+  class={{
+    "admin-revenue-period": variant === "period",
+    "admin-revenue-granularity": variant === "granularity",
+  }}
   role="tablist"
   aria-label={ariaLabel}
 >
   {#each items as item (item.value)}
     <button
       type="button"
-      class="admin-revenue-period-btn"
-      class:admin-revenue-period-btn--compact={variant === "granularity"}
-      class:is-active={value === item.value}
+      class={[
+        "admin-revenue-period-btn",
+        {
+          "admin-revenue-period-btn--compact": variant === "granularity",
+          "is-active": value === item.value,
+        },
+      ]}
       role="tab"
       aria-selected={value === item.value}
       onclick={() => onValueChange(item.value)}

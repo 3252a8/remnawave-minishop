@@ -31,7 +31,9 @@
   import { dynamicComponent } from "../adminLazyComponents";
   import type { AdminSupportReplyButton, AdminSupportTicketContext } from "./extensionTypes";
   import { Input, ScrollArea, Skeleton } from "$components/ui/index.js";
-  import { Info, MessageSquare, Sliders } from "$components/ui/icons.js";
+  import { ExternalLink, FileText, Info, MessageSquare, Sliders } from "$components/ui/icons.js";
+  import { documentHref } from "$lib/webapp/informationPages.js";
+  import { withRoutePrefix } from "$lib/webapp/routes.js";
   import type {
     SupportFilters,
     SupportMessage,
@@ -52,6 +54,7 @@
     brand = {},
     resolvedAvatarUrl = () => "",
     onOpenUserCard = () => {},
+    routePrefix = "",
   }: {
     at?: TranslateFn;
     t?: TranslateFn;
@@ -61,6 +64,7 @@
     brand?: Record<string, unknown>;
     resolvedAvatarUrl?: (user: SupportUser | Record<string, unknown>) => string;
     onOpenUserCard?: (userId: number | string | undefined) => void;
+    routePrefix?: string;
   } = $props();
 
   const supportStore = getAdminSupportStore();
@@ -448,7 +452,7 @@
       {#each statusTabs as tab (tab.value)}
         <button
           type="button"
-          class:active={ticketFilters.status === tab.value}
+          class={{ active: ticketFilters.status === tab.value }}
           aria-pressed={ticketFilters.status === tab.value}
           onclick={() => supportStore.setStatusView(tab.value)}
         >
@@ -570,6 +574,22 @@
   />
 {/snippet}
 
+{#snippet helpArticleLink()}
+  {#if openedTicket?.help_article}
+    {const article = $derived(openedTicket.help_article)}
+    <a
+      class="support-help-article"
+      href={withRoutePrefix(documentHref(article.slug), routePrefix)}
+      target="_blank"
+      rel="noreferrer noopener"
+    >
+      <FileText size={17} aria-hidden="true" />
+      <span><small>{at("support_help_article")}</small> {article.title}</span>
+      <ExternalLink size={15} aria-hidden="true" />
+    </a>
+  {/if}
+{/snippet}
+
 {#snippet ticketExtensions()}
   <div class="support-ticket-extensions">
     <AdminExtensionPoint target="admin.support.ticket.content" context={ticketExtensionContext} />
@@ -584,11 +604,13 @@
     </div>
     <AdminExtensionPoint target="admin.support.ticket.content" context={ticketExtensionContext}>
       {#snippet launcher(label, launch)}
-        {@const title = label || at("support_ticket_tools", {}, "Ticket tools")}
-        {@const LaunchIcon = launch.icon ? dynamicComponent(launch.icon) : null}
-        {@const name = launch.badge
-          ? at("support_ticket_tools_attention", { label: title }, `${title}: needs attention`)
-          : title}
+        {const title = $derived(label || at("support_ticket_tools", {}, "Ticket tools"))}
+        {const LaunchIcon = $derived(launch.icon ? dynamicComponent(launch.icon) : null)}
+        {const name = $derived(
+          launch.badge
+            ? at("support_ticket_tools_attention", { label: title }, `${title}: needs attention`)
+            : title
+        )}
         <AdminButton
           class={LaunchIcon ? "support-extension-trigger is-icon" : "support-extension-trigger"}
           size={LaunchIcon ? "icon" : undefined}
@@ -679,6 +701,7 @@
           class="support-admin-message-scroll scroll-area--mono"
         >
           <div class="support-admin-messages">
+            {@render helpArticleLink()}
             {#if messages.length}
               {#each messages as message, index (`${openedTicketId}:${message.message_id ?? index}`)}
                 <TicketMessageBubble
@@ -767,3 +790,43 @@
     {@render ticketExtensions()}
   </Dialog>
 </div>
+
+<style>
+  .support-help-article {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+    background: var(--admin-surface-2);
+    color: var(--admin-text);
+    font-size: 13px;
+    line-height: 1.35;
+    text-decoration: none;
+  }
+  .support-help-article:hover {
+    border-color: var(--admin-border-strong);
+  }
+  .support-help-article:focus-visible {
+    outline: 2px solid var(--admin-ring, var(--accent));
+    outline-offset: 2px;
+  }
+  .support-help-article > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .support-help-article small {
+    color: var(--admin-muted);
+    font-size: inherit;
+  }
+  .support-help-article > :global(svg) {
+    flex: none;
+    color: var(--admin-muted);
+  }
+  .support-help-article > :global(svg:first-child) {
+    color: var(--accent-readable, var(--accent));
+  }
+</style>

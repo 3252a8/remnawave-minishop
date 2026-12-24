@@ -137,6 +137,15 @@ class MiniAppSectionButtonTests(unittest.TestCase):
         self.assertEqual(button.url, f"{MINI_APP_HTTPS}?startapp=plans")
         self.assertEqual(button.telegram_web_app_url, button.url)
 
+    def test_gift_checkout_and_subsections_use_page_links(self) -> None:
+        for section in ("gift-new", "gifts", "codes", "ref", "support-new", "partner-links"):
+            with self.subTest(section=section):
+                [button] = _resolve(
+                    MessageButtonInput(kind="webapp_section", label="Go", section=section)
+                )
+                self.assertEqual(button.url, f"{MINI_APP_HTTPS}?startapp=page_{section}")
+                self.assertEqual(button.telegram_web_app_url, button.url)
+
     def test_partner_section_opens_the_partner_program(self) -> None:
         [button] = _resolve(
             MessageButtonInput(kind="webapp_section", label="Partner", section="partner")

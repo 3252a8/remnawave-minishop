@@ -25,6 +25,7 @@ from config.tariffs_config import default_payment_currency_code_for_settings
 from datetime import datetime, timedelta, timezone, UTC
 from db.dal import panel_sync_dal, payment_dal, user_dal
 from db.dal.audience_snapshot_dal import audience_history
+from db.dal.user_sources import active_source_counts
 from bot.services.renewal_forecast import read_forecast
 from db.dal.payment_reporting_dal import get_active_subscription_mrr, load_reporting_fee_rates
 from db.dal import user_subscription_plans
@@ -160,7 +161,7 @@ async def _load_admin_db_stats(
     return cast(
         dict[str, Any],
         await cache.get_or_load(
-            f"db:forecast-v8:{datetime.now(UTC):%Y-%m}:{currency}:"
+            f"db:stats-v10:{datetime.now(UTC):%Y-%m}:{currency}:"
             f"{json.dumps(rates, sort_keys=True)}",
             lambda: _load_admin_db_stats_uncached(async_session_factory, currency, rates),
         ),
@@ -178,6 +179,7 @@ async def _load_admin_db_stats_uncached(
         active_tariff_counts = await user_subscription_plans.get_active_subscription_plan_counts(
             session, now=now
         )
+        active_sources = await active_source_counts(session, now)
         financial_stats = await payment_dal.get_financial_statistics(
             session, currency=currency, provider_fee_rates=rates
         )
@@ -190,6 +192,7 @@ async def _load_admin_db_stats_uncached(
         "audience_history": history,
         "renewal_forecast": forecast,
         "active_tariff_counts": active_tariff_counts,
+        "active_sources": active_sources,
         "financial": financial_stats,
         "subscription_mrr": subscription_mrr,
         "panel_sync": AdminPanelSyncOut.from_sync_status(sync_status).model_dump(mode="json"),

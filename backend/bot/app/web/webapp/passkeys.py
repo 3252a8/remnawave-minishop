@@ -17,6 +17,7 @@ from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.webapp_auth import create_webapp_session_token
+from bot.infra.event_payloads import AccountPasskeyLinkedPayload
 from bot.services.login_method_rewards import record_method
 from config.settings import Settings
 from db.dal import user_dal
@@ -25,6 +26,7 @@ from db.models import (
     UserPasskeyCredential,
     WebAuthnChallenge,
 )
+from db.transaction_events import defer_event_until_commit
 
 from .account_merge_proof import confirm_merge_target, read_merge_proof, write_merge_proof
 from .auth import _build_webapp_auth_response
@@ -406,8 +408,12 @@ async def account_passkey_register_route(request: web.Request) -> web.Response:
                     name=str(payload.name or "Passkey").strip()[:80] or "Passkey",
                 )
             )
-            await record_method(
+            reward_grant_id = await record_method(
                 session, settings, user_id, "passkey", credential_id, explicit_link=True
+            )
+            defer_event_until_commit(
+                session,
+                AccountPasskeyLinkedPayload(user_id=user_id, reward_grant_id=reward_grant_id),
             )
             await session.commit()
         except Exception:

@@ -86,7 +86,7 @@
   aria-label={at("partners_kpi_title", {}, "Partner program summary")}
 >
   {#each dashboardMetrics as metric (metric.key)}
-    {@const MetricIcon = metric.icon}
+    {const MetricIcon = $derived(metric.icon)}
     <AdminKpiTile
       label={at(`partners_kpi_${metric.key}`, {}, metric.key)}
       value={metric.value}

@@ -89,13 +89,9 @@ async def customer_tariff_key(session: AsyncSession, user_id: int) -> str | None
     user = await user_dal.get_user_by_id(session, user_id)
     if user is None or not user.panel_user_uuid:
         return None
-    subscription = await subscription_dal.get_active_subscription_by_user_id(
+    _, subscription = await subscription_dal.get_active_and_last_subscriptions(
         session, user_id, user.panel_user_uuid
     )
-    if subscription is None:
-        subscription = await subscription_dal.get_latest_subscription_by_user_id(
-            session, user_id, user.panel_user_uuid
-        )
     return subscription.tariff_key if subscription is not None else None
 
 

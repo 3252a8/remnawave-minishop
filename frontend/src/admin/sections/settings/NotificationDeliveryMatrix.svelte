@@ -115,7 +115,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each rows as [id, telegramKey, emailKey]}
+        {#each rows as [id, telegramKey, emailKey] (id)}
           <tr>
             <th scope="row">
               <strong>
@@ -123,9 +123,14 @@
               </strong>
               <small>{at(`notification_delivery_category_${id}_hint`, {}, "")}</small>
             </th>
-            {#each [telegramKey, emailKey] as key}
+            {#each [telegramKey, emailKey] as key (key)}
               <td data-settings-anchor={`settings-field:${key}`}>
                 <div class="notification-delivery-channel">
+                  <span class="notification-channel-label" aria-hidden="true">
+                    {key === telegramKey
+                      ? at("notification_delivery_telegram", {}, "Telegram")
+                      : at("notification_delivery_email", {}, "Email")}
+                  </span>
                   <Checkbox
                     checked={checked(key)}
                     disabled={!fieldMap.has(key)}
@@ -235,6 +240,8 @@
   }
 
   .notification-delivery-table-wrap {
+    container-type: inline-size;
+    min-width: 0;
     overflow-x: auto;
     border: 1px solid var(--admin-border);
     border-radius: 9px;
@@ -321,6 +328,52 @@
     border: 1px solid var(--admin-border);
     border-radius: 9px;
     background: color-mix(in srgb, var(--admin-surface-2) 58%, transparent);
+  }
+
+  .notification-channel-label {
+    display: none;
+  }
+
+  /* Keep the channel and its switch together even in a narrow settings panel. */
+  @container (width < 470px) {
+    .notification-delivery-table,
+    .notification-delivery-table tbody {
+      display: block;
+      min-width: 0;
+    }
+
+    .notification-delivery-table thead {
+      display: none;
+    }
+
+    .notification-delivery-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .notification-delivery-table tbody th {
+      grid-column: 1 / -1;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .notification-delivery-table td {
+      width: auto;
+      min-width: 0;
+      padding-inline: 4px;
+    }
+
+    .notification-delivery-channel {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .notification-channel-label {
+      display: inline;
+      font-size: 12px;
+      color: var(--admin-text);
+      overflow-wrap: anywhere;
+    }
   }
 
   @media (max-width: 560px) {

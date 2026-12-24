@@ -42,6 +42,7 @@ const descriptions = {
   'features/login-methods.md': 'Email-код, email/пароль, Telegram, Google, Яндекс и passkey: настройка, связывание аккаунтов и безопасность.',
   'features/telegram-optional.md': 'Автономный браузерный режим с email, ролями администратора и отдельной идентичностью аккаунта.',
   'features/webapp-themes.md': 'Кастомные темы, CSS-токены, ассеты и пайплайн создания темы.',
+  'features/checkout-layouts.md': 'Как выбрать шаблон покупки, изменить экраны, проверить их в предпросмотре и вернуть классический вид.',
   'features/advertising/index.md': 'Обзор рекламы и быстрый старт в dev.',
   'features/advertising/glossary.md': 'Определения событий, пользователей и денежных показателей.',
   'features/advertising/campaigns-links.md': 'Кампании, архив, ссылки Web, Bot и Mini App, UTM.',

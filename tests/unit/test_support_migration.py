@@ -1,7 +1,9 @@
 from sqlalchemy import create_engine, inspect, text
 
+from db.activity_models import SupportHelpVote
 from db.migrator import MIGRATIONS
 from db.migrator.chain_0106_support_connector import CHAIN_0106_SUPPORT_CONNECTOR
+from db.migrator.chain_0163_support_help import CHAIN_0163_SUPPORT_HELP
 from db.models import (
     LegacyImportMapping,
     LegacyReferralCode,
@@ -95,3 +97,42 @@ def test_legacy_import_compatibility_migration_and_models_are_registered():
     assert "uq_legacy_referral_source_code" in {
         constraint.name for constraint in LegacyReferralCode.__table__.constraints
     }
+
+
+def test_help_migration_keeps_tickets_adds_votes_and_can_run_twice():
+    engine = create_engine("sqlite:///:memory:")
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE support_tickets (ticket_id INTEGER PRIMARY KEY)"))
+            connection.execute(text("INSERT INTO support_tickets (ticket_id) VALUES (1)"))
+            for _ in range(2):
+                CHAIN_0163_SUPPORT_HELP[0].upgrade(connection)
+            column = next(
+                item
+                for item in inspect(connection).get_columns("support_tickets")
+                if item["name"] == "help_article"
+            )
+            assert column["nullable"] is True
+            assert connection.execute(text("SELECT * FROM support_tickets")).all() == [(1, None)]
+
+            inspector = inspect(connection)
+            table = SupportHelpVote.__table__
+            assert {
+                column["name"]: bool(column["nullable"])
+                for column in inspector.get_columns(table.name)
+            } == {column.name: bool(column.nullable) for column in table.columns}
+            assert inspector.get_pk_constraint(table.name)["constrained_columns"] == [
+                "slug",
+                "user_id",
+            ]
+            assert {index["name"] for index in inspector.get_indexes(table.name)} == {
+                index.name for index in table.indexes
+            }
+            # An older release deletes a customer without knowing about the votes.
+            connection.execute(text("CREATE TABLE users (user_id BIGINT PRIMARY KEY)"))
+            key = connection.execute(text(f"PRAGMA foreign_key_list({table.name})")).mappings()
+            assert [(row["table"], row["from"], row["on_delete"]) for row in key] == [
+                ("users", "user_id", "CASCADE")
+            ]
+    finally:
+        engine.dispose()

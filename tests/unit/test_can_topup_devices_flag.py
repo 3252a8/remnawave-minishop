@@ -131,6 +131,27 @@ def _active(**overrides) -> dict[str, Any]:
 
 
 class CanTopupDevicesFlagTests(unittest.TestCase):
+    def test_expired_panel_details_do_not_offer_topups_or_device_renewal(self):
+        catalog = _tariffs_payload(hwid_rub=[{"count": 1, "price": 50}])
+        catalog["tariffs"][0]["topup_packages"] = {"rub": [{"gb": 10, "price": 50}]}
+        ended = datetime.now(UTC) - timedelta(days=1)
+        details = _active(
+            status_from_panel="EXPIRED",
+            end_date=ended,
+            extra_hwid_devices=1,
+            extra_hwid_devices_valid_until=ended - timedelta(days=1),
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir, catalog)
+            current = _serialize_subscription(settings, _active(), None, "en")
+            payload = _serialize_subscription(settings, details, None, "en")
+        self.assertTrue(current["can_topup_regular_traffic"])
+        self.assertFalse(payload["active"])
+        self.assertFalse(payload["can_topup_devices"])
+        self.assertFalse(payload["device_topup_renewal_available"])
+        self.assertEqual(payload["device_topup_unavailable_reason"], "subscription_inactive")
+        self.assertFalse(payload["can_topup_traffic"])
+
     def test_flag_is_true_when_tariff_has_rub_packages_and_limit_is_finite(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             settings = _make_settings(
@@ -139,6 +160,23 @@ class CanTopupDevicesFlagTests(unittest.TestCase):
             )
             payload = _serialize_subscription(settings, _active(max_devices=3), None, "en")
         self.assertTrue(payload["can_topup_devices"])
+
+    def test_balance_auto_renewal_explains_the_block_until_disabled(self):
+        catalog = _tariffs_payload(hwid_rub=[{"count": 1, "price": 50}])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir, catalog)
+            for provider in ("user_balance", "partner_balance"):
+                with self.subTest(provider=provider):
+                    sub = SimpleNamespace(provider=provider, auto_renew_enabled=True)
+                    blocked = _serialize_subscription(settings, _active(max_devices=5), sub, "en")
+                    self.assertFalse(blocked["can_topup_devices"])
+                    self.assertEqual(
+                        blocked["device_topup_unavailable_reason"], "balance_recurring"
+                    )
+                    sub.auto_renew_enabled = False
+                    allowed = _serialize_subscription(settings, _active(max_devices=5), sub, "en")
+                    self.assertTrue(allowed["can_topup_devices"])
+                    self.assertIsNone(allowed["device_topup_unavailable_reason"])
 
     def test_flag_is_true_when_only_stars_packages_are_configured(self):
         # The bot only renders rub packages today, but the Web App grid renders

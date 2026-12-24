@@ -73,7 +73,7 @@
 
 {#if composition && launcher}
   {#if launchViews.length}
-    {@const single = launchViews.length === 1 ? launchViews[0] : undefined}
+    {const single = $derived(launchViews.length === 1 ? launchViews[0] : undefined)}
     {@render launcher(
       single ? composition.at(single.i18nKey, {}, single.fallbackLabel) : undefined,
       {

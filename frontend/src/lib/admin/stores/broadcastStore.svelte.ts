@@ -1,3 +1,12 @@
+import {
+  asBroadcastAudiences,
+  asBroadcastCounts,
+  broadcastAudienceOptions,
+  type BroadcastAudienceDescriptor,
+  type BroadcastCounts,
+  type BroadcastTargetOption,
+} from "./broadcastAudienceOptions";
+export type { BroadcastTargetOption } from "./broadcastAudienceOptions";
 import { adminErrorMessage } from "../errors.js";
 import type { MessageShortcodeInfo } from "$lib/richtext/editorSchema";
 import {
@@ -14,6 +23,8 @@ import {
   type PatchPayload,
   type PostPayload,
 } from "../../webapp/publicApi";
+import { channelsForPayload, pluginChannels, type PluginChannel } from "./broadcastChannels";
+import { editorSnapshot, emptyMessage } from "./broadcastEditor";
 import { historyItemFromWire, type BroadcastHistoryItem } from "./broadcastHistory";
 import { broadcastFailuresFromWire, type BroadcastFailuresPage } from "./broadcastFailures";
 import { snapshotForPayload } from "./snapshotForPayload.svelte";
@@ -39,27 +50,9 @@ export type {
 type AdminApi = ApiClient["api"];
 type ToastFn = (message: string) => void;
 type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-type BroadcastCounts = Record<string, number | null>;
 type CountsOptions = { force?: boolean; forSelection?: boolean };
-export type BroadcastTargetOption = {
-  value: string;
-  label: string;
-  disabled?: boolean;
-  locked?: boolean;
-  group?: string;
-  icon?: string;
-};
-type BroadcastAudienceDescriptor = {
-  target: string;
-  labelKey: string;
-  fallbackLabel: string;
-  order: number;
-  available: boolean;
-  groupLabelKey: string | null;
-  groupFallbackLabel: string | null;
-  icon: string | null;
-};
 type StoredCounts = {
+  plugins: PluginChannel[];
   counts: BroadcastCounts;
   loadedAt: number;
   emailAvailable: boolean | null;
@@ -86,6 +79,10 @@ export type BroadcastPreviewResult = {
   sent: boolean;
 };
 export type BroadcastState = {
+  broadcastDraftId: number | null;
+  broadcastDraftRevision: string | null;
+  broadcastDrafts: BroadcastHistoryItem[];
+  broadcastExcludeBlocked: boolean | null;
   broadcastTarget: string;
   broadcastTargetError: string | null;
   broadcastSurveyId: number | null;
@@ -98,6 +95,8 @@ export type BroadcastState = {
   broadcastCountsLoading: boolean;
   broadcastCountsLoadedAt: number;
   broadcastAudiencesLoaded: boolean;
+  broadcastPlugins: PluginChannel[];
+  broadcastSelectedPlugins: string[];
   broadcastTelegramEnabled: boolean;
   broadcastEmailEnabled: boolean;
   broadcastEmailAvailable: boolean;
@@ -127,6 +126,8 @@ type BroadcastStoreOptions = {
 };
 export type BroadcastStore = BroadcastState & {
   runBroadcast: () => Promise<void>;
+  saveDraft: () => Promise<void>;
+  openMessage: (item: BroadcastHistoryItem | null, image: File | null) => void;
   updateField: (fields: Partial<BroadcastState>) => void;
   loadCounts: (options?: CountsOptions) => Promise<void>;
   saveClientAudience: (target: string, remove?: boolean) => Promise<boolean>;
@@ -147,45 +148,6 @@ export type BroadcastStore = BroadcastState & {
   MAX_BROADCAST_BUTTONS: number;
 };
 
-function asBroadcastCounts(value: unknown): BroadcastCounts | null {
-  if (!value || typeof value !== "object") return null;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, count]) => {
-      return [key, typeof count === "number" && Number.isFinite(count) ? count : null];
-    })
-  );
-}
-
-function asBroadcastAudiences(value: unknown): BroadcastAudienceDescriptor[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  return value
-    .map((item) => {
-      const raw = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-      return {
-        target: String(raw.target || "")
-          .trim()
-          .toLowerCase(),
-        labelKey: String(raw.label_key || raw.labelKey || "").trim(),
-        fallbackLabel: String(raw.fallback_label || raw.fallbackLabel || "").trim(),
-        order: Number.isFinite(Number(raw.order)) ? Number(raw.order) : 100,
-        available: raw.available !== false,
-        groupLabelKey: String(raw.group_label_key || raw.groupLabelKey || "").trim() || null,
-        groupFallbackLabel:
-          String(raw.group_fallback_label || raw.groupFallbackLabel || "").trim() || null,
-        icon: String(raw.icon || "").trim() || null,
-      };
-    })
-    .filter((item) => {
-      if (!item.target || !item.labelKey || !item.fallbackLabel || seen.has(item.target)) {
-        return false;
-      }
-      seen.add(item.target);
-      return true;
-    })
-    .sort((left, right) => left.order - right.order || left.target.localeCompare(right.target));
-}
-
 export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions): BroadcastStore {
   const COUNTS_CACHE_TTL_MS = 30_000;
   const COUNTS_DISPLAY_CACHE_TTL_MS = 5 * 60_000;
@@ -200,84 +162,14 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
   let shortcodesPromise: Promise<void> | null = null;
   let historyPromise: Promise<void> | null = null;
   let buttonIdCounter = 0;
-  const subscriptionGroup = () =>
-    at("broadcast_audience_group_subscription", {}, "Subscription status");
-  const rolesGroup = () => at("broadcast_audience_group_roles", {}, "Roles");
-
-  const CORE_BROADCAST_TARGET_OPTIONS: BroadcastTargetOption[] = [
-    {
-      value: "all",
-      label: at("broadcast_target_all", {}, "All active"),
-      group: subscriptionGroup(),
-      icon: "users",
-    },
-    {
-      value: "active",
-      label: at("broadcast_target_active", {}, "With subscription"),
-      group: subscriptionGroup(),
-      icon: "shield-check",
-    },
-    {
-      value: "inactive",
-      label: at("broadcast_target_inactive", {}, "No subscription"),
-      group: subscriptionGroup(),
-      icon: "user",
-    },
-    {
-      value: "expired",
-      label: at("broadcast_target_expired", {}, "Expired subscription"),
-      group: subscriptionGroup(),
-      icon: "calendar-days",
-    },
-    {
-      value: "active_never_connected",
-      label: at(
-        "broadcast_target_active_never_connected",
-        {},
-        "With subscription, no VPN connections"
-      ),
-      group: subscriptionGroup(),
-      icon: "shield",
-    },
-    {
-      value: "never",
-      label: at("broadcast_target_never", {}, "No subscription, no history"),
-      group: subscriptionGroup(),
-      icon: "moon",
-    },
-    {
-      value: "admins",
-      label: at("broadcast_target_admins", {}, "Administrators (broadcast test)"),
-      group: rolesGroup(),
-      icon: "crown",
-    },
-  ];
-
-  function targetOptions(audiences: BroadcastAudienceDescriptor[]): BroadcastTargetOption[] {
-    const reserved = new Set(CORE_BROADCAST_TARGET_OPTIONS.map((option) => option.value));
-    return [
-      ...CORE_BROADCAST_TARGET_OPTIONS,
-      ...audiences
-        .filter((audience) => !reserved.has(audience.target))
-        .map((audience) => {
-          const group =
-            audience.groupLabelKey && audience.groupFallbackLabel
-              ? at(audience.groupLabelKey, {}, audience.groupFallbackLabel)
-              : undefined;
-          return {
-            value: audience.target,
-            label: at(audience.labelKey, {}, audience.fallbackLabel),
-            ...(group ? { group } : {}),
-            ...(audience.icon ? { icon: audience.icon } : {}),
-            ...(!audience.available ? { disabled: true, locked: true } : {}),
-          };
-        }),
-    ];
-  }
-
+  const { targetOptions, coreOptions } = broadcastAudienceOptions(at);
   const cachedCounts = readStoredCounts();
 
   const state = $state<BroadcastStore>({
+    broadcastDraftId: null,
+    broadcastDraftRevision: null,
+    broadcastDrafts: [],
+    broadcastExcludeBlocked: null,
     broadcastTarget: "all",
     broadcastTargetError: null,
     broadcastSurveyId: null,
@@ -291,6 +183,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     broadcastCountsLoadedAt: cachedCounts?.loadedAt || 0,
     broadcastAudiencesLoaded:
       cachedCounts?.audiences !== null && cachedCounts?.audiences !== undefined,
+    broadcastPlugins: cachedCounts?.plugins ?? [],
+    broadcastSelectedPlugins: [],
     broadcastTelegramEnabled: true,
     broadcastEmailEnabled: false,
     broadcastEmailAvailable: cachedCounts?.emailAvailable ?? false,
@@ -312,7 +206,22 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     broadcastHistory: [],
     broadcastHistoryLoading: false,
     broadcastHistoryLoaded: false,
-    runBroadcast,
+    runBroadcast: () => submitMessage(false),
+    saveDraft: () => submitMessage(true),
+    openMessage(item, image) {
+      updateField(
+        item
+          ? editorSnapshot(item, image, () => ++buttonIdCounter)
+          : {
+              ...emptyMessage(),
+              broadcastTarget: "all",
+              broadcastEmailEnabled: false,
+              broadcastTelegramEnabled: true,
+              broadcastSelectedPlugins: [],
+            }
+      );
+      validateSelectedTargets();
+    },
     updateField,
     loadCounts,
     async saveClientAudience(target: string, remove = false) {
@@ -367,6 +276,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       .filter(Boolean)
       .some(
         (target) =>
+          !/^user:-?\d+$/.test(target) &&
           !state.BROADCAST_TARGET_OPTIONS.some(
             (option) => option.value === target && !option.disabled
           )
@@ -388,7 +298,13 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         ? asBroadcastAudiences(payload.audiences)
         : null;
       if (!counts || Date.now() - loadedAt > COUNTS_DISPLAY_CACHE_TTL_MS) return null;
-      return { counts, loadedAt, emailAvailable, audiences };
+      return {
+        counts,
+        loadedAt,
+        emailAvailable,
+        audiences,
+        plugins: pluginChannels(payload.plugins),
+      };
     } catch {
       return null;
     }
@@ -404,7 +320,15 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       if (typeof window === "undefined" || !window.sessionStorage) return;
       window.sessionStorage.setItem(
         COUNTS_STORAGE_KEY,
-        JSON.stringify(snapshotForPayload({ counts, loadedAt, emailAvailable, audiences }))
+        JSON.stringify(
+          snapshotForPayload({
+            counts,
+            loadedAt,
+            emailAvailable,
+            audiences,
+            plugins: state.broadcastPlugins,
+          })
+        )
       );
     } catch {
       // Ignore storage quota/privacy errors; in-memory counts still work.
@@ -423,7 +347,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         .every(
           (target) =>
             target !== "active_never_connected" &&
-            CORE_BROADCAST_TARGET_OPTIONS.some((option) => option.value === target)
+            coreOptions.some((option) => option.value === target)
         );
     if (!force && countsAreFresh(local)) {
       if (!local) validateSelectedTargets();
@@ -447,6 +371,20 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
           const counts = asBroadcastCounts(payload.counts);
           const audiences = asBroadcastAudiences(payload.audiences);
           const loadedAt = Date.now();
+          state.broadcastPlugins = pluginChannels(payload.plugin_channels);
+          const retained = state.broadcastSelectedPlugins.filter((key) =>
+            state.broadcastPlugins.some((plugin) => plugin.key === key)
+          );
+          if (retained.length !== state.broadcastSelectedPlugins.length) {
+            updateField({ broadcastSelectedPlugins: retained });
+            onToast(
+              at(
+                "error_invalid_channel",
+                {},
+                "Delivery channel unavailable. Refresh the channel list."
+              )
+            );
+          }
           state.broadcastEmailAvailable = emailAvailable;
           state.broadcastEmailAvailabilityKnown = true;
           state.broadcastEmailEnabled &&= emailAvailable;
@@ -480,18 +418,6 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     })();
 
     return countsPromise;
-  }
-
-  function channelsForPayload(snapshot: BroadcastState): string[] {
-    const channels: string[] = [];
-    if (snapshot.broadcastTelegramEnabled) channels.push("telegram");
-    if (
-      snapshot.broadcastEmailEnabled &&
-      (!snapshot.broadcastEmailAvailabilityKnown || snapshot.broadcastEmailAvailable)
-    ) {
-      channels.push("email");
-    }
-    return channels;
   }
 
   function canSubmit(): boolean {
@@ -529,6 +455,9 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     try {
       const body = {
         survey_id: input.surveyId ?? null,
+        draft_id: null,
+        draft_updated_at: null,
+        save_as_draft: false,
         target: `user:${Math.trunc(input.userId)}`,
         text: input.text.trim(),
         channels: input.channels,
@@ -551,8 +480,9 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     }
   }
 
-  async function runBroadcast(): Promise<void> {
-    if (!canSubmit()) {
+  async function submitMessage(save: boolean): Promise<void> {
+    if (state.broadcastBusy) return;
+    if (!save && !canSubmit()) {
       if (state.broadcastScheduleEnabled) {
         onToast(at("broadcast_schedule_future", {}, "The send time must be in the future"));
       }
@@ -574,18 +504,22 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
     try {
       const body = {
         survey_id: state.broadcastSurveyId,
+        save_as_draft: save,
+        draft_id: state.broadcastDraftId,
+        draft_updated_at: state.broadcastDraftRevision,
         target: targets[0],
         ...(targets.length > 1 ? { targets } : {}),
         text,
         texts: localizedForPayload(texts),
         channels,
-        exclude_blocked_telegram: null,
+        exclude_blocked_telegram: state.broadcastExcludeBlocked,
         email_subject: emailSubject.trim(),
         email_subjects: localizedForPayload(emailSubjects),
         buttons: buttonsForPayload(buttons),
-        scheduled_at: state.broadcastScheduleEnabled
-          ? new Date(state.broadcastScheduledAt).toISOString()
-          : null,
+        scheduled_at:
+          state.broadcastScheduleEnabled && state.broadcastScheduledAt
+            ? new Date(state.broadcastScheduledAt).toISOString()
+            : null,
       } satisfies PostPayload<"/api/admin/broadcast">;
       const res = await api(buildAdminBroadcastPath(), {
         method: "POST",
@@ -593,19 +527,24 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       });
       if (res?.ok) {
         const payload = unwrap(res);
+        if (save) {
+          const saved = historyItemFromWire(payload.broadcast);
+          if (!saved) throw new Error("invalid_draft");
+          updateField({
+            broadcastDraftId: saved.broadcastId,
+            broadcastDraftRevision: saved.updatedAt,
+            broadcastDrafts: [
+              saved,
+              ...state.broadcastDrafts.filter((d) => d.broadcastId !== saved.broadcastId),
+            ],
+          });
+          onToast(at("broadcast_draft_saved"));
+          return;
+        }
         updateState((s) => ({
           ...s,
-          broadcastPreviewResult: null,
-          broadcastSurveyId: null,
-          broadcastText: "",
-          broadcastTexts: {},
-          broadcastImage: null,
-          broadcastLanguage: "",
-          broadcastButtons: [],
-          broadcastEmailSubject: "",
-          broadcastEmailSubjects: {},
-          broadcastScheduleEnabled: false,
-          broadcastScheduledAt: "",
+          ...emptyMessage(),
+          broadcastDrafts: s.broadcastDrafts.filter((d) => d.broadcastId !== s.broadcastDraftId),
           broadcastHistory: payload.broadcast
             ? [
                 historyItemFromWire(payload.broadcast),
@@ -621,10 +560,12 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
             : at("broadcast_queued", {}, "Broadcast queued")
         );
       } else {
-        onToast(adminErrorMessage(res, at, at("broadcast_failed", {}, "Broadcast failed")));
+        onToast(
+          adminErrorMessage(res, at, at(save ? "broadcast_draft_error" : "broadcast_failed"))
+        );
       }
     } catch {
-      onToast(at("broadcast_failed", {}, "Broadcast failed"));
+      onToast(at(save ? "broadcast_draft_error" : "broadcast_failed"));
     } finally {
       updateState((s) => ({ ...s, broadcastBusy: false }));
     }
@@ -645,6 +586,9 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
             : [];
           updateState((s) => ({
             ...s,
+            broadcastDrafts: (payload.drafts ?? [])
+              .map(historyItemFromWire)
+              .filter((item): item is BroadcastHistoryItem => Boolean(item)),
             broadcastHistory: history,
             broadcastHistoryLoaded: true,
           }));
@@ -682,6 +626,8 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         updateState((s) => ({
           ...s,
           broadcastHistory: s.broadcastHistory.filter((item) => item.broadcastId !== broadcastId),
+          broadcastDrafts: s.broadcastDrafts.filter((item) => item.broadcastId !== broadcastId),
+          ...(s.broadcastDraftId === broadcastId ? emptyMessage() : {}),
         }));
         onToast(at("broadcast_deleted", {}, "Broadcast removed"));
         return;
@@ -751,6 +697,9 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
       "broadcastSurveyId",
       "broadcastEmailSubject",
       "broadcastEmailSubjects",
+      "broadcastSelectedPlugins",
+      "broadcastTelegramEnabled",
+      "broadcastEmailEnabled",
     ].some((key) => key in fields);
     if (contentChanged) previewRevision++;
     updateState((s) => ({
@@ -829,6 +778,7 @@ export function createBroadcastStore({ api, onToast, at }: BroadcastStoreOptions
         email_subjects: localizedForPayload(state.broadcastEmailSubjects),
         survey_id: state.broadcastSurveyId,
         user_id: userId,
+        channels: channelsForPayload(state),
         mode,
         buttons: buttonsForPayload(buttons),
       } satisfies PostPayload<"/api/admin/broadcast/preview">;

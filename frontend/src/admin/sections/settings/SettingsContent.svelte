@@ -21,10 +21,11 @@
   import SettingsLoadStatus from "./SettingsLoadStatus.svelte";
   import SettingsDisclosureTrigger from "./SettingsDisclosureTrigger.svelte";
   import RequiredChannelDiagnostic from "./RequiredChannelDiagnostic.svelte";
-  import AdministratorsSubsection from "./AdministratorsSubsection.svelte";
+  import GeneralAccessSubsections from "./GeneralAccessSubsections.svelte";
   import PaymentMethodsOrderField from "./PaymentMethodsOrderField.svelte";
   import MinorMoneyField from "./MinorMoneyField.svelte";
   import BalanceSettingsLink from "./BalanceSettingsLink.svelte";
+  import CheckoutAppearanceLink from "./CheckoutAppearanceLink.svelte";
   import NotificationDeliveryMatrix from "./NotificationDeliveryMatrix.svelte";
   import MenuButtonsField from "./MenuButtonsField.svelte";
   import TelegramMenuAppearance from "./TelegramMenuAppearance.svelte";
@@ -33,6 +34,7 @@
   import ProgramSettingsSections from "./marketing/ProgramSettingsSections.svelte";
   import {
     groupSectionFields,
+    isSettingsLink,
     semanticFieldGroups,
     settingsFieldAnchorKey,
     settingsFieldGroupAnchorKey,
@@ -46,13 +48,7 @@
     loginProviderHelpTitle,
     loginProviderOfficialUrl,
   } from "$lib/admin/loginProviderSetup.js";
-  import {
-    settingsDirtyCountLabel,
-    settingsFieldsCountLabel,
-    settingsFieldValueSourceLabel,
-    settingsOverriddenCountLabel,
-    settingsParamsCountLabel,
-  } from "./disclosureLabels";
+  import * as labels from "./disclosureLabels";
   import { copyTextToClipboard } from "$lib/webapp/clipboard.js";
   import type { ComponentType, SvelteComponent } from "svelte";
   import type { SettingsSearchEntry } from "$lib/admin/settingsSearch";
@@ -224,13 +220,9 @@
     void selectSettingsSearchResult(result);
   }
 
-  function handleSettingsSearchResultPointerDown(
-    event: PointerEvent,
-    result: SettingsSearchEntry
-  ): void {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    chooseSettingsSearchResult(result);
+  function keepSearchFocus(event: PointerEvent): void {
+    // Let a touch scroll the results without following the first option under the finger.
+    if (event.button === 0) event.preventDefault();
   }
 
   function resetSettingsSearch(): void {
@@ -399,7 +391,7 @@
 {/snippet}
 
 {#snippet renderWebhookHint(webhook: NonNullable<GroupWebhook>)}
-  {@const displayValue = webhook.url || webhook.path}
+  {const displayValue = $derived(webhook.url || webhook.path)}
   <div class="admin-webhook-hint">
     <div class="admin-webhook-hint-meta">
       <strong>{at("settings_provider_webhook_url", {}, "Webhook URL")}</strong>
@@ -440,7 +432,7 @@
 {/snippet}
 
 {#snippet renderGroupedFields(section: AdminSettingsSection, group: SettingsSubsection)}
-  {@const fieldGroups = semanticFieldGroups(section, group)}
+  {const fieldGroups = $derived(semanticFieldGroups(section, group))}
   {#if section.id === "notifications" && group.id === "notification_delivery"}
     <NotificationDeliveryMatrix
       {at}
@@ -453,9 +445,7 @@
     />
   {:else if fieldGroups.length === 1 && !fieldGroups[0].titleKey}
     {#each fieldGroups[0].fields as field (field.key)}
-      {#if field.key !== "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED" && field.key !== "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED"}
-        {@render renderField(field)}
-      {/if}
+      {@render renderField(field)}
     {/each}
   {:else}
     <div class="admin-settings-field-groups">
@@ -484,9 +474,7 @@
           {/if}
           <div class="admin-settings-field-group-body">
             {#each fieldGroup.fields as field (field.key)}
-              {#if field.key !== "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED" && field.key !== "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED"}
-                {@render renderField(field)}
-              {/if}
+              {@render renderField(field)}
             {/each}
           </div>
         </section>
@@ -497,20 +485,29 @@
 
 {#snippet renderField(field: AdminSettingField)}
   {#if field.key !== "TELEGRAM_CUSTOM_EMOJI_LIBRARY_JSON"}
-    {@const dirtySecret = settingsDirty[field.key]}
-    {@const canRevealSecret = Boolean(
-      field.secret && !dirtySecret?.deleted && String(dirtySecret?.value ?? "")
+    {const dirtySecret = $derived(settingsDirty[field.key])}
+    {const link = $derived(isSettingsLink(field))}
+    {const canRevealSecret = $derived(
+      Boolean(field.secret && !dirtySecret?.deleted && String(dirtySecret?.value ?? ""))
     )}
-    {@const revealed = canRevealSecret && isSecretRevealed(field.key)}
-    {@const valueSource = settingsFieldValueSourceLabel(at, field, settingsDirty[field.key])}
+    {const revealed = $derived(canRevealSecret && isSecretRevealed(field.key))}
+    {const valueSource = $derived(
+      labels.settingsFieldValueSourceLabel(at, field, settingsDirty[field.key])
+    )}
     <div
-      class="admin-setting"
-      class:admin-setting--full-width={field.type === "menu_buttons" ||
-        field.type === "telegram_menu" ||
-        field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
-        field.key === "PAYMENT_METHODS_ORDER"}
-      class:is-overridden={isOverridden(field)}
-      class:is-search-highlighted={highlightedSettingKey === field.key}
+      class={[
+        "admin-setting",
+        {
+          "admin-setting--full-width":
+            field.type === "menu_buttons" ||
+            field.type === "telegram_menu" ||
+            field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
+            field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON" ||
+            field.key === "PAYMENT_METHODS_ORDER",
+          "is-overridden": isOverridden(field),
+          "is-search-highlighted": highlightedSettingKey === field.key,
+        },
+      ]}
       data-settings-anchor={settingsFieldAnchorKey(field.key)}
       tabindex="-1"
     >
@@ -543,13 +540,7 @@
         {/if}
       </div>
       <div class="admin-setting-control">
-        {#if field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON"}
-          <MaintenanceAppearanceField
-            {at}
-            value={valueFor(field)}
-            onchange={(next) => markFieldDirty(field.key, next)}
-          />
-        {:else if field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON"}
+        {#if field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" || field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON"}
           <MaintenanceAppearanceField
             {at}
             value={valueFor(field)}
@@ -608,9 +599,9 @@
             oninput={fieldInputHandler(field)}
           />
         {:else if field.type === "icon"}
-          {@const selectedIconName = iconValue(field)}
-          {@const image = paymentSettingImage(selectedIconName, field.provider_logo_url)}
-          {@const SelectedIcon = iconComponent(selectedIconName)}
+          {const selectedIconName = $derived(iconValue(field))}
+          {const image = $derived(paymentSettingImage(selectedIconName, field.provider_logo_url))}
+          {const SelectedIcon = $derived(iconComponent(selectedIconName))}
           <AdminButton
             class="admin-icon-picker-trigger"
             variant="ghost"
@@ -682,10 +673,13 @@
             value={fieldInputValue(field)}
             oninput={fieldInputHandler(field)}
           />
-        {:else if field.type === "text"}
+        {:else if field.type === "text" || link}
           <Textarea
-            class="admin-setting-textarea"
-            rows={4}
+            class={link ? "admin-setting-textarea admin-setting-link" : "admin-setting-textarea"}
+            rows={link ? 2 : 4}
+            inputmode={link ? "url" : undefined}
+            spellcheck={link ? false : undefined}
+            ariaLabel={fieldLabelText(field)}
             placeholder={fieldPlaceholderText(field)}
             value={fieldTextValue(field)}
             oninput={fieldInputHandler(field)}
@@ -810,11 +804,13 @@
           {#each settingsSearchResults as result (result.key)}
             <button
               type="button"
-              class="admin-settings-search-result"
-              class:is-active={highlightedSettingKey === result.key}
+              class={[
+                "admin-settings-search-result",
+                { "is-active": highlightedSettingKey === result.key },
+              ]}
               role="option"
               aria-selected={highlightedSettingKey === result.key}
-              onpointerdown={(event) => handleSettingsSearchResultPointerDown(event, result)}
+              onpointerdown={keepSearchFocus}
               onclick={() => chooseSettingsSearchResult(result)}
             >
               <span class="admin-settings-search-result-head">
@@ -868,25 +864,27 @@
       {onOpenSettingsPath}
     />
     {#each visibleSettingsSections as section (section.id)}
-      {@const dirtyInSection = section.fields.filter((f) => Boolean(settingsDirty[f.key])).length}
-      {@const overriddenInSection = section.fields.filter((f) => isOverridden(f)).length}
-      {@const sectionIsOpen = settingsOpenSections.includes(section.id)}
-      {@const sectionContentId = settingsDisclosureId("section", section.id)}
+      {const dirtyInSection = $derived(
+        section.fields.filter((f) => Boolean(settingsDirty[f.key])).length
+      )}
+      {const overriddenInSection = $derived(section.fields.filter((f) => isOverridden(f)).length)}
+      {const sectionIsOpen = $derived(settingsOpenSections.includes(section.id))}
+      {const sectionContentId = $derived(settingsDisclosureId("section", section.id))}
       <section class="admin-accordion-item admin-card">
         <SettingsDisclosureTrigger
           anchorKey={settingsSectionAnchorKey(section.id)}
           contentId={sectionContentId}
-          countLabel={settingsParamsCountLabel(at, section.fields.length)}
-          dirtyLabel={settingsDirtyCountLabel(at, dirtyInSection)}
+          countLabel={labels.settingsParamsCountLabel(at, section.fields.length)}
+          dirtyLabel={labels.settingsDirtyCountLabel(at, dirtyInSection)}
           onToggle={() => toggleSettingsSection(section.id)}
           open={sectionIsOpen}
-          overriddenLabel={settingsOverriddenCountLabel(at, overriddenInSection)}
+          overriddenLabel={labels.settingsOverriddenCountLabel(at, overriddenInSection)}
           title={sectionTitle(section.id)}
         />
         {#if sectionIsOpen}
-          {@const groups = groupSectionFields(section)}
-          {@const rootGroup = groups.find((g) => !g.label)}
-          {@const labelGroups = groups.filter((g) => g.label)}
+          {const groups = $derived(groupSectionFields(section))}
+          {const rootGroup = $derived(groups.find((g) => !g.label))}
+          {const labelGroups = $derived(groups.filter((g) => g.label))}
           <div id={sectionContentId} class="admin-accordion-content" data-state="open">
             <div class="admin-settings-fields">
               {#if section.id === "login_methods"}
@@ -902,38 +900,38 @@
                 {@render renderGroupedFields(section, rootGroup)}
               {/if}
               {#if section.id === "general"}
-                <AdministratorsSubsection
+                <GeneralAccessSubsections
                   {at}
-                  contentId={settingsDisclosureId("subsection", "general", "administrators")}
-                  onToggle={() => toggleSettingsSubsection("general", "administrators")}
-                  open={(settingsOpenSubsections.general || []).includes("administrators")}
+                  contentId={(id) => settingsDisclosureId("subsection", "general", id)}
+                  isOpen={(id) => (settingsOpenSubsections.general || []).includes(id)}
+                  onToggle={(id) => toggleSettingsSubsection("general", id)}
                 />
               {/if}
               {#if labelGroups.length}
                 <div class="admin-subsection-accordion">
                   {#each labelGroups as group (group.id)}
-                    {@const subDirty = group.fields.filter((f) =>
-                      Boolean(settingsDirty[f.key])
-                    ).length}
-                    {@const subOverridden = group.fields.filter((f) => isOverridden(f)).length}
-                    {@const subsectionIsOpen = (settingsOpenSubsections[section.id] || []).includes(
-                      group.id
+                    {const subDirty = $derived(
+                      group.fields.filter((f) => Boolean(settingsDirty[f.key])).length
                     )}
-                    {@const subsectionContentId = settingsDisclosureId(
-                      "subsection",
-                      section.id,
-                      group.id
+                    {const subOverridden = $derived(
+                      group.fields.filter((f) => isOverridden(f)).length
+                    )}
+                    {const subsectionIsOpen = $derived(
+                      (settingsOpenSubsections[section.id] || []).includes(group.id)
+                    )}
+                    {const subsectionContentId = $derived(
+                      settingsDisclosureId("subsection", section.id, group.id)
                     )}
                     <section class="admin-settings-subsection">
                       <SettingsDisclosureTrigger
                         anchorKey={settingsSubsectionAnchorKey(section.id, group.id)}
                         contentId={subsectionContentId}
-                        countLabel={settingsFieldsCountLabel(at, group.fields.length)}
-                        dirtyLabel={settingsDirtyCountLabel(at, subDirty)}
+                        countLabel={labels.settingsFieldsCountLabel(at, group.fields.length)}
+                        dirtyLabel={labels.settingsDirtyCountLabel(at, subDirty)}
                         level="subsection"
                         onToggle={() => toggleSettingsSubsection(section.id, group.id)}
                         open={subsectionIsOpen}
-                        overriddenLabel={settingsOverriddenCountLabel(at, subOverridden)}
+                        overriddenLabel={labels.settingsOverriddenCountLabel(at, subOverridden)}
                         logoFallback={group.providerInfo?.logoFallback || ""}
                         logoEmoji={section.id === "payments" && group.id === "balance"}
                         logoLabel={group.providerInfo?.label || subsectionTitle(group)}
@@ -952,6 +950,9 @@
                             {/if}
                             {#if section.id === "payments" && group.id === "balance"}
                               <BalanceSettingsLink {at} {onOpenSettingsPath} />
+                            {/if}
+                            {#if section.id === "payments" && group.id === "checkout"}
+                              <CheckoutAppearanceLink {at} {onNavigateSection} />
                             {/if}
                             {#if group.providerInfo}
                               {@render renderProviderInfo(group.providerInfo)}
@@ -977,7 +978,7 @@
 
 <style>
   .admin-setting--full-width {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-setting--full-width .admin-setting-control {

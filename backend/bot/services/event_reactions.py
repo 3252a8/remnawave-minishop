@@ -22,6 +22,7 @@ from bot.services.event_reactions_external_auth import (
     ACCOUNT_MERGE_NOTIFY_REASONS,
     EXTERNAL_MERGE_PROVIDERS,
     EXTERNAL_REGISTRATION_PROVIDERS,
+    react_to_account_contact_link,
     react_to_external_identity_link,
 )
 from bot.services.event_reactions_partner import PartnerEventReactionsMixin
@@ -253,11 +254,10 @@ def _truthy(value: Any) -> bool:
 def _payment_status_timestamp(payment: Any) -> datetime | None:
     """Best-effort time when a payment reached its current status."""
 
-    updated_at = _parse_datetime(getattr(payment, "updated_at", None))
-    created_at = _parse_datetime(getattr(payment, "created_at", None))
-    if updated_at and created_at:
-        return max(updated_at, created_at)
-    return updated_at or created_at
+    for field in ("fulfilled_at", "updated_at", "created_at"):
+        if timestamp := _parse_datetime(getattr(payment, field, None)):
+            return timestamp
+    return None
 
 
 def _has_superseding_success(
@@ -268,11 +268,14 @@ def _has_superseding_success(
     if canceled_created_at is None:
         return False
     canceled_payment_id = _int_or_none(getattr(canceled_payment, "payment_id", None))
+    identity = payment_reconciliation_dal.retry_identity(canceled_payment)
+    if not identity:
+        return False
     for payment in successful_payments:
-        if (
-            canceled_payment_id is not None
-            and _int_or_none(getattr(payment, "payment_id", None)) == canceled_payment_id
-        ):
+        success_id = _int_or_none(getattr(payment, "payment_id", None))
+        if canceled_payment_id is not None and success_id == canceled_payment_id:
+            continue
+        if identity != payment_reconciliation_dal.retry_identity(payment):
             continue
         success_at = _payment_status_timestamp(payment)
         if success_at is not None and success_at >= canceled_created_at:
@@ -355,6 +358,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                     payment_user_id,
                     created_at,
                     exclude_payment_id=_int_or_none(getattr(payment, "payment_id", None)),
+                    checkout=payment,
                 )
         except Exception:
             logger.exception(
@@ -471,55 +475,29 @@ class CoreEventReactions(PartnerEventReactionsMixin):
 
     async def on_account_email_linked(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
-        if not _truthy(payload.get("first_link")):
-            return
-        user_id = payload.get("user_id")
-        email = payload.get("email")
-        if user_id is None or not email:
-            return
-        service = self._notification_service()
-        if service is None:
-            return
-        user = await self._load_user(user_id)
-        try:
-            await service.notify_account_email_linked(
-                user_id=int(user_id),
-                email=str(email),
-                telegram_id=payload.get("telegram_id") or getattr(user, "telegram_id", None),
-                username=payload.get("username") or getattr(user, "username", None),
-                first_name=payload.get("first_name") or getattr(user, "first_name", None),
-            )
-        except Exception:
-            logger.exception("Failed to react to email link for user %s.", user_id)
+        if _truthy(payload.get("first_link")) or payload.get("reward_grant_id"):
+            await react_to_account_contact_link(self, "email", payload)
 
     async def on_account_telegram_linked(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
-        if not _truthy(payload.get("first_link")):
-            return
-        user_id = payload.get("user_id")
-        telegram_id = payload.get("telegram_id")
-        if user_id is None or not telegram_id:
-            return
-        service = self._notification_service()
-        if service is None:
-            return
-        user = await self._load_user(user_id)
-        try:
-            await service.notify_account_telegram_linked(
-                user_id=int(user_id),
-                email=payload.get("email") or getattr(user, "email", None),
-                telegram_id=int(telegram_id),
-                username=payload.get("username") or getattr(user, "username", None),
-                first_name=payload.get("first_name") or getattr(user, "first_name", None),
-            )
-        except Exception:
-            logger.exception("Failed to react to Telegram link for user %s.", user_id)
+        if _truthy(payload.get("first_link")) or payload.get("reward_grant_id"):
+            await react_to_account_contact_link(self, "telegram", payload)
 
     async def on_account_external_identity_linked(
         self, event_name: str, payload: dict[str, Any]
     ) -> None:
         del event_name
         await react_to_external_identity_link(self, payload)
+
+    async def on_account_passkey_linked(self, event_name: str, payload: dict[str, Any]) -> None:
+        del event_name
+        if not payload.get("reward_grant_id"):
+            return
+        service = self._notification_service()
+        if service is not None:
+            await service.notify_login_method(
+                int(payload["user_id"]), "passkey", int(payload["reward_grant_id"])
+            )
 
     async def on_payment_succeeded(self, event_name: str, payload: dict[str, Any]) -> None:
         del event_name
@@ -528,11 +506,12 @@ class CoreEventReactions(PartnerEventReactionsMixin):
             return
         user = await self._load_user(user_id)
         payment = await self._load_payment(payload.get("payment_db_id"))
-        if self.ctx.session_factory is not None:
+        if self.ctx.session_factory is not None and payment is not None:
             try:
                 async with self.ctx.session_factory() as session:
                     await payment_reconciliation_dal.mark_user_failures_superseded_by_success(
                         session,
+                        payment=payment,
                         user_id=int(user_id),
                         succeeded_at=_payment_status_timestamp(payment) or datetime.now(UTC),
                     )
@@ -634,6 +613,15 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 payload.get("payment_db_id"),
             )
             return
+        if payment is not None:
+            after = _parse_datetime(getattr(payment, "failure_notify_after", None))
+            if (
+                getattr(payment, "failure_notified_at", None) is not None
+                or (after is not None and after > delivery_observed_at)
+                or int(getattr(payment, "failure_notify_attempts", 0) or 0)
+                >= payment_reconciliation_dal.MAX_FAILURE_ATTEMPTS
+            ):
+                return
         if not await _claim_payment_failure_notification(self.ctx, payload.get("payment_db_id")):
             return
         user = await self._load_user(user_id)
@@ -732,16 +720,24 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 message_text=message_text,
                 dashboard_url=(getattr(self.ctx.settings, "SUBSCRIPTION_MINI_APP_URL", "") or None),
             )
-        if telegram_error is None or email_sent is True:
+        delivered = (plan.telegram and telegram_error is None) or email_sent is True
+        if delivered or not (plan.telegram or plan.email):
             await _mark_payment_failure_notification_sent(
                 self.ctx,
                 payload.get("payment_db_id"),
             )
         else:
-            await _release_payment_failure_notification(
-                self.ctx,
-                payload.get("payment_db_id"),
-            )
+            payment_id = _int_or_none(payload.get("payment_db_id"))
+            if payment_id is not None and self.ctx.session_factory is not None:
+                try:
+                    async with self.ctx.session_factory() as session:
+                        await payment_reconciliation_dal.defer_failure_notification(
+                            session, payment_id
+                        )
+                        await session.commit()
+                except Exception:
+                    logger.exception("Could not schedule failure notification for %s", payment_id)
+            await _release_payment_failure_notification(self.ctx, payload.get("payment_db_id"))
 
     async def on_reward_granted(self, event_name: str, payload: dict[str, Any]) -> None:
         from bot.services.reward_service import GIB, PROMO_CODE_REWARD_SOURCE
@@ -751,6 +747,15 @@ class CoreEventReactions(PartnerEventReactionsMixin):
             return
 
         user_id = int(payload["user_id"])
+        if source == "login_method" and (method := payload.get("deferred_login_method")):
+            service = self._notification_service()
+            if service is not None:
+                try:
+                    await service.notify_login_method(
+                        user_id, method, int(payload["grant_id"]), completed=True
+                    )
+                except Exception:
+                    logger.exception("Failed to log login reward for user %s.", user_id)
         user = await self._load_user(user_id)
         if user is None:
             return
@@ -959,6 +964,7 @@ def register_core_reactions(ctx: PluginContext) -> None:
         (events.ACCOUNT_EMAIL_LINKED, reactions.on_account_email_linked),
         (events.ACCOUNT_TELEGRAM_LINKED, reactions.on_account_telegram_linked),
         (events.ACCOUNT_EXTERNAL_IDENTITY_LINKED, reactions.on_account_external_identity_linked),
+        (events.ACCOUNT_PASSKEY_LINKED, reactions.on_account_passkey_linked),
         (events.PAYMENT_SUCCEEDED, reactions.on_payment_succeeded),
         (events.PAYMENT_CANCELED, reactions.on_payment_canceled),
         (events.REWARD_GRANTED, reactions.on_reward_granted),

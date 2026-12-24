@@ -33,6 +33,8 @@ const DEMO_SHORTCODE_META: [string, string, string][] = [
   ["traffic_left", "db", "Traffic left, GB"],
   ["install_link", "db", "Connection guide link"],
   ["miniapp_link", "db", "Mini App link"],
+  ["gifts_link", "db", "My gifts"],
+  ["gift_checkout_link", "db", "Gift checkout"],
   ["config_link", "panel", "Subscription key link"],
   ["referral_code", "db", "Referral code"],
   ["referral_bot_link", "db", "Referral link (bot)"],
@@ -55,6 +57,8 @@ const DEMO_SHORTCODE_VALUES: Record<string, string> = {
   traffic_left: "70",
   install_link: "https://app.example/s/demo",
   miniapp_link: "https://app.example/",
+  gifts_link: "https://app.example/invite/gifts",
+  gift_checkout_link: "https://app.example/invite/gifts/new",
   config_link: "happ://crypt4/demo",
   referral_code: "AB12CD",
   referral_bot_link: "https://t.me/demo_bot?start=ref_uAB12CD",
@@ -462,7 +466,7 @@ export function adminBroadcastDemoResponse({
     const emailQueued = channels.includes("email") ? emailCount : 0;
     const scheduledAt = body.scheduled_at ? new Date(String(body.scheduled_at)) : new Date();
     const scheduled = scheduledAt.getTime() > Date.now();
-    if (body.survey_id) {
+    if (body.survey_id && !body.save_as_draft) {
       const currentId = String(DATASET.currentUser?.user_id);
       const included =
         targets.includes("all") ||
@@ -479,8 +483,16 @@ export function adminBroadcastDemoResponse({
       Math.max(100, ...existing.map((item) => Number(item.broadcast_id) || 0)) + 1;
     const now = new Date().toISOString();
     const broadcast: DemoRecord = {
-      broadcast_id: broadcastId,
-      status: scheduled ? "scheduled" : "running",
+      broadcast_id: body.save_as_draft && body.draft_id ? body.draft_id : broadcastId,
+      survey_id: body.survey_id,
+      exclude_blocked_telegram: body.exclude_blocked_telegram,
+      status: body.save_as_draft
+        ? body.scheduled_at
+          ? "draft_scheduled"
+          : "draft"
+        : scheduled
+          ? "scheduled"
+          : "running",
       target,
       targets,
       channels,
@@ -510,7 +522,11 @@ export function adminBroadcastDemoResponse({
       email_failed: 0,
       last_error: null,
     };
-    if (!target.startsWith("user:")) setDemoBroadcasts([broadcast, ...existing]);
+    if (body.save_as_draft || !target.startsWith("user:"))
+      setDemoBroadcasts([
+        broadcast,
+        ...existing.filter((item) => item.broadcast_id !== body.draft_id),
+      ]);
     return {
       ok: true,
       queued,
@@ -543,7 +559,12 @@ export function adminBroadcastDemoResponse({
       };
     });
     setDemoBroadcasts(next);
-    return { ok: true, broadcasts: clone(next) };
+    const draft = (item: DemoRecord) => String(item.status).startsWith("draft");
+    return {
+      ok: true,
+      broadcasts: clone(next.filter((item) => !draft(item))),
+      drafts: clone(next.filter(draft)),
+    };
   }
   const broadcastFailuresMatch = cleanPath.match(/^\/admin\/broadcasts\/(\d+)\/failures$/);
   if (broadcastFailuresMatch && method === "GET") {

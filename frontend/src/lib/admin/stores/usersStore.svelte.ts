@@ -17,6 +17,7 @@ import { defineRawStateProperty } from "./rawStateProperty";
 import { AdminUsersError, createUsersStoreQueries } from "./usersStoreQueries";
 import { createUsersStoreSquadOverrideActions } from "./usersStoreSquadOverrides";
 import { createUsersStoreHwidResetAction } from "./usersStoreHwidReset";
+import { createUsersStoreOfflinePaymentAction } from "./usersStoreOfflinePayment";
 import { createUsersStoreSubscriptionActions } from "./usersStoreSubscriptionActions";
 import { createUsersStoreNotificationPreferenceActions } from "./usersStoreNotificationPreferences";
 import { createUsersStoreBalanceActions } from "./usersStoreBalanceActions";
@@ -942,6 +943,7 @@ export function createUsersStore({
   };
   const squadOverrideActions = createUsersStoreSquadOverrideActions(userActionDependencies);
   const hwidResetActions = createUsersStoreHwidResetAction(userActionDependencies);
+  const offlinePaymentActions = createUsersStoreOfflinePaymentAction(userActionDependencies);
   const subscriptionActions = createUsersStoreSubscriptionActions({
     ...userActionDependencies,
     refreshUsersList: () => (_activeRef === "users" ? loadUsers({ refresh: true }) : undefined),
@@ -979,6 +981,7 @@ export function createUsersStore({
     ...squadOverrideActions,
     ...subscriptionActions,
     ...hwidResetActions,
+    ...offlinePaymentActions,
     ...notificationPreferenceActions,
     loadUserLogs,
     setUserLogsSort,

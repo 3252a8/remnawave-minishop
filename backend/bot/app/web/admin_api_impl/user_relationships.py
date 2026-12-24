@@ -44,9 +44,10 @@ async def admin_user_relationships_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     async with get_session_factory(request)() as session:
         users, edges = await load_user_relationships(session)
-        subscriptions, revenue = (
-            await load_relationship_subscription_and_revenue(session) if users else ({}, {})
-        )
+        if users:
+            subscriptions, revenue = await load_relationship_subscription_and_revenue(session)
+        else:
+            subscriptions, revenue = {}, {}
         nodes = []
         for user, avatar_updated_at in users:
             user_id = int(user.user_id)

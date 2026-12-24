@@ -1,4 +1,5 @@
 import { demoMinishopId } from "../demoIdentities.js";
+import { isTrialSubscription, isUnpaidSubscription } from "../subscriptionSources.js";
 import { withDemoAvatar, withDemoAvatarDetail, withDemoAvatarTicket } from "../demoAvatars.js";
 import { compareNullableDate, paged, stringDate } from "../demoMockRuntime.js";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./subscriptionPlans";
 import { USERS_EXTENSION_FILTER_QUERY_PARAM } from "$lib/admin/usersRouteFilters";
 import { subscriptionPlanFilter } from "$lib/admin/subscriptionPlans";
+import type { UserSource } from "$lib/admin/userSources";
 import { demoPartnerRelationships } from "./partnerProgram";
 
 export function userName(user: DemoRecord | null | undefined): string {
@@ -32,6 +34,14 @@ export function userName(user: DemoRecord | null | undefined): string {
 
 function demoUserSeed(user: DemoAdminUser | null | undefined): number {
   return Math.abs(Number(user?.user_id || user?.telegram_id || 0)) || 1;
+}
+
+/** Where a demo user came from, with the server's precedence: partner, invitation, ad. */
+export function demoUserSource(user: DemoAdminUser): UserSource {
+  const seed = demoUserSeed(user) % 10;
+  if (seed === 0) return "partner";
+  if (user.referred_by_id != null) return "invited";
+  return seed < 3 ? "ad" : "self";
 }
 
 function demoFutureIso(user: DemoAdminUser, offsetDays = 30): string {
@@ -146,11 +156,9 @@ function demoSubscriptionSegment(user: DemoAdminUser): "paid" | "trial" | "free"
   let hasTrial = false;
   let hasFree = false;
   for (const subscription of demoSubscriptions(user).filter(isDemoActiveSubscription)) {
-    const provider = String(subscription.provider || "").toLowerCase();
-    const panelStatus = String(subscription.status_from_panel || "").toUpperCase();
-    if (provider === "trial" || panelStatus === "TRIAL") hasTrial = true;
-    else if (provider) hasPaid = true;
-    else hasFree = true;
+    if (isTrialSubscription(subscription)) hasTrial = true;
+    else if (isUnpaidSubscription(subscription)) hasFree = true;
+    else hasPaid = true;
   }
   if (hasPaid) return "paid";
   if (hasTrial) return "trial";
@@ -255,6 +263,7 @@ export function filterDemoUsers(params: URLSearchParams): DemoAdminUser[] {
   const expiresFrom = params.get("expires_from");
   const expiresTo = params.get("expires_to");
   const payment = params.get("payments");
+  const source = params.get("source");
   const squad = params.get("squad");
   const deviceTerms = [params.get("platform"), params.get("device"), params.get("client")];
   const inRange = (iso: string | null | undefined, from: string | null, to: string | null) => {
@@ -274,6 +283,7 @@ export function filterDemoUsers(params: URLSearchParams): DemoAdminUser[] {
       inRange(user.registration_date, registeredFrom, registeredTo) &&
       inRange(user.subscription_expires_at, expiresFrom, expiresTo) &&
       (!payment || Number(user.payments_count ?? 0) > 0 === (payment === "paid")) &&
+      (!source || demoUserSource(user) === source) &&
       (!squad || (Boolean(user.panel_user_uuid) && squadId === squad)) &&
       (!deviceTerms.some(Boolean) ||
         (Boolean(user.panel_user_uuid) &&

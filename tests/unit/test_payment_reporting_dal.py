@@ -331,3 +331,125 @@ def test_all_time_daily_revenue_without_payments_returns_today(monkeypatch) -> N
     series = asyncio.run(payment_reporting_dal._daily_revenue_series_utc(session, days=None))
 
     assert series == [{"date": "2025-01-02", "amount": 0.0, "fees": 0.0}]
+
+
+def test_rolling_periods_use_exact_hours_and_settlement_date(monkeypatch):
+    monkeypatch.setattr(payment_reporting_dal, "datetime", _FrozenDateTime)
+    session = AsyncMock(spec=AsyncSession)
+    row = MagicMock()
+    row.one.return_value = (0,) * 9
+    session.execute.return_value = row
+    asyncio.run(payment_reporting_dal.get_financial_statistics(session, currency="RUB"))
+    statement = session.execute.await_args_list[0].args[0]
+    sql = str(
+        statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    )
+    assert "coalesce(payments.fulfilled_at, payments.created_at)" in sql
+    assert "2024-12-26 12:00:00" in sql
+    assert "2024-12-03 12:00:00" in sql
+
+
+def test_failure_delivery_retries_and_supersession_are_scoped_to_the_purchase():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from db.dal import payment_dal
+    from db.dal import payment_reconciliation_dal as delivery
+    from db.models import PromoCode, User
+
+    async def scenario() -> None:
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(
+                    lambda c: User.metadata.create_all(
+                        c, tables=[User.__table__, PromoCode.__table__, Payment.__table__]
+                    )
+                )
+            async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+                now = datetime.now(UTC)
+                session.add(User(user_id=42))
+
+                def purchase(key: int, mode: str, months: int, success: bool = False) -> Payment:
+                    return Payment(
+                        payment_id=key,
+                        user_id=42,
+                        sale_mode=mode,
+                        tariff_key="standard",
+                        amount=100,
+                        currency="RUB",
+                        subscription_duration_months=months,
+                        status="succeeded" if success else "failed",
+                        provider="yookassa" if success else "platega",
+                        created_at=now if success else now - timedelta(hours=1),
+                        updated_at=now if success else now - timedelta(minutes=40),
+                    )
+
+                failed = purchase(1, "subscription", 1)
+                other = purchase(2, "subscription", 3)
+                success = purchase(3, "subscription", 1, True)
+                session.add_all([failed, other, success, purchase(4, "gift@standard", 1, True)])
+                await session.commit()
+                matches = await payment_dal.get_user_succeeded_payments_after(
+                    session, 42, now - timedelta(hours=1), limit=1, checkout=failed
+                )
+                assert matches == [success]
+                assert (
+                    await payment_dal.get_user_succeeded_payments_after(
+                        session, 42, now - timedelta(hours=1), checkout=other
+                    )
+                    == []
+                )
+                assert (
+                    await delivery.mark_user_failures_superseded_by_success(
+                        session, user_id=42, succeeded_at=now, payment=success
+                    )
+                    == 1
+                )
+                assert await delivery.list_unsent_failure_notifications(session) == [other]
+                for attempt in range(1, delivery.MAX_FAILURE_ATTEMPTS + 1):
+                    await delivery.defer_failure_notification(session, 2)
+                    await session.commit()
+                    await session.refresh(other)
+                    assert other.failure_notify_attempts == attempt
+                    assert other.failure_notified_at is None
+                    assert await delivery.list_unsent_failure_notifications(session) == []
+                    other.failure_notify_after = now - timedelta(seconds=1)
+                    await session.flush()
+                    expected = [other] if attempt < delivery.MAX_FAILURE_ATTEMPTS else []
+                    assert await delivery.list_unsent_failure_notifications(session) == expected
+        finally:
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_inline_revenue_uses_shop_currency_in_preview_and_message(monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from bot.handlers.inline_mode import create_financial_stats_result
+    from bot.middlewares.i18n import JsonI18n
+    from db.dal import payment_dal
+
+    stats = AsyncMock(
+        return_value={
+            "today_revenue": 10,
+            "today_payments_count": 1,
+            "week_revenue": 20,
+            "month_revenue": 30,
+            "all_time_revenue": 100,
+        }
+    )
+    monkeypatch.setattr(payment_dal, "get_financial_statistics", stats)
+    session = AsyncMock(spec=AsyncSession)
+    i18n = JsonI18n(str(Path(__file__).resolve().parents[2] / "locales"))
+    settings = SimpleNamespace(
+        DEFAULT_CURRENCY_SYMBOL="stars",
+        INLINE_FINANCIAL_STATS_THUMBNAIL_URL="https://example.test/finance.png",
+    )
+    for lang in ("ru", "en"):
+        article = asyncio.run(create_financial_stats_result(session, i18n, lang, settings))
+        assert article is not None
+        stats.assert_awaited_with(session, currency="XTR")
+        assert "10.00 XTR" in article.description
+        assert "10.00 XTR" in article.input_message_content.message_text

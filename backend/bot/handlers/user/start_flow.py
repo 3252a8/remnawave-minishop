@@ -20,6 +20,7 @@ from bot.services.referral_service import ReferralService
 from bot.services.referral_traffic import grant_welcome_traffic, welcome_premium_gb
 from bot.services.referral_welcome_trial import referral_welcome_bonus_joins_trial
 from bot.services.registration_invite_gate import (
+    RegistrationInviteStatus,
     evaluate_registration_invite,
     referral_program_enabled,
 )
@@ -86,6 +87,21 @@ def _bot_started_source(
     if notifications_match:
         return "notifications"
     return "direct"
+
+
+def _existing_user_referral_notice_key(
+    status: RegistrationInviteStatus,
+    inviter: int | None,
+    link_owner: int | None,
+) -> str | None:
+    """Explain why a referral link opened by a registered user changed nothing."""
+    if status == RegistrationInviteStatus.SELF_REFERRAL:
+        return "start_referral_own_link"
+    if status != RegistrationInviteStatus.VALID or inviter is None:
+        return None
+    if inviter == link_owner:
+        return "start_referral_already_counted"
+    return "start_referral_other_inviter"
 
 
 @router.message(CommandStart())
@@ -273,16 +289,19 @@ async def start_command_handler(
 
     db_user = started_user
     is_existing_user = db_user is not None
+    referral_notice_key: str | None = None
     ticket_base_url = (settings.SUBSCRIPTION_MINI_APP_URL or "").strip() if ticket_match else ""
     if db_user:
         user_id = int(db_user.user_id)
-    if db_user:
         if raw_ref_value:
-            referred_by_user_id = await _resolve_referrer_from_start_ref(
+            referral_lookup_status, referred_by_user_id = await _resolve_referrer_from_start_ref(
                 session,
                 raw_ref_value,
                 settings=settings,
                 current_user_id=int(db_user.user_id),
+            )
+            referral_notice_key = _existing_user_referral_notice_key(
+                referral_lookup_status, db_user.referred_by_id, referred_by_user_id
             )
     else:
         invite_check = await evaluate_registration_invite(
@@ -531,9 +550,13 @@ async def start_command_handler(
             try:
                 is_active_now = await subscription_service.has_active_subscription(session, user_id)
             except Exception:
-                is_active_now = False
-            if not is_active_now:
-                update_payload["referred_by_id"] = referred_by_user_id
+                logger.warning("Cannot check subscription for invitation", exc_info=True)
+                referral_notice_key = "start_referral_check_failed"
+            else:
+                if is_active_now:
+                    referral_notice_key = "start_referral_active_subscription"
+                else:
+                    update_payload["referred_by_id"] = referred_by_user_id
         if sanitized_username != db_user.username:
             update_payload["username"] = sanitized_username
         if sanitized_first_name != db_user.first_name:
@@ -543,10 +566,14 @@ async def start_command_handler(
 
         if update_payload:
             try:
-                await user_dal.update_user(session, user_id, update_payload)
+                updated = await user_dal.update_user(session, user_id, update_payload)
+                if updated is None and "referred_by_id" in update_payload:
+                    referral_notice_key = "start_referral_check_failed"
 
                 logger.info("Updated existing user %s in session: %s", user_id, update_payload)
             except Exception as e_update:
+                if "referred_by_id" in update_payload:
+                    referral_notice_key = "start_referral_check_failed"
                 logger.exception(
                     "Failed to update existing user %s in session: %s", user_id, e_update
                 )
@@ -628,6 +655,9 @@ async def start_command_handler(
 
     if notifications_start_requested:
         await message.answer(_("telegram_notifications_started"), parse_mode="HTML")
+
+    if referral_notice_key and ref_match is not None and message.chat.type == "private":
+        await message.answer(_(referral_notice_key))
 
     # Auto-apply promo code if provided via start parameter
     if promo_code_to_apply:

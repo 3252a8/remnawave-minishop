@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from bot.app.web.http_contracts import HttpResponseModel
+from bot.services.subscription_service_impl.entitlement_helpers import subscription_is_trial
 from bot.services.telegram_notifications import normalize_telegram_notification_status
 
 
@@ -171,7 +172,7 @@ class AdminSubscriptionOut(HttpResponseModel):
             + premium_bonus_bytes
         )
         provider = sub.provider
-        is_trial = str(provider or "").strip().lower() == "trial"
+        is_trial = subscription_is_trial(sub)
         display_label = "Trial" if is_trial else sub.tariff_key
         return cls(
             subscription_id=int(sub.subscription_id),

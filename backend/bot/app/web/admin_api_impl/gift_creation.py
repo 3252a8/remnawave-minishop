@@ -35,6 +35,7 @@ from bot.services.subscription_gifts import gift_url
 from bot.services.subscription_order_terms import freeze_subscription_terms
 from config.settings import Settings
 from config.subscription_periods import with_period_days
+from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import gift_dal, user_dal
 from db.gift_models import SubscriptionGift
 from db.models import Payment
@@ -76,6 +77,7 @@ register_contract(
         response_schema=ok_envelope_with(
             {
                 "plans": PLAN_LIST_SCHEMA,
+                "currency": {"type": "string"},
                 "email_available": {"type": "boolean"},
             }
         )
@@ -104,6 +106,7 @@ async def admin_gift_options_route(request: web.Request) -> web.Response:
     return _ok(
         {
             "plans": _gift_plans(settings),
+            "currency": default_payment_currency_code_for_settings(settings),
             "email_available": bool(
                 settings.smtp_delivery_configured and settings.SUBSCRIPTION_MINI_APP_URL
             ),

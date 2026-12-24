@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { render } from "svelte/server";
+import TelegramPreview from "./TelegramPreview.svelte";
 import { getSchema } from "@tiptap/core";
 import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, redo, undo } from "@tiptap/pm/history";
@@ -11,7 +13,6 @@ import {
   docToTelegramHtml,
   parseTelegramHtml,
   messageDisplayHtml,
-  previewHtmlFromWire,
   telegramHtmlToDoc,
   unknownShortcodeTokens,
   wireTextLength,
@@ -122,16 +123,20 @@ describe("round-trip stability", () => {
   }
 });
 
-describe("previewHtmlFromWire", () => {
+function renderPreview(wire: string, samples: Record<string, string> = {}) {
+  return render(TelegramPreview, { props: { wire, samples } }).body.replace(/<!--.*?-->/gs, "");
+}
+
+describe("TelegramPreview", () => {
   it("substitutes samples and stays XSS-safe", () => {
-    const html = previewHtmlFromWire("Hi {first_name} <b>x</b>", { first_name: "<script>" });
-    expect(html).toContain("&lt;script&gt;");
+    const html = renderPreview("Hi {first_name} <b>x</b>", { first_name: "<script>" });
+    expect(html).toContain("&lt;script>");
     expect(html).toContain("<b>x</b>");
     expect(html).not.toContain("<script>");
   });
 
   it("escapes raw angle brackets from source-mode input", () => {
-    const html = previewHtmlFromWire("<img src=x onerror=alert(1)>");
+    const html = renderPreview("<img src=x onerror=alert(1)>");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img");
   });
@@ -297,7 +302,7 @@ describe("Telegram custom emoji", () => {
       const parsed = parseTelegramHtml(wire);
       expect(parsed.invalidCustomEmoji.length).toBeGreaterThan(0);
       expect(docToTelegramHtml(parsed.doc)).not.toContain("<tg-emoji");
-      expect(previewHtmlFromWire(wire)).not.toContain("<tg-emoji");
+      expect(renderPreview(wire)).not.toContain("<tg-emoji");
     }
   });
 
@@ -315,7 +320,7 @@ describe("Telegram custom emoji", () => {
 
   it("renders Unicode fallback safely in both browser surfaces", () => {
     const wire = `<b>${entity()}</b><img src=x onerror=alert(1)>`;
-    for (const html of [previewHtmlFromWire(wire), messageDisplayHtml(wire, "html")]) {
+    for (const html of [renderPreview(wire), messageDisplayHtml(wire, "html")]) {
       expect(html).toContain("<b>🙂</b>");
       expect(html).not.toContain("<tg-emoji");
       expect(html).not.toContain("<img");

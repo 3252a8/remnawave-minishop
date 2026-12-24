@@ -83,6 +83,37 @@ def _payload(with_addons: bool = False, method: str = "yookassa") -> WebAppPayme
 
 
 class HiddenTariffCheckoutTests(IsolatedAsyncioTestCase):
+    async def test_a_trial_that_restarts_from_the_payment_is_quoted_from_now(self) -> None:
+        trial = _trial("standard")
+        for strategy, from_now in (("add_remaining", False), ("start_from_payment", True)):
+            settings = _settings()
+            settings.TRIAL_DAYS_STRATEGY = strategy
+            with (
+                self.subTest(strategy=strategy),
+                patch.object(billing_quotes, "_get_cached_webapp_settings", return_value={}),
+                patch.object(
+                    billing_quotes.subscription_dal,
+                    "get_active_subscription_by_user_id",
+                    AsyncMock(return_value=trial),
+                ),
+            ):
+                quote, error = await billing_quotes._resolve_base_payment_quote(
+                    request=SimpleNamespace(headers={"X-Tariff-Access-Code": ACCESS_CODE}),
+                    session=AsyncMock(),
+                    user_id=42,
+                    db_user=SimpleNamespace(panel_user_uuid=None),
+                    payment_payload=_payload(),
+                    method="yookassa",
+                    settings=settings,
+                    subscription_service=AsyncMock(),
+                )
+                self.assertIsNone(error)
+                assert quote is not None and quote.period_start is not None
+                if from_now:
+                    self.assertLess(quote.period_start, trial.end_date - timedelta(days=2))
+                else:
+                    self.assertEqual(quote.period_start, trial.end_date)
+
     async def test_gift_quote_excludes_hidden_tariffs(self) -> None:
         with patch.object(billing_quotes, "_get_cached_webapp_settings", return_value={}):
             quote, error = await billing_quotes._resolve_base_payment_quote(

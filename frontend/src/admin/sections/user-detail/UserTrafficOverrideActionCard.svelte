@@ -72,7 +72,7 @@
   }
 </script>
 
-<section class={sheetClass} class:is-dirty={dirty}>
+<section class={[sheetClass, { "is-dirty": dirty }]}>
   <AdminSectionHeader
     title={isPremium
       ? at("user_premium_override_card_title", {}, "Premium traffic")

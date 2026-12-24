@@ -296,7 +296,8 @@ def _builtin_theme_assets_need_refresh(key: str, target_dir: Path) -> bool:
             ".theme-key-ascii" not in style
             or "ascii-spin" not in style
             or "ascii-skeleton-scan" not in style
-            or "ascii-boot-type" not in style
+            or "terminal-sweep" not in style
+            or ".status-card .auto-renew-row" not in style
             or "Console-style tables" not in style
             or "New webapp surfaces: support, purchase info, password login" not in style
             or "Install guide theme surfaces" not in style
@@ -320,7 +321,8 @@ def _builtin_theme_assets_need_refresh(key: str, target_dir: Path) -> bool:
         or "lucide-circle-check" not in style
         or "border-radius: 0 !important" not in style
         or "::-webkit-slider-thumb" not in style
-        or "?v=9" not in style
+        or "icons/qr.png" not in style
+        or "harbor-night.png" not in style
         or "lucide-life-buoy" not in style
         or "lucide-qr-code" not in style
         or "New webapp surfaces: support, purchase info, password login" not in style

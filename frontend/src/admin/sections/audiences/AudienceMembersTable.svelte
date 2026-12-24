@@ -262,7 +262,7 @@
       </thead>
       <tbody>
         {#each members.users as u (u.user_id)}
-          {@const badge = statusBadge(u)}
+          {const badge = $derived(statusBadge(u))}
           <tr>
             <td class="admin-cell-primary" data-label={headers[0]}>{@render userCell(u)}</td>
             <td data-label={headers[1]}>
@@ -286,7 +286,7 @@
     <!-- Phones: two lines like the users list instead of a five-row label grid. -->
     <ul class="audience-members-phone" aria-label={at("audience_members")}>
       {#each members.users as u (u.user_id)}
-        {@const badge = statusBadge(u)}
+        {const badge = $derived(statusBadge(u))}
         <li class="audience-member-card">
           <div class="audience-member-head">
             {@render userCell(u)}

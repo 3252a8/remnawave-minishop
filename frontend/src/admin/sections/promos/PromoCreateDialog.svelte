@@ -92,8 +92,10 @@
     </div>
 
     <div
-      class="admin-promo-settings-grid"
-      class:admin-promo-balance-selected={Boolean(draft.balance_amount_minor)}
+      class={[
+        "admin-promo-settings-grid",
+        { "admin-promo-balance-selected": Boolean(draft.balance_amount_minor) },
+      ]}
     >
       <section class="admin-editor-section admin-promo-editor-section admin-promo-basics-section">
         <header class="admin-editor-section-head">

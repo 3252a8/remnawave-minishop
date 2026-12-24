@@ -18,7 +18,7 @@
   ]);
 </script>
 
-<div class="admin-promo-field-shell" class:is-dirty={dirty}>
+<div class={["admin-promo-field-shell", { "is-dirty": dirty }]}>
   <AdminField label={at("promo_user_limit_label")}>
     <AdminSelect
       {items}
@@ -32,7 +32,7 @@
   {/if}
 </div>
 {#if mode === "limited"}
-  <div class="admin-promo-field-shell" class:is-dirty={dirty}>
+  <div class={["admin-promo-field-shell", { "is-dirty": dirty }]}>
     <AdminField
       label={at("promo_user_limit_count")}
       hint={value === 0 ? at("promo_user_limit_invalid") : undefined}

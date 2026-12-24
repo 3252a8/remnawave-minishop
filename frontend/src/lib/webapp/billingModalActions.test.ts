@@ -24,6 +24,7 @@ function makeActions(overrides: TestOverrides = {}) {
       openTopupModal: vi.fn(),
     },
     devicesEnabled: () => state.devicesEnabled,
+    refreshProfile: vi.fn(),
     devicesStore: {
       disconnectDevice: vi.fn(),
       loadDevices: vi.fn(),
@@ -100,11 +101,13 @@ describe("createBillingModalActions", () => {
   it("passes the current device availability to device actions", () => {
     const { actions, deps, state } = makeActions();
 
+    actions.loadDevices();
     actions.loadDevices(true);
     state.devicesEnabled = false;
     actions.disconnectDevice();
 
-    expect(deps.devicesStore.loadDevices).toHaveBeenCalledWith(true, true);
+    expect(deps.devicesStore.loadDevices).toHaveBeenCalledExactlyOnceWith(true, false);
+    expect(deps.refreshProfile).toHaveBeenCalledOnce();
     expect(deps.devicesStore.disconnectDevice).toHaveBeenCalledWith(false);
   });
 });

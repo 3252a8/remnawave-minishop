@@ -71,9 +71,10 @@
 </script>
 
 <div
-  class="admin-promo-effect-row partner-assignment"
-  class:is-disabled={disabled}
-  class:is-selected={Boolean(partnerId) || (assigning && !disabled)}
+  class={[
+    "admin-promo-effect-row partner-assignment",
+    { "is-disabled": disabled, "is-selected": Boolean(partnerId) || (assigning && !disabled) },
+  ]}
 >
   <Checkbox
     checked={!disabled && (Boolean(partnerId) || assigning)}

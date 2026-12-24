@@ -7,7 +7,7 @@ describe("demo document navigation persistence", () => {
   it("restores nested documents after navigation and retains updates and deletion", () => {
     const storage = new Map<string, string>();
     vi.stubGlobal("window", {
-      sessionStorage: {
+      localStorage: {
         getItem: (key: string) => storage.get(key) ?? null,
         setItem: (key: string, value: string) => storage.set(key, value),
       },
@@ -31,13 +31,13 @@ describe("demo document navigation persistence", () => {
     '{"slug":"guide"}',
     '[null, {}, {"slug":"guide","title":3,"markdown":"text"}]',
   ])("ignores malformed stored data %s", (raw) => {
-    vi.stubGlobal("window", { sessionStorage: { getItem: () => raw } });
+    vi.stubGlobal("window", { localStorage: { getItem: () => raw } });
     expect(loadDemoDocuments().size).toBe(0);
   });
 
   it("keeps storage failures from breaking the demo", () => {
     vi.stubGlobal("window", {
-      sessionStorage: {
+      localStorage: {
         getItem: () => {
           throw new Error("blocked");
         },

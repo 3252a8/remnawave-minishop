@@ -767,6 +767,17 @@
   gap: 10px;
 }
 
+/* The scrollbar lies over the list: the requests are as wide as the tabs above them and
+   give way only while there is something to scroll. */
+.support-ticket-list-scroll {
+  scrollbar-gutter: auto;
+}
+
+.support-ticket-list-scroll:has(> .scroll-area__scrollbar[data-orientation="vertical"])
+  :is(.ticket-list, .support-user-list-skeleton) {
+  padding-right: 14px;
+}
+
 .support-list-card .empty-card {
   display: grid;
   min-height: 180px;
@@ -1842,7 +1853,6 @@
   .support-list-card .ticket-list,
   .support-user-list-skeleton {
     align-content: start;
-    padding-right: 4px;
   }
 
   .support-list-card .support-list-probe {

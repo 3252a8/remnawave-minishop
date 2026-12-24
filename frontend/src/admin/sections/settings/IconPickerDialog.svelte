@@ -51,7 +51,7 @@
   class="admin-icon-picker-dialog"
 >
   {#if open}
-    {@const CurrentIcon = iconComponent(currentIconName)}
+    {const CurrentIcon = $derived(iconComponent(currentIconName))}
     <div class="admin-icon-picker-body">
       <div class="admin-icon-picker-current">
         <span class="admin-icon-picker-current-preview" aria-hidden="true">
@@ -90,10 +90,9 @@
       <ScrollArea class="admin-icon-picker-scroll" maxHeight="min(52vh, 460px)">
         <div class="admin-icon-picker-grid">
           {#each options as iconName}
-            {@const Icon = iconComponent(iconName)}
+            {const Icon = $derived(iconComponent(iconName))}
             <button
-              class:active={currentIconName === iconName}
-              class="admin-icon-picker-option"
+              class={["admin-icon-picker-option", { active: currentIconName === iconName }]}
               type="button"
               onclick={() => onSelect(iconName)}
             >

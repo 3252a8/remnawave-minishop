@@ -9,7 +9,10 @@ from bot.app.web.context import (
 )
 from bot.plugins.packages import package_root, read_state
 from bot.services.account_roles import is_admin
+from bot.services.admin_api_tokens import bearer_admin_api_token
 from db.dal import user_dal
+
+from .api_token_auth import authenticate_admin_api_token
 
 
 def _require_admin_user_id(request: web.Request) -> int:
@@ -46,6 +49,15 @@ async def admin_auth_middleware(
     if not request.path.startswith("/api/admin"):
         return await handler(request)
 
+    api_token = bearer_admin_api_token(request.headers.get("Authorization", ""))
+    if api_token is not None:
+
+        async def token_handler(authorized: web.Request) -> web.StreamResponse:
+            _check_plugin_generation(authorized)
+            return await handler(authorized)
+
+        return await authenticate_admin_api_token(request, token_handler, api_token)
+
     from bot.app.web.session import extract_authenticated_user_id
 
     user_id = extract_authenticated_user_id(request)
@@ -65,6 +77,11 @@ async def admin_auth_middleware(
             if authorized and db_user.telegram_id is not None:
                 request["admin_telegram_id"] = int(db_user.telegram_id)
 
+    _check_plugin_generation(request)
+    return await handler(request)
+
+
+def _check_plugin_generation(request: web.Request) -> None:
     client_generation = request.headers.get("X-Minishop-Plugin-Generation")
     if client_generation is not None and request.get("admin_authorized", False):
         try:
@@ -76,5 +93,3 @@ async def admin_auth_middleware(
                 text=json.dumps({"ok": False, "error": "plugin_generation_changed"}),
                 content_type="application/json",
             )
-
-    return await handler(request)

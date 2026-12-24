@@ -45,6 +45,7 @@
     devicesStore: DevicesStore;
     disconnectDevice: VoidAction;
     emailAuthEnabled?: boolean;
+    currentLang?: string;
     checkoutAddonValueAnimationEnabled?: boolean;
     checkoutAddonEditorExpandedByDefault?: boolean;
     subscriptionReissueDialogOpen?: boolean;
@@ -70,6 +71,7 @@
     singleTariffMode?: boolean;
     subscription?: SubscriptionView;
     subscriptionPurchaseDescription?: string;
+    subscriptionPurchaseNotice?: string;
     t: Translate;
     tariffCatalog?: TariffView[];
     tariffMode?: boolean;
@@ -93,6 +95,7 @@
     devicesStore,
     disconnectDevice,
     emailAuthEnabled = true,
+    currentLang = "ru",
     checkoutAddonValueAnimationEnabled = true,
     checkoutAddonEditorExpandedByDefault = false,
     subscriptionReissueDialogOpen = false,
@@ -118,6 +121,7 @@
     singleTariffMode = false,
     subscription = {},
     subscriptionPurchaseDescription = "",
+    subscriptionPurchaseNotice = "",
     t,
     tariffCatalog = [],
     tariffMode = false,
@@ -225,6 +229,8 @@
   checkoutPromoExactSubscriptionDays={billingStore.checkoutPromoExactSubscriptionDays}
   checkoutPromoMinTrafficGb={billingStore.checkoutPromoMinTrafficGb}
   checkoutAddonPreset={billingStore.checkoutAddonPreset}
+  planRequested={billingStore.paymentPlanRequested}
+  {currentLang}
   applyCheckoutPromo={billingStore.applyCheckoutPromo}
   clearCheckoutPromo={billingStore.clearCheckoutPromo}
   setCheckoutPromoInput={billingStore.setCheckoutPromoInput}
@@ -241,6 +247,7 @@
   {singleTariffMode}
   {subscription}
   {subscriptionPurchaseDescription}
+  {subscriptionPurchaseNotice}
   {tariffCatalog}
   {tariffMode}
   closeDeviceDisconnectDialog={devicesStore.closeDeviceDisconnectDialog}
@@ -290,7 +297,8 @@
 />
 
 <TariffDialogs
-  currentLang={user.language_code || "ru"}
+  {currentLang}
+  tariffOrder={tariffCatalog.map((tariff) => tariff.key)}
   {api}
   profileBalance={balance}
   bind:changeConfirmOpen={billingStore.changeConfirmOpen}
@@ -318,6 +326,7 @@
   checkoutPromoAppliesTo={billingStore.checkoutPromoAppliesTo}
   checkoutPromoMinSubscriptionDays={billingStore.checkoutPromoMinSubscriptionDays}
   checkoutPromoMinTrafficGb={billingStore.checkoutPromoMinTrafficGb}
+  checkoutPromoTrafficMultiplier={billingStore.checkoutPromoTrafficMultiplier}
   applyCheckoutPromo={billingStore.applyCheckoutPromo}
   clearCheckoutPromo={billingStore.clearCheckoutPromo}
   setCheckoutPromoInput={billingStore.setCheckoutPromoInput}

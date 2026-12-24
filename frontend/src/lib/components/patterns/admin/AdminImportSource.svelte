@@ -71,8 +71,7 @@
 
 {#if method === "archive"}
   <section
-    class="import-drop"
-    class:dragging
+    class={["import-drop", { dragging }]}
     aria-label={labels.drop}
     ondragover={(event) => {
       event.preventDefault();

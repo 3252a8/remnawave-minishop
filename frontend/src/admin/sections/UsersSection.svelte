@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import {
     directoryFilterOptions,
     panelFilterOptions,
@@ -6,7 +6,7 @@
   } from "$lib/admin/directoryFilterOptions";
   import { getTariffsStore, getUsersStore } from "$lib/admin/context";
   import { onMount } from "svelte";
-  import { trafficOfLabel } from "../../lib/admin/format.js";
+  import { formatPaymentTotals, trafficOfLabel } from "../../lib/admin/format.js";
   import { TableHandler } from "@vincjo/datatables";
   import UsersView from "./users/UsersView.svelte";
   import type { AdminUser } from "../../lib/admin/stores/usersStore";
@@ -21,6 +21,7 @@
   } from "../../lib/admin/usersRouteFilters";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import { tariffFilterOptions } from "$lib/admin/subscriptionPlans";
+  import { isUserSource, userSourceLabel } from "$lib/admin/userSources";
   import { openUserRelationshipsGraph, userRelationshipsRoute } from "$lib/admin/userRelationships";
   import UserRelationshipsGraph from "./users/UserRelationshipsGraph.svelte";
 
@@ -355,7 +356,12 @@
   }
 
   function rowPaymentsTotal(user: AdminUser): string {
-    return fmtMoney(user?.payments_total_amount ?? 0, user?.payments_currency || "RUB");
+    return formatPaymentTotals(
+      user?.payments_by_currency,
+      fmtMoney,
+      user?.payments_total_amount,
+      user?.payments_currency
+    );
   }
 
   function rowBalance(user: AdminUser, source: "user" | "partner"): string {
@@ -406,9 +412,11 @@
           const display =
             key === "payments"
               ? at(value === "paid" ? "users_advanced_paid" : "users_advanced_unpaid")
-              : key === "squad"
-                ? (tariffsStore.panelSquads.find(({ uuid }) => uuid === value)?.name ?? value)
-                : value;
+              : key === "source" && isUserSource(value)
+                ? userSourceLabel(at, value)
+                : key === "squad"
+                  ? (tariffsStore.panelSquads.find(({ uuid }) => uuid === value)?.name ?? value)
+                  : value;
           return { key, label: at(`users_advanced_${key}`), value: display };
         }),
         ...usersExtensionFilterOptions.map((filter) => {

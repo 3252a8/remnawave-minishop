@@ -226,7 +226,7 @@
       <div class="admin-field-label">
         <span>{at("user_message_delivery", {}, "Delivery channels")}</span>
         <div class="admin-user-message-channels">
-          <label class="admin-check" class:is-disabled={!hasTelegram}>
+          <label class={["admin-check", { "is-disabled": !hasTelegram }]}>
             <Checkbox
               id="user-message-channel-telegram"
               name="user-message-channel-telegram"
@@ -239,7 +239,7 @@
                 >{at("user_message_no_telegram", {}, "no linked account")}</small
               >{/if}
           </label>
-          <label class="admin-check" class:is-disabled={!hasEmail}>
+          <label class={["admin-check", { "is-disabled": !hasEmail }]}>
             <Checkbox
               id="user-message-channel-email"
               name="user-message-channel-email"

@@ -225,10 +225,14 @@
 <div class="admin-promo-effect-options">
   {#each effectOptions as option (option.kind)}
     <div
-      class="admin-promo-effect-row"
-      class:is-selected={isEnabled(option.kind)}
-      class:is-disabled={exclusive || isIncompatible(option.kind)}
-      class:is-dirty={dirtyFields[option.kind]}
+      class={[
+        "admin-promo-effect-row",
+        {
+          "is-selected": isEnabled(option.kind),
+          "is-disabled": exclusive || isIncompatible(option.kind),
+          "is-dirty": dirtyFields[option.kind],
+        },
+      ]}
     >
       <Checkbox
         checked={isEnabled(option.kind)}
@@ -302,7 +306,7 @@
     </div>
   {/each}
   {#if !balanceSelected}
-    <div class="admin-promo-effect-mode" class:is-dirty={bonusModeDirty}>
+    <div class={["admin-promo-effect-mode", { "is-dirty": bonusModeDirty }]}>
       <label class="admin-promo-effect-mode-line">
         <Checkbox
           checked={fixedGrantRequiresCheckout()}

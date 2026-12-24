@@ -203,10 +203,14 @@
   </header>
   {#if defaultTheme}
     <section
-      class="default-theme-editor"
-      class:is-current={defaultThemeIsCurrent}
-      class:is-disabled={themesSaving}
-      class:is-dirty={isThemeDirty(defaultTheme)}
+      class={[
+        "default-theme-editor",
+        {
+          "is-current": defaultThemeIsCurrent,
+          "is-disabled": themesSaving,
+          "is-dirty": isThemeDirty(defaultTheme),
+        },
+      ]}
       aria-current={defaultThemeIsCurrent ? "true" : undefined}
     >
       <div class="default-theme-head">
@@ -296,7 +300,7 @@
         <section class="default-theme-panel">
           <h4><Type size={15} /> {at("appearance_typography", {}, "Typography")}</h4>
           <div class="appearance-select-grid">
-            <label class:is-dirty={isDefaultTokenDirty("font_sans")}>
+            <label class={{ "is-dirty": isDefaultTokenDirty("font_sans") }}>
               <span>
                 {at("appearance_font_ui", {}, "Interface")}
                 {#if isDefaultTokenDirty("font_sans")}
@@ -316,7 +320,7 @@
                 onValueChange={defaultFontSelectHandler("font_sans")}
               />
             </label>
-            <label class:is-dirty={isDefaultTokenDirty("font_logo")}>
+            <label class={{ "is-dirty": isDefaultTokenDirty("font_logo") }}>
               <span>
                 {at("appearance_font_brand", {}, "Brand")}
                 {#if isDefaultTokenDirty("font_logo")}
@@ -336,7 +340,7 @@
                 onValueChange={defaultFontSelectHandler("font_logo")}
               />
             </label>
-            <label class:is-dirty={isDefaultTokenDirty("font_mono")}>
+            <label class={{ "is-dirty": isDefaultTokenDirty("font_mono") }}>
               <span>
                 {at("appearance_font_mono", {}, "Mono")}
                 {#if isDefaultTokenDirty("font_mono")}
@@ -398,8 +402,10 @@
             {at("appearance_shape_logo", {}, "Shape and logo")}
           </h4>
           <div
-            class="appearance-logo-scale-row appearance-default-scale-row"
-            class:is-dirty={isDefaultTokenDirty("radius")}
+            class={[
+              "appearance-logo-scale-row appearance-default-scale-row",
+              { "is-dirty": isDefaultTokenDirty("radius") },
+            ]}
           >
             <span class="appearance-logo-scale-label">
               {at("appearance_radius", {}, "Radius")}
@@ -432,8 +438,10 @@
             </span>
           </div>
           <div
-            class="appearance-logo-scale-row appearance-default-scale-row"
-            class:is-dirty={isDefaultTokenDirty("transparency")}
+            class={[
+              "appearance-logo-scale-row appearance-default-scale-row",
+              { "is-dirty": isDefaultTokenDirty("transparency") },
+            ]}
           >
             <span class="appearance-logo-scale-label">
               {at("appearance_transparency", {}, "Transparency")}
@@ -499,7 +507,7 @@
         </p>
         <div class="appearance-home-elements-grid">
           {#each HOME_ELEMENT_VISIBILITY_FIELDS as field (field.token)}
-            <label class:is-dirty={isDefaultTokenDirty(field.token)}>
+            <label class={{ "is-dirty": isDefaultTokenDirty(field.token) }}>
               <span>
                 {at(field.labelKey, {}, field.label)}
                 {#if isDefaultTokenDirty(field.token)}
@@ -522,7 +530,7 @@
 
       <div class="default-theme-token-grid">
         {#each TOKEN_GROUPS as group (group.title)}
-          {@const GroupIcon = group.icon}
+          {const GroupIcon = $derived(group.icon)}
           <section class="default-theme-panel">
             <h4>
               <GroupIcon size={15} />
@@ -530,11 +538,13 @@
             </h4>
             <div class="appearance-token-list">
               {#each group.items as item (item[0])}
-                {@const tokenKey = item[0]}
-                {@const tokenLabel = at(item[1], {}, item[2])}
+                {const tokenKey = $derived(item[0])}
+                {const tokenLabel = $derived(at(item[1], {}, item[2]))}
                 <label
-                  class="appearance-token-control"
-                  class:is-dirty={isDefaultTokenDirty(tokenKey)}
+                  class={[
+                    "appearance-token-control",
+                    { "is-dirty": isDefaultTokenDirty(tokenKey) },
+                  ]}
                 >
                   <span>
                     {tokenLabel}

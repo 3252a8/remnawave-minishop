@@ -81,6 +81,51 @@ def test_update_changes_compare_exact_builds_and_link_the_merged_branch(monkeypa
     assert session.get.call_args.kwargs["params"]["ref_name"] == f"{base}..{target}"
 
 
+def test_update_changes_announce_only_what_the_range_wrote():
+    merged, fix, feature = (letter * 40 for letter in "abc")
+
+    def commit(sha: str) -> str:
+        return f"[{sha[:8]}](https://gitlab.com/3252a8/remnawave-minishop/-/commit/{sha})"
+
+    compare = (
+        "[Сравнить с v1.0.0](https://gitlab.com/3252a8/remnawave-minishop/-/compare/v1.0.0...dev)."
+    )
+    before = (
+        "# Список изменений\n\n## dev\n\n### Добавлено\n\n"
+        f"- Можно выбрать шаблон.\n  Редактор сохраняет копию.\n  {commit(merged)}\n\n"
+        "- Подсказка у кнопки. Она закрывается крестиком. Её можно открыть снова.\n\n"
+        f"### При обновлении\n\n- Миграция 0157 создаёт таблицы.\n\n{compare}\n\n"
+        "## v1.0.0\n\n### Добавлено\n\n- Старое.\n"
+    )
+    after = (
+        "# Список изменений\n\n## dev\n\n### Добавлено\n\n"
+        f"- Токены для интеграций.\n  {commit(feature)}\n\n"
+        "- Можно выбрать шаблон.\n  Рисунок «Афиши» затухает плавно.\n"
+        f"  Редактор сохраняет копию.\n  {commit(merged)} {commit(fix)}\n\n"
+        "- Подсказка у кнопки.\n\n"
+        "### При обновлении\n\n- Миграция 0157 создаёт таблицы.\n\n"
+        f"- Миграция 0159 создаёт таблицу токенов.\n\n{compare}\n\n"
+        "## v1.0.0\n\n### Добавлено\n\n- Старое.\n"
+    )
+    commits = [
+        core_update_changes.UpdateCommit(revision=sha, title="", pull=pull)
+        for sha, pull in ((feature, None), (fix, 168))
+    ]
+
+    entries = core_update_changes.compare_entries(
+        before, after.replace("\n", "\r\n"), commits, complete=True
+    )
+
+    # A bullet that stops being the last of its section is not new, the compare
+    # link below a list belongs to no bullet, an extended bullet shows only the
+    # extension and a shortened one shows nothing.
+    assert [(e.category, e.text, e.revisions, e.pulls) for e in entries] == [
+        ("added", "Токены для интеграций.", [feature], []),
+        ("added", "Рисунок «Афиши» затухает плавно.", [fix], [168]),
+        ("upgrade", "Миграция 0159 создаёт таблицу токенов.", [], []),
+    ]
+
+
 def test_update_changes_locale_keys_match():
     keys = [
         {
@@ -456,6 +501,19 @@ def test_installer_profile_reuses_data_inside_the_deployment_volume(tmp_path, mo
     host.validate_mounts(model, directory)
     assert model["volumes"]["minishop-updater-data-root"]["driver_opts"]["device"] == str(directory)
     assert services["migrate"]["volumes"][0]["volume"] == {"subpath": "data", "nocopy": True}
+
+
+def test_host_selects_registry_only_for_exact_official_image_references():
+    host = host_executor()
+    backend = f"3252a8/remnawave-minishop-backend:{host.MARKER}"
+    assert host.image_registry("backend", backend) == "docker.io"
+    assert host.image_registry("migrate", f"docker.io/{backend}") == "docker.io"
+    assert host.image_registry("migrate", f"ghcr.io/{backend}") == "ghcr.io"
+    for image in (f"mirror.example/ghcr.io/{backend}", f"ghcr.io/{backend}-other"):
+        with pytest.raises(ValueError, match="Expected official Minishop images"):
+            host.image_registry("backend", image)
+    with pytest.raises(ValueError, match="Expected official Minishop images"):
+        host.image_registry("worker", backend)
 
 
 def test_host_uses_the_same_redis_database_and_namespace_as_the_application():

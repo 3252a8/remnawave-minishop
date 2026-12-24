@@ -35,6 +35,8 @@ _SUBSCRIPTION_SNAPSHOT_FIELDS = (
     "duration_months",
     "is_active",
     "provider",
+    "status_from_panel",
+    "suppress_early_expiry_notifications",
     "provider_period_end_at",
     "auto_renew_enabled",
     "auto_renew_consent_version",
@@ -73,6 +75,7 @@ _DATETIME_FIELDS = frozenset(
 _BOOLEAN_FIELDS = frozenset(
     {
         "is_active",
+        "suppress_early_expiry_notifications",
         "auto_renew_enabled",
         "premium_is_limited",
         "premium_unlimited_override",
@@ -625,11 +628,15 @@ async def reverse_payment_fulfillment(
                             ["end_date"],
                         )
                 continue
+            # Older payment snapshots do not contain the grant status and reminder flag.
             changed_fields = [
                 field
                 for field in _SUBSCRIPTION_SNAPSHOT_FIELDS
-                if before_subscription is None
-                or before_subscription.get(field) != after_subscription.get(field)
+                if field in after_subscription
+                and (
+                    before_subscription is None
+                    or before_subscription.get(field) != after_subscription.get(field)
+                )
             ]
             if not changed_fields:
                 continue

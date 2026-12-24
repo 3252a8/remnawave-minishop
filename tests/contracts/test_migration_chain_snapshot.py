@@ -167,6 +167,14 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0153_subscription_provider_period_end",
     "0154_home_banner_action",
     "0155_promo_per_user_limit",
+    "0156_audience_tariffs",
+    "0157_checkout_layouts",
+    "0159_admin_api_tokens",
+    "0158_payment_delivery",
+    "0160_audience_sources",
+    "0161_audience_ended_purchases",
+    "0162_broadcast_channels",
+    "0163_support_help",
 ]
 
 

@@ -105,7 +105,7 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
                     assert reward.status == "awaiting_payment"
                 else:
                     assert reward is None
-            return redirect.value
+            return redirect.value, reward.id if reward else None
         finally:
             await engine.dispose()
 
@@ -123,7 +123,7 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
         patch.object(auth_oauth, "_invalidate_webapp_user_caches", AsyncMock()),
         patch.object(auth_oauth, "_probe_telegram_notifications_for_user_id", AsyncMock()),
     ):
-        finished = asyncio.run(callback_with_history())
+        finished, reward_grant_id = asyncio.run(callback_with_history())
     if banned:
         assert finished.location == "/settings/security?telegram_auth=banned"
         emit.assert_not_awaited()
@@ -135,6 +135,7 @@ def test_link_callback_round_trips_signed_state_and_keeps_email_account(
             user_id=-100,
             telegram_id=42,
             first_link=previous_telegram_id is None,
+            reward_grant_id=reward_grant_id,
             email="alice@example.test",
         )
     )

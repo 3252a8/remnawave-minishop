@@ -128,6 +128,8 @@ type SettingsStoreOptions = {
   queryClient?: AdminQueryClient | null;
 };
 type LoadSettingsOptions = { refresh?: boolean };
+/** `only` saves these keys and leaves every other pending change pending. */
+type SaveSettingsOptions = { only?: readonly string[] };
 export type SettingsStore = SettingsState & {
   loadFeatures: () => Promise<void>;
   loadSettings: (options?: LoadSettingsOptions) => Promise<void>;
@@ -145,7 +147,8 @@ export type SettingsStore = SettingsState & {
   setFieldValue: (key: string, value: unknown) => void;
   resetField: (field: Pick<SettingField, "key" | "overridden">) => void;
   saveSettings: (
-    onSettingsSaved?: (payload: SettingsSavedPayload) => void | Promise<void>
+    onSettingsSaved?: (payload: SettingsSavedPayload) => void | Promise<void>,
+    options?: SaveSettingsOptions
   ) => Promise<boolean>;
 };
 
@@ -338,7 +341,15 @@ export function createSettingsStore({
     const deletedKeys = new Set(deletes);
     updateState((s) => ({
       ...s,
-      settingsDirty: {},
+      settingsDirty: Object.fromEntries(
+        Object.entries(s.settingsDirty).filter(([key, change]) => {
+          // Typed while the request ran: it is not what was saved.
+          const sent = deletedKeys.has(key)
+            ? change.deleted
+            : !change.deleted && JSON.stringify(updates[key]) === JSON.stringify(change.value);
+          return !sent;
+        })
+      ),
       requiredChannelDiagnostics:
         Object.prototype.hasOwnProperty.call(updates, "REQUIRED_CHANNEL_ID") ||
         deletedKeys.has("REQUIRED_CHANNEL_ID")
@@ -373,10 +384,14 @@ export function createSettingsStore({
   }
 
   async function saveSettings(
-    onSettingsSaved?: (payload: SettingsSavedPayload) => void | Promise<void>
+    onSettingsSaved?: (payload: SettingsSavedPayload) => void | Promise<void>,
+    { only }: SaveSettingsOptions = {}
   ): Promise<boolean> {
-    const dirty = snapshotForPayload(state.settingsDirty);
-    const savers = [...extraSavers];
+    const pending = snapshotForPayload(state.settingsDirty);
+    const dirty = only
+      ? Object.fromEntries(Object.entries(pending).filter(([key]) => only.includes(key)))
+      : pending;
+    const savers = only ? [] : [...extraSavers];
     if (!Object.keys(dirty).length && !savers.length) return true;
     const kumaField = state.settingsSections
       .flatMap((section) => section.fields)
@@ -384,6 +399,7 @@ export function createSettingsStore({
     const dirtyKumaUrl = dirty.SERVER_STATUS_KUMA_URL;
     const kumaUrl = dirtyKumaUrl && !dirtyKumaUrl.deleted ? dirtyKumaUrl.value : kumaField?.value;
     if (
+      !only &&
       effectiveServerStatusProvider(state.settingsSections, dirty) === "uptime-kuma" &&
       !isKumaStatusPageUrlValid(kumaUrl)
     ) {

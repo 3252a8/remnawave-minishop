@@ -1,5 +1,6 @@
 import csv
 import io
+from datetime import UTC, datetime, timedelta
 
 from aiohttp import web
 from sqlalchemy import String, and_, case, cast, func, or_, select
@@ -92,6 +93,19 @@ async def admin_payments_list_route(request: web.Request) -> web.Response:
     sort = str(request.query.get("sort") or "date_desc").lower()
     search = str(request.query.get("search") or "").strip()
     user_filter = payment_user_search(search)
+    review_receipts = request.query.get("receipt") == "review"
+    if review_receipts:
+        cutoff = datetime.now(UTC) - timedelta(minutes=10)
+        user_filter = and_(
+            user_filter,
+            or_(
+                Payment.lknpd_receipt_status == "failed",
+                and_(
+                    Payment.lknpd_receipt_status.in_(("sending", "pending")),
+                    or_(Payment.lknpd_receipt_at.is_(None), Payment.lknpd_receipt_at <= cutoff),
+                ),
+            ),
+        )
 
     async with async_session_factory() as session:
         from sqlalchemy.orm import selectinload
@@ -169,7 +183,7 @@ async def admin_payments_list_route(request: web.Request) -> web.Response:
                     .where(user_filter)
                 )
             ).scalar_one()
-            if search
+            if search or review_receipts
             else await payment_dal.get_all_payments_count(session)
         )
 

@@ -523,8 +523,7 @@
       {at("relationships_missing", {}, "This user has no connections in the graph.")}
     </p>{/if}
   <div
-    class="relationships-workspace"
-    class:has-selection={Boolean(selected)}
+    class={["relationships-workspace", { "has-selection": Boolean(selected) }]}
     style:display={failed || (!loading && !subset.users.length) ? "none" : undefined}
   >
     <div class="relationships-stage" aria-busy={loading || layoutBusy}>
@@ -544,9 +543,13 @@
           {#each positioned as item (item.user.user_id)}
             <button
               type="button"
-              class="relationships-node"
-              class:expired={item.user.subscription_expired === true}
-              class:selected={selectedId === String(item.user.user_id)}
+              class={[
+                "relationships-node",
+                {
+                  expired: item.user.subscription_expired === true,
+                  selected: selectedId === String(item.user.user_id),
+                },
+              ]}
               style={`width:${cardWidth}px;height:${cardHeight}px;transform:translate(${item.x}px,${item.y}px)`}
               data-graph-user-id={item.user.user_id}
               aria-label={at(
@@ -604,9 +607,10 @@
         <h3>{at("relationships_connections", {}, "Connections")}</h3>
         <ul>
           {#each selectedEdges as edge (`${edge.kind}-${edge.source}-${edge.target}`)}
-            {@const otherId =
-              String(edge.source) === selectedId ? String(edge.target) : String(edge.source)}
-            {@const other = byId.get(otherId)}
+            {const otherId = $derived(
+              String(edge.source) === selectedId ? String(edge.target) : String(edge.source)
+            )}
+            {const other = $derived(byId.get(otherId))}
             <li data-relationship-kind={edge.kind}>
               <span
                 >{edge.kind === "partner"

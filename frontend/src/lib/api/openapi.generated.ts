@@ -889,6 +889,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/api-tokens": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Api Tokens List */
+    get: operations["get_admin_api_tokens_list_route"];
+    put?: never;
+    /** Admin Api Token Create */
+    post: operations["post_admin_api_token_create_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/api-tokens/{token_id}/revoke": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Api Token Revoke */
+    post: operations["post_admin_api_token_revoke_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/appearance/favicon": {
     parameters: {
       query?: never;
@@ -1214,6 +1249,111 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/checkout-layouts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Checkout Layouts */
+    get: operations["get_admin_checkout_layouts_route"];
+    put?: never;
+    /** Admin Checkout Layout Copy */
+    post: operations["post_admin_checkout_layout_copy_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/active": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Checkout Layout Active */
+    put: operations["put_admin_checkout_layout_active_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/assets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Checkout Pictures */
+    get: operations["get_admin_checkout_pictures_route"];
+    put?: never;
+    /** Admin Checkout Layout Asset Upload */
+    post: operations["post_admin_checkout_layout_asset_upload_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/assets/{sha256}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Admin Checkout Picture Delete */
+    delete: operations["delete_admin_checkout_picture_delete_route"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Checkout Layout Import */
+    post: operations["post_admin_checkout_layout_import_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/checkout-layouts/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Checkout Layout Save */
+    put: operations["put_admin_checkout_layout_save_route"];
+    post?: never;
+    /** Admin Checkout Layout Delete */
+    delete: operations["delete_admin_checkout_layout_delete_route"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/core-updates": {
     parameters: {
       query?: never;
@@ -1473,6 +1613,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/help": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Help Layout */
+    put: operations["put_admin_help_layout_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/help/articles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Help Article Switch */
+    put: operations["put_admin_help_article_switch_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/help/starters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Help Starters */
+    post: operations["post_admin_help_starters_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/home/banners": {
     parameters: {
       query?: never;
@@ -1520,6 +1711,23 @@ export interface paths {
     get: operations["get_admin_logs_route"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/mcp": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Mcp */
+    post: operations["post_admin_mcp_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3487,6 +3695,23 @@ export interface paths {
     patch: operations["patch_admin_user_notification_preferences_route"];
     trace?: never;
   };
+  "/api/admin/users/{user_id}/offline-payment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin User Offline Payment */
+    post: operations["post_admin_user_offline_payment_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/users/{user_id}/premium-override": {
     parameters: {
       query?: never;
@@ -4108,6 +4333,23 @@ export interface paths {
     };
     /** Bootstrap */
     get: operations["get_bootstrap_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/checkout-layouts/assets/{sha256}.{ext}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Checkout Layout Asset */
+    get: operations["get_checkout_layout_asset_route"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4948,6 +5190,40 @@ export interface paths {
     put?: never;
     /** Subscription Reissue */
     post: operations["post_subscription_reissue_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/support/help": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Support Help */
+    get: operations["get_support_help_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/support/help/helped": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Support Help Vote */
+    post: operations["post_support_help_vote_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -6040,6 +6316,82 @@ export interface components {
         [key: string]: number;
       };
     };
+    /** AdminApiAreaOut */
+    AdminApiAreaOut: {
+      /** Area */
+      area: string;
+      /** High Risk Read */
+      high_risk_read: boolean;
+      /** High Risk Write */
+      high_risk_write: boolean;
+      /** Read Operations */
+      read_operations: number;
+      /** Write Operations */
+      write_operations: number;
+    };
+    /** AdminApiTokenCreateBody */
+    AdminApiTokenCreateBody: {
+      /**
+       * Expires In Days
+       * @default 90
+       */
+      expires_in_days: number | null;
+      /** Name */
+      name: string;
+      /** Scopes */
+      scopes: string[];
+    };
+    /** AdminApiTokenCreatedOut */
+    AdminApiTokenCreatedOut: {
+      /** Secret */
+      secret: string;
+      token: components["schemas"]["AdminApiTokenOut"];
+    };
+    /** AdminApiTokenOut */
+    AdminApiTokenOut: {
+      /** Created At */
+      created_at: string | null;
+      /** Expires At */
+      expires_at: string | null;
+      /** Is Own */
+      is_own: boolean;
+      /** Last Used At */
+      last_used_at: string | null;
+      /** Last Used Ip */
+      last_used_ip: string | null;
+      /** Name */
+      name: string;
+      /** Owner Label */
+      owner_label: string | null;
+      /** Owner User Id */
+      owner_user_id: number;
+      /** Revoked At */
+      revoked_at: string | null;
+      /** Scopes */
+      scopes: string[];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "active" | "expired" | "revoked";
+      /** Token Hint */
+      token_hint: string;
+      /** Token Id */
+      token_id: number;
+    };
+    /** AdminApiTokensListOut */
+    AdminApiTokensListOut: {
+      /** Areas */
+      areas: components["schemas"]["AdminApiAreaOut"][];
+      /** Is Owner */
+      is_owner: boolean;
+      /** Mcp Path */
+      mcp_path: string;
+      /** Token Prefix */
+      token_prefix: string;
+      /** Tokens */
+      tokens: components["schemas"]["AdminApiTokenOut"][];
+    };
     /** AdminAudienceSnapshotOut */
     AdminAudienceSnapshotOut: {
       /** Date */
@@ -6048,6 +6400,34 @@ export interface components {
       free: number;
       /** Paid */
       paid: number;
+      /**
+       * Sources
+       * @description Users by where they came from: partner, invited, ad or self. A user with several sources counts under the first of these. Absent when the day has no breakdown.
+       * @default null
+       */
+      sources: {
+        [key: string]: number;
+      } | null;
+      /**
+       * Sources Restored
+       * @description The breakdown was estimated from current attributions after the fact.
+       * @default false
+       */
+      sources_restored: boolean;
+      /**
+       * Tariffs
+       * @description Users outside the trial segment by tariff key; an empty key means no tariff. Absent when the day has no breakdown.
+       * @default null
+       */
+      tariffs: {
+        [key: string]: number;
+      } | null;
+      /**
+       * Tariffs Restored
+       * @description The breakdown was estimated from purchases after the fact.
+       * @default false
+       */
+      tariffs_restored: boolean;
       /** Total */
       total: number;
       /** Trial */
@@ -6257,6 +6637,8 @@ export interface components {
        * @default false
        */
       email_enabled: boolean;
+      /** Plugin Channels */
+      plugin_channels?: components["schemas"]["AdminBroadcastChannelOut"][];
     };
     /** AdminBroadcastAudienceOut */
     AdminBroadcastAudienceOut: {
@@ -6299,6 +6681,16 @@ export interface components {
       /** Channels */
       channels?: string[];
       /**
+       * Draft Id
+       * @default null
+       */
+      draft_id: number | null;
+      /**
+       * Draft Updated At
+       * @default null
+       */
+      draft_updated_at: string | null;
+      /**
        * Email Subject
        * @default
        */
@@ -6312,6 +6704,11 @@ export interface components {
        * @default null
        */
       exclude_blocked_telegram: boolean | null;
+      /**
+       * Save As Draft
+       * @default false
+       */
+      save_as_draft: boolean;
       /**
        * Scheduled At
        * @default null
@@ -6438,6 +6835,18 @@ export interface components {
        */
       url: string;
     };
+    /** AdminBroadcastChannelOut */
+    AdminBroadcastChannelOut: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /**
+       * Label Key
+       * @default null
+       */
+      label_key: string | null;
+    };
     /** AdminBroadcastCreateOut */
     AdminBroadcastCreateOut: {
       broadcast: components["schemas"]["AdminBroadcastOut"];
@@ -6498,6 +6907,8 @@ export interface components {
     AdminBroadcastListOut: {
       /** Broadcasts */
       broadcasts: components["schemas"]["AdminBroadcastOut"][];
+      /** Drafts */
+      drafts?: components["schemas"]["AdminBroadcastOut"][];
     };
     /** AdminBroadcastOut */
     AdminBroadcastOut: {
@@ -6505,6 +6916,12 @@ export interface components {
       broadcast_id: number;
       /** Buttons */
       buttons: components["schemas"]["AdminBroadcastButtonOut"][];
+      /** Channel Stats */
+      channel_stats?: {
+        [key: string]: {
+          [key: string]: number;
+        };
+      };
       /** Channels */
       channels: string[];
       /**
@@ -6573,6 +6990,11 @@ export interface components {
        * @default 0
        */
       successful_deliveries: number;
+      /**
+       * Survey Id
+       * @default null
+       */
+      survey_id: number | null;
       /** Target */
       target: string;
       /** Targets */
@@ -6606,6 +7028,8 @@ export interface components {
     AdminBroadcastPreviewBody: {
       /** Buttons */
       buttons?: components["schemas"]["AdminBroadcastButtonBody"][];
+      /** Channels */
+      channels?: string[];
       /**
        * Email Subject
        * @default
@@ -6796,6 +7220,7 @@ export interface components {
        * @default null
        */
       group_title: string | null;
+      help?: components["schemas"]["AdminHelpPlacementBody"] | null;
       /**
        * Markdown
        * @default
@@ -6831,6 +7256,7 @@ export interface components {
     AdminDocumentOut: {
       /** Group Title */
       group_title: string | null;
+      help: components["schemas"]["AdminHelpPlacementOut"] | null;
       /** Markdown */
       markdown: string;
       /**
@@ -6856,6 +7282,7 @@ export interface components {
        * @default null
        */
       group_title: string | null;
+      help?: components["schemas"]["AdminHelpPlacementBody"] | null;
       /**
        * Markdown
        * @default
@@ -6891,6 +7318,10 @@ export interface components {
     AdminDocumentsOut: {
       /** Documents */
       documents: components["schemas"]["AdminDocumentOut"][];
+      /** Help Revision */
+      help_revision: string;
+      /** Help Topics */
+      help_topics: components["schemas"]["AdminHelpTopicOut"][];
     };
     /** AdminGiftCreateBody */
     AdminGiftCreateBody: {
@@ -7098,6 +7529,117 @@ export interface components {
       /** @default null */
       panel_compatibility: components["schemas"]["AdminPanelCompatibilityOut"] | null;
     };
+    /** AdminHelpArticleSwitchBody */
+    AdminHelpArticleSwitchBody: {
+      /** Enabled */
+      enabled: boolean;
+      /** Slug */
+      slug: string;
+    };
+    /** AdminHelpArticleSwitchOut */
+    AdminHelpArticleSwitchOut: {
+      /** Enabled */
+      enabled: boolean;
+      /** Slug */
+      slug: string;
+    };
+    /**
+     * AdminHelpLayoutBody
+     * @description Every topic in order, each with the slugs of all its articles in order.
+     */
+    AdminHelpLayoutBody: {
+      /** Revision */
+      revision: string;
+      /** Topics */
+      topics: components["schemas"]["AdminHelpTopicBody"][];
+    };
+    /** AdminHelpLinkBody */
+    AdminHelpLinkBody: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
+    /** AdminHelpNewTopicBody */
+    AdminHelpNewTopicBody: {
+      /** Icon */
+      icon: string;
+      /** Title */
+      title: string;
+    };
+    /** AdminHelpPlacementBody */
+    AdminHelpPlacementBody: {
+      /**
+       * Action
+       * @default none
+       * @enum {string}
+       */
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      /**
+       * Enabled
+       * @default false
+       */
+      enabled: boolean;
+      link?: components["schemas"]["AdminHelpLinkBody"] | null;
+      new_topic?: components["schemas"]["AdminHelpNewTopicBody"] | null;
+      /** Topic */
+      topic: string;
+    };
+    /** AdminHelpPlacementOut */
+    AdminHelpPlacementOut: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      /** Enabled */
+      enabled: boolean;
+      /** Helped */
+      helped: number;
+      link: components["schemas"]["HelpLinkOut"] | null;
+      /** Position */
+      position: number;
+      /** Topic */
+      topic: string;
+      /** Wrote */
+      wrote: number;
+    };
+    /** AdminHelpStartersBody */
+    AdminHelpStartersBody: {
+      /** Language */
+      language: string;
+    };
+    /** AdminHelpStartersOut */
+    AdminHelpStartersOut: {
+      /** Added */
+      added: number;
+      /** Documents */
+      documents: components["schemas"]["AdminDocumentOut"][];
+      /** Help Revision */
+      help_revision: string;
+      /** Help Topics */
+      help_topics: components["schemas"]["AdminHelpTopicOut"][];
+    };
+    /** AdminHelpTopicBody */
+    AdminHelpTopicBody: {
+      /** Articles */
+      articles?: string[];
+      /** Icon */
+      icon: string;
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+    };
+    /** AdminHelpTopicOut */
+    AdminHelpTopicOut: {
+      /** Icon */
+      icon: string;
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+    };
     /** AdminInformationPageOut */
     AdminInformationPageOut: {
       /** Exists */
@@ -7148,6 +7690,61 @@ export interface components {
       page_size: number;
       /** Total */
       total: number;
+    };
+    /**
+     * AdminMcpMessage
+     * @description One JSON-RPC 2.0 request or notification of the Model Context Protocol.
+     */
+    AdminMcpMessage: {
+      /**
+       * Id
+       * @default null
+       */
+      id: number | string | null;
+      /**
+       * Jsonrpc
+       * @constant
+       */
+      jsonrpc: "2.0";
+      /** Method */
+      method: string;
+      /**
+       * Params
+       * @default null
+       */
+      params: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /**
+     * AdminMcpReply
+     * @description A JSON-RPC 2.0 response; notifications are answered with 202 and no body.
+     */
+    AdminMcpReply: {
+      /**
+       * Error
+       * @default null
+       */
+      error: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Id
+       * @default null
+       */
+      id: number | string | null;
+      /**
+       * Jsonrpc
+       * @constant
+       */
+      jsonrpc: "2.0";
+      /**
+       * Result
+       * @default null
+       */
+      result: {
+        [key: string]: unknown;
+      } | null;
     };
     /** AdminMeOut */
     AdminMeOut: {
@@ -8019,6 +8616,13 @@ export interface components {
     };
     /** AdminStatsOut */
     AdminStatsOut: {
+      /**
+       * Active Sources
+       * @description Users with an active subscription by where they came from: partner, invited, ad or self. A user with several sources counts under the first of these.
+       */
+      active_sources?: {
+        [key: string]: number;
+      };
       /** Active Tariffs */
       active_tariffs: components["schemas"]["AdminActiveTariffOut"][];
       /** Audience History */
@@ -8358,6 +8962,7 @@ export interface components {
        * @default null
        */
       created_at: string | null;
+      help_article?: components["schemas"]["SupportTicketHelpArticleOut"] | null;
       /**
        * Last Message At
        * @default null
@@ -9127,6 +9732,68 @@ export interface components {
       /** Note */
       note: string;
     };
+    /** AdminUserOfflinePaymentBody */
+    AdminUserOfflinePaymentBody: {
+      /** Amount */
+      amount: number;
+      /**
+       * Currency
+       * @default null
+       */
+      currency: string | null;
+      /**
+       * Method
+       * @enum {string}
+       */
+      method: "card" | "cash" | "other";
+      /**
+       * Note
+       * @default
+       */
+      note: string;
+      /**
+       * Notify User
+       * @description Send the usual payment message to the user after extending.
+       * @default true
+       */
+      notify_user: boolean;
+      /**
+       * Paid On
+       * Format: date
+       */
+      paid_on: string;
+      /**
+       * Period Days
+       * @description Days the payment bought: the subscription is extended by them. Leave out to mark the active subscription, granted without payment, as paid.
+       * @default null
+       */
+      period_days: number | null;
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /**
+       * Tariff Key
+       * @default null
+       */
+      tariff_key: string | null;
+    };
+    /** AdminUserOfflinePaymentOut */
+    AdminUserOfflinePaymentOut: {
+      /** Amount */
+      amount: number;
+      /** Currency */
+      currency: string;
+      /** Days */
+      days: number;
+      /** Extended */
+      extended: boolean;
+      /** Payment Id */
+      payment_id: number;
+      /** @default null */
+      subscription: components["schemas"]["AdminSubscriptionOut"] | null;
+    };
     /** AdminUserOut */
     AdminUserOut: {
       /**
@@ -9721,6 +10388,12 @@ export interface components {
        */
       registered_to: string;
       /**
+       * Source
+       * @default
+       * @enum {string}
+       */
+      source: "" | "partner" | "invited" | "ad" | "self";
+      /**
        * Squad
        * @default
        */
@@ -10179,6 +10852,116 @@ export interface components {
       premium_traffic?: components["schemas"]["CheckoutTrafficAddonConfig"];
       traffic?: components["schemas"]["CheckoutTrafficAddonConfig"];
     };
+    /** CheckoutBlock */
+    CheckoutBlock: {
+      /**
+       * Badge
+       * @default null
+       */
+      badge: ("auto" | "none") | number | null;
+      /**
+       * Current
+       * @default null
+       */
+      current: ("none" | "row" | "card" | "poster") | null;
+      /**
+       * Expanded
+       * @default null
+       */
+      expanded: boolean | null;
+      /**
+       * Figures
+       * @default null
+       */
+      figures: boolean | null;
+      /**
+       * Image Overflow
+       * @default null
+       */
+      image_overflow: boolean | null;
+      /**
+       * Label
+       * @default null
+       */
+      label: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Per Month
+       * @default null
+       */
+      per_month: boolean | null;
+      /**
+       * Result
+       * @default null
+       */
+      result: boolean | null;
+      /**
+       * Ribbon
+       * @default null
+       */
+      ribbon: boolean | null;
+      /**
+       * Scale
+       * @default null
+       */
+      scale: boolean | null;
+      /**
+       * Show
+       * @default null
+       */
+      show:
+        | (
+            | "image"
+            | "description"
+            | "traffic"
+            | "devices"
+            | "locations"
+            | "premium"
+            | "from_price"
+            | "label"
+            | "corner"
+          )[]
+        | null;
+      /**
+       * Switcher
+       * @default null
+       */
+      switcher: ("neighbours" | "names") | null;
+      /**
+       * Text
+       * @default null
+       */
+      text: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type:
+        | "header"
+        | "description"
+        | "text"
+        | "tariffs"
+        | "limits"
+        | "periods"
+        | "compare"
+        | "strategy"
+        | "addons"
+        | "amount"
+        | "delivery"
+        | "promo"
+        | "balance"
+        | "methods"
+        | "summary"
+        | "divider";
+      /**
+       * View
+       * @default null
+       */
+      view: string | null;
+    };
     /** CheckoutDeviceAddonConfig */
     CheckoutDeviceAddonConfig: {
       /**
@@ -10202,6 +10985,505 @@ export interface components {
        */
       stars_price_per_device: number | null;
     };
+    /**
+     * CheckoutLayout
+     * @description A complete template, as served to the Mini App and the admin editor.
+     */
+    CheckoutLayout: {
+      /**
+       * Animate Values
+       * @default true
+       */
+      animate_values: boolean;
+      /**
+       * Backdrop
+       * @default none
+       * @enum {string}
+       */
+      backdrop: "none" | "tariff" | "picture" | "object";
+      /**
+       * Based On
+       * @default null
+       */
+      based_on: string | null;
+      /** Blocks */
+      blocks: components["schemas"]["CheckoutBlock"][];
+      /**
+       * Density
+       * @enum {string}
+       */
+      density: "compact" | "regular" | "relaxed";
+      /**
+       * Flow
+       * @enum {string}
+       */
+      flow: "single" | "steps";
+      /**
+       * Haptics
+       * @default off
+       * @enum {string}
+       */
+      haptics: "off" | "light" | "medium" | "heavy";
+      /** Key */
+      key: string;
+      /**
+       * Motion
+       * @enum {string}
+       */
+      motion: "smooth" | "subtle" | "none";
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Preselect
+       * @enum {string}
+       */
+      preselect: "last_paid" | "shortest" | "best_per_month" | "longest";
+      /** Scenarios */
+      scenarios: {
+        [key: string]: components["schemas"]["CheckoutScenarioOverride"];
+      };
+      /**
+       * Schema Version
+       * @default 1
+       * @constant
+       */
+      schema_version: 1;
+      /** Skip Single Choice */
+      skip_single_choice: boolean;
+      surface?: components["schemas"]["CheckoutSurface"];
+      /** Tariffs */
+      tariffs: {
+        [key: string]: components["schemas"]["CheckoutTariffAppearance"];
+      };
+      typography: components["schemas"]["CheckoutTypography"];
+      window: components["schemas"]["CheckoutWindowSpec"];
+    };
+    /** CheckoutLayoutActiveBody */
+    CheckoutLayoutActiveBody: {
+      /** Key */
+      key: string | null;
+    };
+    /** CheckoutLayoutActiveOut */
+    CheckoutLayoutActiveOut: {
+      /** Active Key */
+      active_key: string | null;
+    };
+    /** CheckoutLayoutAssetOut */
+    CheckoutLayoutAssetOut: {
+      /** Sha256 */
+      sha256: string;
+      /** Url */
+      url: string;
+    };
+    /** CheckoutLayoutCopyBody */
+    CheckoutLayoutCopyBody: {
+      /** Based On */
+      based_on: string;
+      /**
+       * Name
+       * @default null
+       */
+      name: {
+        [key: string]: string;
+      } | null;
+    };
+    /**
+     * CheckoutLayoutDraft
+     * @description A template as written or imported; missing fields come from `based_on`.
+     */
+    CheckoutLayoutDraft: {
+      /**
+       * Animate Values
+       * @default null
+       */
+      animate_values: boolean | null;
+      /**
+       * Backdrop
+       * @default null
+       */
+      backdrop: ("none" | "tariff" | "picture" | "object") | null;
+      /**
+       * Based On
+       * @default null
+       */
+      based_on: string | null;
+      /**
+       * Blocks
+       * @default null
+       */
+      blocks: components["schemas"]["CheckoutBlock"][] | null;
+      /**
+       * Density
+       * @default null
+       */
+      density: ("compact" | "regular" | "relaxed") | null;
+      /**
+       * Flow
+       * @default null
+       */
+      flow: ("single" | "steps") | null;
+      /**
+       * Haptics
+       * @default null
+       */
+      haptics: ("off" | "light" | "medium" | "heavy") | null;
+      /**
+       * Key
+       * @default null
+       */
+      key: string | null;
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("smooth" | "subtle" | "none") | null;
+      /**
+       * Name
+       * @default null
+       */
+      name: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Preselect
+       * @default null
+       */
+      preselect: ("last_paid" | "shortest" | "best_per_month" | "longest") | null;
+      /**
+       * Scenarios
+       * @default null
+       */
+      scenarios: {
+        [key: string]: components["schemas"]["CheckoutScenarioOverride"];
+      } | null;
+      /**
+       * Schema Version
+       * @default null
+       */
+      schema_version: 1 | null;
+      /**
+       * Skip Single Choice
+       * @default null
+       */
+      skip_single_choice: boolean | null;
+      /** @default null */
+      surface: components["schemas"]["CheckoutSurfaceOverride"] | null;
+      /**
+       * Tariffs
+       * @default null
+       */
+      tariffs: {
+        [key: string]: components["schemas"]["CheckoutTariffAppearance"];
+      } | null;
+      /** @default null */
+      typography: components["schemas"]["CheckoutTypographyOverride"] | null;
+      /** @default null */
+      window: components["schemas"]["CheckoutWindowOverride"] | null;
+    };
+    /** CheckoutLayoutImportOut */
+    CheckoutLayoutImportOut: {
+      item: components["schemas"]["CheckoutLayoutItem"];
+      /** Missing Pictures */
+      missing_pictures: number;
+    };
+    /** CheckoutLayoutItem */
+    CheckoutLayoutItem: {
+      /** Based On */
+      based_on: string | null;
+      /** Builtin */
+      builtin: boolean;
+      /** Key */
+      key: string;
+      layout: components["schemas"]["CheckoutLayout"];
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+      /**
+       * State
+       * @default ok
+       * @enum {string}
+       */
+      state: "ok" | "partial" | "broken";
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /** CheckoutLayoutItemOut */
+    CheckoutLayoutItemOut: {
+      item: components["schemas"]["CheckoutLayoutItem"];
+    };
+    /** CheckoutLayoutListOut */
+    CheckoutLayoutListOut: {
+      /** Active Key */
+      active_key: string | null;
+      /** Layouts */
+      layouts: components["schemas"]["CheckoutLayoutItem"][];
+    };
+    /** CheckoutLayoutSaveBody */
+    CheckoutLayoutSaveBody: {
+      layout: components["schemas"]["CheckoutLayoutDraft"];
+    };
+    /** CheckoutLayoutUpdateBody */
+    CheckoutLayoutUpdateBody: {
+      layout: components["schemas"]["CheckoutLayoutDraft"];
+      /**
+       * Replace Unread
+       * @default false
+       */
+      replace_unread: boolean;
+    };
+    /**
+     * CheckoutPicture
+     * @description An uploaded picture of the store, without its bytes.
+     */
+    CheckoutPicture: {
+      /** Content Type */
+      content_type: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Sha256 */
+      sha256: string;
+      /** Size */
+      size: number;
+      /** Url */
+      url: string;
+      /** Used In */
+      used_in: components["schemas"]["CheckoutPictureTemplate"][];
+    };
+    /** CheckoutPictureInUseOut */
+    CheckoutPictureInUseOut: {
+      /**
+       * Error
+       * @default checkout_picture_in_use
+       * @constant
+       */
+      error: "checkout_picture_in_use";
+      /**
+       * Ok
+       * @default false
+       * @constant
+       */
+      ok: false;
+      /** Used In */
+      used_in: components["schemas"]["CheckoutPictureTemplate"][];
+    };
+    /** CheckoutPictureListOut */
+    CheckoutPictureListOut: {
+      /** Pictures */
+      pictures: components["schemas"]["CheckoutPicture"][];
+    };
+    /**
+     * CheckoutPictureTemplate
+     * @description A template that shows a picture.
+     */
+    CheckoutPictureTemplate: {
+      /** Active */
+      active: boolean;
+      /** Key */
+      key: string;
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+    };
+    /**
+     * CheckoutScenarioOverride
+     * @description One screen's own settings; a missing field takes the template's (first purchase) value.
+     */
+    CheckoutScenarioOverride: {
+      /**
+       * Animate Values
+       * @default null
+       */
+      animate_values: boolean | null;
+      /**
+       * Backdrop
+       * @default null
+       */
+      backdrop: ("none" | "tariff" | "picture" | "object") | null;
+      /**
+       * Blocks
+       * @default null
+       */
+      blocks: components["schemas"]["CheckoutBlock"][] | null;
+      /**
+       * Density
+       * @default null
+       */
+      density: ("compact" | "regular" | "relaxed") | null;
+      /**
+       * Flow
+       * @default null
+       */
+      flow: ("single" | "steps") | null;
+      /**
+       * Haptics
+       * @default null
+       */
+      haptics: ("off" | "light" | "medium" | "heavy") | null;
+      /**
+       * Hide
+       * @default null
+       */
+      hide:
+        | (
+            | "header"
+            | "description"
+            | "text"
+            | "tariffs"
+            | "limits"
+            | "periods"
+            | "compare"
+            | "strategy"
+            | "addons"
+            | "amount"
+            | "delivery"
+            | "promo"
+            | "balance"
+            | "methods"
+            | "summary"
+            | "divider"
+          )[]
+        | null;
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("smooth" | "subtle" | "none") | null;
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Preselect
+       * @default null
+       */
+      preselect: ("last_paid" | "shortest" | "best_per_month" | "longest") | null;
+      /**
+       * Skip Single Choice
+       * @default null
+       */
+      skip_single_choice: boolean | null;
+      /** @default null */
+      surface: components["schemas"]["CheckoutSurfaceOverride"] | null;
+      /** @default null */
+      typography: components["schemas"]["CheckoutTypographyOverride"] | null;
+      /** @default null */
+      window: components["schemas"]["CheckoutWindowOverride"] | null;
+    };
+    /** CheckoutSurface */
+    CheckoutSurface: {
+      /**
+       * Corners
+       * @default theme
+       * @enum {string}
+       */
+      corners: "theme" | "square";
+      /**
+       * Edges
+       * @default cards
+       * @enum {string}
+       */
+      edges: "cards" | "lines";
+      /**
+       * Lead
+       * @default print
+       * @enum {string}
+       */
+      lead: "print" | "plate";
+      /**
+       * Object Motion
+       * @default still
+       * @enum {string}
+       */
+      object_motion: "still" | "float";
+      /**
+       * Palette
+       * @default theme
+       * @enum {string}
+       */
+      palette: "theme" | "paper" | "studio";
+      /**
+       * Tiles
+       * @default plain
+       * @enum {string}
+       */
+      tiles: "plain" | "glass";
+    };
+    /** CheckoutSurfaceOverride */
+    CheckoutSurfaceOverride: {
+      /**
+       * Corners
+       * @default null
+       */
+      corners: ("theme" | "square") | null;
+      /**
+       * Edges
+       * @default null
+       */
+      edges: ("cards" | "lines") | null;
+      /**
+       * Lead
+       * @default null
+       */
+      lead: ("print" | "plate") | null;
+      /**
+       * Object Motion
+       * @default null
+       */
+      object_motion: ("still" | "float") | null;
+      /**
+       * Palette
+       * @default null
+       */
+      palette: ("theme" | "paper" | "studio") | null;
+      /**
+       * Tiles
+       * @default null
+       */
+      tiles: ("plain" | "glass") | null;
+    };
+    /** CheckoutTariffAppearance */
+    CheckoutTariffAppearance: {
+      /**
+       * Accent
+       * @default null
+       */
+      accent: string | null;
+      /**
+       * Corner
+       * @default null
+       */
+      corner: string | null;
+      /**
+       * Image
+       * @default null
+       */
+      image: string | null;
+      /**
+       * Label
+       * @default null
+       */
+      label: {
+        [key: string]: string;
+      } | null;
+    };
     /** CheckoutTrafficAddonConfig */
     CheckoutTrafficAddonConfig: {
       /**
@@ -10209,6 +11491,79 @@ export interface components {
        * @default false
        */
       enabled: boolean;
+    };
+    /** CheckoutTypography */
+    CheckoutTypography: {
+      /**
+       * Card Align
+       * @enum {string}
+       */
+      card_align: "start" | "center";
+      /**
+       * Price
+       * @enum {string}
+       */
+      price: "s" | "m" | "l" | "xl";
+      /**
+       * Title
+       * @enum {string}
+       */
+      title: "s" | "m" | "l" | "xl";
+      /**
+       * Title Font
+       * @default theme
+       * @enum {string}
+       */
+      title_font: "theme" | "serif" | "grotesque";
+    };
+    /** CheckoutTypographyOverride */
+    CheckoutTypographyOverride: {
+      /**
+       * Card Align
+       * @default null
+       */
+      card_align: ("start" | "center") | null;
+      /**
+       * Price
+       * @default null
+       */
+      price: ("s" | "m" | "l" | "xl") | null;
+      /**
+       * Title
+       * @default null
+       */
+      title: ("s" | "m" | "l" | "xl") | null;
+      /**
+       * Title Font
+       * @default null
+       */
+      title_font: ("theme" | "serif" | "grotesque") | null;
+    };
+    /** CheckoutWindowOverride */
+    CheckoutWindowOverride: {
+      /**
+       * Desktop
+       * @default null
+       */
+      desktop: ("sheet" | "center" | "page" | "wide" | "split") | null;
+      /**
+       * Phone
+       * @default null
+       */
+      phone: ("sheet" | "center" | "page") | null;
+    };
+    /** CheckoutWindowSpec */
+    CheckoutWindowSpec: {
+      /**
+       * Desktop
+       * @enum {string}
+       */
+      desktop: "sheet" | "center" | "page" | "wide" | "split";
+      /**
+       * Phone
+       * @enum {string}
+       */
+      phone: "sheet" | "center" | "page";
     };
     /** Compatibility */
     Compatibility: {
@@ -10277,6 +11632,8 @@ export interface components {
        * @default other
        */
       category: string;
+      /** Help Article */
+      help_article?: string | null;
       /**
        * Payment Id
        * @default null
@@ -10833,6 +12190,18 @@ export interface components {
        * @default null
        */
       telegram_link: string | null;
+    };
+    /** HelpArticleHelpedPayload */
+    HelpArticleHelpedPayload: {
+      /** Slug */
+      slug: string;
+    };
+    /** HelpLinkOut */
+    HelpLinkOut: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
     };
     /** HiddenMenuButton */
     HiddenMenuButton: {
@@ -11750,6 +13119,21 @@ export interface components {
        */
       idempotence_key: string | null;
       /**
+       * Lknpd Receipt At
+       * @default null
+       */
+      lknpd_receipt_at: string | null;
+      /**
+       * Lknpd Receipt Status
+       * @default null
+       */
+      lknpd_receipt_status: string | null;
+      /**
+       * Lknpd Receipt Uuid
+       * @default null
+       */
+      lknpd_receipt_uuid: string | null;
+      /**
        * Manual Finalize Requires Context Confirmation
        * @default false
        */
@@ -11798,6 +13182,12 @@ export interface components {
        * @default null
        */
       provider: string | null;
+      /**
+       * Provider Method
+       * @description How the customer paid, where the provider records it: card, cash or other for a payment made outside the shop.
+       * @default null
+       */
+      provider_method: string | null;
       /**
        * Provider Payment Id
        * @default null
@@ -13014,6 +14404,46 @@ export interface components {
       /** Documents */
       documents: components["schemas"]["PublicDocumentOut"][];
     };
+    /** PublicHelpArticleOut */
+    PublicHelpArticleOut: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "none" | "install" | "renew" | "traffic" | "devices" | "payments" | "link";
+      link: components["schemas"]["PublicHelpLinkOut"] | null;
+      /** Slug */
+      slug: string;
+      /** Text */
+      text: string;
+      /** Title */
+      title: string;
+      /** Topic */
+      topic: string;
+    };
+    /** PublicHelpLinkOut */
+    PublicHelpLinkOut: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
+    /** PublicHelpOut */
+    PublicHelpOut: {
+      /** Articles */
+      articles: components["schemas"]["PublicHelpArticleOut"][];
+      /** Topics */
+      topics: components["schemas"]["PublicHelpTopicOut"][];
+    };
+    /** PublicHelpTopicOut */
+    PublicHelpTopicOut: {
+      /** Icon */
+      icon: string;
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+    };
     /** PublicSubscriptionContextOut */
     PublicSubscriptionContextOut: {
       /** Active */
@@ -13438,6 +14868,16 @@ export interface components {
        * @default null
        */
       provider: string | null;
+    };
+    /**
+     * SupportTicketHelpArticleOut
+     * @description The article the customer was reading before writing to support.
+     */
+    SupportTicketHelpArticleOut: {
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
     };
     /** SupportTicketOut */
     SupportTicketOut: {
@@ -15550,6 +16990,8 @@ export interface components {
       checkoutAddonEditorExpandedByDefault: boolean;
       /** Checkoutaddonvalueanimationenabled */
       checkoutAddonValueAnimationEnabled: boolean;
+      /** @default null */
+      checkoutLayout: components["schemas"]["CheckoutLayout"] | null;
       /** Checkoutplans */
       checkoutPlans?: {
         [key: string]: unknown;
@@ -17284,6 +18726,82 @@ export interface operations {
       };
     };
   };
+  get_admin_api_tokens_list_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminApiTokensListOut"];
+        };
+      };
+    };
+  };
+  post_admin_api_token_create_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminApiTokenCreateBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminApiTokenCreatedOut"];
+        };
+      };
+    };
+  };
+  post_admin_api_token_revoke_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        token_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+            token: components["schemas"]["AdminApiTokenOut"];
+          };
+        };
+      };
+    };
+  };
   post_admin_appearance_favicon_upload_route: {
     parameters: {
       query?: never;
@@ -17856,6 +19374,245 @@ export interface operations {
       };
     };
   };
+  get_admin_checkout_layouts_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutListOut"];
+        };
+      };
+    };
+  };
+  post_admin_checkout_layout_copy_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutCopyBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutItemOut"];
+        };
+      };
+    };
+  };
+  put_admin_checkout_layout_active_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutActiveBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutActiveOut"];
+        };
+      };
+    };
+  };
+  get_admin_checkout_pictures_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutPictureListOut"];
+        };
+      };
+    };
+  };
+  post_admin_checkout_layout_asset_upload_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutAssetOut"];
+        };
+      };
+    };
+  };
+  delete_admin_checkout_picture_delete_route: {
+    parameters: {
+      query?: {
+        /** @description Keys of the templates that may lose the picture */
+        confirmed?: string;
+      };
+      header?: never;
+      path: {
+        sha256: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_admin_checkout_layout_import_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutSaveBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutImportOut"];
+        };
+      };
+    };
+  };
+  put_admin_checkout_layout_save_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutLayoutUpdateBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutItemOut"];
+        };
+      };
+    };
+  };
+  delete_admin_checkout_layout_delete_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
   get_admin_core_updates_route: {
     parameters: {
       query?: never;
@@ -18265,6 +20022,7 @@ export interface operations {
         };
         content: {
           "application/json": {
+            currency: string;
             email_available: boolean;
             /** @constant */
             ok: true;
@@ -18436,6 +20194,87 @@ export interface operations {
       };
     };
   };
+  put_admin_help_layout_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminHelpLayoutBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminDocumentsOut"];
+        };
+      };
+    };
+  };
+  put_admin_help_article_switch_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminHelpArticleSwitchBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminHelpArticleSwitchOut"];
+        };
+      };
+    };
+  };
+  post_admin_help_starters_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminHelpStartersBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminHelpStartersOut"];
+        };
+      };
+    };
+  };
   get_admin_home_banners_route: {
     parameters: {
       query?: never;
@@ -18555,6 +20394,30 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["AdminLogsListOut"];
+        };
+      };
+    };
+  };
+  post_admin_mcp_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminMcpMessage"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminMcpReply"];
         };
       };
     };
@@ -21658,6 +23521,7 @@ export interface operations {
         expires_from?: string;
         expires_to?: string;
         payments?: string;
+        source?: "" | "partner" | "invited" | "ad" | "self";
         squad?: string;
         platform?: string;
         device?: string;
@@ -21701,6 +23565,9 @@ export interface operations {
               panel_status: string | null;
               panel_status_expired_at?: string | null;
               partner_balance_amount_minor: number;
+              payments_by_currency?: {
+                [key: string]: number;
+              };
               payments_count: number;
               payments_currency: string | null;
               payments_total_amount: number;
@@ -21813,6 +23680,9 @@ export interface operations {
               public_client_id: string;
               source: string;
             } | null;
+            payments_by_currency: {
+              [key: string]: number;
+            };
             recent_payments: components["schemas"]["PaymentOut"][];
             referral: {
               bot_link: string | null;
@@ -22452,6 +24322,36 @@ export interface operations {
         content: {
           "application/json": {
             notification_preferences: components["schemas"]["NotificationPreferencesOut"];
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
+  post_admin_user_offline_payment_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminUserOfflinePaymentBody"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            offline_payment: components["schemas"]["AdminUserOfflinePaymentOut"];
             /** @constant */
             ok: true;
           };
@@ -23593,6 +25493,29 @@ export interface operations {
       };
     };
   };
+  get_checkout_layout_asset_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sha256: string;
+        ext: "png" | "jpg" | "webp" | "svg";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": string;
+        };
+      };
+    };
+  };
   get_devices_route: {
     parameters: {
       query?: never;
@@ -24674,7 +26597,9 @@ export interface operations {
               server_status_url?: string | null;
               subscription_guides_enabled?: boolean;
               subscription_purchase_description?: string;
+              subscription_purchase_notice?: string;
               subscription_reissue_enabled?: boolean;
+              support_help_enabled?: boolean;
               support_ticket_max_body_length?: number;
               support_ticket_max_subject_length?: number;
               support_tickets_enabled?: boolean;
@@ -24809,6 +26734,8 @@ export interface operations {
               install_share_token?: string | null;
               install_share_url?: string | null;
               is_throttled?: boolean;
+              last_paid_duration_days?: number | null;
+              last_paid_tariff_key?: string | null;
               link_mode?: string;
               max_devices?: number | null;
               panel_short_uuid?: string | null;
@@ -24849,6 +26776,7 @@ export interface operations {
               traffic_next_reset_text?: string | null;
               traffic_used?: string;
               traffic_used_bytes?: number | null;
+              trial_days_strategy?: string | null;
             };
             suggested_promo_code: string | null;
             support_unread_count: number;
@@ -25795,6 +27723,56 @@ export interface operations {
       };
     };
   };
+  get_support_help_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["PublicHelpOut"];
+        };
+      };
+    };
+  };
+  post_support_help_vote_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["HelpArticleHelpedPayload"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          };
+        };
+      };
+    };
+  };
   get_support_message_image_route: {
     parameters: {
       query?: never;
@@ -26163,8 +28141,18 @@ export interface operations {
             current: {
               billing_model: string;
               description: string;
+              effective_hwid_device_limit?: number | null;
+              hwid_device_limit?: number | null;
+              monthly_gb?: number | null;
+              premium_enabled?: boolean;
+              premium_monthly_gb?: number | null;
+              premium_title?: string;
+              premium_traffic_limit_strategy?: string;
+              premium_unlimited?: boolean;
               tariff_key: string;
               title: string;
+              traffic_limit_strategy?: string;
+              traffic_packages?: number[];
             };
             /** @constant */
             ok: true;

@@ -4,6 +4,7 @@ import {
   panelFilterOptions,
   premiumFilterOptions,
 } from "$lib/admin/directoryFilterOptions";
+import { userSourceOptions } from "$lib/admin/userSources";
 import { broadcastClients } from "$lib/webapp/deviceClient";
 
 export type AudienceOption = { value: string; label: string };
@@ -59,6 +60,11 @@ export function audienceFieldGroups(
             { value: "paid", label: at("users_advanced_paid") },
             { value: "unpaid", label: at("users_advanced_unpaid") },
           ],
+        },
+        {
+          key: "source",
+          label: "users_advanced_source",
+          items: [anyEmpty, ...userSourceOptions(at)],
         },
         { key: "q", label: "audience_user_search" },
       ],

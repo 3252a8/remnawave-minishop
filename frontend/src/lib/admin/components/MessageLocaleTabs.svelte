@@ -41,9 +41,13 @@
       <button
         type="button"
         role="tab"
-        class="message-locale-tab"
-        class:message-locale-tab--active={language.code === active}
-        class:message-locale-tab--empty={!filled.has(language.code)}
+        class={[
+          "message-locale-tab",
+          {
+            "message-locale-tab--active": language.code === active,
+            "message-locale-tab--empty": !filled.has(language.code),
+          },
+        ]}
         aria-selected={language.code === active}
         onclick={() => onSelect(language.code)}
       >

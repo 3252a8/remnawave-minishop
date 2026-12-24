@@ -385,6 +385,7 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
     created_user = False
     registration_partner_user_id: int | None = None
     identity_link_source: Literal["settings", "provider_verified_email"] | None = None
+    reward_grant_id = None
     email_merge_source_user_id: int | None = None
     merged_source_user_ids: list[int] = []
     merged_source_panel_uuids: list[str] = []
@@ -570,7 +571,7 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
             if not user or user.is_banned:
                 return finish("access_denied")
             if not identity:
-                await record_method(
+                reward_grant_id = await record_method(
                     session,
                     settings,
                     int(user_id),
@@ -661,6 +662,7 @@ async def external_oauth_callback_route(request: web.Request) -> web.Response:
                     user_id=int(user.user_id),
                     provider=provider.key,
                     link_source=identity_link_source,
+                    reward_grant_id=reward_grant_id,
                     email=identity.email or getattr(user, "email", None),
                     telegram_id=getattr(user, "telegram_id", None),
                     username=getattr(user, "username", None),

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest import IsolatedAsyncioTestCase
@@ -98,7 +99,11 @@ class YooKassaLknpdReceiptAfterCommitTests(IsolatedAsyncioTestCase):
             patch.object(
                 yookassa.payment_dal,
                 "update_payment_status_by_db_id",
-                AsyncMock(return_value=SimpleNamespace(payment_id=5, status="succeeded")),
+                AsyncMock(
+                    return_value=SimpleNamespace(
+                        payment_id=5, status="succeeded", lknpd_receipt_status=None
+                    )
+                ),
             ),
             patch.object(
                 yookassa.user_dal,
@@ -175,8 +180,8 @@ class YooKassaLknpdReceiptAfterCommitTests(IsolatedAsyncioTestCase):
         assert yookassa_success.DEFERRED_LKNPD_RECEIPT_KEY not in payload
 
 
-def _with_payment_db(scenario):
-    async def run() -> None:
+def _with_payment_db(scenario: Callable[[AsyncSession], Awaitable[None]]) -> Payment:
+    async def run() -> Payment:
         engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         try:
             async with engine.begin() as conn:
@@ -204,7 +209,7 @@ def _with_payment_db(scenario):
             async with factory() as session:
                 await scenario(session)
             async with factory() as session:
-                return await session.get(Payment, 5)
+                return await session.get_one(Payment, 5)
         finally:
             await engine.dispose()
 
@@ -277,3 +282,25 @@ def test_register_income_tells_a_failure_from_a_receipt_without_uuid() -> None:
 
     assert without_uuid == LknpdIncome(registered=True, receipt_uuid=None)
     assert failed == LknpdIncome(registered=False)
+
+
+def test_queue_survives_commit_and_never_resends_an_uncertain_receipt():
+    from db.dal import lknpd_receipt_dal as receipts
+
+    async def scenario(session):
+        await receipts.queue_receipt(session, 6, "Test item")
+        await session.commit()
+        assert await receipts.pending_receipts(session, 10) == []
+        payment = await session.get(Payment, 6)
+        payment.status = "succeeded"
+        await session.commit()
+        session.expire_all()
+        [queued] = await receipts.pending_receipts(session, 10)
+        assert queued[:3] == (6, "Test item", 500.0)
+        assert queued[3] is not None
+        assert await receipts.claim_receipt(session, 6)
+        await session.commit()
+        assert await receipts.pending_receipts(session, 10) == []
+        assert not await receipts.claim_receipt(session, 6)
+
+    _with_payment_db(scenario)

@@ -1420,6 +1420,13 @@ class AdminSettingsSecurityTests(unittest.IsolatedAsyncioTestCase):
             if field["key"] == "YOOKASSA_SECRET_KEY"
         )
 
+        fields = {
+            field["key"]: field for section in payload["sections"] for field in section["fields"]
+        }
+        # The shipped description is shown as customers of each language read it.
+        self.assertIn("подписку", fields["SUBSCRIPTION_PURCHASE_DESCRIPTION_RU"]["value"])
+        self.assertIn("subscription", fields["SUBSCRIPTION_PURCHASE_DESCRIPTION_EN"]["value"])
+
         self.assertEqual(secret_field["value"], "")
         self.assertTrue(secret_field["has_value"])
         self.assertEqual(secret_field["value_source"], "environment")

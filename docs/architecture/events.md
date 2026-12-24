@@ -18,6 +18,7 @@
 | `user_id` | `int` | обязательно |
 | `email` | `str` | обязательно |
 | `first_link` | `bool` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
 | `telegram_id` | `int | None` | `None` |
 | `username` | `str | None` | `None` |
 | `first_name` | `str | None` | `None` |
@@ -35,6 +36,7 @@
 | `user_id` | `int` | обязательно |
 | `provider` | `'discord' | 'google' | 'yandex'` | обязательно |
 | `link_source` | `'settings' | 'email_confirmation' | 'provider_verified_email'` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
 | `email` | `str | None` | `None` |
 | `telegram_id` | `int | None` | `None` |
 | `username` | `str | None` | `None` |
@@ -65,6 +67,19 @@
 | `language` | `str | None` | `None` |
 | `final_end_date` | `datetime | None` | `None` |
 
+## `account.passkey_linked`
+
+Модель данных события: `AccountPasskeyLinkedPayload`
+
+Источники события: `backend/bot/app/web/webapp/passkeys.py`
+
+Реакции Core: `CoreEventReactions.on_account_passkey_linked`
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
+
 ## `account.telegram_linked`
 
 Модель данных события: `AccountTelegramLinkedPayload`
@@ -78,6 +93,7 @@
 | `user_id` | `int` | обязательно |
 | `telegram_id` | `int | None` | `None` |
 | `first_link` | `bool` | обязательно |
+| `reward_grant_id` | `int | None` | `None` |
 | `email` | `str | None` | `None` |
 | `username` | `str | None` | `None` |
 | `first_name` | `str | None` | `None` |
@@ -364,7 +380,7 @@
 
 Модель данных события: `PaymentSucceededPayload`
 
-Источники события: `backend/bot/app/web/admin_api_impl/gift_creation.py`, `backend/bot/infra/payment_events.py`, `backend/bot/payment_providers/shared/gift_success.py`, `backend/bot/payment_providers/shared/success.py`, `backend/bot/payment_providers/yookassa.py`
+Источники события: `backend/bot/app/web/admin_api_impl/gift_creation.py`, `backend/bot/app/web/admin_api_impl/users_offline_payment.py`, `backend/bot/infra/payment_events.py`, `backend/bot/payment_providers/shared/gift_success.py`, `backend/bot/payment_providers/shared/success.py`, `backend/bot/payment_providers/yookassa.py`
 
 Реакции Core: `CoreEventReactions.on_payment_succeeded`
 
@@ -467,6 +483,7 @@
 | `permanent` | `bool` | обязательно |
 | `amount_minor` | `int` | обязательно |
 | `currency` | `str` | обязательно |
+| `deferred_login_method` | `str | None` | `None` |
 
 ## `subscription.auto_renew_failed`
 
@@ -555,6 +572,36 @@
 | `subscription_id` | `int | None` | `None` |
 | `tariff_key` | `str | None` | `None` |
 | `end_date` | `datetime | None` | `None` |
+
+## `subscription.resumed`
+
+Модель данных события: `SubscriptionResumedPayload`
+
+Источники события: `backend/bot/services/subscription_suspension.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `subscription_id` | `int` | обязательно |
+| `suspended_at` | `datetime | None` | обязательно |
+| `end_date` | `datetime` | обязательно |
+
+## `subscription.suspended`
+
+Модель данных события: `SubscriptionSuspendedPayload`
+
+Источники события: `backend/bot/services/subscription_suspension.py`
+
+Реакции Core: нет
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `user_id` | `int` | обязательно |
+| `subscription_id` | `int` | обязательно |
+| `suspended_at` | `datetime | None` | обязательно |
+| `end_date` | `datetime` | обязательно |
 
 ## `subscription.tariff_changed`
 

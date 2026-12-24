@@ -450,8 +450,8 @@
             </Tabs.Content>
 
             {#each visibleExtensionPanels as panel (panel.id)}
-              {@const PanelComponent = panel.component}
-              {@const requiredFeature = requiredFeatureForDescriptor(panel)}
+              {const PanelComponent = $derived(panel.component)}
+              {const requiredFeature = $derived(requiredFeatureForDescriptor(panel))}
               <Tabs.Content value={`extension:${panel.id}`} class="admin-tabs-content">
                 {#key `${panel.id}:${panel.runtimeDigest || ""}`}
                   <PanelComponent

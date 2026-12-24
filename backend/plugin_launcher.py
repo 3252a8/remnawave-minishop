@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 
+from bot.plugins.image_selection import image_serves_selection
 from bot.plugins.packages import (
     bootstrap_image_package,
     mark_generation,
@@ -143,6 +144,7 @@ def run(role: str) -> int:
     running_generation = -1
     safe_mode = False
     crash_count = 0
+    deferred = False
     try:
         while True:
             held, child = _handle_restore_job(role, child, backup_dir)
@@ -151,6 +153,37 @@ def run(role: str) -> int:
                 continue
             state = read_state(root)
             desired = int(state["generation"])
+            if (
+                running_generation >= 0
+                and running_generation != desired
+                and not image_serves_selection(state)
+            ):
+                if role == "backend" and state.get("failed_generation") == desired:
+                    # The image that selected this generation could not migrate
+                    # it. Select this image's build again to keep its plugins.
+                    logger.warning(
+                        "Plugin generation %s failed in another image; selecting this image",
+                        desired,
+                    )
+                    bootstrap_image_package(root, role)
+                    deferred = False
+                    time.sleep(POLL_SECONDS)
+                    continue
+                # Another image selected this generation, normally the next
+                # image's migration during an update. Starting or migrating it
+                # here would select this image's build again and fail the update.
+                # Keep the running generation until this container is replaced.
+                if not deferred:
+                    logger.warning(
+                        "Plugin generation %s belongs to another image; %s keeps generation %s",
+                        desired,
+                        role,
+                        running_generation,
+                    )
+                    deferred = True
+                time.sleep(POLL_SECONDS)
+                continue
+            deferred = False
             if (
                 child is not None
                 and child.poll() is None

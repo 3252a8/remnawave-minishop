@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
@@ -35,6 +36,8 @@ from db.models import Payment, User
         ("\u00b2", 0),
         ("99999999999999999999999999", 0),
         ("missing", 0),
+        ("review", 3),
+        ("review:alice", 1),
     ],
 )
 def test_payments_search_filters_total_before_pagination(
@@ -62,6 +65,20 @@ def test_payments_search_filters_total_before_pagination(
                 for i, owner in [(1, 42), (2, 42), (3, 42), (4, -7), (5, 99)]
             ]
         )
+        review = search.startswith("review")
+        if review:
+            search = search.partition(":")[2]
+            for key, state, age in [
+                (1, "failed", 0),
+                (2, "sending", 1),
+                (3, "sent", 11),
+                (4, "sending", 11),
+                (5, "pending", 11),
+            ]:
+                payment = session.get(Payment, key)
+                assert payment
+                payment.lknpd_receipt_status = state
+                payment.lknpd_receipt_at = datetime.now(UTC) - timedelta(minutes=age)
         session.commit()
         async_session = AsyncMock(spec=AsyncSession)
         async_session.execute.side_effect = session.execute
@@ -72,7 +89,15 @@ def test_payments_search_filters_total_before_pagination(
         )
         monkeypatch.setattr(payments, "_require_admin_user_id", lambda _: 1)
         request = cast(
-            web.Request, SimpleNamespace(query={"search": search, "page_size": "2", "page": "0"})
+            web.Request,
+            SimpleNamespace(
+                query={
+                    "receipt": "review" if review else "",
+                    "search": search,
+                    "page_size": "2",
+                    "page": "0",
+                }
+            ),
         )
         response = asyncio.run(payments.admin_payments_list_route(request))
         payload = json.loads(response.text or "{}")

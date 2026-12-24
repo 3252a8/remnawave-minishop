@@ -159,9 +159,11 @@
                     >
                       {#each historyFor(item.id) as historyEntry}
                         <span
-                          class:status-history-empty={!historyEntry}
-                          class="status-history-point status-item-{historyEntry?.status ||
-                            'unknown'}"
+                          class={[
+                            "status-history-point",
+                            "status-item-" + (historyEntry?.status || "unknown"),
+                            { "status-history-empty": !historyEntry },
+                          ]}
                           aria-hidden="true"
                         ></span>
                       {/each}

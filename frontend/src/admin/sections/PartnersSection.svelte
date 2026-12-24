@@ -752,8 +752,7 @@
 
   {#if actionStatus}
     <div
-      class="partners-success-banner"
-      class:partners-error-banner={actionError}
+      class={["partners-success-banner", { "partners-error-banner": actionError }]}
       role={actionError ? "alert" : "status"}
     >
       {#if actionError}<TriangleAlert size={16} />{:else}<CheckCircle2 size={16} />{/if}

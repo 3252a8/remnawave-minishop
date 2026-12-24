@@ -139,9 +139,17 @@ class PaymentDetailOut(PaymentOut):
     idempotence_key: str | None = None
     promo_code: str | None = None
     checkout_base_amount: float | None = None
+    lknpd_receipt_status: str | None = None
+    lknpd_receipt_at: datetime | None = None
+    lknpd_receipt_uuid: str | None = None
     fulfilled_at: datetime | None = None
     fulfilled_by_admin_id: int | None = None
     fulfillment_note: str | None = None
+    provider_method: str | None = Field(
+        default=None,
+        description="How the customer paid, where the provider records it: card, cash or other "
+        "for a payment made outside the shop.",
+    )
     promo_conflict_override: bool = False
     reversed_at: datetime | None = None
     reversed_by_admin_id: int | None = None
@@ -174,9 +182,13 @@ class PaymentDetailOut(PaymentOut):
                 "checkout_base_amount": _float_or_none(
                     getattr(payment, "checkout_base_amount", None)
                 ),
+                "lknpd_receipt_status": getattr(payment, "lknpd_receipt_status", None),
+                "lknpd_receipt_at": getattr(payment, "lknpd_receipt_at", None),
+                "lknpd_receipt_uuid": getattr(payment, "lknpd_receipt_uuid", None),
                 "fulfilled_at": getattr(payment, "fulfilled_at", None),
                 "fulfilled_by_admin_id": getattr(payment, "fulfilled_by_admin_id", None),
                 "fulfillment_note": getattr(payment, "fulfillment_note", None),
+                "provider_method": getattr(payment, "provider_method", None),
                 "promo_conflict_override": bool(getattr(payment, "promo_conflict_override", False)),
                 "reversed_at": getattr(payment, "reversed_at", None),
                 "reversed_by_admin_id": getattr(payment, "reversed_by_admin_id", None),

@@ -221,6 +221,10 @@ class PlategaService(PlategaTransactionMixin, HttpClientMixin, PlategaSubscripti
                 )
                 return web.Response(status=404, text="payment_not_found")
 
+            if status == "CHARGEBACKED":
+                return await self._reverse_charge(session, payment, amount_raw, currency)
+            if payment.status in {"refunded", "reversed"}:
+                return web.Response(text="ok")
             if payment.status == "succeeded" and status == "CONFIRMED":
                 return web.Response(text="ok")
 
@@ -298,14 +302,16 @@ class PlategaService(PlategaTransactionMixin, HttpClientMixin, PlategaSubscripti
                     return web.Response(status=500, text="processing_error")
                 return web.Response(text="ok")
 
-            if status in {"CANCELED", "CANCELLED", "CHARGEBACKED"}:
+            if status in {"CANCELED", "CANCELLED"}:
                 try:
-                    await payment_dal.update_provider_payment_and_status(
+                    updated = await payment_dal.update_provider_payment_and_status(
                         session,
                         payment.payment_id,
                         transaction_id,
                         "canceled",
                     )
+                    if updated is not None and updated.status != "canceled":
+                        return web.Response(text="ok")
                     await session.commit()
                 except Exception:
                     await session.rollback()

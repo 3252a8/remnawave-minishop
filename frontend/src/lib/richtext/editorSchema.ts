@@ -329,6 +329,15 @@ export function applyLink(editor: Editor, href: string): void {
   chain.extendMarkRange("link").setLink({ href: trimmed }).run();
 }
 
+/** Blocks of a document; a message composer has no such nodes. */
+export function toggleHeading(editor: Editor): void {
+  editor.chain().focus().toggleHeading({ level: 2 }).run();
+}
+
+export function toggleOrderedList(editor: Editor): void {
+  editor.chain().focus().toggleOrderedList().run();
+}
+
 export function isMarkActive(editor: Editor, mark: string): boolean {
   return editor.isActive(mark);
 }
@@ -342,6 +351,8 @@ export function editorActiveMarks(editor: Editor | null) {
     code: editor?.isActive("code") ?? false,
     codeBlock: editor?.isActive("codeBlock") ?? false,
     blockquote: editor?.isActive("blockquote") ?? false,
+    heading: editor?.isActive("heading") ?? false,
+    orderedList: editor?.isActive("orderedList") ?? false,
     link: editor?.isActive("link") ?? false,
   };
 }

@@ -35,6 +35,7 @@ from bot.plugins.packages import (
     activate_staged,
     inspect_archive,
     package_root,
+    read_frontend_asset,
     read_state,
     remove_plugin,
     set_enabled,
@@ -53,6 +54,7 @@ from .auth import _require_admin_user_id
 from .common import _error, _ok
 
 logger = logging.getLogger(__name__)
+_PLUGIN_ACTOR = web.RequestKey("plugin_actor", int)
 
 
 async def _json(request: web.Request) -> dict[str, Any]:
@@ -95,7 +97,7 @@ async def _archive(request: web.Request) -> AsyncIterator[Path]:
 def guarded(handler: Any) -> Any:
     async def wrapper(request: web.Request) -> web.Response:
         actor = _require_admin_user_id(request)
-        request["plugin_actor"] = actor
+        request[_PLUGIN_ACTOR] = actor
         try:
             return await handler(request)
         except PluginPackageError as exc:
@@ -222,7 +224,7 @@ async def admin_plugin_preview_route(request: web.Request) -> web.Response:
 async def admin_plugin_stage_route(request: web.Request) -> web.Response:
     async with _archive(request) as archive:
         result = await asyncio.to_thread(
-            stage_archive, package_root(), archive, request["plugin_actor"]
+            stage_archive, package_root(), archive, request[_PLUGIN_ACTOR]
         )
     return _ok(result)
 
@@ -254,7 +256,7 @@ async def admin_plugin_repository_preview_route(request: web.Request) -> web.Res
 async def admin_plugin_repository_stage_route(request: web.Request) -> web.Response:
     async with _repository_candidate(request, pinned=True) as (archive, source):
         result = await asyncio.to_thread(
-            stage_archive, package_root(), archive, request["plugin_actor"], source
+            stage_archive, package_root(), archive, request[_PLUGIN_ACTOR], source
         )
     return _ok({**result, "source": source})
 
@@ -286,7 +288,7 @@ async def admin_plugin_install_route(request: web.Request) -> web.Response:
     ):
         raise PluginPackageError("invalid_request")
     state = await asyncio.to_thread(
-        activate_staged, package_root(), operation_id, digest, request["plugin_actor"], generation
+        activate_staged, package_root(), operation_id, digest, request[_PLUGIN_ACTOR], generation
     )
     return _ok(state)
 
@@ -303,7 +305,7 @@ async def admin_plugin_enabled_route(request: web.Request) -> web.Response:
         package_root(),
         request.match_info["plugin_id"],
         enabled,
-        request["plugin_actor"],
+        request[_PLUGIN_ACTOR],
         generation,
     )
     return _ok(state)
@@ -319,7 +321,7 @@ async def admin_plugin_remove_route(request: web.Request) -> web.Response:
         remove_plugin,
         package_root(),
         request.match_info["plugin_id"],
-        request["plugin_actor"],
+        request[_PLUGIN_ACTOR],
         generation,
     )
     return _ok(state)
@@ -382,15 +384,13 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
     installation = state["installations"].get(plugin_id)
     if not installation or installation["digest"] != digest:
         raise PluginPackageError("plugin_asset_unavailable", status=404)
-    if (
-        not relative
-        or any(part in ("", ".", "..") for part in relative.split("/"))
-        or "\\" in relative
-    ):
-        raise PluginPackageError("plugin_asset_unavailable", status=404)
     release = release_directory(package_root(), plugin_id, digest)
-    target = release / "frontend" / relative
-    manifest = json.loads((release / "plugin.json").read_text(encoding="utf-8"))
+    manifest = json.loads(
+        await asyncio.to_thread((release / "plugin.json").read_text, encoding="utf-8")
+    )
+    expected_digest = manifest["files"].get(f"frontend/{relative}")
+    if expected_digest is None:
+        raise PluginPackageError("plugin_asset_unavailable", status=404)
     frontend = manifest.get("frontend")
     content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
     is_raster_preview = (
@@ -400,10 +400,9 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
     )
     if not installation["enabled"] and not is_raster_preview:
         raise PluginPackageError("plugin_asset_unavailable", status=404)
-    if f"frontend/{relative}" not in manifest["files"] or not target.is_file():
+    data = await asyncio.to_thread(read_frontend_asset, release, relative)
+    if data is None:
         raise PluginPackageError("plugin_asset_unavailable", status=404)
-    data = await asyncio.to_thread(target.read_bytes)
-    expected_digest = manifest["files"][f"frontend/{relative}"]
     if hashlib.sha256(data).hexdigest() != expected_digest:
         raise PluginPackageError("plugin_asset_corrupt", status=503)
     cache_control = "private, immutable, max-age=31536000"

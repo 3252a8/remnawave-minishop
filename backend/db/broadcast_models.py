@@ -100,7 +100,7 @@ class AdminBroadcastDelivery(Base):
         index=True,
     )
     user_id = Column(BigInteger, nullable=False, index=True)
-    channel = Column(String(16), nullable=False)
+    channel = Column(String(129), nullable=False)
     destination = Column(Text, nullable=False)
     language_code = Column(String(16), nullable=True)
     status = Column(String(16), nullable=False, default="pending", index=True)

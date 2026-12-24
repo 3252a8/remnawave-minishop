@@ -39,6 +39,27 @@ class AdminAudienceSnapshotOut(HttpResponseModel):
     paid: int
     trial: int
     free: int
+    tariffs: dict[str, int] | None = Field(
+        default=None,
+        description=(
+            "Users outside the trial segment by tariff key; an empty key means no tariff. "
+            "Absent when the day has no breakdown."
+        ),
+    )
+    tariffs_restored: bool = Field(
+        default=False, description="The breakdown was estimated from purchases after the fact."
+    )
+    sources: dict[str, int] | None = Field(
+        default=None,
+        description=(
+            "Users by where they came from: partner, invited, ad or self. A user with several "
+            "sources counts under the first of these. Absent when the day has no breakdown."
+        ),
+    )
+    sources_restored: bool = Field(
+        default=False,
+        description="The breakdown was estimated from current attributions after the fact.",
+    )
 
 
 class AdminRenewalMonthOut(HttpResponseModel):
@@ -86,5 +107,12 @@ class AdminStatsOut(HttpResponseModel):
     recent_payments: list[PaymentOut]
     currency_symbol: str
     active_tariffs: list[AdminActiveTariffOut]
+    active_sources: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Users with an active subscription by where they came from: partner, invited, ad "
+            "or self. A user with several sources counts under the first of these."
+        ),
+    )
     panel: dict[str, Any] | None = None
     queue: dict[str, Any] | None = None

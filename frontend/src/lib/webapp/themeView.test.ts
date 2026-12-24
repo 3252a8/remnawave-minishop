@@ -29,6 +29,19 @@ const BASE = {
 };
 
 describe("computeThemeView", () => {
+  it("keeps a file theme's own accent unless a token or the shop colour is requested", () => {
+    const theme = { key: "windows95", css_file: "style.css", use_primary_accent: false };
+    const style = (overrides = {}) =>
+      computeThemeView({
+        ...BASE,
+        primaryColor: "#00fe7a",
+        cfgThemesCatalog: { default_theme: theme.key, themes: [{ ...theme, ...overrides }] },
+      }).shellStyle;
+    expect(style()).not.toContain("--accent:");
+    expect(style({ tokens: { accent: "#345678" } })).toContain("--accent:#345678");
+    expect(style({ use_primary_accent: true })).toContain("--accent:#00fe7a");
+  });
+
   it("uses the catalog default theme on app screens", () => {
     const view = computeThemeView(BASE);
     expect(view.resolvedThemeKey).toBe("ocean");

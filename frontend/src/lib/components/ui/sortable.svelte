@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { draggable } from "@neodrag/svelte";
   import { flip } from "svelte/animate";
   import { cubicOut } from "svelte/easing";
@@ -25,10 +26,17 @@
     items?: unknown[];
     onReorder?: (from: number, to: number) => void;
     getKey?: (item: never, index: number) => SortableKey;
-    handleLabel?: string;
+    /** The spoken name of a handle; one that names its item tells the handles apart. */
+    handleLabel?: string | ((item: never, index: number) => string);
     disabled?: boolean;
     class?: string;
     containerClass?: string;
+    /** Items without a handle: headings between the rows, rows that cannot move. */
+    fixed?: (item: never, index: number) => boolean;
+    /** The allowed index nearest to the one an item is dragged over; any index without it. */
+    snap?: (from: number, to: number) => number;
+    /** Where an arrow key takes an item, or null when nowhere; its neighbour without it. */
+    step?: (index: number, direction: 1 | -1) => number | null;
     children?: Snippet<[never, number, boolean]>;
   };
 
@@ -38,6 +46,9 @@
   // `item`, `index` and `dragging`. The slot content fills the row alongside
   // the leading drag handle, so pass a grid `class` whose first column matches
   // the handle width.
+  //
+  // A list whose items may take only some of the places passes `fixed`, `snap` and
+  // `step`: the drop line then shows the place the item will really take.
   let {
     items = [],
     onReorder = () => {},
@@ -46,9 +57,14 @@
     disabled = false,
     class: className = "",
     containerClass = "",
+    fixed = () => false,
+    snap,
+    step,
     children,
   }: Props = $props();
 
+  const labelOf = (item: unknown, index: number) =>
+    typeof handleLabel === "string" ? handleLabel : handleLabel(item as never, index);
   let containerEl = $state<HTMLElement | null>(null);
   let dragIndex = $state<number | null>(null);
   let dropSlot = $state<number | null>(null);
@@ -112,8 +128,12 @@
   }
 
   function updateDropTarget(clientY: number): void {
-    const nextSlot = slotFromPointer(clientY);
-    const nextIndex = targetIndexFromSlot(nextSlot);
+    let nextSlot = slotFromPointer(clientY);
+    let nextIndex = targetIndexFromSlot(nextSlot);
+    if (snap && dragIndex !== null && nextIndex !== null) {
+      nextIndex = snap(dragIndex, nextIndex);
+      nextSlot = nextIndex > dragIndex ? nextIndex + 1 : nextIndex;
+    }
     if (dropSlot !== nextSlot) dropSlot = nextSlot;
     if (dropIndex !== nextIndex) dropIndex = nextIndex;
   }
@@ -161,8 +181,10 @@
     const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     if (!direction) return;
     event.preventDefault();
-    const nextIndex = Math.min(Math.max(0, index + direction), items.length - 1);
-    if (nextIndex !== index) onReorder(index, nextIndex);
+    const nextIndex = step
+      ? step(index, direction)
+      : Math.min(Math.max(0, index + direction), items.length - 1);
+    if (nextIndex !== null && nextIndex !== index) onReorder(index, nextIndex);
   }
 
   function reset({ remount = false }: { remount?: boolean } = {}): void {
@@ -190,34 +212,37 @@
 
 <div
   bind:this={containerEl}
-  class={cn("ui-sortable", containerClass)}
-  class:is-drag-active={dragActive}
+  class={[cn("ui-sortable", containerClass), { "is-drag-active": dragActive }]}
   role="list"
 >
   {#each items as item, index (getKey(item as never, index))}
     <div
-      class={cn("ui-sortable-item", className)}
-      class:is-dragging={dragIndex === index}
-      class:is-drop-target={isDropSlot(index)}
-      class:is-drop-after={isDropAfter(index)}
+      class={[
+        cn("ui-sortable-item", className),
+        {
+          "is-dragging": dragIndex === index,
+          "is-drop-target": isDropSlot(index),
+          "is-drop-after": isDropAfter(index),
+        },
+      ]}
       role="listitem"
       animate:flip={flipConfig}
     >
-      {#key dragResetToken}
-        <button
-          use:draggable={dragOptions(index)}
-          type="button"
-          class="ui-sortable-handle"
-          disabled={dragDisabled}
-          aria-label={handleLabel}
-          aria-grabbed={dragIndex === index}
-          title={handleLabel}
-          onpointercancel={cancelPointerDrag}
-          onkeydown={(event) => handleHandleKeydown(event, index)}
-        >
-          <GripVertical size={14} />
-        </button>
-      {/key}
+      {#if !fixed(item as never, index)}{#key dragResetToken}
+          <button
+            {@attach fromAction(draggable, () => dragOptions(index))}
+            type="button"
+            class="ui-sortable-handle"
+            disabled={dragDisabled}
+            aria-label={labelOf(item, index)}
+            aria-grabbed={dragIndex === index}
+            title={labelOf(item, index)}
+            onpointercancel={cancelPointerDrag}
+            onkeydown={(event) => handleHandleKeydown(event, index)}
+          >
+            <GripVertical size={14} />
+          </button>
+        {/key}{/if}
       {@render children?.(item as never, index, dragIndex === index)}
     </div>
   {/each}

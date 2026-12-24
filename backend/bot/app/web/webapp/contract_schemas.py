@@ -17,6 +17,7 @@ from bot.app.web.route_contracts import (
     RouteContract,
     ok_envelope_with,
 )
+from bot.services.checkout_layout_schema import CheckoutLayout
 
 STRING_ARRAY_SCHEMA: dict[str, Any] = {"type": "array", "items": STRING_SCHEMA}
 NUMBER_ARRAY_SCHEMA: dict[str, Any] = {"type": "array", "items": NUMBER_SCHEMA}
@@ -97,6 +98,8 @@ class WebappBootstrapConfigOut(HttpResponseModel):
     registration_invite_only_enabled: bool = Field(alias="registrationInviteOnlyEnabled")
     invite_link_prefix: str = Field(default="discount", alias="inviteLinkPrefix")
     checkout_plans: list[dict[str, Any]] = Field(default_factory=list, alias="checkoutPlans")
+    # The active purchase appearance template, fully resolved; null keeps the classic checkout.
+    checkout_layout: CheckoutLayout | None = Field(default=None, alias="checkoutLayout")
     app_version: str = Field(alias="appVersion")
     app_repository_url: str = Field(alias="appRepositoryUrl")
 
@@ -472,6 +475,18 @@ PLAN_OPTIONS_RESPONSE_SCHEMA: dict[str, Any] = ok_envelope_with(
     required=[],
 )
 
+TARIFF_CHANGE_LIMIT_PROPERTIES: dict[str, Any] = {
+    "monthly_gb": NULLABLE_NUMBER_SCHEMA,
+    "hwid_device_limit": NULLABLE_INTEGER_SCHEMA,
+    "effective_hwid_device_limit": NULLABLE_INTEGER_SCHEMA,
+    "premium_enabled": BOOLEAN_SCHEMA,
+    "premium_monthly_gb": NULLABLE_NUMBER_SCHEMA,
+    "premium_title": STRING_SCHEMA,
+    "premium_unlimited": BOOLEAN_SCHEMA,
+    "traffic_limit_strategy": STRING_SCHEMA,
+    "premium_traffic_limit_strategy": STRING_SCHEMA,
+    "traffic_packages": {"type": "array", "items": NUMBER_SCHEMA},
+}
 TARIFF_CHANGE_CURRENT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -481,6 +496,7 @@ TARIFF_CHANGE_CURRENT_SCHEMA: dict[str, Any] = {
         "title": STRING_SCHEMA,
         "description": STRING_SCHEMA,
         "billing_model": STRING_SCHEMA,
+        **TARIFF_CHANGE_LIMIT_PROPERTIES,
     },
 }
 TARIFF_CHANGE_ACTION_SCHEMA: dict[str, Any] = {
@@ -518,16 +534,7 @@ TARIFF_CHANGE_TARGET_SCHEMA: dict[str, Any] = {
         "title": STRING_SCHEMA,
         "description": STRING_SCHEMA,
         "billing_model": STRING_SCHEMA,
-        "monthly_gb": NULLABLE_NUMBER_SCHEMA,
-        "hwid_device_limit": NULLABLE_INTEGER_SCHEMA,
-        "effective_hwid_device_limit": NULLABLE_INTEGER_SCHEMA,
-        "premium_enabled": BOOLEAN_SCHEMA,
-        "premium_monthly_gb": NULLABLE_NUMBER_SCHEMA,
-        "premium_title": STRING_SCHEMA,
-        "premium_unlimited": BOOLEAN_SCHEMA,
-        "traffic_limit_strategy": STRING_SCHEMA,
-        "premium_traffic_limit_strategy": STRING_SCHEMA,
-        "traffic_packages": {"type": "array", "items": NUMBER_SCHEMA},
+        **TARIFF_CHANGE_LIMIT_PROPERTIES,
         "options": TARIFF_SWITCH_OPTIONS_SCHEMA,
         "actions": {"type": "array", "items": TARIFF_CHANGE_ACTION_SCHEMA},
     },
@@ -731,6 +738,9 @@ WEBAPP_SUBSCRIPTION_SCHEMA: dict[str, Any] = {
         "auto_renew_provider_label": NULLABLE_STRING_SCHEMA,
         "balance_renewal_eligible_tariff_key": NULLABLE_STRING_SCHEMA,
         "provider": NULLABLE_STRING_SCHEMA,
+        "last_paid_tariff_key": NULLABLE_STRING_SCHEMA,
+        "last_paid_duration_days": NULLABLE_INTEGER_SCHEMA,
+        "trial_days_strategy": NULLABLE_STRING_SCHEMA,
     },
 }
 REFERRAL_BONUS_PERIOD_SCHEMA: dict[str, Any] = {
@@ -848,6 +858,7 @@ WEBAPP_SETTINGS_SCHEMA: dict[str, Any] = {
         "admin_on_start": BOOLEAN_SCHEMA,
         "support_ticket_max_body_length": INTEGER_SCHEMA,
         "support_ticket_max_subject_length": INTEGER_SCHEMA,
+        "support_help_enabled": BOOLEAN_SCHEMA,
         "traffic_mode": BOOLEAN_SCHEMA,
         "my_devices_enabled": BOOLEAN_SCHEMA,
         "partner_program_enabled": BOOLEAN_SCHEMA,
@@ -869,6 +880,8 @@ WEBAPP_SETTINGS_SCHEMA: dict[str, Any] = {
         "trial_traffic_limit_gb": NUMBER_SCHEMA,
         "trial_traffic_strategy": STRING_SCHEMA,
         "subscription_purchase_description": STRING_SCHEMA,
+        # The part of the description every checkout template must show: a notice to this customer.
+        "subscription_purchase_notice": STRING_SCHEMA,
         "payment_methods_display_mode": STRING_SCHEMA,
         "subscription_guides_enabled": BOOLEAN_SCHEMA,
         "email_auth_enabled": BOOLEAN_SCHEMA,

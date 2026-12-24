@@ -38,9 +38,10 @@
 </script>
 
 <article
-  class="announcement"
-  class:subscription-aligned={alignWithSubscription}
-  class:with-action={!!action}
+  class={[
+    "announcement",
+    { "subscription-aligned": alignWithSubscription, "with-action": !!action },
+  ]}
   data-tone={tone}
   style:--banner-accent={accent}
 >

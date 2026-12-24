@@ -58,7 +58,7 @@
   }
 </script>
 
-<div class="phone-screen auth-screen" class:embedded>
+<div class={["phone-screen auth-screen", { embedded }]}>
   <header class="screen-head center-title">
     <Button variant="icon" size="icon" onclick={onBack} aria-label={t("wa_back")}>
       <ArrowLeft size={19} />

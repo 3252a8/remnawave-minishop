@@ -4,6 +4,7 @@ import { createAccountStore } from "./stores/accountStore";
 import { createActionsStore } from "./stores/actionsStore";
 import { createServerStatusStore } from "./stores/serverStatusStore.svelte";
 import { createPublicDocumentsStore } from "./stores/publicDocumentsStore.svelte";
+import { createSupportHelpStore } from "./stores/supportHelpStore.svelte";
 import { createWebappDataClient } from "./dataClient";
 import { buildApiUrl } from "./publicApi";
 import { createWebappActivationContext } from "./webappActivationContext";
@@ -21,6 +22,7 @@ import {
   setDevicesStore,
   setInstallGuidesStore,
   setPublicDocumentsStore,
+  setSupportHelpStore,
   setSupportStore,
 } from "./context";
 import { createBillingDeeplinkEffects } from "./billingDeeplinkEffects.js";
@@ -582,6 +584,7 @@ export function createAppFactories({
   setSupportStore(supportStore);
   setInstallGuidesStore(installGuidesStore);
   setPublicDocumentsStore(createPublicDocumentsStore(api));
+  setSupportHelpStore(createSupportHelpStore(api));
   setActionsStore(actionsStore);
   setAccountStore(accountStore);
 

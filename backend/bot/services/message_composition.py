@@ -31,6 +31,7 @@ from bot.services.message_button_icons import (
 from config.extension_targets import extension_start_parameter
 from config.install_targets import install_target_params
 from config.link_targets import normalize_button_link
+from config.mini_app_pages import SECTION_PATHS, section_start_parameter
 
 MESSAGE_CHANNELS = ("telegram", "email")
 BUTTON_KIND_URL = "url"
@@ -49,19 +50,7 @@ MESSAGE_BUTTON_KINDS = (
 # Mini App screens an authored button may point at. "plans" opens checkout
 # with plan and period selection. The admin panel is deliberately absent:
 # these buttons go out to customers.
-MINI_APP_SECTIONS = (
-    "home",
-    "plans",
-    "install",
-    "trial",
-    "invite",
-    "partner",
-    "devices",
-    "support",
-    "settings",
-    "notifications",
-    "payment-history",
-)
+MINI_APP_SECTIONS = tuple(SECTION_PATHS)
 MAX_MESSAGE_BUTTONS = 4
 MAX_BUTTON_LABEL_LENGTH = 64
 
@@ -234,14 +223,17 @@ class MessageButton:
     app: str = ""
 
 
-def normalize_message_channels(raw: list[str] | None) -> list[str]:
+def normalize_message_channels(
+    raw: list[str] | None, *, additional: tuple[str, ...] = ()
+) -> list[str]:
+    supported = (*MESSAGE_CHANNELS, *additional)
     channels = [channel for channel in dict.fromkeys(raw or []) if channel]
     if not channels:
         raise MessageValidationError("no_channels")
-    unknown = [channel for channel in channels if channel not in MESSAGE_CHANNELS]
+    unknown = [channel for channel in channels if channel not in supported]
     if unknown:
         raise MessageValidationError("invalid_channel", ", ".join(unknown))
-    return [channel for channel in MESSAGE_CHANNELS if channel in channels]
+    return [channel for channel in supported if channel in channels]
 
 
 def promo_bot_deeplink(bot_username: str | None, code: str | None) -> str | None:
@@ -289,7 +281,7 @@ def mini_app_section_link(
         query.update(target)
         path = f"{parts.path.rstrip('/')}/install"
         return urlunsplit((parts.scheme, parts.netloc, path, urlencode(query), parts.fragment))
-    return mini_app_startapp_link(base_url, payload or normalized)
+    return mini_app_startapp_link(base_url, payload or section_start_parameter(normalized))
 
 
 def promo_webapp_link(base_url: str | None, code: str | None) -> str | None:
@@ -425,7 +417,11 @@ def _resolve_section_button(
     # A t.me startapp link still opens the Mini App authorized, so it is the
     # fallback whenever the configured Mini App URL is unusable as a web_app
     # target (plain http) or missing entirely.
-    fallback = f"https://t.me/{username}?startapp={payload or section}" if username else ""
+    fallback = (
+        f"https://t.me/{username}?startapp={payload or section_start_parameter(section)}"
+        if username
+        else ""
+    )
     target = (
         install_target_params(getattr(button, "platform", ""), getattr(button, "app", ""))
         if section == "install"

@@ -38,14 +38,14 @@ export const SHORTCODE_TOKEN_RE =
 // Marks are wrapped in this fixed order (first = innermost) so serialization is
 // deterministic and idempotent regardless of how the editor nested them.
 const MARK_ORDER: MarkType[] = ["code", "strike", "underline", "italic", "bold", "link"];
-const MARK_TAGS: Record<MarkType, string> = {
+export const MARK_TAGS = {
   bold: "b",
   italic: "i",
   underline: "u",
   strike: "s",
   code: "code",
   link: "a",
-};
+} as const satisfies Record<MarkType, string>;
 
 const INLINE_TAG_TO_MARK: Record<string, MarkType> = {
   b: "bold",
@@ -69,12 +69,17 @@ function marksKey(marks: Mark[] | undefined): string {
     .join("|");
 }
 
+export function orderedMarks(marks: Mark[] = []): Mark[] {
+  return MARK_ORDER.map((type) => marks.find((mark) => mark.type === type)).filter(
+    (mark): mark is Mark => Boolean(mark)
+  );
+}
+
 function wrapMarks(text: string, marks: Mark[] | undefined): string {
   if (!marks || !marks.length) return text;
   let html = text;
-  for (const type of MARK_ORDER) {
-    const mark = marks.find((m) => m.type === type);
-    if (!mark) continue;
+  for (const mark of orderedMarks(marks)) {
+    const { type } = mark;
     if (type === "link") {
       const href = String(mark.attrs?.href || "").trim();
       html = `<a href="${escapeHtml(href).replace(/"/g, "&quot;")}">${html}</a>`;
@@ -403,44 +408,6 @@ export function parseTelegramHtml(html: string): ParsedTelegramHtml {
 
 export function telegramHtmlToDoc(html: string): Doc {
   return parseTelegramHtml(html).doc;
-}
-
-/**
- * Render a wire string to safe display HTML for the live preview pane,
- * substituting shortcode chips with sample values. Built from the parsed
- * structure so text is always escaped — never `{@html}` of raw input.
- */
-export function previewHtmlFromWire(html: string, samples: Record<string, string> = {}): string {
-  const doc = telegramHtmlToDoc(html);
-  const renderInline = (nodes: InlineNode[] | undefined): string => {
-    if (!nodes) return "";
-    return nodes
-      .map((node) => {
-        if (node.type === "hardBreak") return "<br>";
-        if (node.type === "shortcode") {
-          const value = samples[node.attrs.name] ?? `{${node.attrs.name}}`;
-          return `<span class="broadcast-preview-chip">${escapeHtml(value)}</span>`;
-        }
-        if (node.type === "customEmoji")
-          return wrapMarks(escapeHtml(node.attrs.fallback), node.marks);
-        return wrapMarks(escapeHtml(node.text), node.marks);
-      })
-      .join("");
-  };
-  return doc.content
-    .map((block) => {
-      if (block.type === "codeBlock") {
-        const text = (block.content || []).map((n) => n.text).join("");
-        return `<pre>${escapeHtml(text)}</pre>`;
-      }
-      if (block.type === "blockquote") {
-        return `<blockquote>${(block.content || [])
-          .map((p) => renderInline(p.content))
-          .join("<br>")}</blockquote>`;
-      }
-      return `<p>${renderInline(block.content) || "<br>"}</p>`;
-    })
-    .join("");
 }
 
 /**

@@ -1,4 +1,10 @@
-export type RevenuePoint = { date: string; amount: number; fees?: number };
+export type RevenuePoint = {
+  date: string;
+  amount: number;
+  fees?: number;
+  /** The whole audience that day, when `amount` counts a part of it. */
+  total?: number;
+};
 
 export const REVENUE_PRESETS = [7, 14, 30, 90, 180, 365, 730, 1095, "all"] as const;
 export const REVENUE_GRANULARITIES = ["day", "week", "month", "year"] as const;
@@ -121,7 +127,7 @@ export function lastAudienceCounts(
   const buckets = new Map<number, RevenuePoint>();
   for (const point of daily) {
     const start = bucketStart[granularity](point.date);
-    buckets.set(start, { date: isoUtcDateFromMs(start), amount: point.amount });
+    buckets.set(start, { ...point, date: isoUtcDateFromMs(start) });
   }
   return Array.from(buckets.values());
 }

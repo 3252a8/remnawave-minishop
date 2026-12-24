@@ -11,7 +11,7 @@
   let { number = "", label = "", wide = false, children }: Props = $props();
 </script>
 
-<section class:wide class="preview-phone-wrap">
+<section class={["preview-phone-wrap", { wide }]}>
   <h2><span>{number}.</span> {label}</h2>
   <div class="preview-phone">
     {@render children?.()}

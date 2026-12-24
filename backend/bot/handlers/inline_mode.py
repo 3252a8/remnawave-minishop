@@ -218,12 +218,15 @@ async def create_financial_stats_result(
     _ = lambda key, **kwargs: i18n_instance.gettext(lang, key, **kwargs)
 
     try:
+        from config.tariffs_config import default_payment_currency_code_for_settings
         from db.dal.payment_dal import get_financial_statistics
 
-        financial_stats = await get_financial_statistics(session)
+        currency = default_payment_currency_code_for_settings(settings)
+        financial_stats = await get_financial_statistics(session, currency=currency)
 
         stats_text = _(
             "inline_financial_stats_message",
+            currency=currency,
             today=financial_stats["today_revenue"],
             today_count=financial_stats["today_payments_count"],
             week=financial_stats["week_revenue"],
@@ -235,7 +238,9 @@ async def create_financial_stats_result(
             id="admin_financial_stats",
             title=_("inline_admin_financial_stats_title"),
             description=_(
-                "inline_financial_description", today=f"{financial_stats['today_revenue']:.2f}"
+                "inline_financial_description",
+                today=f"{financial_stats['today_revenue']:.2f}",
+                currency=currency,
             ),
             input_message_content=InputTextMessageContent(
                 message_text=stats_text, parse_mode="HTML"

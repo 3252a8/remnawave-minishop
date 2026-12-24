@@ -12,6 +12,7 @@
     unavailableLabel = "",
     variant = "webapp",
     copied = false,
+    stackOnPhone = false,
     oncopy = () => {},
     qrLabel = "",
     onqr = () => {},
@@ -23,6 +24,7 @@
     unavailableLabel?: string;
     variant?: "admin" | "webapp";
     copied?: boolean;
+    stackOnPhone?: boolean;
     oncopy?: (value: string) => void;
     /** Adds a QR code button with this accessible label (webapp variant). */
     qrLabel?: string;
@@ -38,6 +40,7 @@
 <div
   class={cn("copy-link-field", className)}
   data-variant={variant}
+  data-stack={stackOnPhone || undefined}
   data-qr={qrLabel && variant === "webapp" ? "true" : undefined}
 >
   <Input
@@ -101,6 +104,7 @@
   /* On a phone the link gets its own row; squeezed next to two buttons it showed
      only ~100px ("https://t.me/") of what the user is about to share. */
   @media (max-width: 480px) {
+    .copy-link-field[data-stack],
     .copy-link-field[data-variant="webapp"] {
       grid-template-columns: minmax(0, 1fr);
     }

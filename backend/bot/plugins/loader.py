@@ -18,6 +18,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from aiohttp import web
+
 from .packages import managed_entry_points, package_root
 from .spec import (
     ENTRY_POINT_GROUP,
@@ -30,13 +32,14 @@ from .spec import (
 
 if TYPE_CHECKING:
     from aiogram import Router
-    from aiohttp import web
 
     from bot.middlewares.i18n import JsonI18n
     from config.settings import Settings
     from db.migrator import Migration
 
 logger = logging.getLogger(__name__)
+
+EXTERNAL_ADMIN_ROUTES: web.AppKey[set[tuple[str, str]]] = web.AppKey("external_admin_routes", set)
 
 _builtin_plugins: list[Plugin] | None = None
 _discovered_plugins: list[Plugin] | None = None
@@ -238,8 +241,20 @@ def setup_bot_plugins(ctx: PluginContext, *, user_root: Router, admin_root: Rout
 
 def setup_web_plugins(ctx: PluginContext, app: web.Application, *, scope: str) -> None:
     """Let every plugin register its aiohttp routes on ``app``."""
+    external: set[tuple[str, str]] = set()
     for plugin in get_plugins(ctx.settings):
+        before = set(app.router.routes())
         _run_hook(ctx.settings, plugin, "setup_web", ctx, app, scope=scope)
+        if plugin not in _get_builtin_plugins():
+            external.update(
+                (route.method, route.resource.canonical)
+                for route in app.router.routes()
+                if route not in before
+                and route.resource is not None
+                and route.resource.canonical.startswith("/api/admin/")
+            )
+    if external:
+        app[EXTERNAL_ADMIN_ROUTES] = external
 
 
 def collect_worker_tasks(ctx: PluginContext) -> list[WorkerTaskSpec]:

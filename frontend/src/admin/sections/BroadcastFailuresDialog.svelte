@@ -14,6 +14,7 @@
     broadcast,
     currentLang,
     at,
+    channelName,
     loadFailures,
     onclose,
   }: {
@@ -21,6 +22,7 @@
     broadcast: BroadcastHistoryItem | null;
     currentLang: string;
     at: TranslateFn;
+    channelName: (key: string) => string;
     loadFailures: (broadcastId: number, offset: number) => Promise<BroadcastFailuresPage>;
     onclose: () => void;
   } = $props();
@@ -67,6 +69,7 @@
       unavailable: ["broadcast_failure_unavailable", "Telegram chat unavailable"],
       rate_limit: ["broadcast_failure_rate_limit", "Telegram rate limit"],
       content: ["broadcast_failure_content", "Message rejected"],
+      plugin: ["broadcast_failure_plugin", "Channel delivery failed"],
       email: ["broadcast_failure_email", "Email delivery failed"],
       telegram: ["broadcast_failure_telegram", "Telegram delivery failed"],
     } as const;
@@ -92,6 +95,10 @@
       content: [
         "broadcast_failure_content_hint",
         "Telegram rejected the rendered message. Check its length and formatting.",
+      ],
+      plugin: [
+        "broadcast_failure_plugin_hint",
+        "Check channel availability and the delivery error below.",
       ],
       email: [
         "broadcast_failure_email_hint",
@@ -166,7 +173,7 @@
             <li class="broadcast-failures-item">
               <div class="broadcast-failures-item-head">
                 <strong
-                  >{failure.channel === "email" ? "Email" : "Telegram"} · {at(
+                  >{channelName(failure.channel)} · {at(
                     "broadcast_failures_user",
                     { id: failure.userId },
                     `User #${failure.userId}`
@@ -242,6 +249,7 @@
     font-size: 12px;
   }
   .broadcast-failures-item-head {
+    overflow-wrap: anywhere;
     display: flex;
     justify-content: space-between;
     flex-wrap: wrap;

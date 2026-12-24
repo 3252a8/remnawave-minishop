@@ -87,6 +87,20 @@
   const providerLabel = $derived(
     payment?.provider ? paymentProviderLabel(payment.provider, at) : ""
   );
+  const receiptStatus = $derived.by(() => {
+    switch (payment?.lknpd_receipt_status) {
+      case "pending":
+        return at("receipt_pending");
+      case "sending":
+        return at("receipt_sending");
+      case "sent":
+        return at("receipt_sent");
+      case "failed":
+        return at("receipt_failed");
+      default:
+        return "";
+    }
+  });
   const usesSubscriptionDays = $derived(payment?.provider === "subscription_days");
   const description = $derived(
     payment
@@ -269,6 +283,14 @@
     return "—";
   }
 
+  function offlineMethodLabel(provider: unknown, method: string | null | undefined): string {
+    if (provider !== "offline") return "";
+    if (method === "card") return at("user_offline_payment_method_card", {}, "Card transfer");
+    if (method === "cash") return at("user_offline_payment_method_cash", {}, "Cash");
+    if (method === "other") return at("user_offline_payment_method_other", {}, "Other");
+    return method || "";
+  }
+
   function reversalBlockLabel(code: string | null | undefined): string {
     if (code === "fulfillment_snapshot_missing") {
       return at(
@@ -315,6 +337,27 @@
         {
           label: at("payment_detail_updated_at", {}, "Updated"),
           value: payment?.updated_at ? fmtDate(payment.updated_at) : "",
+        },
+        {
+          optional: true,
+          label: at("receipt_status"),
+          value: receiptStatus,
+        },
+        {
+          optional: true,
+          label: at("receipt_time"),
+          value: payment?.lknpd_receipt_at ? fmtDate(payment.lknpd_receipt_at) : "",
+        },
+        {
+          optional: true,
+          label: at("receipt_uuid"),
+          value: payment?.lknpd_receipt_uuid,
+          copy: payment?.lknpd_receipt_uuid,
+        },
+        {
+          optional: true,
+          label: at("user_offline_payment_method", {}, "Payment method"),
+          value: offlineMethodLabel(payment?.provider, payment?.provider_method),
         },
         {
           optional: true,
@@ -485,7 +528,7 @@
           {#each userRows as row (row.label)}
             <li>
               <span>{row.label}</span>
-              <strong class:admin-meta-truncate={row.copy}>
+              <strong class={{ "admin-meta-truncate": row.copy }}>
                 {#if row.copy}
                   <AdminCopyableValue
                     value={row.copy}
@@ -567,7 +610,7 @@
               {#each paymentRows as row (row.label)}
                 <li>
                   <span>{row.label}</span>
-                  <strong class:admin-meta-truncate={row.copy}>
+                  <strong class={{ "admin-meta-truncate": row.copy }}>
                     {#if row.copy}
                       <AdminCopyableValue
                         value={row.copy}
@@ -612,7 +655,7 @@
                       rel="noopener noreferrer">{display(row.value)}</a
                     >
                   {:else}
-                    <strong class:admin-meta-truncate={row.copy}>
+                    <strong class={{ "admin-meta-truncate": row.copy }}>
                       {#if row.copy}
                         <AdminCopyableValue
                           value={row.copy}

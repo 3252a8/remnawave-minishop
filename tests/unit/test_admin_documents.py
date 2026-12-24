@@ -8,6 +8,7 @@ import pytest
 from aiohttp import web
 
 from bot.app.web.admin_api_impl import documents
+from tests.support.empty_database import empty_database
 
 
 class _Request:
@@ -20,7 +21,7 @@ class _Request:
     ) -> None:
         self._body = body or {}
         self.match_info = {"slug": slug}
-        self.app = app or {}
+        self.app = {"async_session_factory": empty_database, **(app or {})}
 
     async def json(self) -> dict[str, object]:
         return self._body

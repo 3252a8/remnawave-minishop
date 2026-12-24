@@ -18,6 +18,16 @@ describe("payment clipboard", () => {
 });
 
 describe("paymentsStore sorting", () => {
+  it("keeps the receipt filter on page changes and clears it independently of search", async () => {
+    const api = vi.fn().mockResolvedValue({ ok: true, payments: [], total: 0 });
+    const store = createPaymentsStore({ api: api as never });
+    store.setReviewReceipts(true);
+    store.setPage(2);
+    expect(api.mock.calls[1][0]).toContain("receipt=review");
+    store.setReviewReceipts(false);
+    expect(store.paymentsPage).toBe(0);
+    expect(api.mock.calls[2][0]).not.toContain("receipt=");
+  });
   it("keeps a normalized search while paging and sorting and resets the page for a new user", async () => {
     const api = vi.fn().mockResolvedValue({ ok: true, payments: [], total: 0 });
     const store = createPaymentsStore({ api: api as never });

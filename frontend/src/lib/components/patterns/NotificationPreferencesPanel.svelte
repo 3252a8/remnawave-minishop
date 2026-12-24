@@ -63,7 +63,7 @@
     {#if description}<small>{description}</small>{/if}
   </div>
 
-  <div class="notification-preferences__grid" class:single-channel={emailOnly || telegramOnly}>
+  <div class={["notification-preferences__grid", { "single-channel": emailOnly || telegramOnly }]}>
     <div class="notification-preferences__header" aria-hidden="true"></div>
     {#if !telegramOnly}
       <div class="notification-preferences__channel">{emailLabel}</div>

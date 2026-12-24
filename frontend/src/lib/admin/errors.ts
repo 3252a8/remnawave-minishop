@@ -12,6 +12,10 @@ type AdminErrorPayload = {
 type AdminTranslate = (key: string, vars?: Record<string, unknown>, fallback?: string) => string;
 
 const ADMIN_ERROR_KEYS: Record<string, string> = {
+  help_changed: "help_layout_changed",
+  help_text_required: "help_text_required",
+  help_link_invalid: "help_link_url_invalid",
+  document_conflict: "documents_conflict",
   unapproved_payment_api_origin: "error_payment_api_origin",
   telegram_chat_menu_text_required: "error_telegram_chat_menu_text_required",
   telegram_chat_menu_url_invalid: "error_telegram_chat_menu_url_invalid",
@@ -156,6 +160,12 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   payload_too_large: "error_image_too_large",
   missing_amount: "error_missing_amount",
   no_active_subscription: "error_no_active_subscription",
+  subscription_already_paid: "error_subscription_already_paid",
+  trial_requires_extension: "error_trial_requires_extension",
+  payment_currency_changed: "error_payment_currency_changed",
+  idempotency_key_reused: "error_payment_request_reused",
+  tariff_change_not_supported: "error_offline_payment_tariff_change",
+  invalid_paid_on: "error_offline_payment_future_date",
   traffic_reset_period_required: "error_traffic_reset_period_required",
   no_panel_user: "error_no_panel_user",
   devices_load_failed: "user_devices_load_failed",
@@ -164,6 +174,9 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   subscription_reissue_failed: "error_subscription_reissue_failed",
   no_changes: "error_no_changes",
   no_channels: "error_no_channels",
+  invalid_channel: "error_invalid_channel",
+  broadcast_channel_unavailable: "error_invalid_channel",
+  broadcast_channel_rejected: "error_broadcast_channel_rejected",
   no_telegram_account: "error_no_telegram_account",
   not_found: "error_not_found",
   already_partner: "error_partner_already_partner",

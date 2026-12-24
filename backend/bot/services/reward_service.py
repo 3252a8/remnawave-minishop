@@ -63,7 +63,7 @@ def journal_grant_id(event_type: str | None, content: str | None) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def complete_grant(session: AsyncSession, grant: RewardGrant) -> None:
+def complete_grant(session: AsyncSession, grant: RewardGrant, *, at_creation: bool = False) -> None:
     if grant.status == "applied":
         return
     grant.status = "applied"
@@ -95,6 +95,10 @@ def complete_grant(session: AsyncSession, grant: RewardGrant) -> None:
             grant_id=grant.id,
             user_id=grant.user_id,
             source=grant.source,
+            # Immediate credit is already included in the account link log.
+            deferred_login_method=(
+                grant.event_key if grant.source == "login_method" and not at_creation else None
+            ),
             days=grant.days,
             regular_bytes=grant.regular_bytes,
             premium_bytes=grant.premium_bytes,
@@ -125,11 +129,12 @@ async def post_reward_balance(session: AsyncSession, grant: RewardGrant) -> None
 async def start_reward_delivery(
     session: AsyncSession, grant: RewardGrant, *, can_post_balance: bool
 ) -> None:
+    after_purchase = grant.status == reward_dal.AWAITING_PAYMENT
     grant.status = "pending"
     if grant.balance_pending and can_post_balance:
         await post_reward_balance(session, grant)
     if grant.days_applied and grant.traffic_applied and not grant.balance_pending:
-        complete_grant(session, grant)
+        complete_grant(session, grant, at_creation=not after_purchase)
 
 
 async def grant_reward(

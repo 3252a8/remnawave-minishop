@@ -18,9 +18,10 @@
 
 {#if !compact || showPurchaseDescription}
   <div
-    class="payment-checkout-header"
-    class:inline
-    class:spacious={!compact && showPurchaseDescription && !description}
+    class={[
+      "payment-checkout-header",
+      { inline, spacious: !compact && showPurchaseDescription && !description },
+    ]}
   >
     {#if !compact}<h2 id="payment-checkout-title">{title}</h2>
       {#if description}<p>{description}</p>{/if}{/if}

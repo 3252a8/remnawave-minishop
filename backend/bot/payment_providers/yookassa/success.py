@@ -24,6 +24,7 @@ from config.settings import Settings
 from db.dal import (
     auto_renew_dal,
     gift_dal,
+    lknpd_receipt_dal,
     payment_dal,
     subscription_dal,
     user_billing_dal,
@@ -53,8 +54,9 @@ from . import success_helpers as _success_helpers
 from .cancellation import cancellation_can_finalize, handle_auto_renew_cancellation
 from .legacy_auto_renew import ensure_legacy_auto_renew_payment
 from .lknpd_receipt import (
-    LknpdReceiptRequest,
     lknpd_receipt_enabled,
+    prepare_receipt,
+    purchase_item_name,
     register_purchase_income,
 )
 
@@ -360,6 +362,18 @@ async def process_successful_payment(
             )
             return None
         if sale_mode_base in {"balance_topup", "trial", "extension"} or is_gift_sale(sale_mode):
+            if lknpd_receipt_enabled(lknpd_service, payment_info_from_webhook):
+                await lknpd_receipt_dal.queue_receipt(
+                    session,
+                    payment_db_id,
+                    purchase_item_name(
+                        payment_info_from_webhook,
+                        payment_record,
+                        i18n=i18n,
+                        language=settings.DEFAULT_LANGUAGE,
+                        units=payment_units,
+                    ),
+                )
             outcome = await finalize_successful_payment(
                 PaymentSuccessRequest(
                     bot=bot,
@@ -778,15 +792,11 @@ async def process_successful_payment(
                     receipt_item_name = settings.LKNPD_RECEIPT_NAME_SUBSCRIPTION.format(
                         months=int(subscription_months)
                     )
-            # Registered by emit_yookassa_success_events once the caller has
-            # committed the payment, never inside a transaction that can roll back.
             payment_succeeded_payload[DEFERRED_LKNPD_RECEIPT_KEY] = {
                 "session": session,
                 "lknpd_service": lknpd_service,
-                "request": LknpdReceiptRequest(
-                    payment_db_id=payment_db_id,
-                    item_name=str(receipt_item_name),
-                    amount=payment_value,
+                "request": prepare_receipt(
+                    updated_payment_record, str(receipt_item_name), payment_value
                 ),
             }
         config_link_display, connect_button_url = await prepare_config_links(

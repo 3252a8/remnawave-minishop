@@ -39,9 +39,10 @@
 </script>
 
 <div
-  class={cn("screen-heading", className)}
-  class:has-actions={Boolean(actions)}
-  class:stack-actions={stackActions}
+  class={[
+    cn("screen-heading", className),
+    { "has-actions": Boolean(actions), "stack-actions": stackActions },
+  ]}
 >
   {#if back}
     <ScreenBackLink
@@ -53,9 +54,10 @@
   {/if}
   {#if icon}
     <span
-      class="screen-heading-icon"
-      class:has-back={Boolean(back)}
-      class:back-in-rail={Boolean(back?.railItem)}
+      class={[
+        "screen-heading-icon",
+        { "has-back": Boolean(back), "back-in-rail": Boolean(back?.railItem) },
+      ]}
       aria-hidden="true">{@render icon()}</span
     >
   {/if}

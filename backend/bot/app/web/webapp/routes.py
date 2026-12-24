@@ -58,7 +58,12 @@ from .assets import (
     webapp_logo_route,
     webapp_uploaded_logo_route,
 )
-from .assets_static import flag_font_asset_route
+from .assets_static import (
+    checkout_art_asset_route,
+    checkout_font_asset_route,
+    checkout_glass_asset_route,
+    flag_font_asset_route,
+)
 from .auth import (
     auth_token_route,
     email_auth_magic_route,
@@ -196,6 +201,7 @@ from .support import (
     support_tickets_route,
     support_unread_route,
 )
+from .support_help import support_help_route, support_help_vote_route
 from .telegram_notifications import (
     account_telegram_notifications_probe_route,
 )
@@ -257,6 +263,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
         allow_head=False,
     )
     app.router.add_get("/invite", index_route)
+    app.router.add_get("/invite/gifts/new", index_route)
     app.router.add_get(r"/invite/{subsection:referrals|gifts|codes}", index_route)
     app.router.add_get("/partner", index_route)
     app.router.add_get(
@@ -272,6 +279,8 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/home/surveys", index_route)
     app.router.add_get("/support", index_route)
     app.router.add_get("/support/new", index_route)
+    app.router.add_get(r"/support/topics/{topic:[a-z0-9][a-z0-9-]*}", index_route)
+    app.router.add_get(r"/support/help/{slug:.+}", index_route)
     app.router.add_get("/support/{ticket_id:\\d+}", index_route)
     app.router.add_get("/admin", index_route)
     app.router.add_get("/admin/", index_route)
@@ -327,6 +336,11 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
         provider_logo_asset_route,
     )
     app.router.add_get("/fonts/TwemojiCountryFlags.woff2", flag_font_asset_route)
+    app.router.add_get(r"/fonts/{filename:[A-Za-z-]+\.woff2}", checkout_font_asset_route)
+    app.router.add_get(r"/checkout-art/{filename:[a-z-]+\.webp}", checkout_art_asset_route)
+    app.router.add_get(
+        r"/checkout-art/glass/{filename:[a-z0-9-]+\.(?:webp|mp4)}", checkout_glass_asset_route
+    )
     # Order matters: the ``.min.<hash>`` entries are registered before the chunk
     # patterns, which would otherwise swallow them as a chunk called "min".
     # ``chunk_name`` allows dots because a chunk inherits them from its entry
@@ -376,6 +390,8 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/api/payments/history", payment_history_route)
     app.router.add_post("/api/balance/topup", balance_topup_route)
     app.router.add_get("/api/status", server_status_route)
+    app.router.add_get("/api/support/help", support_help_route)
+    app.router.add_post("/api/support/help/helped", support_help_vote_route)
     app.router.add_get("/api/documents", documents_list_route)
     app.router.add_get(
         r"/api/documents/{slug:.+}",

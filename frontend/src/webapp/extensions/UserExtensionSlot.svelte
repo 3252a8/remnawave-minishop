@@ -28,6 +28,7 @@
   } = $props();
   let status = $state<"loading" | "ready" | "failed">("loading");
   let empty = $state(true);
+  const isRuntimeConfirmed = () => composition.confirmed;
 
   // The remembered place is kept until the block is drawn, the plugin fails,
   // or the block stays empty for a while after the plugin has mounted (its own
@@ -132,6 +133,7 @@
       context={{
         ...composition.context,
         ...context,
+        isRuntimeConfirmed,
         target: view.target,
         viewId: view.id,
         parent: view.parent,

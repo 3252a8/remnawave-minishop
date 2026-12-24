@@ -208,8 +208,8 @@
             </thead>
             <tbody>
               {#each rows as s (s.id)}
-                {@const badge = statusBadge(s)}
-                {@const reward = itemBenefit(s)}
+                {const badge = $derived(statusBadge(s))}
+                {const reward = $derived(itemBenefit(s))}
                 <tr class="is-clickable" {@attach openRowOnClick(() => onopen(s))}>
                   <td class="admin-cell-primary" data-label={headers[0]}>
                     <div class="survey-identity">

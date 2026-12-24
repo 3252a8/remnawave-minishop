@@ -7,6 +7,7 @@
     handleDialogFocusTrap,
     restoreFocusOnDialogClose,
   } from "$lib/components/dialogFocusTrap.js";
+  import { glideHeight } from "$lib/components/dialogGlide.js";
   import { lockPageScroll } from "$lib/webapp/scrollLock.js";
   import type { Snippet } from "svelte";
   import { cubicOut } from "svelte/easing";
@@ -18,6 +19,10 @@
   type FadeParams = Parameters<typeof fade>[1];
   type FlyParams = Parameters<typeof fly>[1];
   type ScrollType = "auto" | "always" | "scroll" | "hover";
+  /** Where the card sits: centred (default), a bottom sheet, or the whole screen. */
+  type DialogVariant = "center" | "sheet" | "page";
+  /** How much the card moves: `smooth` is the default dialog motion. */
+  type DialogMotion = "smooth" | "subtle" | "none";
 
   type Props = {
     open?: boolean;
@@ -40,6 +45,14 @@
     /** Fixed actions after the scrollable body. */
     footer?: Snippet;
     children?: Snippet;
+    variant?: DialogVariant;
+    motion?: DialogMotion;
+    /** Draw inside the nearest positioned ancestor (a preview box): no portal, no page scroll lock. */
+    contained?: boolean;
+    /** Glide the card when its content changes height instead of jumping. */
+    animateHeight?: boolean;
+    /** Extra attributes on the card, e.g. `data-*` hooks for themes. */
+    cardAttributes?: Record<string, string | undefined>;
   };
 
   let {
@@ -59,22 +72,67 @@
     headerContent,
     footer,
     children,
+    variant = "center",
+    motion = "smooth",
+    contained = false,
+    animateHeight = false,
+    cardAttributes = {},
   }: Props = $props();
 
+  // Default dialogs keep their exact motion; checkout windows choose theirs.
+  // Reduced motion leaves only fades for the new variants.
+  const reducedFade = $derived(variant !== "center" || motion !== "smooth");
+
   function backdropTransition(): FadeParams {
-    return prefersReducedMotion.current ? { duration: 0 } : { duration: 200 };
+    if (motion === "none") return { duration: 0 };
+    return prefersReducedMotion.current
+      ? { duration: reducedFade ? 160 : 0 }
+      : { duration: motion === "subtle" ? 150 : 200 };
   }
 
   function cardIn(): FlyParams {
-    return prefersReducedMotion.current
-      ? { duration: 0, y: 0 }
-      : { duration: 260, y: 16, easing: cubicOut };
+    if (motion === "none") return { duration: 0, y: 0 };
+    if (prefersReducedMotion.current) return { duration: reducedFade ? 160 : 0, y: 0 };
+    if (motion === "subtle")
+      return { duration: 180, y: variant === "sheet" ? 40 : 8, easing: cubicOut };
+    if (variant === "sheet") return { duration: 340, y: "100%", opacity: 1, easing: cubicOut };
+    if (variant === "page") return { duration: 300, y: 28, easing: cubicOut };
+    return { duration: 260, y: 16, easing: cubicOut };
   }
 
   function cardOut(): FlyParams {
-    return prefersReducedMotion.current
-      ? { duration: 0, y: 0 }
-      : { duration: 200, y: 10, easing: cubicOut };
+    if (motion === "none") return { duration: 0, y: 0 };
+    if (prefersReducedMotion.current) return { duration: reducedFade ? 140 : 0, y: 0 };
+    if (motion === "subtle")
+      return { duration: 140, y: variant === "sheet" ? 30 : 6, easing: cubicOut };
+    if (variant === "sheet") return { duration: 260, y: "100%", opacity: 1, easing: cubicOut };
+    return { duration: 200, y: 10, easing: cubicOut };
+  }
+
+  $effect(() => {
+    if (!open || !animateHeight || !card || variant === "page") return;
+    if (typeof ResizeObserver === "undefined") return;
+    return glideHeight(card, () => motion);
+  });
+
+  // Dragging the sheet handle down closes it, like a native sheet.
+  let dragOffset = $state(0);
+  let dragStart: number | null = null;
+  function handlePointerDown(event: PointerEvent) {
+    if (variant !== "sheet") return;
+    dragStart = event.clientY;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+  function handlePointerMove(event: PointerEvent) {
+    if (dragStart === null) return;
+    dragOffset = Math.max(0, event.clientY - dragStart);
+  }
+  function handlePointerUp() {
+    if (dragStart === null) return;
+    dragStart = null;
+    const offset = dragOffset;
+    dragOffset = 0;
+    if (offset > 90) onclose();
   }
 
   let overlay = $state<HTMLDivElement | null>(null);
@@ -82,8 +140,10 @@
 
   // Escape and Tab are handled on the overlay, not on `window`: a dialog opened
   // from another dialog keeps its own trap, and only the one holding focus
-  // reacts to the key.
+  // reacts to the key. A contained dialog is a picture on a page: Tab goes through
+  // it and on, and Escape is for whatever holds the page.
   function handleKeydown(event: KeyboardEvent) {
+    if (contained) return;
     handleDialogFocusTrap(event, card, onclose);
   }
 
@@ -100,7 +160,7 @@
   }
 
   $effect(() => {
-    if (!open) return;
+    if (!open || contained) return;
     return lockPageScroll();
   });
 
@@ -109,29 +169,37 @@
   // registered by hand. Wheel stays on the markup: it is cancelable there.
   $effect(() => {
     const element = overlay;
-    if (!open || !element) return;
+    if (!open || !element || contained) return;
     element.addEventListener("touchmove", stopScrollPropagation, { passive: false });
     return () => element.removeEventListener("touchmove", stopScrollPropagation);
   });
 </script>
 
 {#if open}
-  <Portal disabled={!portal}>
+  <Portal disabled={!portal || contained}>
     <div
       bind:this={overlay}
       {@attach restoreFocusOnDialogClose}
-      class="dialog"
-      class:dialog-mobile-fullscreen={mobileFullscreen}
+      class={[
+        "dialog",
+        {
+          "dialog-mobile-fullscreen": mobileFullscreen,
+          "dialog--sheet": variant === "sheet",
+          "dialog--page": variant === "page",
+          "dialog--contained": contained,
+        },
+      ]}
       role="dialog"
-      aria-modal="true"
+      aria-modal={contained ? undefined : "true"}
       aria-label={title}
       tabindex="-1"
-      onwheel={stopScrollPropagation}
+      onwheel={contained ? undefined : stopScrollPropagation}
       onkeydown={handleKeydown}
     >
       <button
         class="dialog-backdrop"
         type="button"
+        tabindex={contained ? -1 : undefined}
         aria-label={closeLabel}
         onclick={onclose}
         in:fade={backdropTransition()}
@@ -140,15 +208,31 @@
       <section
         bind:this={card}
         class={cn("dialog-card", footer && "dialog-card-with-footer", className)}
+        data-dialog-title={headerContent ? title : undefined}
+        {...cardAttributes}
+        style={[cardAttributes.style, dragOffset ? `translate: 0 ${dragOffset}px` : ""]
+          .filter(Boolean)
+          .join("; ") || undefined}
         in:fly={cardIn()}
         out:fly={cardOut()}
       >
+        {#if variant === "sheet"}
+          <div
+            class="dialog-sheet-handle"
+            aria-hidden="true"
+            onpointerdown={handlePointerDown}
+            onpointermove={handlePointerMove}
+            onpointerup={handlePointerUp}
+            onpointercancel={handlePointerUp}
+          ></div>
+        {/if}
         <div
-          class:dialog-head-custom={headerContent}
-          class:dialog-head-no-close={!showCloseButton}
-          class="dialog-head"
+          class={[
+            "dialog-head",
+            { "dialog-head-custom": headerContent, "dialog-head-no-close": !showCloseButton },
+          ]}
         >
-          <div class:dialog-title-with-icon={titleIcon} class="dialog-title-block">
+          <div class={["dialog-title-block", { "dialog-title-with-icon": titleIcon }]}>
             {#if headerContent}
               {@render headerContent()}
             {:else}
@@ -196,5 +280,9 @@
   }
   .dialog-footer {
     min-width: 0;
+  }
+  /* On its way to a new height a window is shorter than its content for a moment. */
+  :global([data-gliding] .scroll-area__scrollbar) {
+    visibility: hidden;
   }
 </style>

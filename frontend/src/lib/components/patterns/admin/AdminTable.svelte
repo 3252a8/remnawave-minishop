@@ -26,8 +26,7 @@
 </script>
 
 <div
-  class="admin-table-wrap"
-  class:webapp-table-wrap={appearance === "webapp"}
+  class={["admin-table-wrap", { "webapp-table-wrap": appearance === "webapp" }]}
   style={`--admin-table-min-width: ${minWidth}`}
 >
   <table

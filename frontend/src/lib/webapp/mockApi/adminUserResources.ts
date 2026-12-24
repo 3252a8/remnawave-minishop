@@ -1,4 +1,5 @@
 import { DEV_MOCK } from "../previewMock.js";
+import { isTrialSubscription, isUnpaidSubscription } from "../subscriptionSources.js";
 import { jsonBody } from "../demoMockRuntime";
 import { demoUserPlatforms } from "./adminBroadcasts";
 import type { CloneFn, DemoAdminUser, DemoUserDetail } from "./dataset";
@@ -52,6 +53,35 @@ export function adminUserResourceDemoResponse(
       );
     }
     return { ok: true, subscription: clone(sub) };
+  }
+  if (resource === "offline-payment" && method === "POST") {
+    const body = jsonBody(options);
+    const sub = detail.active_subscription;
+    const days = Number(body.period_days || 0);
+    if (!days) {
+      if (!sub) return { ok: false, error: "no_active_subscription" };
+      if (isTrialSubscription(sub)) return { ok: false, error: "trial_requires_extension" };
+      if (!isUnpaidSubscription(sub)) return { ok: false, error: "subscription_already_paid" };
+    } else if (sub && typeof sub.end_date === "string") {
+      const base = Math.max(Date.parse(sub.end_date), Date.now());
+      sub.end_date = new Date(base + days * 86_400_000).toISOString();
+    }
+    if (sub && (isUnpaidSubscription(sub) || isTrialSubscription(sub))) {
+      sub.provider = "offline";
+      sub.is_trial = false;
+      sub.status_from_panel = "ACTIVE";
+    }
+    return {
+      ok: true,
+      offline_payment: {
+        payment_id: 900_000 + Math.floor(Math.random() * 1000),
+        amount: Number(body.amount || 0),
+        currency: "RUB",
+        days,
+        extended: days > 0,
+        subscription: sub ? clone(sub) : null,
+      },
+    };
   }
   if (resource === "note") {
     if (!user?.panel_user_uuid) return { ok: false, error: "panel_user_not_found" };

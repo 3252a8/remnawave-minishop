@@ -22,13 +22,18 @@ const RELOAD_KEYS = new Set([
   "WEBAPP_LOGO_FAVICON_URL",
 ]);
 
+/** Whether saving any of these settings changes what the Mini App was started with. */
+export function reloadsFrontend(keys: readonly string[]): boolean {
+  return keys.some((key) => RELOAD_KEYS.has(key));
+}
+
 export async function saveAppearanceChanges({
   settingsStore,
   themesStore,
   dirtyKeys,
   onSettingsSaved,
 }: SaveAppearanceOptions): Promise<boolean> {
-  const shouldReloadFrontend = dirtyKeys.some((key) => RELOAD_KEYS.has(key));
+  const shouldReloadFrontend = reloadsFrontend(dirtyKeys);
   let savedSettings: SettingsSavedPayload = { updates: {}, deletes: [] };
   if (dirtyKeys.length) {
     const settingsSaved = await settingsStore.saveSettings((payload) => {

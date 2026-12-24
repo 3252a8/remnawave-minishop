@@ -54,8 +54,8 @@
 </script>
 
 {#each active as item (item.id)}
-  {@const dismissible = appearance.tone !== "danger"}
-  {@const bannerKey = `maintenance:${encodeURIComponent(item.id)}`}
+  {const dismissible = $derived(appearance.tone !== "danger")}
+  {const bannerKey = $derived(`maintenance:${encodeURIComponent(item.id)}`)}
   {#if !dismissible || dismissals.isVisible(bannerKey)}
     {#snippet dismissAction()}
       <HomeBannerClose {dismissals} {bannerKey} {t} />

@@ -469,6 +469,9 @@ class AdminBroadcastButtonBody(HttpBodyModel):
 
 
 class AdminBroadcastBody(HttpBodyModel):
+    save_as_draft: bool = False
+    draft_id: int | None = Field(default=None, ge=1)
+    draft_updated_at: datetime | None = None
     survey_id: int | None = Field(default=None, ge=1)
     text: Any = ""
     # One message per language code. ``text`` stays the caption written for
@@ -513,6 +516,7 @@ class AdminBroadcastScheduleBody(HttpBodyModel):
 
 
 class AdminBroadcastPreviewBody(HttpBodyModel):
+    channels: list[str] = Field(default_factory=list)
     survey_id: int | None = Field(default=None, ge=1)
     text: Any = ""
     texts: dict[str, str] = Field(default_factory=dict)

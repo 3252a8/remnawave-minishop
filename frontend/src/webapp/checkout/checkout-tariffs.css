@@ -1,0 +1,853 @@
+/*
+ * Tariff cards of the checkout templates: the card itself, the carousel, the
+ * grid and the customer's own tariff on a renewal. Window, blocks and rows are
+ * in checkout.css.
+ */
+
+/* A card is measured from the seam, the lower edge of its picture: the label
+   and the gift ribbon cross it, the words start under it. Without a picture
+   the seam is the card's top edge. */
+.co-tariff-card {
+  --tc-accent: var(--tariff-accent, var(--co-theme-accent, var(--accent)));
+  --tc-ink: var(--tariff-ink, var(--co-theme-ink, var(--accent-contrast)));
+  /* The height of the picture and how far it rises above the card. */
+  --tc-picture: 0px;
+  --tc-rise: 0px;
+  --tc-inset: 0px;
+  --tc-seam: calc(var(--tc-inset) + var(--tc-picture) - var(--tc-rise));
+  --tc-room: calc(18px + var(--co-more) * 0.5);
+  /* Narrow cards (four in a row, two in a grid) keep the width for the words. */
+  --tc-pad: clamp(8px, 6.8cqi, 18px);
+  --tc-tint: 22%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: calc(var(--tc-seam) + var(--tc-room)) var(--tc-pad) calc(14px + var(--co-more) * 0.5);
+  border: 2px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: var(--co-radius-card);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tc-accent) 6%, var(--panel)),
+    color-mix(in srgb, var(--tc-accent) 2%, var(--panel)) 70%
+  );
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color var(--co-speed, 380ms) ease,
+    box-shadow var(--co-speed, 380ms) ease;
+}
+
+.checkout[data-align="center"] .co-tariff-card {
+  align-items: center;
+  text-align: center;
+}
+
+.co-tariff-card.is-active {
+  border-color: var(--tc-accent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tc-accent) var(--tc-tint), var(--panel)),
+    color-mix(in srgb, var(--tc-accent) 3%, var(--panel)) 70%
+  );
+  box-shadow: 0 26px 60px color-mix(in srgb, var(--tc-accent) 22%, transparent);
+}
+
+/* A label or a corner mark over the name takes a line of its own. */
+.co-tariff-card.has-marks:not(.has-picture) {
+  --tc-inset: 28px;
+}
+
+.co-tariff-card.has-picture {
+  --tc-picture: calc(150px + var(--co-more) * 3);
+  --tc-inset: calc(12px + var(--co-more) * 0.4);
+  --tc-room: 10px;
+}
+
+.co-tariff-card.has-overflow {
+  --tc-picture: calc(210px + var(--co-more) * 3);
+  --tc-rise: 46px;
+  --tc-inset: 0px;
+  /* The label sits half under the picture. */
+  --tc-room: 20px;
+}
+
+/* The bow needs air above it and its tails hang over the first words. */
+.co-tariff-card.has-ribbon {
+  --tc-inset: 36px;
+  --tc-room: 20px;
+}
+
+.co-tariff-card.has-ribbon.has-picture {
+  --tc-inset: 12px;
+}
+
+.co-tariff-card.has-ribbon.has-overflow {
+  --tc-inset: 0px;
+}
+
+.co-tariff-picture {
+  position: absolute;
+  top: calc(var(--tc-inset) - var(--tc-rise));
+  left: 50%;
+  width: min(calc(var(--tc-picture) * 0.935), 100% - 16px);
+  height: var(--tc-picture);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.co-tariff-name {
+  max-width: 100%;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.co-tariff-description {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.co-tariff-tab-description {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.co-tariff-facts {
+  display: grid;
+  gap: calc(5px + var(--co-more) * 0.2);
+  margin-top: calc(10px + var(--co-more) * 0.5);
+}
+
+.co-tariff-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: color-mix(in srgb, var(--text) 82%, var(--muted));
+  font-size: 13px;
+}
+
+.co-tariff-fact svg {
+  flex: none;
+  color: var(--tc-accent);
+}
+
+/* More than the tariff itself gives: the add-ons chosen for it. */
+.co-tariff-fact.is-grown,
+.co-figure.is-grown b {
+  color: color-mix(in srgb, var(--tc-accent, var(--accent)) var(--co-ink-mix), var(--text));
+}
+
+.co-tariff-fact.is-grown {
+  font-weight: 700;
+}
+
+.co-tariff-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin-top: auto;
+  padding-top: calc(10px + var(--co-more) * 0.5);
+  color: color-mix(in srgb, var(--tc-accent) var(--co-ink-mix), var(--text));
+}
+
+.checkout[data-align="center"] .co-tariff-price {
+  justify-content: center;
+}
+
+.co-tariff-price b {
+  font-size: calc(17px * var(--co-price-scale, 1));
+  font-weight: 700;
+}
+
+.co-tariff-price small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.co-tariff-label {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  max-width: calc(100% - 24px);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--tc-accent);
+  color: var(--tc-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* The sign has the other corner. */
+.co-tariff-corner ~ .co-tariff-label {
+  max-width: calc(100% - 52px);
+}
+
+/* Over a picture that rises above the card a label would cover the picture. */
+.co-tariff-card.has-overflow .co-tariff-label {
+  top: calc(var(--tc-seam) - 14px);
+  right: auto;
+  left: 18px;
+}
+
+.checkout[data-align="center"] .co-tariff-card.has-overflow .co-tariff-label {
+  left: 50%;
+  translate: -50% 0;
+}
+
+.co-tariff-corner {
+  position: absolute;
+  z-index: 2;
+  color: color-mix(in srgb, var(--tc-accent) var(--co-ink-mix), var(--text));
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.co-tariff-corner.is-top {
+  top: 14px;
+  left: 16px;
+}
+
+.co-tariff-corner.is-bottom {
+  right: 16px;
+  bottom: 14px;
+  transform: rotate(180deg);
+}
+
+/* Limits as big numbers ------------------------------------------------- */
+
+.co-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.co-figure {
+  display: grid;
+  min-width: 0;
+}
+
+.co-figure b {
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 30px;
+  transition: color var(--co-speed, 380ms) ease;
+}
+
+/* Rolling digits keep a margin for their mask; the words belong right under them. */
+.co-figure b number-flow-svelte {
+  margin-block: -4px;
+}
+
+.co-figure.is-text b {
+  font-size: 17px;
+}
+
+.co-figure > span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.co-tariff-card .co-figures {
+  width: 100%;
+  margin-top: calc(12px + var(--co-more) * 0.5);
+}
+
+/* In a centred card the two numbers share its width, with a line between. */
+.checkout[data-align="center"] .co-tariff-card .co-figures {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.checkout[data-align="center"] .co-tariff-card .co-figure {
+  position: relative;
+  flex: 1 1 0;
+  padding-inline: 2px;
+}
+
+.checkout[data-align="center"] .co-tariff-card .co-figure + .co-figure::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1px;
+  height: 34px;
+  background: var(--border-strong);
+  content: "";
+  translate: 0 -50%;
+}
+
+/* Gift ribbon ----------------------------------------------------------- */
+
+.co-ribbon {
+  position: absolute;
+  top: calc(var(--tc-seam) - 10px);
+  right: -2px;
+  left: -2px;
+  z-index: 2;
+  height: 14px;
+  background: var(--tc-accent);
+  pointer-events: none;
+}
+
+.co-ribbon svg {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  width: 104px;
+  height: 54px;
+  overflow: visible;
+  translate: -50% 0;
+}
+
+.co-ribbon path,
+.co-ribbon rect {
+  fill: var(--tc-accent);
+}
+
+.co-ribbon {
+  --co-ribbon-shade: #03100a;
+}
+
+.co-ribbon .is-fold {
+  fill: var(--co-ribbon-shade);
+  opacity: 0.28;
+}
+
+.co-ribbon .is-knot {
+  stroke: color-mix(in srgb, var(--co-ribbon-shade) 35%, transparent);
+  stroke-width: 2;
+}
+
+/* Carousel -------------------------------------------------------------- */
+
+/* It runs to the window's edges, so the neighbours are cut by the window and
+   the light of the chosen card is not cut at all. */
+.co-carousel {
+  display: grid;
+  gap: 2px;
+  margin-inline: calc(-1 * var(--co-side, var(--co-edge, 0px)));
+}
+
+/* All cards share one cell: the tallest sets the height, and no long name or
+   second line of a description is ever cut. */
+.co-carousel-track {
+  display: grid;
+  justify-items: center;
+  padding: 12px 0;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.co-carousel.has-overflow .co-carousel-track {
+  padding-top: 48px;
+}
+
+/* Right under the header the picture itself keeps the distance. */
+.checkout-block:first-child > .co-carousel.has-overflow {
+  margin-top: -10px;
+}
+
+.co-carousel-card {
+  display: block;
+  grid-area: 1 / 1;
+  width: var(--co-card);
+  min-height: calc(210px + var(--co-more) * 3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: visible;
+  transform-origin: 50% 60%;
+  transition:
+    transform var(--co-speed) var(--co-ease),
+    opacity var(--co-speed) var(--co-ease);
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+  container-type: inline-size;
+}
+
+.co-carousel.has-overflow .co-carousel-card {
+  min-height: calc(374px + var(--co-more) * 5);
+}
+
+.co-carousel.is-flat .co-carousel-track {
+  touch-action: auto;
+}
+
+.co-carousel:not(.is-placed) .co-carousel-card,
+.co-carousel.is-dragging .co-carousel-card {
+  transition: none;
+}
+
+.co-carousel-card:focus-visible {
+  outline: none;
+}
+
+.co-carousel-card:focus-visible .co-tariff-card {
+  outline: 2px solid var(--tc-accent);
+  outline-offset: 3px;
+}
+
+/* One word of a name fits the card's width, whatever the print of the phone. */
+.co-tariff-card .co-tariff-name {
+  --co-word-fits: calc(
+    (100cqi - 2 * var(--tc-pad) - 4px) / (var(--co-word, 8) * 0.66 * var(--co-text-zoom, 1))
+  );
+}
+
+.co-carousel-card .co-tariff-name {
+  font-size: min(clamp(21px, 12.8cqi, 30px), var(--co-word-fits));
+}
+
+.co-carousel-card .co-tariff-price b {
+  font-size: calc(17.5px * var(--co-price-scale, 1));
+}
+
+/* Cards of one row keep the same lines: the text takes two at most. */
+.co-carousel-card .co-tariff-description,
+.co-tariff-card.is-small .co-tariff-description {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.co-carousel.is-flat .co-tariff-description {
+  min-height: 36px;
+}
+
+.co-carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.co-carousel-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition:
+    width var(--co-speed) var(--co-ease),
+    background-color var(--co-speed) ease;
+}
+
+/* A dot is small, the place to press is not. */
+.co-carousel-dot::after {
+  position: absolute;
+  inset: -14px -3px;
+  content: "";
+}
+
+.co-carousel-dot.is-active {
+  width: 24px;
+  background: var(--co-accent, var(--co-hue, var(--accent)));
+}
+
+/* Grid ------------------------------------------------------------------ */
+
+.co-tariff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(12px + var(--co-more) * 0.4);
+}
+
+.co-tariff-grid.has-overflow {
+  row-gap: 50px;
+  padding-top: 40px;
+}
+
+.co-tariff-grid-item {
+  display: grid;
+  overflow: visible;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  container-type: inline-size;
+}
+
+.co-tariff-card.is-small {
+  --tc-room: calc(12px + var(--co-more) * 0.5);
+  padding-bottom: calc(12px + var(--co-more) * 0.5);
+  border-radius: calc(var(--co-radius-card) * 0.7);
+}
+
+.co-tariff-card.is-small.has-picture {
+  --tc-picture: calc(92px + var(--co-more) * 2);
+  --tc-inset: 10px;
+  --tc-room: 6px;
+}
+
+.co-tariff-card.is-small.has-overflow {
+  --tc-picture: calc(128px + var(--co-more) * 2);
+  --tc-rise: 40px;
+  --tc-inset: 0px;
+  --tc-room: 16px;
+}
+
+.co-tariff-card.is-small.has-ribbon {
+  --tc-inset: 30px;
+  --tc-room: 18px;
+}
+
+.co-tariff-card.is-small.has-ribbon.has-picture {
+  --tc-inset: 10px;
+}
+
+.co-tariff-card.is-small.has-ribbon.has-overflow {
+  --tc-inset: 0px;
+}
+
+.co-tariff-card.is-small .co-ribbon {
+  height: 11px;
+}
+
+.co-tariff-card.is-small .co-ribbon svg {
+  top: -17px;
+  width: 80px;
+  height: 42px;
+}
+
+.co-tariff-card.is-small .co-tariff-name {
+  font-size: min(17px, var(--co-word-fits));
+}
+
+.co-tariff-card.is-small .co-figure b {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.co-tariff-card.is-small .co-figure > span {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* A third of a centred card is narrow for "devices" in a cell of the grid. */
+.checkout[data-align="center"] .co-tariff-grid .co-figure > span {
+  font-size: 10px;
+  letter-spacing: -0.02em;
+}
+
+.co-tariff-card.is-small .co-tariff-price b {
+  font-size: calc(15px * var(--co-price-scale, 1));
+}
+
+.co-tariff-card.is-small .co-tariff-corner {
+  font-size: 13px;
+}
+
+/* The price of a small card runs to the corner. */
+.co-tariff-card.is-small .co-tariff-corner.is-bottom {
+  display: none;
+}
+
+.co-tariff-card.is-small .co-tariff-label {
+  padding: 2px 9px;
+  font-size: 11px;
+}
+
+.co-tariff-card.is-small:not(.has-overflow) .co-tariff-label {
+  top: 8px;
+  right: 8px;
+}
+
+/* List rows ------------------------------------------------------------- */
+
+.co-tariff-thumb {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.co-tariff-row .co-pill {
+  background: var(--tariff-accent, var(--accent));
+}
+
+/* The customer's own tariff on a renewal ---------------------------------- */
+
+.co-current {
+  --tc-accent: var(--tariff-accent, var(--co-theme-accent, var(--accent)));
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.co-current.is-row {
+  padding: calc(14px + var(--co-more) * 0.5) 16px calc(16px + var(--co-more) * 0.5);
+  border: 1px solid var(--border);
+  border-radius: var(--co-radius-tile);
+  background: var(--co-surface);
+}
+
+.co-current-tariff {
+  display: grid;
+  min-width: 0;
+}
+
+.co-current.is-row .co-current-tariff {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 12px;
+}
+
+.co-current.is-row.has-picture .co-current-tariff {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+}
+
+.co-current-picture {
+  position: relative;
+  pointer-events: none;
+}
+
+.co-current.is-row .co-current-picture {
+  width: 56px;
+  height: 60px;
+  grid-row: 1 / span 2;
+}
+
+.co-current-name {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.co-current-facts {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.co-current-facts .is-grown {
+  color: color-mix(in srgb, var(--tc-accent) var(--co-ink-mix), var(--text));
+  font-weight: 700;
+}
+
+.co-current.is-row.has-picture .co-current-name {
+  align-self: end;
+}
+
+.co-current.is-row.has-picture .co-current-facts {
+  align-self: start;
+}
+
+/* The card is a pass: a tear line with two notches, the term under it. */
+.co-current.is-card {
+  gap: 0;
+  border: 2px solid var(--tc-accent);
+  border-radius: var(--co-radius-card);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--tc-accent) 10%, var(--panel)),
+    color-mix(in srgb, var(--tc-accent) 24%, var(--panel))
+  );
+  box-shadow: 0 26px 60px color-mix(in srgb, var(--tc-accent) 20%, transparent);
+}
+
+/* The picture rises above the card, so the block above leaves it room. */
+.co-current.is-card.has-picture {
+  margin-top: 28px;
+}
+
+.co-current.is-card .co-current-tariff {
+  align-content: start;
+  padding: calc(20px + var(--co-more) * 0.7) 20px calc(22px + var(--co-more) * 0.7);
+}
+
+.co-current.is-card.has-picture .co-current-tariff {
+  min-height: 182px;
+  padding-right: min(148px, 42%);
+}
+
+.co-current.is-card .co-current-picture {
+  position: absolute;
+  top: -44px;
+  right: 0;
+  width: min(190px, 52%);
+  height: 204px;
+}
+
+.co-current-caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.co-current.is-card .co-current-name {
+  --co-name-room: calc(100cqi - 44px);
+  position: relative;
+  font-size: min(
+    clamp(24px, 9.2cqi, 32px),
+    var(--co-name-room) / (var(--co-word, 8) * 0.66 * var(--co-text-zoom, 1))
+  );
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+}
+
+/* The picture stands on the right. */
+.co-current.is-card.has-picture .co-current-name {
+  --co-name-room: calc(100cqi - 24px - min(148px, 42cqi));
+}
+
+.co-current.is-card .co-figures {
+  position: relative;
+  margin-top: 14px;
+}
+
+.co-current.is-card .co-current-facts {
+  position: relative;
+  margin-top: 8px;
+}
+
+.co-current-term {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.co-current.is-card .co-current-term {
+  position: relative;
+  gap: 12px;
+  padding: calc(20px + var(--co-more) * 0.7) 20px calc(24px + var(--co-more) * 0.7);
+  border-top: 2px dashed color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* The tear line starts and ends inside the notches. */
+.co-current.is-card .co-current-term::before,
+.co-current.is-card .co-current-term::after {
+  position: absolute;
+  top: -12px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 22px;
+  border: 2px solid var(--tc-accent);
+  background: color-mix(in srgb, var(--tc-accent) 7%, var(--co-ground));
+  content: "";
+}
+
+.co-current.is-card .co-current-term::before {
+  left: -2px;
+  border-left: 0;
+  border-radius: 0 11px 11px 0;
+}
+
+.co-current.is-card .co-current-term::after {
+  right: -2px;
+  border-right: 0;
+  border-radius: 11px 0 0 11px;
+}
+
+.co-current-dates {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.co-current-date {
+  display: grid;
+  min-width: 0;
+}
+
+.co-current-date.is-next {
+  justify-items: end;
+  text-align: right;
+}
+
+.co-current-date small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.co-current-date b {
+  color: var(--text);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+
+.co-current.is-card .co-current-date.is-next b {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.co-current-date.is-next b {
+  color: color-mix(in srgb, var(--tc-accent) var(--co-ink-mix), var(--text));
+}
+
+.co-current.is-row .co-current-date:not(.is-next) b {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* What is left now and what the payment adds. */
+.co-term-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--tc-accent);
+  overflow: hidden;
+}
+
+.co-current.is-card .co-term-bar {
+  height: 10px;
+}
+
+.co-term-bar::before {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--text) 78%, var(--panel));
+  content: "";
+  transform: scaleX(var(--co-term-now, 0));
+  transform-origin: left;
+  transition: transform var(--co-speed) var(--co-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co-carousel-card {
+    transition: opacity 0.2s ease;
+  }
+}

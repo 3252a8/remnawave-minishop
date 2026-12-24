@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { previewHtmlFromWire } from "$lib/richtext/telegramHtml";
+  import TelegramPreview from "$lib/richtext/TelegramPreview.svelte";
   import { ExternalLink, MousePointerClick } from "$components/ui/icons";
   import EmojiGlyph from "$lib/telegramEmoji/EmojiGlyph.svelte";
   import type { MenuPreview, TranslateFn } from "$lib/telegramEmoji/types";
@@ -21,7 +21,6 @@
     selectedId: string;
     onSelect: (id: string) => void;
   } = $props();
-  const messageHtml = $derived(previewHtmlFromWire(preview?.text || ""));
 </script>
 
 <section
@@ -43,8 +42,8 @@
     {:else if !preview}<p class="preview-message" role="status">{at("loading")}</p>
     {:else if !preview.available}<p class="preview-message">{at("telegram_menu_unavailable")}</p>
     {:else}
-      <div class="telegram-message">{@html messageHtml}</div>
-      <div class="telegram-keyboard" class:updating={loading}>
+      <div class="telegram-message"><TelegramPreview wire={preview.text || ""} /></div>
+      <div class={["telegram-keyboard", { updating: loading }]}>
         {#each preview.rows as row, rowIndex (rowIndex)}
           <div class="telegram-row" style={`--columns: ${row.length}`}>
             {#each row as button (button.id)}

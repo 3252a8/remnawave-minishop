@@ -311,8 +311,10 @@
       <div class="balance-summary-grid">
         <button
           type="button"
-          class="balance-summary-tile balance-summary-tile--primary"
-          class:is-selected={adjustmentTarget === "user" && adjustmentTargetAvailable}
+          class={[
+            "balance-summary-tile balance-summary-tile--primary",
+            { "is-selected": adjustmentTarget === "user" && adjustmentTargetAvailable },
+          ]}
           aria-pressed={adjustmentTarget === "user" && adjustmentTargetAvailable}
           disabled={userActionBusy || !userBalanceAdjustable}
           onclick={() => selectAdjustmentTarget("user")}
@@ -332,8 +334,10 @@
         </button>
         <button
           type="button"
-          class="balance-summary-tile"
-          class:is-selected={adjustmentTarget === "partner" && adjustmentTargetAvailable}
+          class={[
+            "balance-summary-tile",
+            { "is-selected": adjustmentTarget === "partner" && adjustmentTargetAvailable },
+          ]}
           aria-pressed={adjustmentTarget === "partner" && adjustmentTargetAvailable}
           disabled={userActionBusy || !partnerAdjustable}
           onclick={() => selectAdjustmentTarget("partner")}
@@ -529,8 +533,10 @@
                 <small>{entry.reason || entry.reference_type || "—"}</small>
               </div>
               <div
-                class="balance-history-value"
-                class:is-negative={Number(entry.amount_minor || 0) < 0}
+                class={[
+                  "balance-history-value",
+                  { "is-negative": Number(entry.amount_minor || 0) < 0 },
+                ]}
               >
                 <strong
                   >{Number(entry.amount_minor || 0) > 0 ? "+" : ""}{formatMoney(
