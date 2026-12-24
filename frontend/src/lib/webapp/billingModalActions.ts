@@ -26,6 +26,7 @@ type BillingModalActionDeps = {
   billingStore: BillingModalStore;
   devicesEnabled: () => boolean;
   devicesStore: DevicesActionsStore;
+  refreshProfile: () => Promise<unknown>;
   methods: () => PaymentMethod[];
   plans: () => BillingPlan[];
   suggestedPromoCode: () => string;
@@ -43,6 +44,7 @@ export function createBillingModalActions({
   billingStore,
   devicesEnabled,
   devicesStore,
+  refreshProfile,
   methods,
   plans,
   suggestedPromoCode,
@@ -92,6 +94,8 @@ export function createBillingModalActions({
   }
 
   function loadDevices(force = false) {
+    // The profile owns top-up eligibility. Its section loader also reloads the device list.
+    if (force && devicesEnabled()) return refreshProfile();
     return devicesStore.loadDevices(devicesEnabled(), force);
   }
 

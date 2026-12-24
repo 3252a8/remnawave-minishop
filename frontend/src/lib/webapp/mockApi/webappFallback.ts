@@ -231,6 +231,9 @@ export function webappFallbackResponse(
       DEV_MOCK.data.subscription.can_topup_premium_traffic = !enabled;
       DEV_MOCK.data.subscription.can_topup_traffic = !enabled;
       DEV_MOCK.data.subscription.can_topup_devices = !enabled;
+      DEV_MOCK.data.subscription.device_topup_unavailable_reason = enabled
+        ? "balance_recurring"
+        : null;
     }
     return {
       ok: true,
@@ -506,7 +509,7 @@ export function webappFallbackResponse(
     DEV_MOCK.data.subscription.auto_renew_enabled &&
     ["user_balance", "partner_balance"].includes(String(DEV_MOCK.data.subscription.provider))
   ) {
-    return { ok: false, error: "recurring_subscription_topup_forbidden" };
+    return { ok: false, error: "balance_recurring_conflict" };
   }
   if (path === "/devices/topup-options")
     return clone(DEV_MOCK.data.device_topup_options || { ok: true, plans: [] });
@@ -774,6 +777,7 @@ export function webappFallbackResponse(
         can_topup_premium_traffic: !recurring,
         can_topup_traffic: !recurring,
         can_topup_devices: !recurring,
+        device_topup_unavailable_reason: recurring ? "balance_recurring" : null,
       };
       const paymentId = nextDemoPaymentId();
       demoPaymentStatuses.set(String(paymentId), {

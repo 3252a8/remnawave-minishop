@@ -161,6 +161,23 @@ class CanTopupDevicesFlagTests(unittest.TestCase):
             payload = _serialize_subscription(settings, _active(max_devices=3), None, "en")
         self.assertTrue(payload["can_topup_devices"])
 
+    def test_balance_auto_renewal_explains_the_block_until_disabled(self):
+        catalog = _tariffs_payload(hwid_rub=[{"count": 1, "price": 50}])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = _make_settings(tmpdir, catalog)
+            for provider in ("user_balance", "partner_balance"):
+                with self.subTest(provider=provider):
+                    sub = SimpleNamespace(provider=provider, auto_renew_enabled=True)
+                    blocked = _serialize_subscription(settings, _active(max_devices=5), sub, "en")
+                    self.assertFalse(blocked["can_topup_devices"])
+                    self.assertEqual(
+                        blocked["device_topup_unavailable_reason"], "balance_recurring"
+                    )
+                    sub.auto_renew_enabled = False
+                    allowed = _serialize_subscription(settings, _active(max_devices=5), sub, "en")
+                    self.assertTrue(allowed["can_topup_devices"])
+                    self.assertIsNone(allowed["device_topup_unavailable_reason"])
+
     def test_flag_is_true_when_only_stars_packages_are_configured(self):
         # The bot only renders rub packages today, but the Web App grid renders
         # both. The flag drives the Web App, so stars-only must still be True.

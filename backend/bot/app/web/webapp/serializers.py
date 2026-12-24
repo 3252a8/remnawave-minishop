@@ -714,6 +714,10 @@ def _serialize_subscription(
 
     balance_recurrence = active_balance_recurrence(local_sub)
     can_topup_devices = device_topup_availability.allowed and not balance_recurrence
+    reason = device_topup_availability.reason
+    device_topup_reason = reason.value if reason else None
+    if device_topup_availability.allowed and balance_recurrence:
+        device_topup_reason = "balance_recurring"
     if subscription_active and settings.tariffs_config and active.get("tariff_key"):
         try:
             tariff = settings.tariffs_config.require_configured(str(active.get("tariff_key")))
@@ -836,9 +840,7 @@ def _serialize_subscription(
         "can_topup_regular_traffic": can_topup_regular_traffic,
         "can_topup_premium_traffic": can_topup_premium_traffic,
         "can_topup_devices": can_topup_devices,
-        "device_topup_unavailable_reason": (
-            device_topup_availability.reason.value if device_topup_availability.reason else None
-        ),
+        "device_topup_unavailable_reason": device_topup_reason,
         "device_topup_available_currencies": list(device_topup_availability.available_currencies),
         "topup_always_available": topup_always_available,
         "premium_topup_always_available": premium_topup_always_available,

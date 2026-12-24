@@ -234,6 +234,14 @@ export function createAppActionRuntime({
     billingStore,
     devicesEnabled: getDevicesEnabled,
     devicesStore,
+    refreshProfile: async () => {
+      try {
+        await loadData({ fresh: true, preserveView: true });
+      } catch {
+        showToast(t("wa_devices_subscription_refresh_failed"));
+        await devicesStore.loadDevices(getDevicesEnabled(), true);
+      }
+    },
     methods: getMethods,
     plans: getPlans,
     suggestedPromoCode: getSuggestedPromoCode,

@@ -79,6 +79,52 @@ describe("DevicesScreen progress semantics", () => {
     expect(html).toContain(locale[`wa_devices_progress_${state}`]);
   });
 
+  it.each([
+    { current: 4, allowed: true, message: "wa_devices_progress_available" },
+    { current: 5, allowed: true, message: "wa_devices_progress_reached_topup" },
+    { current: 6, allowed: true, message: "wa_devices_progress_reached_topup" },
+    { current: 5, allowed: false, message: "wa_device_topup_unavailable_balance_recurring" },
+  ])(
+    "shows the purchase path at $current of 5 when allowed=$allowed",
+    ({ current, allowed, message }) => {
+      const html = render(DevicesScreen, {
+        props: {
+          devicesData: { current_devices: current, max_devices: 5 },
+          devicesLoaded: true,
+          subscription: {
+            active: true,
+            can_topup_devices: allowed,
+            device_topup_unavailable_reason: allowed ? null : "balance_recurring",
+          },
+          t,
+        },
+      }).body;
+      expect(html.includes('data-webapp-action="open-device-topup"')).toBe(allowed);
+      expect(html).toContain(locale[message]);
+    }
+  );
+
+  it.each(["no_purchasable_packages", "missing_tariff", "tariffs_unavailable"])(
+    "keeps catalog details such as %s out of the device summary",
+    (reason) => {
+      const html = render(DevicesScreen, {
+        props: {
+          devicesData: { current_devices: 5, max_devices: 5 },
+          devicesLoaded: true,
+          subscription: {
+            active: true,
+            can_topup_devices: false,
+            device_topup_unavailable_reason: reason,
+          },
+          t,
+        },
+      }).body;
+      expect(html).toContain(locale.wa_devices_progress_reached);
+      expect(html).not.toContain(locale[`wa_device_topup_unavailable_${reason}`]);
+      expect(html).not.toContain('data-webapp-action="open-device-topup"');
+    }
+  );
+
   it("stays pending while the first device load has not completed", () => {
     const html = render(DevicesScreen, {
       props: {
