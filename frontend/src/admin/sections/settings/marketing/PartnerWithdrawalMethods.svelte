@@ -84,7 +84,10 @@
   </div>
 {/snippet}
 
-<section class="admin-settings-field-group partner-methods-section">
+<section
+  data-settings-anchor="settings-field:PARTNER_WITHDRAWAL_METHODS_JSON"
+  class="admin-settings-field-group partner-methods-section"
+>
   <header class="admin-settings-field-group-head">
     <div class="admin-settings-field-group-head-copy">
       <strong>{at("partner_settings_methods_title", {}, "Withdrawal methods")}</strong>

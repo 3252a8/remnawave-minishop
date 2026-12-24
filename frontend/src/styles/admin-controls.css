@@ -246,6 +246,10 @@ a.admin-btn {
   color: var(--admin-muted);
 }
 
+.admin-setting-control > .admin-form-grid {
+  flex: 1 1 100%;
+}
+
 .admin-setting-control .input,
 .admin-setting-control .admin-setting-select,
 .admin-setting-control .admin-setting-textarea,
@@ -275,6 +279,16 @@ a.admin-btn {
 .admin-setting-control .admin-setting-textarea:focus {
   border-color: var(--admin-ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.admin-setting-control .admin-setting-link {
+  min-height: 36px;
+  max-height: 9rem;
+  padding-block: 8px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  field-sizing: content;
+  resize: none;
 }
 
 .admin-setting-control .admin-setting-json-textarea {

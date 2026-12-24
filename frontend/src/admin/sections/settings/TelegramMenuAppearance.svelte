@@ -545,7 +545,10 @@
           </div>{/each}
       </div>
     </section>
-    <div class="menu-library"><EmojiLibraryManager {at} {api} /></div>
+    <div
+      data-settings-anchor="settings-field:TELEGRAM_CUSTOM_EMOJI_LIBRARY_JSON"
+      class="menu-library"><EmojiLibraryManager {at} {api} /></div
+    >
   {:else}<AdminButton
       controlSize="md"
       onclick={() => {
@@ -642,11 +645,14 @@
   }
   .style-options {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
     gap: 6px;
   }
   .style-options :global(.style-choice) {
     justify-content: flex-start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    height: auto;
   }
   .style-options :global(.style-choice[aria-pressed="true"]) {
     border-color: var(--accent);

@@ -10,8 +10,10 @@
   import {
     SETTINGS_SECTION_IDS_HIDDEN_IN_GENERAL_SETTINGS,
     arrayValue,
+    isSettingsLink,
     normalizeSettingsPath,
     resolveSettingsPath,
+    settingsEditorSections,
     settingsPathAnchorKey,
     settingsPathKey,
     settingsPathMatches,
@@ -86,7 +88,9 @@
   const translationsStore = getTranslationsStore();
 
   const rawSettingsSections = $derived((settingsStore.settingsSections || []) as SettingsSection[]);
-  const settingsSections = $derived(rawSettingsSections as AdminSettingsSection[]);
+  const settingsSections = $derived(
+    settingsEditorSections(rawSettingsSections as AdminSettingsSection[])
+  );
   const maintenanceEnabled = $derived(
     settingsSections.some((section) =>
       section.fields.some(
@@ -145,6 +149,7 @@
   const settingsSearchEntries = $derived([
     ...buildSettingsSearchEntries(settingsSections, {
       sectionTitle,
+      at,
       subsectionTitle,
       fieldLabelText,
       fieldDescriptionText,
@@ -244,7 +249,7 @@
 
   async function selectSettingsSearchResult(result: SettingsSearchEntry): Promise<void> {
     if (result.navigationSection) {
-      window.history.replaceState(null, "", `#${result.anchorKey}`);
+      window.history.replaceState(window.history.state, "", `#${result.anchorKey}`);
       onNavigateSection(result.navigationSection);
       return;
     }
@@ -398,36 +403,35 @@
 
   function findSettingsAnchor(anchorKey: string): HTMLElement | null {
     if (typeof document === "undefined" || !anchorKey) return null;
-    return (
-      Array.from(document.querySelectorAll<HTMLElement>("[data-settings-anchor]")).find(
-        (element) => element.dataset.settingsAnchor === anchorKey
-      ) || null
-    );
+    return document.querySelector<HTMLElement>(`[data-settings-anchor="${CSS.escape(anchorKey)}"]`);
   }
 
   function scrollSettingsAnchorIntoView(
     anchorKey: string,
     behavior: "auto" | "smooth" | "instant",
     options: ScrollOptions = {}
-  ): void {
+  ): boolean {
     const element = findSettingsAnchor(anchorKey);
-    if (!element) return;
+    if (!element) return false;
     const scrollParent = scrollContainerFor(element);
     if (scrollParent) {
       const parentRect = scrollParent.getBoundingClientRect();
-      const elementRect = element.getBoundingClientRect();
+      const elementRect = (element.closest("tr") ?? element).getBoundingClientRect();
       const targetTop = scrollParent.scrollTop + elementRect.top - parentRect.top - 12;
       scrollParent.scrollTo({ top: Math.max(0, targetTop), behavior });
     } else {
       element.scrollIntoView({ block: "start", behavior });
     }
     if (options.focus && typeof element.focus === "function") {
+      if (!element.hasAttribute("tabindex") && !element.matches("button, input, select, textarea"))
+        element.tabIndex = -1;
       try {
         element.focus({ preventScroll: true });
       } catch {
         element.focus();
       }
     }
+    return true;
   }
 
   function scrollContainerFor(element: HTMLElement): HTMLElement | null {
@@ -510,14 +514,15 @@
       // The initiating pointer/key event must finish before it can cancel navigation.
       armSettingsAnchorScrollCancel();
       scheduleSettingsAnchorScrollFrame(() => {
-        scrollSettingsAnchorIntoView(anchorKey, prefersReducedMotion.current ? "auto" : "smooth", {
-          focus: true,
-        });
+        let found = scrollSettingsAnchorIntoView(
+          anchorKey,
+          prefersReducedMotion.current ? "auto" : "smooth",
+          { focus: true }
+        );
         for (const delay of [180, 360, 720]) {
-          scheduleSettingsAnchorScrollTimeout(
-            () => scrollSettingsAnchorIntoView(anchorKey, "auto"),
-            delay
-          );
+          scheduleSettingsAnchorScrollTimeout(() => {
+            found = scrollSettingsAnchorIntoView(anchorKey, "auto", { focus: !found });
+          }, delay);
         }
       });
     });
@@ -843,6 +848,10 @@
   function fieldInputHandler(field: AdminSettingField): (event: Event) => void {
     return (event: Event) => {
       const input = event.currentTarget as HTMLInputElement | HTMLTextAreaElement | null;
+      // Soft wraps make long links readable. Keep the single-line value on paste and Enter.
+      if (input && isSettingsLink(field) && /[\r\n]/.test(input.value)) {
+        input.value = input.value.replace(/[\r\n]/g, "");
+      }
       settingsStore.markDirty(field.key, input?.value ?? "");
     };
   }

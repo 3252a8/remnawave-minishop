@@ -7,6 +7,7 @@
   // the control goes under the name; a yes-or-no switch keeps its place at the edge.
   let {
     label,
+    settingKey,
     hint = "",
     checked,
     disabled = false,
@@ -15,6 +16,7 @@
     children,
   }: {
     label: string;
+    settingKey?: string;
     hint?: string;
     /** A switch instead of `children`: only for a plain yes or no. */
     checked?: boolean;
@@ -26,7 +28,10 @@
   } = $props();
 </script>
 
-<div class={["cb-row", { "is-wide": wide, "is-switch": checked !== undefined }]}>
+<div
+  data-settings-anchor={settingKey && `settings-field:${settingKey}`}
+  class={["cb-row", { "is-wide": wide, "is-switch": checked !== undefined }]}
+>
   <div class="cb-row-name">
     <strong>{label}</strong>
     {#if hint}<small>{hint}</small>{/if}

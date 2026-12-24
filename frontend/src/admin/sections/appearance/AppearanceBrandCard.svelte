@@ -299,7 +299,7 @@
     </div>
   </header>
   <div class="appearance-brand-accordion-content">
-    <div class="appearance-logo-grid">
+    <div data-settings-anchor="settings-field:WEBAPP_LOGO_FAVICON_URL" class="appearance-logo-grid">
       <div class="appearance-logo-preview">
         {#if previewLogoUrl && !logoPreviewFailed}
           <img
@@ -334,7 +334,7 @@
             <FileText size={13} />
             {at("appearance_logo_upload_file", {}, "Upload file")}
           </AdminButton>
-          <div class="appearance-url-row">
+          <div data-settings-anchor="settings-field:WEBAPP_LOGO_URL" class="appearance-url-row">
             <Input
               class="input appearance-control"
               type="url"
@@ -375,7 +375,10 @@
 
       <div class="appearance-controls">
         <section class="appearance-control-card">
-          <label class="appearance-switch">
+          <label
+            data-settings-anchor="settings-field:WEBAPP_FAVICON_USE_CUSTOM"
+            class="appearance-switch"
+          >
             <Switch.Root
               aria-label={at("appearance_use_custom_favicon", {}, "Use a separate favicon")}
               bind:checked={faviconUseCustomDraft}
@@ -401,7 +404,7 @@
             <FileText size={13} />
             {at("appearance_favicon_upload_file", {}, "Upload favicon")}
           </AdminButton>
-          <div class="appearance-url-row">
+          <div data-settings-anchor="settings-field:WEBAPP_FAVICON_URL" class="appearance-url-row">
             <Input
               class="input appearance-control"
               type="url"

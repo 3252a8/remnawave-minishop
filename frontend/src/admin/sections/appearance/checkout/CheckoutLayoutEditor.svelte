@@ -61,7 +61,11 @@
   import { createCheckoutPictures } from "$lib/admin/checkoutPictures.svelte";
   import { uploadedPictures, withoutPictures } from "$lib/admin/checkoutPictureFields";
   import type { Translate } from "$lib/webapp/types";
-  import type { CheckoutStoreSettings } from "$lib/admin/checkoutStoreSettings.svelte";
+  import {
+    CLASSIC_KEYS,
+    type CheckoutStoreSettings,
+  } from "$lib/admin/checkoutStoreSettings.svelte";
+  import { revealCheckoutSetting } from "$lib/admin/checkoutEditorRequest";
   import { previewCheckoutPlans, type CheckoutPreviewTariffs } from "$lib/checkout/previewTariffs";
   import type { CheckoutFocus } from "../../../../webapp/checkout/checkoutFocus";
   import CheckoutBehaveTab from "./CheckoutBehaveTab.svelte";
@@ -86,6 +90,7 @@
     api,
     labels,
     item,
+    initialSetting = "",
     templates = [],
     store = null,
     tariffs,
@@ -106,6 +111,7 @@
     api: AdminApi;
     labels: CheckoutLabels;
     item: CheckoutLayoutItem | null;
+    initialSetting?: string;
     /** The whole library: a screen can take its design from any other template. */
     templates?: CheckoutLayoutItem[];
     /** Store settings this editor changes: the description and what classic has. */
@@ -210,7 +216,7 @@
     error = null;
     notice = "";
     own.reset();
-    step = "template";
+    step = CLASSIC_KEYS.includes(initialSetting) ? BASE_SCREEN : "template";
     tab = "window";
     openPart = null;
     openTariff = undefined;
@@ -674,6 +680,7 @@
   class="admin-dialog cb-editor-dialog"
   portal
   mobileFullscreen
+  focusOnOpen={!initialSetting}
   closeLabel={at("close")}
   showCloseButton={false}
   onclose={requestClose}
@@ -744,7 +751,11 @@
         {#if errorMessage}<p class="cb-editor-alert" role="alert" tabindex="-1" bind:this={alert}>
             {errorMessage}
           </p>{/if}
-        <div class="cb-editor-middle" bind:this={middle}>
+        <div
+          class="cb-editor-middle"
+          bind:this={middle}
+          {@attach revealCheckoutSetting(initialSetting)}
+        >
           {#if origin}
             <div class="cb-return">
               <button type="button" data-return onclick={() => void goBack()}

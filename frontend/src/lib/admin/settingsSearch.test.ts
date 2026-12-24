@@ -5,7 +5,11 @@ import {
   buildSettingsSearchEntries,
   searchSettingsEntries,
 } from "./settingsSearch";
-import type { AdminSettingField, AdminSettingsSection } from "./settingsSections";
+import {
+  settingsEditorSections,
+  type AdminSettingField,
+  type AdminSettingsSection,
+} from "./settingsSections";
 import manifest from "../webapp/settingsManifest.generated.json";
 import ru from "../../../../locales/ru.json";
 
@@ -72,12 +76,16 @@ describe("settingsSearch", () => {
   });
 
   it("indexes every manifest field once and routes specialized editors correctly", () => {
-    const allEntries = buildSettingsSearchEntries(manifest as AdminSettingsSection[], {
-      sectionTitle: (id) => id,
-      subsectionTitle: (group) => group.id,
-      fieldLabelText: (item) => ru[item.i18n_label_key as keyof typeof ru] || item.label,
-      fieldDescriptionText: (item) => item.description || "",
-    });
+    const allEntries = buildSettingsSearchEntries(
+      settingsEditorSections(manifest as AdminSettingsSection[]),
+      {
+        at: (key) => ru[`admin_${key}` as keyof typeof ru],
+        sectionTitle: (id) => id,
+        subsectionTitle: (group) => group.id,
+        fieldLabelText: (item) => ru[item.i18n_label_key as keyof typeof ru] || item.label,
+        fieldDescriptionText: (item) => item.description || "",
+      }
+    );
     const keys = manifest.flatMap((section) => section.fields.map((item) => item.key));
     expect(allEntries.map((entry) => entry.key)).toEqual(expect.arrayContaining(keys));
     expect(new Set(allEntries.map((entry) => entry.key)).size).toBe(keys.length);
@@ -90,7 +98,18 @@ describe("settingsSearch", () => {
     expect(searchSettingsEntries(allEntries, "WEBAPP_COMPACT_HOME_ENABLED")[0]).toMatchObject({
       navigationSection: "appearance",
     });
+    expect(searchSettingsEntries(allEntries, "ползунки")[0]).toMatchObject({
+      key: "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+      pathLabel: "appearance / Оформление покупки / Классический / Покупка",
+    });
+    expect(
+      searchSettingsEntries(allEntries, "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED")[0]
+        .subsectionId
+    ).toBe("notification_delivery");
     for (const [key, sectionId] of [
+      ["WEBAPP_ENABLED", "general"],
+      ["SUBSCRIPTION_MINI_APP_URL", "general"],
+      ["WEBAPP_PRIMARY_COLOR", "general"],
       ["REFERRAL_PROGRAM_ENABLED", "referral"],
       ["PARTNER_PROGRAM_ENABLED", "partner"],
     ]) {

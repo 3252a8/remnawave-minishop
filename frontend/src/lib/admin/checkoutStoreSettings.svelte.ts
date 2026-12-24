@@ -15,7 +15,7 @@ const PARTNER_PROGRAM = "PARTNER_PROGRAM_ENABLED";
 const PARTNER_BALANCE = "PARTNER_BALANCE_PAYMENT_ENABLED";
 
 /** What a store can change in classic; its template on the server is built from these. */
-const CLASSIC_KEYS: readonly string[] = [METHODS, VALUE_ANIMATION, ADDONS_EXPANDED];
+export const CLASSIC_KEYS: readonly string[] = [METHODS, VALUE_ANIMATION, ADDONS_EXPANDED];
 /** Store settings of the template editor: it saves or drops them, no other form does. */
 export const CHECKOUT_EDITOR_SETTING_KEYS: readonly string[] = [
   ENABLED,
@@ -67,6 +67,13 @@ export function createCheckoutStoreSettings(
   const changed = (...keys: string[]) => keys.some((key) => Boolean(settings.settingsDirty[key]));
 
   return {
+    keys: {
+      enabled: ENABLED,
+      text: TEXT,
+      methods: METHODS,
+      animation: VALUE_ANIMATION,
+      sliders: ADDONS_EXPANDED,
+    },
     get ready() {
       return fields.has(ENABLED);
     },

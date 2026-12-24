@@ -56,6 +56,46 @@ export type GroupProviderInfo = {
 
 export const SETTINGS_SECTION_IDS_HIDDEN_IN_GENERAL_SETTINGS = new Set(["appearance", "pricing"]);
 
+export function isSettingsLink(field: AdminSettingField): boolean {
+  return !field.secret && (field.type === "url" || field.key === "REQUIRED_CHANNEL_LINK");
+}
+
+// These fields use the same editor as the Web App title. Theme and checkout
+// controls have dedicated editors. Keep the display groups and the index in sync.
+const GENERAL_WEBAPP_KEYS = new Set([
+  "SUBSCRIPTION_MINI_APP_URL",
+  "WEBAPP_ENABLED",
+  "WEBAPP_PRIMARY_COLOR",
+]);
+
+export function settingsEditorSections(sections: AdminSettingsSection[]): AdminSettingsSection[] {
+  const general = sections.find((section) => section.id === "general");
+  const controls = sections
+    .find((section) => section.id === "appearance")
+    ?.fields.filter((field) => GENERAL_WEBAPP_KEYS.has(field.key));
+  return sections.map((section) => {
+    if (general && controls?.length) {
+      if (section === general) return { ...section, fields: [...section.fields, ...controls] };
+      if (section.id === "appearance") {
+        return {
+          ...section,
+          fields: section.fields.filter((field) => !GENERAL_WEBAPP_KEYS.has(field.key)),
+        };
+      }
+    }
+    if (section.id !== "notifications") return section;
+    return {
+      ...section,
+      fields: section.fields.map((field) =>
+        field.key === "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED" ||
+        field.key === "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED"
+          ? { ...field, subsection: "notification_delivery" }
+          : field
+      ),
+    };
+  });
+}
+
 const PLATEGA_SBP_KEYS = new Set([
   "PLATEGA_SBP_ENABLED",
   "PLATEGA_SBP_ADMIN_ONLY_ENABLED",

@@ -562,7 +562,7 @@
         </div>
         {#if providerCurrencySupport?.length}
           <div class="admin-provider-currency-grid">
-            {#each providerCurrencySupport as provider}
+            {#each providerCurrencySupport as provider (provider.id)}
               {const providerName = $derived(providerDisplayName(provider))}
               <button
                 type="button"
@@ -747,19 +747,25 @@
                 </div>
               </div>
 
+              {const legacyColumns = $derived([
+                { id: "rub", label: at("payment_rub", {}, "RUB") },
+                { id: "stars", label: at("payment_stars", {}, "Stars") },
+                { id: "inviter", label: at("tariffs_legacy_ref_inviter", {}, "Inviter") },
+                { id: "referee", label: at("tariffs_legacy_ref_referee", {}, "Friend") },
+              ])}
               <div class="admin-legacy-tariff-table">
                 <div class="admin-legacy-tariff-row admin-legacy-tariff-head">
                   <span>{at("tariffs_legacy_period", {}, "Period")}</span>
                   <span>{at("tariffs_legacy_enabled", {}, "Enabled")}</span>
-                  <span>{at("payment_rub", {}, "RUB")}</span>
-                  <span>{at("payment_stars", {}, "Stars")}</span>
-                  <span>{at("tariffs_legacy_ref_inviter", {}, "Inviter")}</span>
-                  <span>{at("tariffs_legacy_ref_referee", {}, "Friend")}</span>
+                  {#each legacyColumns as column (column.id)}<span>{column.label}</span>{/each}
                 </div>
-                {#each LEGACY_PERIODS as [months, enabledKey, rubKey, starsKey, inviterKey, refereeKey]}
+                {#each LEGACY_PERIODS as [months, enabledKey, ...priceKeys] (enabledKey)}
                   <div class="admin-legacy-tariff-row">
                     <strong>{months} {at("months_short", {}, "mo")}</strong>
-                    <div class="admin-setting-switch">
+                    <div
+                      data-settings-anchor={`settings-field:${enabledKey}`}
+                      class="admin-setting-switch"
+                    >
                       <Switch.Root
                         aria-label={`${at("tariffs_legacy_enabled", {}, "Enabled")} ${months} ${at("months_short", {}, "mo")}`}
                         checked={boolValue(enabledKey, settingsDirty, settingsFieldMap)}
@@ -768,45 +774,33 @@
                       >
                         <Switch.Thumb class="admin-switch-thumb" />
                       </Switch.Root>
+                      <span class="admin-legacy-field-name"
+                        >{at("tariffs_legacy_enabled", {}, "Enabled")}</span
+                      >
                     </div>
-                    <Input
-                      class="input"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={inputValueForKey(rubKey)}
-                      oninput={settingInputHandler(rubKey)}
-                    />
-                    <Input
-                      class="input"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={inputValueForKey(starsKey)}
-                      oninput={settingInputHandler(starsKey)}
-                    />
-                    <Input
-                      class="input"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={inputValueForKey(inviterKey)}
-                      oninput={settingInputHandler(inviterKey)}
-                    />
-                    <Input
-                      class="input"
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={inputValueForKey(refereeKey)}
-                      oninput={settingInputHandler(refereeKey)}
-                    />
+                    {#each priceKeys as key, index (key)}
+                      <label data-settings-anchor={`settings-field:${key}`}>
+                        <span class="admin-legacy-field-name">{legacyColumns[index].label}</span>
+                        <Input
+                          class="input"
+                          aria-label={`${legacyColumns[index].label} · ${months} ${at("months_short", {}, "mo")}`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={inputValueForKey(key)}
+                          oninput={settingInputHandler(key)}
+                        />
+                      </label>
+                    {/each}
                   </div>
                 {/each}
               </div>
 
               <div class="admin-form-row admin-form-row-2 admin-legacy-traffic-row">
-                <label class="admin-field-label admin-field-label-compact">
+                <label
+                  data-settings-anchor="settings-field:TRAFFIC_PACKAGES"
+                  class="admin-field-label admin-field-label-compact"
+                >
                   <span>{at("tariffs_legacy_traffic_packages", {}, "Traffic packages")}</span>
                   <small>{at("tariffs_legacy_traffic_hint", {}, "Format: 10:199,50:799")}</small>
                   <Input
@@ -816,7 +810,10 @@
                     oninput={settingInputHandler("TRAFFIC_PACKAGES")}
                   />
                 </label>
-                <label class="admin-field-label admin-field-label-compact">
+                <label
+                  data-settings-anchor="settings-field:STARS_TRAFFIC_PACKAGES"
+                  class="admin-field-label admin-field-label-compact"
+                >
                   <span
                     >{at(
                       "tariffs_legacy_stars_traffic_packages",

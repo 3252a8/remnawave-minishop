@@ -6,6 +6,7 @@ import {
   type SettingsSubsection,
 } from "./settingsSections";
 import { REFERRAL_SETTING_KEYS } from "./tariffSettings";
+import { CHECKOUT_EDITOR_SETTING_KEYS, CLASSIC_KEYS } from "./checkoutStoreSettings.svelte";
 
 export type SettingsSearchEntry = {
   key: string;
@@ -21,6 +22,7 @@ export type SettingsSearchEntry = {
 
 type SettingsSearchTextResolvers = {
   sectionTitle: (id: string) => string;
+  at?: (key: string) => string;
   subsectionTitle: (group: SettingsSubsection) => string;
   fieldLabelText: (field: AdminSettingField) => string;
   fieldDescriptionText: (field: AdminSettingField) => string;
@@ -54,7 +56,17 @@ export function buildSettingsSearchEntries(
                 ? "partner"
                 : null
             : null;
-        const fieldPathLabel = programSection ? resolvers.sectionTitle(programSection) : pathLabel;
+        let fieldPathLabel = programSection ? resolvers.sectionTitle(programSection) : pathLabel;
+        const { at } = resolvers;
+        if (at && CHECKOUT_EDITOR_SETTING_KEYS.includes(field.key)) {
+          fieldPathLabel = [
+            sectionTitle,
+            at("checkout_layout_library_title"),
+            ...(CLASSIC_KEYS.includes(field.key)
+              ? [at("checkout_layout_name_classic"), at("checkout_layout_scenario_first_purchase")]
+              : [at("checkout_layout_step_template")]),
+          ].join(" / ");
+        }
         const label = resolvers.fieldLabelText(field);
         const description = resolvers.fieldDescriptionText(field);
         const searchText = normalizeSettingsSearchText(
@@ -88,9 +100,10 @@ function settingsSearchScore(
 ): number {
   if (!queryText || terms.some((term) => !entry.searchText.includes(term))) return 0;
 
+  const key = normalizeSettingsSearchText(entry.key);
+  if (key === queryText) return 1000;
   const label = normalizeSettingsSearchText(entry.label);
   const description = normalizeSettingsSearchText(entry.description);
-  const key = normalizeSettingsSearchText(entry.key);
   const path = normalizeSettingsSearchText(entry.pathLabel);
   let score = 1;
 

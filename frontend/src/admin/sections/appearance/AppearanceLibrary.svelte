@@ -2,6 +2,12 @@
   import type { Snippet } from "svelte";
   import { onMount, tick } from "svelte";
   import { getThemesStore } from "$lib/admin/context";
+  import { CHECKOUT_EDITOR_SETTING_KEYS } from "$lib/admin/checkoutStoreSettings.svelte";
+  import {
+    clearSettingsSearchTarget,
+    focusSettingsSearchTarget,
+    settingsSearchTargetKey,
+  } from "$lib/admin/settingsSearchTarget";
   import {
     AdminBadge,
     AdminButton,
@@ -116,6 +122,12 @@
   );
   onMount(() => {
     void library.load();
+    const key = settingsSearchTargetKey();
+    if (!key || CHECKOUT_EDITOR_SETTING_KEYS.includes(key)) return;
+    if (key !== "WEBAPP_DEFAULT_THEME") preferencesOpen = true;
+    void tick().then(() => {
+      if (focusSettingsSearchTarget(key)) clearSettingsSearchTarget(key);
+    });
   });
   async function activate(theme: LibraryTheme) {
     if (blocked) return;
@@ -210,7 +222,12 @@
       </div>
     {/if}
   </section>
-  <section class="library-section" id="appearance-themes" tabindex="-1">
+  <section
+    data-settings-anchor="settings-field:WEBAPP_DEFAULT_THEME"
+    class="library-section"
+    id="appearance-themes"
+    tabindex="-1"
+  >
     <div class="library-title">
       <h3>{at("appearance_demo_library", {}, "Theme library")}</h3>
       <AdminBadge>{catalog.length}</AdminBadge>

@@ -187,6 +187,7 @@
     </p>
     <CopyLinkField
       variant="admin"
+      stackOnPhone
       value={endpoint}
       inputLabel={at("api_tokens_mcp_endpoint", {}, "MCP endpoint")}
       copyLabel={copied === endpoint
@@ -210,6 +211,7 @@
         </p>
         <CopyLinkField
           variant="admin"
+          stackOnPhone
           value={created.secret}
           inputLabel={at("api_tokens_secret", {}, "Token")}
           copyLabel={copied === created.secret
@@ -220,6 +222,7 @@
         />
         <CopyLinkField
           variant="admin"
+          stackOnPhone
           value={claudeCodeCommand(endpoint, created.secret)}
           inputLabel={at("api_tokens_claude_code", {}, "Claude Code command")}
           copyLabel={copied === claudeCodeCommand(endpoint, created.secret)

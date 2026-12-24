@@ -36,7 +36,7 @@
     <p class="cb-note">{at("checkout_layout_classic_screen_note_base")}</p>
   </div>
   <div class="cb-rows">
-    <CheckoutSettingRow label={labels.blocks.methods}>
+    <CheckoutSettingRow settingKey={store.keys.methods} label={labels.blocks.methods}>
       <CheckoutSegmented
         label={labels.blocks.methods}
         labelHidden
@@ -47,6 +47,7 @@
       />
     </CheckoutSettingRow>
     <CheckoutSettingRow
+      settingKey={store.keys.sliders}
       label={at("checkout_layout_addons_expanded")}
       hint={at("checkout_layout_addons_expanded_hint")}
       checked={store.addonsExpanded}
@@ -54,6 +55,7 @@
       onchange={(value) => store.setAddonsExpanded(value)}
     />
     <CheckoutSettingRow
+      settingKey={store.keys.animation}
       label={at("checkout_layout_animate_values")}
       hint={at("checkout_layout_animate_values_hint")}
       checked={store.valueAnimation}

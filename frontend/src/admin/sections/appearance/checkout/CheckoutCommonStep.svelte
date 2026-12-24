@@ -118,6 +118,7 @@
     <h3>{at("checkout_layout_block_description")}</h3>
     <div class="cb-rows">
       <CheckoutSettingRow
+        settingKey={store.keys.enabled}
         label={at("checkout_layout_description_show")}
         hint={classic
           ? at("checkout_layout_description_hint_classic")
@@ -129,7 +130,7 @@
       <CheckoutSettingRow label={at("checkout_layout_description_text")} wide>
         <div class="cb-description">
           {#each LANGUAGES as language (language)}
-            <label>
+            <label data-settings-anchor={`settings-field:${store.keys.text[language]}`}>
               <span>{at(language === "ru" ? "banners_ru" : "banners_en")}</span>
               <Textarea
                 rows={4}

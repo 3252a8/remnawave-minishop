@@ -104,7 +104,9 @@
   @media (max-width: 540px) {
     .cb-segment {
       min-height: 44px;
-      padding: 0 4px;
+      padding: 4px;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     /* Four or more choices go two per row; fewer stay in one row. */
     .cb-segmented:has(> .cb-segment:nth-child(4)) {

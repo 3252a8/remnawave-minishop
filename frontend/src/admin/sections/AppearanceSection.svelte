@@ -148,7 +148,7 @@
 
   const behaviorSettings = $derived([
     {
-      key: "admin-theme-effects",
+      key: "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
       labelKey: "settings_field_webapp_admin_theme_effects_enabled_label",
       labelFallback: "Theme JavaScript for administrators",
       descriptionKey: "settings_field_webapp_admin_theme_effects_enabled_description",
@@ -158,7 +158,7 @@
       onChange: setAdminThemeEffectsEnabled,
     },
     {
-      key: "theme-mode",
+      key: "WEBAPP_USER_THEME_MODE_ENABLED",
       labelKey: "appearance_user_theme_mode_title",
       labelFallback: "User theme mode selection",
       descriptionKey: "appearance_user_theme_mode_sub",
@@ -167,7 +167,7 @@
       onChange: setUserThemeModeEnabled,
     },
     {
-      key: "compact-home",
+      key: "WEBAPP_COMPACT_HOME_ENABLED",
       labelKey: "settings_field_webapp_compact_home_enabled_label",
       labelFallback: "Compact Home screen",
       descriptionKey: "settings_field_webapp_compact_home_enabled_description",
@@ -177,7 +177,7 @@
       onChange: setCompactHomeEnabled,
     },
     {
-      key: "compact-login",
+      key: "WEBAPP_COMPACT_LOGIN_ENABLED",
       labelKey: "settings_field_webapp_compact_login_enabled_label",
       labelFallback: "Compact login methods",
       descriptionKey: "settings_field_webapp_compact_login_enabled_description",
@@ -187,7 +187,7 @@
       onChange: setCompactLoginEnabled,
     },
     {
-      key: "referral-bonus-list",
+      key: "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
       labelKey: "settings_field_webapp_referral_bonus_list_collapsible_label",
       labelFallback: "Collapse referral bonuses",
       descriptionKey: "settings_field_webapp_referral_bonus_list_collapsible_description",

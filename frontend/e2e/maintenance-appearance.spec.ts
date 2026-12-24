@@ -7,9 +7,11 @@ test("maintenance uses the appearance saved in server status settings", async ({
   const provider = page.locator('[data-settings-anchor="settings-field:SERVER_STATUS_PROVIDER"]');
   await provider.getByRole("combobox").click();
   await page.getByRole("option", { name: /Uptime Kuma/i }).click();
-  await page
-    .locator('[data-settings-anchor$="SERVER_STATUS_KUMA_URL"] input')
-    .fill("https://status.example.test/status/network");
+  const url = page.locator('[data-settings-anchor$="SERVER_STATUS_KUMA_URL"]').getByRole("textbox");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await url.fill("https://status.example.test/\nstatus/network");
+  await expect(url).toHaveValue("https://status.example.test/status/network");
+  expect(await url.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   const field = page.locator(
     '[data-settings-anchor="settings-field:SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON"]'
   );

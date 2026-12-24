@@ -549,8 +549,11 @@
   .appearance-library .theme-description {
     min-height: 0;
   }
+  .appearance-library .theme-card-actions {
+    flex-wrap: wrap;
+  }
   .appearance-library .theme-card-actions > button:not(:last-child) {
-    flex: 1;
+    flex: 1 1 auto;
   }
   .appearance-editor-trigger {
     padding: 13px;

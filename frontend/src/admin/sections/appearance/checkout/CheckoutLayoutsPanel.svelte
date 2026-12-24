@@ -41,9 +41,15 @@
   import CheckoutLayoutCard from "./CheckoutLayoutCard.svelte";
   import {
     changesClassicLayout,
+    CHECKOUT_EDITOR_SETTING_KEYS,
+    CLASSIC_KEYS,
     createCheckoutStoreSettings,
   } from "$lib/admin/checkoutStoreSettings.svelte";
   import { takeCheckoutEditorRequest } from "$lib/admin/checkoutEditorRequest";
+  import {
+    settingsSearchTargetKey,
+    clearSettingsSearchTarget,
+  } from "$lib/admin/settingsSearchTarget";
   import { lazyScreen } from "$lib/webapp/lazyScreen.svelte";
   import type { SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
   import { blockViewLabel, checkoutLabels, layoutName, type TariffRow } from "./checkoutLabels";
@@ -92,6 +98,7 @@
   let status = $state("");
   let failure = $state("");
   let editing = $state<CheckoutLayoutItem | null>(null);
+  let initialSetting = $state("");
   let previewing = $state<CheckoutLayoutItem | null>(null);
   let previewScenario = $state<CheckoutScenario>("first_purchase");
   let removing = $state<CheckoutLayoutItem | null>(null);
@@ -148,13 +155,20 @@
       loadFailed = true;
     }
   }
-  /** Payment settings lead straight to the template customers see. */
+  // A field search targets the template that owns the setting. The link from
+  // Payments and the shared subscription description open the active template.
   function openRequested() {
-    // The section is drawn again once its data arrives: the first library is gone by now.
-    if (!library || !takeCheckoutEditorRequest()) return;
-    const active = (items || []).find((item) => item.key === effectiveActive);
-    library?.scrollIntoView({ block: "start" });
-    if (active) edit(active);
+    if (!library || loadFailed) return;
+    const key = settingsSearchTargetKey();
+    const requested = takeCheckoutEditorRequest();
+    const setting = CHECKOUT_EDITOR_SETTING_KEYS.includes(key) ? key : "";
+    if (!requested && !setting) return;
+    const target = CLASSIC_KEYS.includes(setting) ? "classic" : effectiveActive;
+    const item = readable.find((entry) => entry.key === target);
+    library.scrollIntoView({ block: "start" });
+    if (!item) return;
+    if (setting) clearSettingsSearchTarget(setting);
+    edit(item, setting);
   }
   onMount(() => {
     void load().then(openRequested);
@@ -237,7 +251,8 @@
       library?.querySelector<HTMLElement>("[data-library-create]");
     target?.focus({ preventScroll: true });
   }
-  function edit(item: CheckoutLayoutItem) {
+  function edit(item: CheckoutLayoutItem, setting = "") {
+    initialSetting = setting;
     ensureTariffs();
     editing = item;
   }
@@ -390,7 +405,9 @@
   {#if loadFailed}
     <AdminEmptyState role="alert" title={at("checkout_layout_load_failed")}>
       {#snippet actions()}
-        <AdminButton size="sm" onclick={load}>{at("retry")}</AdminButton>
+        <AdminButton size="sm" onclick={() => void load().then(openRequested)}
+          >{at("retry")}</AdminButton
+        >
       {/snippet}
     </AdminEmptyState>
   {:else if !items}
@@ -434,6 +451,7 @@
   {labels}
   {currentLang}
   item={editing}
+  {initialSetting}
   templates={readable}
   {store}
   tariffs={tariffRows}
@@ -449,6 +467,7 @@
   }}
   onsaved={(item) => {
     upsert(item);
+    initialSetting = "";
     editing = item;
   }}
   active={effectiveActive}

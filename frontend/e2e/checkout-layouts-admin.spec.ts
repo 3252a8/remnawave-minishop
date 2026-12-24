@@ -1246,6 +1246,31 @@ test("the editor saves and drops only its own store settings", async ({ page }) 
   await expect(text).toHaveValue("Готово");
 });
 
+test("settings search reveals the tariff slider switch on a short phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 460 });
+  await page.goto("/demo/runtime/admin/settings");
+  await page.locator(".admin-settings-search-input").fill("ползунки");
+  await page
+    .getByRole("option")
+    .filter({ hasText: "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT" })
+    .click();
+  const editor = page.locator('.cb-editor[data-layout="classic"][data-step="first_purchase"]');
+  const row = editor.locator(
+    '[data-settings-anchor="settings-field:WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT"]'
+  );
+  await expect(row).toBeFocused();
+  const sliders = row.getByRole("switch", { name: "Ползунки сразу открыты" });
+  await expect(sliders).toBeInViewport({ ratio: 1 });
+  await expect(sliders).not.toBeChecked();
+  await sliders.click();
+  await expect(sliders).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
+  await page.reload();
+  await expect(page.locator("[data-checkout-layouts]")).toBeVisible();
+  await expect(page.locator(".cb-editor")).toHaveCount(0);
+});
+
 test("classic keeps its store settings and saves the rest as the shop's own", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(url);

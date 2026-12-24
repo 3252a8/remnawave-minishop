@@ -3196,7 +3196,8 @@ button.admin-config-alert-row {
   background: color-mix(in srgb, var(--warning) 7%, transparent);
 }
 
-.admin-setting.is-search-highlighted {
+.admin-setting.is-search-highlighted,
+[data-settings-anchor^="settings-field:"][tabindex="-1"]:focus {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -4646,6 +4647,11 @@ button.admin-config-alert-row {
   font-size: 13px;
 }
 
+.admin-legacy-field-name {
+  display: none;
+}
+
+.admin-legacy-tariff-row label,
 .admin-legacy-tariff-row .input {
   width: 100%;
   min-width: 0;
@@ -5143,6 +5149,17 @@ button.admin-config-alert-row {
 
   .admin-legacy-tariff-head {
     display: none;
+  }
+
+  .admin-legacy-field-name {
+    display: block;
+    font-size: 13px;
+    color: var(--admin-muted);
+  }
+
+  .admin-legacy-tariff-row label {
+    display: grid;
+    gap: 4px;
   }
 
   .admin-tariff-actions {

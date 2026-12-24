@@ -34,6 +34,7 @@
   import ProgramSettingsSections from "./marketing/ProgramSettingsSections.svelte";
   import {
     groupSectionFields,
+    isSettingsLink,
     semanticFieldGroups,
     settingsFieldAnchorKey,
     settingsFieldGroupAnchorKey,
@@ -219,13 +220,9 @@
     void selectSettingsSearchResult(result);
   }
 
-  function handleSettingsSearchResultPointerDown(
-    event: PointerEvent,
-    result: SettingsSearchEntry
-  ): void {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    chooseSettingsSearchResult(result);
+  function keepSearchFocus(event: PointerEvent): void {
+    // Let a touch scroll the results without following the first option under the finger.
+    if (event.button === 0) event.preventDefault();
   }
 
   function resetSettingsSearch(): void {
@@ -448,9 +445,7 @@
     />
   {:else if fieldGroups.length === 1 && !fieldGroups[0].titleKey}
     {#each fieldGroups[0].fields as field (field.key)}
-      {#if field.key !== "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED" && field.key !== "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED"}
-        {@render renderField(field)}
-      {/if}
+      {@render renderField(field)}
     {/each}
   {:else}
     <div class="admin-settings-field-groups">
@@ -479,9 +474,7 @@
           {/if}
           <div class="admin-settings-field-group-body">
             {#each fieldGroup.fields as field (field.key)}
-              {#if field.key !== "TORRENT_BLOCKER_TELEGRAM_NOTIFICATIONS_ENABLED" && field.key !== "TORRENT_BLOCKER_EMAIL_NOTIFICATIONS_ENABLED"}
-                {@render renderField(field)}
-              {/if}
+              {@render renderField(field)}
             {/each}
           </div>
         </section>
@@ -493,6 +486,7 @@
 {#snippet renderField(field: AdminSettingField)}
   {#if field.key !== "TELEGRAM_CUSTOM_EMOJI_LIBRARY_JSON"}
     {const dirtySecret = $derived(settingsDirty[field.key])}
+    {const link = $derived(isSettingsLink(field))}
     {const canRevealSecret = $derived(
       Boolean(field.secret && !dirtySecret?.deleted && String(dirtySecret?.value ?? ""))
     )}
@@ -508,6 +502,7 @@
             field.type === "menu_buttons" ||
             field.type === "telegram_menu" ||
             field.key === "SERVER_STATUS_MAINTENANCE_APPEARANCE_JSON" ||
+            field.key === "SUBSCRIPTION_GRACE_APPEARANCE_JSON" ||
             field.key === "PAYMENT_METHODS_ORDER",
           "is-overridden": isOverridden(field),
           "is-search-highlighted": highlightedSettingKey === field.key,
@@ -678,10 +673,13 @@
             value={fieldInputValue(field)}
             oninput={fieldInputHandler(field)}
           />
-        {:else if field.type === "text"}
+        {:else if field.type === "text" || link}
           <Textarea
-            class="admin-setting-textarea"
-            rows={4}
+            class={link ? "admin-setting-textarea admin-setting-link" : "admin-setting-textarea"}
+            rows={link ? 2 : 4}
+            inputmode={link ? "url" : undefined}
+            spellcheck={link ? false : undefined}
+            ariaLabel={fieldLabelText(field)}
             placeholder={fieldPlaceholderText(field)}
             value={fieldTextValue(field)}
             oninput={fieldInputHandler(field)}
@@ -812,7 +810,7 @@
               ]}
               role="option"
               aria-selected={highlightedSettingKey === result.key}
-              onpointerdown={(event) => handleSettingsSearchResultPointerDown(event, result)}
+              onpointerdown={keepSearchFocus}
               onclick={() => chooseSettingsSearchResult(result)}
             >
               <span class="admin-settings-search-result-head">
@@ -980,7 +978,7 @@
 
 <style>
   .admin-setting--full-width {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-setting--full-width .admin-setting-control {

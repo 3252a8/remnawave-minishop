@@ -28,7 +28,7 @@
 </script>
 
 {#snippet settingRow(label: string, envKey: string, control: Snippet)}
-  <div class="admin-setting">
+  <div data-settings-anchor={`settings-field:${envKey}`} class="admin-setting">
     <div class="admin-setting-meta">
       <strong>{label}</strong>
       <code>{envKey}</code>
