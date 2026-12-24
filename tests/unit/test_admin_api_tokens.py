@@ -26,6 +26,9 @@ class AdminApiTokenSecretTests(unittest.TestCase):
     def test_existing_token_index_is_unchanged(self):
         stored = "7c430738c33b8c37adf1ff261dbb0c97ae65315147af6ed15a891b92957a5dcb"
         self.assertTrue(hashes_match(TOKEN_PREFIX + "A" * 43, stored))
+        self.assertFalse(hashes_match(TOKEN_PREFIX + "A" * 42 + "B", stored))
+        self.assertFalse(looks_like_admin_api_token(TOKEN_PREFIX + "A" * 42 + "="))
+        self.assertFalse(looks_like_admin_api_token(TOKEN_PREFIX + "/" * 42 + "8"))
 
     def test_only_api_tokens_can_be_indexed(self):
         with self.assertRaisesRegex(ValueError, "invalid_api_token"):

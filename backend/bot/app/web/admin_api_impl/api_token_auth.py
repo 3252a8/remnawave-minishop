@@ -22,7 +22,6 @@ from bot.services.admin_api_tokens import (
     area_for_path,
     hash_token,
     is_active,
-    looks_like_admin_api_token,
     should_touch_last_used,
 )
 from bot.utils.request_security import request_client_ip
@@ -74,7 +73,9 @@ async def authenticate_admin_api_token(
 ) -> web.StreamResponse:
     """Serve ``request`` as the token's owner, within the token's scopes."""
 
-    if not looks_like_admin_api_token(secret):
+    try:
+        token_hash = hash_token(secret)
+    except ValueError:
         return _unauthorized("invalid_api_token")
 
     path = _route_canonical(request)
@@ -83,7 +84,7 @@ async def authenticate_admin_api_token(
     access = access_for_method(request.method)
     now = datetime.now(UTC)
     async with get_session_factory(request)() as session:
-        token = await admin_api_token_dal.get_token_by_hash(session, hash_token(secret))
+        token = await admin_api_token_dal.get_token_by_hash(session, token_hash)
         if token is None or not is_active(
             revoked_at=token.revoked_at, expires_at=token.expires_at, now=now
         ):

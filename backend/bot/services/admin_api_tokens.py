@@ -13,6 +13,8 @@ because they would let a leaked token create access that outlives revoking it.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
 import re
@@ -59,7 +61,6 @@ LAST_USED_TOUCH_INTERVAL = timedelta(minutes=1)
 _SEGMENT = r"[a-z0-9][a-z0-9_-]{0,63}"
 _AREA_RE = re.compile(_SEGMENT)
 _SCOPE_RE = re.compile(rf"(?P<area>{_SEGMENT}(?:\.{_SEGMENT})?):(?P<access>read|write)")
-_TOKEN_BODY_RE = re.compile(rf"[A-Za-z0-9_-]{{{_TOKEN_CHARS}}}")
 
 
 @dataclass(frozen=True)
@@ -92,33 +93,57 @@ class InvalidScopesError(ValueError):
         self.scope = scope
 
 
+def _serialize_token(random_id: bytes) -> str:
+    """Canonical representation of the 256-bit ID, compatible with token_urlsafe(32)."""
+    if len(random_id) != _TOKEN_BYTES:
+        raise ValueError("invalid_api_token")
+    return TOKEN_PREFIX + base64.urlsafe_b64encode(random_id).rstrip(b"=").decode("ascii")
+
+
+def _parse_token(value: str) -> bytes:
+    if len(value) != len(TOKEN_PREFIX) + _TOKEN_CHARS or not value.startswith(TOKEN_PREFIX):
+        raise ValueError("invalid_api_token")
+    try:
+        random_id = base64.b64decode(
+            value[len(TOKEN_PREFIX) :] + "=", altchars=b"-_", validate=True
+        )
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError("invalid_api_token") from exc
+    # Reject alternate alphabets and nonzero padding bits before the database lookup.
+    if _serialize_token(random_id) != value:
+        raise ValueError("invalid_api_token")
+    return random_id
+
+
+def _token_index(random_id: bytes) -> str:
+    """Preserve the indexed digest of the original, server-generated random ID."""
+    return hashlib.sha256(_serialize_token(random_id).encode("ascii")).hexdigest()
+
+
 def issue_token() -> IssuedToken:
     """Create a new random token; the secret is shown once and never stored."""
-
-    secret = TOKEN_PREFIX + secrets.token_urlsafe(_TOKEN_BYTES)
-    return IssuedToken(secret=secret, token_hash=hash_token(secret), hint=secret[-4:])
+    random_id = secrets.token_bytes(_TOKEN_BYTES)
+    secret = _serialize_token(random_id)
+    return IssuedToken(secret=secret, token_hash=_token_index(random_id), hint=secret[-4:])
 
 
 def hash_token(token: str) -> str:
-    """Index a 256-bit random bearer token. Never use this lookup for passwords."""
-    if not looks_like_admin_api_token(token):
-        raise ValueError("invalid_api_token")
-    # Keep the existing database index over the namespace and the full random ID.
-    lookup = hashlib.sha256(TOKEN_PREFIX.encode("ascii"))
-    lookup.update(token[len(TOKEN_PREFIX) :].encode("ascii"))
-    return lookup.hexdigest()
+    return _token_index(_parse_token(token))
 
 
 def hashes_match(secret: str, token_hash: str) -> bool:
-    return looks_like_admin_api_token(secret) and hmac.compare_digest(
-        hash_token(secret), token_hash
-    )
+    try:
+        return hmac.compare_digest(hash_token(secret), token_hash)
+    except ValueError:
+        return False
 
 
 def looks_like_admin_api_token(value: str) -> bool:
-    if not value.startswith(TOKEN_PREFIX):
+    try:
+        _parse_token(value)
+    except ValueError:
         return False
-    return bool(_TOKEN_BODY_RE.fullmatch(value[len(TOKEN_PREFIX) :]))
+    return True
 
 
 def bearer_admin_api_token(authorization_header: str) -> str | None:
