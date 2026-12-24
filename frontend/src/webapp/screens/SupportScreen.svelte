@@ -474,6 +474,12 @@
   }
 
   @media (min-width: 1024px) {
+    /* Above the help the list ends with its last request, not with the window. */
+    .support-screen:has(> :global(.support-help-desk)) {
+      grid-template-rows: none;
+      align-content: start;
+    }
+
     :global(.phone-screen > main.content.support-screen--create) {
       width: 100%;
       max-width: 52rem;

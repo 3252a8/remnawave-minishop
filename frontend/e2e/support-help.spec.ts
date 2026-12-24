@@ -237,6 +237,12 @@ test.describe("a customer on a phone", () => {
       await expect(page.locator(".support-empty-state")).toBeVisible();
       await expect(helpCard(page)).toHaveCount(0);
       expect(requests.includes("/api/support/help")).toBe(options.enabled !== false);
+
+      // With no help below it, the desktop inbox still fills the available space.
+      await page.setViewportSize({ width: 1280, height: 1000 });
+      await expect(page.locator(".support-help-desk")).toHaveCount(0);
+      const list = page.locator(".support-list-card");
+      await expect.poll(() => list.evaluate((el) => el.clientHeight)).toBeGreaterThan(500);
     });
   }
 
@@ -254,6 +260,56 @@ test.describe("a customer on a phone", () => {
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     ).toBeLessThanOrEqual(0);
   });
+});
+
+for (const { name, viewport } of [
+  { name: "a phone", viewport: { width: 390, height: 844 } },
+  { name: "a computer", viewport: { width: 1280, height: 1000 } },
+])
+  test(`on ${name} the list fits its tickets and stands right over the help`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    // The screen slides in; only the layout is measured here.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openShop(page, { tickets: [TICKET] });
+    await page.goto("/demo/runtime/support");
+    await expect(page.locator(".ticket-card")).toBeVisible();
+    await expect(page.locator(".support-help-card, .support-help-desk")).toBeVisible();
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const [row, tabs, card, help] = [
+      await box(".ticket-card"),
+      await box(".support-status-tabs-list"),
+      await box(".support-list-card"),
+      await box(".support-help-card, .support-help-desk"),
+    ];
+    expect(Math.abs(row.x - tabs.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(row.width - tabs.width)).toBeLessThanOrEqual(1);
+    // Under the last ticket there is only the padding of the card.
+    const padding = card.y + card.height - row.y - row.height;
+    const gap = help.y - card.y - card.height;
+    expect(padding).toBeGreaterThanOrEqual(0);
+    expect(padding).toBeLessThanOrEqual(24);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(24);
+  });
+
+test("ASCII ticket counts fit on one line and follow the selected tab color", async ({ page }) => {
+  await page.goto("/demo/runtime/support?theme_preview=ascii");
+  const tabs = page.locator(".support-status-tabs-trigger");
+  await expect(tabs).toHaveCount(2);
+  for (const index of [0, 1]) {
+    await tabs.nth(index).click();
+    await expect(tabs.nth(index)).toHaveAttribute("data-state", "active");
+    for (const tab of await tabs.all()) {
+      const count = tab.locator("b");
+      await expect(count).toHaveCSS(
+        "color",
+        await tab.evaluate((el) => getComputedStyle(el).color)
+      );
+      expect(await count.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(
+        1
+      );
+    }
+  }
 });
 
 test("on a computer topics stay at the left of the article and the form", async ({ page }) => {
