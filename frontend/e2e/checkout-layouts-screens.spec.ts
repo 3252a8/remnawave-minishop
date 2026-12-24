@@ -920,7 +920,7 @@ test.describe("whatever the store's catalog holds", () => {
     }
     // The classic dialogs draw the same lists.
     await page.goto(
-      "/demo/runtime/home?mock=checkout-tariffs-renewal&checkout_layout=classic&checkout_case=twins"
+      "/demo/runtime/home?mock=checkout-tariffs-renewal&checkout_layout=classic&checkout_case=unknown,twins,toString"
     );
     await page.locator('[data-webapp-action="open-tariff-change"]:visible').first().click();
     const classic = page.locator(".webapp-tariff-change-dialog");

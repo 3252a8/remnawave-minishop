@@ -23,6 +23,10 @@ KNOWN_AREAS = {"users", "payments", "settings", "backup-archives", "plugins", "m
 
 
 class AdminApiTokenSecretTests(unittest.TestCase):
+    def test_existing_token_index_is_unchanged(self):
+        stored = "7c430738c33b8c37adf1ff261dbb0c97ae65315147af6ed15a891b92957a5dcb"
+        self.assertTrue(hashes_match(TOKEN_PREFIX + "A" * 43, stored))
+
     def test_only_api_tokens_can_be_indexed(self):
         with self.assertRaisesRegex(ValueError, "invalid_api_token"):
             hash_token("not an API token")
@@ -33,6 +37,7 @@ class AdminApiTokenSecretTests(unittest.TestCase):
         second = issue_token()
 
         self.assertTrue(first.secret.startswith(TOKEN_PREFIX))
+        self.assertEqual(len(first.secret), len(TOKEN_PREFIX) + 43)
         self.assertNotEqual(first.secret, second.secret)
         self.assertEqual(first.token_hash, hash_token(first.secret))
         self.assertNotIn(first.secret, first.token_hash)
@@ -42,6 +47,8 @@ class AdminApiTokenSecretTests(unittest.TestCase):
         self.assertFalse(hashes_match(second.secret, first.token_hash))
 
     def test_token_shape_is_checked_before_any_lookup(self):
+        for size in (32, 42, 44, 128):
+            self.assertFalse(looks_like_admin_api_token(TOKEN_PREFIX + "A" * size))
         self.assertFalse(looks_like_admin_api_token("msk_short"))
         self.assertFalse(looks_like_admin_api_token("abc_" + "x" * 43))
         self.assertFalse(looks_like_admin_api_token(TOKEN_PREFIX + "bad chars !" * 4))

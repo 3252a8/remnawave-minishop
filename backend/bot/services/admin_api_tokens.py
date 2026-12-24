@@ -23,6 +23,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 TOKEN_PREFIX = "msk_"
+_TOKEN_BYTES = 32
+_TOKEN_CHARS = (_TOKEN_BYTES * 8 + 5) // 6  # Unpadded URL-safe base64.
 ADMIN_API_PATH_PREFIX = "/api/admin/"
 MCP_AREA = "mcp"
 
@@ -57,7 +59,7 @@ LAST_USED_TOUCH_INTERVAL = timedelta(minutes=1)
 _SEGMENT = r"[a-z0-9][a-z0-9_-]{0,63}"
 _AREA_RE = re.compile(_SEGMENT)
 _SCOPE_RE = re.compile(rf"(?P<area>{_SEGMENT}(?:\.{_SEGMENT})?):(?P<access>read|write)")
-_TOKEN_BODY_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
+_TOKEN_BODY_RE = re.compile(rf"[A-Za-z0-9_-]{{{_TOKEN_CHARS}}}")
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,7 @@ class InvalidScopesError(ValueError):
 def issue_token() -> IssuedToken:
     """Create a new random token; the secret is shown once and never stored."""
 
-    secret = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    secret = TOKEN_PREFIX + secrets.token_urlsafe(_TOKEN_BYTES)
     return IssuedToken(secret=secret, token_hash=hash_token(secret), hint=secret[-4:])
 
 
@@ -101,7 +103,10 @@ def hash_token(token: str) -> str:
     """Index a 256-bit random bearer token. Never use this lookup for passwords."""
     if not looks_like_admin_api_token(token):
         raise ValueError("invalid_api_token")
-    return hashlib.sha256(token.encode("ascii")).hexdigest()
+    # Keep the existing database index over the namespace and the full random ID.
+    lookup = hashlib.sha256(TOKEN_PREFIX.encode("ascii"))
+    lookup.update(token[len(TOKEN_PREFIX) :].encode("ascii"))
+    return lookup.hexdigest()
 
 
 def hashes_match(secret: str, token_hash: str) -> bool:
