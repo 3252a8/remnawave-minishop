@@ -157,6 +157,11 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf),
 а аудит и сборка документации проходят без переопределения.
 
+Для `svgo@4.1.0` в документации закреплён `css-select@7`, чтобы использовать
+`domutils` с исправлениями обработки вложенных документов. Сними переопределение,
+когда сам SVGO разрешит `css-select@7` или новее. Проверь, что в lock-файле нет
+`domutils` ниже `4.1.0` и сборка документации проходит.
+
 ESLint и остальные потребители допускают штатное разрешение `minimatch` 11.x.
 При регенерации lock-файла сохраняй `minimatch` не ниже 11.0.10
 ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).

@@ -42,7 +42,8 @@
   [8ed1a52d](https://gitlab.com/3252a8/remnawave-minishop/-/commit/8ed1a52d15d20b73a514f69eab8d3265d2c01267)
 
 - В [рассылках](docs/features/admin-panel.md#черновики-и-повторная-рассылка) можно
-  сохранять личные черновики и открывать их в основной форме. Завершённую рассылку
+  сохранять личные черновики и открывать их в основной форме. В списке видна тема письма
+  или начало сообщения без разметки Telegram. Завершённую рассылку
   можно скопировать со всеми переводами, вложениями и кнопками без старого времени отправки.
   [0946b1a2](https://gitlab.com/3252a8/remnawave-minishop/-/commit/0946b1a2f9a683233f5b0da97010de330a0a4acc)
   [00f302db](https://gitlab.com/3252a8/remnawave-minishop/-/commit/00f302dbb0b5b854198a259687ddcd40c39dccc7)
@@ -145,7 +146,9 @@
   [f278bbf0](https://gitlab.com/3252a8/remnawave-minishop/-/commit/f278bbf09727499890fba1c0fd12ae095572e891)
 
 - Обновлены зависимости сервера, интерфейса и документации. Сборка использует
-  Node.js 26.15.1, Svelte 5.63.0, Vite 8.4.5 и Astro 7.5.3. В серверную часть входит
+  Node.js 26.15.1, Svelte 5.63.0, Vite 8.4.6 и Astro 7.5.3. В сборке документации
+  обновлён domutils до 4.1.2 с исправлениями обработки вложенных документов.
+  В серверную часть входит
   [urllib3 2.8.1](https://github.com/urllib3/urllib3/releases/tag/2.8.1).
   [93ac7180](https://gitlab.com/3252a8/remnawave-minishop/-/commit/93ac71804b80522d5d463e73019c690713834937)
   [87208dfe](https://gitlab.com/3252a8/remnawave-minishop/-/commit/87208dfe92ede137e50587d095483c914c52b2e0)

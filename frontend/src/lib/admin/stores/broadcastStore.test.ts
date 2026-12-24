@@ -1,8 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buttonsForPayload, createBroadcastStore } from "./broadcastStore.svelte";
+import { draftTitle } from "./broadcastEditor";
 import { historyItemFromWire } from "./broadcastHistory";
 import { broadcastPlatformLabel } from "../broadcastPlatformLabel";
+
+describe("draftTitle", () => {
+  const draft = { broadcastId: 7, texts: { ru: "<b>Привет</b> &amp; {first_name}" } };
+
+  it("uses the visible Telegram text and keeps placeholders", () => {
+    expect(draftTitle({ ...draft, emailSubjects: {} })).toBe("#7 · Привет & {first_name}");
+  });
+
+  it("keeps a plain subject literal and does not split a Unicode character", () => {
+    const text = "<b>" + "x".repeat(56) + "🙂";
+    expect(draftTitle({ ...draft, emailSubjects: { ru: text + "!" } })).toBe("#7 · " + text);
+  });
+});
 
 function makeSessionStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));

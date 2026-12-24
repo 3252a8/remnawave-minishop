@@ -44,7 +44,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@internationalized/date": "^3.12.4",
-    "@lucide/svelte": "^1.95.0",
+    "@lucide/svelte": "^1.96.0",
     "@neodrag/svelte": "^2.3.3",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
@@ -77,7 +77,7 @@
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "^8.77.0",
     "uplot": "^1.6.32",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {
@@ -89,7 +89,7 @@
     "cytoscape-elk": "2.4.0",
     "elkjs": "0.12.2",
     "fflate": "0.8.4",
-    "html-to-image": "^2.2.4",
+    "html-to-image": "^2.3.5",
     "jsencrypt": "3.5.4",
     "jsqr": "1.4.0",
     "marked": "18.4.4",

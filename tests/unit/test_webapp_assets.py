@@ -1750,7 +1750,16 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         clip = await assets_static.checkout_glass_asset_route(request("coin-rub-dark.mp4"))
         self.assertEqual((clip.content_type, clip.body[4:8]), ("video/mp4", b"ftyp"))
         self.assertEqual(clip.headers["Cache-Control"], "public, max-age=31536000, immutable")
-        for bad_name in ("wave-dark.webp", "crystal.webp", "../wave-dark.webp", "ring-9.webp", ""):
+        for bad_name in (
+            "wave-dark.webp",
+            "crystal.webp",
+            "../wave-dark.webp",
+            "ring-9.webp",
+            "ring--light.webp",
+            "ring-" + "light-" * 100 + "75.webp",
+            "ring-../ring-light.webp",
+            "",
+        ):
             with self.assertRaises(web.HTTPNotFound):
                 await assets_static.checkout_glass_asset_route(request(bad_name))
 

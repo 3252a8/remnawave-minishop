@@ -97,12 +97,17 @@ def issue_token() -> IssuedToken:
     return IssuedToken(secret=secret, token_hash=hash_token(secret), hint=secret[-4:])
 
 
-def hash_token(secret: str) -> str:
-    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+def hash_token(token: str) -> str:
+    """Index a 256-bit random bearer token. Never use this lookup for passwords."""
+    if not looks_like_admin_api_token(token):
+        raise ValueError("invalid_api_token")
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
 def hashes_match(secret: str, token_hash: str) -> bool:
-    return hmac.compare_digest(hash_token(secret), token_hash)
+    return looks_like_admin_api_token(secret) and hmac.compare_digest(
+        hash_token(secret), token_hash
+    )
 
 
 def looks_like_admin_api_token(value: str) -> bool:

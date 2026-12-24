@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
+import { DOMParser } from "@xmldom/xmldom";
 import TelegramPreview from "./TelegramPreview.svelte";
 import { getSchema } from "@tiptap/core";
 import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
@@ -123,22 +124,26 @@ describe("round-trip stability", () => {
   }
 });
 
+function previewDocument(body: string) {
+  return new DOMParser().parseFromString(`<div>${body}</div>`, "text/html");
+}
+
 function renderPreview(wire: string, samples: Record<string, string> = {}) {
-  return render(TelegramPreview, { props: { wire, samples } }).body.replace(/<!--.*?-->/gs, "");
+  return previewDocument(render(TelegramPreview, { props: { wire, samples } }).body);
 }
 
 describe("TelegramPreview", () => {
   it("substitutes samples and stays XSS-safe", () => {
     const html = renderPreview("Hi {first_name} <b>x</b>", { first_name: "<script>" });
-    expect(html).toContain("&lt;script>");
-    expect(html).toContain("<b>x</b>");
-    expect(html).not.toContain("<script>");
+    expect(html.documentElement?.textContent).toBe("Hi <script> x");
+    expect(html.getElementsByTagName("b").item(0)?.textContent).toBe("x");
+    expect(html.getElementsByTagName("script")).toHaveLength(0);
   });
 
   it("escapes raw angle brackets from source-mode input", () => {
     const html = renderPreview("<img src=x onerror=alert(1)>");
-    expect(html).not.toContain("<img");
-    expect(html).toContain("&lt;img");
+    expect(html.getElementsByTagName("img")).toHaveLength(0);
+    expect(html.documentElement?.textContent).toBe("<img src=x onerror=alert(1)>");
   });
 });
 
@@ -302,7 +307,7 @@ describe("Telegram custom emoji", () => {
       const parsed = parseTelegramHtml(wire);
       expect(parsed.invalidCustomEmoji.length).toBeGreaterThan(0);
       expect(docToTelegramHtml(parsed.doc)).not.toContain("<tg-emoji");
-      expect(renderPreview(wire)).not.toContain("<tg-emoji");
+      expect(renderPreview(wire).getElementsByTagName("tg-emoji")).toHaveLength(0);
     }
   });
 
@@ -320,10 +325,10 @@ describe("Telegram custom emoji", () => {
 
   it("renders Unicode fallback safely in both browser surfaces", () => {
     const wire = `<b>${entity()}</b><img src=x onerror=alert(1)>`;
-    for (const html of [renderPreview(wire), messageDisplayHtml(wire, "html")]) {
-      expect(html).toContain("<b>🙂</b>");
-      expect(html).not.toContain("<tg-emoji");
-      expect(html).not.toContain("<img");
+    for (const html of [renderPreview(wire), previewDocument(messageDisplayHtml(wire, "html"))]) {
+      expect(html.getElementsByTagName("b").item(0)?.textContent).toBe("🙂");
+      expect(html.getElementsByTagName("tg-emoji")).toHaveLength(0);
+      expect(html.getElementsByTagName("img")).toHaveLength(0);
     }
     const invalidDocument: Doc = {
       type: "doc",

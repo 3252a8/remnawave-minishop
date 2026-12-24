@@ -1,13 +1,36 @@
+import { telegramHtmlToDoc, type InlineNode } from "$lib/richtext/telegramHtml";
 import type { BroadcastHistoryItem } from "./broadcastHistory";
 import type { BroadcastButtonDraft } from "./broadcastDraft";
 import type { BroadcastState } from "./broadcastStore.svelte";
 
-export function draftTitle(item: BroadcastHistoryItem) {
-  const title = [...Object.values(item.emailSubjects), ...Object.values(item.texts)]
-    .find((value) => value.trim())
-    ?.replace(/<[^>]*>/g, "")
-    .trim();
-  return [`#${item.broadcastId}`, title?.slice(0, 60)].filter(Boolean).join(" · ");
+function inlineTitle(nodes: InlineNode[] = []): string {
+  return nodes
+    .map((node) => {
+      if (node.type === "text") return node.text;
+      if (node.type === "shortcode") return `{${node.attrs.name}}`;
+      if (node.type === "customEmoji") return node.attrs.fallback;
+      return " ";
+    })
+    .join("");
+}
+
+export function draftTitle(
+  item: Pick<BroadcastHistoryItem, "broadcastId" | "emailSubjects" | "texts">
+) {
+  const subject = Object.values(item.emailSubjects).find((value) => value.trim());
+  const message = Object.values(item.texts).find((value) => value.trim());
+  const title =
+    subject ??
+    telegramHtmlToDoc(message ?? "")
+      .content.flatMap((block) =>
+        block.type === "blockquote"
+          ? block.content.map((line) => inlineTitle(line.content))
+          : inlineTitle(block.content)
+      )
+      .join(" ");
+  return [`#${item.broadcastId}`, [...title.trim()].slice(0, 60).join("")]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function editorSnapshot(

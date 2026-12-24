@@ -28,6 +28,7 @@ select = [
     "G", # flake8-logging-format
     "PLE", # Pylint errors
     "T10", # flake8-debugger
+    "TID251", # disallowed imports
 ]
 ignore = [
     "E731", # lambda assignment (common in handlers)
@@ -37,6 +38,11 @@ ignore = [
     "RUF002", # intentional Russian docstrings use Cyrillic homoglyphs
     "RUF003", # intentional Russian comments use Cyrillic homoglyphs
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Revisit when the minimum Pillow release fixes GHSA-rr9w-vmjp-9cg9.
+"PIL.ImageMath".msg = "Use the existing image conversion helpers without ImageMath."
+"PIL._imagingmath".msg = "Do not call Pillow's native ImageMath operators."
 
 [tool.ruff.lint.isort]
 known-first-party = ["app_logging", "bot", "config", "db", "tests"]

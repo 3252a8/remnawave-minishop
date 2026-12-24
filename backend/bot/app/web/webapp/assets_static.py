@@ -51,8 +51,8 @@ CHECKOUT_ART_FILENAMES = frozenset(
     | {f"{name}-{tone}.webp" for name in CHECKOUT_PICTURES for tone in ("light", "dark")}
 )
 CHECKOUT_GLASS_NAMES = frozenset({*CHECKOUT_FIGURES, *CHECKOUT_OBJECTS})
-# "coin-rub-dark.webp", "ring-light-75.webp", "shield-dark.mp4": an object of the set first.
-CHECKOUT_GLASS_FILENAME = re.compile(r"([a-z0-9]+)(?:-[a-z0-9]+)+\.(webp|mp4)")
+CHECKOUT_GLASS_TYPES = {"webp": "image/webp", "mp4": "video/mp4"}
+CHECKOUT_GLASS_PART_CHARS = frozenset(string.ascii_lowercase + string.digits)
 _PROVIDER_LOGO_NAME_CHARS = frozenset(string.ascii_letters + string.digits + "_-")
 _PROVIDER_LOGO_NAME_MAX_LEN = 64
 
@@ -158,11 +158,21 @@ async def checkout_glass_asset_route(request: web.Request) -> web.Response:
     """A still picture or a clip of a built-in glass object, versioned in the same way."""
 
     settings: Settings = get_settings(request)
-    match = CHECKOUT_GLASS_FILENAME.fullmatch(str(request.match_info.get("filename") or ""))
-    if not settings.WEBAPP_ENABLED or not match or match[1] not in CHECKOUT_GLASS_NAMES:
+    filename = str(request.match_info.get("filename") or "")
+    if not settings.WEBAPP_ENABLED or len(filename) > 80:
         raise web.HTTPNotFound(text="checkout_art_not_found")
-    content_type = "video/mp4" if match[2] == "mp4" else "image/webp"
-    return _checkout_art_response(f"glass/{match[0]}", content_type)
+    stem, _, extension = filename.rpartition(".")
+    name, _, variants = stem.partition("-")
+    content_type = CHECKOUT_GLASS_TYPES.get(extension)
+    if (
+        not content_type
+        or name not in CHECKOUT_GLASS_NAMES
+        or not all(
+            part and CHECKOUT_GLASS_PART_CHARS.issuperset(part) for part in variants.split("-")
+        )
+    ):
+        raise web.HTTPNotFound(text="checkout_art_not_found")
+    return _checkout_art_response(f"glass/{filename}", content_type)
 
 
 def _checkout_art_response(filename: str, content_type: str) -> web.Response:

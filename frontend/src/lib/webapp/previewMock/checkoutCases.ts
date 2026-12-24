@@ -286,7 +286,9 @@ const CASES: Record<string, () => void> = {
   },
 };
 
+const casesByName = new Map(Object.entries(CASES));
+
 /** Applies the named cases in order; unknown names are ignored. */
 export function applyCheckoutCases(value: string | null | undefined): void {
-  for (const name of String(value || "").split(",")) CASES[name.trim()]?.();
+  for (const name of String(value || "").split(",")) casesByName.get(name.trim())?.();
 }

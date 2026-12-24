@@ -23,6 +23,11 @@ KNOWN_AREAS = {"users", "payments", "settings", "backup-archives", "plugins", "m
 
 
 class AdminApiTokenSecretTests(unittest.TestCase):
+    def test_only_api_tokens_can_be_indexed(self):
+        with self.assertRaisesRegex(ValueError, "invalid_api_token"):
+            hash_token("not an API token")
+        self.assertFalse(hashes_match("not an API token", issue_token().token_hash))
+
     def test_issued_token_is_prefixed_random_and_stored_only_as_digest(self):
         first = issue_token()
         second = issue_token()
