@@ -133,7 +133,7 @@ export const ASCII_THEME: PreviewTheme = {
   default: false,
   css_file: "style.css",
   use_primary_accent: false,
-  assets_version: 12,
+  assets_version: 13,
   active_variant: "dark",
   tokens: {
     color_scheme: "dark",

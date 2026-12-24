@@ -84,7 +84,7 @@ class WebappThemesConfigTests(unittest.TestCase):
         self.assertEqual(ascii_theme.css_file, "style.css")
         self.assertFalse(ascii_theme.use_primary_accent)
         self.assertTrue(ascii_theme.use_in_admin)
-        self.assertEqual(ascii_theme.assets_version, 12)
+        self.assertEqual(ascii_theme.assets_version, 13)
         self.assertEqual(set(ascii_theme.variants), {"light", "dark"})
         self.assertEqual(ascii_theme.variants["light"].color_scheme, "light")
 
@@ -908,7 +908,7 @@ class WebappThemesConfigTests(unittest.TestCase):
             descriptor = json.loads((stale_theme_dir / "theme.json").read_text(encoding="utf-8"))
             css = (stale_theme_dir / "style.css").read_text(encoding="utf-8")
             self.assertEqual(descriptor["assets_version"], cfg.theme_by_key("ascii").assets_version)
-            self.assertEqual(descriptor["assets_version"], 12)
+            self.assertEqual(descriptor["assets_version"], 13)
             self.assertIn("Console-style tables", css)
             self.assertIn("Install guide theme surfaces", css)
             self.assertIn("Admin controls: range sliders and sortable rows", css)

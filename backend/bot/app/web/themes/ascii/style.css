@@ -510,6 +510,14 @@
   color: var(--ascii-fg);
 }
 
+.theme-key-ascii .support-status-tabs-trigger[data-state] b {
+  display: inline-flex;
+  justify-content: center;
+  padding-inline: 0;
+  background: transparent;
+  color: inherit;
+}
+
 .theme-key-ascii .ticket-status-badge::before,
 .theme-key-ascii .ticket-priority-badge::before,
 .theme-key-ascii .support-status-tabs-trigger b::before {
