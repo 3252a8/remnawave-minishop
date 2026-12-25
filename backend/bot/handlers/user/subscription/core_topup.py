@@ -532,19 +532,6 @@ async def tariff_change_select_callback(
                 )
             ]
         )
-        rows.extend(
-            [
-                InlineKeyboardButton(
-                    text=get_text(
-                        "wa_tariff_change_buy_package",
-                        gb=f"{package.gb:g}",
-                        price=f"{package.price:g} {currency_code}",
-                    ),
-                    callback_data=f"tariff:package:{target.key}:{package.gb:g}{suffix}:{TARIFF_SWITCH_ORIGIN}",
-                )
-            ]
-            for package in target.traffic_packages.for_currency(default_currency)
-        )
     else:
         for months in target.enabled_periods:
             price = target.period_price(months, default_currency)

@@ -32,6 +32,7 @@ from bot.keyboards.inline.user_keyboards_context import (
     subscription_status_callback,
 )
 from bot.middlewares.i18n import JsonI18n
+from bot.payment_providers.shared.entitlement_context import purchase_fits_active_subscription
 from bot.services.behavior_events import emit_plans_viewed
 from bot.services.checkout_promos import (
     CheckoutPromoResult,
@@ -504,12 +505,18 @@ async def select_tariff_callback(
     except Exception:
         await callback.answer(get_text("error_try_again"), show_alert=True)
         return
+    active_subscription = await subscription_dal.get_active_subscription_by_user_id(
+        session, account_user_id
+    )
     if tariff.billing_model == "period" and period_purchase_requires_tariff_switch(
-        config,
-        await subscription_dal.get_active_subscription_by_user_id(session, account_user_id),
-        tariff,
+        config, active_subscription, tariff
     ):
         await callback.answer(get_text("wa_tariff_switch_required"), show_alert=True)
+        return
+    if tariff.billing_model == "traffic" and not purchase_fits_active_subscription(
+        f"traffic_package@{tariff.key}", active_subscription
+    ):
+        await callback.answer(get_text("wa_purchase_subscription_mismatch"), show_alert=True)
         return
     default_currency = default_currency_key_for_settings(settings)
     candidates = await _promo_candidates(session, user_id=account_user_id, settings=settings)
@@ -760,6 +767,12 @@ async def select_tariff_package_callback(
     sale_mode = (
         f"{'traffic_package' if tariff.billing_model == 'traffic' else 'topup'}@{tariff.key}"
     )
+    if not purchase_fits_active_subscription(
+        sale_mode,
+        await subscription_dal.get_active_subscription_by_user_id(session, account_user_id),
+    ):
+        await callback.answer(get_text("wa_purchase_subscription_mismatch"), show_alert=True)
+        return
     sale_mode = sale_mode_with_callback_context(sale_mode, callback_context)
     if TARIFF_SWITCH_ORIGIN in callback_tokens:
         sale_mode = sale_mode_with_token(sale_mode, TARIFF_SWITCH_ORIGIN)

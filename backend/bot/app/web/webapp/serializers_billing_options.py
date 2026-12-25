@@ -259,6 +259,8 @@ def _serialize_tariff_change_target(
                 }
             )
     elif mode == "period_to_traffic":
+        # The only way in: a package bought right away would drop the paid days, so checkout
+        # refuses it. Packages are sold once the subscriber is on the traffic tariff.
         actions.append(
             {
                 "mode": "convert_days_to_gb",
@@ -269,21 +271,6 @@ def _serialize_tariff_change_target(
                 "converted_hwid_value_rub": float(options.get("converted_hwid_value_rub") or 0),
                 "converted_hwid_gb": float(options.get("converted_hwid_gb") or 0),
             }
-        )
-        actions.extend(
-            {
-                "mode": "buy_package",
-                "kind": "payment",
-                "title": f"+{package.gb:g} GB",
-                "traffic_gb": float(package.gb),
-                "price": float(package.price),
-                "currency": default_currency_code,
-            }
-            for package in (
-                tariff.traffic_packages.for_currency(default_currency)
-                if tariff.traffic_packages
-                else []
-            )
         )
     else:
         for months in tariff.enabled_periods:
@@ -307,10 +294,7 @@ def _serialize_tariff_change_target(
         action_mode = str(action.get("mode") or "")
         if action_mode == "paid_diff":
             sale_mode = "tariff_upgrade"
-            context_units: float | int = 1
-        elif action_mode == "buy_package":
-            sale_mode = "topup"
-            context_units = float(action.get("traffic_gb") or 0)
+            context_units = 1
         else:
             sale_mode = "subscription"
             context_units = int(action.get("period_key", action.get("months")) or 0)

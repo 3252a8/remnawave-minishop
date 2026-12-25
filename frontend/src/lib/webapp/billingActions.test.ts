@@ -45,6 +45,15 @@ describe("billing error translation", () => {
     );
   });
 
+  it("explains a purchase that no longer matches the subscription in the customer's language", () => {
+    const failure = {
+      error: "entitlement_context_changed",
+      message: "The active subscription no longer matches this purchase",
+    };
+    const t = (key: string) => `translated:${key}`;
+    expect(billingErrorMessage(failure, t)).toBe("translated:wa_purchase_subscription_mismatch");
+  });
+
   it("explains a suspended subscription for both quotes and payment creation", () => {
     const failure = { error: "subscription_suspended", message: "Subscription suspended" };
     const t = (key: string) => `translated:${key}`;
