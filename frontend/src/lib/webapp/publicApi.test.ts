@@ -164,7 +164,10 @@ describe("createApiClient", () => {
     expect((fetchCalls[0][1].headers as Headers).get("Authorization")).toBe("Bearer session-token");
   });
 
-  it("accepts a slow Platega balance top-up without repeating the POST", async () => {
+  it.each([
+    ["/payments", { method: "yookassa_sbp", months: 1 }],
+    ["/balance/topup", { method: "platega_sbp", amount: 500 }],
+  ] as const)("accepts a slow payment link without repeating POST %s", async (path, body) => {
     vi.useFakeTimers();
     const payment = { ok: true, payment_url: "https://pay.example/first" };
     const fetchMock = vi.fn(async () => {
@@ -172,18 +175,34 @@ describe("createApiClient", () => {
       return jsonResponse(payment);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const result = createApiClient().api("/balance/topup", {
-      method: "POST",
-      body: JSON.stringify({ method: "platega_sbp", amount: 500 }),
-    });
+    const result = createApiClient().api(path, { method: "POST", body: JSON.stringify(body) });
     const received = expect(result).resolves.toEqual(payment);
     await vi.advanceTimersByTimeAsync(19_000);
     await received;
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("preserves the provider failure when checkout takes 20 seconds", async () => {
+    vi.useFakeTimers();
+    const payload = { ok: false, error: "payment_failed" };
+    const fetchMock = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      return jsonResponse(payload, 502);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const billing = createBillingActions({ api: createApiClient().api });
+    const result = billing.postPayment(billing.planPaymentBody({ months: 1 }, "yookassa_sbp"));
+    const received = expect(result).rejects.toMatchObject({ status: 502, payload });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await received;
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["/me", 25],
+    ["/payments", 45_000],
+    ["/tariffs/change-payment", 45_000],
+    ["/api/extensions/checkout", 45_000],
     ["/balance/topup", 45_000],
     ["/admin/plugins/preview", 660_000],
     ["/admin/plugins/repository/stage", 370_000],

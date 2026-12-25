@@ -2,9 +2,14 @@ import { currentBootSignal, recordClientTiming } from "./bootBudget";
 import { requestSignal } from "./requestSignal";
 import { isMaintenanceResponse, maintenanceFailure } from "./maintenance";
 
+// Checking an existing invoice and creating its replacement can each take 20s by default.
+const PAYMENT_CREATION_TIMEOUT_MS = 45_000;
+
 const REQUEST_TIMEOUTS = new Map([
-  // Checking an existing invoice and creating its replacement can each take 20s.
-  ["/balance/topup", 45_000],
+  ["/payments", PAYMENT_CREATION_TIMEOUT_MS],
+  ["/tariffs/change-payment", PAYMENT_CREATION_TIMEOUT_MS],
+  ["/balance/topup", PAYMENT_CREATION_TIMEOUT_MS],
+  ["/api/extensions/checkout", PAYMENT_CREATION_TIMEOUT_MS],
   ["/admin/plugins/preview", 660_000],
   ["/admin/plugins/stage", 660_000],
   ["/admin/plugins/repository/preview", 370_000],
