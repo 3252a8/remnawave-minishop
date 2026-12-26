@@ -46,6 +46,9 @@ async def _target_limit(
         session, subscription_id=sub.subscription_id, at=datetime.now(UTC)
     )
     extras = int(summary.get("active_devices") or 0)
+    if tariff is not None and tariff.billing_model == "traffic":
+        balance = int(sub.topup_balance_bytes or 0) + int(sub.regular_bonus_bytes or 0)
+        return svc._traffic_tariff_limit_bytes(sub, balance_bytes=balance), extras
     return svc._compute_main_traffic_limit_bytes(
         tier_baseline_bytes=baseline,
         topup_balance_bytes=int(sub.topup_balance_bytes or 0),

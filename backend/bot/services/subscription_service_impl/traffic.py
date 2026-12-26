@@ -513,8 +513,15 @@ class TrafficMixin(SubscriptionServiceMixinContract):
         self,
         session: AsyncSession,
         user_id: int,
+        *,
+        granted_bytes: int | None = 0,
     ) -> bool:
-        """Recompute main traffic limit from tier + topups + regular_bonus_bytes and push to panel."""  # noqa: E501
+        """Recompute main traffic limit from tier + topups + regular_bonus_bytes and push to panel.
+
+        A traffic tariff keeps its current cap, moved by ``granted_bytes``: how much the caller
+        has just added to the subscription's top-up balance and bonus (negative when removed,
+        ``None`` when the cap no longer describes them). Period tariffs ignore it.
+        """
         db_user = await user_dal.get_user_by_id(session, user_id)
         if not db_user or not db_user.panel_user_uuid:
             return False
@@ -532,25 +539,42 @@ class TrafficMixin(SubscriptionServiceMixinContract):
         runl = bool(getattr(sub, "regular_unlimited_override", False))
         used_now = int(getattr(sub, "traffic_used_bytes", 0) or 0)
         hwid_limits = await self._resolve_hwid_device_limits(session, sub, tariff)
-        new_limit = self._compute_main_traffic_limit_bytes(
-            tier_baseline_bytes=baseline,
-            topup_balance_bytes=int(sub.topup_balance_bytes or 0),
-            regular_bonus_bytes=rb,
-            regular_unlimited_override=runl,
-            traffic_used_bytes=used_now,
-            hwid_device_bonus_bytes=await self._hwid_device_traffic_bonus_bytes_for_sub(
-                session, sub, active_devices=hwid_limits.extra
-            ),
+        panel_user_for_tag = await self._get_panel_user_for_entitlement_verification(
+            db_user.panel_user_uuid
         )
+        if tariff is not None and tariff.billing_model == "traffic":
+            panel_used, _, _ = self._extract_panel_traffic_details(panel_user_for_tag or {})
+            if panel_used is None:
+                panel_used = used_now
+            current_limit = self._nonnegative_bytes(sub.traffic_limit_bytes)
+            if runl and current_limit > 0 and granted_bytes is not None:
+                # The cap is about to be dropped: keep what is left of it as the balance.
+                sub.topup_balance_bytes = max(
+                    0, current_limit + granted_bytes - panel_used - max(0, rb)
+                )
+            new_limit = self._traffic_tariff_limit_bytes(
+                sub,
+                balance_bytes=self._nonnegative_bytes(sub.topup_balance_bytes) + max(0, rb),
+                granted_bytes=granted_bytes,
+                used_bytes=panel_used,
+            )
+        else:
+            new_limit = self._compute_main_traffic_limit_bytes(
+                tier_baseline_bytes=baseline,
+                topup_balance_bytes=int(sub.topup_balance_bytes or 0),
+                regular_bonus_bytes=rb,
+                regular_unlimited_override=runl,
+                traffic_used_bytes=used_now,
+                hwid_device_bonus_bytes=await self._hwid_device_traffic_bonus_bytes_for_sub(
+                    session, sub, active_devices=hwid_limits.extra
+                ),
+            )
         sub.traffic_limit_bytes = new_limit
         if runl:
             sub.is_throttled = False
         extra_hwid_devices = hwid_limits.extra
         sub.extra_hwid_devices = extra_hwid_devices
         effective_hwid_limit = hwid_limits.effective
-        panel_user_for_tag = await self._get_panel_user_for_entitlement_verification(
-            db_user.panel_user_uuid
-        )
         tariff_tag_plan = (
             self._plan_panel_tariff_tag(
                 db_user,

@@ -50,6 +50,7 @@ from .user_merge_entitlements import (
     inspect_recurring_merge,
     merge_active_subscription_entitlements,
     merge_user_billing_state,
+    reset_traffic_package_limit,
     transfer_entitlement_ownership,
 )
 from .user_merge_invites import preserve_native_invitation, reassign_invitation_relations
@@ -395,6 +396,7 @@ async def merge_users(
         and not target_anchor_sub
     ):
         source_active_sub.panel_user_uuid = target_panel_uuid
+        reset_traffic_package_limit(source_active_sub)
         source_active_sub.last_notification_sent = None
         source_active_sub.status_from_panel = "ACTIVE_EXTENDED_BY_MERGE"
 

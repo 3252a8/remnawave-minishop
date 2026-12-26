@@ -120,6 +120,21 @@ def _entitlement_rank(
     )
 
 
+def _has_traffic_package_limit(subscription: Subscription) -> bool:
+    """A finite cap without a tariff quota: only packages and bonuses make it up."""
+    return (
+        bool(getattr(subscription, "tariff_key", None))
+        and int(getattr(subscription, "tier_baseline_bytes", 0) or 0) == 0
+        and int(getattr(subscription, "traffic_limit_bytes", 0) or 0) > 0
+    )
+
+
+def reset_traffic_package_limit(subscription: Subscription) -> None:
+    """Drop a cap counted by another panel user; the entitlement sync builds a new one."""
+    if _has_traffic_package_limit(subscription):
+        subscription.traffic_limit_bytes = 0
+
+
 def _copy_tariff_owned_state(source: Subscription, target: Subscription) -> None:
     for field in (
         "tariff_key",
@@ -172,6 +187,12 @@ def merge_subscription_state(
     explicit_hwid_overrides = _explicit_hwid_overrides(source, target)
     if source_is_preferred:
         _copy_tariff_owned_state(source, target)
+        reset_traffic_package_limit(target)
+    elif _has_traffic_package_limit(target):
+        target.traffic_limit_bytes += sum(
+            max(0, int(getattr(source, field, 0) or 0))
+            for field in ("topup_balance_bytes", "regular_bonus_bytes")
+        )
 
     for field in (
         "topup_balance_bytes",

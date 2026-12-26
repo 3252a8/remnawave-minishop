@@ -118,16 +118,23 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
             hwid_base_limit = hwid_limits.base
             hwid_extra = hwid_limits.extra
             hwid_effective_limit = hwid_limits.effective
-            new_regular_limit = self._compute_main_traffic_limit_bytes(
-                tier_baseline_bytes=baseline,
-                topup_balance_bytes=new_topup_balance,
-                regular_bonus_bytes=regular_bonus,
-                regular_unlimited_override=regular_unlimited,
-                traffic_used_bytes=traffic_used,
-                hwid_device_bonus_bytes=await self._hwid_device_traffic_bonus_bytes_for_sub(
-                    session, sub, active_devices=hwid_extra
-                ),
-            )
+            if tariff is not None and tariff.billing_model == "traffic":
+                new_regular_limit = self._traffic_tariff_limit_bytes(
+                    sub,
+                    balance_bytes=new_topup_balance + max(0, regular_bonus),
+                    granted_bytes=regular_bytes,
+                )
+            else:
+                new_regular_limit = self._compute_main_traffic_limit_bytes(
+                    tier_baseline_bytes=baseline,
+                    topup_balance_bytes=new_topup_balance,
+                    regular_bonus_bytes=regular_bonus,
+                    regular_unlimited_override=regular_unlimited,
+                    traffic_used_bytes=traffic_used,
+                    hwid_device_bonus_bytes=await self._hwid_device_traffic_bonus_bytes_for_sub(
+                        session, sub, active_devices=hwid_extra
+                    ),
+                )
 
         premium_period_start = previous_values["premium_period_start_at"]
         premium_topup_used = previous_values["premium_topup_used_bytes"]
@@ -726,16 +733,23 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
         runl = bool(getattr(sub, "regular_unlimited_override", False))
         used_for_lim = int(getattr(sub, "traffic_used_bytes", 0) or 0)
         hwid_limits = await self._resolve_hwid_device_limits(session, sub, tariff)
-        new_limit = self._compute_main_traffic_limit_bytes(
-            tier_baseline_bytes=baseline_bytes,
-            topup_balance_bytes=new_topup_balance,
-            regular_bonus_bytes=rb,
-            regular_unlimited_override=runl,
-            traffic_used_bytes=used_for_lim,
-            hwid_device_bonus_bytes=await self._hwid_device_traffic_bonus_bytes_for_sub(
-                session, sub, active_devices=hwid_limits.extra
-            ),
-        )
+        if tariff is not None and tariff.billing_model == "traffic":
+            new_limit = self._traffic_tariff_limit_bytes(
+                sub,
+                balance_bytes=new_topup_balance + max(0, rb),
+                granted_bytes=purchase_bytes,
+            )
+        else:
+            new_limit = self._compute_main_traffic_limit_bytes(
+                tier_baseline_bytes=baseline_bytes,
+                topup_balance_bytes=new_topup_balance,
+                regular_bonus_bytes=rb,
+                regular_unlimited_override=runl,
+                traffic_used_bytes=used_for_lim,
+                hwid_device_bonus_bytes=await self._hwid_device_traffic_bonus_bytes_for_sub(
+                    session, sub, active_devices=hwid_limits.extra
+                ),
+            )
         base_hwid_limit = hwid_limits.base
         extra_hwid_devices = hwid_limits.extra
         effective_hwid_limit = hwid_limits.effective
