@@ -22,6 +22,8 @@
     paymentDiscountDisplay,
     paymentProviderLabel,
     paymentPurchaseDisplay,
+    paymentTransactionCopyValue,
+    paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
   import { isReversalReasonValid } from "$lib/admin/reversalReason.js";
@@ -79,9 +81,11 @@
     (openedPayment ||
       (openedPaymentId ? { payment_id: openedPaymentId } : null)) as AdminPayment | null
   );
+  const paymentDisplayId = $derived(paymentTransactionId(payment));
+  const paymentCopyId = $derived(paymentTransactionCopyValue(payment));
   const title = $derived(
     payment
-      ? at("payment_detail_title", { id: payment.payment_id }, `Payment #${payment.payment_id}`)
+      ? at("payment_detail_title", { id: paymentDisplayId }, `Payment ${paymentDisplayId}`)
       : ""
   );
   const providerLabel = $derived(
@@ -321,9 +325,9 @@
     (
       [
         {
-          label: "ID",
-          value: payment?.payment_id ? `#${payment.payment_id}` : "",
-          copy: payment?.payment_id,
+          label: at("payment_detail_transaction_id", {}, "Transaction ID"),
+          value: paymentDisplayId,
+          copy: paymentCopyId,
         },
         {
           label: at("amount", {}, "Amount"),

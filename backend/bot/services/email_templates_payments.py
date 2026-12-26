@@ -39,6 +39,7 @@ def render_payment_success(
     provider_label: str | None = None,
     i18n: JsonI18n | None = None,
     duration_days: int | None = None,
+    transaction_id: str | None = None,
 ) -> EmailContent:
     i18n = _resolve_i18n(i18n)
     lang = _normalize_lang(language_code, settings)
@@ -148,8 +149,25 @@ def render_payment_success(
     ]
     if provider_label:
         rows.append((_t_text(i18n, lang, "email_payment_success_row_method"), provider_label))
+    normalized_tx_id = str(transaction_id or "").strip()
+    if normalized_tx_id:
+        rows.append(
+            (
+                _t_text(i18n, lang, "email_payment_success_row_transaction_id"),
+                normalized_tx_id,
+            )
+        )
 
     text_lines = [text]
+    if normalized_tx_id:
+        text_lines.append(
+            _t_text(
+                i18n,
+                lang,
+                "email_payment_success_text_transaction_id",
+                transaction_id=normalized_tx_id,
+            )
+        )
     if safe_dashboard_url:
         text_lines.append(
             _t_text(i18n, lang, "email_payment_success_text_dashboard", url=safe_dashboard_url)

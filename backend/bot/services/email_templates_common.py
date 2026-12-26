@@ -430,8 +430,8 @@ def _info_rows_html(rows: Sequence[tuple[str, str]]) -> str:
         border = "" if index == last else f"border-bottom:1px solid {_BORDER};"
         cells.append(
             f"<tr>"
-            f'<td style="padding:11px 0;{border}font-size:12px;color:{_TEXT_DIM};text-transform:uppercase;letter-spacing:0.04em;">{html.escape(label)}</td>'  # noqa: E501
-            f"<td align=\"right\" style=\"padding:11px 0;{border}font-family:'JetBrains Mono','SFMono-Regular',Menlo,Consolas,monospace;font-size:14px;font-weight:600;color:{_TEXT};\">{html.escape(value)}</td>"  # noqa: E501
+            f'<td style="padding:11px 12px 11px 0;{border}vertical-align:top;font-size:12px;color:{_TEXT_DIM};text-transform:uppercase;letter-spacing:0.04em;">{html.escape(label)}</td>'  # noqa: E501
+            f"<td align=\"right\" style=\"padding:11px 0;{border}font-family:'JetBrains Mono','SFMono-Regular',Menlo,Consolas,monospace;font-size:14px;font-weight:600;color:{_TEXT};word-break:break-all;overflow-wrap:anywhere;\">{html.escape(value)}</td>"  # noqa: E501
             f"</tr>"
         )
     return (

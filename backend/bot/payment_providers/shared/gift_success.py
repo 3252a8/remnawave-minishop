@@ -13,6 +13,10 @@ from bot.services.gift_purchase import issue_paid_gift
 from bot.services.partner_commission_service import PartnerCommissionService
 from bot.services.subscription_gifts import gift_url, is_gift_sale
 from db.dal import gift_dal, payment_dal
+from db.dal.payment_identity_dal import assign_payment_transaction_id
+from db.payment_identity import payment_transaction_id
+
+from .success_messages import append_transaction_id_note
 
 if TYPE_CHECKING:
     from .success import PaymentSuccessOutcome, PaymentSuccessRequest
@@ -58,6 +62,9 @@ async def finalize_gift_payment(req: PaymentSuccessRequest) -> PaymentSuccessOut
                 ).record_payment_decision(req.session, req.payment)
         except Exception:
             logger.exception("Gift partner commission failed for payment %s", payment_id)
+        # Core sessions disable autoflush. Flush any backfilled transaction_id
+        # before update_payment_status_by_db_id reloads the row with populate_existing.
+        await assign_payment_transaction_id(req.session, req.payment, user=req.db_user)
         await payment_dal.update_payment_status_by_db_id(req.session, payment_id, "succeeded")
         await req.session.commit()
     except Exception:
@@ -101,6 +108,9 @@ async def finalize_gift_payment(req: PaymentSuccessRequest) -> PaymentSuccessOut
             else:
                 if telegram_link:
                     text += f"\n\n{translator('wa_gift_link_telegram')}:\n{telegram_link}"
+        text = append_transaction_id_note(
+            text, translator, payment_transaction_id(req.payment, user=user)
+        )
         await send_success_message_to_user(
             bot=req.bot,
             user_id=req.user_id,

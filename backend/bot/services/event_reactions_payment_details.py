@@ -6,6 +6,7 @@ from typing import Any
 
 from bot.infra.payment_events import PaymentPurchase, resolve_payment_success_snapshot
 from bot.utils.subscription_periods import format_duration_days
+from db.payment_identity import payment_transaction_id
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,7 @@ def _format_failed_payment_details(
     language: str,
     payment: Any,
     payload: dict[str, Any],
+    user: Any = None,
 ) -> str:
     snapshot = resolve_payment_success_snapshot(
         payload,
@@ -166,7 +168,8 @@ def _format_failed_payment_details(
     provider_detail = _failed_payment_provider_detail(settings, payment, payload, language)
     if provider_detail:
         details.append(translate("payment_failed_detail_provider", provider=provider_detail))
-    payment_id = getattr(payment, "payment_id", None)
-    if payment_id is not None:
-        details.append(translate("payment_failed_detail_payment_id", payment_id=payment_id))
+    tx_id = payment_transaction_id(payment, user=user)
+    display_payment_id = tx_id if tx_id is not None else getattr(payment, "payment_id", None)
+    if display_payment_id is not None:
+        details.append(translate("payment_failed_detail_payment_id", payment_id=display_payment_id))
     return "\n".join(details)

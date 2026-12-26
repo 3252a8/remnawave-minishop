@@ -30,12 +30,11 @@ from db.dal import (
     user_billing_dal,
     user_dal,
 )
+from db.dal.payment_identity_dal import assign_payment_transaction_id
+from db.payment_identity import payment_transaction_id
 
 from ..shared import (
     PaymentSuccessRequest,
-    SuccessMessage,
-    append_hwid_renewal_note,
-    build_success_message,
     finalize_successful_payment,
     format_human_units,
     is_traffic_sale_base,
@@ -652,6 +651,7 @@ async def process_successful_payment(
                 session, settings, user_id, mode=sale_mode_base, amount=payment_value
             )
         await auto_renew_dal.mark_cycle_succeeded_for_record(session, updated_payment_record)
+        await assign_payment_transaction_id(session, updated_payment_record, user=db_user)
 
         tariff_key_for_event = (
             str(getattr(updated_payment_record, "tariff_key", "") or "").strip()
@@ -802,20 +802,12 @@ async def process_successful_payment(
         config_link_display, connect_button_url = await prepare_config_links(
             settings, activation_details.get("subscription_url") if activation_details else None
         )
-        # Auto-renew charges show a concise message and skip the connect keyboard, so
-        # they bypass the shared success-message builder.
-        if sale_mode_base == "subscription" and is_auto_renew and final_end_date_for_user:
-            details_message = _(
-                "yookassa_auto_renewal_days"
-                if activation_details.get("duration_days")
-                else "yookassa_auto_renewal",
-                days=activation_details.get("duration_days"),
-                months=int(subscription_months),
-                end_date=final_end_date_for_user.strftime("%Y-%m-%d"),
-            )
-            include_keyboard = False
-        elif (
+        tx_id = payment_transaction_id(updated_payment_record, user=db_user)
+        inviter_name: str | None = None
+        referee_bonus_source = "referral"
+        if (
             sale_mode_base == "subscription"
+            and not is_auto_renew
             and not final_end_date_for_user
             and not is_traffic_sale_base(sale_mode_base)
         ):
@@ -824,44 +816,27 @@ async def process_successful_payment(
                 "payment logic.",
                 user_id,
             )
-            details_message = _("payment_successful_error_details")
-            include_keyboard = True
-        else:
+        elif not (sale_mode_base == "subscription" and is_auto_renew and final_end_date_for_user):
             inviter_name, referee_bonus_source = await resolve_referral_bonus_display(
                 session, translator, db_user, referral_bonus_info
             )
-            details_message = build_success_message(
-                SuccessMessage(
-                    translator=translator,
-                    duration_days=activation_details.get("duration_days"),
-                    sale_mode=sale_mode,
-                    months=(
-                        traffic_label
-                        if is_traffic_sale_base(sale_mode_base)
-                        else (
-                            hwid_devices_count
-                            if _is_hwid_device_sale_base(sale_mode_base)
-                            else int(subscription_months)
-                        )
-                    ),
-                    base_end_date=base_subscription_end_date,
-                    final_end_date=final_end_date_for_user,
-                    applied_referee_bonus_days=applied_referee_bonus_days_from_referral or 0,
-                    applied_promo_bonus_days=applied_promo_bonus_days,
-                    inviter_name=inviter_name,
-                    referee_bonus_source=referee_bonus_source,
-                    fallback_date_text="—",
-                )
-            )
-            include_keyboard = True
-
-        if sale_mode_base == "subscription" and activation_details:
-            details_message = append_hwid_renewal_note(
-                details_message,
-                translator,
-                count=activation_details.get("hwid_devices_renewal_recommended_count"),
-                valid_until=activation_details.get("hwid_devices_valid_until"),
-            )
+        details_message, include_keyboard = _success_helpers.render_yookassa_success_message(
+            translator=translator,
+            sale_mode=sale_mode,
+            sale_mode_base=sale_mode_base,
+            is_auto_renew=is_auto_renew,
+            subscription_months=subscription_months,
+            traffic_label=traffic_label,
+            hwid_devices_count=hwid_devices_count,
+            base_end_date=base_subscription_end_date,
+            final_end_date=final_end_date_for_user,
+            applied_referee_bonus_days=applied_referee_bonus_days_from_referral,
+            applied_promo_bonus_days=applied_promo_bonus_days,
+            inviter_name=inviter_name,
+            referee_bonus_source=referee_bonus_source,
+            activation_details=activation_details or {},
+            transaction_id=tx_id,
+        )
 
         install_share_url = None
         if include_keyboard:

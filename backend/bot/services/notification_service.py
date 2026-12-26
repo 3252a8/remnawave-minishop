@@ -606,6 +606,7 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
         checkout_bundle_snapshot: str | None = None,
         sale_mode: str | None = None,
         payment_id: int | None = None,
+        transaction_id: str | None = None,
         duration_days: int | None = None,
         promo_code: str | None = None,
         discount_amount: float | None = None,
@@ -652,8 +653,16 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
             format_amount=self._format_traffic_gb_admin,
         )
         has_traffic_purchase = any(purchase.kind == "traffic" for purchase in effective_purchases)
+        normalized_tx_id = str(transaction_id or "").strip()
+        display_payment_id: str | int = (
+            hd.quote(normalized_tx_id)
+            if normalized_tx_id
+            else (payment_id if payment_id is not None else "—")
+        )
+        includes_payment_id = False
 
         if sale_mode_base(sale_mode) == "balance_topup":
+            includes_payment_id = True
             message = _(
                 "log_balance_topup_received",
                 provider_emoji=provider_emoji,
@@ -661,10 +670,11 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
                 amount=amount,
                 currency=currency,
                 payment_provider=payment_provider,
-                payment_id=payment_id if payment_id is not None else "—",
+                payment_id=display_payment_id,
                 timestamp=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
             )
         elif sale_mode_base(sale_mode) == "tariff_upgrade":
+            includes_payment_id = True
             tariff_name = self._tariff_display_for_log(tariff_key)
             message = _(
                 "log_payment_tariff_upgrade_received",
@@ -681,7 +691,7 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
                 if purchase_summary
                 else "",
                 payment_provider=payment_provider,
-                payment_id=payment_id if payment_id is not None else "—",
+                payment_id=display_payment_id,
                 timestamp=datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
             )
         elif has_traffic_purchase and not (months or duration_days):
@@ -763,6 +773,10 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
             )
 
         payment_detail_lines: list[str] = []
+        if normalized_tx_id and not includes_payment_id:
+            payment_detail_lines.append(
+                _("log_payment_transaction_id_line", transaction_id=hd.quote(normalized_tx_id))
+            )
         if promo_code:
             payment_detail_lines.append(
                 _("log_payment_promo_code_line", promo_code=hd.quote(promo_code))
@@ -780,12 +794,13 @@ class NotificationService(NotificationPartnerMixin, NotificationSupportMixin):
 
         # Send to log channel
         if "gift" in str(sale_mode or "").split("|"):
+            gift_id = hd.quote(normalized_tx_id) if normalized_tx_id else f"#{payment_id or '—'}"
             message = (
                 _(
                     "log_gift_created_by_admin"
                     if payment_provider == "admin_gift"
                     else "log_gift_purchase",
-                    payment_id=payment_id or "—",
+                    payment_id=gift_id,
                 )
                 + "\n\n"
                 + message

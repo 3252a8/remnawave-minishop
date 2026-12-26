@@ -11,6 +11,10 @@ from bot.infra.event_payloads import (
 
 from ..base import normalize_payment_currency_code
 from ..shared import (
+    SuccessMessage,
+    append_hwid_renewal_note,
+    append_transaction_id_note,
+    build_success_message,
     is_traffic_sale_base,
     parse_positive_int_units,
     payment_amount_and_currency_match,
@@ -156,3 +160,85 @@ def payment_amount_and_currency_are_valid(
         allow_overpayment=True,
     )
     return (True, None) if amounts_match else (False, "amount")
+
+
+def render_yookassa_success_message(
+    *,
+    translator: Any,
+    sale_mode: str,
+    sale_mode_base: str,
+    is_auto_renew: bool,
+    subscription_months: float,
+    traffic_label: str,
+    hwid_devices_count: int,
+    base_end_date: datetime | None,
+    final_end_date: datetime | None,
+    applied_referee_bonus_days: int | None,
+    applied_promo_bonus_days: int,
+    inviter_name: str | None,
+    referee_bonus_source: str,
+    activation_details: dict[str, Any],
+    transaction_id: str | None,
+) -> tuple[str, bool]:
+    """Build the user-facing YooKassa confirmation text and keyboard flag."""
+    if sale_mode_base == "subscription" and is_auto_renew and final_end_date:
+        text = append_transaction_id_note(
+            translator(
+                "yookassa_auto_renewal_days"
+                if activation_details.get("duration_days")
+                else "yookassa_auto_renewal",
+                days=activation_details.get("duration_days"),
+                months=int(subscription_months),
+                end_date=final_end_date.strftime("%Y-%m-%d"),
+            ),
+            translator,
+            transaction_id,
+        )
+        include_keyboard = False
+    elif (
+        sale_mode_base == "subscription"
+        and not final_end_date
+        and not is_traffic_sale_base(sale_mode_base)
+    ):
+        text = append_transaction_id_note(
+            translator("payment_successful_error_details"),
+            translator,
+            transaction_id,
+        )
+        include_keyboard = True
+    else:
+        months_value: Any = (
+            traffic_label
+            if is_traffic_sale_base(sale_mode_base)
+            else (
+                hwid_devices_count
+                if is_hwid_device_sale_base(sale_mode_base)
+                else int(subscription_months)
+            )
+        )
+        text = build_success_message(
+            SuccessMessage(
+                translator=translator,
+                duration_days=activation_details.get("duration_days"),
+                sale_mode=sale_mode,
+                months=months_value,
+                base_end_date=base_end_date,
+                final_end_date=final_end_date,
+                applied_referee_bonus_days=applied_referee_bonus_days or 0,
+                applied_promo_bonus_days=applied_promo_bonus_days,
+                inviter_name=inviter_name,
+                referee_bonus_source=referee_bonus_source,
+                fallback_date_text="—",
+                transaction_id=transaction_id,
+            )
+        )
+        include_keyboard = True
+
+    if sale_mode_base == "subscription" and activation_details:
+        text = append_hwid_renewal_note(
+            text,
+            translator,
+            count=activation_details.get("hwid_devices_renewal_recommended_count"),
+            valid_until=activation_details.get("hwid_devices_valid_until"),
+        )
+    return text, include_keyboard

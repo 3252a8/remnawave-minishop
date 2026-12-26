@@ -99,7 +99,9 @@
 
   function paymentLabel(row: PromoActivation): string {
     if (!row.payment_id) return at("promo_activation_standalone", {}, "Standalone");
-    return `#${row.payment_id}`;
+    return row.payment_transaction_id
+      ? `${row.payment_transaction_id.slice(0, 12)}…`
+      : `#${row.payment_id}`;
   }
 
   function amountLabel(row: PromoActivation): string {

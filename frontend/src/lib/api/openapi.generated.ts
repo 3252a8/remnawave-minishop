@@ -6102,6 +6102,11 @@ export interface components {
        * @default succeeded
        */
       status: string;
+      /**
+       * Transaction Id
+       * @default null
+       */
+      transaction_id: string | null;
       /** User Id */
       user_id: number;
       /**
@@ -7442,6 +7447,11 @@ export interface components {
       payment_id: number;
       /** Payment Status */
       payment_status: string;
+      /**
+       * Payment Transaction Id
+       * @default null
+       */
+      payment_transaction_id: string | null;
       /**
        * Premium Bonus Gb
        * @default 0
@@ -9793,6 +9803,11 @@ export interface components {
       payment_id: number;
       /** @default null */
       subscription: components["schemas"]["AdminSubscriptionOut"] | null;
+      /**
+       * Transaction Id
+       * @default null
+       */
+      transaction_id: string | null;
     };
     /** AdminUserOut */
     AdminUserOut: {
@@ -13276,6 +13291,11 @@ export interface components {
        */
       traffic_regular_gb: number | null;
       /**
+       * Transaction Id
+       * @default null
+       */
+      transaction_id: string | null;
+      /**
        * Updated At
        * @default null
        */
@@ -13401,6 +13421,11 @@ export interface components {
        * @default null
        */
       traffic_regular_gb: number | null;
+      /**
+       * Transaction Id
+       * @default null
+       */
+      transaction_id: string | null;
     };
     /** PaymentOut */
     PaymentOut: {
@@ -13525,6 +13550,11 @@ export interface components {
        * @default null
        */
       traffic_regular_gb: number | null;
+      /**
+       * Transaction Id
+       * @default null
+       */
+      transaction_id: string | null;
       /** User Id */
       user_id: number;
       /** User Label */
@@ -13751,6 +13781,11 @@ export interface components {
        * @default null
        */
       payment_status: string | null;
+      /**
+       * Payment Transaction Id
+       * @default null
+       */
+      payment_transaction_id: string | null;
       /**
        * Premium Traffic Gb
        * @default null
@@ -14868,6 +14903,11 @@ export interface components {
        * @default null
        */
       provider: string | null;
+      /**
+       * Transaction Id
+       * @default null
+       */
+      transaction_id: string | null;
     };
     /**
      * SupportTicketHelpArticleOut

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from ..models import AdAttribution, AdCampaign, Payment
+from ..payment_identity import payment_transaction_id
 from ._sqlalchemy import rowcount
 
 logger = logging.getLogger(__name__)
@@ -176,7 +177,7 @@ async def list_campaign_purchases(
         )
     )
     statement = (
-        select(Payment, User.username, User.user_id, AdPurchaseAttribution)
+        select(Payment, User.username, User.user_id, User.minishop_id, AdPurchaseAttribution)
         .outerjoin(AdPurchaseAttribution, AdPurchaseAttribution.payment_id == Payment.payment_id)
         .outerjoin(AdAttribution, AdAttribution.user_id == Payment.user_id)
         .join(User, Payment.user_id == User.user_id)
@@ -189,6 +190,7 @@ async def list_campaign_purchases(
     return [
         {
             "payment_id": p.payment_id,
+            "transaction_id": payment_transaction_id(p, minishop_id=minishop_id),
             "user_id": uid,
             "username": username,
             "amount": float(p.amount),
@@ -201,7 +203,7 @@ async def list_campaign_purchases(
             "evidence": decision.evidence if decision else "legacy_bot_start",
             "first_product_purchase": decision.first_product_purchase if decision else None,
         }
-        for p, username, uid, decision in rows
+        for p, username, uid, minishop_id, decision in rows
     ]
 
 

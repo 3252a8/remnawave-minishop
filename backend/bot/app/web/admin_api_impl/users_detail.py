@@ -6,7 +6,7 @@ from aiohttp import web
 from sqlalchemy import func as sa_func
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, sessionmaker, undefer
+from sqlalchemy.orm import aliased, selectinload, sessionmaker, undefer
 
 from bot.app.web.context import (
     get_bot_username,
@@ -250,6 +250,7 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         recent_payments_stmt = (
             select(Payment)
             .where(Payment.user_id == target_id)
+            .options(selectinload(Payment.user))
             .order_by(Payment.created_at.desc())
             .limit(20)
         )

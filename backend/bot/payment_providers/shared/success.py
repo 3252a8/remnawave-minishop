@@ -42,7 +42,9 @@ from db.dal import (
     subscription_dal,
     user_dal,
 )
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.models import Payment, User
+from db.payment_identity import payment_transaction_id
 
 from .common import (
     Translator,
@@ -62,6 +64,7 @@ from .success_messages import (
     SuccessMessage,
     append_hwid_renewal_note,
     append_hwid_renewed_note,
+    append_transaction_id_note,
     build_success_message,
     is_traffic_sale_base,
 )
@@ -352,6 +355,9 @@ async def finalize_successful_payment(
         return None
     req.user_id = int(locked_payment.user_id)
     req.db_user = locked_user
+    # Core sessions disable autoflush. Flush any backfilled transaction_id
+    # before status updates reload the row with populate_existing.
+    await assign_payment_transaction_id(req.session, locked_payment, user=locked_user)
     stored_amount = getattr(locked_payment, "amount", None)
     if stored_amount is not None:
         req.amount = float(stored_amount)
@@ -455,10 +461,14 @@ async def finalize_successful_payment(
         await send_success_message_to_user(
             bot=req.bot,
             user_id=req.user_id,
-            text=translator(
-                "balance_topup_success",
-                amount=minor_to_decimal_string(int(entry.amount_minor), scale=scale),
-                currency=req.currency.upper(),
+            text=append_transaction_id_note(
+                translator(
+                    "balance_topup_success",
+                    amount=minor_to_decimal_string(int(entry.amount_minor), scale=scale),
+                    currency=req.currency.upper(),
+                ),
+                translator,
+                payment_transaction_id(req.payment, user=db_user),
             ),
             language=language,
             i18n=req.i18n,
@@ -831,6 +841,7 @@ async def finalize_successful_payment(
             applied_promo_bonus_days=applied_promo_bonus_days,
             inviter_name=inviter_name,
             referee_bonus_source=referee_bonus_source,
+            transaction_id=payment_transaction_id(locked_payment, user=db_user),
         )
     )
     if is_subscription and activation:

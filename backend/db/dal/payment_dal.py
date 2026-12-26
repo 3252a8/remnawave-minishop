@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import joinedload, selectinload
 
-from db.models import Payment
+from db.models import Payment, User
 
+from .payment_identity_dal import assign_payment_transaction_id
 from .payment_order_validation import (
     normalize_payment_status as _normalize_payment_status,
 )
@@ -99,7 +100,7 @@ async def _add_payment_success_log(session: AsyncSession, payment: Payment) -> N
 async def _validate_payment_record_references(
     session: AsyncSession,
     payment_data: dict[str, Any],
-) -> None:
+) -> User:
     """Reject a payment payload whose referenced rows do not exist."""
 
     from .user_dal import get_user_by_id
@@ -116,18 +117,20 @@ async def _validate_payment_record_references(
             raise ValueError(f"Promo code with id {payment_data['promo_code_id']} not found.")
         if getattr(promo, "partner_id", None):
             payment_data["partner_first_purchase_promo"] = True
+    return user
 
 
 async def create_payment_record(session: AsyncSession, payment_data: dict[str, Any]) -> Payment:
     from .payment_periods import normalize_payment_period
 
     payment_data = normalize_payment_period(payment_data)
-    await _validate_payment_record_references(session, payment_data)
+    user = await _validate_payment_record_references(session, payment_data)
 
     new_payment = Payment(**payment_data)
     session.add(new_payment)
     await session.flush()
     await session.refresh(new_payment)
+    await assign_payment_transaction_id(session, new_payment, user=user)
     if _normalize_payment_status(new_payment.status) == _PAYMENT_STATUS_SUCCEEDED:
         await snapshot_payment_provider_fee(session, new_payment)
     from .extension_dal import bind_payment
@@ -183,7 +186,7 @@ async def create_or_get_payment_record_by_idempotence_key(
     if existing:
         return existing, False
 
-    await _validate_payment_record_references(session, payload)
+    user = await _validate_payment_record_references(session, payload)
     stmt = (
         pg_insert(Payment)
         .values(**payload)
@@ -200,6 +203,8 @@ async def create_or_get_payment_record_by_idempotence_key(
         )
     if created:
         from bot.services.advertising.capture import record_payment_created
+
+        await assign_payment_transaction_id(session, payment, user=user)
 
         if _normalize_payment_status(payload.get("status")) == _PAYMENT_STATUS_SUCCEEDED:
             await snapshot_payment_provider_fee(session, payment)
@@ -325,7 +330,7 @@ async def ensure_payment_with_provider_id(
     payment_payload.update(
         {field: value for field, value in optional_fields.items() if value is not None}
     )
-    await _validate_payment_record_references(session, payment_payload)
+    user = await _validate_payment_record_references(session, payment_payload)
     stmt = (
         pg_insert(Payment)
         .values(**payment_payload)
@@ -366,6 +371,8 @@ async def ensure_payment_with_provider_id(
     )
     if created:
         from bot.services.advertising.capture import record_payment_created
+
+        await assign_payment_transaction_id(session, payment, user=user)
 
         await record_payment_created(session, payment)
         logger.info(

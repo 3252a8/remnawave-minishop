@@ -44,6 +44,7 @@ export function adminGiftDemoStats() {
 function adminGiftRows(): AdminGift[] {
   return Array.from({ length: 57 }, (_, index) => ({
     ...gift(4101 - index, index % 2 ? "activated" : "ready"),
+    payment_transaction_id: null,
     link: null,
     telegram_link: null,
     created_at: new Date(Date.UTC(2026, 8, 5) - index * 3600000).toISOString(),
@@ -149,6 +150,7 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
       total_amount: 0,
       currency: String(plan.currency || "RUB"),
       provider: "admin_gift",
+      payment_transaction_id: null,
       user_balance_amount: 0,
       partner_balance_amount: 0,
       discount_amount: 0,

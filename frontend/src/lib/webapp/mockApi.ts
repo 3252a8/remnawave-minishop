@@ -52,14 +52,25 @@ export async function mockApi(
       )
         .filter((item) => !["completed", "refunded"].includes(item.history_state))
         .slice(0, 100)
-        .map(({ payment_id, amount, currency, provider, created_at, history_state }) => ({
-          payment_id,
-          amount,
-          currency,
-          provider,
-          created_at,
-          history_state,
-        })),
+        .map(
+          ({
+            payment_id,
+            transaction_id,
+            amount,
+            currency,
+            provider,
+            created_at,
+            history_state,
+          }) => ({
+            payment_id,
+            transaction_id,
+            amount,
+            currency,
+            provider,
+            created_at,
+            history_state,
+          })
+        ),
     };
   }
   const subscriptionDays = subscriptionDaysDemoResponse(path, options);

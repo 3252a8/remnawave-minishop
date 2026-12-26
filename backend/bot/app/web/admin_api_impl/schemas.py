@@ -36,6 +36,7 @@ from bot.services.promo_effects import (
 )
 from config.settings import Settings
 from config.tariffs_config import PackageSet, Tariff, TariffsConfig
+from db.payment_identity import payment_transaction_id
 
 from .activity_schemas import (
     AdAssignBody as AdAssignBody,
@@ -659,6 +660,7 @@ class PromoActivationOut(HttpResponseModel):
     telegram_id: int | None = None
     activated_at: datetime | None = None
     payment_id: int | None = None
+    payment_transaction_id: str | None = None
     payment_amount: float | None = None
     payment_currency: str | None = None
     payment_status: str | None = None
@@ -710,6 +712,11 @@ class PromoActivationOut(HttpResponseModel):
             telegram_id=telegram_id,
             activated_at=activation.activated_at,
             payment_id=int(activation.payment_id) if activation.payment_id else None,
+            payment_transaction_id=(
+                payment_transaction_id(loaded_payment, user=loaded_user)
+                if loaded_payment is not None
+                else None
+            ),
             payment_amount=(
                 float(loaded_payment.amount)
                 if loaded_payment is not None and loaded_payment.amount is not None

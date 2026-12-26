@@ -13,6 +13,7 @@ from bot.utils.callback_answer import callback_message, message_from_user, safe_
 from config.settings import Settings
 from db.dal.payment_history_dal import list_user_payments
 from db.payment_history import active_checkout_url, payment_history_state
+from db.payment_identity import payment_transaction_id, payment_transaction_short
 
 _PAGE_SIZE = 5
 _CALLBACK = "main_action:bot_payment_history"
@@ -52,10 +53,13 @@ async def send_payment_history(
     for payment in payments:
         state = payment_history_state(payment)
         provider = payment.provider or "—"
+        tx_id = payment_transaction_id(payment)
+        display_number = f"<code>{escape(tx_id)}</code>" if tx_id else f"#{payment.payment_id}"
+        resume_number = payment_transaction_short(tx_id) if tx_id else f"#{payment.payment_id}"
         lines.append(
             translate(
                 "bot_payment_history_item",
-                number=payment.payment_id,
+                number=display_number,
                 amount=escape(f"{payment.amount:.2f}".removesuffix(".00")),
                 currency=escape(payment.currency or "—"),
                 provider=escape(providers.get(provider, provider)[:80]),
@@ -66,7 +70,7 @@ async def send_payment_history(
         if url := active_checkout_url(payment, state):
             builder.row(
                 types.InlineKeyboardButton(
-                    text=translate("bot_payment_history_resume", number=payment.payment_id), url=url
+                    text=translate("bot_payment_history_resume", number=resume_number), url=url
                 )
             )
     if not payments:

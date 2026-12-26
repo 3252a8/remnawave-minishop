@@ -125,6 +125,7 @@ export function adminFallbackResponse(
       recent_payments: [
         {
           payment_id: 12,
+          transaction_id: "349c94f8f53f4f4b1a0c2d8e5f7a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f60",
           amount: 790,
           currency: "RUB",
           provider: "yookassa",
@@ -133,6 +134,7 @@ export function adminFallbackResponse(
         },
         {
           payment_id: 11,
+          transaction_id: "7f6e5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6d5c4b3a29180",
           amount: 790,
           currency: "RUB",
           provider: "stars",

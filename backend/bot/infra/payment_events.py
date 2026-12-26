@@ -17,6 +17,7 @@ from sqlalchemy import inspect
 from sqlalchemy.orm import InstanceState
 
 from bot.infra.event_payloads import PaymentSucceededPayload
+from db.payment_identity import payment_transaction_id
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,7 @@ class PaymentSuccessSnapshot:
     discount_amount: float | None
     purchases: tuple[PaymentPurchase, ...]
     duration_days: int | None = None
+    transaction_id: str | None = None
 
 
 PaymentPurchaseResolver = Callable[[PaymentPurchaseContext], Iterable[PaymentPurchase]]
@@ -289,6 +291,11 @@ def resolve_payment_success_snapshot(
     return PaymentSuccessSnapshot(
         user_id=_optional_int(payload.get("user_id")),
         payment_db_id=_optional_int(payload.get("payment_db_id")),
+        transaction_id=(
+            str(payload.get("transaction_id") or "").strip()
+            or payment_transaction_id(payment)
+            or None
+        ),
         amount=float(amount),
         currency=currency,
         provider=provider,
@@ -348,6 +355,7 @@ def build_payment_succeeded_payload(
     payload: dict[str, Any] = {
         "user_id": user_id,
         "payment_db_id": payment_db_id,
+        "transaction_id": payment_transaction_id(payment),
         "provider": provider,
         "notification_provider": notification_provider,
         "amount": amount,
