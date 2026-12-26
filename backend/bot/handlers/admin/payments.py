@@ -13,6 +13,7 @@ from bot.payment_providers import pending_statuses, provider_label_map
 from bot.utils.callback_answer import callback_data, callback_message
 from bot.utils.csv_export import SpreadsheetWriter
 from config.settings import Settings
+from config.subscription_periods import payment_uses_fixed_days
 from db.dal import payment_dal
 from db.models import Payment
 
@@ -69,10 +70,7 @@ def format_payment_text(payment: Payment, i18n: JsonI18n, lang: str, settings: S
             str(int(traffic_val)) if float(traffic_val).is_integer() else f"{traffic_val:g}"
         )
         period_line = _("admin_payment_traffic_label", traffic_gb=traffic_display)
-    elif (
-        getattr(payment, "period_semantics", None) == "fixed_days"
-        and payment.subscription_duration_days
-    ):
+    elif payment_uses_fixed_days(payment) and payment.subscription_duration_days:
         period_line = _("admin_payment_days_label", days=payment.subscription_duration_days)
     else:
         period_line = _(
