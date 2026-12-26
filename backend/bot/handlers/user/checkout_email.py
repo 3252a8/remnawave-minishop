@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.infra.event_payloads import AccountEmailLinkedPayload
+from bot.middlewares.confirmation import answer_confirmation
 from bot.services.account_checkout_merge import (
     delete_merged_source_panel_user,
     merge_confirmed_accounts,
@@ -156,10 +157,15 @@ async def send_code(
 async def finish(message: Message, state: FSMContext, strings: dict):
     resumed = (await state.get_data()).get("checkout_resume")
     await state.clear()
-    await message.answer(
-        tr(strings, "verified"),
-        reply_markup=button(tr(strings, "resume"), resumed) if resumed else None,
-    )
+    if resumed:
+        await answer_confirmation(
+            message,
+            state,
+            tr(strings, "verified"),
+            button(tr(strings, "resume"), resumed),
+        )
+        return
+    await message.answer(tr(strings, "verified"))
 
 
 async def address(

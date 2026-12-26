@@ -9,6 +9,9 @@ from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Update
 
+from bot.handlers.user import checkout_email
+from bot.keyboards.inline.user_keyboards_context import payment_methods_back_callback
+from bot.keyboards.inline.user_keyboards_payments import get_yk_autopay_choice_keyboard
 from bot.middlewares.confirmation import ConfirmationMiddleware, protect_confirmation
 
 
@@ -105,3 +108,81 @@ def test_confirmation_can_dispatch_once_on_the_bound_message(action):
             await bot.session.close()
 
     asyncio.run(check())
+
+
+def _run_with_confirmation(action: str, body):
+    async def check():
+        storage = MemoryStorage()
+        dispatcher = Dispatcher(storage=storage, events_isolation=SimpleEventIsolation())
+        root = Router()
+        root.callback_query.outer_middleware(ConfirmationMiddleware())
+        received: list[str] = []
+
+        @root.callback_query(F.data == action)
+        async def on_action(callback):
+            received.append(callback.data)
+
+        dispatcher.include_router(root)
+        bot = Bot("123:testing")
+        state = FSMContext(storage, StorageKey(bot_id=123, chat_id=42, user_id=42))
+        i18n = SimpleNamespace(gettext=lambda lang, key: key)
+        settings = SimpleNamespace(DEFAULT_LANGUAGE="en")
+
+        async def tap(uid: int, data: str, mid: int = 20):
+            msg = {"message_id": mid, "chat": {"id": 42, "type": "private"}, "date": 1_700_000_000}
+            user = {"id": 42, "first_name": "Test", "is_bot": False}
+            cb = {"id": str(uid), "chat_instance": "c", "from": user, "data": data, "message": msg}
+            update = Update.model_validate({"update_id": uid, "callback_query": cb})
+            await dispatcher.feed_update(bot, update, settings=settings, i18n_instance=i18n)
+
+        try:
+            with patch.object(Bot, "__call__", new_callable=AsyncMock, return_value=True) as call:
+                await body(state, i18n, tap, received, call)
+        finally:
+            await bot.session.close()
+
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize(
+    ("action", "protected"),
+    [
+        ("tariff_change:pay:premium:49:bot", True),
+        ("pay_yk_use_saved:1:100.0:8:subscription", True),
+        ("pay_stars:1:50:subscription", False),
+        (None, False),
+    ],
+)
+def test_checkout_email_finish_protects_resumed_confirmation_actions(action, protected):
+    async def body(state, i18n, tap, received, _call):
+        await state.set_state(checkout_email.VerifyCheckoutEmail.code)
+        await state.update_data(checkout_resume=action, checkout_account=42)
+        msg = SimpleNamespace(answer=AsyncMock(return_value=SimpleNamespace(message_id=30)))
+        await checkout_email.finish(msg, state, {"i18n_instance": i18n, "current_language": "en"})
+        assert await state.get_state() is None
+        if action is None:
+            assert msg.answer.await_args.kwargs == {}
+            return
+        button = msg.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+        assert button.callback_data.startswith("confirm:") is protected
+        await tap(1, button.callback_data, 30)
+        await tap(2, button.callback_data, 30)
+        assert received == ([action] if protected else [action, action])
+
+    _run_with_confirmation(action or "", body)
+
+
+@pytest.mark.parametrize("suffix", ["", ":bot"])
+def test_tariff_upgrade_back_button_passes_confirmation_middleware(suffix):
+    sale_mode = f"tariff_upgrade@plan{'|bot' if suffix else ''}"
+    expected = f"tariff_change:confirm_pay:plan:150.0{suffix}"
+
+    async def body(_state, i18n, tap, received, call):
+        kb = get_yk_autopay_choice_keyboard(1, 150.0, "en", i18n, False, sale_mode)
+        back = kb.inline_keyboard[-1][0].callback_data
+        assert payment_methods_back_callback("1", sale_mode, price=150.0) == expected == back
+        await tap(1, back)
+        assert received == [expected]
+        call.assert_not_awaited()
+
+    _run_with_confirmation(expected, body)
