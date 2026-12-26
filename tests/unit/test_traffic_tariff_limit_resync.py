@@ -348,28 +348,35 @@ def test_a_removed_package_lowers_the_cap(settings: Settings) -> None:
     assert _sync(settings, sub, granted_bytes=-50 * GIB) == 50 * GIB
 
 
-def _purchase(settings: Settings, sub: Any, method: str, **kwargs: Any) -> Any:
+def _purchase(
+    settings: Settings,
+    sub: Any,
+    method: str,
+    *,
+    captured: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> Any:
     """Pay for something on top of ``sub`` and return the subscription after it."""
     service = _make_service(settings)
     stubs = cast(Any, service)
     stubs.build_effective_panel_squad_fields = AsyncMock(return_value={})
     stubs.deactivate_panel_managed_internal_overrides = AsyncMock()
     stubs._get_or_create_panel_user_link_details = AsyncMock(
-        return_value=("panel-user", "panel-sub", "short", False)
+        return_value=("panel-user", "panel-sub", "short", sub is None)
     )
     stubs._send_payment_success_email = AsyncMock()
     _configure_persisted_panel_echo(
         service,
         initial={
             "uuid": "panel-user",
-            "userTraffic": {"usedTrafficBytes": sub.traffic_used_bytes},
-            "trafficLimitBytes": sub.traffic_limit_bytes,
+            "userTraffic": {"usedTrafficBytes": sub.traffic_used_bytes if sub else 0},
+            "trafficLimitBytes": sub.traffic_limit_bytes if sub else 0,
         },
     )
     user = SimpleNamespace(
         user_id=USER_ID,
         telegram_id=USER_ID,
-        panel_user_uuid="panel-user",
+        panel_user_uuid="panel-user" if sub else None,
         email=None,
         username="traffic-user",
         first_name="Traffic",
@@ -394,7 +401,8 @@ def _purchase(settings: Settings, sub: Any, method: str, **kwargs: Any) -> Any:
 
     async def upsert(_session: Any, payload: dict[str, Any]) -> Any:
         bought.update(payload)
-        return SimpleNamespace(**{**sub.__dict__, **payload})
+        base = sub.__dict__ if sub else {"subscription_id": 10}
+        return SimpleNamespace(**{**base, **payload})
 
     summary = {"active_devices": 0, "active_until": None}
     with (
@@ -441,7 +449,14 @@ def _purchase(settings: Settings, sub: Any, method: str, **kwargs: Any) -> Any:
             )
         )
     assert result is not None
-    return SimpleNamespace(**{**sub.__dict__, **bought})
+    if captured is not None:
+        captured["payload"] = dict(bought)
+        captured["create_options"] = stubs._get_or_create_panel_user_link_details.await_args.kwargs[
+            "create_options"
+        ]
+        captured["squad_kwargs"] = stubs.build_effective_panel_squad_fields.await_args.kwargs
+    base = sub.__dict__ if sub else {"subscription_id": 10}
+    return SimpleNamespace(**{**base, **bought})
 
 
 def _buy_package(settings: Settings, sub: Any) -> Any:
@@ -507,3 +522,72 @@ def test_moving_to_a_period_counts_the_bonus_once(settings: Settings, unlimited:
     assert period.topup_balance_bytes == 20 * GIB
     assert period.regular_bonus_bytes == 5 * GIB
     assert period.traffic_limit_bytes == (0 if unlimited else 125 * GIB)
+
+
+@pytest.mark.parametrize(
+    ("premium_state", "expected_limited", "expected_squads"),
+    [
+        (
+            (20 * GIB, 5 * GIB, 5 * GIB, 2 * GIB, False, False),
+            False,
+            ["traffic-squad", "premium-squad"],
+        ),
+        ((0, 10 * GIB, 10 * GIB, 0, False, True), True, ["traffic-squad"]),
+        ((0, 10 * GIB, 10 * GIB, 0, True, False), False, ["traffic-squad", "premium-squad"]),
+        (None, True, ["traffic-squad"]),
+    ],
+)
+def test_traffic_package_preserves_premium_state_and_squad_limit(
+    tmp_path: Path,
+    premium_state: tuple[int, int, int, int, bool, bool] | None,
+    expected_limited: bool,
+    expected_squads: list[str],
+) -> None:
+    cfg = _tariffs_config_payload()
+    cfg["tariffs"][1].update(
+        premium_squad_uuids=["premium-squad"], premium_monthly_gb=0, premium_unlimited=False
+    )
+    active_sub = None
+    if premium_state is not None:
+        bal, t_used, used, bonus, unl, lim = premium_state
+        active_sub = _subscription(
+            premium_topup_balance_bytes=bal,
+            premium_topup_used_bytes=t_used,
+            premium_used_bytes=used,
+            premium_bonus_bytes=bonus,
+            premium_unlimited_override=unl,
+            premium_is_limited=lim,
+            premium_period_start_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+    captured: dict[str, Any] = {}
+    _purchase(
+        _make_settings(cfg, str(tmp_path)),
+        active_sub,
+        "_activate_traffic_package",
+        captured=captured,
+        traffic_gb=50,
+        tariff_key="traffic",
+        sale_mode="traffic",
+    )
+
+    payload = captured["payload"]
+    assert payload["premium_is_limited"] is expected_limited
+    for field in (
+        "premium_topup_balance_bytes",
+        "premium_topup_used_bytes",
+        "premium_used_bytes",
+        "premium_bonus_bytes",
+    ):
+        assert payload[field] == getattr(active_sub, field, 0)
+    assert payload["premium_unlimited_override"] is bool(
+        getattr(active_sub, "premium_unlimited_override", False)
+    )
+    assert payload["premium_period_start_at"] == getattr(
+        active_sub, "premium_period_start_at", None
+    )
+    assert captured["create_options"].include_premium is (not expected_limited)
+    assert captured["create_options"].specific_squad_uuids == tuple(expected_squads)
+    squad_kwargs = captured["squad_kwargs"]
+    assert squad_kwargs["include_premium"] is (not expected_limited)
+    assert squad_kwargs["managed_internal_squads"] == expected_squads
+    assert "premium-squad" in squad_kwargs["override_detection_managed_internal_squads"]
