@@ -139,3 +139,18 @@ def fixed_day_metadata(sale_mode: str) -> dict[str, str]:
         "subscription_months": str(days_to_legacy_months(days) or 0),
         "period_semantics": "fixed_days",
     }
+
+
+def payment_uses_fixed_days(payment: Any) -> bool:
+    """Return whether a payment order should activate using its fixed day count.
+
+    Includes legacy provider-managed renewal rows persisted with
+    ``period_semantics="provider_managed"`` and an explicit day count.
+    """
+    semantics = getattr(payment, "period_semantics", None)
+    if semantics == "fixed_days":
+        return True
+    return (
+        semantics == "provider_managed"
+        and getattr(payment, "subscription_duration_days", None) is not None
+    )
