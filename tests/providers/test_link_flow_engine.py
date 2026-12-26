@@ -277,6 +277,40 @@ def test_callback_can_disable_reuse_lookup(monkeypatch):
     fake_dal.create_payment_record.assert_awaited_once()
 
 
+def test_callback_duration_mismatch_blocks_before_record(monkeypatch):
+    _patch_common(monkeypatch)
+    monkeypatch.setattr(
+        link_flow, "parse_payment_callback", shared_callbacks.parse_payment_callback
+    )
+    monkeypatch.setattr(
+        link_flow, "quote_hwid_callback_parts", shared_callbacks.quote_hwid_callback_parts
+    )
+    monkeypatch.setattr(
+        shared_callbacks.subscription_dal,
+        "get_active_subscription_by_user_id",
+        AsyncMock(return_value=None),
+    )
+    create_record = AsyncMock()
+    monkeypatch.setattr(link_flow.payment_dal, "create_payment_record", create_record)
+    settings = _settings()
+    settings.tariffs_config = None
+    settings.traffic_sale_mode = False
+    settings.subscription_options = {1: 100}
+    callback = _callback()
+    callback.data = "pay_fake:1:100:subscription|d365"
+    desc = _descriptor()
+
+    asyncio.run(
+        run_callback_payment(
+            desc, callback, settings, {"i18n_instance": object()}, _FakeService(), _session()
+        )
+    )
+
+    link_flow.notify_callback_parse_error.assert_awaited_once()
+    create_record.assert_not_awaited()
+    desc.create.assert_not_awaited()
+
+
 def test_callback_payment_guard_blocks_before_record(monkeypatch):
     _patch_common(monkeypatch)
     fake_dal = SimpleNamespace(

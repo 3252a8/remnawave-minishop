@@ -388,18 +388,34 @@ def test_subscription_hwid_renewal_token_adds_quote_to_callback_parts():
     )
 
 
-def test_subscription_callback_uses_current_server_price():
+@pytest.mark.parametrize(
+    ("unit", "period", "token", "expected_token"),
+    [
+        ("month", 1, "", ""),
+        ("month", 1, "|d30", "|d30"),
+        ("day", 7, "", "|d7"),
+        ("day", 7, "|d7", "|d7"),
+        (None, 1, "", ""),
+        (None, 12, "|d365", "|d365"),
+    ],
+)
+def test_subscription_callback_uses_current_server_price_and_duration(
+    unit, period, token, expected_token
+):
     tariff = SimpleNamespace(
         billing_model="period",
-        enabled_periods=[1],
-        period_price=lambda months, currency: 299 if (months, currency) == (1, "rub") else None,
+        period_unit=unit,
+        enabled_periods=[period],
+        period_price=lambda months, currency: (
+            299 if (months, currency) == (period, "rub") else None
+        ),
     )
     settings = SimpleNamespace(
-        tariffs_config=SimpleNamespace(
-            require=lambda key: tariff if key == "standard" else None,
-            require_configured=lambda key: tariff if key == "standard" else None,
-        )
+        tariffs_config=SimpleNamespace(require_configured=lambda key: tariff) if unit else None,
+        traffic_sale_mode=False,
+        subscription_options={period: 299},
     )
+    mode = "subscription@standard" if unit else "subscription"
 
     with patch(
         "bot.payment_providers.shared.callbacks."
@@ -411,9 +427,9 @@ def test_subscription_callback_uses_current_server_price():
                 session=AsyncMock(),
                 user_id=42,
                 parts=PaymentCallbackParts(
-                    months=1,
+                    months=period,
                     price=1,
-                    sale_mode="subscription@standard",
+                    sale_mode=f"{mode}{token}",
                 ),
                 subscription_service=SimpleNamespace(),
                 currency="rub",
@@ -423,9 +439,60 @@ def test_subscription_callback_uses_current_server_price():
 
     assert quote is None
     assert quoted_parts is not None
-    assert quoted_parts.months == 1
+    assert quoted_parts.months == period
     assert quoted_parts.price == 299
-    assert quoted_parts.sale_mode == "subscription@standard"
+    assert quoted_parts.sale_mode == f"{mode}{expected_token}"
+
+
+@pytest.mark.parametrize(
+    ("unit", "token"),
+    [
+        ("month", "|d365"),
+        ("month", "|d30|d30"),
+        ("month", "|d0"),
+        ("day", "|d30"),
+        ("day", "|d1|d365"),
+        (None, "|d365"),
+        (None, "|d30|d365"),
+    ],
+)
+def test_subscription_callback_rejects_invalid_duration_before_code_lookup(unit, token):
+    tariff = SimpleNamespace(
+        billing_model="period",
+        period_unit=unit,
+        enabled_periods=[1],
+        period_price=lambda period, currency: 299,
+    )
+    settings = SimpleNamespace(
+        tariffs_config=SimpleNamespace(require_configured=lambda key: tariff) if unit else None,
+        traffic_sale_mode=False,
+        stars_subscription_options={1: 299},
+    )
+    mode = "subscription@standard" if unit else "subscription"
+    with (
+        patch(
+            "bot.payment_providers.shared.callbacks.subscription_dal."
+            "get_active_subscription_by_user_id",
+            AsyncMock(return_value=None),
+        ),
+        patch(
+            "bot.payment_providers.shared.callbacks.resolve_checkout_promo",
+            return_value=(None, None),
+        ) as resolve,
+    ):
+        result = asyncio.run(
+            quote_hwid_callback_parts(
+                session=AsyncMock(),
+                user_id=42,
+                parts=PaymentCallbackParts(months=1, price=299, sale_mode=f"{mode}{token}|p17"),
+                subscription_service=SimpleNamespace(),
+                currency="stars",
+                settings=settings,
+            )
+        )
+
+    resolve.assert_not_awaited()
+    assert result == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -489,6 +556,7 @@ def test_period_payment_quote_preserves_valid_transitions(active_key, provider, 
 def test_subscription_callback_revalidates_promo_before_adding_hwid_price():
     tariff = SimpleNamespace(
         billing_model="period",
+        period_unit="month",
         enabled_periods=[1],
         period_price=lambda months, currency: 299 if (months, currency) == (1, "rub") else None,
     )

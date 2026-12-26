@@ -164,7 +164,9 @@ def test_telegram_selection_keeps_sbp_out_of_saved_card_flow(method) -> None:
         traffic_sale_mode=False,
         YOOKASSA_AUTOPAYMENTS_REQUIRE_CARD_BINDING=True,
     )
-    quote = SimpleNamespace(months=1, price=10, entitlement_context_snapshot=None)
+    quote = SimpleNamespace(
+        months=1, price=10, sale_mode="subscription|d30", entitlement_context_snapshot=None
+    )
     initiate = AsyncMock(return_value=True)
     saved = AsyncMock(return_value=[])
     with (
@@ -205,6 +207,7 @@ def test_telegram_selection_keeps_sbp_out_of_saved_card_flow(method) -> None:
     assert available.await_args.kwargs["user_id"] == 456
     assert initiate.await_args.kwargs["user_id"] == 456
     assert initiate.await_args.kwargs["payment_method_type"] == method
+    assert initiate.await_args.kwargs["sale_mode"] == quote.sale_mode
     assert initiate.await_args.kwargs["save_payment_method"] is (method == "bank_card")
     assert saved.await_count == (1 if method == "bank_card" else 0)
 

@@ -21,7 +21,12 @@ from bot.middlewares.i18n import JsonI18n
 from bot.services.checkout_promos import CheckoutPromoResult, resolve_checkout_promo
 from bot.utils.callback_answer import callback_message_or_none
 from config.settings import Settings
-from config.subscription_periods import sale_mode_duration_days
+from config.subscription_periods import (
+    PeriodUnit,
+    period_to_days,
+    sale_mode_duration_days,
+    with_period_days,
+)
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import payment_dal, subscription_dal
 from db.models import Payment, Subscription
@@ -394,6 +399,18 @@ def _matching_legacy_price(options: Any, units: float) -> float | None:
     return None
 
 
+def _subscription_callback_mode(sale_mode: str, period: int, unit: PeriodUnit) -> str | None:
+    """Bind the duration to the same configured period used for pricing."""
+    try:
+        # Preserve old calendar-month buttons. Day units must always be explicit
+        # because providers interpret an unmarked quantity as a month count.
+        if unit == "month" and sale_mode_duration_days(sale_mode) is None:
+            return sale_mode
+        return with_period_days(sale_mode, period_to_days(period, unit))
+    except ValueError:
+        return None
+
+
 async def _quote_configured_callback_parts(
     *,
     session: AsyncSession,
@@ -416,6 +433,7 @@ async def _quote_configured_callback_parts(
     tariffs_config = settings.tariffs_config
     normalized_currency = str(currency or "rub").strip().lower()
     entitlement_context_snapshot: str | None = None
+    sale_mode: str | None = parts.sale_mode
 
     if tariffs_config is None:
         if base == "subscription":
@@ -430,6 +448,7 @@ async def _quote_configured_callback_parts(
                 else settings.subscription_options
             )
             price = _matching_legacy_price(options, float(months))
+            sale_mode = _subscription_callback_mode(parts.sale_mode, months, "month")
             units: float = float(months)
         elif base == "traffic":
             options = (
@@ -441,9 +460,9 @@ async def _quote_configured_callback_parts(
             price = _matching_legacy_price(options, units)
         else:
             return None
-        if price is None:
+        if price is None or sale_mode is None:
             return None
-        return PaymentCallbackParts(months=units, price=price, sale_mode=parts.sale_mode)
+        return PaymentCallbackParts(months=units, price=price, sale_mode=sale_mode)
 
     if base == "tariff_upgrade":
         if not tariff_key or normalized_currency == "stars":
@@ -486,7 +505,8 @@ async def _quote_configured_callback_parts(
         if months is None or months not in tariff.enabled_periods:
             return None
         configured_price = tariff.period_price(months, normalized_currency)
-        if configured_price is None:
+        sale_mode = _subscription_callback_mode(parts.sale_mode, months, tariff.period_unit)
+        if configured_price is None or sale_mode is None:
             return None
         price = float(configured_price)
         units = float(months)
@@ -528,7 +548,7 @@ async def _quote_configured_callback_parts(
     return PaymentCallbackParts(
         months=units,
         price=price,
-        sale_mode=parts.sale_mode,
+        sale_mode=sale_mode,
         entitlement_context_snapshot=entitlement_context_snapshot,
     )
 

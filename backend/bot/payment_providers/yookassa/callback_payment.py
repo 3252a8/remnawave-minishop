@@ -161,6 +161,7 @@ async def pay_yk_callback_handler(
         return
     months = quoted_parts.months
     price_rub = quoted_parts.price
+    sale_mode = quoted_parts.sale_mode
 
     await _initiate_yk_payment(
         callback,
@@ -251,6 +252,7 @@ async def pay_yk_new_card_handler(
         return
     months = quoted_parts.months
     price_rub = quoted_parts.price
+    sale_mode = quoted_parts.sale_mode
     currency_code_for_yk = default_payment_currency_code_for_settings(settings)
     autopay_enabled = bool(
         settings.yookassa_autopayments_active
