@@ -147,11 +147,7 @@ async def currency_metrics_by_ids(
                     func.sum(
                         case(
                             (
-                                PartnerCommission.status == "reversed",
-                                -PartnerCommission.commission_amount_minor,
-                            ),
-                            (
-                                PartnerCommission.status != "excluded",
+                                PartnerCommission.status.in_(("pending", "available")),
                                 PartnerCommission.commission_amount_minor,
                             ),
                             else_=0,
