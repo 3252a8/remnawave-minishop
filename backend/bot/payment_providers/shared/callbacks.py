@@ -506,7 +506,7 @@ async def _quote_configured_callback_parts(
             return None
         configured_price = tariff.period_price(months, normalized_currency)
         sale_mode = _subscription_callback_mode(parts.sale_mode, months, tariff.period_unit)
-        if configured_price is None or sale_mode is None:
+        if configured_price is None:
             return None
         price = float(configured_price)
         units = float(months)
@@ -543,7 +543,7 @@ async def _quote_configured_callback_parts(
     else:
         return None
 
-    if not math.isfinite(price) or price <= 0:
+    if sale_mode is None or not math.isfinite(price) or price <= 0:
         return None
     return PaymentCallbackParts(
         months=units,
