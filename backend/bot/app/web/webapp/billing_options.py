@@ -249,7 +249,22 @@ async def tariff_change_route(request: web.Request) -> web.Response:
             mode,
         )
         if not result:
+            grants_no_traffic = False
+            if mode == "convert_days_to_gb" and sub is not None:
+                target = settings.tariffs_config.get(str(change_payload.tariff_key))
+                grants_no_traffic = (
+                    target is not None
+                    and await subscription_service.conversion_grants_no_traffic(
+                        session, sub, target
+                    )
+                )
             await session.rollback()
+            if grants_no_traffic:
+                return _json_error(
+                    409,
+                    "tariff_change_grants_no_traffic",
+                    "The rest of the subscription is worth less than 1 GB on this tariff",
+                )
             return _json_error(400, "change_failed", "Tariff change failed")
         await session.commit()
 

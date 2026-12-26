@@ -1678,6 +1678,7 @@
   "wa_tariff_options_failed": "Failed to load tariff options",
   "wa_tariff_change_applied": "Tariff changed",
   "wa_tariff_change_failed": "Failed to change tariff",
+  "wa_tariff_change_grants_no_traffic": "The remaining days are worth less than 1 GB of traffic. Choose this tariff once your subscription ends, or renew it first.",
   "wa_no_tariff_change_options": "No tariff change options available",
   "wa_no_topup_options": "No top-up packages available",
   "wa_tariff_model_period": "period",

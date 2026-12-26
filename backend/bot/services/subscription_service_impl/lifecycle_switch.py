@@ -12,7 +12,7 @@ from bot.utils.config_link import prepare_config_links
 from bot.utils.locale_defaults import tariff_premium_title, trial_premium_title
 from bot.utils.mini_app_url import subscription_public_install_url
 from bot.utils.traffic_reset import next_traffic_reset_after, traffic_accounting_period_start
-from config.tariffs_config import default_currency_key_for_settings
+from config.tariffs_config import Tariff, default_currency_key_for_settings
 from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Subscription, User
 
@@ -224,6 +224,32 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             ),
         }
 
+    async def conversion_grants_no_traffic(
+        self, session: AsyncSession, sub: Subscription, target: Tariff
+    ) -> bool:
+        """Whether the rest of a period tariff is worth no traffic on the target tariff."""
+        if getattr(sub, "regular_unlimited_override", False):
+            return False
+        options = await self.calculate_tariff_switch_options_with_hwid(session, sub, target)
+        if (
+            options.get("mode") != "period_to_traffic"
+            or float(options.get("converted_gb") or 0) > 0
+            or self._nonnegative_bytes(getattr(sub, "regular_bonus_bytes", 0)) > 0
+        ):
+            return False
+        if self._nonnegative_bytes(getattr(sub, "topup_balance_bytes", 0)) <= 0:
+            return True
+        panel_user = (
+            await self.panel_service.get_user_by_uuid(sub.panel_user_uuid, log_response=False) or {}
+        )
+        used, limit, _ = self._extract_panel_traffic_details(panel_user)
+        carryover = self._traffic_package_carryover_bytes(
+            sub,
+            limit_bytes=sub.traffic_limit_bytes if limit is None else limit,
+            used_bytes=sub.traffic_used_bytes if used is None else used,
+        )
+        return carryover <= 0
+
     async def switch_tariff_without_payment(
         self,
         session: AsyncSession,
@@ -247,6 +273,17 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             session, user_id, db_user.panel_user_uuid
         )
         if not sub:
+            return None
+        if mode == "convert_days_to_gb" and await self.conversion_grants_no_traffic(
+            session, sub, target
+        ):
+            # Refuse before anything is stopped or expired: the subscriber would give up
+            # the rest of a paid period and get nothing for it.
+            logger.info(
+                "Rejecting tariff switch for user %s -> %s: nothing to convert into traffic",
+                user_id,
+                target.key,
+            )
             return None
         original_price = getattr(sub, "effective_monthly_price_rub", None)
         if mode == "promo_assign":

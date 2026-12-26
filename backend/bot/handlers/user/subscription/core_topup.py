@@ -743,8 +743,20 @@ async def tariff_change_apply_callback(
             back_callback=subscription_menu_back_callback(context),
         )
     else:
+        failure_key = "wa_tariff_change_failed"
+        if switch_mode == "convert_days_to_gb" and settings.tariffs_config:
+            target = settings.tariffs_config.get(tariff_key)
+            active = await subscription_dal.get_active_subscription_by_user_id(
+                session, account_user_id
+            )
+            if (
+                target is not None
+                and active is not None
+                and await subscription_service.conversion_grants_no_traffic(session, active, target)
+            ):
+                failure_key = "wa_tariff_change_grants_no_traffic"
         await session.rollback()
-        await callback.answer(get_text("wa_tariff_change_failed"), show_alert=True)
+        await callback.answer(get_text(failure_key), show_alert=True)
 
 
 @router.callback_query(F.data.startswith("tariff_change:pay:"))
