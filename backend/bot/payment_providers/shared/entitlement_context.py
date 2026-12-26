@@ -243,6 +243,18 @@ def build_entitlement_context_snapshot_from_values(
     )
 
 
+def purchase_fits_active_subscription(sale_mode: str, active_subscription: Any | None) -> bool:
+    """Whether checkout would accept this purchase; ask before offering a payment step."""
+
+    try:
+        build_entitlement_context_snapshot(
+            sale_mode=sale_mode, active_subscription=active_subscription
+        )
+    except EntitlementContextError:
+        return False
+    return True
+
+
 async def snapshot_current_entitlement_context(
     session: AsyncSession,
     *,

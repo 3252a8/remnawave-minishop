@@ -58,6 +58,8 @@ export function billingErrorMessage(
   if (failure.error === "checkout_email_required") return t("wa_checkout_email_prompt");
   if (failure.error === "subscription_suspended") return t("wa_subscription_suspended");
   if (failure.error === "tariff_switch_required") return t("wa_tariff_switch_required");
+  if (failure.error === "entitlement_context_changed")
+    return t("wa_purchase_subscription_mismatch");
   if (failure.error === "balance_renewal_cycle_started")
     return t("wa_balance_renewal_cycle_started");
   if (
