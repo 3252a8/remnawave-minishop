@@ -153,7 +153,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install backend deps + pytest
-        run: pip install -r backend/requirements.txt "pytest>=9.1.1,<10"
+        run: pip install -r backend/requirements.txt "pytest>=9.2.0,<10"
 
       # Fails if admin_settings_manifest.py changed without regenerating the
       # demo snapshot. Fix: `python scripts/export_settings_manifest.py` then
@@ -220,9 +220,9 @@ jobs:
         run: >-
           pip install -r backend/requirements.txt
           "aiosqlite>=0.22.1,<1"
-          "pytest>=9.1.1,<10"
+          "pytest>=9.2.0,<10"
           "pytest-cov>=7.1.0,<8"
-          "pytest-xdist==3.8.0"
+          "pytest-xdist==3.9.0"
 
       - name: Run full pytest suite
         run: python -m pytest -q -n 4 --dist=loadfile --cov --cov-report=xml --cov-fail-under=53
