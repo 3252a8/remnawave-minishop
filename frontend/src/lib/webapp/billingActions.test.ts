@@ -61,6 +61,17 @@ describe("billing error translation", () => {
       expect(billingErrorMessage(failure, t, key)).toBe("translated:wa_subscription_suspended");
     }
   });
+
+  it("explains a new-customers-only code failure in the viewer language", () => {
+    const failure = {
+      error: "promo_code_new_customers_only",
+      message: "New customers only",
+    };
+    const t = (key: string) => `translated:${key}`;
+    for (const key of ["wa_checkout_quote_failed", "wa_payment_create_failed"]) {
+      expect(billingErrorMessage(failure, t, key)).toBe("translated:wa_promo_new_customers_only");
+    }
+  });
 });
 
 describe("billing error transport failures", () => {

@@ -359,6 +359,7 @@ def test_promo_create_uses_typed_body_and_response_model():
         "duration_multiplier": None,
         "traffic_multiplier": None,
         "bonus_requires_payment": False,
+        "new_customers_only": False,
         "applies_to": "all",
         "min_subscription_months": None,
         "min_subscription_days": None,
@@ -442,6 +443,66 @@ def test_promo_update_cannot_turn_repeat_purchases_into_unlimited_free_grants():
     response = asyncio.run(run())
     assert response.status == 400
     assert "repeat_requires_paid_purchase" in response.text
+
+
+def test_promo_update_cannot_enable_new_customers_only_with_repeat_uses():
+    async def run():
+        session = _FakeSession()
+        promo = _promo(discount_percent=10, max_uses_per_user=3)
+        request = _FakeRequest(
+            {"new_customers_only": True},
+            app={"async_session_factory": lambda: session, "settings": _settings()},
+            match_info={"promo_id": "5"},
+        )
+        with (
+            patch.object(promos_module, "_require_admin_user_id", return_value=100),
+            patch.object(
+                promos_module.promo_code_dal,
+                "get_promo_code_by_id",
+                AsyncMock(return_value=promo),
+            ),
+            patch.object(promos_module.promo_code_dal, "update_promo_code", AsyncMock()) as update,
+        ):
+            response = await promos_module.admin_promo_update_route(request)
+        update.assert_not_awaited()
+        session.commit.assert_not_awaited()
+        return response
+
+    response = asyncio.run(run())
+    assert response.status == 400
+    assert "new_customers_only_single_use" in response.text
+
+
+def test_promo_update_persists_new_customers_only_flag():
+    async def run():
+        session = _FakeSession()
+        promo = _promo(discount_percent=15, new_customers_only=False)
+        updated = _promo(discount_percent=15, new_customers_only=True)
+        request = _FakeRequest(
+            {"new_customers_only": True},
+            app={"async_session_factory": lambda: session, "settings": _settings()},
+            match_info={"promo_id": "5"},
+        )
+        with (
+            patch.object(promos_module, "_require_admin_user_id", return_value=100),
+            patch.object(
+                promos_module.promo_code_dal,
+                "get_promo_code_by_id",
+                AsyncMock(return_value=promo),
+            ),
+            patch.object(
+                promos_module.promo_code_dal,
+                "update_promo_code",
+                AsyncMock(return_value=updated),
+            ) as update,
+        ):
+            response = await promos_module.admin_promo_update_route(request)
+        return response, update
+
+    response, update = asyncio.run(run())
+    assert response.status == 200
+    assert update.await_args.args[2] == {"new_customers_only": True}
+    assert _json_body(response)["promo"]["new_customers_only"] is True
 
 
 def test_promo_update_uses_typed_body_and_preserves_bool_coercion():

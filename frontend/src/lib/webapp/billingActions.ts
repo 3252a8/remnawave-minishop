@@ -62,6 +62,7 @@ export function billingErrorMessage(
     return t("wa_purchase_subscription_mismatch");
   if (failure.error === "balance_renewal_cycle_started")
     return t("wa_balance_renewal_cycle_started");
+  if (failure.error === "promo_code_new_customers_only") return t("wa_promo_new_customers_only");
   if (
     ["balance_insufficient", "insufficient_user_balance", "insufficient_partner_balance"].includes(
       String(failure.error || "")

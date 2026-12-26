@@ -31,6 +31,7 @@
       duration_multiplier: null,
       traffic_multiplier: null,
       bonus_requires_payment: false,
+      new_customers_only: false,
       applies_to: "all",
       min_subscription_months: null,
       min_subscription_days: null,

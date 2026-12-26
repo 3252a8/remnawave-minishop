@@ -522,7 +522,15 @@ export function demoApiResponse(
           asc: "eligibility_asc",
           desc: "eligibility_desc",
           defaultDirection: "asc",
-          value: (row) => [row.min_subscription_months, row.min_traffic_gb].map(demoSortValue),
+          value: (row) =>
+            [
+              row.new_customers_only,
+              row.subscription_tariff_key,
+              row.exact_subscription_days,
+              row.min_subscription_days,
+              row.min_subscription_months,
+              row.min_traffic_gb,
+            ].map(demoSortValue),
         },
         {
           asc: "activations_asc",
@@ -560,6 +568,7 @@ export function demoApiResponse(
           const partner = promo.partner_id ? demoPartnerIdentity(promo.partner_id) : null;
           return {
             ...promo,
+            new_customers_only: Boolean(promo.new_customers_only),
             partner_label: partner?.label ?? null,
             partner_user: partner?.user ?? null,
             bot_link: `https://t.me/minishop_demo_bot?start=${payload}`,

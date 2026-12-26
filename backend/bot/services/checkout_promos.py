@@ -19,7 +19,7 @@ from bot.services.promo_effects import PromoEffects, summarize_effects, validate
 from config.settings import Settings
 from config.subscription_periods import checkout_duration_days
 from config.tariffs_config import default_payment_currency_code_for_settings
-from db.dal import promo_code_dal
+from db.dal import promo_code_dal, user_dal
 from db.models import PromoCode
 
 
@@ -128,6 +128,10 @@ async def resolve_checkout_promo(
     throttle = await check_code_attempt(session, settings, user_id)
     if throttle.locked:
         return None, CheckoutPromoError(429, "rate_limited", "rate_limited", throttle.retry_after)
+    if lock_for_checkout:
+        # Acquire the user lock before promo_codes FOR UPDATE so checkout and
+        # payment-finalization paths share the same users -> promo_codes lock order.
+        await user_dal.lock_user_by_id(session, user_id)
     promo = await _promo_model(
         session,
         settings,
@@ -144,14 +148,8 @@ async def resolve_checkout_promo(
         return None, CheckoutPromoError(400, "promo_code_not_found", "Code is not available")
 
     effects = PromoEffects.from_model(promo)
-    if getattr(promo, "partner_id", None):
-        if not settings.PARTNER_PROGRAM_ENABLED:
-            return None, CheckoutPromoError(400, "promo_code_not_found", "Code is not available")
-        if lock_for_checkout:
-            from db.dal import user_dal
-
-            # Serialize first-purchase eligibility across concurrent checkouts and code rotations.
-            await user_dal.lock_user_by_id(session, user_id)
+    if getattr(promo, "partner_id", None) and not settings.PARTNER_PROGRAM_ENABLED:
+        return None, CheckoutPromoError(400, "promo_code_not_found", "Code is not available")
     access = await evaluate_promo_access(
         PromoRedemptionContext(
             session=session,
@@ -265,6 +263,13 @@ async def resolve_checkout_promo(
             message = "A pending payment already uses this code"
         elif reason_key == "promo_code_already_used_by_user":
             message = "This code has already been used"
+        elif reason_key == "promo_code_new_customers_only":
+            from bot.middlewares.i18n import get_i18n_instance
+
+            message = get_i18n_instance().gettext(
+                settings.DEFAULT_LANGUAGE,
+                "promo_code_new_customers_only",
+            )
         period_mismatch = (
             (promo_code, effects)
             if can_preview_period
@@ -454,6 +459,7 @@ def checkout_promo_payment_fields(promo: CheckoutPromoResult | None) -> Mapping[
         return {}
     return {
         "promo_code_id": promo.promo_code_id,
+        "promo_new_customers_only": bool(promo.effects.new_customers_only),
         "promo_max_uses_per_user": promo.max_uses_per_user,
         "promo_effect_summary": promo.effect_summary,
         "promo_bonus_days": promo.effects.bonus_days,

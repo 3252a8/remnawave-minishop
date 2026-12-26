@@ -5,6 +5,7 @@
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
   import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
+  import PromoNewCustomersField from "./PromoNewCustomersField.svelte";
   import PromoUserLimitField from "./PromoUserLimitField.svelte";
   import { allowsRepeatPurchases } from "$lib/admin/promoEffectDraft";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
@@ -148,6 +149,12 @@
               />
             </AdminField>
           </div>
+          <PromoNewCustomersField
+            {at}
+            checked={Boolean(draft.new_customers_only)}
+            disabled={Boolean(draft.target_tariff_key)}
+            onChange={(new_customers_only) => onRestrictionsChange({ new_customers_only })}
+          />
           {#if allowsRepeatPurchases(draft)}
             <PromoUserLimitField
               {at}

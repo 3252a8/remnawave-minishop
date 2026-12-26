@@ -57,6 +57,7 @@
     balance_currency: null,
     applies_to: "all",
     bonus_requires_payment: false,
+    new_customers_only: false,
     min_subscription_days: null,
     target_tariff_key: null,
     subscription_tariff_key: null,
