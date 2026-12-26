@@ -116,6 +116,8 @@ async def _validate_payment_record_references(
             raise ValueError(f"Promo code with id {payment_data['promo_code_id']} not found.")
         if getattr(promo, "partner_id", None):
             payment_data["partner_first_purchase_promo"] = True
+        if getattr(promo, "new_customers_only", False):
+            payment_data["promo_new_customers_only"] = True
 
 
 async def create_payment_record(session: AsyncSession, payment_data: dict[str, Any]) -> Payment:

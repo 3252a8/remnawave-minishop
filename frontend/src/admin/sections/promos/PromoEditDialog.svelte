@@ -12,6 +12,7 @@
   import PromoSubscriptionRestrictions from "./PromoSubscriptionRestrictions.svelte";
   import PromoPartnerAssignment from "./PromoPartnerAssignment.svelte";
   import PromoTariffTarget from "./PromoTariffTarget.svelte";
+  import PromoNewCustomersField from "./PromoNewCustomersField.svelte";
   import PromoUserLimitField from "./PromoUserLimitField.svelte";
   import PromoEffectSelector from "./PromoEffectSelector.svelte";
   import type { components } from "$lib/api/openapi.generated";
@@ -29,6 +30,7 @@
     | "applies_to"
     | "max_activations"
     | "max_uses_per_user"
+    | "new_customers_only"
     | "valid_until"
     | "bonus_days"
     | "balance_amount_minor"
@@ -341,6 +343,14 @@
                     >
                   {/if}
                 </div>
+                <PromoNewCustomersField
+                  {at}
+                  checked={Boolean(promoEditDraft.new_customers_only)}
+                  disabled={Boolean(promoEditDraft.target_tariff_key)}
+                  dirty={editFieldDirty("new_customers_only")}
+                  onChange={(new_customers_only) =>
+                    promosStore.updateEditDraft({ new_customers_only })}
+                />
                 {#if allowsRepeatPurchases(promoEditDraft)}
                   <PromoUserLimitField
                     {at}

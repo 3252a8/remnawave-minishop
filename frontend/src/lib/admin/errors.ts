@@ -203,6 +203,7 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   promo_partner_discount_required: "promo_partner_discount_required",
   promo_partner_inactive: "promo_partner_inactive",
   promo_partner_required: "promo_partner_required",
+  new_customers_only_single_use: "error_promo_new_customers_only_single_use",
   invalid_subscription_tariff_key: "error_invalid_subscription_tariff_key",
   invalid_exact_subscription_days: "error_invalid_exact_subscription_days",
   images_too_large: "support_images_too_large",

@@ -11,6 +11,7 @@ export function createDemoPromo(body: DemoRecord): DemoRecord {
     balance_amount_minor: Number(body.balance_amount_minor || 0),
     balance_currency: body.balance_amount_minor ? "RUB" : null,
     max_activations: Number(body.max_activations || 1),
+    new_customers_only: Boolean(body.new_customers_only),
     max_uses_per_user: body.max_uses_per_user === null ? null : Number(body.max_uses_per_user ?? 1),
     current_activations: 0,
     is_active: true,

@@ -78,6 +78,7 @@ class PromoEffects:
     duration_multiplier: float = 1.0
     traffic_multiplier: float = 1.0
     bonus_requires_payment: bool = False
+    new_customers_only: bool = False
     applies_to: str = PROMO_APPLIES_TO_ALL
     min_subscription_months: int | None = None
     min_subscription_days: int | None = None
@@ -108,6 +109,7 @@ class PromoEffects:
             duration_multiplier=duration_multiplier if duration_multiplier else 1.0,
             traffic_multiplier=traffic_multiplier if traffic_multiplier else 1.0,
             bonus_requires_payment=bool(getattr(promo, "bonus_requires_payment", False)),
+            new_customers_only=bool(getattr(promo, "new_customers_only", False)),
             applies_to=applies_to if applies_to in ALLOWED_PROMO_SCOPES else PROMO_APPLIES_TO_ALL,
             min_subscription_months=min_subscription_months,
             min_subscription_days=_optional_int(getattr(promo, "min_subscription_days", None)),
@@ -157,6 +159,7 @@ class PromoEffects:
             traffic_multiplier=_optional_float(getattr(payment, "promo_traffic_multiplier", None))
             or 1.0,
             bonus_requires_payment=False,
+            new_customers_only=bool(getattr(payment, "promo_new_customers_only", False)),
             applies_to=applies_to if applies_to in ALLOWED_PROMO_SCOPES else PROMO_APPLIES_TO_ALL,
             min_subscription_months=_optional_int(
                 getattr(payment, "promo_min_subscription_months", None)
@@ -244,11 +247,14 @@ class PromoEffects:
             not self.can_apply_standalone
             and (self.has_checkout_effect or self.bonus_requires_payment)
             and (self.discount_percent or 0) < 100
+            and not self.new_customers_only
         )
 
     def validate_user_limit(self, maximum: int | None) -> None:
         if maximum is not None and (type(maximum) is not int or not 1 <= maximum <= 2147483647):
             raise ValueError("invalid_activation_limit")
+        if maximum != 1 and self.new_customers_only:
+            raise ValueError("new_customers_only_single_use")
         if maximum != 1 and not self.allows_repeat_purchases:
             raise ValueError("repeat_requires_paid_purchase")
 
@@ -344,6 +350,7 @@ def validate_effects(
         or effects.has_checkout_effect
         or effects.has_threshold
         or effects.bonus_requires_payment
+        or effects.new_customers_only
         or effects.applies_to not in {"all", "subscription"}
     ):
         errors.append("promo_tariff_exclusive")
@@ -481,4 +488,6 @@ def summarize_effects(effects: PromoEffects) -> str:
         parts.append(f"from {effects.min_subscription_months} months")
     if effects.min_traffic_gb:
         parts.append(f"from {effects.min_traffic_gb:g} GB")
+    if effects.new_customers_only:
+        parts.append("new customers only")
     return ", ".join(parts) or "bonus"

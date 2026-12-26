@@ -13853,6 +13853,11 @@ export interface components {
        */
       min_traffic_gb: number | null;
       /**
+       * New Customers Only
+       * @default false
+       */
+      new_customers_only: boolean;
+      /**
        * Origin
        * @default admin
        */
@@ -13955,6 +13960,11 @@ export interface components {
        * @default null
        */
       min_traffic_gb: number | null;
+      /**
+       * New Customers Only
+       * @default false
+       */
+      new_customers_only: boolean;
       /**
        * Premium Traffic Gb
        * @default 0
@@ -14098,6 +14108,11 @@ export interface components {
        * @default null
        */
       min_traffic_gb: number | null;
+      /**
+       * New Customers Only
+       * @default false
+       */
+      new_customers_only: boolean;
       /** Origin */
       origin: string;
       /**
@@ -14258,6 +14273,11 @@ export interface components {
        * @default null
        */
       min_traffic_gb: number | null;
+      /**
+       * New Customers Only
+       * @default null
+       */
+      new_customers_only: boolean | null;
       /**
        * Origin
        * @default null
