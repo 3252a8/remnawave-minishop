@@ -187,6 +187,19 @@ def test_bought_traffic_that_is_spent_does_not_count(settings: Settings) -> None
     assert _switch(settings, sub) == (None, None)
 
 
+def test_admin_reassignment_keeps_the_traffic_grant_once(settings: Settings) -> None:
+    sub = _subscription(
+        tariff_key="traffic",
+        topup_balance_bytes=50 * GIB,
+        regular_bonus_bytes=5 * GIB,
+        traffic_limit_bytes=55 * GIB,
+        traffic_used_bytes=30 * GIB,
+    )
+    result, panel = _switch(settings, sub, mode="admin_assign")
+    assert result is not None and panel is not None
+    assert panel["trafficLimitBytes"] == 55 * GIB
+
+
 def test_an_assignment_without_a_balance_is_exhausted_rather_than_unlimited(
     settings: Settings,
 ) -> None:

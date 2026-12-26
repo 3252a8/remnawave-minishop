@@ -20,6 +20,7 @@ from bot.plugins.extensions import (
     UserContext,
 )
 from bot.plugins.extensions.commerce import accept_payment, create_order, request_refund
+from bot.plugins.extensions.contracts import OperationContext
 from bot.plugins.extensions.jobs import (
     _prune_schedule_history,
     _schedules,
@@ -28,6 +29,7 @@ from bot.plugins.extensions.jobs import (
     run_once,
     run_worker,
 )
+from bot.plugins.extensions.operations import execute_operation
 from bot.plugins.extensions.registry import ExtensionRegistry, set_registry
 from bot.plugins.extensions.rewards import Reward, grant
 from db.base import Base
@@ -365,6 +367,37 @@ class ExtensionOperationsTests(IsolatedAsyncioTestCase):
             )
             self.assertEqual(subscription.end_date.replace(tzinfo=UTC), end + timedelta(days=3))
         self.assertEqual(sync.await_count, 2)
+
+    async def test_traffic_grant_raises_the_limit_once(self):
+        sync = AsyncMock(return_value=True)
+        self.runtime.require_subscription_service = lambda: SimpleNamespace(
+            sync_main_traffic_limit_to_panel=sync
+        )
+        async with self.sessions.begin() as session:
+            session.add(
+                Subscription(
+                    user_id=1,
+                    panel_user_uuid="panel-1",
+                    end_date=datetime.now(UTC) + timedelta(days=10),
+                    is_active=True,
+                )
+            )
+        async with self.sessions.begin() as session:
+            row = await grant(
+                session,
+                owner="test-owner",
+                user_id=1,
+                idempotency_key="traffic",
+                reward=Reward(kind="traffic", amount=500),
+            )
+            row.lease_token = "lease"
+        operation = OperationContext(str(row.id), "test-owner", 1, self.runtime, "lease")
+        payload = {"kind": "traffic", "amount": 500}
+        # The job can be taken again when it stops before its own result is saved.
+        for _ in range(2):
+            result = await execute_operation(operation, "_reward", payload)
+            self.assertNotIn("limit_applied", result)
+        self.assertEqual([call.kwargs["granted_bytes"] for call in sync.await_args_list], [500, 0])
 
     async def test_personal_code_grant_is_single_use_and_replayed(self):
         async with self.sessions.begin() as session:

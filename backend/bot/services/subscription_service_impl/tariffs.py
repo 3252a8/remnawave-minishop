@@ -89,13 +89,20 @@ class TariffMixin(SubscriptionServiceMixinContract):
         *,
         limit_bytes: Any,
         used_bytes: Any,
+        include_bonus: bool = True,
     ) -> int:
+        """Traffic that moves on with the subscriber; a traffic tariff's cap includes the bonus."""
         if sub is None:
             return 0
-        remaining = self._remaining_traffic_bytes(limit_bytes, used_bytes)
-        if self._subscription_billing_model(sub) == "traffic":
-            return remaining
         paid_topup_balance = self._nonnegative_bytes(getattr(sub, "topup_balance_bytes", 0))
+        traffic_billed = self._subscription_billing_model(sub) == "traffic"
+        bonus = self._nonnegative_bytes(getattr(sub, "regular_bonus_bytes", 0))
+        if getattr(sub, "regular_unlimited_override", False):
+            # There is no cap to subtract from: the balance itself holds what was left.
+            return paid_topup_balance + (bonus if traffic_billed and include_bonus else 0)
+        remaining = self._remaining_traffic_bytes(limit_bytes, used_bytes)
+        if traffic_billed:
+            return remaining if include_bonus else max(0, remaining - bonus)
         if paid_topup_balance <= 0:
             return 0
         return min(paid_topup_balance, remaining)
@@ -363,6 +370,28 @@ class TariffMixin(SubscriptionServiceMixinContract):
             # never turn an unlimited tariff into a finite cap.
             return floor
         return floor + max(0, int(hwid_device_bonus_bytes or 0))
+
+    def _traffic_tariff_limit_bytes(
+        self,
+        sub: Any,
+        *,
+        balance_bytes: int,
+        granted_bytes: int | None = 0,
+        used_bytes: Any = None,
+    ) -> int:
+        """Panel cap of a traffic tariff after its grants changed by ``granted_bytes``.
+
+        The counter never resets and ``topup_balance_bytes`` keeps the balance of the last
+        purchase, so only the current cap knows how much of it is left. Without a usable
+        cap (``None``, or an unlimited one) it is rebuilt on top of the traffic already used.
+        """
+        if getattr(sub, "regular_unlimited_override", False):
+            return 0
+        current = self._nonnegative_bytes(getattr(sub, "traffic_limit_bytes", 0))
+        if granted_bytes is None or current <= 0:
+            used = getattr(sub, "traffic_used_bytes", 0) if used_bytes is None else used_bytes
+            return max(1, self._nonnegative_bytes(used) + balance_bytes)
+        return max(1, balance_bytes, current + granted_bytes)
 
     async def premium_access_for_tariff(self, tariff: Tariff | None) -> dict[str, Any]:
         if not tariff or not tariff.premium_squad_uuids:

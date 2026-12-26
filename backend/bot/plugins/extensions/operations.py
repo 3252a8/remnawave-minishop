@@ -35,12 +35,20 @@ async def execute_operation(
             if row.lease_token != operation.lease_token:
                 raise ExtensionError("extension_lease_changed", 503)
             reward_result = JSON_OBJECT.validate_json(str(row.result_json))
+            # A retry after the commit below must not raise the limit twice.
+            limit_applied = bool(reward_result.pop("limit_applied", False))
+            granted_bytes = (
+                int(str(payload["amount"]))
+                if payload.get("kind") == "traffic" and not limit_applied
+                else 0
+            )
             operation.assert_current()
             subscription_service = operation.runtime.require_subscription_service()
             if not await subscription_service.sync_main_traffic_limit_to_panel(
-                session, operation.user_id
+                session, operation.user_id, granted_bytes=granted_bytes
             ):
                 raise ExtensionError("extension_panel_sync_failed", 502)
+            row.result_json = json_object({**reward_result, "limit_applied": True})
             await session.commit()
             return reward_result
     order_id = str(payload["order_id"])

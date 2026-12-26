@@ -433,11 +433,14 @@ async def admin_user_regular_traffic_override_route(request: web.Request) -> web
         if not active:
             return _error(404, "no_active_subscription")
 
+        bonus_change = int(regular_bonus_bytes) - int(active.regular_bonus_bytes or 0)
         active.regular_unlimited_override = bool(unlimited)
         active.regular_bonus_bytes = int(regular_bonus_bytes)
 
         if subscription_service is not None:
-            synced = await subscription_service.sync_main_traffic_limit_to_panel(session, target_id)
+            synced = await subscription_service.sync_main_traffic_limit_to_panel(
+                session, target_id, granted_bytes=bonus_change
+            )
             if not synced:
                 await session.rollback()
                 return _error(502, "panel_update_failed", "Unable to update Remnawave panel user")

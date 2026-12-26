@@ -611,7 +611,9 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 limit_bytes=current_limit,
                 used_bytes=current_used,
             )
-            new_balance = carryover_balance + max(0, rb) + converted_bytes
+            if self._subscription_billing_model(sub) != "traffic":
+                carryover_balance += max(0, rb)
+            new_balance = carryover_balance + converted_bytes
             update_data.update(
                 {
                     "end_date": self._far_future(),

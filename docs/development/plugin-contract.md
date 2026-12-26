@@ -102,7 +102,7 @@ restored = await subscriptions.resume(user_id, subscription_id)
 | Смена тарифа | `calculate_tariff_switch_options` и `switch_tariff_without_payment` для перехода без оплаты. Платная смена проходит через заказ. |
 | Автопродление | `auto_renew_enabled` показывает локальную настройку. Для изменения направляйте пользователя в кабинет. Включение требует согласия, отключение внешнего списания требует подтверждения провайдера. |
 | Ссылка | `subscriptions.reissue_link(user_id, subscription_id)` отзывает старую ссылку без письма. Возвращает URL или `None`, если ссылка недоступна в ответе. Не записывайте URL в журнал. |
-| Трафик | В сервисе подписок доступны `admin_grant_topup`, `admin_grant_premium_topup` и синхронизация `sync_main_traffic_limit_to_panel`. |
+| Трафик | В сервисе подписок доступны `admin_grant_topup`, `admin_grant_premium_topup` и синхронизация `sync_main_traffic_limit_to_panel`. Если вы сами изменили баланс или бонус, передайте разницу в `granted_bytes`: на traffic-тарифе лимит меняется на неё. |
 | Устройства | `subscriptions.set_device_limit(user_id, subscription_id, limit)` меняет базовый лимит и возвращает подтверждённый итог с докупками. `None` возвращает настройки тарифа, 0 снимает лимит, максимум 1 000 000. |
 | Сквады | `panel_squad_overrides_summary` и `build_effective_panel_squad_fields` учитывают ручные назначения. Для правил выбора перед записью используйте расширение ниже. |
 

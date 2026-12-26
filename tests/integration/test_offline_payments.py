@@ -49,7 +49,9 @@ class FakeSubscriptionService:
     def __init__(self) -> None:
         self.calls: list[tuple[int, int, str, dict[str, Any]]] = []
 
-    async def sync_main_traffic_limit_to_panel(self, session: AsyncSession, user_id: int) -> bool:
+    async def sync_main_traffic_limit_to_panel(
+        self, session: AsyncSession, user_id: int, *, granted_bytes: int | None = 0
+    ) -> bool:
         return True
 
     async def extend_active_subscription_days(

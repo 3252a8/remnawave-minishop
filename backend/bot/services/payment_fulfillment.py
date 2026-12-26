@@ -409,6 +409,7 @@ async def _sync_reversed_user(
     user: User,
     before_user: dict[str, Any],
     after_user: dict[str, Any],
+    granted_bytes: dict[int, int | None],
 ) -> None:
     user_id = int(user.user_id)
     before_panel_uuid = str(before_user.get("panel_user_uuid") or "") or None
@@ -419,7 +420,11 @@ async def _sync_reversed_user(
 
     active = await subscription_dal.get_active_subscription_by_user_id(session, user_id)
     if active is not None:
-        if not await subscription_service.sync_main_traffic_limit_to_panel(session, user_id):
+        if not await subscription_service.sync_main_traffic_limit_to_panel(
+            session,
+            user_id,
+            granted_bytes=granted_bytes.get(int(active.subscription_id), 0),
+        ):
             raise PaymentFulfillmentError(
                 "payment_reversal_panel_failed",
                 "The restored entitlement could not be verified on the panel.",
@@ -673,6 +678,25 @@ async def reverse_payment_fulfillment(
         for field in fields:
             setattr(current, field, _restore_value(field, before_subscription.get(field)))
 
+    # What a traffic tariff loses from its cap. A return from another tariff has no cap to
+    # start from, unless the payment itself was the package.
+    revoked_bytes: dict[int, int | None] = {
+        subscription_id: None
+        for subscription_id, (_before, _after, fields) in deltas.items()
+        if "tariff_key" in fields
+    }
+    for topup in linked_topups or await _traffic_topups_for_payment(
+        session, int(payment.payment_id)
+    ):
+        subscription_id = int(topup.subscription_id)
+        kind = str(topup.kind or "").lower()
+        if kind == "traffic_package" or (
+            "premium" not in kind and subscription_id not in revoked_bytes
+        ):
+            revoked_bytes[subscription_id] = (revoked_bytes.get(subscription_id) or 0) - max(
+                0, int(topup.purchased_bytes or 0)
+            )
+
     await _delete_payment_effect_rows(session, int(payment.payment_id))
     promo_usage_restored = False
     if restore_promo_usage and payment.promo_code_id:
@@ -694,6 +718,7 @@ async def reverse_payment_fulfillment(
             user=user,
             before_user=before_users.get(user_id, {"subscriptions": []}),
             after_user=after_users.get(user_id, {"subscriptions": []}),
+            granted_bytes=revoked_bytes,
         )
         if (
             user_id in premium_topup_user_ids

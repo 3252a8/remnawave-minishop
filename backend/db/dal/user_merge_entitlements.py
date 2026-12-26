@@ -120,6 +120,36 @@ def _entitlement_rank(
     )
 
 
+def _has_traffic_package_limit(subscription: Subscription) -> bool:
+    """A finite cap without a tariff quota: only packages and bonuses make it up."""
+    return (
+        bool(getattr(subscription, "tariff_key", None))
+        and int(getattr(subscription, "tier_baseline_bytes", 0) or 0) == 0
+        and int(getattr(subscription, "traffic_limit_bytes", 0) or 0) > 0
+    )
+
+
+def _transferable_traffic(subscription: Subscription) -> tuple[int, int]:
+    """A package balance records the last purchase, not the subsequent usage."""
+    paid = max(0, int(getattr(subscription, "topup_balance_bytes", 0) or 0))
+    bonus = max(0, int(getattr(subscription, "regular_bonus_bytes", 0) or 0))
+    if _has_traffic_package_limit(subscription):
+        used = max(0, int(getattr(subscription, "traffic_used_bytes", 0) or 0))
+        remaining = max(0, int(subscription.traffic_limit_bytes or 0) - used)
+        bonus = min(bonus, remaining)
+        paid = min(paid, remaining - bonus)
+    return paid, bonus
+
+
+def reset_traffic_package_limit(subscription: Subscription) -> None:
+    """Drop a cap counted by another panel user; the entitlement sync builds a new one."""
+    if _has_traffic_package_limit(subscription):
+        subscription.topup_balance_bytes, subscription.regular_bonus_bytes = _transferable_traffic(
+            subscription
+        )
+        subscription.traffic_limit_bytes = 0
+
+
 def _copy_tariff_owned_state(source: Subscription, target: Subscription) -> None:
     for field in (
         "tariff_key",
@@ -170,12 +200,23 @@ def merge_subscription_state(
     merged_end, merged_status = _merged_subscription_end(source, target, now=now)
     source_is_preferred = _entitlement_rank(source) > _entitlement_rank(target)
     explicit_hwid_overrides = _explicit_hwid_overrides(source, target)
+    source_paid, source_bonus = _transferable_traffic(source)
     if source_is_preferred:
+        reset_traffic_package_limit(target)
         _copy_tariff_owned_state(source, target)
+        if _has_traffic_package_limit(target):
+            target.traffic_limit_bytes = 0
+    elif _has_traffic_package_limit(target):
+        target.traffic_limit_bytes += source_paid + source_bonus
+
+    target.topup_balance_bytes = (
+        max(0, int(getattr(target, "topup_balance_bytes", 0) or 0)) + source_paid
+    )
+    target.regular_bonus_bytes = (
+        max(0, int(getattr(target, "regular_bonus_bytes", 0) or 0)) + source_bonus
+    )
 
     for field in (
-        "topup_balance_bytes",
-        "regular_bonus_bytes",
         "premium_topup_balance_bytes",
         "premium_bonus_bytes",
     ):
