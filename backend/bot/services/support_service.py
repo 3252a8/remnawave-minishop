@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from aiogram import Bot
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
@@ -21,7 +22,12 @@ from bot.middlewares.i18n import JsonI18n
 from bot.services import support_connector_service
 from bot.services.email_auth_service import EmailAuthService
 from bot.services.message_composition import MessageButtonInput
-from bot.services.message_image_service import PreparedMessageImage, persist_message_image
+from bot.services.message_image_service import (
+    PreparedMessageImage,
+    ensure_prepared_image_stored,
+    persist_message_image,
+    register_message_images,
+)
 from bot.services.notification_service import NotificationService
 from bot.services.support_connector_contracts import SupportConnectorReply, SupportTicketContext
 from bot.services.support_message_body import (
@@ -140,6 +146,24 @@ class TicketRateLimited(RuntimeError):
 
 class TicketNotFound(LookupError):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class AdminTicketRecipientPayload:
+    user_id: int
+    body: str
+    body_format: str = BODY_FORMAT_TEXT
+    buttons: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AdminCreatedTicket:
+    ticket: SupportTicket
+    message: SupportTicketMessage
+    user: User
+
+
+_USER_LOOKUP_CHUNK = 5000
 
 
 async def _persist_support_images(
@@ -534,6 +558,136 @@ class SupportService:
                 ticket_id,
             )
         return ticket, message
+
+    async def create_tickets_as_admin(
+        self,
+        admin_id: int,
+        *,
+        subject: str,
+        category: str,
+        priority: str,
+        recipients: Sequence[AdminTicketRecipientPayload],
+        images: Sequence[PreparedMessageImage] = (),
+        assigned_admin_id: int | None = None,
+        audit_target: str | None = None,
+    ) -> list[AdminCreatedTicket]:
+        """Start a support ticket from the admin panel for one user or a resolved group."""
+        if not recipients:
+            return []
+        support_settings = self.settings.support_settings
+        trimmed_subject = subject[: support_settings.ticket_max_subject_length]
+        allow_empty = bool(images)
+
+        unique_recipients: dict[int, tuple[str, str, str | None]] = {}
+        for recipient in recipients:
+            uid = int(recipient.user_id)
+            if uid in unique_recipients:
+                continue
+            stored_body, stored_format = self._prepare_body(
+                recipient.body,
+                recipient.body_format,
+                allow_empty=allow_empty,
+            )
+            unique_recipients[uid] = (stored_body, stored_format, recipient.buttons)
+
+        for image in images:
+            await ensure_prepared_image_stored(image)
+
+        recipient_ids = list(unique_recipients)
+        created_items: list[AdminCreatedTicket] = []
+        async with self.session_factory() as session:
+            users_by_id: dict[int, User] = {}
+            for start in range(0, len(recipient_ids), _USER_LOOKUP_CHUNK):
+                chunk = recipient_ids[start : start + _USER_LOOKUP_CHUNK]
+                rows = await session.scalars(select(User).where(User.user_id.in_(chunk)))
+                for row in rows:
+                    users_by_id[int(row.user_id)] = row
+
+            resolved_users = [users_by_id[uid] for uid in recipient_ids if uid in users_by_id]
+            if not resolved_users:
+                return []
+
+            stored_images = await register_message_images(session, images)
+            batch_image_ids = [str(row.image_id) for row in stored_images]
+            first_image_id = batch_image_ids[0] if batch_image_ids else None
+            extra_image_ids = tuple(batch_image_ids[1:])
+
+            drafts = [
+                support_dal.AdminTicketDraft(
+                    user_id=int(user.user_id),
+                    subject=trimmed_subject,
+                    category=category,
+                    priority=priority,
+                    body=unique_recipients[int(user.user_id)][0],
+                    body_format=unique_recipients[int(user.user_id)][1],
+                    buttons=unique_recipients[int(user.user_id)][2],
+                    image_id=first_image_id,
+                    additional_image_ids=extra_image_ids,
+                    assigned_admin_id=assigned_admin_id,
+                )
+                for user in resolved_users
+            ]
+
+            pairs = await support_dal.create_admin_tickets(session, admin_id, drafts)
+            for (ticket, message), user in zip(pairs, resolved_users, strict=True):
+                created_items.append(AdminCreatedTicket(ticket=ticket, message=message, user=user))
+
+            if len(created_items) == 1:
+                only = created_items[0]
+                audit_content = (
+                    f"Support ticket #{only.ticket.ticket_id} created: {trimmed_subject}"
+                )
+                audit_target_user_id: int | None = int(only.user.user_id)
+            else:
+                target_note = f" target={audit_target}" if audit_target else ""
+                audit_content = (
+                    f"Support tickets created ({len(created_items)}){target_note}: "
+                    f"{trimmed_subject}"
+                )
+                audit_target_user_id = None
+            await message_log_dal.create_message_log_no_commit(
+                session,
+                {
+                    "user_id": admin_id,
+                    "event_type": "support_admin_create_ticket",
+                    "content": audit_content[:4000],
+                    "is_admin_event": True,
+                    "target_user_id": audit_target_user_id,
+                },
+            )
+            await session.commit()
+
+        for item in created_items:
+            await events.emit_model(
+                SupportTicketCreatedPayload(
+                    user_id=int(item.ticket.user_id),
+                    ticket_id=int(item.ticket.ticket_id),
+                    category=str(item.ticket.category),
+                    priority=str(item.ticket.priority),
+                )
+            )
+            await self._emit_message_created(item.ticket, item.message)
+
+        async def _notify_batch() -> None:
+            for item in created_items:
+                try:
+                    await self.notification_service.notify_support_admin_new_ticket(
+                        item.ticket,
+                        item.message,
+                        item.user,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Failed to notify user %s about admin support ticket %s",
+                        item.user.user_id,
+                        item.ticket.ticket_id,
+                    )
+
+        self._schedule_notification(
+            _notify_batch(),
+            "Failed to notify recipients about admin support tickets",
+        )
+        return created_items
 
     async def change_status(self, admin_id: int, ticket_id: int, status: str) -> SupportTicket:
         return await self._update_and_audit(admin_id, ticket_id, status=status)

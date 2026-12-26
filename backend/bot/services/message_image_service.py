@@ -10,6 +10,7 @@ import os
 import re
 import tempfile
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
@@ -231,14 +232,14 @@ def _write_image_atomically(prepared: PreparedMessageImage) -> Path:
     return target
 
 
-async def persist_message_image(
-    session: AsyncSession,
-    prepared: PreparedMessageImage | None,
-) -> MessageImage | None:
+async def ensure_prepared_image_stored(prepared: PreparedMessageImage | None) -> None:
     if prepared is None:
-        return None
+        return
     await asyncio.to_thread(_write_image_atomically, prepared)
-    image = MessageImage(
+
+
+def _message_image_row(prepared: PreparedMessageImage) -> MessageImage:
+    return MessageImage(
         image_id=uuid4().hex,
         digest=prepared.digest,
         filename=prepared.filename,
@@ -247,9 +248,40 @@ async def persist_message_image(
         width=prepared.width,
         height=prepared.height,
     )
+
+
+async def register_message_image(
+    session: AsyncSession,
+    prepared: PreparedMessageImage | None,
+) -> MessageImage | None:
+    if prepared is None:
+        return None
+    image = _message_image_row(prepared)
     session.add(image)
     await session.flush()
     return image
+
+
+async def register_message_images(
+    session: AsyncSession,
+    prepared_images: Sequence[PreparedMessageImage],
+) -> list[MessageImage]:
+    if not prepared_images:
+        return []
+    rows = [_message_image_row(prepared) for prepared in prepared_images]
+    session.add_all(rows)
+    await session.flush()
+    return rows
+
+
+async def persist_message_image(
+    session: AsyncSession,
+    prepared: PreparedMessageImage | None,
+) -> MessageImage | None:
+    if prepared is None:
+        return None
+    await ensure_prepared_image_stored(prepared)
+    return await register_message_image(session, prepared)
 
 
 async def load_message_image(

@@ -178,4 +178,99 @@ describe("admin supportStore", () => {
       api.mock.calls.filter(([path]) => path === "/admin/support/tickets/7/typing")
     ).toHaveLength(typingCalls);
   });
+
+  it("creates a single-user ticket, refreshes list/stats, and reports its id", async () => {
+    const onToast = vi.fn();
+    const api = vi.fn(async (path: string, options?: RequestInit) => {
+      if (path === "/admin/support/tickets" && options?.method === "POST") {
+        return {
+          ok: true,
+          created_count: 1,
+          ticket: { ticket_id: 41, user_id: 10, subject: "Check-in", status: "awaiting_user" },
+          ticket_ids: [41],
+        };
+      }
+      if (path === "/admin/support/stats?include_partner_attention=1") {
+        return { ok: true, stats: { active: 1, awaiting_user: 1 } };
+      }
+      return { ok: true, tickets: [{ ticket_id: 41, subject: "Check-in" }] };
+    });
+    const store = createAdminSupportStore({
+      api: api as unknown as ApiClient["api"],
+      apiBlob: vi.fn(),
+      at: (key, params) => `${key}:${JSON.stringify(params ?? {})}`,
+      onToast,
+    });
+
+    const result = await store.createTickets({
+      user_ids: [10],
+      subject: "Check-in",
+      category: "account",
+      priority: "normal",
+      body: "Hello!",
+    });
+
+    expect(result).toMatchObject({ created_count: 1, ticket_ids: [41] });
+    expect(onToast).toHaveBeenCalledWith('support_created_single:{"id":41}');
+    expect(store.tickets).toHaveLength(1);
+    expect(store.stats.awaiting_user).toBe(1);
+  });
+
+  it("creates group tickets, guards concurrent submits, and shows errors cleanly", async () => {
+    const onToast = vi.fn();
+    let resolveCreate!: (value: object) => void;
+    const api = vi.fn(async (path: string, options?: RequestInit) => {
+      if (path === "/admin/support/tickets" && options?.method === "POST") {
+        return new Promise((resolve) => {
+          resolveCreate = resolve;
+        });
+      }
+      if (path === "/admin/support/stats?include_partner_attention=1")
+        return { ok: true, stats: {} };
+      return { ok: true, tickets: [] };
+    });
+    const store = createAdminSupportStore({
+      api: api as unknown as ApiClient["api"],
+      apiBlob: vi.fn(),
+      at: (key, params) => `${key}:${JSON.stringify(params ?? {})}`,
+      onToast,
+    });
+
+    const first = store.createTickets({
+      targets: ["active"],
+      subject: "Notice",
+      category: "technical",
+      priority: "high",
+      body: "Maintenance soon",
+    });
+    const duplicate = store.createTickets({
+      targets: ["active"],
+      subject: "Notice",
+      category: "technical",
+      priority: "high",
+      body: "Maintenance soon",
+    });
+
+    await expect(duplicate).resolves.toBeNull();
+    resolveCreate({ ok: true, created_count: 3, ticket: null, ticket_ids: [51, 52, 53] });
+    await expect(first).resolves.toMatchObject({ created_count: 3, ticket_ids: [51, 52, 53] });
+    expect(onToast).toHaveBeenCalledWith('support_created_group:{"count":3}');
+    expect(
+      api.mock.calls.filter(
+        ([path, opts]) => path === "/admin/support/tickets" && opts?.method === "POST"
+      )
+    ).toHaveLength(1);
+
+    api.mockResolvedValueOnce({ ok: false, error: "no_recipients" });
+    await expect(
+      store.createTickets({
+        targets: ["empty"],
+        subject: "Notice",
+        category: "other",
+        priority: "normal",
+        body: "Hello",
+      })
+    ).resolves.toBeNull();
+    expect(onToast).toHaveBeenLastCalledWith("support_no_recipients:{}");
+  });
 });
