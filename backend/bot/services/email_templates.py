@@ -19,6 +19,7 @@ from .email_templates_notifications import (
 )
 from .email_templates_payments import render_payment_success
 from .email_templates_support import (
+    render_support_admin_new_ticket_user,
     render_support_admin_reply_user,
     render_support_new_ticket_admin,
     render_support_ticket_closed_user,
@@ -38,6 +39,7 @@ __all__ = [
     "render_payment_success",
     "render_subscription_expiring",
     "render_subscription_lifecycle_notification",
+    "render_support_admin_new_ticket_user",
     "render_support_admin_reply_user",
     "render_support_new_ticket_admin",
     "render_support_ticket_closed_user",

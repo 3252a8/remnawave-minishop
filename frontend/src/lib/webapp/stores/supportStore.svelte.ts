@@ -598,7 +598,22 @@ export function createSupportStore({
       })();
     if (!id) return;
     const response = await postTicketRead(id);
-    if (response?.ok) unwrap(response);
+    if (response?.ok) {
+      unwrap(response);
+      if (
+        state.openedTicket?.ticket_id === id &&
+        Number(state.openedTicket.unread_user_count || 0)
+      ) {
+        state.openedTicket = { ...state.openedTicket, unread_user_count: 0 };
+      }
+      if (
+        state.tickets.some((item) => item.ticket_id === id && Number(item.unread_user_count || 0))
+      ) {
+        state.tickets = state.tickets.map((item) =>
+          item.ticket_id === id ? { ...item, unread_user_count: 0 } : item
+        );
+      }
+    }
     await refreshUnread({ silent: options.silent === true });
   }
 

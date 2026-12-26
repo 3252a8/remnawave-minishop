@@ -2739,7 +2739,8 @@ export interface paths {
     /** Admin Support Tickets */
     get: operations["get_admin_support_tickets_route"];
     put?: never;
-    post?: never;
+    /** Admin Support Ticket Create */
+    post: operations["post_admin_support_ticket_create_route"];
     delete?: never;
     options?: never;
     head?: never;
@@ -9000,6 +9001,14 @@ export interface components {
       /** User Id */
       user_id: number;
     };
+    /** AdminSupportTicketsCreateOut */
+    AdminSupportTicketsCreateOut: {
+      /** Created Count */
+      created_count: number;
+      ticket?: components["schemas"]["AdminSupportTicketOut"] | null;
+      /** Ticket Ids */
+      ticket_ids?: number[];
+    };
     /** AdminSupportUserOut */
     AdminSupportUserOut: {
       /**
@@ -9308,6 +9317,39 @@ export interface components {
       generation: number;
       /** Themes Dir */
       themes_dir: string;
+    };
+    /** AdminTicketCreatePayload */
+    AdminTicketCreatePayload: {
+      /**
+       * Body
+       * @default
+       */
+      body: string;
+      /**
+       * Body Format
+       * @default text
+       * @enum {string}
+       */
+      body_format: "text" | "html";
+      /** Buttons */
+      buttons?: components["schemas"]["AdminBroadcastButtonBody"][];
+      /**
+       * Category
+       * @default other
+       */
+      category: string;
+      /**
+       * Priority
+       * @default normal
+       * @enum {string}
+       */
+      priority: "low" | "normal" | "high" | "urgent";
+      /** Subject */
+      subject: string;
+      /** Targets */
+      targets?: string[];
+      /** User Ids */
+      user_ids?: number[];
     };
     /** AdminTicketPatchPayload */
     AdminTicketPatchPayload: {
@@ -22300,6 +22342,36 @@ export interface operations {
             plugin_categories: components["schemas"]["SupportCategoryOut"][];
             tickets: components["schemas"]["AdminSupportTicketOut"][];
           };
+        };
+      };
+    };
+  };
+  post_admin_support_ticket_create_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminTicketCreatePayload"];
+        "multipart/form-data": components["schemas"]["AdminTicketCreatePayload"] & {
+          image?: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdminSupportTicketsCreateOut"];
         };
       };
     };

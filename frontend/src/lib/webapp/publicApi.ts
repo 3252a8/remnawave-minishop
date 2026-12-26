@@ -509,8 +509,11 @@ export function buildAdminUserBroadcastAudiencesPath(userId: number | string) {
 }
 
 export type AdminSupportTicketsPath = "/admin/support/tickets" | `/admin/support/tickets?${string}`;
-export function buildAdminSupportTicketsPath(params: URLSearchParams): AdminSupportTicketsPath {
-  return `/admin/support/tickets?${params.toString()}` as AdminSupportTicketsPath;
+export function buildAdminSupportTicketsPath(params?: URLSearchParams): AdminSupportTicketsPath {
+  const query = params?.toString();
+  return (
+    query ? `/admin/support/tickets?${query}` : "/admin/support/tickets"
+  ) as AdminSupportTicketsPath;
 }
 
 export type AdminSupportTicketPath = BuiltApiPath<"/api/admin/support/tickets/{id}">;
