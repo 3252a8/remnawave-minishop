@@ -9,11 +9,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from db.base import Base
 from db.dal import subscription_dal
 from db.models import (
+    PromoCode,
     Subscription,
     SubscriptionLifecycleNotification,
     SubscriptionNotification,
     User,
 )
+from db.partner_models import PartnerProfile
 
 
 class SubscriptionNotificationPeriodTests(IsolatedAsyncioTestCase):
@@ -28,6 +30,8 @@ class SubscriptionNotificationPeriodTests(IsolatedAsyncioTestCase):
                 Base.metadata.create_all,
                 tables=[
                     User.__table__,
+                    PartnerProfile.__table__,
+                    PromoCode.__table__,
                     Subscription.__table__,
                     SubscriptionNotification.__table__,
                     SubscriptionLifecycleNotification.__table__,

@@ -248,6 +248,7 @@ def merge_subscription_state(
     if source_has_recurring and not target_has_recurring:
         for field in (
             "provider",
+            "promo_code_id",
             "auto_renew_enabled",
             "auto_renew_consent_version",
             "duration_months",
@@ -258,6 +259,7 @@ def merge_subscription_state(
     elif source_is_preferred and not target_has_recurring:
         for field in (
             "provider",
+            "promo_code_id",
             "duration_months",
             "duration_days",
             "period_semantics",

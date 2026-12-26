@@ -106,10 +106,19 @@ def _premium_traffic_list_payload(sub: Subscription | None) -> dict[str, Any]:
     }
 
 
-def _serialize_subscription(sub: Subscription) -> dict[str, Any]:
+def _serialize_subscription(
+    sub: Subscription,
+    *,
+    promo_code_id: int | None = None,
+    promo_code: str | None = None,
+) -> dict[str, Any]:
     return cast(
         dict[str, Any],
-        AdminSubscriptionOut.from_orm_subscription(sub).model_dump(mode="json"),
+        AdminSubscriptionOut.from_orm_subscription(
+            sub,
+            promo_code_id=promo_code_id,
+            promo_code=promo_code,
+        ).model_dump(mode="json"),
     )
 
 

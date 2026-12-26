@@ -2762,6 +2762,7 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
                     bonus_days=7,
                     reason="promo code HELLO",
                     tariff_key="standard",
+                    promo_code_id=17,
                 )
 
             sub_payload = upsert_subscription.await_args.args[1]
@@ -2773,6 +2774,7 @@ class SubscriptionServiceBonusExtensionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sub_payload["premium_baseline_bytes"], 25 * GIB)
             self.assertEqual(sub_payload["hwid_device_limit"], 3)
             self.assertEqual(sub_payload["provider"], "promo")
+            self.assertEqual(sub_payload["promo_code_id"], 17)
 
             create_options = service._get_or_create_panel_user_link_details.await_args.kwargs[
                 "create_options"

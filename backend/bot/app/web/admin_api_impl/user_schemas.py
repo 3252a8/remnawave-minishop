@@ -155,6 +155,8 @@ class AdminSubscriptionOut(HttpResponseModel):
     is_trial: bool
     auto_renew_enabled: bool
     provider: str | None = None
+    promo_code_id: int | None = None
+    promo_code: str | None = None
     is_throttled: bool
     billing_model: str | None = None
     traffic_limit_strategy: str | None = None
@@ -162,7 +164,13 @@ class AdminSubscriptionOut(HttpResponseModel):
     traffic_strategy_lock_reason: str | None = None
 
     @classmethod
-    def from_orm_subscription(cls, sub: Any) -> AdminSubscriptionOut:
+    def from_orm_subscription(
+        cls,
+        sub: Any,
+        *,
+        promo_code_id: int | None = None,
+        promo_code: str | None = None,
+    ) -> AdminSubscriptionOut:
         premium_bonus_bytes = int(getattr(sub, "premium_bonus_bytes", 0) or 0)
         regular_bonus_bytes = int(getattr(sub, "regular_bonus_bytes", 0) or 0)
         premium_limit_bytes = (
@@ -172,6 +180,18 @@ class AdminSubscriptionOut(HttpResponseModel):
             + premium_bonus_bytes
         )
         provider = sub.provider
+        is_promo_provider = str(provider or "").strip().lower() == "promo"
+        raw_promo_code_id = (
+            promo_code_id if promo_code_id is not None else getattr(sub, "promo_code_id", None)
+        )
+        resolved_promo_code_id = (
+            int(raw_promo_code_id) if is_promo_provider and raw_promo_code_id else None
+        )
+        resolved_promo_code = (
+            str(promo_code).strip() or None
+            if is_promo_provider and promo_code is not None
+            else None
+        )
         is_trial = subscription_is_trial(sub)
         display_label = "Trial" if is_trial else sub.tariff_key
         return cls(
@@ -214,6 +234,8 @@ class AdminSubscriptionOut(HttpResponseModel):
             is_trial=is_trial,
             auto_renew_enabled=bool(sub.auto_renew_enabled),
             provider=provider,
+            promo_code_id=resolved_promo_code_id,
+            promo_code=resolved_promo_code,
             is_throttled=bool(sub.is_throttled),
             billing_model=getattr(sub, "billing_model", None),
             traffic_limit_strategy=getattr(sub, "traffic_limit_strategy", None),

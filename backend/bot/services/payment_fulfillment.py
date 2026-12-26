@@ -35,6 +35,7 @@ _SUBSCRIPTION_SNAPSHOT_FIELDS = (
     "duration_months",
     "is_active",
     "provider",
+    "promo_code_id",
     "status_from_panel",
     "suppress_early_expiry_notifications",
     "provider_period_end_at",
@@ -86,6 +87,7 @@ _BOOLEAN_FIELDS = frozenset(
 _INTEGER_FIELDS = frozenset(
     {
         "duration_months",
+        "promo_code_id",
         "auto_renew_consent_version",
         "tier_baseline_bytes",
         "topup_balance_bytes",

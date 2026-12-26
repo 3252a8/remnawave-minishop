@@ -68,6 +68,8 @@ export function adminUserResourceDemoResponse(
     }
     if (sub && (isUnpaidSubscription(sub) || isTrialSubscription(sub))) {
       sub.provider = "offline";
+      sub.promo_code = null;
+      sub.promo_code_id = null;
       sub.is_trial = false;
       sub.status_from_panel = "ACTIVE";
     }

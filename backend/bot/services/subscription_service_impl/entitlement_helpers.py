@@ -154,6 +154,12 @@ def bonus_provider_for_reason(reason: str) -> str:
     return "bonus"
 
 
+def promo_code_id_for_provider(provider: str | None, promo_code_id: int | None) -> int | None:
+    if str(provider or "").strip().lower() == "promo" and promo_code_id:
+        return int(promo_code_id)
+    return None
+
+
 async def record_tariff_change_best_effort(
     session: AsyncSession,
     payload: dict[str, Any],
