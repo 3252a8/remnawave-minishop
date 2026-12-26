@@ -16,6 +16,7 @@ from config.settings import Settings
 from config.subscription_periods import payment_uses_fixed_days
 from db.dal import payment_dal
 from db.models import Payment
+from db.payment_identity import payment_transaction_id
 
 logger = logging.getLogger(__name__)
 
@@ -78,9 +79,11 @@ def format_payment_text(payment: Payment, i18n: JsonI18n, lang: str, settings: S
         )
     tariff_line = f"\nTariff: {payment.tariff_key}" if payment.tariff_key else ""
     sale_line = f"\nSale mode: {payment.sale_mode}" if payment.sale_mode else ""
+    tx_id = payment_transaction_id(payment)
+    tx_line = f"\n🧾 <code>{html.escape(tx_id)}</code>" if tx_id else ""
 
     return (
-        f"{status_emoji} <b>{payment.amount} {payment.currency}</b>\n"
+        f"{status_emoji} <b>{payment.amount} {payment.currency}</b>{tx_line}\n"
         f"👤 {user_info}\n"
         f"💳 {provider_text}\n"
         f"📅 {payment_date}\n"
@@ -235,6 +238,7 @@ async def export_payments_csv_handler(
                 "purchased_gb",
                 _("admin_csv_created_at"),
                 _("admin_csv_provider_payment_id"),
+                _("admin_csv_transaction_id"),
             ]
         )
 
@@ -265,6 +269,7 @@ async def export_payments_csv_handler(
                     payment.purchased_gb or "",
                     payment.created_at.strftime("%Y-%m-%d %H:%M:%S") if payment.created_at else "",
                     payment.provider_payment_id or "",
+                    payment_transaction_id(payment) or "",
                 ]
             )
 

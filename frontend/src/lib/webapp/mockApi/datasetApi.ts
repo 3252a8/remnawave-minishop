@@ -175,8 +175,12 @@ export function demoApiResponse(
       return (
         String(payment.user_id) === query ||
         String(user?.telegram_id) === query ||
+        (/^[0-9a-f]{8,64}$/.test(query) &&
+          typeof payment.transaction_id === "string" &&
+          payment.transaction_id.toLowerCase().startsWith(query)) ||
         [
           payment.user_label,
+          payment.user_minishop_id,
           user?.username,
           user?.email,
           [user?.first_name, user?.last_name].filter(Boolean).join(" "),

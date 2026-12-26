@@ -1,4 +1,5 @@
 import { DEV_MOCK } from "../previewMock.js";
+import { demoTransactionId } from "../demoIdentities.js";
 import { jsonBody } from "../demoMockRuntime.js";
 import type { SubscriptionDaysQuote } from "../subscriptionDays.js";
 import { DATASET, defaultClone, type DemoRecord } from "./dataset.js";
@@ -35,6 +36,7 @@ function seedHistory(): void {
     DATASET.adminPayments?.unshift({
       ...base,
       payment_id: 118000 + index,
+      transaction_id: demoTransactionId(118000 + index),
       user_id: Number(DEV_MOCK.data.user.user_id || DEV_MOCK.data.user.id),
       amount: 0,
       currency: "RUB",
@@ -175,6 +177,7 @@ export function subscriptionDaysDemoResponse(path: string, options: RequestInit)
     DATASET.adminPayments?.unshift({
       ...base,
       payment_id: paymentId,
+      transaction_id: demoTransactionId(paymentId),
       status: "succeeded",
       can_reverse: true,
       reversed_at: null,

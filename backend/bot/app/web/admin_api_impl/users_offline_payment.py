@@ -24,6 +24,7 @@ from bot.infra.event_payloads import PaymentSucceededPayload
 from bot.infra.payment_events import build_payment_succeeded_payload
 from bot.payment_providers.shared.common import make_translator
 from bot.payment_providers.shared.success import resolve_user_language, send_success_message_to_user
+from bot.payment_providers.shared.success_messages import append_transaction_id_note
 from bot.services.offline_payments import (
     OFFLINE_PROVIDER,
     OfflinePaymentError,
@@ -31,6 +32,7 @@ from bot.services.offline_payments import (
     record_offline_payment,
 )
 from config.tariffs_config import default_payment_currency_code_for_settings
+from db.payment_identity import payment_transaction_id
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok, _serialize_subscription
@@ -67,6 +69,7 @@ class AdminUserOfflinePaymentBody(HttpBodyModel):
 
 class AdminUserOfflinePaymentOut(HttpResponseModel):
     payment_id: int
+    transaction_id: str | None = None
     amount: float
     currency: str
     days: int
@@ -157,10 +160,14 @@ async def admin_user_offline_payment_route(request: web.Request) -> web.Response
                 await send_success_message_to_user(
                     bot=get_bot(request),
                     user_id=target_id,
-                    text=translator(
-                        "payment_successful_days_full",
-                        days=recorded.days,
-                        end_date=end_date.strftime("%Y-%m-%d"),
+                    text=append_transaction_id_note(
+                        translator(
+                            "payment_successful_days_full",
+                            days=recorded.days,
+                            end_date=end_date.strftime("%Y-%m-%d"),
+                        ),
+                        translator,
+                        payment_transaction_id(payment, user=db_user),
                     ),
                     language=language,
                     i18n=get_i18n(request),
@@ -173,6 +180,7 @@ async def admin_user_offline_payment_route(request: web.Request) -> web.Response
                 )
         result = AdminUserOfflinePaymentOut(
             payment_id=int(payment.payment_id),
+            transaction_id=payment_transaction_id(payment, user=recorded.user),
             amount=float(payment.amount),
             currency=str(payment.currency),
             days=recorded.days,

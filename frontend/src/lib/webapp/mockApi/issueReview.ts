@@ -54,6 +54,7 @@ function sharedPromoActivations(): components["schemas"]["PromoActivationOut"][]
     effect_summary: null,
     applies_to: "subscription",
     payment_id: null,
+    payment_transaction_id: null,
     payment_amount: null,
     payment_currency: null,
     payment_created_at: null,

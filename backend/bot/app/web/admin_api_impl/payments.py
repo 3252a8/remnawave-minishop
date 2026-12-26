@@ -27,6 +27,7 @@ from bot.utils.csv_export import spreadsheet_cell
 from db.dal import payment_dal
 from db.dal.payment_user_search import payment_user_search
 from db.models import Payment, User
+from db.payment_identity import payment_transaction_id
 
 from .auth import (
     _require_admin_user_id,
@@ -373,6 +374,7 @@ async def admin_payments_export_route(request: web.Request) -> web.Response:
             "sale_mode",
             "tariff_key",
             "created_at",
+            "transaction_id",
         ]
     )
     for p in rows:
@@ -394,6 +396,7 @@ async def admin_payments_export_route(request: web.Request) -> web.Response:
                     p.sale_mode or "",
                     p.tariff_key or "",
                     p.created_at.isoformat() if p.created_at else "",
+                    payment_transaction_id(p) or "",
                 ]
             ]
         )

@@ -18,6 +18,7 @@
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
     paymentPurchaseDisplay,
+    paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import { buildPaymentHistoryPath, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
@@ -184,13 +185,13 @@
         {:else if items.length}
           <AdminTable appearance="webapp" layout="fixed" minWidth="960px">
             <colgroup>
-              <col style="width: 82px" />
+              <col style="width: 120px" />
               <col style="width: 110px" />
               <col style="width: 90px" />
               <col style="width: 80px" />
               <col style="width: 105px" />
-              <col style="width: 145px" />
-              <col style="width: 178px" />
+              <col style="width: 135px" />
+              <col style="width: 160px" />
               <col style="width: 140px" />
             </colgroup>
             <thead
@@ -203,9 +204,10 @@
                 {const status = $derived(paymentHistoryStatus(item, t))}
                 {const discount = $derived(paymentDiscountDisplay(item, money))}
                 {const description = $derived(paymentDescriptionDisplay(item, at))}
+                {const txDisplay = $derived(paymentTransactionId(item))}
                 <tr class="ph-row" data-payment-history-id={item.payment_id}>
-                  <td class="ph-id" data-label={headers[0]} data-numeric
-                    ><strong>#{item.payment_id}</strong></td
+                  <td class="ph-id" data-label={headers[0]} data-numeric title={txDisplay}
+                    ><strong class="ph-id-value">{txDisplay}</strong></td
                   >
                   <td
                     class="ph-purchases"
@@ -327,6 +329,14 @@
   }
   .payment-history-list {
     min-width: 0;
+  }
+  .ph-id-value {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
   }
   .payment-history-content {
     position: relative;

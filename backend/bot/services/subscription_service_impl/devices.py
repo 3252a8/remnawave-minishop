@@ -797,6 +797,8 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
                 payment_amount=payment_amount,
                 end_date=valid_until,
                 provider=provider,
+                payment_db_id=payment_db_id,
+                session=session,
             )
         return {
             "subscription_id": updated_sub.subscription_id,

@@ -14,6 +14,7 @@ from sqlalchemy import func, select, text
 
 from db.auth_models import UserEmailAddress, UserExternalIdentity
 from db.balance_models import UserBalanceLedgerEntry
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.gift_models import SubscriptionGift
 from db.models import Payment, PromoCode, PromoCodeActivation, Subscription, User
 
@@ -542,6 +543,7 @@ class BedolagaImporter(_BedolagaOperationsSection):
             )
             self.target.add(model)
             await self.target.flush()
+            await assign_payment_transaction_id(self.target, model)
             payment_id = model.payment_id or source_id
             await self._upsert_mapping(
                 entity_type="payment",
@@ -744,6 +746,7 @@ class BedolagaImporter(_BedolagaOperationsSection):
             )
             self.target.add(payment)
             await self.target.flush()
+            await assign_payment_transaction_id(self.target, payment)
             payment_id = payment.payment_id or source_id
             token = (
                 _string(row.get("token"), 64)

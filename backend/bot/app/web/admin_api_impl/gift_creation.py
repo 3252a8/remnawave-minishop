@@ -37,6 +37,7 @@ from config.settings import Settings
 from config.subscription_periods import with_period_days
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import gift_dal, user_dal
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.gift_models import SubscriptionGift
 from db.models import Payment
 
@@ -225,6 +226,7 @@ async def admin_gift_create_route(request: web.Request) -> web.Response:
             )
             session.add(payment)
             await session.flush()
+            await assign_payment_transaction_id(session, payment, user=actor)
             gift = await issue_paid_gift(session, payment)
             created = True
         else:

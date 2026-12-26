@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -31,6 +32,19 @@ class SuccessMessage:
     referee_bonus_source: str = "referral"
     fallback_date_text: str = ""
     duration_days: int | None = None
+    transaction_id: str | None = None
+
+
+def append_transaction_id_note(
+    text: str,
+    translator: Translator,
+    transaction_id: str | None,
+) -> str:
+    normalized = str(transaction_id or "").strip()
+    if not normalized:
+        return text
+    line = translator("payment_transaction_id_line", transaction_id=html.escape(normalized))
+    return f"{text}\n\n{line}"
 
 
 def _fmt_date(dt: datetime | None, fallback: str) -> str:
@@ -49,26 +63,25 @@ def build_success_message(payload: SuccessMessage) -> str:
     end_text = _fmt_date(payload.final_end_date, payload.fallback_date_text)
 
     if base == "tariff_upgrade":
-        return _("payment_successful_tariff_upgrade_full", end_date=end_text)
-
-    if is_traffic_sale_base(base):
-        return _(
+        text = _("payment_successful_tariff_upgrade_full", end_date=end_text)
+    elif is_traffic_sale_base(base):
+        text = _(
             "payment_successful_traffic_full",
             traffic_gb=format_human_units(payload.months),
             end_date=end_text,
         )
-    if base in _HWID_DEVICE_MODES:
-        return _(
+    elif base in _HWID_DEVICE_MODES:
+        text = _(
             "payment_successful_hwid_devices_full",
             count=format_human_units(payload.months),
         )
-    if base == "trial":
-        return _(
+    elif base == "trial":
+        text = _(
             "payment_successful_trial_full",
             days=format_human_units(payload.months),
             end_date=end_text,
         )
-    if payload.duration_days is not None:
+    elif payload.duration_days is not None:
         text = _("payment_successful_days_full", days=payload.duration_days, end_date=end_text)
         if payload.applied_referee_bonus_days:
             text += "\n" + _(
@@ -76,37 +89,39 @@ def build_success_message(payload: SuccessMessage) -> str:
             )
         if payload.applied_promo_bonus_days:
             text += "\n" + _("payment_successful_bonus_days", days=payload.applied_promo_bonus_days)
-        return text
-    if payload.applied_referee_bonus_days and payload.final_end_date:
+    elif payload.applied_referee_bonus_days and payload.final_end_date:
         base_end_text = _fmt_date(payload.base_end_date or payload.final_end_date, end_text)
         if payload.referee_bonus_source == "partner":
-            return _(
+            text = _(
                 "payment_successful_with_partner_client_bonus_full",
                 months=payload.months,
                 base_end_date=base_end_text,
                 bonus_days=payload.applied_referee_bonus_days,
                 final_end_date=end_text,
             )
-        return _(
-            "payment_successful_with_referral_bonus_full",
-            months=payload.months,
-            base_end_date=base_end_text,
-            bonus_days=payload.applied_referee_bonus_days,
-            final_end_date=end_text,
-            inviter_name=payload.inviter_name or _("friend_placeholder"),
-        )
-    if payload.applied_promo_bonus_days and payload.final_end_date:
-        return _(
+        else:
+            text = _(
+                "payment_successful_with_referral_bonus_full",
+                months=payload.months,
+                base_end_date=base_end_text,
+                bonus_days=payload.applied_referee_bonus_days,
+                final_end_date=end_text,
+                inviter_name=payload.inviter_name or _("friend_placeholder"),
+            )
+    elif payload.applied_promo_bonus_days and payload.final_end_date:
+        text = _(
             "payment_successful_with_promo_full",
             months=payload.months,
             bonus_days=payload.applied_promo_bonus_days,
             end_date=end_text,
         )
-    return _(
-        "payment_successful_full",
-        months=payload.months,
-        end_date=end_text,
-    )
+    else:
+        text = _(
+            "payment_successful_full",
+            months=payload.months,
+            end_date=end_text,
+        )
+    return append_transaction_id_note(text, _, payload.transaction_id)
 
 
 def append_hwid_renewal_note(

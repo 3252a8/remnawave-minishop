@@ -69,6 +69,7 @@ class PaymentSucceededPayload(EventPayload):
 
     user_id: int
     payment_db_id: int
+    transaction_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     provider: str
     notification_provider: str
     amount: float

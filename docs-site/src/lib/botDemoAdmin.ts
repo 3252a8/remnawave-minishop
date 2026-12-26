@@ -1,4 +1,5 @@
 import { journalContentText } from '../../../frontend/src/lib/admin/rewardLog';
+import { demoTransactionId } from '../../../frontend/src/lib/webapp/demoIdentities';
 import { escape, type Button, type ButtonRow, type ChatMessage } from './botDemoConversation';
 import { adminMessageKeys } from './botDemoAdminCopy';
 import { AdminPromoDemo } from './botDemoAdminPromos';
@@ -193,6 +194,7 @@ export class AdminDemo {
           `<b>${page * pageSize + index + 1}.</b> ${status === 'succeeded' ? '✅' : ['pending', 'waiting_for_capture'].includes(status) ? '⏳' : '❌'} <b>${amount} ${escape(currency)}</b>`,
           `👤 User ${userId}${userLabel ? ` (${escape(userLabel)})` : ''}`,
           `💳 ${escape(label)}`, `📅 ${formatDemoDate(date)}`, period,
+          `<code>${demoTransactionId(payment.id)}</code>`,
           ...(tariff ? [`Tariff: ${escape(tariff)}`] : []), ...(mode ? [`Sale mode: ${escape(mode)}`] : []),
           `📋 ${escape(status)}`, `📝 ${escape(description || 'N/A')}`, '',
         ].join('\n');
@@ -202,8 +204,8 @@ export class AdminDemo {
       ...ui.pager(page, totalPages, (next) => this.payments(message, next), true, true),
       [
         ui.button('admin_export_payments_csv', () => ui.document('payments-demo.csv',
-          [['payment_id', 'user_id', 'amount', 'currency', 'provider', 'status', 'description', 'created_at'],
-            ...this.paymentRows.map((row) => [row.id, row.userId, row.amount, row.currency, row.provider, row.status, row.description, row.date])])),
+          [['payment_id', 'user_id', 'amount', 'currency', 'provider', 'status', 'description', 'created_at', 'transaction_id'],
+            ...this.paymentRows.map((row) => [row.id, row.userId, row.amount, row.currency, row.provider, row.status, row.description, row.date, demoTransactionId(row.id)])])),
         ui.button('admin_refresh_payments', () => this.payments(message, page)),
       ],
       ui.button('back_to_stats_monitoring_button', () => this.monitoring(message)),

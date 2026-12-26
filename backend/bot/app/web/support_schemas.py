@@ -14,6 +14,7 @@ from bot.services.support_message_buttons import support_buttons_payload
 from db.activity_models import support_message_image_ids
 from db.models import Payment
 from db.payment_history import PaymentHistoryState, payment_history_state
+from db.payment_identity import payment_transaction_id
 
 
 class SupportCategoryOut(HttpResponseModel):
@@ -31,6 +32,7 @@ class SupportCategoryOut(HttpResponseModel):
 
 class SupportPaymentOut(HttpResponseModel):
     payment_id: int
+    transaction_id: str | None = None
     amount: float
     currency: str | None = None
     provider: str | None = None
@@ -41,6 +43,7 @@ class SupportPaymentOut(HttpResponseModel):
     def from_orm_payment(cls, payment: Payment) -> SupportPaymentOut:
         return cls(
             payment_id=int(payment.payment_id),
+            transaction_id=payment_transaction_id(payment),
             amount=float(payment.amount),
             currency=payment.currency,
             provider=payment.provider,

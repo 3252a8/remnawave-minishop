@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from db.dal import user_panel_squad_override_dal
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.models import (
     Payment,
     PromoCode,
@@ -288,6 +289,7 @@ class _RemnashopSalesSection(_RemnashopUsersSection):
                 payment = Payment(**payload)
                 self.target.add(payment)
                 await self.target.flush()
+                await assign_payment_transaction_id(self.target, payment)
                 target_payment_id = payment.payment_id
                 self.summary["payments"]["created"] += 1
 

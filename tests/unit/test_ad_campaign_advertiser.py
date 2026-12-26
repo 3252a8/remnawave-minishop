@@ -105,7 +105,9 @@ class AdDalAdvertiserTests(IsolatedAsyncioTestCase):
             funding_source="external",
             created_at=datetime(2026, 9, 1, 12, 0, 0, tzinfo=UTC),
         )
-        result_mock.all.return_value = [(payment, "buyer55", 50, None)]
+        result_mock.all.return_value = [
+            (payment, "buyer55", 50, "ms_a2d5cc84cceb40d28ea7ca82e7720767", None)
+        ]
         session.execute.return_value = result_mock
 
         items = await ad_dal.list_campaign_purchases(
@@ -117,6 +119,8 @@ class AdDalAdvertiserTests(IsolatedAsyncioTestCase):
 
         assert len(items) == 1
         assert items[0]["payment_id"] == 101
+        assert items[0]["transaction_id"] is not None
+        assert len(items[0]["transaction_id"]) == 64
         assert items[0]["user_id"] == 50
         assert items[0]["username"] == "buyer55"
         assert items[0]["amount"] == 500.0

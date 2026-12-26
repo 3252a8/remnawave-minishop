@@ -4,6 +4,7 @@ import { AdminDemo, adminMessages, type AdminMessages } from './botDemoAdmin';
 import type { BotDemoData, DemoPlan, DemoTariff } from './botDemoData';
 import { DEMO_TRIAL_CAPTCHA_ANSWER } from '../../../frontend/src/lib/webapp/previewMock/devMock';
 import type { PaymentHistoryItem } from '../../../frontend/src/lib/webapp/paymentHistory';
+import { demoTransactionId } from '../../../frontend/src/lib/webapp/demoIdentities';
 
 const messageKeys = [
   ...checkoutEmailKeys,
@@ -17,7 +18,7 @@ const messageKeys = [
   'menu_app_sections_button', 'menu_account_settings_button', 'menu_account_security_button',
   'menu_account_notifications_button', 'menu_account_gifts_button', 'menu_account_partner_button',
   'menu_support_tickets_button', 'menu_admin_panel_button', 'bot_payment_history_item',
-  'bot_payment_history_resume', 'bot_payment_history_page', 'wa_payment_history_empty',
+  'bot_payment_history_resume', 'bot_payment_history_page', 'wa_payment_history_empty', 'payment_transaction_id_line',
   'wa_payment_history_state_awaiting_payment', 'wa_payment_history_state_processing',
   'wa_payment_history_state_crediting', 'wa_payment_history_state_review', 'wa_payment_history_state_completed',
   'wa_payment_history_state_refunded', 'wa_payment_history_state_failed', 'prev_page_button', 'next_page_button',
@@ -497,14 +498,14 @@ export class BotDemoConversation {
       else if (['processing', 'process', 'paying', 'authorized', 'awaitingauthentication', 'waiting_for_capture', 'underpaid', 'refunding'].includes(row.status))
         state = 'wa_payment_history_state_processing';
       lines.push(this.t('bot_payment_history_item', {
-        number: row.id, amount: row.amount, currency: escape(row.currency), provider: escape(
+          number: `<code>${demoTransactionId(row.id)}</code>`, amount: row.amount, currency: escape(row.currency), provider: escape(
           [...this.methods, ...this.data.starsMethods].find((item) => item.id === row.provider)?.label
             ?? (row.provider === 'telegram_stars' ? 'Telegram Stars' : row.provider || '—'),
         ),
         date: row.date.slice(0, 16).replace('T', ' ') || '—', status: this.t(state),
       }));
       if (state === 'wa_payment_history_state_awaiting_payment') {
-        const title = this.t('bot_payment_history_resume', { number: row.id });
+        const title = this.t('bot_payment_history_resume', { number: demoTransactionId(row.id).slice(0, 12) + '...' });
         rows.push({ label: title, external: true, activate: () => ({ kind: 'browser', title, address: row.checkoutUrl }) });
       }
     }
@@ -711,7 +712,9 @@ export class BotDemoConversation {
       months: order.months, days: 0, gb: order.gb ?? 0,
       mode, tariff: this.tariff.key,
     });
+    const transaction_id = demoTransactionId(id);
     this.completedPayments.unshift({
+      transaction_id,
       payment_id: id, provider, amount, currency, status: 'succeeded', history_state: 'completed',
       checkout_url: null, description: order.description, created_at: date,
       subscription_duration_months: order.months, sale_mode: mode, purchased_gb: order.gb ?? null,
@@ -719,7 +722,7 @@ export class BotDemoConversation {
       traffic_regular_gb: null, traffic_premium_gb: null, purchased_hwid_devices: null,
       checkout_discount_amount: null, purchases: [], funding_source: 'external',
     });
-    const message = this.append(text + this.installDetails());
+    const message = this.append(text + '\n' + this.t('payment_transaction_id_line', { transaction_id }) + this.installDetails());
     const { receiptBack } = order;
     message.rows = receiptBack
       ? [...this.connectRows(), this.back(() => receiptBack(this.append('')))]

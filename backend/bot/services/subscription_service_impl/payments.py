@@ -2,6 +2,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.email_auth_service import EmailAuthService
@@ -14,7 +15,8 @@ from bot.services.user_notification_policy import (
 from bot.services.user_notification_preferences import add_user_email_preferences_footer
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import payment_dal, subscription_dal, user_billing_dal, user_dal
-from db.models import User
+from db.models import Payment, User
+from db.payment_identity import compute_payment_transaction_id, payment_transaction_id
 
 from ._typing import SubscriptionServiceMixinContract
 
@@ -98,10 +100,10 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
         hwid_proration_ratio: float | None = None,
         hwid_full_price: float | None = None,
         hwid_traffic_bonus_bytes: int | None = None,
-    ) -> None:
+    ) -> Payment | None:
         payment = await payment_dal.get_payment_by_db_id(session, payment_db_id)
         if not payment:
-            return
+            return None
         payment.sale_mode = sale_mode
         payment.tariff_key = tariff_key
         payment.purchased_gb = purchased_gb
@@ -120,6 +122,7 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
         if hwid_traffic_bonus_bytes is not None:
             payment.hwid_traffic_bonus_bytes = max(0, int(hwid_traffic_bonus_bytes))
         await session.flush()
+        return payment
 
     async def get_user_language(self, session: AsyncSession, user_id: int) -> str:
         user_record = await user_dal.get_user_by_id(session, user_id)
@@ -160,11 +163,15 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
         db_user: User,
         sale_mode: str,
         months: int,
-        traffic_gb: float | None,
+        traffic_gb: float | None = None,
         payment_amount: float,
         end_date: datetime | None,
         provider: str,
         duration_days: int | None = None,
+        payment_db_id: int | None = None,
+        payment: Any = None,
+        transaction_id: str | None = None,
+        session: AsyncSession | None = None,
     ) -> None:
         """Best-effort branded email confirming the payment. No-op if SMTP or
         the user's email aren't set. Failures are logged and swallowed so the
@@ -207,6 +214,23 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
             provider_label = self._PROVIDER_LABELS.get((provider or "").lower())
         dashboard_url = (self.settings.SUBSCRIPTION_MINI_APP_URL or "").strip() or None
         i18n = getattr(self, "i18n", None)
+        resolved_tx_id = (
+            str(transaction_id or "").strip()
+            or payment_transaction_id(payment, user=db_user)
+            or None
+        )
+        if not resolved_tx_id and payment_db_id is not None and session is not None:
+            scalar = getattr(session, "scalar", None)
+            if callable(scalar):
+                stored_tx = await session.scalar(
+                    select(Payment.transaction_id).where(Payment.payment_id == int(payment_db_id))
+                )
+                if isinstance(stored_tx, str) and stored_tx.strip():
+                    resolved_tx_id = stored_tx.strip()
+        if not resolved_tx_id and payment_db_id is not None:
+            raw_ms = getattr(db_user, "minishop_id", None)
+            if isinstance(raw_ms, str) and raw_ms.strip():
+                resolved_tx_id = compute_payment_transaction_id(int(payment_db_id), raw_ms.strip())
 
         try:
             content = render_payment_success(
@@ -222,6 +246,7 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
                 dashboard_url=dashboard_url,
                 provider_label=provider_label,
                 i18n=i18n,
+                transaction_id=resolved_tx_id,
             )
             content = add_user_email_preferences_footer(
                 content,

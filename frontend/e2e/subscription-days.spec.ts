@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { demoTransactionId } from "../src/lib/webapp/demoIdentities";
 
 async function openTopup(page: Page, devices: boolean, scenario = "eligible", theme = "dark") {
   await page.goto(
@@ -152,7 +153,10 @@ for (const width of [390, 1440]) {
     const row =
       width < 768
         ? page.locator('[data-mobile-payment-id="118000"]')
-        : page.locator(".admin-payments-table tbody tr").filter({ hasText: "#118000" });
+        : page
+            .locator(".admin-payments-table tbody tr")
+            .filter({ hasText: demoTransactionId(118000) });
+    await expect(row).toContainText(demoTransactionId(118000));
     await expect(row).toContainText("0 ₽ · 4 дн.");
     if (width < 768) {
       for (const paymentId of [118000, 118001]) {

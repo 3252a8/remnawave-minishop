@@ -494,8 +494,12 @@
           variant="ghost"
           size="sm"
           class="gift-link"
+          title={gift.payment_transaction_id || `#${gift.payment_id}`}
           onclick={() => openPayment(gift.payment_id)}
-          >{at("gifts_payment", {}, "Payment")} #{gift.payment_id}</AdminButton
+          >{at("gifts_payment", {}, "Payment")}
+          {gift.payment_transaction_id
+            ? `${gift.payment_transaction_id.slice(0, 12)}…`
+            : `#${gift.payment_id}`}</AdminButton
         >
       </div>
       <div>

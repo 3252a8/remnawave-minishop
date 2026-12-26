@@ -18,6 +18,8 @@
     paymentTableLayout,
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
+    paymentTransactionCopyValue,
+    paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
   import type { PaymentOut } from "$lib/admin/stores/paymentsStore";
@@ -178,6 +180,8 @@
       >
         {#snippet children(p)}
           {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
+          {const txDisplay = $derived(paymentTransactionId(p))}
+          {const txCopy = $derived(paymentTransactionCopyValue(p))}
           <tr>
             <td class="admin-cell-id" data-label="ID">
               <span class="admin-payment-id-actions">
@@ -192,9 +196,9 @@
                   <FileText size={14} />
                 </AdminButton>
                 <AdminCopyableValue
-                  value={p.payment_id}
-                  text={`#${p.payment_id}`}
-                  copyLabel={copyLabel(p.payment_id)}
+                  value={txCopy}
+                  text={txDisplay}
+                  copyLabel={copyLabel(txCopy)}
                   kind="payment-id"
                   oncopy={copyValue}
                 />
@@ -279,6 +283,8 @@
     <ul class="admin-payments-mobile-list">
       {#each paymentsTable.rows as p (p.payment_id)}
         {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
+        {const txDisplay = $derived(paymentTransactionId(p))}
+        {const txCopy = $derived(paymentTransactionCopyValue(p))}
         <li class="admin-payment-mobile-card" data-mobile-payment-id={p.payment_id}>
           <div class="admin-payment-mobile-head">
             <span class="admin-payment-id-actions">
@@ -293,9 +299,9 @@
                 <FileText size={14} />
               </AdminButton>
               <AdminCopyableValue
-                value={p.payment_id}
-                text={`#${p.payment_id}`}
-                copyLabel={copyLabel(p.payment_id)}
+                value={txCopy}
+                text={txDisplay}
+                copyLabel={copyLabel(txCopy)}
                 kind="payment-id"
                 oncopy={copyValue}
               />

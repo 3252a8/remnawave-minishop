@@ -7,6 +7,12 @@ export function demoMinishopId(userId: unknown, existing?: unknown): string | nu
   return `ms_${namespace}${Math.abs(id).toString(16).padStart(13, "0")}`;
 }
 
+/** Stable synthetic payment references shared by the browser and Telegram demos. */
+export function demoTransactionId(paymentId: number): string {
+  const prefix = (Math.imul(paymentId, 0x9e3779b1) >>> 0).toString(16).padStart(8, "0");
+  return prefix + "f53f4f4b1a0c2d8e5f7a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f60";
+}
+
 /** Decorate the snapshot at its consumption boundary; never edit generated data. */
 export function withDemoIdentities<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withDemoIdentities) as T;

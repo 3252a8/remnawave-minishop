@@ -128,6 +128,7 @@ export function buildAdminDemoFixtures(): AdminDemoFixtures {
   const adminPayments: DemoRecord[] = [
     {
       payment_id: 12,
+      transaction_id: "349c94f8f53f4f4b1a0c2d8e5f7a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f60",
       user_id: 100200300,
       user_label: "anna_ops",
       telegram_id: 100200300,
@@ -159,6 +160,7 @@ export function buildAdminDemoFixtures(): AdminDemoFixtures {
     },
     {
       payment_id: 13,
+      transaction_id: "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
       user_id: 100200301,
       user_label: "client_pro",
       telegram_id: 87543123,

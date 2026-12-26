@@ -5,6 +5,30 @@ export const paymentTableLayout = {
   minWidth: "0px",
 };
 
+export type PaymentIdentityRow = {
+  payment_id?: number | null;
+  transaction_id?: string | null;
+};
+
+export function paymentTransactionId(
+  payment: PaymentIdentityRow | null | undefined,
+  format: "full" | "short" = "full"
+): string {
+  const hash = payment?.transaction_id?.trim();
+  if (hash && format === "short" && hash.length > 12) return `${hash.slice(0, 12)}…`;
+  if (hash) return hash;
+  if (payment?.payment_id != null) return `#${payment.payment_id}`;
+  return "";
+}
+
+export function paymentTransactionCopyValue(
+  payment: PaymentIdentityRow | null | undefined
+): string | number | undefined {
+  const hash = payment?.transaction_id?.trim();
+  if (hash) return hash;
+  return payment?.payment_id ?? undefined;
+}
+
 type PaymentDescriptionRow = {
   sale_mode?: string | null;
   description?: string | null;

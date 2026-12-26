@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field, field_validator, model_validator
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 from bot.app.web.payment_purchases import PaymentPurchaseOut as PaymentPurchaseOut
 from bot.app.web.payment_purchases import payment_purchases as _payment_purchases
+from db.payment_identity import payment_transaction_id
 
 from .schema_helpers import float_or_none as _float_or_none
 from .schema_helpers import payment_user_display_label as _payment_user_display_label
@@ -50,6 +51,7 @@ class AdminPaymentReverseBody(HttpBodyModel):
 
 class PaymentOut(HttpResponseModel):
     payment_id: int
+    transaction_id: str | None = None
     user_id: int
     user_minishop_id: str | None = None
     user_label: str
@@ -94,6 +96,7 @@ class PaymentOut(HttpResponseModel):
         regular_gb, premium_gb = _traffic_gb_split(payment)
         return cls(
             payment_id=int(payment.payment_id),
+            transaction_id=payment_transaction_id(payment, user=loaded_user),
             user_id=int(payment.user_id),
             user_minishop_id=(
                 str(loaded_user.minishop_id)

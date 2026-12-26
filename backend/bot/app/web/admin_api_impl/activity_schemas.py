@@ -105,6 +105,7 @@ class AdAssignBody(HttpBodyModel):
 
 class AdPurchaseItem(HttpResponseModel):
     payment_id: int
+    transaction_id: str | None = None
     user_id: int
     username: str | None = None
     amount: float

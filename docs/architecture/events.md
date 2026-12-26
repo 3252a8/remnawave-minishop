@@ -388,6 +388,7 @@
 | --- | --- | --- |
 | `user_id` | `int` | обязательно |
 | `payment_db_id` | `int` | обязательно |
+| `transaction_id` | `str | None` | `None` |
 | `provider` | `str` | обязательно |
 | `notification_provider` | `str` | обязательно |
 | `amount` | `float` | обязательно |

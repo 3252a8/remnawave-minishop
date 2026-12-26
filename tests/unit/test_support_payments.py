@@ -203,12 +203,22 @@ def test_payment_options_are_public_summaries_without_provider_secrets():
     data = SupportPaymentOut.from_orm_payment(payment()).model_dump()
     assert set(data) == {
         "payment_id",
+        "transaction_id",
         "amount",
         "currency",
         "provider",
         "created_at",
         "history_state",
     }
+
+
+def test_payment_summary_prefers_hashed_transaction_id():
+    item = payment()
+    item.transaction_id = "dff9989138c117398e042b3938a6ce94c632e0eec12f042a8d67f947c8b49071"
+    i18n = JsonI18n(path="locales", default="en")
+    body, _ = attach_payment_summary("Help", "text", item, lang="en", i18n=i18n)
+    assert f"Attached payment {item.transaction_id}" in body
+    assert "#17" not in body
 
 
 def test_create_route_passes_payment_id_and_returns_stale_selection_error():

@@ -14,10 +14,12 @@ from bot.app.web.payment_purchases import (
 )
 from db.models import Payment
 from db.payment_history import PaymentHistoryState, active_checkout_url, payment_history_state
+from db.payment_identity import payment_transaction_id
 
 
 class PaymentHistoryItemOut(HttpResponseModel):
     payment_id: int
+    transaction_id: str | None = None
     provider: str | None = None
     funding_source: str = "external"
     subscription_days_spent: int | None = None
@@ -47,6 +49,7 @@ class PaymentHistoryItemOut(HttpResponseModel):
         state = payment_history_state(payment)
         return cls(
             payment_id=int(payment.payment_id),
+            transaction_id=payment_transaction_id(payment),
             provider=payment.provider,
             funding_source=str(payment.funding_source or "external"),
             subscription_days_spent=getattr(payment, "subscription_days_spent", None),

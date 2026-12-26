@@ -528,6 +528,8 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 payment_amount=payment_amount,
                 end_date=getattr(updated_sub, "end_date", None),
                 provider=provider,
+                payment_db_id=payment_db_id,
+                session=session,
             )
         return {
             "subscription_id": sub.subscription_id,
@@ -686,6 +688,8 @@ class TopupMixin(PanelSquadSyncMixin, SubscriptionServiceMixinContract):
                 payment_amount=payment_amount,
                 end_date=getattr(sub, "end_date", None),
                 provider=provider,
+                payment_db_id=payment_db_id,
+                session=session,
             )
         return {
             "subscription_id": sub.subscription_id,

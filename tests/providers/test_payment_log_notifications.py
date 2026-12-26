@@ -69,6 +69,7 @@ class _I18n:
         "log_payment_hwid_devices_purchase_line": "+{count} HWID devices",
         "log_payment_generic_purchase_line": "{amount} {unit} - {kind}",
         "log_payment_tariff_line": "Plan: {name}\n",
+        "log_payment_transaction_id_line": "Transaction ID: {transaction_id}",
         "log_payment_promo_code_line": "Promo code: {promo_code}",
         "log_payment_discount_line": "Discount: {discount_amount} {currency}",
     }
@@ -374,3 +375,31 @@ class PaymentLogNotificationTests(IsolatedAsyncioTestCase):
         message = service._send_to_log_channel.await_args.args[0]
         self.assertIn("3 seat - extra_seats", message)
         self.assertIn("Period: 1 mo.", message)
+
+    async def test_payment_log_renders_hashed_transaction_id(self):
+        service = _service()
+        tx_id = "dff9989138c117398e042b3938a6ce94c632e0eec12f042a8d67f947c8b49071"
+
+        await service.notify_payment_received(
+            user_id=42,
+            amount=190,
+            currency="RUB",
+            months=1,
+            payment_provider="stripe",
+            transaction_id=tx_id,
+        )
+        message = service._send_to_log_channel.await_args.args[0]
+        self.assertIn(f"Transaction ID: {tx_id}", message)
+
+        await service.notify_payment_received(
+            user_id=42,
+            amount=500,
+            currency="RUB",
+            months=0,
+            payment_provider="stripe",
+            sale_mode="balance_topup",
+            payment_id=42,
+            transaction_id=tx_id,
+        )
+        topup_message = service._send_to_log_channel.await_args.args[0]
+        self.assertIn(f"Payment ID: {tx_id}", topup_message)

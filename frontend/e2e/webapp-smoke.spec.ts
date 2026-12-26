@@ -1,4 +1,5 @@
 import { test, expect, type ConsoleMessage, type Locator, type Page } from "@playwright/test";
+import { demoTransactionId } from "../src/lib/webapp/demoIdentities";
 
 // Deterministic mock-smoke for the Svelte webapp (docs-demo build, mockApi, no
 // backend). This is the standing UI regression gate for webapp/admin
@@ -1583,7 +1584,7 @@ test("partner operations open their linked payment card", async ({ page }) => {
 
   const paymentDialog = page.locator(".dialog-card.admin-payment-dialog");
   await expect(paymentDialog).toBeVisible();
-  await expect(paymentDialog).toContainText("Платёж #710024");
+  await expect(paymentDialog).toContainText(demoTransactionId(710024));
   await closeDialog(paymentDialog);
 });
 
@@ -2532,14 +2533,19 @@ test("admin deep links do not pin the first opened record", async ({ page }) => 
 
   const paymentDialog = page.locator(".dialog-card.admin-payment-dialog");
   await expect(paymentDialog).toBeVisible();
-  await expect(paymentDialog.locator(".dialog-title-copy h2")).toContainText(`#${firstPaymentId}`);
+  const firstTx = demoTransactionId(Number(firstPaymentId));
+  await expect(paymentDialog.locator(".dialog-title-copy h2")).toContainText(firstTx.slice(0, 12));
+  await expect(paymentDialog).toContainText(firstTx);
   await closeDialog(paymentDialog);
 
   await paymentButtons.nth(1).click();
   const secondPaymentId = new URL(page.url()).pathname.split("/").pop();
   expect(secondPaymentId).toBeTruthy();
   expect(secondPaymentId).not.toBe(firstPaymentId);
-  await expect(paymentDialog.locator(".dialog-title-copy h2")).toContainText(`#${secondPaymentId}`);
+  const secondTx = demoTransactionId(Number(secondPaymentId));
+  await expect(paymentDialog.locator(".dialog-title-copy h2")).toContainText(secondTx.slice(0, 12));
+  await expect(paymentDialog).toContainText(secondTx);
+  await expect(paymentDialog).not.toContainText(firstTx);
   await closeDialog(paymentDialog);
 
   await openAdminSection(page, "users");
@@ -2868,8 +2874,10 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
     });
   });
   const mobilePaymentId = await mobilePaymentCard.getAttribute("data-mobile-payment-id");
+  const mobileTransactionId = demoTransactionId(Number(mobilePaymentId));
+  await expect(mobilePaymentCard).toContainText(mobileTransactionId);
   await mobilePaymentCard.locator('[data-copy-kind="payment-id"]').click();
-  await expect(page.locator("html")).toHaveAttribute("data-copied-value", mobilePaymentId!);
+  await expect(page.locator("html")).toHaveAttribute("data-copied-value", mobileTransactionId);
   await expect(page.getByText("Значение скопировано", { exact: true }).last()).toBeVisible();
   await page.setViewportSize(DESKTOP_VIEWPORT);
   await expect(adminSidebar).toBeVisible();

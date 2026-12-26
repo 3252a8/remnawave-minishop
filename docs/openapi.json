@@ -1170,6 +1170,18 @@
             "title": "Status",
             "type": "string"
           },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transaction Id"
+          },
           "user_id": {
             "title": "User Id",
             "type": "integer"
@@ -3996,6 +4008,18 @@
           "payment_status": {
             "title": "Payment Status",
             "type": "string"
+          },
+          "payment_transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payment Transaction Id"
           },
           "premium_bonus_gb": {
             "default": 0,
@@ -9807,6 +9831,18 @@
               }
             ],
             "default": null
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transaction Id"
           }
         },
         "required": [
@@ -18014,6 +18050,18 @@
             "default": null,
             "title": "Traffic Regular Gb"
           },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transaction Id"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -18297,6 +18345,18 @@
             ],
             "default": null,
             "title": "Traffic Regular Gb"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transaction Id"
           }
         },
         "required": [
@@ -18585,6 +18645,18 @@
             ],
             "default": null,
             "title": "Traffic Regular Gb"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transaction Id"
           },
           "user_id": {
             "title": "User Id",
@@ -19110,6 +19182,18 @@
             ],
             "default": null,
             "title": "Payment Status"
+          },
+          "payment_transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payment Transaction Id"
           },
           "premium_traffic_gb": {
             "anyOf": [
@@ -21714,6 +21798,18 @@
             ],
             "default": null,
             "title": "Provider"
+          },
+          "transaction_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transaction Id"
           }
         },
         "required": [

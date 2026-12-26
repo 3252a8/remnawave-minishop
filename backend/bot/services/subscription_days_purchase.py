@@ -28,6 +28,7 @@ from bot.services.subscription_days_quotes import (
 from bot.services.subscription_service_impl.core import SubscriptionService
 from config.tariffs_config import default_currency_key_for_settings, payment_currency_code
 from db.dal import subscription_dal
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.models import Payment, TrafficTopup, User
 
 
@@ -123,6 +124,7 @@ async def purchase_with_days(
     )
     session.add(payment)
     await session.flush()
+    await assign_payment_transaction_id(session, payment, user=user)
     before = await capture_payment_entitlement_snapshot(session, payment, include_referrer=False)
     user.period_accrual_reserved_until = moved_period_reservation(
         user.period_accrual_reserved_until, sub.end_date, new_end

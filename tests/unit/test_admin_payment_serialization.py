@@ -152,3 +152,46 @@ def test_payment_detail_schema_exposes_promo_and_manual_audit():
     assert payload.fulfillment_source == "admin"
     assert payload.fulfilled_by_admin_id == 7
     assert payload.fulfillment_note == "Provider confirmed the charge"
+
+
+def test_payment_schemas_expose_hashed_transaction_id():
+    expected_hash = "dff9989138c117398e042b3938a6ce94c632e0eec12f042a8d67f947c8b49071"
+    payment = _payment(
+        payment_id=42,
+        user=SimpleNamespace(
+            user_id=42,
+            minishop_id="ms_a2d5cc84cceb40d28ea7ca82e7720767",
+            telegram_id=42,
+            username="alice",
+            first_name="Alice",
+            last_name="",
+            email="alice@example.test",
+        ),
+    )
+
+    list_payload = PaymentOut.from_orm_payment(payment)
+    detail_payload = PaymentDetailOut.from_orm_payment_detail(payment)
+
+    assert list_payload.transaction_id == expected_hash
+    assert detail_payload.transaction_id == expected_hash
+    assert _serialize_payment(payment)["transaction_id"] == expected_hash
+
+
+def test_payment_schemas_keep_persisted_transaction_id_when_user_differs():
+    persisted = "dff9989138c117398e042b3938a6ce94c632e0eec12f042a8d67f947c8b49071"
+    payment = _payment(
+        payment_id=42,
+        transaction_id=persisted,
+        user=SimpleNamespace(
+            user_id=99,
+            minishop_id="ms_00000000000000000000000000000000",
+            telegram_id=99,
+            username="merged",
+            first_name="Merged",
+            last_name="",
+            email="merged@example.test",
+        ),
+    )
+
+    assert PaymentOut.from_orm_payment(payment).transaction_id == persisted
+    assert PaymentDetailOut.from_orm_payment_detail(payment).transaction_id == persisted

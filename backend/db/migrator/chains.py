@@ -91,6 +91,7 @@ from .chain_0162_broadcast_channels import CHAIN_0162_BROADCAST_CHANNELS
 from .chain_0163_support_help import CHAIN_0163_SUPPORT_HELP
 from .chain_0164_subscription_promo_code import CHAIN_0164_SUBSCRIPTION_PROMO_CODE
 from .chain_0165_promo_new_customers_only import CHAIN_0165_PROMO_NEW_CUSTOMERS_ONLY
+from .chain_0166_payment_transaction_id import CHAIN_0166_PAYMENT_TRANSACTION_ID
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -182,4 +183,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0163_SUPPORT_HELP,
     *CHAIN_0164_SUBSCRIPTION_PROMO_CODE,
     *CHAIN_0165_PROMO_NEW_CUSTOMERS_ONLY,
+    *CHAIN_0166_PAYMENT_TRANSACTION_ID,
 ]

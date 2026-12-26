@@ -21,6 +21,7 @@ from bot.services.subscription_service_impl.entitlement_helpers import subscript
 from config.subscription_periods import with_period_days
 from db.balance_renewal import subscription_provider
 from db.dal import message_log_dal, subscription_dal, user_dal
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.dal.user_subscription_segments import UNPAID_SUBSCRIPTION_PROVIDERS
 from db.models import Payment, Subscription, User
 
@@ -164,6 +165,7 @@ async def record_offline_payment(
     )
     session.add(payment)
     await session.flush()
+    await assign_payment_transaction_id(session, payment, user=user)
     # The snapshots let the payment be reversed like any other one.
     before = await capture_payment_entitlement_snapshot(session, payment, include_referrer=False)
     if period_days is not None:

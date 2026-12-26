@@ -50,6 +50,7 @@ export function demoPaymentHistoryItems(userId: number): PaymentHistoryItem[] {
         : historyStates[index] || "completed";
       const item: PaymentHistoryItem = {
         payment_id: Number(payment.payment_id),
+        transaction_id: textOrNull(payment.transaction_id),
         provider: textOrNull(payment.provider),
         amount: Number(payment.amount),
         currency: textOrNull(payment.currency),

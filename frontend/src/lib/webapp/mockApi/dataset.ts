@@ -1,5 +1,5 @@
 import type { components } from "../../api/openapi.generated";
-import { withDemoIdentities } from "../demoIdentities.js";
+import { demoTransactionId, withDemoIdentities } from "../demoIdentities.js";
 import { DEMO_DATASET } from "../demoDataset.js";
 import { structuredCloneSafe } from "../../safeClone.js";
 import type { SubscriptionPlan } from "$lib/admin/subscriptionPlans";
@@ -96,6 +96,9 @@ export type DemoDataset = DemoRecord & {
 };
 
 export const DATASET = withDemoIdentities(DEMO_DATASET) as unknown as DemoDataset;
+for (const payment of DATASET.adminPayments ?? []) {
+  payment.transaction_id ??= demoTransactionId(Number(payment.payment_id));
+}
 
 export function defaultClone<T>(value: T): T {
   return structuredCloneSafe(value);

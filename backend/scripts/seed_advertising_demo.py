@@ -18,6 +18,7 @@ from db.advertising_models import (
     AdSpendEntry,
     AdTouchpoint,
 )
+from db.dal.payment_identity_dal import assign_payment_transaction_id
 from db.database_setup import init_db_connection
 from db.models import AdAttribution, AdCampaign, Payment, PromoCode, User
 
@@ -212,6 +213,7 @@ async def main() -> None:
             )
             session.add(payment)
             await session.flush()
+            await assign_payment_transaction_id(session, payment)
             minor = amount * (1 if currency == "XTR" else 100)
             session.add(
                 AdPurchaseAttribution(
