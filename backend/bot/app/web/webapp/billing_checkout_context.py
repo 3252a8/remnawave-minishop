@@ -21,6 +21,9 @@ def apply_checkout_promo_context(
         price=price,
         stars_price=stars_price,
         promo_code_id=promo_code_id,
+        promo_new_customers_only=bool(promo_result.effects.new_customers_only)
+        if promo_result
+        else False,
         promo_max_uses_per_user=promo_result.max_uses_per_user if promo_result else 1,
         promo_effect_summary=promo_result.effect_summary if promo_result else None,
         promo_bonus_days=promo_result.effects.bonus_days if promo_result else None,

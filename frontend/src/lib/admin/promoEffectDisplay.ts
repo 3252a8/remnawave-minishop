@@ -16,6 +16,7 @@ export type PromoEffectSource = {
   duration_multiplier?: number | string | null;
   traffic_multiplier?: number | string | null;
   bonus_requires_payment?: boolean | null;
+  new_customers_only?: boolean | null;
   min_subscription_days?: number | string | null;
   partner_id?: number | null;
   partner_enabled?: boolean | null;
@@ -205,6 +206,9 @@ export function formatAdminPromoEligibility(
   const months = positiveNumber(source.min_subscription_months);
   const trafficGb = positiveNumber(source.min_traffic_gb);
 
+  if (source.new_customers_only) {
+    parts.push(at("promo_new_customers_only"));
+  }
   if (source.subscription_tariff_key) {
     parts.push(tariffName ?? source.subscription_tariff_key);
   }

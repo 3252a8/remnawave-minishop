@@ -69,6 +69,7 @@ class PromoOut(HttpResponseModel):
     duration_multiplier: float | None = None
     traffic_multiplier: float | None = None
     bonus_requires_payment: bool = False
+    new_customers_only: bool = False
     applies_to: str
     min_subscription_months: int | None = None
     min_subscription_days: int | None = None
@@ -122,6 +123,7 @@ class PromoOut(HttpResponseModel):
                 effects.traffic_multiplier if effects.traffic_multiplier != 1.0 else None
             ),
             bonus_requires_payment=bool(effects.bonus_requires_payment),
+            new_customers_only=bool(effects.new_customers_only),
             applies_to=effects.applies_to,
             min_subscription_months=effects.min_subscription_months,
             min_subscription_days=effects.min_subscription_days,

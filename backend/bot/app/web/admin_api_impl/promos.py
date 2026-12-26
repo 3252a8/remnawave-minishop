@@ -394,6 +394,8 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
             update_data[field] = getattr(body, field)
     if "bonus_requires_payment" in fields_set:
         update_data["bonus_requires_payment"] = bool(body.bonus_requires_payment)
+    if "new_customers_only" in fields_set and body.new_customers_only is not None:
+        update_data["new_customers_only"] = bool(body.new_customers_only)
     for field in (
         "discount_percent",
         "duration_multiplier",
@@ -462,6 +464,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
             "duration_multiplier",
             "traffic_multiplier",
             "bonus_requires_payment",
+            "new_customers_only",
             "applies_to",
             "min_subscription_months",
             "min_subscription_days",
@@ -483,6 +486,7 @@ async def admin_promo_update_route(request: web.Request) -> web.Response:
                 "duration_multiplier": getattr(current, "duration_multiplier", None),
                 "traffic_multiplier": getattr(current, "traffic_multiplier", None),
                 "bonus_requires_payment": getattr(current, "bonus_requires_payment", False),
+                "new_customers_only": getattr(current, "new_customers_only", False),
                 "applies_to": getattr(current, "applies_to", "all"),
                 "min_subscription_months": getattr(current, "min_subscription_months", None),
                 "min_subscription_days": getattr(current, "min_subscription_days", None),

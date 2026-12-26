@@ -329,8 +329,10 @@ export function createBillingStore({
           checkoutPromoStatus:
             payload.reason_key === "promo_code_not_applicable"
               ? t("wa_promo_not_applicable")
-              : stringField(payload.reason) ||
-                t("wa_promo_activation_failed", {}, "Code does not apply here"),
+              : payload.reason_key === "promo_code_new_customers_only"
+                ? t("wa_promo_new_customers_only")
+                : stringField(payload.reason) ||
+                  t("wa_promo_activation_failed", {}, "Code does not apply here"),
           checkoutPromoPriceText: "",
           ...emptyCheckoutPromoQuote(),
         }));

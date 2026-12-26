@@ -21,7 +21,7 @@ from bot.services.reward_service import PROMO_CODE_REWARD_SOURCE, Reward, grant_
 from bot.services.subscription_days_quotes import payment_for_active_period
 from config.settings import Settings
 from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
-from db.dal.promo_usage_dal import can_repeat_activation
+from db.dal.promo_usage_dal import can_repeat_activation, new_customer_redemption_allowed
 from db.models import PromoCode
 
 from .subscription_service import SubscriptionService
@@ -238,6 +238,7 @@ class PromoCodeService:
                 "bonus_requires_payment": bool(
                     effects.bonus_requires_payment and effects.has_fixed_grant
                 ),
+                "new_customers_only": bool(effects.new_customers_only),
                 "applies_to": effects.applies_to,
                 "min_subscription_months": effects.min_subscription_months,
                 "min_subscription_days": effects.min_subscription_days,
@@ -410,6 +411,15 @@ class PromoCodeService:
                 subscription_end_date=subscription_end,
             )
 
+        if effects.new_customers_only and not await new_customer_redemption_allowed(
+            session, user_id, promo_code_id=int(promo_data.promo_code_id)
+        ):
+            return PromoCodeStatus(
+                status=PROMO_STATUS_UNAVAILABLE,
+                code=applied_code,
+                message=_("promo_code_new_customers_only"),
+            )
+
         if effects.has_balance_credit and (problem := self._balance_problem(effects)):
             return PromoCodeStatus(
                 status=PROMO_STATUS_UNAVAILABLE, code=applied_code, message=_(problem)
@@ -490,6 +500,9 @@ class PromoCodeService:
                 seconds=throttle.retry_after or max(1, int(self.settings.BRUTE_FORCE_LOCK_SECONDS)),
             )
 
+        # Acquire the user lock before promo_codes FOR UPDATE so standalone
+        # activation follows the same users -> promo_codes lock order as payments.
+        await user_dal.lock_user_by_id(session, user_id)
         promo_data = await promo_code_dal.get_active_promo_code_by_code_str(
             session, lookup_code, preserve_case=preserve_case, for_update=True
         )
@@ -546,6 +559,11 @@ class PromoCodeService:
                 _,
             )
             return False, message
+
+        if effects.new_customers_only and not await new_customer_redemption_allowed(
+            session, user_id, promo_code_id=int(promo_data.promo_code_id)
+        ):
+            return False, _("promo_code_new_customers_only")
 
         if confirmed_target and not effects.target_tariff_key:
             return False, _("promo_tariff_unavailable")

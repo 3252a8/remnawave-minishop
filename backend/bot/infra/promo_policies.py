@@ -13,7 +13,7 @@ from bot.services.partner_checkout_promos import (
 )
 from bot.services.promo_effects import PromoEffects
 from db.dal import promo_code_dal
-from db.dal.promo_usage_dal import can_repeat_activation
+from db.dal.promo_usage_dal import can_repeat_activation, new_customer_redemption_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +125,15 @@ async def _core_state_policy(ctx: PromoRedemptionContext) -> PromoRedemptionDeci
         getattr(promo, "max_activations", 0) or 0
     ):
         return PromoRedemptionDecision.deny("promo_code_exhausted")
+    if bool(
+        getattr(promo, "new_customers_only", False)
+    ) and not await new_customer_redemption_allowed(
+        ctx.session,
+        ctx.user_id,
+        promo_code_id=int(promo.promo_code_id),
+        payment_id=ctx.payment_id,
+    ):
+        return PromoRedemptionDecision.deny("promo_code_new_customers_only")
     return PromoRedemptionDecision.allow()
 
 

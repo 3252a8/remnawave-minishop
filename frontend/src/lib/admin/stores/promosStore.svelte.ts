@@ -148,6 +148,7 @@ const defaultPromoDraft = (): PromoDraft => ({
   duration_multiplier: null,
   traffic_multiplier: null,
   bonus_requires_payment: false,
+  new_customers_only: false,
   applies_to: "all",
   min_subscription_months: null,
   min_subscription_days: null,
@@ -173,6 +174,7 @@ const defaultPromoPatchDraft = (): PromoPatch => ({
   duration_multiplier: null,
   traffic_multiplier: null,
   bonus_requires_payment: null,
+  new_customers_only: null,
   applies_to: null,
   min_subscription_months: null,
   min_subscription_days: null,
@@ -200,6 +202,7 @@ function promoToPatchDraft(promo: Promo): PromoPatch {
     duration_multiplier: promo.duration_multiplier,
     traffic_multiplier: promo.traffic_multiplier,
     bonus_requires_payment: promo.bonus_requires_payment,
+    new_customers_only: Boolean(promo.new_customers_only),
     applies_to: promo.applies_to,
     min_subscription_months: null,
     min_subscription_days:
@@ -563,6 +566,7 @@ export function createPromosStore({
 
   function updateEditDraft(fields: Partial<PromoPatch>): void {
     state.promoEditDraft = { ...state.promoEditDraft, ...fields };
+    if (state.promoEditDraft.target_tariff_key) state.promoEditDraft.new_customers_only = false;
     if (!allowsRepeatPurchases(state.promoEditDraft)) state.promoEditDraft.max_uses_per_user = 1;
   }
 
@@ -677,6 +681,7 @@ export function createPromosStore({
 
   function updateDraft(fields: Partial<PromoDraft>): void {
     state.promoDraft = { ...state.promoDraft, ...fields };
+    if (state.promoDraft.target_tariff_key) state.promoDraft.new_customers_only = false;
     if (!allowsRepeatPurchases(state.promoDraft)) state.promoDraft.max_uses_per_user = 1;
   }
 

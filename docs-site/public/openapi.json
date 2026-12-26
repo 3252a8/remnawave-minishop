@@ -19344,6 +19344,11 @@
             "default": null,
             "title": "Min Traffic Gb"
           },
+          "new_customers_only": {
+            "default": false,
+            "title": "New Customers Only",
+            "type": "boolean"
+          },
           "origin": {
             "default": "admin",
             "title": "Origin",
@@ -19532,6 +19537,11 @@
             ],
             "default": null,
             "title": "Min Traffic Gb"
+          },
+          "new_customers_only": {
+            "default": false,
+            "title": "New Customers Only",
+            "type": "boolean"
           },
           "premium_traffic_gb": {
             "default": 0.0,
@@ -19842,6 +19852,11 @@
             ],
             "default": null,
             "title": "Min Traffic Gb"
+          },
+          "new_customers_only": {
+            "default": false,
+            "title": "New Customers Only",
+            "type": "boolean"
           },
           "origin": {
             "title": "Origin",
@@ -20226,6 +20241,18 @@
             ],
             "default": null,
             "title": "Min Traffic Gb"
+          },
+          "new_customers_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "New Customers Only"
           },
           "origin": {
             "anyOf": [

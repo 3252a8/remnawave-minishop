@@ -32,9 +32,16 @@ class BillingPaymentsPromoTests(IsolatedAsyncioTestCase):
         )
 
         lookup = AsyncMock(return_value=promo)
-        with patch(
-            "bot.services.checkout_promos.promo_code_dal.get_active_promo_code_by_code_str",
-            lookup,
+        lock_user = AsyncMock()
+        with (
+            patch(
+                "bot.services.checkout_promos.user_dal.lock_user_by_id",
+                lock_user,
+            ),
+            patch(
+                "bot.services.checkout_promos.promo_code_dal.get_active_promo_code_by_code_str",
+                lookup,
+            ),
         ):
             result, error = await _resolve_checkout_promo(
                 session=AsyncMock(),
@@ -54,4 +61,5 @@ class BillingPaymentsPromoTests(IsolatedAsyncioTestCase):
         self.assertIsNotNone(error)
         assert error is not None
         self.assertEqual(error.code, "promo_code_direct_activation_required")
+        lock_user.assert_awaited_once()
         self.assertTrue(lookup.await_args.kwargs["for_update"])

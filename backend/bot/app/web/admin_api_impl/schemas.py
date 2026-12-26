@@ -137,6 +137,7 @@ class PromoCreateBody(HttpBodyModel):
     duration_multiplier: float | None = Field(default=None, ge=1)
     traffic_multiplier: float | None = Field(default=None, ge=1)
     bonus_requires_payment: bool = False
+    new_customers_only: bool = False
     applies_to: str = "all"
     min_subscription_months: int | None = Field(default=None, gt=0)
     min_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
@@ -181,6 +182,7 @@ class PromoCreateBody(HttpBodyModel):
             duration_multiplier=float(self.duration_multiplier or 1.0),
             traffic_multiplier=float(self.traffic_multiplier or 1.0),
             bonus_requires_payment=bool(self.bonus_requires_payment),
+            new_customers_only=bool(self.new_customers_only),
             applies_to=self.applies_to or "all",
             min_subscription_months=self.min_subscription_months,
             min_subscription_days=self.min_subscription_days,
@@ -205,6 +207,7 @@ class PromoUpdateBody(HttpBodyModel):
     duration_multiplier: float | None = Field(default=None, ge=1)
     traffic_multiplier: float | None = Field(default=None, ge=1)
     bonus_requires_payment: bool | None = None
+    new_customers_only: bool | None = None
     applies_to: str | None = None
     min_subscription_months: int | None = Field(default=None, gt=0)
     min_subscription_days: int | None = Field(default=None, gt=0, le=2147483647, strict=True)

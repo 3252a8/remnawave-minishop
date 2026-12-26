@@ -176,6 +176,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0162_broadcast_channels",
     "0163_support_help",
     "0164_subscription_promo_code",
+    "0165_promo_new_customers_only",
 ]
 
 

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation
+from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation, pending_promo_payment
 from db.models import Payment, PromoCode, PromoCodeActivation, User
 
 logger = logging.getLogger(__name__)
@@ -326,6 +326,7 @@ async def get_all_promo_codes_with_details(
         ),
         "scope": (PromoCode.applies_to,),
         "eligibility": (
+            PromoCode.new_customers_only,
             PromoCode.subscription_tariff_key,
             PromoCode.exact_subscription_days,
             PromoCode.min_subscription_days,
@@ -874,14 +875,10 @@ async def user_has_pending_payment_with_promo(
     *,
     exclude_payment_id: int | None = None,
 ) -> bool:
-    status = func.lower(Payment.status)
     conditions = [
         Payment.user_id == user_id,
         Payment.promo_code_id == promo_code_id,
-        or_(
-            status.like("pending%"),
-            status.in_(("created", "new", "waiting_for_capture")),
-        ),
+        pending_promo_payment(),
     ]
     if exclude_payment_id is not None:
         conditions.append(Payment.payment_id != exclude_payment_id)
@@ -896,13 +893,9 @@ async def count_pending_payments_with_promo(
     exclude_payment_id: int | None = None,
 ) -> int:
     """Count unpaid invoices that currently reserve a limited promo slot."""
-    status = func.lower(Payment.status)
     conditions = [
         Payment.promo_code_id == promo_code_id,
-        or_(
-            status.like("pending%"),
-            status.in_(("created", "new", "waiting_for_capture")),
-        ),
+        pending_promo_payment(),
     ]
     if exclude_payment_id is not None:
         conditions.append(Payment.payment_id != exclude_payment_id)

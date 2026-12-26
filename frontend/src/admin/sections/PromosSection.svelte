@@ -63,6 +63,7 @@
     | "applies_to"
     | "max_activations"
     | "max_uses_per_user"
+    | "new_customers_only"
     | "valid_until"
     | "bonus_days"
     | "balance_amount_minor"
@@ -81,6 +82,7 @@
     "applies_to",
     "max_activations",
     "max_uses_per_user",
+    "new_customers_only",
     "valid_until",
   ];
   const EFFECT_EDIT_FIELDS: readonly PromoEditField[] = [
@@ -162,6 +164,7 @@
       duration_multiplier: null,
       traffic_multiplier: null,
       bonus_requires_payment: false,
+      new_customers_only: false,
       applies_to: "all",
       min_subscription_days: null,
       min_traffic_gb: null,
@@ -351,11 +354,8 @@
     if (field === "valid_until") {
       return validUntilDirty();
     }
-    if (field === "bonus_requires_payment") {
-      return (
-        Boolean(promoEditDraft.bonus_requires_payment) !==
-        Boolean(promoEditing.bonus_requires_payment)
-      );
+    if (field === "bonus_requires_payment" || field === "new_customers_only") {
+      return Boolean(promoEditDraft[field]) !== Boolean(promoEditing[field]);
     }
     return comparableNumber(promoEditDraft[field]) !== comparableNumber(promoEditing[field]);
   }

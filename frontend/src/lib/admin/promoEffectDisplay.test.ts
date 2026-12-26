@@ -70,4 +70,16 @@ describe("formatAdminPromoEligibility", () => {
       )
     ).toBe("от 3 мес., от 12.5 ГБ");
   });
+
+  it("displays the new-customers-only restriction in both locales", () => {
+    expect(formatAdminPromoEligibility({ new_customers_only: true }, adminTranslate("ru"))).toBe(
+      "Только для новых клиентов"
+    );
+    expect(
+      formatAdminPromoEligibility(
+        { new_customers_only: true, min_subscription_days: 30 },
+        adminTranslate("en")
+      )
+    ).toBe("New customers only, from 30 d");
+  });
 });

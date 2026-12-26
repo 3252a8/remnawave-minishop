@@ -377,6 +377,10 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
                 AsyncMock(return_value=SimpleNamespace(locked=False, retry_after=None)),
             ),
             patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(),
+            ),
+            patch(
                 "bot.services.promo_code_service.promo_code_dal.get_active_promo_code_by_code_str",
                 AsyncMock(return_value=promo),
             ),
@@ -452,6 +456,10 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
             patch(
                 "bot.services.promo_code_service.security_dal.check_throttle",
                 AsyncMock(return_value=SimpleNamespace(locked=False, retry_after=None)),
+            ),
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(),
             ),
             patch(
                 "bot.services.promo_code_service.promo_code_dal.get_active_promo_code_by_code_str",
@@ -530,6 +538,10 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
                 AsyncMock(return_value=SimpleNamespace(locked=False, retry_after=None)),
             ),
             patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(),
+            ),
+            patch(
                 "bot.services.promo_code_service.promo_code_dal.get_active_promo_code_by_code_str",
                 AsyncMock(return_value=promo),
             ),
@@ -597,6 +609,10 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
                 AsyncMock(return_value=SimpleNamespace(locked=False, retry_after=None)),
             ),
             patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(),
+            ),
+            patch(
                 "bot.services.promo_code_service.promo_code_dal.get_active_promo_code_by_code_str",
                 AsyncMock(return_value=promo),
             ),
@@ -642,6 +658,10 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
             patch(
                 "bot.services.promo_code_service.security_dal.check_throttle",
                 AsyncMock(return_value=SimpleNamespace(locked=False, retry_after=None)),
+            ),
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(),
             ),
             patch(
                 "bot.services.promo_code_service.promo_code_dal.get_active_promo_code_by_code_str",
@@ -823,6 +843,10 @@ class PromoCodeStatusTests(IsolatedAsyncioTestCase):
             patch(
                 "bot.services.promo_code_service.security_dal.check_throttle",
                 AsyncMock(return_value=SimpleNamespace(locked=False, retry_after=None)),
+            ),
+            patch(
+                "bot.services.promo_code_service.user_dal.lock_user_by_id",
+                AsyncMock(),
             ),
             patch(
                 "bot.services.promo_code_service.promo_code_dal.get_active_promo_code_by_code_str",

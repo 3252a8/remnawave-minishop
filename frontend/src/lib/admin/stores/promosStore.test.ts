@@ -16,6 +16,7 @@ function promo(overrides: TestOverrides = {}) {
     duration_multiplier: null,
     traffic_multiplier: null,
     bonus_requires_payment: false,
+    new_customers_only: false,
     applies_to: "subscription",
     min_subscription_months: null,
     min_subscription_days: null,
@@ -80,6 +81,29 @@ describe("promosStore", () => {
     store.openEditPromo(promo({ max_uses_per_user: 3 }));
     store.updateEditDraft({ discount_percent: null, bonus_days: 5 });
     expect(store.promoEditDraft.max_uses_per_user).toBe(1);
+  });
+
+  it("resets repeat uses when enabling new-customers-only and clears it on tariff upgrade", async () => {
+    const updated = promo({ new_customers_only: true, max_uses_per_user: 1 });
+    const api = vi.fn().mockResolvedValue({ ok: true, promo: updated });
+    const { store } = makeStore(api);
+
+    store.updateDraft({ discount_percent: 15, max_uses_per_user: 3 });
+    expect(store.promoDraft.max_uses_per_user).toBe(3);
+    store.updateDraft({ new_customers_only: true });
+    expect(store.promoDraft.new_customers_only).toBe(true);
+    expect(store.promoDraft.max_uses_per_user).toBe(1);
+    store.updateDraft({ target_tariff_key: "pro" });
+    expect(store.promoDraft.new_customers_only).toBe(false);
+
+    store.promos = [promo({ max_uses_per_user: 3 })];
+    store.openEditPromo(store.promos[0]);
+    store.updateEditDraft({ new_customers_only: true });
+    expect(store.promoEditDraft.max_uses_per_user).toBe(1);
+    await store.savePromo();
+    const body = JSON.parse(api.mock.calls[0][1].body);
+    expect(body.new_customers_only).toBe(true);
+    expect(body.max_uses_per_user).toBe(1);
   });
 
   it("keeps unlimited usage when another field changes", async () => {

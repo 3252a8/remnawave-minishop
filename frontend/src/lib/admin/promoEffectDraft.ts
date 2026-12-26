@@ -27,6 +27,7 @@ export function allowsRepeatPurchases(
 ): boolean {
   return (
     !draft.partner_enabled &&
+    !draft.new_customers_only &&
     !draft.balance_amount_minor &&
     !draft.target_tariff_key &&
     Number(draft.discount_percent || 0) < 100 &&
