@@ -1678,6 +1678,7 @@
   "wa_tariff_options_failed": "Не удалось загрузить варианты тарифов",
   "wa_tariff_change_applied": "Тариф изменен",
   "wa_tariff_change_failed": "Не удалось изменить тариф",
+  "wa_tariff_change_grants_no_traffic": "Оставшихся дней не хватает даже на 1 GB трафика. Выберите этот тариф, когда подписка закончится, или сначала продлите её.",
   "wa_no_tariff_change_options": "Нет доступных вариантов смены тарифа",
   "wa_no_topup_options": "Нет доступных пакетов докупки",
   "wa_tariff_model_period": "период",

@@ -911,7 +911,12 @@ export function createBillingStore({
       }));
       await loadData();
     } catch (error: unknown) {
-      showToast(requestErrorMessage(error, t, { fallbackKey: "wa_tariff_change_failed" }));
+      showToast(
+        requestErrorMessage(error, t, {
+          fallbackKey: "wa_tariff_change_failed",
+          codeKeys: { tariff_change_grants_no_traffic: "wa_tariff_change_grants_no_traffic" },
+        })
+      );
     } finally {
       updateState((s) => ({ ...s, tariffActionBusy: false }));
     }

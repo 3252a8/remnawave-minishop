@@ -109,7 +109,9 @@ class TariffMixin(SubscriptionServiceMixinContract):
     ) -> int:
         if unlimited_override:
             return 0
-        return self._nonnegative_bytes(used_bytes) + self._nonnegative_bytes(balance_bytes)
+        # The panel reads ``0`` as unlimited, so an empty balance on an unused counter
+        # needs the smallest finite cap.
+        return max(1, self._nonnegative_bytes(used_bytes) + self._nonnegative_bytes(balance_bytes))
 
     def _panel_squads_for_tariff(
         self,

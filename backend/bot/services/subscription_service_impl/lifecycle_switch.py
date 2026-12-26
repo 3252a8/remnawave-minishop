@@ -12,7 +12,7 @@ from bot.utils.config_link import prepare_config_links
 from bot.utils.locale_defaults import tariff_premium_title, trial_premium_title
 from bot.utils.mini_app_url import subscription_public_install_url
 from bot.utils.traffic_reset import next_traffic_reset_after, traffic_accounting_period_start
-from config.tariffs_config import default_currency_key_for_settings
+from config.tariffs_config import Tariff, default_currency_key_for_settings
 from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Subscription, User
 
@@ -224,6 +224,41 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             ),
         }
 
+    async def conversion_grants_no_traffic(
+        self,
+        session: AsyncSession,
+        sub: Subscription,
+        target: Tariff,
+        *,
+        options: dict[str, Any] | None = None,
+        panel_user: dict[str, Any] | None = None,
+    ) -> bool:
+        """Whether the rest of a period tariff is worth no traffic on the target tariff."""
+        if getattr(sub, "regular_unlimited_override", False):
+            return False
+        if options is None:
+            options = await self.calculate_tariff_switch_options_with_hwid(session, sub, target)
+        if (
+            options.get("mode") != "period_to_traffic"
+            or float(options.get("converted_gb") or 0) > 0
+            or self._nonnegative_bytes(getattr(sub, "regular_bonus_bytes", 0)) > 0
+        ):
+            return False
+        if self._nonnegative_bytes(getattr(sub, "topup_balance_bytes", 0)) <= 0:
+            return True
+        if panel_user is None:
+            panel_user = (
+                await self.panel_service.get_user_by_uuid(sub.panel_user_uuid, log_response=False)
+                or {}
+            )
+        used, limit, _ = self._extract_panel_traffic_details(panel_user)
+        carryover = self._traffic_package_carryover_bytes(
+            sub,
+            limit_bytes=sub.traffic_limit_bytes if limit is None else limit,
+            used_bytes=sub.traffic_used_bytes if used is None else used,
+        )
+        return carryover <= 0
+
     async def switch_tariff_without_payment(
         self,
         session: AsyncSession,
@@ -248,6 +283,32 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
         )
         if not sub:
             return None
+        conversion_options = None
+        conversion_panel = None
+        if mode == "convert_days_to_gb":
+            # Use one quote and counter snapshot across the recurrence stop. A day or
+            # device purchase can expire between the eligibility check and the write.
+            conversion_options = await self.calculate_tariff_switch_options_with_hwid(
+                session, sub, target
+            )
+            if not _tariff_switch_mode_matches_options(mode, conversion_options):
+                return None
+            if self._nonnegative_bytes(getattr(sub, "topup_balance_bytes", 0)):
+                conversion_panel = (
+                    await self.panel_service.get_user_by_uuid(
+                        db_user.panel_user_uuid, log_response=False
+                    )
+                    or {}
+                )
+            if await self.conversion_grants_no_traffic(
+                session, sub, target, options=conversion_options, panel_user=conversion_panel
+            ):
+                logger.info(
+                    "Rejecting tariff switch for user %s -> %s: nothing to convert into traffic",
+                    user_id,
+                    target.key,
+                )
+                return None
         original_price = getattr(sub, "effective_monthly_price_rub", None)
         if mode == "promo_assign":
             if (
@@ -365,6 +426,8 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                     return None
         if mode in {"admin_assign", "promo_assign"}:
             options = dict(self.calculate_tariff_switch_options(sub, target))
+        elif conversion_options is not None:
+            options = conversion_options
         elif quote_snapshot is not None:
             options = {
                 "mode": quote_snapshot.transition_mode,
@@ -527,12 +590,14 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             converted_bytes = self.gb_to_bytes(converted_gb)
             rb = int(getattr(sub, "regular_bonus_bytes", 0) or 0)
             runl = bool(getattr(sub, "regular_unlimited_override", False))
-            panel_user = (
-                await self.panel_service.get_user_by_uuid(
-                    db_user.panel_user_uuid, log_response=False
+            panel_user = conversion_panel
+            if panel_user is None:
+                panel_user = (
+                    await self.panel_service.get_user_by_uuid(
+                        db_user.panel_user_uuid, log_response=False
+                    )
+                    or {}
                 )
-                or {}
-            )
             if panel_user:
                 await record_subscription_panel_activity(session, sub, panel_user)
             current_used, current_limit, _ = self._extract_panel_traffic_details(panel_user)

@@ -51,6 +51,29 @@ describe("billingStore failure texts", () => {
     expect(deps.showToast).toHaveBeenCalledWith("wa_tariff_change_failed");
   });
 
+  it("explains that the remaining days are worth no traffic", async () => {
+    const { store, deps } = makeBillingStore({
+      billing: {
+        postTariffChange: vi.fn().mockResolvedValue({
+          ok: false,
+          error: "tariff_change_grants_no_traffic",
+          message: "The rest of the subscription is worth less than 1 GB on this tariff",
+        }),
+      },
+    });
+    store.update((s) => ({
+      ...s,
+      selectedChangeTarget: { tariff_key: "traffic" } as unknown as NonNullable<
+        typeof s.selectedChangeTarget
+      >,
+      selectedChangeAction: { mode: "convert_days_to_gb", kind: "free" },
+    }));
+
+    await store.applyTariffChange();
+
+    expect(deps.showToast).toHaveBeenCalledWith("wa_tariff_change_grants_no_traffic");
+  });
+
   it("explains why device packages are unavailable with the devices screen text", async () => {
     const { store, deps } = makeBillingStore({
       billing: {
