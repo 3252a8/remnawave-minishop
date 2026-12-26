@@ -30,12 +30,25 @@ type TicketViewOptions = { skipPush?: boolean };
 type LoadListOptions = { silent?: boolean };
 type TicketPatch = Partial<components["schemas"]["AdminTicketPatchPayload"]>;
 type TicketReplyPayload = components["schemas"]["AdminTicketReplyPayload"];
+type TicketCreatePayload = components["schemas"]["AdminTicketCreatePayload"];
 export type SupportReplyButton = components["schemas"]["AdminBroadcastButtonBody"];
 export type SendReplyOptions = {
   bodyFormat?: TicketReplyPayload["body_format"];
   buttons?: SupportReplyButton[];
   image?: File | File[] | null;
 };
+export type CreateTicketsOptions = {
+  user_ids?: number[];
+  targets?: string[];
+  subject: string;
+  category: string;
+  priority: NonNullable<TicketCreatePayload["priority"]>;
+  body: string;
+  bodyFormat?: TicketCreatePayload["body_format"];
+  buttons?: SupportReplyButton[];
+  image?: File | File[] | null;
+};
+export type AdminSupportTicketsCreateResult = components["schemas"]["AdminSupportTicketsCreateOut"];
 type BaseSupportTicket = components["schemas"]["SupportTicketOut"];
 type AdminSupportTicket = components["schemas"]["AdminSupportTicketOut"];
 type AdminSupportUser = components["schemas"]["AdminSupportUserOut"];
@@ -73,6 +86,7 @@ export type AdminSupportState = {
   userSnapshot: SupportUser | null;
   detailLoading: boolean;
   sending: boolean;
+  creating: boolean;
   composerInternalNote: boolean;
 };
 
@@ -95,6 +109,7 @@ export type AdminSupportStore = AdminSupportState & {
   loadList(options?: LoadListOptions): Promise<void>;
   openTicket(ticketId: TicketId, opts?: TicketViewOptions): Promise<void>;
   closeTicketView(opts?: TicketViewOptions): void;
+  createTickets(options: CreateTicketsOptions): Promise<AdminSupportTicketsCreateResult | null>;
   sendReply(body: string, options?: SendReplyOptions): Promise<boolean | undefined>;
   notifyTyping(typing: boolean): void;
   patchTicket(updates: TicketPatch): Promise<void>;
@@ -196,6 +211,7 @@ export function createAdminSupportStore({
     peerTyping: false,
     detailLoading: false,
     sending: false,
+    creating: false,
     composerInternalNote: false,
   });
   const store = Object.create(state) as AdminSupportStore;
@@ -247,6 +263,7 @@ export function createAdminSupportStore({
       peerTyping: state.peerTyping,
       detailLoading: state.detailLoading,
       sending: state.sending,
+      creating: state.creating,
       composerInternalNote: state.composerInternalNote,
     });
   }
@@ -432,6 +449,48 @@ export function createAdminSupportStore({
     }));
     clearTicketPollTimer();
     if (!opts.skipPush) pushTicketPath(null);
+  }
+
+  async function createTickets(
+    options: CreateTicketsOptions
+  ): Promise<AdminSupportTicketsCreateResult | null> {
+    if (getSnapshot().creating) return null;
+    updateState((s) => ({ ...s, creating: true }));
+    try {
+      const payload: TicketCreatePayload = snapshotForPayload({
+        user_ids: options.user_ids || [],
+        targets: options.targets || [],
+        subject: options.subject.trim(),
+        category: options.category || "other",
+        priority: options.priority || "normal",
+        body: options.body,
+        body_format: options.bodyFormat || "html",
+        buttons: options.buttons || [],
+      });
+      const res = await api("/admin/support/tickets", {
+        method: "POST",
+        body: messageRequestBody(payload as unknown as Record<string, unknown>, options.image),
+      });
+      if (!res?.ok) throw res;
+      const response = unwrap(res);
+      if (!("created_count" in response)) throw new Error("Invalid create ticket response");
+      const createdCount = Number(response.created_count || 0);
+      if (createdCount === 1) {
+        const createdId = response.ticket?.ticket_id ?? response.ticket_ids?.[0] ?? "";
+        onToast(at("support_created_single", { id: createdId }, "Ticket #{id} created"));
+      } else {
+        onToast(at("support_created_group", { count: createdCount }, "Created tickets: {count}"));
+      }
+      await Promise.allSettled([loadList({ silent: true }), loadStats(true)]);
+      return response;
+    } catch (error) {
+      onToast(
+        adminErrorMessage(error, at, at("support_create_failed", {}, "Failed to create ticket"))
+      );
+      return null;
+    } finally {
+      updateState((s) => ({ ...s, creating: false }));
+    }
   }
 
   async function sendReply(body: string, options: SendReplyOptions = {}) {
@@ -643,6 +702,7 @@ export function createAdminSupportStore({
     loadList,
     openTicket,
     closeTicketView,
+    createTickets,
     sendReply,
     notifyTyping,
     patchTicket,

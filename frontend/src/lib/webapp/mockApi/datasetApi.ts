@@ -7,6 +7,7 @@ import { homeBannersResponse } from "./homeBanners";
 import { demoAdminUserById } from "./users.js";
 import { demoUserRelationships } from "./relationships";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
+import { createDemoAdminSupportTickets } from "./adminSupportCreate";
 import { adminUserResourceDemoResponse } from "./adminUserResources";
 import { advertisingCampaignsDemoResponse } from "./advertisingDemo";
 import { demoTicketArticle, documentsDemoResponse } from "./documentsDemo";
@@ -782,6 +783,17 @@ export function demoApiResponse(
   }
 
   if (cleanPath === "/admin/support/stats") return { ok: true, stats: demoSupportCounts() };
+  if (cleanPath === "/admin/support/tickets" && method === "POST") {
+    return createDemoAdminSupportTickets({
+      options,
+      tickets: demoSupportTickets(),
+      messagesByTicket: demoSupportMessages(),
+      users: DATASET.adminUsers || [],
+      actorUserId: Number(DEV_MOCK.data.user?.id || DEV_MOCK.data.user?.user_id || 1),
+      clone,
+      decorateTicket: (ticket) => withDemoAvatarTicket(ticket) as typeof ticket,
+    });
+  }
   if (cleanPath === "/admin/support/tickets") {
     const tickets = filterDemoSupportTickets(demoSupportTickets(), params);
     const page = paged(tickets, params, 50);

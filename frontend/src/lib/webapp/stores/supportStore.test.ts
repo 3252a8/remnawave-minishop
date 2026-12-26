@@ -276,4 +276,26 @@ describe("supportStore", () => {
     await store.loadList({ force: true });
     expect(store.counts).toMatchObject({ awaiting_admin: 0, awaiting_user: 1, active: 1 });
   });
+
+  it("clears cached unread markers and refreshes unread count when marking a ticket read", async () => {
+    const { api, store } = makeSupportStore();
+    store.tickets = [
+      { ticket_id: 7, subject: "Admin notice", unread_user_count: 1 },
+      { ticket_id: 8, subject: "Other", unread_user_count: 2 },
+    ];
+    store.openedTicket = { ticket_id: 7, status: "awaiting_user", unread_user_count: 1 };
+    store.unreadCount = 3;
+    api.mockImplementation(async (path: string) => {
+      if (path === "/support/tickets/7/read") return { ok: true };
+      if (path === "/support/unread") return { ok: true, unread: 2 };
+      return { ok: true };
+    });
+
+    await store.markRead(7);
+
+    expect(store.openedTicket?.unread_user_count).toBe(0);
+    expect(store.tickets[0]?.unread_user_count).toBe(0);
+    expect(store.tickets[1]?.unread_user_count).toBe(2);
+    expect(store.unreadCount).toBe(2);
+  });
 });

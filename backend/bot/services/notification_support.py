@@ -9,6 +9,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.text_decorations import html_decoration as hd
 
 from bot.services.email_templates import (
+    render_support_admin_new_ticket_user,
     render_support_admin_reply_user,
     render_support_new_ticket_admin,
     render_support_ticket_closed_user,
@@ -596,19 +597,19 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                 images=email_images,
             )
 
-    async def notify_support_admin_reply(
-        self, ticket: SupportTicket, message: SupportTicketMessage, user: User
+    async def _deliver_support_user_message(
+        self,
+        ticket: SupportTicket,
+        message: SupportTicketMessage,
+        user: User,
+        *,
+        telegram_text: str,
+        email_renderer: Callable[..., EmailContent],
     ) -> None:
         body_format = str(getattr(message, "body_format", BODY_FORMAT_TEXT) or BODY_FORMAT_TEXT)
         preview = self._support_preview(message.body, body_format, limit=500)
+        preview_html = self._support_preview_html(message.body, body_format, limit=500)
         url = self._support_ticket_url(ticket.ticket_id, admin=False)
-        text = self._support_text(
-            getattr(user, "language_code", None),
-            "support_user_admin_reply_message",
-            "💬 <b>New reply in ticket #{ticket_id}</b>\n\n{message}",
-            ticket_id=ticket.ticket_id,
-            message=self._support_preview_html(message.body, body_format, limit=500),
-        )
         keyboard = self._support_user_keyboard(ticket, user, message=message)
         images = await self._stored_support_images(support_message_image_ids(message))
         chat_id = telegram_recipient(user, user.user_id)
@@ -628,7 +629,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                 await send_message_via_queue(
                     queue_manager,
                     chat_id,
-                    MessageContent(content_type="text", text=text),
+                    MessageContent(content_type="text", text=telegram_text),
                     parse_mode="HTML",
                     disable_web_page_preview=True,
                     reply_markup=keyboard,
@@ -636,7 +637,7 @@ class NotificationSupportMixin(NotificationUserContextMixin):
             else:
                 await self.bot.send_message(
                     chat_id=chat_id,
-                    text=text,
+                    text=telegram_text,
                     parse_mode="HTML",
                     disable_web_page_preview=True,
                     reply_markup=keyboard,
@@ -646,20 +647,60 @@ class NotificationSupportMixin(NotificationUserContextMixin):
                 await image.email_inline(f"message-image-{index}")
                 for index, image in enumerate(images)
             ]
-            content = render_support_admin_reply_user(
+            content = email_renderer(
                 self.settings,
                 self.i18n,
                 getattr(user, "language_code", None),
                 ticket_id=ticket.ticket_id,
                 subject=ticket.subject,
                 body_preview=preview,
-                body_preview_html=self._support_preview_html(message.body, body_format, limit=500),
+                body_preview_html=preview_html,
                 ticket_url=url,
                 images=email_images,
             )
             await self.email_auth_service.send_rendered_email(
                 email=recipient_email, content=content
             )
+
+    async def notify_support_admin_new_ticket(
+        self, ticket: SupportTicket, message: SupportTicketMessage, user: User
+    ) -> None:
+        body_format = str(getattr(message, "body_format", BODY_FORMAT_TEXT) or BODY_FORMAT_TEXT)
+        preview_html = self._support_preview_html(message.body, body_format, limit=500)
+        text = self._support_text(
+            getattr(user, "language_code", None),
+            "support_user_admin_new_ticket_message",
+            "📩 <b>New support ticket #{ticket_id}</b>\n<b>Subject:</b> {subject}\n\n{message}",
+            ticket_id=ticket.ticket_id,
+            subject=hd.quote(ticket.subject),
+            message=preview_html,
+        ).rstrip()
+        await self._deliver_support_user_message(
+            ticket,
+            message,
+            user,
+            telegram_text=text,
+            email_renderer=render_support_admin_new_ticket_user,
+        )
+
+    async def notify_support_admin_reply(
+        self, ticket: SupportTicket, message: SupportTicketMessage, user: User
+    ) -> None:
+        body_format = str(getattr(message, "body_format", BODY_FORMAT_TEXT) or BODY_FORMAT_TEXT)
+        text = self._support_text(
+            getattr(user, "language_code", None),
+            "support_user_admin_reply_message",
+            "💬 <b>New reply in ticket #{ticket_id}</b>\n\n{message}",
+            ticket_id=ticket.ticket_id,
+            message=self._support_preview_html(message.body, body_format, limit=500),
+        )
+        await self._deliver_support_user_message(
+            ticket,
+            message,
+            user,
+            telegram_text=text,
+            email_renderer=render_support_admin_reply_user,
+        )
 
     async def notify_support_ticket_closed(
         self, ticket: SupportTicket, user: User, closing_admin: User | None

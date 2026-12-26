@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getAdminSupportStore, getBroadcastStore } from "$lib/admin/context";
+  import { registerSectionCreate } from "$lib/admin/sectionActions.svelte";
   import { buttonsForPayload } from "$lib/admin/stores/broadcastStore.svelte";
   import type { BroadcastButtonDraft } from "$lib/admin/stores/broadcastStore.svelte";
   import {
@@ -25,6 +26,7 @@
     AdminKpiTile,
   } from "$components/patterns/admin/index.js";
   import SupportComposer from "$components/patterns/admin/SupportComposer.svelte";
+  import SupportCreateDialog from "./SupportCreateDialog.svelte";
   import { TicketMessageBubble, TypingIndicator } from "$components/patterns/webapp/index.js";
   import Dialog from "$components/ui/dialog.svelte";
   import AdminExtensionPoint from "./AdminExtensionPoint.svelte";
@@ -35,6 +37,7 @@
   import { documentHref } from "$lib/webapp/informationPages.js";
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import type {
+    AdminSupportTicketsCreateResult,
     SupportFilters,
     SupportMessage,
     SupportTicket,
@@ -86,6 +89,7 @@
   let viewportHeight = $state("100dvh");
   let viewportTop = $state("0px");
   let filtersOpen = $state(false);
+  let createOpen = $state(false);
   const tickets: SupportTicket[] = $derived(supportStore.tickets || []);
   const stats = $derived(
     supportStore.stats || {
@@ -395,6 +399,23 @@
     if (event.key === "Enter") void supportStore.loadList();
   }
 
+  $effect(() =>
+    registerSectionCreate("support", at("support_create_button", {}, "New ticket"), () => {
+      createOpen = true;
+    })
+  );
+
+  function handleTicketsCreated(result: AdminSupportTicketsCreateResult): void {
+    createOpen = false;
+    if (result.created_count === 1 && result.ticket?.ticket_id) {
+      void supportStore.openTicket(result.ticket.ticket_id);
+      return;
+    }
+    if (ticketFilters.status === "closed" || ticketFilters.status === "awaiting_admin") {
+      supportStore.setStatusView("active");
+    }
+  }
+
   $effect(() => {
     const viewport = messagesScrollEl;
     if (!viewport || !openedTicketId || !ticketReady) return;
@@ -520,6 +541,10 @@
             <AdminButton onclick={resetListFilters}>
               {at("reset_filters", {}, "Reset filters")}
             </AdminButton>
+          {:else if ticketFilters.status !== "closed"}
+            <AdminButton variant="primary" onclick={() => (createOpen = true)}>
+              {at("support_create_button", {}, "New ticket")}
+            </AdminButton>
           {/if}
         {/snippet}
       </AdminEmptyState>
@@ -556,6 +581,15 @@
     </AdminButton>
   </div>
 </Dialog>
+
+<SupportCreateDialog
+  open={createOpen}
+  {at}
+  {categoryOptions}
+  {maxBodyLength}
+  onclose={() => (createOpen = false)}
+  oncreated={handleTicketsCreated}
+/>
 
 {#snippet ticketInfo()}
   <SupportTicketHeader

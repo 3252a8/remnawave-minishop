@@ -183,6 +183,45 @@ def render_support_user_reply_admin(
     )
 
 
+def render_support_admin_new_ticket_user(
+    settings: Settings,
+    i18n: JsonI18n | None,
+    language: str | None,
+    *,
+    ticket_id: int,
+    subject: str,
+    body_preview: str,
+    ticket_url: str | None,
+    image: EmailInlineImage | None = None,
+    images: Sequence[EmailInlineImage] = (),
+    body_preview_html: str | None = None,
+) -> EmailContent:
+    i18n = _resolve_i18n(i18n)
+    lang = _normalize_lang(language, settings)
+    return _support_email(
+        settings,
+        i18n,
+        lang,
+        subject=_t_text(
+            i18n, lang, "email_support_admin_new_ticket_user_subject", ticket_id=ticket_id
+        ),
+        heading=_t_text(
+            i18n, lang, "email_support_admin_new_ticket_user_heading", ticket_id=ticket_id
+        ),
+        intro=_t_text(i18n, lang, "email_support_admin_new_ticket_user_intro"),
+        rows=[
+            ("email_support_row_ticket", f"#{ticket_id}"),
+            ("email_support_row_subject", subject),
+        ],
+        body_preview=body_preview,
+        body_preview_html=body_preview_html,
+        ticket_url=ticket_url,
+        cta_label=_t_text(i18n, lang, "email_support_cta_open_mini_app"),
+        image=image,
+        images=images,
+    )
+
+
 def render_support_admin_reply_user(
     settings: Settings,
     i18n: JsonI18n | None,

@@ -5,13 +5,14 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, case, desc, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from db.activity_models import SupportChangeClock, SupportMessageImage
 from db.support_contracts import SupportTicketChange
@@ -23,19 +24,27 @@ CLOSED_STATUSES = {"resolved", "closed"}
 _UNSET = object()
 
 
+async def _reserve_change_cursors(session: AsyncSession, count: int) -> int:
+    """Lock the monotonic clock once and reserve ``count`` consecutive cursors."""
+    if count <= 0:
+        return 0
+    result = await session.execute(
+        update(SupportChangeClock)
+        .where(SupportChangeClock.id == 1)
+        .values(cursor=SupportChangeClock.cursor + count)
+        .returning(SupportChangeClock.cursor)
+    )
+    end_cursor = int(result.scalar_one())
+    return end_cursor - count + 1
+
+
 async def advance_ticket_revision(
     session: AsyncSession, ticket: SupportTicket, *, created: bool = False
 ) -> None:
     # A sequence alone is not a safe polling cursor: transaction 2 can commit
     # before transaction 1. The counter row remains locked until this commit,
     # so a consumer cannot advance past a change that is still uncommitted.
-    result = await session.execute(
-        update(SupportChangeClock)
-        .where(SupportChangeClock.id == 1)
-        .values(cursor=SupportChangeClock.cursor + 1)
-        .returning(SupportChangeClock.cursor)
-    )
-    ticket.change_cursor = int(result.scalar_one())
+    ticket.change_cursor = await _reserve_change_cursors(session, 1)
     ticket.revision = 1 if created else int(ticket.revision or 1) + 1
 
 
@@ -145,6 +154,84 @@ async def create_ticket(
     await session.flush()
     await session.refresh(ticket)
     return ticket
+
+
+@dataclass(frozen=True, slots=True)
+class AdminTicketDraft:
+    user_id: int
+    subject: str
+    category: str
+    priority: str
+    body: str
+    body_format: str = "text"
+    buttons: str | None = None
+    image_id: str | None = None
+    additional_image_ids: Sequence[str] = ()
+    assigned_admin_id: int | None = None
+
+
+async def create_admin_tickets(
+    session: AsyncSession,
+    admin_id: int,
+    drafts: Sequence[AdminTicketDraft],
+) -> list[tuple[SupportTicket, SupportTicketMessage]]:
+    """Create one or more admin-initiated tickets atomically with unread markers for recipients."""
+    if not drafts:
+        return []
+    now = datetime.now(UTC)
+    first_cursor = await _reserve_change_cursors(session, len(drafts))
+    tickets: list[SupportTicket] = []
+    for index, draft in enumerate(drafts):
+        ticket = SupportTicket(
+            user_id=draft.user_id,
+            subject=draft.subject,
+            category=draft.category,
+            priority=draft.priority,
+            status="awaiting_user",
+            assigned_admin_id=(
+                draft.assigned_admin_id if draft.assigned_admin_id is not None else admin_id
+            ),
+            last_message_at=now,
+            last_message_role="admin",
+            unread_admin_count=0,
+            unread_user_count=1,
+            admin_last_notified_at=None,
+            admin_last_emailed_at=None,
+            created_at=now,
+            updated_at=now,
+            closed_at=None,
+            revision=1,
+            change_cursor=first_cursor + index,
+        )
+        tickets.append(ticket)
+    session.add_all(tickets)
+    await session.flush()
+
+    messages: list[SupportTicketMessage] = []
+    for ticket, draft in zip(tickets, drafts, strict=True):
+        message = SupportTicketMessage(
+            ticket_id=ticket.ticket_id,
+            author_role="admin",
+            author_user_id=admin_id,
+            body=draft.body,
+            body_format=draft.body_format,
+            buttons=draft.buttons,
+            image_id=draft.image_id,
+            additional_images=[
+                SupportMessageImage(position=position, image_id=attachment_id)
+                for position, attachment_id in enumerate(draft.additional_image_ids)
+            ],
+            is_internal_note=False,
+            created_at=now,
+            read_by_user_at=None,
+            read_by_admin_at=now,
+            connector_source=None,
+            author_label=None,
+        )
+        messages.append(message)
+    session.add_all(messages)
+    await session.flush()
+    return list(zip(tickets, messages, strict=True))
 
 
 async def add_message(
@@ -494,10 +581,26 @@ async def count_recent_tickets_for_user(
     window_seconds: int,
 ) -> int:
     cutoff = datetime.now(UTC) - timedelta(seconds=max(1, int(window_seconds)))
+    first_message = aliased(SupportTicketMessage)
+    initial_message_id = (
+        select(func.min(first_message.message_id))
+        .where(first_message.ticket_id == SupportTicket.ticket_id)
+        .correlate(SupportTicket)
+        .scalar_subquery()
+    )
     stmt = (
         select(func.count())
         .select_from(SupportTicket)
-        .where(SupportTicket.user_id == user_id, SupportTicket.created_at >= cutoff)
+        .join(
+            SupportTicketMessage,
+            SupportTicketMessage.ticket_id == SupportTicket.ticket_id,
+        )
+        .where(
+            SupportTicket.user_id == user_id,
+            SupportTicket.created_at >= cutoff,
+            SupportTicketMessage.message_id == initial_message_id,
+            SupportTicketMessage.author_role == "user",
+        )
     )
     result = await session.execute(stmt)
     return int(result.scalar_one() or 0)

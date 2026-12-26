@@ -149,6 +149,7 @@ from .stats import (
 from .support import (
     admin_message_image_route,
     admin_support_stats_route,
+    admin_support_ticket_create_route,
     admin_support_ticket_detail_route,
     admin_support_ticket_patch_route,
     admin_support_ticket_read_route,
@@ -490,6 +491,7 @@ def setup_admin_routes(app: web.Application) -> None:
     router.add_get("/api/admin/logs", admin_logs_route)
 
     router.add_get("/api/admin/support/tickets", admin_support_tickets_route)
+    router.add_post("/api/admin/support/tickets", admin_support_ticket_create_route)
     router.add_get("/api/admin/support/tickets/{id:\\d+}", admin_support_ticket_detail_route)
     router.add_post(
         "/api/admin/support/tickets/{id:\\d+}/messages",

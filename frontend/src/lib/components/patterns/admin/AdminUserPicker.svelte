@@ -20,13 +20,19 @@
 
   let {
     at,
-    excludedId,
+    excludedId = null,
+    selectedIds = undefined,
+    searchLabel = "",
+    selectedBadgeLabel = "",
     disabled = false,
     onselect,
     onquerychange = () => {},
   }: {
     at: TranslateFn;
-    excludedId: number;
+    excludedId?: number | null;
+    selectedIds?: ReadonlySet<number>;
+    searchLabel?: string;
+    selectedBadgeLabel?: string;
     disabled?: boolean;
     onselect: (user: AdminUser) => void;
     onquerychange?: () => void;
@@ -54,7 +60,7 @@
         type="search"
         value={picker.query}
         {disabled}
-        aria-label={at("user_merge_search")}
+        aria-label={searchLabel || at("user_merge_search")}
         placeholder={at("users_search_placeholder")}
         oninput={(event) => {
           picker.changeQuery(event.currentTarget.value);
@@ -82,11 +88,13 @@
   {:else}
     <ul class="picker-users">
       {#each picker.users as user (user.user_id)}
+        {const isExcluded = $derived(excludedId !== null && Number(user.user_id) === excludedId)}
+        {const isSelected = $derived(Boolean(selectedIds?.has(Number(user.user_id))))}
         <li>
           <AdminButton
             class="picker-user"
             variant="ghost"
-            disabled={disabled || Number(user.user_id) === excludedId}
+            disabled={disabled || isExcluded || isSelected}
             aria-label={at("user_merge_select_user", { name: userDisplayName(user) })}
             onclick={() => onselect(user)}
           >
@@ -99,8 +107,9 @@
             />
             <span class="picker-user-state">
               <span>{at("user_merge_internal_id")}: {user.user_id}</span>
-              {#if Number(user.user_id) === excludedId}<AdminBadge variant="success"
-                  >{at("user_merge_retained")}</AdminBadge
+              {#if isExcluded}<AdminBadge variant="success">{at("user_merge_retained")}</AdminBadge>
+              {:else if isSelected}<AdminBadge variant="success"
+                  >{selectedBadgeLabel || at("support_create_selected_badge")}</AdminBadge
                 >
               {:else if user.is_banned}<AdminBadge variant="danger">{at("badge_banned")}</AdminBadge
                 >{/if}

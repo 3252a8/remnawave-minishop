@@ -155,6 +155,12 @@ class AdminSupportTicketOut(SupportTicketOut):
     help_article: SupportTicketHelpArticleOut | None = Field(default_factory=lambda: None)
 
 
+class AdminSupportTicketsCreateOut(HttpResponseModel):
+    created_count: int
+    ticket: AdminSupportTicketOut | None = Field(default_factory=lambda: None)
+    ticket_ids: list[int] = Field(default_factory=list)
+
+
 class SupportMessageButtonOut(HttpResponseModel):
     """A button the admin attached, already resolved to the link it opens."""
 

@@ -7,6 +7,7 @@ import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
 import { adminGiftDemoStats } from "./giftsDemo";
+import { createDemoAdminSupportTickets } from "./adminSupportCreate";
 import { defaultClone, receiptNeedsReview, type DemoRecord, type MockApiContext } from "./dataset";
 import type { AdminDemoFixtures } from "./adminFixtures";
 import { demoProviderCurrencySupport } from "./providers";
@@ -891,6 +892,19 @@ export function adminFallbackResponse(
       ok: true,
       stats: { ...supportCounts(), total_unread_admin: 2 },
     };
+  }
+  if (
+    cleanPath === "/admin/support/tickets" &&
+    String(options.method || "GET").toUpperCase() === "POST"
+  ) {
+    return createDemoAdminSupportTickets({
+      options,
+      tickets: supportTickets,
+      messagesByTicket: supportMessages,
+      users: adminUsers,
+      actorUserId: 1,
+      clone,
+    });
   }
   if (cleanPath === "/admin/support/tickets") {
     const params = new URLSearchParams(String(path || "").split("?")[1] || "");

@@ -7878,6 +7878,36 @@
         "title": "AdminSupportTicketOut",
         "type": "object"
       },
+      "AdminSupportTicketsCreateOut": {
+        "properties": {
+          "created_count": {
+            "title": "Created Count",
+            "type": "integer"
+          },
+          "ticket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminSupportTicketOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticket_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ticket Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "created_count"
+        ],
+        "title": "AdminSupportTicketsCreateOut",
+        "type": "object"
+      },
       "AdminSupportUserOut": {
         "properties": {
           "email": {
@@ -8617,6 +8647,82 @@
           "catalog"
         ],
         "title": "AdminThemesOut",
+        "type": "object"
+      },
+      "AdminTicketCreatePayload": {
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 32000,
+            "title": "Body",
+            "type": "string"
+          },
+          "body_format": {
+            "default": "text",
+            "enum": [
+              "text",
+              "html"
+            ],
+            "title": "Body Format",
+            "type": "string"
+          },
+          "buttons": {
+            "items": {
+              "$ref": "#/components/schemas/AdminBroadcastButtonBody"
+            },
+            "maxItems": 4,
+            "title": "Buttons",
+            "type": "array"
+          },
+          "category": {
+            "default": "other",
+            "maxLength": 129,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "urgent"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Targets",
+            "type": "array"
+          },
+          "user_ids": {
+            "items": {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "User Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "title": "AdminTicketCreatePayload",
         "type": "object"
       },
       "AdminTicketPatchPayload": {
@@ -37598,6 +37704,82 @@
           }
         ],
         "summary": "Admin Support Tickets",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_admin_support_ticket_create_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTicketCreatePayload"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AdminTicketCreatePayload"
+                  },
+                  {
+                    "properties": {
+                      "image": {
+                        "items": {
+                          "format": "binary",
+                          "type": "string"
+                        },
+                        "maxItems": 5,
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminSupportTicketsCreateOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "Admin Support Ticket Create",
         "tags": [
           "admin"
         ]

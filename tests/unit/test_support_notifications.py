@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from bot.middlewares.i18n import JsonI18n
 from bot.services.email_templates import (
+    render_support_admin_new_ticket_user,
     render_support_new_ticket_admin,
     render_support_ticket_closed_user,
 )
@@ -831,3 +832,109 @@ def test_admin_reply_preview_keeps_markup_and_escapes_a_legacy_body():
     assert service._support_preview_html("<b>hi</b>", "html") == "<b>hi</b>"
     assert service._support_preview_html("a < b", "text") == "a &lt; b"
     assert service._support_preview("<b>hi</b> there", "html") == "hi there"
+
+
+def test_support_admin_new_ticket_email_uses_user_language():
+    content = render_support_admin_new_ticket_user(
+        _settings(DEFAULT_LANGUAGE="en"),
+        _i18n(),
+        "ru",
+        ticket_id=19,
+        subject="Обновление тарифа",
+        body_preview="Мы обновили ваш тариф.",
+        ticket_url="https://app.example.com/support/19",
+    )
+
+    assert content.subject == "Новое обращение от поддержки #19"
+    assert "Поддержка открыла для вас новое обращение." in content.text
+    assert "Тема: Обновление тарифа" in content.text
+    assert "Мы обновили ваш тариф." in content.text
+    assert "Открыть обращение" in content.html
+
+
+def test_notify_support_admin_new_ticket_delivers_telegram_and_email():
+    sent_telegram: list[tuple[int, str, object]] = []
+    sent_emails: list[tuple[str, object]] = []
+
+    class BotStub:
+        async def send_message(self, *, chat_id, text, reply_markup=None, **_kwargs):
+            sent_telegram.append((chat_id, text, reply_markup))
+
+    class EmailStub:
+        async def send_rendered_email(self, *, email, content):
+            sent_emails.append((email, content))
+
+    service = NotificationService(
+        bot=BotStub(),
+        settings=_settings(
+            SUBSCRIPTION_MINI_APP_URL="https://app.example.com",
+            SMTP_HOST="smtp.example.com",
+            SMTP_PORT=587,
+            SMTP_USERNAME="mailer",
+            SMTP_PASSWORD="secret",
+            SMTP_FROM_EMAIL="noreply@example.com",
+        ),
+        i18n=_i18n(),
+        email_auth_service=EmailStub(),
+    )
+    ticket = SimpleNamespace(ticket_id=55, subject="Check <config> & renewal")
+    message = SimpleNamespace(
+        body="<b>Please update your app</b>",
+        body_format="html",
+        buttons=encode_support_buttons(
+            [
+                MessageButton(
+                    label="Open shop",
+                    url="https://app.example.com/home",
+                    kind="url",
+                )
+            ]
+        ),
+    )
+    user = SimpleNamespace(
+        user_id=777,
+        telegram_id=777,
+        email="alice@example.com",
+        language_code="ru",
+        is_banned=False,
+    )
+
+    asyncio.run(service.notify_support_admin_new_ticket(ticket, message, user))
+
+    assert len(sent_telegram) == 1
+    chat_id, text, markup = sent_telegram[0]
+    assert chat_id == 777
+    assert "Новое обращение от поддержки #55" in text
+    assert "<b>Тема:</b> Check &lt;config&gt; &amp; renewal" in text
+    assert "<b>Please update your app</b>" in text
+    assert [row[0].text for row in markup.inline_keyboard] == ["Open shop", "Открыть тикет"]
+    assert len(sent_emails) == 1
+    assert sent_emails[0][0] == "alice@example.com"
+    assert sent_emails[0][1].subject == "Новое обращение от поддержки #55"
+
+
+def test_notify_support_admin_new_ticket_skips_banned_users():
+    sent_telegram: list[object] = []
+
+    class BotStub:
+        async def send_message(self, **kwargs):
+            sent_telegram.append(kwargs)
+
+    service = NotificationService(
+        bot=BotStub(),
+        settings=_settings(SUBSCRIPTION_MINI_APP_URL="https://app.example.com"),
+        i18n=_i18n(),
+    )
+    ticket = SimpleNamespace(ticket_id=56, subject="Notice")
+    message = SimpleNamespace(body="Hello", body_format="text", buttons=None)
+    user = SimpleNamespace(
+        user_id=888,
+        telegram_id=888,
+        email=None,
+        language_code="en",
+        is_banned=True,
+    )
+
+    asyncio.run(service.notify_support_admin_new_ticket(ticket, message, user))
+
+    assert sent_telegram == []
