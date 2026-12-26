@@ -412,6 +412,7 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
             bonus_days=7,
             reason="promo code HELLO",
             tariff_key="standard",
+            promo_code_id=5,
         )
         consume_activation.assert_awaited_once()
         consume_kwargs = consume_activation.await_args.kwargs

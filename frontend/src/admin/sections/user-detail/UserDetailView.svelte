@@ -348,6 +348,8 @@
               {trafficLeftLabel}
               {trafficPercentValue}
               {trialSummaryText}
+              onCopyValue={(value) =>
+                usersStore.copyToClipboard(value, at("value_copied", {}, "Value copied"))}
             >
               {#snippet quickActions()}
                 <UserQuickActionsBlock

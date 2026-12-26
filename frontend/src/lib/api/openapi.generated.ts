@@ -8754,6 +8754,16 @@ export interface components {
        */
       premium_used_bytes: number | null;
       /**
+       * Promo Code
+       * @default null
+       */
+      promo_code: string | null;
+      /**
+       * Promo Code Id
+       * @default null
+       */
+      promo_code_id: number | null;
+      /**
        * Provider
        * @default null
        */

@@ -25,12 +25,7 @@ from config.subscription_periods import (
     legacy_months_to_days,
     positive_period,
 )
-from db.dal import (
-    payment_dal,
-    subscription_dal,
-    tariff_dal,
-    user_dal,
-)
+from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 
 from . import entitlement_helpers
 from ._typing import SubscriptionServiceMixinContract
@@ -713,6 +708,9 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             "status_from_panel": "ACTIVE",
             "traffic_limit_bytes": traffic_limit_bytes,
             "provider": provider,
+            "promo_code_id": entitlement_helpers.promo_code_id_for_provider(
+                provider, promo_code_id_from_payment
+            ),
             "provider_period_end_at": provider_period_end,
             "gift_terms_snapshot": order_terms.gift_entitlement_snapshot(provider, payment),
             "skip_notifications": False,

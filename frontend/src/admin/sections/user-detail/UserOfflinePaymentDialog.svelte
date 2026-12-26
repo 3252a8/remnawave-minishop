@@ -8,7 +8,7 @@
   import { unwrap } from "$lib/webapp/publicApi";
   import { billingDurationDays } from "$lib/webapp/subscriptionPeriods.js";
   import type { BillingPlan } from "$lib/webapp/tariffs.js";
-  import { subscriptionProviderLabel } from "./subscriptionSourceLabels";
+  import { subscriptionProviderWithCode } from "./subscriptionSourceLabels";
   import type { TranslateFn } from "./userDetailTypes";
 
   type Subscription = {
@@ -16,6 +16,7 @@
     start_date?: string | null;
     end_date?: string | null;
     provider?: string | null;
+    promo_code?: string | null;
   };
 
   let {
@@ -188,7 +189,7 @@
         </div>
         <div>
           <dt>{at("user_label_provider", {}, "Provider")}</dt>
-          <dd>{subscriptionProviderLabel(subscription.provider, at)}</dd>
+          <dd>{subscriptionProviderWithCode(subscription, at)}</dd>
         </div>
       </dl>
     {/if}

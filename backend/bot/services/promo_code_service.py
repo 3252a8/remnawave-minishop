@@ -643,6 +643,7 @@ class PromoCodeService:
                 bonus_days=bonus_days,
                 reason=f"promo code {applied_code}",
                 tariff_key=default_tariff_key,
+                promo_code_id=int(promo_data.promo_code_id),
             )
 
         if not new_end_date:
