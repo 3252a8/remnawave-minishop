@@ -6,6 +6,8 @@ import {
   paymentDiscountDisplay,
   paymentProviderDisplay,
   paymentPurchaseDisplay,
+  paymentTransactionCopyValue,
+  paymentTransactionId,
 } from "./paymentTable";
 import { createI18n } from "../webapp/i18n";
 import ru from "../../../../locales/ru.json";
@@ -124,5 +126,23 @@ describe("paymentPurchaseDisplay", () => {
         (item) => item.label
       )
     ).toEqual(["Premium · +12.5 GB", "Devices · +1"]);
+  });
+});
+
+describe("paymentTransactionId", () => {
+  const sampleHash = "dff9989138c117398e042b3938a6ce94c632e0eec12f042a8d67f947c8b49071";
+
+  it("prefers the hashed transaction_id over sequential payment_id", () => {
+    expect(paymentTransactionId({ payment_id: 42, transaction_id: sampleHash })).toBe(sampleHash);
+    expect(paymentTransactionCopyValue({ payment_id: 42, transaction_id: sampleHash })).toBe(
+      sampleHash
+    );
+  });
+
+  it("falls back to payment_id when transaction_id is absent", () => {
+    expect(paymentTransactionId({ payment_id: 42, transaction_id: null })).toBe("#42");
+    expect(paymentTransactionCopyValue({ payment_id: 42, transaction_id: "   " })).toBe(42);
+    expect(paymentTransactionId(null)).toBe("");
+    expect(paymentTransactionCopyValue(null)).toBeUndefined();
   });
 });

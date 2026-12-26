@@ -413,6 +413,8 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             payment_amount=payment_amount,
             end_date=None,
             provider=provider,
+            payment_db_id=payment_db_id,
+            session=session,
         )
         if active_sub is not None:
             defer_tariff_change(

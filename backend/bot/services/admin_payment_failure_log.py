@@ -28,9 +28,11 @@ async def deliver_window(ctx: PluginContext) -> None:
             (
                 await session.execute(
                     text("""
-            SELECT provider, window_start, failures, payment_id, reason
-            FROM admin_payment_failure_windows WHERE window_start < :boundary
-            ORDER BY window_start, provider LIMIT 1 FOR UPDATE SKIP LOCKED
+            SELECT w.provider, w.window_start, w.failures, w.payment_id, p.transaction_id, w.reason
+            FROM admin_payment_failure_windows AS w
+            LEFT JOIN payments AS p ON p.payment_id = w.payment_id
+            WHERE w.window_start < :boundary
+            ORDER BY w.window_start, w.provider LIMIT 1 FOR UPDATE OF w SKIP LOCKED
         """),
                     {"boundary": boundary},
                 )
@@ -40,12 +42,14 @@ async def deliver_window(ctx: PluginContext) -> None:
         )
         if row is None:
             return
+        tx_id = str(row.get("transaction_id") or "").strip()
+        display_payment_id = escape(tx_id) if tx_id else f"#{row['payment_id']}"
         message = ctx.require_i18n().gettext(
             ctx.settings.DEFAULT_LANGUAGE,
             "log_payment_failure_window",
             provider=escape(str(row["provider"])),
             count=row["failures"],
-            payment_id=row["payment_id"],
+            payment_id=display_payment_id,
             reason=escape(str(row["reason"])[:128]),
             start=row["window_start"].astimezone(UTC).strftime("%H:%M"),
         )

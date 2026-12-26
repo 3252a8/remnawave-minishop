@@ -2,6 +2,7 @@
   import { Button } from "$components/ui";
   import { Check, ChevronDown } from "$components/ui/icons";
   import { Select } from "$components/ui/primitives";
+  import { paymentTransactionId } from "$lib/admin/paymentTable.js";
   import type { SupportPayment } from "$lib/webapp/stores/supportStore.svelte";
 
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -29,7 +30,7 @@
     { value: "none", label: t("wa_support_payment_none") },
     ...payments.map((payment) => ({
       value: String(payment.payment_id),
-      label: `#${payment.payment_id} · ${payment.amount} ${payment.currency || ""} · ${payment.provider || "—"} · ${payment.created_at?.slice(0, 10) || "—"} · ${t(`wa_payment_history_state_${payment.history_state}`)}`,
+      label: `${paymentTransactionId(payment)} · ${payment.amount} ${payment.currency || ""} · ${payment.provider || "—"} · ${payment.created_at?.slice(0, 10) || "—"} · ${t(`wa_payment_history_state_${payment.history_state}`)}`,
     })),
   ]);
 

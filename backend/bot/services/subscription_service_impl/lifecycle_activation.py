@@ -171,7 +171,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             if not tariff_key:
                 logger.error("Tariff upgrade activation requires tariff_key for user %s", user_id)
                 return None
-            await self._record_payment_context(
+            upgrade_payment = await self._record_payment_context(
                 session,
                 payment_db_id,
                 sale_mode="tariff_upgrade",
@@ -196,10 +196,10 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                             db_user=db_user,
                             sale_mode="tariff_upgrade",
                             months=0,
-                            traffic_gb=None,
                             payment_amount=payment_amount,
                             end_date=sub.end_date,
                             provider=provider,
+                            payment=upgrade_payment,
                         )
             return result if isinstance(result, dict) else None
 
@@ -956,10 +956,10 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
             sale_mode="subscription",
             months=months_int,
             duration_days=fixed_duration_days,
-            traffic_gb=None,
             payment_amount=payment_amount,
             end_date=final_end_date,
             provider=provider,
+            payment=payment,
         )
 
         new_or_updated_sub.tariff_managed_external_uuid = getattr(

@@ -47,6 +47,7 @@ from bot.services.user_notification_policy import (
 )
 from db.dal import payment_dal, payment_reconciliation_dal, subscription_dal, user_dal
 from db.models import Payment, Subscription, User
+from db.payment_identity import payment_transaction_id
 
 logger = logging.getLogger(__name__)
 
@@ -553,6 +554,11 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                     public_id = getattr(user, "minishop_id", None)
                     if public_id:
                         notification_kwargs["minishop_id"] = str(public_id)
+                    tx_id = snapshot.transaction_id or payment_transaction_id(
+                        payment, user=user, minishop_id=str(public_id) if public_id else None
+                    )
+                    if tx_id:
+                        notification_kwargs["transaction_id"] = tx_id
                     if snapshot.duration_days is not None:
                         notification_kwargs["duration_days"] = snapshot.duration_days
                     if snapshot.promo_code:
@@ -654,6 +660,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                     language=language,
                     payment=payment,
                     payload=payload,
+                    user=user,
                 )
                 if payment_details:
                     message_text = translator(

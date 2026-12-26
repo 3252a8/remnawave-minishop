@@ -27,6 +27,7 @@ from bot.utils.csv_export import spreadsheet_cell
 from db.dal import payment_dal
 from db.dal.payment_user_search import payment_user_search
 from db.models import Payment, User
+from db.payment_identity import payment_transaction_id
 
 from .auth import (
     _require_admin_user_id,
@@ -361,6 +362,7 @@ async def admin_payments_export_route(request: web.Request) -> web.Response:
     writer.writerow(
         [
             "payment_id",
+            "transaction_id",
             "user_id",
             "user_label",
             "provider",
@@ -382,6 +384,7 @@ async def admin_payments_export_route(request: web.Request) -> web.Response:
                 spreadsheet_cell(value)
                 for value in [
                     p.payment_id,
+                    payment_transaction_id(p) or "",
                     p.user_id,
                     label,
                     p.provider,

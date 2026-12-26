@@ -15,6 +15,7 @@ from bot.utils.csv_export import SpreadsheetWriter
 from config.settings import Settings
 from db.dal import payment_dal
 from db.models import Payment
+from db.payment_identity import payment_transaction_id
 
 logger = logging.getLogger(__name__)
 
@@ -80,9 +81,11 @@ def format_payment_text(payment: Payment, i18n: JsonI18n, lang: str, settings: S
         )
     tariff_line = f"\nTariff: {payment.tariff_key}" if payment.tariff_key else ""
     sale_line = f"\nSale mode: {payment.sale_mode}" if payment.sale_mode else ""
+    tx_id = payment_transaction_id(payment)
+    tx_line = f"\n🧾 <code>{html.escape(tx_id)}</code>" if tx_id else ""
 
     return (
-        f"{status_emoji} <b>{payment.amount} {payment.currency}</b>\n"
+        f"{status_emoji} <b>{payment.amount} {payment.currency}</b>{tx_line}\n"
         f"👤 {user_info}\n"
         f"💳 {provider_text}\n"
         f"📅 {payment_date}\n"
@@ -223,6 +226,7 @@ async def export_payments_csv_handler(
         writer.writerow(
             [
                 _("admin_csv_payment_id"),
+                _("admin_csv_transaction_id"),
                 _("admin_csv_user_id"),
                 _("admin_csv_username"),
                 _("admin_csv_first_name"),
@@ -253,6 +257,7 @@ async def export_payments_csv_handler(
             writer.writerow(
                 [
                     payment.payment_id,
+                    payment_transaction_id(payment) or "",
                     payment.user_id,
                     payment.user.username if payment.user and payment.user.username else "",
                     payment.user.first_name if payment.user and payment.user.first_name else "",

@@ -534,7 +534,9 @@
         <tbody>
           {#each adPurchasesList as p (p.payment_id)}
             <tr>
-              <td class="admin-cell-id">#{p.payment_id}</td>
+              <td class="admin-cell-id" title={p.transaction_id || `#${p.payment_id}`}>
+                {p.transaction_id ? `${p.transaction_id.slice(0, 12)}…` : `#${p.payment_id}`}
+              </td>
               <td>{p.username || p.user_id}</td>
               <td>{p.amount.toLocaleString()} {p.currency}</td>
               <td>{p.description || "—"}</td>

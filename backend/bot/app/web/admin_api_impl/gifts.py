@@ -12,12 +12,14 @@ from bot.services.gift_revoke import GiftRevokeError, revoke_paid_gift
 from db.dal import gift_dal
 from db.gift_models import SubscriptionGift
 from db.models import Payment, User
+from db.payment_identity import payment_transaction_id
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
 
 
 class AdminGiftView(GiftView):
+    payment_transaction_id: str | None = None
     purchaser_id: int | None
     purchaser_minishop_id: str | None = None
     purchaser_label: str
@@ -54,6 +56,7 @@ class AdminGiftView(GiftView):
         public["link"] = None
         return cls(
             **public,
+            payment_transaction_id=payment_transaction_id(payment, user=buyer),
             purchaser_id=gift.purchaser_id,
             purchaser_minishop_id=(
                 str(buyer.minishop_id) if buyer and getattr(buyer, "minishop_id", None) else None

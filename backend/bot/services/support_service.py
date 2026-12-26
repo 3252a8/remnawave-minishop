@@ -340,6 +340,7 @@ class SupportService:
                     payment,
                     lang=user.language_code or self.settings.DEFAULT_LANGUAGE,
                     i18n=self.i18n,
+                    user=user,
                 )
             limit = max(0, int(support_settings.ticket_rate_limit_per_hour or 0))
             if limit:

@@ -89,6 +89,7 @@ from .chain_0160_audience_sources import CHAIN_0160_AUDIENCE_SOURCES
 from .chain_0161_audience_ended_purchases import CHAIN_0161_AUDIENCE_ENDED_PURCHASES
 from .chain_0162_broadcast_channels import CHAIN_0162_BROADCAST_CHANNELS
 from .chain_0163_support_help import CHAIN_0163_SUPPORT_HELP
+from .chain_0164_payment_transaction_id import CHAIN_0164_PAYMENT_TRANSACTION_ID
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -178,4 +179,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0161_AUDIENCE_ENDED_PURCHASES,
     *CHAIN_0162_BROADCAST_CHANNELS,
     *CHAIN_0163_SUPPORT_HELP,
+    *CHAIN_0164_PAYMENT_TRANSACTION_ID,
 ]
