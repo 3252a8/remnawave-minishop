@@ -83,17 +83,22 @@ class WataReconciliationWorker:
             candidates = [detached_payment_snapshot(payment) for payment in payments]
 
         for candidate in candidates:
-            if not self.wata_service.payment_link_expired_locally(
-                candidate,
-                grace_seconds=self._grace_seconds(),
-            ):
-                continue
             try:
-                await self._reconcile_candidate(candidate.payment_id)
+                if not self.wata_service.payment_link_expired_locally(
+                    candidate,
+                    grace_seconds=self._grace_seconds(),
+                ):
+                    await self._defer_candidate(candidate.payment_id)
+                    continue
+                resolved = await self._reconcile_candidate(candidate.payment_id)
             except Exception:
+                await self._defer_candidate(candidate.payment_id)
                 logger.exception("Failed to reconcile Wata payment %s", candidate.payment_id)
+            else:
+                if not resolved:
+                    await self._defer_candidate(candidate.payment_id)
 
-    async def _reconcile_candidate(self, payment_id: int) -> None:
+    async def _reconcile_candidate(self, payment_id: int) -> bool:
         async with self.session_factory() as session:
             payment = await payment_dal.get_payment_by_db_id(
                 session,
@@ -101,12 +106,26 @@ class WataReconciliationWorker:
                 fresh=True,
             )
             if payment is None:
-                return
+                return True
             payment_snapshot = detached_payment_snapshot(payment)
+            if not wata_reconciliation_dal.is_reconcilable_status(payment_snapshot.status):
+                return True
             if not self.wata_service.payment_link_expired_locally(
                 payment_snapshot,
                 grace_seconds=self._grace_seconds(),
             ):
-                return
+                return False
             await session.rollback()
-            await self.wata_service.refresh_payment_status(session, payment_snapshot)
+            refreshed = await self.wata_service.refresh_payment_status(session, payment_snapshot)
+            status = getattr(refreshed, "status", None)
+            if isinstance(status, str) and status.strip():
+                return not wata_reconciliation_dal.is_reconcilable_status(status)
+            return False
+
+    async def _defer_candidate(self, payment_id: int) -> None:
+        try:
+            async with self.session_factory() as session:
+                await wata_reconciliation_dal.mark_reconciliation_checked(session, payment_id)
+                await session.commit()
+        except Exception:
+            logger.exception("Failed to mark Wata payment %s as checked", payment_id)
