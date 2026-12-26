@@ -19,6 +19,11 @@ from bot.services.subscription_suspension import (
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok, _serialize_subscription
+from .subscription_promo_codes import (
+    SubscriptionPromoInfo,
+    is_promo_subscription_provider,
+    resolve_subscription_promo_code,
+)
 from .user_panel_account import user_panel_service
 from .user_schemas import AdminSubscriptionOut
 
@@ -59,4 +64,21 @@ async def admin_user_subscription_suspension_route(request: web.Request) -> web.
     except SubscriptionOperationError as exc:
         status = {"forbidden": 403, "not_found": 404, "panel_status_update_failed": 502}
         return _error(status.get(exc.code, 409), exc.code)
-    return _ok({"subscription": _serialize_subscription(sub)})
+    promo: SubscriptionPromoInfo | None = None
+    if is_promo_subscription_provider(sub):
+        async_session_factory = get_session_factory(request)
+        async with async_session_factory() as session:
+            promo = await resolve_subscription_promo_code(session, sub)
+    return _ok(
+        {
+            "subscription": (
+                _serialize_subscription(
+                    sub,
+                    promo_code_id=promo.promo_code_id,
+                    promo_code=promo.promo_code,
+                )
+                if promo is not None
+                else _serialize_subscription(sub)
+            )
+        }
+    )

@@ -1,7 +1,9 @@
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from aiohttp import web
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import (
@@ -37,6 +39,7 @@ from .schemas import (
     AdminUserTrafficGrantBody,
     AdminUserTrafficStrategyBody,
 )
+from .subscription_promo_codes import resolve_subscription_promo_code
 from .users_ban import admin_user_ban_route as admin_user_ban_route
 from .users_communication import (
     admin_user_message_preview_route as admin_user_message_preview_route,
@@ -53,6 +56,20 @@ from .users_listing import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+async def _serialize_subscription_for_session(
+    session: AsyncSession,
+    sub: Any,
+) -> dict[str, Any]:
+    promo = await resolve_subscription_promo_code(session, sub)
+    if promo is None:
+        return _serialize_subscription(sub)
+    return _serialize_subscription(
+        sub,
+        promo_code_id=promo.promo_code_id,
+        promo_code=promo.promo_code,
+    )
 
 
 async def _is_panel_user_confirmed_absent(panel_service: object, panel_uuid: str) -> bool:
@@ -394,9 +411,10 @@ async def admin_user_premium_override_route(request: web.Request) -> web.Respons
         )
         await session.commit()
         await session.refresh(active)
+        subscription_payload = await _serialize_subscription_for_session(session, active)
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
-    return _ok({"subscription": _serialize_subscription(active)})
+    return _ok({"subscription": subscription_payload})
 
 
 async def admin_user_regular_traffic_override_route(request: web.Request) -> web.Response:
@@ -459,9 +477,10 @@ async def admin_user_regular_traffic_override_route(request: web.Request) -> web
         )
         await session.commit()
         await session.refresh(active)
+        subscription_payload = await _serialize_subscription_for_session(session, active)
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
-    return _ok({"subscription": _serialize_subscription(active)})
+    return _ok({"subscription": subscription_payload})
 
 
 async def admin_user_traffic_strategy_route(request: web.Request) -> web.Response:
@@ -568,9 +587,9 @@ async def admin_user_traffic_strategy_route(request: web.Request) -> web.Respons
         )
         await session.commit()
         await session.refresh(active)
+        subscription_payload = await _serialize_subscription_for_session(session, active)
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
-    subscription_payload = _serialize_subscription(active)
     _decorate_admin_subscription_traffic_strategy(
         subscription_payload,
         settings,
@@ -652,9 +671,10 @@ async def admin_user_hwid_device_limit_route(request: web.Request) -> web.Respon
         )
         await session.commit()
         await session.refresh(active)
+        subscription_payload = await _serialize_subscription_for_session(session, active)
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
-    return _ok({"subscription": _serialize_subscription(active)})
+    return _ok({"subscription": subscription_payload})
 
 
 async def admin_user_traffic_grant_route(request: web.Request) -> web.Response:
@@ -728,11 +748,14 @@ async def admin_user_traffic_grant_route(request: web.Request) -> web.Response:
         await session.commit()
 
         refreshed = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
+        subscription_payload = (
+            await _serialize_subscription_for_session(session, refreshed) if refreshed else None
+        )
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
     return _ok(
         {
-            "subscription": _serialize_subscription(refreshed) if refreshed else None,
+            "subscription": subscription_payload,
             "grant": {
                 "kind": kind,
                 "granted_bytes": grant_bytes,
@@ -834,11 +857,14 @@ async def admin_user_extend_route(request: web.Request) -> web.Response:
         await session.commit()
 
         refreshed = await subscription_dal.get_active_subscription_by_user_id(session, target_id)
+        subscription_payload = (
+            await _serialize_subscription_for_session(session, refreshed) if refreshed else None
+        )
 
     await _invalidate_after_admin_user_mutation(settings, target_id)
     return _ok(
         {
-            "subscription": _serialize_subscription(refreshed) if refreshed else None,
+            "subscription": subscription_payload,
         }
     )
 
@@ -904,7 +930,7 @@ async def admin_user_tariff_route(request: web.Request) -> web.Response:
                 "target_user_id": target_id,
             },
         )
-        subscription_payload = _serialize_subscription(refreshed)
+        subscription_payload = await _serialize_subscription_for_session(session, refreshed)
         await session.commit()
 
     await _invalidate_after_admin_user_mutation(settings, target_id)

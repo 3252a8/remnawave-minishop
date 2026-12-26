@@ -86,6 +86,8 @@ def test_serialize_subscription_matches_legacy_contract():
         "is_trial": False,
         "auto_renew_enabled": True,
         "provider": "stripe",
+        "promo_code_id": None,
+        "promo_code": None,
         "is_throttled": False,
         "billing_model": None,
         "traffic_limit_strategy": None,
@@ -117,3 +119,21 @@ def test_serialize_subscription_premium_limit_is_sum_of_components():
         )
     )
     assert result["premium_limit_bytes"] == 124
+
+
+def test_serialize_subscription_promo_code_only_emitted_for_promo_provider():
+    promo_result = _serialize_subscription(
+        _subscription(provider="promo", promo_code_id=9),
+        promo_code_id=9,
+        promo_code="WELCOME14",
+    )
+    assert promo_result["promo_code_id"] == 9
+    assert promo_result["promo_code"] == "WELCOME14"
+
+    paid_result = _serialize_subscription(
+        _subscription(provider="stripe", promo_code_id=9),
+        promo_code_id=9,
+        promo_code="WELCOME14",
+    )
+    assert paid_result["promo_code_id"] is None
+    assert paid_result["promo_code"] is None

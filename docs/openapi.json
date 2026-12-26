@@ -7253,6 +7253,30 @@
             "default": null,
             "title": "Premium Used Bytes"
           },
+          "promo_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promo Code"
+          },
+          "promo_code_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Promo Code Id"
+          },
           "provider": {
             "anyOf": [
               {

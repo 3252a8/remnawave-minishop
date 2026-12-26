@@ -14,7 +14,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from bot.handlers.admin.sync_admin_runner import perform_sync
 from bot.middlewares.i18n import JsonI18n
 from bot.services.panel_identity_match import panel_origin_fingerprint
-from db.models import Base, PanelSyncStatus, Subscription, User, UserPanelSquadOverride
+from db.models import (
+    Base,
+    PanelSyncStatus,
+    PromoCode,
+    Subscription,
+    User,
+    UserPanelSquadOverride,
+)
+from db.partner_models import PartnerProfile
 from tests.support.settings_stub import settings_stub
 
 DATABASE_URL = os.environ.get("CORE_PERFORMANCE_TEST_DATABASE_URL", "")
@@ -39,6 +47,8 @@ def test_bulk_sync_relinks_history_and_preserves_paid_state(identity, purchase_d
                         connection,
                         tables=[
                             User.__table__,
+                            PartnerProfile.__table__,
+                            PromoCode.__table__,
                             Subscription.__table__,
                             UserPanelSquadOverride.__table__,
                             PanelSyncStatus.__table__,

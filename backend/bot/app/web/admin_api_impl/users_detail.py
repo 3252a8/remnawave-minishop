@@ -54,6 +54,7 @@ from .common import (
 from .panel_links import build_panel_user_admin_url
 from .schemas import AdminTelegramNotificationsOut, AdminUserTrialOut
 from .squad_override_schemas import AdminPanelSquadOverridesOut
+from .subscription_promo_codes import SubscriptionPromoInfo, resolve_subscription_promo_codes
 from .user_device_summary import build_admin_user_hwid_devices
 from .users_common import _bulk_user_avatar_keys, _serialize_admin_user_with_avatar
 
@@ -196,6 +197,20 @@ def _serialize_trial_summary(user: User, trial_subs: list[Subscription]) -> dict
     return AdminUserTrialOut.from_orm_trial(user, trial_subs).model_dump(mode="json")
 
 
+def _serialize_subscription_with_promo(
+    sub: Subscription,
+    promo_codes_by_sub: dict[int, SubscriptionPromoInfo],
+) -> dict[str, Any]:
+    promo = promo_codes_by_sub.get(int(sub.subscription_id))
+    if promo is None:
+        return _serialize_subscription(sub)
+    return _serialize_subscription(
+        sub,
+        promo_code_id=promo.promo_code_id,
+        promo_code=promo.promo_code,
+    )
+
+
 async def admin_user_detail_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     identifier = request.match_info["user_id"]
@@ -232,6 +247,10 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
             .limit(20)
         )
         latest_subs = (await session.execute(latest_subs_stmt)).scalars().all()
+        promo_codes_by_sub = await resolve_subscription_promo_codes(
+            session,
+            [sub for sub in (active_sub, suspended_sub, *latest_subs) if sub is not None],
+        )
         trial_subs_stmt = (
             select(Subscription)
             .where(
@@ -430,7 +449,9 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         active_subscription=active_sub,
         settings=settings,
     )
-    active_subscription_payload = _serialize_subscription(active_sub) if active_sub else None
+    active_subscription_payload = (
+        _serialize_subscription_with_promo(active_sub, promo_codes_by_sub) if active_sub else None
+    )
     if active_subscription_payload is not None:
         _decorate_admin_subscription_traffic_strategy(
             active_subscription_payload,
@@ -468,10 +489,15 @@ async def admin_user_detail_route(request: web.Request) -> web.Response:
         {
             "user": serialized_user,
             "active_subscription": active_subscription_payload,
-            "suspended_subscription": _serialize_subscription(suspended_sub)
-            if suspended_sub
-            else None,
-            "subscriptions": [_serialize_subscription(s) for s in (latest_subs or [])],
+            "suspended_subscription": (
+                _serialize_subscription_with_promo(suspended_sub, promo_codes_by_sub)
+                if suspended_sub
+                else None
+            ),
+            "subscriptions": [
+                _serialize_subscription_with_promo(s, promo_codes_by_sub)
+                for s in (latest_subs or [])
+            ],
             "trial": trial_payload,
             "total_paid": float(total_paid),
             "payments_by_currency": payment_totals.get("by_currency", {}),

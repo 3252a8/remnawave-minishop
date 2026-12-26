@@ -144,6 +144,7 @@ class TrialSubscriptionMixin(SubscriptionServiceMixinContract):
             "balance_renewal_tariff_key": None,
             "balance_renewal_duration_days": None,
             "provider": "trial",
+            "promo_code_id": None,
             # Short trial: only warn a few hours before it ends, not days ahead.
             "suppress_early_expiry_notifications": True,
         }

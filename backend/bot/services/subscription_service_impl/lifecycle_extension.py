@@ -29,8 +29,13 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
         tariff_key: str | None = None,
         apply_tariff_hwid_limit: bool = False,
         target_end_date: datetime | None = None,
+        promo_code_id: int | None = None,
     ) -> datetime | None:
         reason_lower = (reason or "").lower()
+        resolved_provider = entitlement_helpers.bonus_provider_for_reason(reason_lower)
+        resolved_promo_code_id = entitlement_helpers.promo_code_id_for_provider(
+            resolved_provider, promo_code_id
+        )
         apply_main_traffic_limit = any(
             keyword in reason_lower for keyword in ("admin", "promo code", "referral", "bonus")
         )
@@ -212,7 +217,8 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 "is_active": True,
                 "status_from_panel": "ACTIVE_BONUS",
                 "traffic_limit_bytes": traffic_limit,
-                "provider": entitlement_helpers.bonus_provider_for_reason(reason_lower),
+                "provider": resolved_provider,
+                "promo_code_id": resolved_promo_code_id,
                 "auto_renew_enabled": False,
                 "tariff_key": bonus_tariff.key if bonus_tariff else None,
                 "tier_baseline_bytes": bonus_tariff.monthly_bytes if bonus_tariff else None,
@@ -255,6 +261,7 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
             }
             for attr in (
                 "provider",
+                "promo_code_id",
                 "auto_renew_enabled",
                 "tariff_key",
                 "effective_monthly_price_rub",
@@ -361,7 +368,8 @@ class SubscriptionLifecycleExtensionMixin(SubscriptionServiceMixinContract):
                 }
                 if active_is_trial:
                     admin_update_data.update(
-                        provider=entitlement_helpers.bonus_provider_for_reason(reason_lower),
+                        provider=resolved_provider,
+                        promo_code_id=resolved_promo_code_id,
                         status_from_panel="ACTIVE_BONUS",
                         auto_renew_enabled=False,
                     )

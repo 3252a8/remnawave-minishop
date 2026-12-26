@@ -58,6 +58,9 @@ class Subscription(SubscriptionRenewalColumns, Base):
     last_connected_at = Column(DateTime(timezone=True), nullable=True)
     last_notification_sent = Column(DateTime(timezone=True), nullable=True)
     provider = Column(String, nullable=True)
+    promo_code_id = Column(
+        Integer, ForeignKey("promo_codes.promo_code_id", ondelete="SET NULL"), nullable=True
+    )
     # End of a provider-measured term (Tribute) as the provider reported it. The
     # local end may lie beyond it by days carried over or granted locally, which a
     # renewal of that term keeps.

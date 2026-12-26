@@ -183,6 +183,7 @@ async def record_offline_payment(
     # A paid subscription keeps its original provider for recurring charges.
     if unpaid or trial:
         active.provider = OFFLINE_PROVIDER
+        active.promo_code_id = None
         # Grant markers would discard paid time during account merges.
         if active.status_from_panel in {"ACTIVE_BONUS", "ACTIVE_MERGED_FREE_GRANT"}:
             active.status_from_panel = "ACTIVE"

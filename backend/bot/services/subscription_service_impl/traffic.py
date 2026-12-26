@@ -19,6 +19,7 @@ from .entitlement_helpers import (
     defer_tariff_change,
     immutable_subscription_start,
     panel_user_create_options,
+    promo_code_id_for_provider,
 )
 from .hwid_limits import HwidDeviceLimits, resolve_hwid_base_limit
 
@@ -270,6 +271,7 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             "traffic_limit_bytes": new_limit,
             "traffic_used_bytes": current_used,
             "provider": provider,
+            "promo_code_id": promo_code_id_for_provider(provider, promo_code_id_from_payment),
             "skip_notifications": True,
             "auto_renew_enabled": False,
             "tariff_key": tariff.key if tariff else None,

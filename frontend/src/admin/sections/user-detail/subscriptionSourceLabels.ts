@@ -1,6 +1,13 @@
 import { paymentProviderLabel } from "$lib/admin/paymentTable.js";
 
 type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
+type SubscriptionSourceLike =
+  | {
+      provider?: unknown;
+      promo_code?: unknown;
+    }
+  | null
+  | undefined;
 
 /** Subscription providers that are not payment methods. */
 const SUBSCRIPTION_SOURCES: Record<string, [key: string, fallback: string]> = {
@@ -26,6 +33,20 @@ export function subscriptionProviderLabel(provider: unknown, at: Translate): str
   if (!raw) return "—";
   const source = SUBSCRIPTION_SOURCES[raw.toLowerCase()];
   return source ? at(source[0], {}, source[1]) : paymentProviderLabel(raw, at);
+}
+
+/** Activation promo code when the subscription was granted by a promo code. */
+export function subscriptionActivationPromoCode(sub: SubscriptionSourceLike): string {
+  const provider = typeof sub?.provider === "string" ? sub.provider.trim().toLowerCase() : "";
+  if (provider !== "promo") return "";
+  return typeof sub?.promo_code === "string" ? sub.promo_code.trim() : "";
+}
+
+/** Plain-text provider label with the activation promo code when available. */
+export function subscriptionProviderWithCode(sub: SubscriptionSourceLike, at: Translate): string {
+  const label = subscriptionProviderLabel(sub?.provider, at);
+  const code = subscriptionActivationPromoCode(sub);
+  return code ? `${label} · ${code}` : label;
 }
 
 /** How the tariff got bound to the subscription; unknown future values stay readable as-is. */

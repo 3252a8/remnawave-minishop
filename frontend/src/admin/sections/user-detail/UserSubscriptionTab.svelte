@@ -3,6 +3,7 @@
   import {
     AdminBadge,
     AdminButton,
+    AdminCopyableValue,
     AdminSectionHeader,
     AdminTrafficCard,
   } from "$components/patterns/admin/index.js";
@@ -10,7 +11,11 @@
   import type { AdminUserDetail } from "$lib/admin/stores/usersStoreState";
   import { isUnpaidSubscription } from "$lib/webapp/subscriptionSources";
   import type { DateFormatter, TranslateFn } from "./userDetailTypes";
-  import { subscriptionProviderLabel, tariffBindingSourceLabel } from "./subscriptionSourceLabels";
+  import {
+    subscriptionActivationPromoCode,
+    subscriptionProviderLabel,
+    tariffBindingSourceLabel,
+  } from "./subscriptionSourceLabels";
   import UserOfflinePaymentDialog from "./UserOfflinePaymentDialog.svelte";
 
   let {
@@ -24,6 +29,7 @@
     trafficLeftLabel,
     trafficPercentValue,
     trialSummaryText,
+    onCopyValue,
     quickActions,
   }: {
     at: TranslateFn;
@@ -36,11 +42,15 @@
     trafficLeftLabel: (used: unknown, limit: unknown) => string;
     trafficPercentValue: (left: unknown, total: unknown) => number;
     trialSummaryText: (trial: Record<string, unknown> | null | undefined) => string;
+    onCopyValue?: (value: string) => void;
     quickActions?: Snippet;
   } = $props();
 
   let offlinePayment = $state<"extend" | "mark" | null>(null);
   const unpaid = $derived(isUnpaidSubscription(openedUserDetail.active_subscription));
+  const activationPromoCode = $derived(
+    subscriptionActivationPromoCode(openedUserDetail.active_subscription)
+  );
 </script>
 
 <Tabs.Content value="subscription" class="admin-tabs-content">
@@ -78,7 +88,14 @@
           >{subscriptionProviderLabel(
             openedUserDetail.active_subscription.provider,
             at
-          )}{#if unpaid}<AdminBadge variant="warning"
+          )}{#if activationPromoCode}<AdminCopyableValue
+              wrap
+              class="admin-user-subscription-promo-code"
+              value={activationPromoCode}
+              copyLabel={at("copy_value", { value: activationPromoCode }, "Copy {value}")}
+              kind="promo-code"
+              oncopy={(value) => onCopyValue?.(value)}
+            />{/if}{#if unpaid}<AdminBadge variant="warning"
               >{at("user_subscription_unpaid", {}, "Not paid")}</AdminBadge
             >{/if}</strong
         >
@@ -277,6 +294,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+  }
+
+  .admin-user-subscription-provider :global(.admin-user-subscription-promo-code) {
+    margin: 0;
+    padding: 1px 6px;
+    border: 1px solid var(--admin-border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
   }
 
   .admin-user-unpaid-note {
