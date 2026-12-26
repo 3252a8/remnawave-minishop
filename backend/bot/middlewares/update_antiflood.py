@@ -31,6 +31,7 @@ EXPENSIVE_CALLBACK_PREFIXES = (
     "pay_",
     "trial_action:confirm_activate",
     "main_action:request_trial",
+    "main_action:continue_trial",
     "main_action:apply_promo",
     "main_action:bot_apply_promo",
     "tariff_change:apply:",
@@ -44,6 +45,7 @@ EXPENSIVE_CALLBACK_PREFIXES = (
 TRIAL_CALLBACK_PREFIXES = (
     "trial_action:confirm_activate",
     "main_action:request_trial",
+    "main_action:continue_trial",
 )
 
 
