@@ -161,6 +161,33 @@ async def process_subscription_days_handler(
     await state.clear()
 
 
+_HTML_PARSE_ERROR_TOKENS = (
+    "can't parse entities",
+    "parse entities",
+    "can't parse message text",
+    "unsupported start tag",
+    "unexpected end tag",
+    "can't find end tag",
+)
+
+
+def _is_telegram_html_parse_error(exc: TelegramBadRequest) -> bool:
+    message = str(exc.message or exc).lower()
+    return any(token in message for token in _HTML_PARSE_ERROR_TOKENS)
+
+
+def _direct_message_cancel_keyboard(
+    i18n: JsonI18n,
+    lang: str,
+    user_id: int,
+    card_origin: str,
+) -> types.InlineKeyboardMarkup:
+    cancel_target = f"uc:{user_id}:{card_origin}" if card_origin else f"uc:{user_id}"
+    if len(cancel_target) > 64:
+        cancel_target = f"uc:{user_id}"
+    return get_admin_back_keyboard(lang, i18n, cancel_target, "cancel_button")
+
+
 @router.message(AdminStates.waiting_for_direct_message_to_user)
 async def process_direct_message_handler(
     message: types.Message,
@@ -196,6 +223,12 @@ async def process_direct_message_handler(
         target_user = await user_dal.get_user_by_id(session, target_user_id)
         if not target_user:
             await message.answer("Target user not found")
+            await state.clear()
+            return
+
+        target_telegram_id = target_user.telegram_id
+        if not target_telegram_id:
+            await message.answer(_("admin_error_no_telegram_account"))
             await state.clear()
             return
 
@@ -259,19 +292,35 @@ async def process_direct_message_handler(
         try:
             await send_direct_message(
                 bot,
-                target_user_id,
+                int(target_telegram_id),
                 content,
                 extra_text=admin_signature,
                 parse_mode="HTML",
                 disable_web_page_preview=True,
             )
         except TelegramBadRequest as e:
-            await message.answer(
-                _(
-                    "admin_broadcast_invalid_html",
-                    error=str(e),
+            if _is_telegram_html_parse_error(e):
+                await message.answer(
+                    _(
+                        "admin_broadcast_invalid_html",
+                        error=str(e),
+                    ),
+                    reply_markup=_direct_message_cancel_keyboard(
+                        i18n,
+                        current_lang,
+                        target_user.user_id,
+                        str(data.get("card_origin") or ""),
+                    ),
                 )
+                return
+            logger.warning(
+                "Error sending direct message to user %s (telegram_id=%s): %s",
+                target_user_id,
+                target_telegram_id,
+                e,
             )
+            await message.answer(_("admin_user_message_sent_error"))
+            await state.clear()
             return
 
         # Confirm to admin
