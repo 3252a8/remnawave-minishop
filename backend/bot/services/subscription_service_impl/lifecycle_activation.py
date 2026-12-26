@@ -23,6 +23,7 @@ from config.subscription_periods import (
     add_period_days,
     days_to_legacy_months,
     legacy_months_to_days,
+    payment_uses_fixed_days,
     positive_period,
 )
 from db.dal import (
@@ -218,7 +219,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
         payment = period_payment
         fixed_duration_days = (
             positive_period(payment.subscription_duration_days)
-            if payment is not None and getattr(payment, "period_semantics", None) == "fixed_days"
+            if payment is not None and payment_uses_fixed_days(payment)
             else None
         )
         checkout_grants = checkout_addon_grants(

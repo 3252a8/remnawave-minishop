@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.promo_policies import PromoRedemptionContext, evaluate_promo_access
 from bot.services.promo_effects import PromoEffects, summarize_effects
-from config.subscription_periods import legacy_months_to_days
+from config.subscription_periods import legacy_months_to_days, payment_uses_fixed_days
 from db.dal import promo_code_dal
 from db.dal.promo_usage_dal import PromoUserLimit, can_repeat_activation
 
@@ -118,7 +118,7 @@ async def consume_payment_promo(
 
     duration_days = (
         getattr(payment, "subscription_duration_days", None)
-        if getattr(payment, "period_semantics", None) == "fixed_days"
+        if payment_uses_fixed_days(payment)
         else None
     )
     if (

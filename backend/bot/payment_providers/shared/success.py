@@ -35,6 +35,7 @@ from bot.services.user_notification_policy import (
 from bot.utils.config_link import prepare_config_links
 from bot.utils.install_links import ensure_user_install_guide_links
 from bot.utils.text_sanitizer import sanitize_display_name, username_for_display
+from config.subscription_periods import payment_uses_fixed_days
 from db.dal import (
     auto_renew_dal,
     message_log_dal,
@@ -649,7 +650,7 @@ async def finalize_successful_payment(
                         skip_if_active_before_payment=False,
                         tariff_key=effective_tariff_key,
                         duration_days=getattr(locked_payment, "subscription_duration_days", None)
-                        if getattr(locked_payment, "period_semantics", None) == "fixed_days"
+                        if payment_uses_fixed_days(locked_payment)
                         else None,
                         defer=True,
                     )
@@ -815,7 +816,7 @@ async def finalize_successful_payment(
         SuccessMessage(
             translator=translator,
             duration_days=getattr(locked_payment, "subscription_duration_days", None)
-            if getattr(locked_payment, "period_semantics", None) == "fixed_days"
+            if payment_uses_fixed_days(locked_payment)
             else None,
             sale_mode=req.sale_mode,
             months=(

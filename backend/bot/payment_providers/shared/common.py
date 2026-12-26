@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.subscription_periods import (
     days_to_legacy_months,
+    payment_uses_fixed_days,
     positive_period,
     sale_mode_duration_days,
 )
@@ -325,7 +326,7 @@ def payment_units_for_activation(payment: Any, sale_mode: str) -> Any:
             or getattr(payment, "subscription_duration_months", None)
             or 1
         )
-    if getattr(payment, "period_semantics", None) == "fixed_days":
+    if payment_uses_fixed_days(payment):
         return days_to_legacy_months(getattr(payment, "subscription_duration_days", None)) or 0
     return getattr(payment, "subscription_duration_months", None) or 1
 

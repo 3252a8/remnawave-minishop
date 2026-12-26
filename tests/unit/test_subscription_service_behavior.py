@@ -2576,7 +2576,15 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                 self.assertEqual(sub_payload["provider_period_end_at"], anchor)
 
     async def test_fixed_day_order_ignores_callback_months_and_current_catalog_periods(self):
-        for days, is_gift in ((7, False), (365, False), (7, True), (365, True)):
+        from bot.payment_providers.shared.common import payment_units_for_activation
+
+        for days, is_gift, semantics in (
+            (7, False, "fixed_days"),
+            (7, False, "provider_managed"),
+            (365, False, "fixed_days"),
+            (7, True, "fixed_days"),
+            (365, True, "fixed_days"),
+        ):
             with tempfile.TemporaryDirectory() as tmpdir:
                 settings = _make_settings(_tariffs_config_payload(), tmpdir)
                 service = _make_service(settings)
@@ -2614,8 +2622,8 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                     subscription_terms_snapshot=frozen,
                     tariff_key="standard",
                     subscription_duration_days=days,
-                    subscription_duration_months=None,
-                    period_semantics="fixed_days",
+                    subscription_duration_months=0 if semantics == "provider_managed" else None,
+                    period_semantics=semantics,
                     purchased_hwid_devices=1,
                     hwid_valid_from=current_end,
                     hwid_valid_until=current_end + timedelta(days=30),
@@ -2623,6 +2631,10 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                     hwid_pricing_period_months=1,
                     hwid_proration_ratio=1.0,
                 )
+                if semantics == "provider_managed":
+                    self.assertEqual(
+                        payment_units_for_activation(payment, f"subscription@standard|d{days}"), 0
+                    )
                 db_user = SimpleNamespace(
                     user_id=42,
                     panel_user_uuid="panel-user",
@@ -2674,7 +2686,7 @@ class SubscriptionServiceActivationDispatchTests(unittest.IsolatedAsyncioTestCas
                     result = await service.activate_subscription(
                         session=AsyncMock(),
                         user_id=42,
-                        months=999,
+                        months=0 if semantics == "provider_managed" else 999,
                         payment_amount=150,
                         payment_db_id=99,
                         sale_mode="subscription@standard",

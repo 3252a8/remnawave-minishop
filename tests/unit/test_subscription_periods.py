@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from config.subscription_periods import (
     duration_label_parts,
     legacy_months_to_days,
     multiplied_bonus_days,
+    payment_uses_fixed_days,
     positive_period,
     resolve_period_days,
 )
@@ -89,3 +91,18 @@ def test_catalog_conversion_preserves_money_bonus_days_and_device_units() -> Non
     assert tariff["addon_period_factors"]["365"] == 12
     assert normalize_tariff_catalog(normalized) == normalized
     assert catalog["tariffs"][0]["enabled_periods"] == [1, 12]
+
+
+@pytest.mark.parametrize(
+    ("semantics", "days", "expected"),
+    [
+        ("fixed_days", 7, True),
+        ("provider_managed", 7, True),
+        ("provider_managed", None, False),
+        ("calendar_months", 365, False),
+        (None, None, False),
+    ],
+)
+def test_payment_uses_fixed_days(semantics: str | None, days: int | None, expected: bool) -> None:
+    order = SimpleNamespace(period_semantics=semantics, subscription_duration_days=days)
+    assert payment_uses_fixed_days(order) is expected

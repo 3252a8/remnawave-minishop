@@ -7,6 +7,8 @@ import pytest
 
 from bot.payment_providers.shared import managed_mandates as runtime
 from bot.payment_providers.shared.link_flow import CreatePaymentRequest
+from db.dal.payment_periods import normalize_payment_period
+from db.models import Payment
 
 
 class Session:
@@ -121,9 +123,18 @@ def test_provider_timestamp_without_offset_is_moscow():
     assert result == datetime(2026, 10, 9, 9, tzinfo=UTC)
 
 
-@pytest.mark.parametrize("initial_charge,finalized", [(None, True), ("first", True), (None, False)])
+@pytest.mark.parametrize(
+    "initial_charge,finalized,provider,days,months,claimed_semantics",
+    [
+        (None, True, "cryptomus_subscription", 90, 3, None),
+        ("first", True, "cryptomus_subscription", 7, None, "provider_managed"),
+        ("first", True, "cispay_subscription_card", 45, None, None),
+        ("first", True, "cispay_subscription_sbp", 30, 1, None),
+        (None, False, "cryptomus_subscription", 90, 3, None),
+    ],
+)
 def test_first_and_later_cycles_use_frozen_order_and_retry_failed_activation(
-    monkeypatch, initial_charge, finalized
+    monkeypatch, initial_charge, finalized, provider, days, months, claimed_semantics
 ):
     service = SimpleNamespace(
         async_session_factory=Session(),
@@ -137,24 +148,26 @@ def test_first_and_later_cycles_use_frozen_order_and_retry_failed_activation(
         anchor_payment_id=77,
         user_id=42,
         initial_charge_id=initial_charge,
-        period_days=90,
+        period_days=days,
         status="active",
         last_charge_at=datetime(2026, 9, 1, tzinfo=UTC).replace(tzinfo=None),
     )
     anchor = SimpleNamespace(
         payment_id=77,
         user_id=42,
-        provider="cryptomus_subscription",
+        provider=provider,
         amount=150,
         currency="RUB",
         description="Frozen quote",
-        sale_mode="subscription",
+        sale_mode=f"subscription|d{days}",
         tariff_key="old_tariff",
-        subscription_duration_months=3,
+        subscription_duration_months=None,
         subscription_terms_snapshot={"frozen": True},
         idempotence_key=None,
     )
-    renewal = SimpleNamespace(payment_id=78)
+    renewal = SimpleNamespace(
+        payment_id=78, period_semantics=claimed_semantics, subscription_duration_months=0
+    )
     monkeypatch.setattr(runtime.provider_mandate_dal, "get_mandate", AsyncMock(return_value=record))
     monkeypatch.setattr(runtime.payment_dal, "get_payment_by_db_id", AsyncMock(return_value=anchor))
     monkeypatch.setattr(
@@ -174,7 +187,7 @@ def test_first_and_later_cycles_use_frozen_order_and_retry_failed_activation(
         asyncio.run(
             runtime.settle_managed_charge(
                 service,
-                provider="cryptomus_subscription",
+                provider=provider,
                 remote_id="mandate",
                 charge_id="second",
                 amount=150,
@@ -186,7 +199,7 @@ def test_first_and_later_cycles_use_frozen_order_and_retry_failed_activation(
         is finalized
     )
     request = finalize.call_args.args[0]
-    assert request.amount == 150 and request.months == 3 and request.user_id == 42
+    assert request.amount == 150 and request.months == (months or 0) and request.user_id == 42
     assert record.last_charge_at == datetime(2026, 10, 1, tzinfo=UTC)
     if initial_charge is None:
         create.assert_not_awaited()
@@ -194,10 +207,21 @@ def test_first_and_later_cycles_use_frozen_order_and_retry_failed_activation(
         assert claim.call_args.kwargs["provider_payment_id"] == "mandate"
     else:
         frozen = create.call_args.args[1]
-        assert frozen["subscription_duration_days"] == 90
+        assert (
+            frozen["period_semantics"],
+            frozen["subscription_duration_days"],
+            frozen["subscription_duration_months"],
+        ) == ("fixed_days", days, months)
+        assert Payment(**normalize_payment_period(frozen)).period_semantics == "fixed_days"
         assert frozen["subscription_terms_snapshot"] == {"frozen": True}
         assert frozen["is_auto_renew"]
         assert claim.call_args.kwargs["provider_payment_id"] == "second"
+        if claimed_semantics == "provider_managed":
+            assert (
+                renewal.period_semantics,
+                renewal.subscription_duration_days,
+                renewal.subscription_duration_months,
+            ) == ("fixed_days", days, months)
     assert mirror.await_count == int(finalized)
 
 

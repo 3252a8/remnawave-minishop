@@ -13,7 +13,12 @@ from typing import Any
 
 from sqlalchemy import select
 
-from config.subscription_periods import legacy_months_to_days, sale_mode_duration_days
+from config.subscription_periods import (
+    days_to_legacy_months,
+    legacy_months_to_days,
+    positive_period,
+    sale_mode_duration_days,
+)
 from db.dal import payment_dal, provider_mandate_dal, subscription_dal
 from db.models import User
 from db.provider_mandate_models import ProviderMandate
@@ -158,6 +163,8 @@ async def settle_managed_charge(
         existing = await payment_dal.get_payment_by_idempotence_key(session, key, fresh=True)
         if existing is not None and existing.status in {"succeeded", "succeeded_pending_review"}:
             return True
+        period_days = positive_period(record.period_days)
+        legacy_months = days_to_legacy_months(period_days)
         if record.initial_charge_id is None:
             # The original checkout is credited by the first confirmed charge;
             # later transactions get independent local orders, never overwrite it.
@@ -176,9 +183,9 @@ async def settle_managed_charge(
                     "currency": anchor.currency,
                     "status": f"pending_{provider}",
                     "description": anchor.description,
-                    "subscription_duration_months": int(anchor.subscription_duration_months or 0),
-                    "subscription_duration_days": int(record.period_days),
-                    "period_semantics": "provider_managed",
+                    "subscription_duration_months": legacy_months,
+                    "subscription_duration_days": period_days,
+                    "period_semantics": "fixed_days",
                     "subscription_terms_snapshot": anchor.subscription_terms_snapshot,
                     "provider": provider,
                     "provider_payment_id": charge_id,
@@ -196,6 +203,10 @@ async def settle_managed_charge(
         if claimed is None:
             await session.commit()
             return True
+        if getattr(claimed, "period_semantics", None) == "provider_managed":
+            claimed.period_semantics = "fixed_days"
+            claimed.subscription_duration_days = period_days
+            claimed.subscription_duration_months = legacy_months
         if record.status not in TERMINAL_STATES:
             record.status = remote_state
         previous_charge_at = parse_charge_time(record.last_charge_at)
@@ -214,7 +225,7 @@ async def settle_managed_charge(
                 amount=float(anchor.amount),
                 currency=anchor.currency,
                 sale_mode=str(anchor.sale_mode or "subscription"),
-                months=int(anchor.subscription_duration_months or 0),
+                months=legacy_months or 0,
                 traffic_amount=None,
                 provider_subscription=provider,
                 provider_notification=provider,
