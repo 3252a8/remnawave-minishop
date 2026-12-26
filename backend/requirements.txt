@@ -117,7 +117,7 @@ pyjwt[crypto]==2.15.1
     #   pyjwt
 pyopenssl==26.5.1
     # via webauthn
-python-dotenv==1.2.4
+python-dotenv==1.2.5
     # via
     #   -r backend/requirements.in
     #   pydantic-settings
@@ -127,7 +127,7 @@ redis==8.2.1
     # via -r backend/requirements.in
 requests==2.34.2
     # via yookassa
-sqlalchemy[asyncio]==2.0.58
+sqlalchemy[asyncio]==2.0.59
     # via -r backend/requirements.in
 tinycss2==1.5.1
     # via -r backend/requirements.in

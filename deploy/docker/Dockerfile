@@ -1,7 +1,7 @@
 # Official builds receive verified Git metadata from CI. Only a local source
 # build needs Git or the checkout history in its build context.
 ARG VERSION_SOURCE=git
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS version-input-ci
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS version-input-ci
 WORKDIR /repo
 
 FROM version-input-ci AS version-input-git
