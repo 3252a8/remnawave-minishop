@@ -333,3 +333,164 @@ def test_a_reversed_tariff_change_rebuilds_the_cap() -> None:
 def test_a_removed_package_lowers_the_cap(settings: Settings) -> None:
     sub = _subscription(topup_balance_bytes=50 * GIB)
     assert _sync(settings, sub, granted_bytes=-50 * GIB) == 50 * GIB
+
+
+def _purchase(settings: Settings, sub: Any, method: str, **kwargs: Any) -> Any:
+    """Pay for something on top of ``sub`` and return the subscription after it."""
+    service = _make_service(settings)
+    stubs = cast(Any, service)
+    stubs.build_effective_panel_squad_fields = AsyncMock(return_value={})
+    stubs.deactivate_panel_managed_internal_overrides = AsyncMock()
+    stubs._get_or_create_panel_user_link_details = AsyncMock(
+        return_value=("panel-user", "panel-sub", "short", False)
+    )
+    stubs._send_payment_success_email = AsyncMock()
+    _configure_persisted_panel_echo(
+        service,
+        initial={
+            "uuid": "panel-user",
+            "userTraffic": {"usedTrafficBytes": sub.traffic_used_bytes},
+            "trafficLimitBytes": sub.traffic_limit_bytes,
+        },
+    )
+    user = SimpleNamespace(
+        user_id=USER_ID,
+        telegram_id=USER_ID,
+        panel_user_uuid="panel-user",
+        email=None,
+        username="traffic-user",
+        first_name="Traffic",
+        last_name="User",
+        language_code="en",
+    )
+    payment = SimpleNamespace(
+        payment_id=33,
+        sale_mode=None,
+        tariff_key=None,
+        purchased_gb=None,
+        purchased_hwid_devices=0,
+        hwid_full_price=0,
+        hwid_valid_from=None,
+        hwid_valid_until=None,
+        subscription_duration_months=1,
+        subscription_duration_days=30,
+        period_semantics="fixed_days",
+        checkout_bundle_snapshot=None,
+    )
+    bought: dict[str, Any] = {}
+
+    async def upsert(_session: Any, payload: dict[str, Any]) -> Any:
+        bought.update(payload)
+        return SimpleNamespace(**{**sub.__dict__, **payload})
+
+    summary = {"active_devices": 0, "active_until": None}
+    with (
+        patch(f"{RUNTIME}.user_dal.get_user_by_id", AsyncMock(return_value=user)),
+        patch(f"{RUNTIME}.payment_dal.get_payment_by_db_id", AsyncMock(return_value=payment)),
+        patch(
+            f"{RUNTIME}.subscription_dal.get_active_subscription_by_user_id",
+            AsyncMock(return_value=sub),
+        ),
+        patch(
+            f"{RUNTIME}.subscription_dal.get_active_subscription_by_user_id_for_update",
+            AsyncMock(return_value=sub),
+        ),
+        patch(f"{RUNTIME}.subscription_dal.deactivate_other_active_subscriptions", AsyncMock()),
+        patch(f"{RUNTIME}.subscription_dal.upsert_subscription", AsyncMock(side_effect=upsert)),
+        patch(f"{RUNTIME}.tariff_dal.sum_active_hwid_devices", AsyncMock(return_value=0)),
+        patch(
+            f"{RUNTIME}.tariff_dal.get_hwid_device_entitlement_summary",
+            AsyncMock(return_value=summary),
+        ),
+        patch(
+            f"{RUNTIME}.tariff_dal.get_active_flexible_traffic_limits", AsyncMock(return_value={})
+        ),
+        patch(f"{RUNTIME}.tariff_dal.create_traffic_topup", AsyncMock()),
+        patch(f"{RUNTIME}.tariff_dal.clear_period_warnings", AsyncMock()),
+        patch(
+            "bot.services.subscription_service_impl.traffic.record_subscription_panel_activity",
+            AsyncMock(),
+        ),
+        patch(
+            "bot.services.subscription_service_impl.lifecycle_activation"
+            ".record_subscription_panel_activity",
+            AsyncMock(),
+        ),
+    ):
+        result = asyncio.run(
+            getattr(service, method)(
+                session=AsyncMock(),
+                user_id=USER_ID,
+                payment_amount=400,
+                payment_db_id=33,
+                provider="qa",
+                **kwargs,
+            )
+        )
+    assert result is not None
+    return SimpleNamespace(**{**sub.__dict__, **bought})
+
+
+def _buy_package(settings: Settings, sub: Any) -> Any:
+    return _purchase(
+        settings,
+        sub,
+        "_activate_traffic_package",
+        traffic_gb=50,
+        tariff_key="traffic",
+        sale_mode="traffic_package",
+    )
+
+
+@pytest.mark.parametrize("bonus", [0, 5])
+def test_a_package_bought_while_unlimited_keeps_the_older_traffic(
+    settings: Settings, bonus: int
+) -> None:
+    # 20 GB of packages are left, plus the bonus.
+    sub = _subscription(
+        traffic_used_bytes=80 * GIB,
+        traffic_limit_bytes=(100 + bonus) * GIB,
+        regular_bonus_bytes=bonus * GIB,
+        regular_unlimited_override=True,
+    )
+    assert _sync(settings, sub) == 0
+
+    sub = _buy_package(settings, sub)
+    assert sub.traffic_limit_bytes == 0
+    assert sub.topup_balance_bytes == (70 + bonus) * GIB
+
+    sub.regular_unlimited_override = False
+    assert _sync(settings, sub) == (150 + bonus) * GIB
+
+
+def test_paid_topups_of_an_unlimited_period_move_to_the_traffic_tariff(
+    settings: Settings,
+) -> None:
+    sub = _subscription(
+        tariff_key="standard",
+        provider="trial",
+        tier_baseline_bytes=100 * GIB,
+        topup_balance_bytes=20 * GIB,
+        regular_bonus_bytes=5 * GIB,
+        traffic_limit_bytes=0,
+        regular_unlimited_override=True,
+    )
+    assert _buy_package(settings, sub).topup_balance_bytes == 75 * GIB
+
+
+@pytest.mark.parametrize("unlimited", [False, True])
+def test_moving_to_a_period_counts_the_bonus_once(settings: Settings, unlimited: bool) -> None:
+    sub = _subscription(
+        topup_balance_bytes=20 * GIB,
+        regular_bonus_bytes=5 * GIB,
+        traffic_used_bytes=80 * GIB,
+        traffic_limit_bytes=0 if unlimited else 105 * GIB,
+        regular_unlimited_override=unlimited,
+    )
+    period = _purchase(
+        settings, sub, "activate_subscription", months=1, sale_mode="subscription@standard"
+    )
+
+    assert period.topup_balance_bytes == 20 * GIB
+    assert period.regular_bonus_bytes == 5 * GIB
+    assert period.traffic_limit_bytes == (0 if unlimited else 125 * GIB)

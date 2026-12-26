@@ -89,13 +89,20 @@ class TariffMixin(SubscriptionServiceMixinContract):
         *,
         limit_bytes: Any,
         used_bytes: Any,
+        include_bonus: bool = True,
     ) -> int:
+        """Traffic that moves on with the subscriber; a traffic tariff's cap includes the bonus."""
         if sub is None:
             return 0
-        remaining = self._remaining_traffic_bytes(limit_bytes, used_bytes)
-        if self._subscription_billing_model(sub) == "traffic":
-            return remaining
         paid_topup_balance = self._nonnegative_bytes(getattr(sub, "topup_balance_bytes", 0))
+        traffic_billed = self._subscription_billing_model(sub) == "traffic"
+        bonus = self._nonnegative_bytes(getattr(sub, "regular_bonus_bytes", 0))
+        if getattr(sub, "regular_unlimited_override", False):
+            # There is no cap to subtract from: the balance itself holds what was left.
+            return paid_topup_balance + (bonus if traffic_billed and include_bonus else 0)
+        remaining = self._remaining_traffic_bytes(limit_bytes, used_bytes)
+        if traffic_billed:
+            return remaining if include_bonus else max(0, remaining - bonus)
         if paid_topup_balance <= 0:
             return 0
         return min(paid_topup_balance, remaining)

@@ -462,6 +462,7 @@ class SubscriptionLifecycleActivationMixin(SubscriptionServiceMixinContract):
                 current_active_sub,
                 limit_bytes=current_panel_limit,
                 used_bytes=current_panel_used,
+                include_bonus=False,  # moves to the period on its own
             )
         else:
             topup_balance_bytes = int(getattr(current_active_sub, "topup_balance_bytes", 0) or 0)
