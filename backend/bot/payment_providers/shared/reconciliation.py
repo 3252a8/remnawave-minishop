@@ -242,6 +242,19 @@ def _pally_checkout_expiration(payment: Any, service: Any) -> datetime | None:
     return created_at.astimezone(UTC) + timedelta(seconds=ttl)
 
 
+def _cryptopay_invoice_currency(invoice: Any, service: Any) -> str | None:
+    currency_type = (
+        _normalized(getattr(invoice, "currency_type", None))
+        or _normalized(getattr(getattr(service, "config", None), "CURRENCY_TYPE", None))
+        or "fiat"
+    )
+    if currency_type == "crypto":
+        return getattr(invoice, "asset", None)
+    if currency_type == "fiat":
+        return getattr(invoice, "fiat", None)
+    return None
+
+
 async def _inspect_provider_payment(service: Any, payment: Payment) -> ProviderLifecycle:
     provider = _normalized(payment.provider)
     provider_id = str(payment.provider_payment_id or "").strip()
@@ -592,9 +605,9 @@ async def _inspect_provider_payment(service: Any, payment: Payment) -> ProviderL
                 expected_amount=payment.amount,
                 expected_currency=payment.currency,
                 received_amount=getattr(invoice, "amount", None),
-                received_currency=getattr(invoice, "asset", None)
-                or getattr(invoice, "currency", None),
+                received_currency=_cryptopay_invoice_currency(invoice, service),
                 places=None,
+                allow_overpayment=True,
             )
     elif provider == "freekassa":
         paid_success, paid_data = await service.get_orders(

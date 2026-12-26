@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from bot.payment_providers.cryptopay.client import CryptoPayInvoice
 from bot.payment_providers.shared.checkout_expiration import resolve_checkout_expiration
 from bot.payment_providers.shared.reconciliation import (
     _inspect_provider_payment,
@@ -374,6 +375,43 @@ def test_oxapay_paid_invoice_is_monetarily_verified() -> None:
     assert lifecycle.state == "succeeded"
     assert lifecycle.provider_status == "paid"
     assert lifecycle.payment_verified
+
+
+@pytest.mark.parametrize(
+    ("config_type", "currency", "amount", "invoice_kwargs", "expected_verified"),
+    [
+        ("fiat", "RUB", 500.0, {"fiat": "RUB", "asset": "USDT"}, True),
+        ("fiat", "RUB", 500.0, {"fiat": "USD", "asset": "USDT"}, False),
+        ("fiat", "RUB", 500.0, {"fiat": None, "asset": "USDT"}, False),
+        ("fiat", "USDT", 10.0, {"fiat": None, "asset": "USDT", "currency_type": "crypto"}, True),
+        ("crypto", "USDT", 10.0, {"fiat": None, "asset": "USDT"}, True),
+    ],
+)
+def test_cryptopay_paid_invoice_verifies_currency_type(
+    config_type: str,
+    currency: str,
+    amount: float,
+    invoice_kwargs: dict[str, str | None],
+    expected_verified: bool,
+) -> None:
+    payment = _payment("cryptopay", provider_payment_id="12345")
+    payment.amount = amount
+    payment.currency = currency
+    invoice = CryptoPayInvoice(
+        invoice_id=12345,
+        status="paid",
+        amount=str(int(amount)),
+        payload=json.dumps({"payment_db_id": "17"}),
+        **invoice_kwargs,
+    )
+    service = SimpleNamespace(
+        config=SimpleNamespace(CURRENCY_TYPE=config_type),
+        get_invoice=AsyncMock(return_value=invoice),
+    )
+
+    lifecycle = asyncio.run(_inspect_provider_payment(service, payment))
+    assert lifecycle.state == "succeeded"
+    assert lifecycle.payment_verified is expected_verified
 
 
 def test_confirmed_terminal_failure_releases_checkout_and_notifies(

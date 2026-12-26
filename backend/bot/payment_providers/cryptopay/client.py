@@ -48,6 +48,7 @@ class CryptoPayInvoice:
     mini_app_invoice_url: str | None = None
     payload: str | None = None
     expiration_date: str | None = None
+    currency_type: str | None = None
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> CryptoPayInvoice:
@@ -71,6 +72,7 @@ class CryptoPayInvoice:
             mini_app_invoice_url=_optional_str(data, "mini_app_invoice_url"),
             payload=_optional_str(data, "payload"),
             expiration_date=_optional_str(data, "expiration_date"),
+            currency_type=_optional_str(data, "currency_type"),
         )
 
 
