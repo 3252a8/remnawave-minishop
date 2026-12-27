@@ -778,6 +778,13 @@ class PaykillaServiceTests(unittest.TestCase):
 
 class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
     class _AsyncSessionFactory:
+        def __init__(self):
+            self.scalar = AsyncMock()
+            self.expired = False
+
+        def expire_all(self):
+            self.expired = True
+
         def __call__(self):
             return self
 
@@ -1037,8 +1044,9 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
             is_banned=False,
             telegram_id=None,
         )
+        factory = self._AsyncSessionFactory()
         request = SimpleNamespace(
-            app={"settings": settings, "async_session_factory": self._AsyncSessionFactory()},
+            app={"settings": settings, "async_session_factory": factory},
             json=AsyncMock(
                 return_value={"email": "user@example.com", "password": "secret-password"}
             ),
@@ -1064,6 +1072,7 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
             response = await subscription_webapp.email_password_auth_route(request)
 
         payload = json.loads(response.text)
+        self.assertTrue(factory.expired)
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["user_id"], 42)
         self.assertIn("rw_webapp_session", response.cookies)
@@ -1164,11 +1173,13 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
                 return_value=SimpleNamespace(ok=True, error=None, retry_after=None)
             )
         )
+        factory = self._AsyncSessionFactory()
+        factory.scalar.return_value = db_user
         request = SimpleNamespace(
             app={
                 "settings": settings,
                 "email_auth_service": email_service,
-                "async_session_factory": self._AsyncSessionFactory(),
+                "async_session_factory": factory,
             },
             json=AsyncMock(
                 return_value={
@@ -1189,6 +1200,7 @@ class WebAppSecurityTests(unittest.IsolatedAsyncioTestCase):
         ):
             response = await account_routes.account_password_confirm_route(request)
 
+        factory.scalar.assert_awaited_once()
         self.assertEqual(response.status, 200)
         self.assertTrue(
             subscription_webapp._verify_email_password("secret-password", db_user.password_hash)

@@ -143,6 +143,10 @@ async def user_filter_predicates(
     else:
         matching = {user_id for ids in owners.values() for user_id in ids}
 
+    if viewer_id is not None:
+        conditions.append(User.user_id.in_(matching.intersection({viewer_id})))
+        return tuple(conditions)
+
     async with sessions() as session:
         if session.get_bind().dialect.name == "postgresql":
             # One array bind handles inventories larger than PostgreSQL's bind-parameter limit.

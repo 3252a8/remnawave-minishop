@@ -1433,7 +1433,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             telegram_id=42,
             username="alice",
             first_name="Alice",
-            final_end_date_text="09.01.2026 03:04",
+            final_end_date_text="2026-01-09 06:04 MSK",
             primary_panel_user_uuid="target-panel",
             source_panel_user_uuid="source-panel",
             reason="telegram_link",
