@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Payment, User
@@ -57,4 +57,9 @@ async def assign_payment_transaction_id(
     payment.transaction_id = tx_id
     if flush and callable(getattr(session, "flush", None)):
         await session.flush()
+        # The UPDATE evaluates onupdate=now() even with expire_on_commit=False.
+        # Link providers snapshot all columns synchronously after committing.
+        state = inspect(payment, raiseerr=False)
+        if state is not None and "updated_at" in state.expired_attributes:
+            await session.refresh(payment, attribute_names=["updated_at"])
     return tx_id

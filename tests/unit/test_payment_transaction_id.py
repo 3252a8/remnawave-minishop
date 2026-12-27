@@ -23,6 +23,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from bot.payment_providers.shared.common import detached_payment_snapshot
 from bot.payment_providers.shared.gift_success import finalize_gift_payment
 from bot.payment_providers.shared.success import PaymentSuccessRequest, finalize_successful_payment
 from bot.payment_providers.yookassa.success import process_successful_payment
@@ -190,6 +191,10 @@ def test_assign_payment_transaction_id_persists_hash_on_created_payment() -> Non
                 await session.flush()
                 assigned = await assign_payment_transaction_id(session, payment)
                 await session.commit()
+                assert "updated_at" not in inspect(payment).expired_attributes
+                snapshot = detached_payment_snapshot(payment)
+                assert snapshot.updated_at is not None
+                assert snapshot.transaction_id == assigned
 
                 expected = compute_payment_transaction_id(42, str(user.minishop_id))
                 assert assigned == expected
