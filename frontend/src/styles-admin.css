@@ -3,6 +3,7 @@
 @import "./styles/admin-controls.css";
 @import "./styles/admin-dialogs.css";
 @import "./styles/select-motion.css";
+@import "./styles/pagination.css";
 
 .admin-mount {
   display: contents;

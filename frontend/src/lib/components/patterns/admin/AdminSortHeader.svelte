@@ -30,9 +30,10 @@
 <style>
   .admin-sort-header {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
-    max-width: 100%;
+    gap: 2px 3px;
+    max-width: calc(100% + 12px);
     margin: -4px -6px;
     padding: 4px 6px;
     border: 0;
@@ -40,7 +41,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    letter-spacing: inherit;
+    letter-spacing: normal;
     text-transform: inherit;
     cursor: pointer;
   }
@@ -62,6 +63,7 @@
     white-space: normal;
     text-align: left;
     text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
   .admin-sort-state {

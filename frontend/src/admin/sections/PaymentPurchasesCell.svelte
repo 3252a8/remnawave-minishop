@@ -11,7 +11,7 @@
   }: {
     payment: PaymentPurchasesRow;
     at?: TranslateFn;
-    mode?: "table" | "mobile" | "detail";
+    mode?: "table" | "mobile" | "detail" | "history";
   } = $props();
 
   const items = $derived(paymentPurchaseDisplay(payment, at));
@@ -65,6 +65,7 @@
       class={{
         "admin-payment-purchases-mobile": mode === "mobile",
         "admin-payment-purchases-table": mode === "table",
+        "payment-purchases-history": mode === "history",
       }}
       data-payment-purchases={mode}
     >
@@ -80,7 +81,7 @@
       </ul>
     </div>
   {/if}
-{:else if mode === "table"}
+{:else if mode === "table" || mode === "history"}
   <span class="admin-payment-purchases-empty">—</span>
 {/if}
 
@@ -120,6 +121,12 @@
     line-height: 1.35;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .payment-purchases-history .admin-payment-purchase {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    border-radius: var(--radius-inner);
   }
 
   .admin-payment-purchase-regular {

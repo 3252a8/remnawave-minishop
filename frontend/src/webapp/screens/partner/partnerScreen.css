@@ -564,60 +564,6 @@
   color: var(--danger-text) !important;
   white-space: normal;
 }
-.partner-activity .admin-pagination {
-  display: grid;
-  grid-template-columns: minmax(130px, 1fr) auto minmax(110px, auto);
-  align-items: center;
-  gap: 8px;
-}
-.partner-activity .admin-pagination-summary,
-.partner-activity .admin-pagination-buttons,
-.partner-activity .admin-pagination-pages,
-.partner-activity .admin-pagination-jump,
-.partner-activity .admin-pagination-jump-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.partner-activity .admin-pagination-count,
-.partner-activity .admin-pagination-meta,
-.partner-activity .admin-pagination-jump-label {
-  color: var(--muted);
-  font-size: 11px;
-}
-.partner-activity .admin-pagination-buttons {
-  justify-content: center;
-}
-.partner-activity .admin-pagination-jump {
-  justify-content: flex-end;
-}
-.partner-activity .admin-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 11px;
-}
-.partner-activity .admin-pagination-page.is-active {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-.partner-activity .admin-pagination-jump-input {
-  width: 58px;
-  height: 30px;
-  padding: 0 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--panel-2);
-  color: var(--text);
-  text-align: center;
-}
 .partner-empty {
   display: grid;
   justify-items: center;
@@ -962,14 +908,6 @@
   /* A record card without an action does not get a lone "—" row. */
   .partner-activity-table .admin-table tbody td.admin-cell-actions:has(.partner-table-no-action) {
     display: none;
-  }
-  .partner-activity .admin-pagination {
-    grid-template-columns: 1fr;
-  }
-  .partner-activity .admin-pagination-buttons,
-  .partner-activity .admin-pagination-jump {
-    justify-content: flex-start;
-    overflow-x: auto;
   }
   .partner-skeleton-table-head {
     display: none;

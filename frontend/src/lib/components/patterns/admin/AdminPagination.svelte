@@ -80,6 +80,8 @@
       : 0
   );
   const pages = $derived(hasPageNavigation ? visiblePages(currentPage, normalizedPageCount) : []);
+  // Keep the current page and up to two neighbours in compact lists.
+  const compactStart = $derived(Math.max(0, Math.min(currentPage - 1, normalizedPageCount - 3)));
   const paginationDisabled = $derived(Boolean(disabled));
   const computedPrevDisabled = $derived(
     paginationDisabled || prevDisabled || (hasPageNavigation ? currentPage <= 0 : false)
@@ -177,7 +179,7 @@
       onclick={handlePrev}
     >
       <ChevronLeft size={14} />
-      <span class="pagination-nav-label">{prevLabel}</span>
+      <span>{prevLabel}</span>
     </ActionButton>
     {#if hasPageNavigation}
       <div class="admin-pagination-pages" aria-label={pageLabel}>
@@ -194,6 +196,7 @@
               controlSize="md"
               disabled={paginationDisabled}
               aria-current={item.index === currentPage ? "page" : undefined}
+              data-distant={item.index < compactStart || item.index > compactStart + 2 || undefined}
               aria-label={`${pageLabel} ${item.label}`}
               onclick={() => goToPage(item.index)}
             >
@@ -212,7 +215,7 @@
       disabled={computedNextDisabled}
       onclick={handleNext}
     >
-      <span class="pagination-nav-label">{nextLabel}</span>
+      <span>{nextLabel}</span>
       <ChevronRight size={14} />
     </ActionButton>
   </div>
@@ -293,95 +296,44 @@
 {/if}
 
 <style>
-  .pagination-with-size {
-    container-type: inline-size;
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .pagination-with-size-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    max-width: 100%;
-    margin-inline-start: auto;
-  }
-
-  .pagination-with-size-controls .admin-pagination-buttons {
-    overflow: visible;
-    padding-bottom: 0;
-  }
-
-  @container (width <= 700px) {
-    .pagination-with-size-controls {
-      flex-basis: 100%;
-      gap: 8px;
-    }
-  }
-
-  @container (width <= 560px) {
-    .pagination-with-size-controls .pagination-nav-label {
-      display: none;
-    }
-
-    .pagination-with-size-controls :global(.admin-pagination-nav) {
-      width: 36px;
-      min-width: 36px;
-      padding-inline: 0;
-    }
-  }
-
-  @container (width <= 460px) {
-    .pagination-with-size-controls .admin-pagination-ellipsis,
-    .pagination-with-size-controls :global(.admin-pagination-page:not([aria-current])) {
-      display: none;
-    }
-  }
-
-  .webapp-pagination {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding-top: 16px;
-  }
-  .webapp-pagination .admin-pagination-summary,
-  .webapp-pagination .admin-pagination-buttons,
-  .webapp-pagination .admin-pagination-pages,
-  .webapp-pagination .admin-pagination-jump,
-  .webapp-pagination .admin-pagination-jump-label {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .webapp-pagination .admin-pagination-summary {
-    margin-right: auto;
+  .webapp-pagination .admin-pagination-count,
+  .webapp-pagination .admin-pagination-jump-label,
+  .webapp-pagination .admin-pagination-ellipsis {
     color: var(--muted);
     font-size: 12px;
   }
-  .webapp-pagination :global(.admin-pagination-page.btn),
-  .webapp-pagination :global(.admin-pagination-jump-button.btn) {
-    min-width: 34px;
-    padding-inline: 8px;
+
+  .webapp-pagination .admin-pagination-count {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 var(--pagination-count-padding, 8px);
+    font-size: var(--pagination-count-size, 12px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    white-space: nowrap;
   }
-  .webapp-pagination :global(.admin-pagination-page.is-active) {
+
+  .webapp-pagination :global(.btn) {
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .webapp-pagination :global(.btn:hover:not(:disabled)) {
+    background: var(--panel-2);
+  }
+
+  .webapp-pagination :global(.admin-pagination-page.btn.is-active),
+  .webapp-pagination :global(.admin-pagination-page.btn.is-active:hover) {
     color: var(--accent-contrast);
     background: var(--accent);
+    border-color: var(--accent);
   }
-  .webapp-pagination .admin-pagination-jump-label {
-    color: var(--muted);
-    font-size: 12px;
-  }
+
   .webapp-pagination :global(.admin-pagination-jump-input) {
     width: 64px;
-    padding: 6px 8px;
-  }
-  @media (max-width: 720px) {
-    .webapp-pagination .admin-pagination-summary,
-    .webapp-pagination .admin-pagination-buttons {
-      width: 100%;
-    }
+    padding: 0 6px;
+    text-align: center;
   }
 </style>

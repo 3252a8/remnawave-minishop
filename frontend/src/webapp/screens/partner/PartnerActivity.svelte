@@ -367,6 +367,7 @@
     {/if}
 
     <AdminPagination
+      appearance="webapp"
       page={activityPage}
       pageCount={activityPageCount}
       total={activityTotal}

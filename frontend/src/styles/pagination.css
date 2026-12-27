@@ -1,0 +1,127 @@
+.admin-pagination {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  width: 100%;
+  gap: 8px 12px;
+  padding: 12px 0 0;
+}
+
+.admin-pagination-summary,
+.admin-pagination-buttons,
+.admin-pagination-pages,
+.admin-pagination-jump,
+.admin-pagination-jump-label,
+.pagination-with-size-controls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.admin-pagination-summary {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+}
+
+.admin-pagination-jump {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+
+.pagination-with-size-controls {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-pagination-buttons {
+  justify-content: center;
+  overflow: visible;
+  padding: 0;
+}
+
+.admin-pagination-pages {
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.admin-pagination-buttons button,
+.admin-pagination-jump button {
+  flex-shrink: 0;
+}
+
+.admin-pagination-pages button.admin-pagination-page,
+.admin-pagination-jump button.admin-pagination-jump-button {
+  width: auto;
+  min-width: var(--ui-control-height, 32px);
+  padding-inline: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-pagination-ellipsis {
+  width: 18px;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* Move navigation as a unit, including in dialogs narrower than the viewport. */
+@container (width <= 880px) {
+  .admin-pagination > .admin-pagination-buttons,
+  .pagination-with-size-controls {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .admin-pagination-jump {
+    flex: 0 0 auto;
+  }
+}
+
+@container (width <= 620px) {
+  .admin-pagination-nav > span {
+    display: none;
+  }
+
+  .admin-pagination-buttons button.admin-pagination-nav {
+    width: var(--ui-control-height, 32px);
+    padding-inline: 0;
+  }
+
+  .pagination-with-size-controls {
+    gap: 8px;
+  }
+}
+
+@container (width <= 560px) {
+  .admin-pagination-ellipsis,
+  .admin-pagination-pages button[data-distant] {
+    display: none;
+  }
+}
+
+@container (width <= 460px) {
+  .admin-pagination-jump-label > span,
+  .pagination-with-size-controls .admin-pagination-page:not([aria-current]) {
+    display: none;
+  }
+}
+
+@container (width <= 360px) {
+  .admin-pagination-summary {
+    --pagination-count-size: 11px;
+    --pagination-count-padding: 5px;
+  }
+}
+
+@container (width <= 270px) {
+  .admin-pagination-pages button:not([aria-current]) {
+    display: none;
+  }
+
+  .pagination-with-size-controls {
+    flex-wrap: wrap;
+  }
+}

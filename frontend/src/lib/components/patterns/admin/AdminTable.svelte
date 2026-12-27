@@ -11,6 +11,7 @@
     columnWidths?: readonly string[];
     minWidth?: string;
     appearance?: "admin" | "webapp";
+    cards?: boolean;
   };
 
   let {
@@ -19,6 +20,7 @@
     columnWidths = [],
     minWidth = "760px",
     appearance = "admin",
+    cards = false,
     class: className = "",
     children,
     ...restProps
@@ -26,12 +28,14 @@
 </script>
 
 <div
-  class={["admin-table-wrap", { "webapp-table-wrap": appearance === "webapp" }]}
+  class={appearance === "webapp"
+    ? ["webapp-table-wrap", { "webapp-table-cards": cards }]
+    : "admin-table-wrap"}
   style={`--admin-table-min-width: ${minWidth}`}
 >
   <table
     class={cn(
-      "admin-table",
+      appearance === "webapp" ? "webapp-table" : "admin-table",
       skeleton && "admin-table-skeleton",
       (layout === "fixed" || columnWidths.length > 0) && "admin-table-fixed",
       className
@@ -51,7 +55,8 @@
 </div>
 
 <style>
-  .admin-table-wrap {
+  .admin-table-wrap,
+  .webapp-table-wrap {
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
@@ -94,52 +99,54 @@
     }
     .admin-table-fixed :global(th) {
       white-space: normal;
-      overflow-wrap: normal;
+      overflow-wrap: anywhere;
     }
     .admin-table-fixed :global(td) {
       white-space: normal;
       overflow-wrap: anywhere;
     }
   }
+  .webapp-table-cards {
+    border: 0;
+    background: transparent;
+  }
+  .webapp-table-cards :global(colgroup),
+  .webapp-table-cards :global(thead) {
+    display: none;
+  }
+  .webapp-table-cards table,
+  .webapp-table-cards :global(tbody) {
+    display: block;
+  }
+  .webapp-table-cards :global(tbody) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .webapp-table-cards :global(tr) {
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-inner);
+    background: var(--panel);
+  }
+  .webapp-table-cards :global(td) {
+    display: grid;
+    grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .webapp-table-cards :global(td::before) {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    white-space: normal;
+  }
   @media (max-width: 720px) {
-    .webapp-table-wrap {
-      border: 0;
-      background: transparent;
-    }
-    .webapp-table-wrap :global(thead) {
-      display: none;
-    }
-    .webapp-table-wrap table,
-    .webapp-table-wrap :global(tbody) {
-      display: block;
-    }
-    .webapp-table-wrap :global(tbody) {
-      display: grid;
-      gap: 12px;
-    }
-    .webapp-table-wrap :global(tr) {
-      display: grid;
-      gap: 10px;
-      padding: 16px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-inner);
-      background: var(--panel);
-    }
-    .webapp-table-wrap :global(td) {
-      display: grid;
-      grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
-      align-items: start;
-      gap: 12px;
-      min-width: 0;
-      padding: 0;
-      border: 0;
-    }
-    .webapp-table-wrap :global(td::before) {
-      content: attr(data-label);
-      color: var(--muted);
-      font-size: 12px;
-      white-space: normal;
-    }
     .admin-table-fixed :global(colgroup) {
       display: none;
     }

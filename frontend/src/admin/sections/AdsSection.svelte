@@ -133,7 +133,7 @@
     })
   );
   const adTableLayout = {
-    columnWidths: ["30%", "12%", "12%", "12%", "10%", "12%", "12%"],
+    columnWidths: ["25%", "15%", "12%", "12%", "12%", "12%", "12%"],
     minWidth: "1040px",
   };
   const adHeaders = $derived([

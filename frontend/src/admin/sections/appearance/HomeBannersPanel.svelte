@@ -52,7 +52,7 @@
     at("actions"),
   ]);
   const tableLayout = {
-    columnWidths: ["36%", "16%", "22%", "16%", "10%"],
+    columnWidths: ["32%", "16%", "22%", "16%", "14%"],
     minWidth: "0",
   };
   let rows = $state<Item[] | null>(null),

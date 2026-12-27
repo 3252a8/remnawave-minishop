@@ -52,8 +52,17 @@
   let loading = $state(true);
   let failed = $state(false);
   let openStatusTooltip = $state<number | null>(null);
+  let list: HTMLElement;
   let listHeight = $state(0);
   let listWidth = $state(0);
+  const cards = $derived(listWidth < 880);
+  const tableLayout = $derived({
+    appearance: "webapp",
+    cards,
+    layout: "fixed",
+    minWidth: "0px",
+    columnWidths: ["14%", "15%", "9%", "8%", "12%", "12%", "16%", "14%"],
+  } as const);
   let reservation = $state({ width: 0, height: 0 });
   const reservedHeight = $derived(reservation.width === listWidth ? reservation.height : 0);
   let controller: AbortController | undefined;
@@ -87,6 +96,13 @@
       dateStyle: "medium",
       timeStyle: "short",
     }).format(parsed);
+  }
+
+  function changePage(nextPage: number) {
+    if (list.getBoundingClientRect().top < 0) {
+      list.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    void loadPage(nextPage);
   }
 
   async function loadPage(nextPage: number, quiet = false): Promise<void> {
@@ -147,14 +163,25 @@
       back={{ label: t("wa_back"), onclick: goSettings, railItem: true }}
     >
       {#snippet icon()}<CreditCardCheck />{/snippet}
+      {#snippet actions()}
+        <Button
+          variant={cards ? "icon" : "secondary"}
+          size={cards ? "icon" : "sm"}
+          aria-label={t("wa_payment_history_refresh")}
+          title={t("wa_payment_history_refresh")}
+          disabled={loading}
+          onclick={() => void loadPage(page)}
+        >
+          <RefreshCw size={18} />
+          {#if !cards}{t("wa_payment_history_refresh")}{/if}
+        </Button>
+      {/snippet}
     </ScreenHeading>
-    <Button variant="secondary" size="sm" disabled={loading} onclick={() => void loadPage(page)}
-      ><RefreshCw size={16} />{t("wa_payment_history_refresh")}</Button
-    >
   </Card>
 
   <section
-    class="payment-history-list"
+    class={["payment-history-list", { cards }]}
+    bind:this={list}
     bind:clientHeight={listHeight}
     bind:clientWidth={listWidth}
     style:min-height={`${reservedHeight}px`}
@@ -165,13 +192,7 @@
       {#if loading}
         <span class="payment-history-loading-label" role="status">{t("wa_loading")}</span>
         <div class="payment-history-skeleton" inert>
-          <AdminTableSkeleton
-            {headers}
-            rows={items.length || 3}
-            appearance="webapp"
-            layout="fixed"
-            minWidth="960px"
-          />
+          <AdminTableSkeleton {headers} rows={items.length || 3} {...tableLayout} />
         </div>
       {/if}
       <div class={["payment-history-result", { loading }]} inert={loading}>
@@ -187,17 +208,7 @@
             <p>{t("wa_payment_history_empty_hint")}</p>
           </Card>
         {:else if items.length}
-          <AdminTable appearance="webapp" layout="fixed" minWidth="960px">
-            <colgroup>
-              <col style="width: 120px" />
-              <col style="width: 110px" />
-              <col style="width: 90px" />
-              <col style="width: 80px" />
-              <col style="width: 127px" />
-              <col style="width: 113px" />
-              <col style="width: 160px" />
-              <col style="width: 140px" />
-            </colgroup>
+          <AdminTable {...tableLayout}>
             <thead
               ><tr
                 >{#each headers as header (header)}<th scope="col">{header}</th>{/each}</tr
@@ -216,7 +227,7 @@
                       value={paymentTransactionCopyValue(item)}
                       text={txDisplay}
                       copyLabel={`${t("wa_copy")} ${txDisplay}`}
-                      wrap="mobile"
+                      wrap={cards}
                       oncopy={copyText}
                     />
                   </td>
@@ -224,7 +235,7 @@
                     class="ph-purchases"
                     data-label={headers[1]}
                     data-empty={paymentPurchaseDisplay(item, at).length ? undefined : ""}
-                    ><PaymentPurchasesCell payment={item} {at} /></td
+                    ><PaymentPurchasesCell payment={item} {at} mode="history" /></td
                   >
                   <td class="ph-amount" data-label={headers[2]} data-numeric
                     >{paymentAmountDisplay(item, money, at)}</td
@@ -314,7 +325,7 @@
         goLabel={t("wa_partner_pagination_go")}
         prevLabel={t("wa_partner_pagination_previous")}
         nextLabel={t("wa_partner_pagination_next")}
-        onPageChange={(nextPage) => void loadPage(nextPage)}
+        onPageChange={changePage}
       />
     {/if}
   </section>
@@ -322,16 +333,7 @@
 
 <style>
   .payment-history-screen {
-    display: grid;
-  }
-  :global(.payment-history-heading) {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-  :global(.payment-history-heading .screen-heading) {
-    flex: 1 1 260px;
+    grid-template-columns: minmax(0, 1fr);
   }
   :global(.payment-history-empty p) {
     margin: 6px 0 0;
@@ -339,6 +341,7 @@
     line-height: 1.5;
   }
   .payment-history-list {
+    scroll-margin-top: max(12px, var(--content-safe-area-top, 0px));
     min-width: 0;
   }
   .ph-id {
@@ -399,71 +402,57 @@
   :global(.payment-history-empty h2) {
     font-size: 18px;
   }
-  /* The full transaction ID needs its own row, independent of the status width. */
-  @media (max-width: 720px) {
-    .payment-history-list :global(.webapp-table-wrap tbody tr.ph-row) {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas:
-        "id id"
-        "amount status"
-        "purchases purchases"
-        "provider provider"
-        "description description"
-        "discount discount"
-        "date date";
-      gap: 6px 12px;
-      padding: 12px 14px;
-      margin: 0;
-    }
-    :global(.payment-history-list .webapp-table-wrap tr.ph-row > td) {
-      display: block;
-    }
-    :global(.payment-history-list .webapp-table-wrap tr.ph-row > td::before) {
-      display: none;
-    }
-    :global(.payment-history-list .webapp-table-wrap tr.ph-row > td[data-empty]) {
-      display: none;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-id) {
-      grid-area: id;
-      font-size: 12px;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-amount) {
-      grid-area: amount;
-      align-self: center;
-      font-size: 15px;
-      font-weight: 700;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-date) {
-      grid-area: date;
-      align-self: center;
-      color: var(--muted);
-      font-size: 12px;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-status) {
-      grid-area: status;
-      justify-self: end;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-purchases) {
-      grid-area: purchases;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-provider) {
-      grid-area: provider;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-description) {
-      grid-area: description;
-      color: var(--muted);
-      font-size: 12px;
-    }
-    :global(.payment-history-list tr.ph-row > .ph-discount) {
-      grid-area: discount;
-      color: var(--muted);
-      font-size: 12px;
-    }
-    :global(.payment-history-list .webapp-table-wrap tr.ph-row > .ph-discount::before) {
-      display: inline;
-      content: attr(data-label) ": ";
-    }
+  .payment-history-list.cards .ph-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "id id"
+      "amount status"
+      "provider date";
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 14px;
+  }
+  .payment-history-list.cards .ph-row > td {
+    display: block;
+  }
+  .payment-history-list.cards .ph-row > td::before,
+  .payment-history-list.cards .ph-row > td[data-empty] {
+    display: none;
+  }
+  .cards .ph-id {
+    grid-area: id;
+    font-size: 12px;
+  }
+  .cards .ph-amount {
+    grid-area: amount;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .cards .ph-status {
+    grid-area: status;
+    justify-self: end;
+    text-align: right;
+  }
+  .cards .ph-provider {
+    grid-area: provider;
+  }
+  .cards .ph-date {
+    grid-area: date;
+    text-align: right;
+  }
+  .cards .ph-purchases,
+  .cards .ph-description,
+  .cards .ph-discount {
+    grid-column: 1 / -1;
+  }
+  .cards .ph-date,
+  .cards .ph-description,
+  .cards .ph-discount {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .payment-history-list.cards .ph-row > .ph-discount::before {
+    display: inline;
+    content: attr(data-label) ": ";
   }
 </style>

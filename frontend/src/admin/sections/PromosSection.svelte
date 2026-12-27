@@ -217,8 +217,8 @@
   );
   const promoTableLayout = $derived({
     columnWidths: showPromoSource
-      ? ["144px", "116px", "8%", "auto", "7%", "7%", "9%", "8%", "8%", "212px"]
-      : ["168px", "9%", "auto", "8%", "8%", "9%", "9%", "9%", "232px"],
+      ? ["136px", "108px", "8%", "auto", "7%", "7%", "10%", "8%", "8%", "212px"]
+      : ["156px", "9%", "auto", "8%", "8%", "10%", "9%", "9%", "232px"],
     minWidth: "1040px",
   });
   const sourceLabel = $derived(at("promo_col_origin"));

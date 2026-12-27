@@ -2187,27 +2187,10 @@ button.admin-config-alert-row {
   white-space: nowrap;
 }
 
-.admin-pagination {
-  display: grid;
-  grid-template-columns: minmax(160px, 1fr) auto minmax(128px, auto);
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 4px 0;
-}
-
-.admin-pagination-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 .admin-pagination .admin-pagination-meta,
 .admin-pagination-count {
   color: var(--admin-muted);
-  font-size: 12px;
+  font-size: var(--pagination-count-size, 12px);
   line-height: 1.2;
 }
 
@@ -2215,25 +2198,11 @@ button.admin-config-alert-row {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--pagination-count-padding, 8px);
   border: 1px solid color-mix(in srgb, var(--admin-border) 80%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--admin-surface-2) 64%, transparent);
   white-space: nowrap;
-}
-
-.admin-pagination-buttons {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  justify-content: center;
-  min-width: 0;
-}
-
-.admin-pagination-pages {
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .admin-pagination .admin-pagination-page.admin-btn,
@@ -2266,19 +2235,7 @@ button.admin-config-alert-row {
   letter-spacing: 0;
 }
 
-.admin-pagination-jump {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  min-width: 0;
-}
-
 .admin-pagination-jump-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
   color: var(--admin-muted);
   font-size: 12px;
 }
@@ -2302,23 +2259,6 @@ button.admin-config-alert-row {
 .admin-pagination-jump-input:focus {
   border-color: var(--admin-ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
-@media (max-width: 760px) {
-  .admin-pagination {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-
-  .admin-pagination-buttons {
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-
-  .admin-pagination-jump {
-    justify-content: flex-start;
-  }
 }
 
 .admin-select {

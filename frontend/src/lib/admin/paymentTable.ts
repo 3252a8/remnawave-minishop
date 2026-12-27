@@ -1,7 +1,7 @@
 import { paymentProviderName } from "../paymentProviderNames";
 
 export const paymentTableLayout = {
-  columnWidths: ["11%", "15.5%", "18%", "9%", "7%", "9%", "9.5%", "9%", "12%"],
+  columnWidths: ["12%", "15%", "14%", "9%", "8%", "11%", "11%", "9%", "11%"],
   minWidth: "0px",
 };
 

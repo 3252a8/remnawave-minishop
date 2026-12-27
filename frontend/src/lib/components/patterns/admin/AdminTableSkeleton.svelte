@@ -12,6 +12,7 @@
     rowHeight?: number;
     preserveRowHeightOnMobile?: boolean;
     appearance?: "admin" | "webapp";
+    cards?: boolean;
     layout?: "auto" | "fixed";
     minWidth?: string;
   };
@@ -26,6 +27,7 @@
     rowHeight = 48,
     preserveRowHeightOnMobile = false,
     appearance = "admin",
+    cards = false,
     layout = "auto",
     minWidth = "760px",
   }: Props = $props();
@@ -48,6 +50,7 @@
 <AdminTable
   skeleton
   {appearance}
+  {cards}
   {layout}
   {minWidth}
   {columnWidths}

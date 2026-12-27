@@ -5,6 +5,7 @@
     AdminButton,
     AdminCopyableValue,
     AdminEmptyState,
+    AdminSelect,
     AdminSortableHeader,
     AdminTable,
     AdminTableSkeleton,
@@ -90,6 +91,16 @@
     { asc: "status_asc", desc: "status_desc", defaultDirection: "asc" },
     { asc: "date_asc", desc: "date_desc", defaultDirection: "desc" },
   ] satisfies AdminSortColumn<never>[];
+  const sortItems = $derived(
+    paymentSortColumns.flatMap((column, index) => {
+      // The third column (add-ons) has no server-side sort.
+      const label = paymentHeaders[index < 2 ? index : index + 1];
+      return [
+        { value: column.asc, label: `${label} ↑` },
+        { value: column.desc, label: `${label} ↓` },
+      ];
+    })
+  );
 </script>
 
 <div class="admin-payments-table-shell">
@@ -259,6 +270,15 @@
       </VirtualTableRows>
     </AdminTable>
 
+    <div class="admin-payments-mobile-sort">
+      <span>{at("sort", {}, "Sort")}</span>
+      <AdminSelect
+        value={sort}
+        items={sortItems}
+        ariaLabel={at("sort", {}, "Sort")}
+        onValueChange={onSort}
+      />
+    </div>
     <ul class="admin-payments-mobile-list">
       {#each paymentsTable.rows as p (p.payment_id)}
         {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
@@ -324,6 +344,7 @@
 
 <style>
   .admin-payments-table-shell {
+    container-type: inline-size;
     min-width: 0;
   }
 
@@ -342,6 +363,7 @@
     padding-inline: 8px;
   }
 
+  .admin-payments-mobile-sort,
   .admin-payments-mobile-list {
     display: none;
   }
@@ -431,7 +453,7 @@
     padding-inline: 6px;
   }
 
-  @media (max-width: 720px) {
+  @container (width < 920px) {
     .admin-payments-table-shell :global(.admin-table-wrap) {
       overflow-x: hidden;
     }
@@ -441,8 +463,23 @@
       display: none;
     }
 
+    .admin-payments-mobile-sort {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      color: var(--admin-muted);
+      font-size: 12px;
+    }
+
+    .admin-payments-mobile-sort :global(.admin-select-trigger) {
+      width: min(60%, 220px);
+    }
+
     .admin-payments-mobile-list {
       display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
       gap: 10px;
       width: 100%;
       min-width: 0;

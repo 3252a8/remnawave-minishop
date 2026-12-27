@@ -378,14 +378,17 @@ export function matchesPagination(
   const previous = control("", "admin-pagination-nav admin-btn-sm");
   previous.append(icon("chevronLeft", 14), element("span", t("back")));
   previous.name = "previous";
+  previous.setAttribute("aria-label", t("back"));
   previous.disabled = page === 1;
   previous.addEventListener("click", () => go(page - 1));
   const next = control("", "admin-pagination-nav admin-btn-sm");
   next.append(element("span", t("next")), icon("chevronRight", 14));
   next.name = "next";
+  next.setAttribute("aria-label", t("next"));
   next.disabled = page === count;
   next.addEventListener("click", () => go(page + 1));
   const pages = element("div", undefined, "admin-pagination-pages");
+  const compactStart = Math.max(1, Math.min(page - 1, count - 2));
   let last = 0;
   for (const number of visiblePages(page, count)) {
     if (number > last + 1) pages.append(element("span", "…", "admin-pagination-ellipsis"));
@@ -394,6 +397,7 @@ export function matchesPagination(
       `admin-pagination-page admin-btn-sm${number === page ? " is-active" : ""}`
     );
     pageButton.name = `page-${number}`;
+    pageButton.toggleAttribute("data-distant", number < compactStart || number > compactStart + 2);
     pageButton.setAttribute("aria-label", `${t("page_short")} ${number}`);
     if (number === page) pageButton.setAttribute("aria-current", "page");
     pageButton.addEventListener("click", () => go(number));

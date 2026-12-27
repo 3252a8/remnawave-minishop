@@ -533,7 +533,11 @@
 <style>
   .gifts-admin {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+    min-width: 0;
+  }
+  .gift-desktop {
     min-width: 0;
   }
   .gift-admin-link-block {

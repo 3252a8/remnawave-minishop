@@ -3315,6 +3315,11 @@ a {
   body:has(input:focus, textarea:focus, [contenteditable]:focus) .bottom-nav:not(.static) {
     display: none;
   }
+
+  /* The fixed bar returns as soon as the page number field loses focus. */
+  .webapp-pagination :is(input, button) {
+    scroll-margin-bottom: var(--bottom-nav-clearance);
+  }
 }
 
 .bottom-nav-devices {

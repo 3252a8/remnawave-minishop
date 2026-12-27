@@ -133,6 +133,7 @@ for (const width of [1440, 390]) {
       await expect(rows.first()).not.toHaveAttribute("data-payment-history-id", firstId!);
       await expect(rows).toHaveCount(3);
       await expectCurrentPage(page, 2);
+      await expect(rows.first()).toBeInViewport();
       // Desktop marks the section in the sidebar, so the back link only shows on phones.
       if (width >= 1024) {
         await expect(page.locator(".screen-back-link")).toBeHidden();
@@ -211,6 +212,53 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test("long payment history keeps navigation together with admin styles loaded", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const payments = Array.from({ length: 88 }, (_, i) => ({
+      payment_id: 420000 + i,
+      transaction_id: String(i).padStart(64, "0"),
+      amount: 190,
+      currency: "RUB",
+      provider: "wata",
+      history_state: "failed",
+      status: "failed",
+      created_at: "2026-11-08T11:24:00Z",
+    }));
+    sessionStorage.setItem("minishop-bot-demo-payment-history", JSON.stringify(payments));
+  });
+  await page.goto(
+    "/demo/runtime/settings/payments?mock=payment-history-empty&bot_demo_history=1&theme_preview=dark"
+  );
+  await page.addStyleTag({ url: "/demo/runtime/subscription_webapp_admin.css" });
+  const pagination = page.locator(".webapp-pagination");
+  await expect(pagination).toContainText("Страница 1 из 9");
+  for (const [width, target] of [
+    [320, 5],
+    [390, 9],
+    [780, 1],
+    [1440, 5],
+  ] as const) {
+    await page.setViewportSize({ width, height: 840 });
+    await pagination.locator("input").fill(String(target));
+    await pagination.locator(".admin-pagination-jump-button").click();
+    await expectCurrentPage(page, target);
+    await expect(page.locator("[data-payment-history-id]").first()).toBeInViewport();
+    const nav = pagination.locator(".admin-pagination-buttons");
+    const tops = await nav
+      .locator("button:visible")
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+    expect(tops.length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+    for (const element of [pagination, nav, page.locator(".webapp-table-wrap")]) {
+      expect(
+        await element.evaluate((node) => node.scrollWidth - node.clientWidth)
+      ).toBeLessThanOrEqual(1);
+    }
+  }
+});
 
 for (const width of [1440, 780, 390]) {
   test.describe(`payment history geometry at ${width}px`, () => {

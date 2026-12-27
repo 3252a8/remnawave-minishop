@@ -73,4 +73,9 @@
   .users-page-size :global(.admin-select-trigger) {
     width: 66px;
   }
+  @container (width <= 320px) {
+    .users-page-size > span {
+      display: none;
+    }
+  }
 </style>
