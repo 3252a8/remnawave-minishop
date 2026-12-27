@@ -893,10 +893,16 @@ for (const width of [1440, 768, 390, 320]) {
       await expect(card).toHaveAttribute("data-pan-preserved", "true");
       const focusedCards = await graph.locator(".relationships-node").count();
       await graph.getByRole("button", { name: /Весь граф|Fit graph/, exact: true }).click();
-      await expect
-        .poll(() => graph.locator(".relationships-node").count())
-        .toBeGreaterThan(focusedCards);
-      const overviewCards = await graph.locator(".relationships-node").count();
+      expect(focusedCards).toBeGreaterThan(0);
+      expect(focusedCards).toBeLessThanOrEqual(150);
+      await expect(graph.locator(".relationships-node")).toHaveCount(0);
+      const overview = await graph.locator(".relationships-canvas").evaluate((element) => {
+        const cy = (element as RelationshipCanvas)._cyreg.cy;
+        const nodes = cy.nodes(":visible");
+        return { count: nodes.length, opacity: Number(nodes.first().style("background-opacity")) };
+      });
+      expect(overview.count).toBeGreaterThan(150);
+      expect(overview.opacity).toBeGreaterThan(0);
       await page.locator(".admin-main").evaluate((element) => element.scrollTo({ top: 0 }));
       await page.screenshot({
         path: testInfo.outputPath(`relationships-overview-${theme}-${width}.png`),
@@ -904,9 +910,8 @@ for (const width of [1440, 768, 390, 320]) {
         animations: "disabled",
       });
       await graph.locator('input[type="search"]').press("Enter");
-      await expect
-        .poll(() => graph.locator(".relationships-node").count())
-        .toBeLessThan(overviewCards);
+      await expect(graph.locator(".relationships-node.selected")).toBeVisible();
+      expect(await graph.locator(".relationships-node").count()).toBeLessThanOrEqual(150);
       await graph
         .locator(".relationships-stage")
         .screenshot({ path: testInfo.outputPath(`relationships-${theme}-${width}.png`) });

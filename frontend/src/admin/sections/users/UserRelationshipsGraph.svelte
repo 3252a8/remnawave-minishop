@@ -85,22 +85,21 @@
       (edge) => String(edge.source) === selectedId || String(edge.target) === selectedId
     )
   );
-  let search = $state("");
+  let appliedQuery = $state("");
+  const normalizedQuery = $derived(query.trim().toLocaleLowerCase());
   let resultPage = $state(0);
   const pageSize = 100;
   $effect(() => {
-    const next = query.trim().toLocaleLowerCase();
+    const next = normalizedQuery;
+    if (next === appliedQuery) return;
     const timer = setTimeout(() => {
-      search = next;
+      appliedQuery = next;
       resultPage = 0;
     }, 180);
     return () => clearTimeout(timer);
   });
-  const page = $derived(
-    Math.min(resultPage, Math.max(0, Math.ceil(matches.length / pageSize) - 1))
-  );
   const matches = $derived.by(() => {
-    const value = search;
+    const value = appliedQuery;
     return subset.users.filter(
       (user) =>
         !value ||
@@ -119,6 +118,9 @@
     );
   });
 
+  const page = $derived(
+    Math.min(resultPage, Math.max(0, Math.ceil(matches.length / pageSize) - 1))
+  );
   function scheduleCards(): void {
     viewport?.sync();
   }
@@ -349,7 +351,8 @@
       else if (requestedFocus) {
         if (byId.has(requestedFocus)) updateUserRelationshipsRoute({ focus: "" });
         else missingFocus = true;
-      } else if (subset.users.length) {
+      }
+      if ((!requestedFocus || !subset.ids.has(requestedFocus)) && subset.users.length) {
         // Start at a readable root; the complete graph remains a single fit away.
         const targets = new Set(subset.edges.map((edge) => String(edge.target)));
         const counts = new Map<string, number>();
@@ -458,7 +461,7 @@
     total={loading || failed ? undefined : subset.users.length}
     totalLabel={at("relationships_users", {}, "Connected users")}
     onsubmit={() => {
-      search = query.trim().toLocaleLowerCase();
+      appliedQuery = normalizedQuery;
       resultPage = 0;
       if (matches[0]) selectUser(String(matches[0].user_id));
     }}
@@ -473,8 +476,10 @@
       />{/snippet}
     {#snippet searchActions()}<AdminButton
         type="submit"
-        disabled={!matches.length || loading || layoutBusy || failed}
-        >{at("find", {}, "Find")}</AdminButton
+        disabled={(!matches.length && appliedQuery === normalizedQuery) ||
+          loading ||
+          layoutBusy ||
+          failed}>{at("find", {}, "Find")}</AdminButton
       >{/snippet}
     {#snippet filters()}
       <AdminField label={at("relationships_filter", {}, "Connections")}>
