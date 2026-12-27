@@ -193,7 +193,7 @@ async def get_shop_recurring_state(
     return None
 
 
-def active_shop_orders(user_id: int):
+def active_shop_orders(user_id: int | list[int]):
     """Select a user's active Shop orders and their last state-changing events.
 
     A succeeded payment alone is not enough: cancellation and terminal retry
@@ -234,7 +234,9 @@ def active_shop_orders(user_id: int):
         .select_from(Payment)
         .join(TributeShopWebhookEvent, TributeShopWebhookEvent.event_id == latest)
         .where(
-            Payment.user_id == int(user_id),
+            Payment.user_id.in_(user_id)
+            if isinstance(user_id, list)
+            else Payment.user_id == int(user_id),
             func.lower(Payment.provider) == "tribute",
             func.lower(Payment.status).in_(("succeeded", "succeeded_pending_finalization")),
             or_(

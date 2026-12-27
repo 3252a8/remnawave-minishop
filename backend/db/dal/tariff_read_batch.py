@@ -33,6 +33,7 @@ class TariffReadBatch:
     subscription_ids: set[int]
     user_ids: set[int]
     panel_ids: set[str]
+    renewal_subscriptions: dict[int, Subscription] | None = None
     flexible: dict[int, list[FlexibleTrafficLimit]] = field(default_factory=dict)
     hwid: dict[int, list[HwidDevicePurchase]] = field(default_factory=dict)
     topups: dict[int, list[TrafficTopup]] = field(default_factory=dict)

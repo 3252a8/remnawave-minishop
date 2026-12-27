@@ -511,12 +511,18 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         if period_months <= 0:
             return None
 
-        db_user = await user_dal.get_user_by_id(session, user_id)
-        if not db_user or not db_user.panel_user_uuid:
-            return None
-        sub = await subscription_dal.get_active_subscription_by_user_id(
-            session, user_id, db_user.panel_user_uuid
-        )
+        from db.dal.tariff_read_batch import current_tariff_read_batch
+
+        batch = current_tariff_read_batch(session)
+        if batch and batch.renewal_subscriptions is not None:
+            sub = batch.renewal_subscriptions.get(user_id)
+        else:
+            db_user = await user_dal.get_user_by_id(session, user_id)
+            if not db_user or not db_user.panel_user_uuid:
+                return None
+            sub = await subscription_dal.get_active_subscription_by_user_id(
+                session, user_id, db_user.panel_user_uuid
+            )
         if not sub or not sub.end_date:
             return None
 

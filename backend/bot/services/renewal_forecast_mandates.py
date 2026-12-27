@@ -30,33 +30,78 @@ def _terms(row, provider):
     return (0, months * multiplier) if months else None
 
 
-async def _tribute_schedule(session, sub, currency, scale):
-    """Next charge of the one live Tribute recurrence behind this subscription.
+_GENERIC = {"cispay_subscription_card", "cispay_subscription_sbp", "cryptomus_subscription"}
+_MODELS = {
+    "rollypay_subscription": RollyPaySubscription,
+    "wata": WataSubscription,
+    "platega": PlategaSubscription,
+}
 
-    The charge date comes from Tribute: bonus days extend only the local access.
-    """
-    orders = (await session.execute(tribute_dal.active_shop_orders(sub.user_id).limit(2))).all()
-    if len(orders) > 1:
-        return None
-    entitlements = (
-        await session.execute(
+
+async def load_mandates(session, subs, provider, currency):
+    """Read each provider once per page, preserving ambiguous matches."""
+    from collections import defaultdict
+
+    rows = defaultdict(list)
+    ids = {sub.user_id for sub in subs}
+    if provider == "tribute":
+        for payment, charged_at, status in await session.execute(
+            tribute_dal.active_shop_orders(list(ids))
+        ):
+            rows[payment.user_id].append((payment, charged_at, status))
+        for entitlement, payment in await session.execute(
             select(TributeEntitlement, Payment)
-            # Keep unmatched entitlements in the ambiguity check.
             .outerjoin(
                 Payment,
                 (Payment.provider == "tribute")
                 & (Payment.provider_payment_id == TributeEntitlement.last_event_fingerprint)
                 & (Payment.user_id == TributeEntitlement.user_id),
             )
+            .where(TributeEntitlement.user_id.in_(ids), TributeEntitlement.status == "active")
+        ):
+            rows[entitlement.user_id].append((entitlement, payment))
+        return rows
+    if provider in _GENERIC:
+        query = (
+            select(ProviderMandate, Payment)
+            .join(Payment, Payment.payment_id == ProviderMandate.anchor_payment_id)
             .where(
-                TributeEntitlement.user_id == sub.user_id,
-                TributeEntitlement.status == "active",
+                ProviderMandate.user_id.in_(ids),
+                ProviderMandate.provider == provider,
+                ProviderMandate.status == "active",
+                Payment.currency == currency,
+                Payment.provider == provider,
+                Payment.user_id == ProviderMandate.user_id,
             )
-            .limit(2)
         )
-    ).all()
-    if len(entitlements) + len(orders) != 1:
+        for row, payment in await session.execute(query):
+            rows[row.user_id].append((row, payment))
+    elif model := _MODELS.get(provider):
+        active = (
+            model.billing_status == "enabled"
+            if provider == "rollypay_subscription"
+            else model.status == "active"
+        )
+        query = select(model).where(model.user_id.in_(ids), model.currency == currency, active)
+        if model == PlategaSubscription:
+            for row in await session.scalars(query):
+                rows[row.user_id].append((row, None))
+        else:
+            query = (
+                query.add_columns(Payment)
+                .join(Payment, Payment.payment_id == model.anchor_payment_id)
+                .where(Payment.user_id == model.user_id, Payment.provider == provider)
+            )
+            for row, payment in await session.execute(query):
+                rows[row.user_id].append((row, payment))
+    return rows
+
+
+def _tribute_schedule(matches, sub, currency, scale):
+    if len(matches) != 1:
         return None
+    orders = [item for item in matches if len(item) == 3]
+    entitlements = [item for item in matches if len(item) == 2]
     calendar_anchor = None
     if orders:
         payment, charged_at, status = orders[0]
@@ -91,36 +136,22 @@ async def _tribute_schedule(session, sub, currency, scale):
     )
 
 
-async def managed_schedule(session, sub, provider, currency, scale):
+async def managed_schedule(session, sub, provider, currency, scale, *, batch=None):
+    if batch is None:
+        batch = await load_mandates(session, [sub], provider, currency)
+    matches = batch.get(sub.user_id, [])
     if provider == "tribute":
-        return await _tribute_schedule(session, sub, currency, scale)
-    if provider in {
-        "cispay_subscription_card",
-        "cispay_subscription_sbp",
-        "cryptomus_subscription",
-    }:
-        statement = (
-            select(ProviderMandate, Payment)
-            .join(Payment, Payment.payment_id == ProviderMandate.anchor_payment_id)
-            .where(
-                ProviderMandate.user_id == sub.user_id,
-                ProviderMandate.provider == provider,
-                ProviderMandate.status == "active",
-                Payment.currency == currency,
-                Payment.provider == provider,
-                Payment.user_id == sub.user_id,
-                Payment.tariff_key == sub.tariff_key,
-                (
-                    Payment.renewal_subscription_id.is_(None)
-                    | (Payment.renewal_subscription_id == sub.subscription_id)
-                ),
-            )
-            .limit(2)
-        )
-        rows = (await session.execute(statement)).all()
-        if len(rows) != 1:
-            return None
-        row, payment = rows[0]
+        return _tribute_schedule(matches, sub, currency, scale)
+    rows = [
+        (row, payment)
+        for row, payment in matches
+        if (payment if provider in _GENERIC else row).tariff_key == sub.tariff_key
+        and (payment is None or payment.renewal_subscription_id in (None, sub.subscription_id))
+    ]
+    if len(rows) != 1:
+        return None
+    row, payment = rows[0]
+    if provider in _GENERIC:
         if not row.last_charge_at or row.period_days <= 0:
             return None
         return RenewalSchedule(
@@ -129,39 +160,6 @@ async def managed_schedule(session, sub, provider, currency, scale):
             True,
             days=row.period_days,
         )
-    model = {
-        "rollypay_subscription": RollyPaySubscription,
-        "wata": WataSubscription,
-        "platega": PlategaSubscription,
-    }.get(provider)
-    if model is None:
-        return None
-    active = (
-        (model.billing_status == "enabled")
-        if provider == "rollypay_subscription"
-        else (model.status == "active")
-    )
-    statement = (
-        select(model)
-        .where(
-            model.user_id == sub.user_id,
-            model.tariff_key == sub.tariff_key,
-            model.currency == currency,
-            active,
-        )
-        .limit(2)
-    )
-    if model in (WataSubscription, RollyPaySubscription):
-        statement = statement.join(Payment, Payment.payment_id == model.anchor_payment_id).where(
-            Payment.user_id == sub.user_id,
-            Payment.provider == provider,
-            Payment.renewal_subscription_id.is_(None)
-            | (Payment.renewal_subscription_id == sub.subscription_id),
-        )
-    rows = (await session.scalars(statement)).all()
-    if len(rows) != 1:
-        return None
-    row = rows[0]
     terms = _terms(row, provider)
     if not terms or max(terms) <= 0:
         return None

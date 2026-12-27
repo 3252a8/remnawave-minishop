@@ -117,6 +117,17 @@ async def get_active_flexible_traffic_limit_records(
     at: datetime | None = None,
 ) -> dict[str, FlexibleTrafficLimit]:
     at = at or datetime.now(UTC)
+    batch = current_tariff_read_batch(session)
+    if batch is not None and subscription_id in batch.subscription_ids:
+        active = [
+            row
+            for row in batch.flexible.get(subscription_id, [])
+            if utc(row.valid_from) <= utc(at) < utc(row.valid_until)
+        ]
+        return {
+            str(row.kind): row
+            for row in sorted(active, key=lambda row: (row.limit_bytes, row.created_at))
+        }
     result = await session.execute(
         select(FlexibleTrafficLimit)
         .where(
