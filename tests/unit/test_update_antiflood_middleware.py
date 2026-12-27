@@ -193,6 +193,26 @@ class UpdateAntiFloodMiddlewareTests(unittest.IsolatedAsyncioTestCase):
         handler.assert_awaited_once()
         duplicate.callback_query.answer.assert_awaited_once()
 
+    async def test_trial_captcha_continue_bypasses_request_cooldown_but_cools_duplicate(self):
+        middleware = UpdateAntiFloodMiddleware(
+            _settings(),
+            default_rule=RateLimitRule(window_seconds=60, max_events=100),
+        )
+        handler = AsyncMock(return_value="ok")
+        request = _callback_update(data="main_action:request_trial:bot")
+        continue_first = _callback_update(data="main_action:continue_trial:1111222233334444:bot")
+        continue_dup = _callback_update(data="main_action:continue_trial:1111222233334444:bot")
+        continue_retry = _callback_update(data="main_action:continue_trial:5555666677778888:bot")
+
+        with patch("bot.middlewares.update_antiflood.get_redis", AsyncMock(return_value=None)):
+            self.assertEqual(await middleware(handler, request, {}), "ok")
+            self.assertEqual(await middleware(handler, continue_first, {}), "ok")
+            self.assertIsNone(await middleware(handler, continue_dup, {}))
+            self.assertEqual(await middleware(handler, continue_retry, {}), "ok")
+
+        self.assertEqual(handler.await_count, 3)
+        continue_dup.callback_query.answer.assert_awaited_once()
+
 
 if __name__ == "__main__":
     unittest.main()

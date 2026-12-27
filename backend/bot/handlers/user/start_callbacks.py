@@ -319,7 +319,8 @@ async def main_action_callback_handler(
         "bot_payment_history",
     }
     from_bot_menu = action in bot_interface_actions or (
-        action in {"my_devices", "request_trial"} and arguments[-1:] == [BOT_MENU_CONTEXT]
+        action in {"my_devices", "request_trial", "continue_trial"}
+        and arguments[-1:] == [BOT_MENU_CONTEXT]
     )
     preserve_message = arguments[:1] == ["keep"]
     if from_bot_menu and not telegram_bot_menu_enabled_for_user(
@@ -395,7 +396,7 @@ async def main_action_callback_handler(
             session,
             back_callback="main_action:bot_interface",
         )
-    elif action == "request_trial":
+    elif action in {"request_trial", "continue_trial"}:
         await user_trial_handlers.request_trial_confirmation_handler(
             callback, settings, i18n_data, subscription_service, session, state
         )

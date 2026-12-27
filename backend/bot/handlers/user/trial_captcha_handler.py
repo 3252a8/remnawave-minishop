@@ -105,6 +105,19 @@ async def cancel_trial_captcha(
         await show_menu(callback, settings, i18n_data, subscription_service, session)
 
 
+def _continue_trial_callback(challenge_id: str, context: str | None) -> str:
+    suffix = callback_suffix_for_context(context)
+    token = (
+        f":{challenge_id[:16]}"
+        if challenge_id
+        and challenge_id.isascii()
+        and ":" not in challenge_id
+        and challenge_id != BOT_MENU_CONTEXT
+        else ""
+    )
+    return f"main_action:continue_trial{token}{suffix}"
+
+
 @router.message(TrialCaptchaState.answer, F.text, ~F.text.startswith("/"))
 async def answer_trial_captcha(
     message: types.Message,
@@ -120,16 +133,16 @@ async def answer_trial_captcha(
     data = await state.get_data()
     user_id = await require_telegram_account_id(session, message.from_user.id)
     await state.clear()
+    challenge_id = str(data.get("trial_challenge_id", ""))
     try:
         if user_id != data.get("trial_user_id"):
             raise TrialCaptchaError("trial_captcha_expired")
-        await verify_trial_challenge(
-            settings, user_id, str(data.get("trial_challenge_id", "")), message.text or ""
-        )
+        await verify_trial_challenge(settings, user_id, challenge_id, message.text or "")
         key = "trial_captcha_bot_success"
     except TrialCaptchaError as exc:
         key = exc.code
-    suffix = callback_suffix_for_context(data.get("trial_context"))
+    raw_context = data.get("trial_context")
+    trial_context = raw_context if isinstance(raw_context, str) else None
     await message.answer(
         i18n.gettext(language, key),
         reply_markup=types.InlineKeyboardMarkup(
@@ -137,7 +150,7 @@ async def answer_trial_captcha(
                 [
                     types.InlineKeyboardButton(
                         text=i18n.gettext(language, "trial_captcha_bot_continue"),
-                        callback_data=f"main_action:request_trial{suffix}",
+                        callback_data=_continue_trial_callback(challenge_id, trial_context),
                     ),
                 ]
             ]
