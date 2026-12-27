@@ -111,6 +111,9 @@
 .admin-user-facts .admin-user-ref-row > span {
   grid-column: 1 / -1;
 }
+.admin-user-facts .admin-user-ref-row > strong {
+  line-height: 1.6;
+}
 .admin-user-facts .admin-user-ref-value small {
   display: block;
   font-size: 11px;
