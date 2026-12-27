@@ -841,13 +841,27 @@ class AdminGrantTopupTests(unittest.IsolatedAsyncioTestCase):
                     "bot.services.subscription_service_impl._runtime.subscription_dal.update_subscription",
                     new=AsyncMock(return_value=sub),
                 ) as upd,
+                patch.object(
+                    service,
+                    "_sync_panel_squads_if_needed",
+                    wraps=service._sync_panel_squads_if_needed,
+                ) as sync,
             ):
                 await service.sync_premium_squad_access_to_panel(AsyncMock(), 88)
+                sub.premium_bonus_bytes = 0
+                sub.premium_is_limited = True
+                await service.sync_premium_squad_access_to_panel(AsyncMock(), 88)
+                self.assertFalse(sync.await_args.kwargs["include_premium"])
+                self.assertIn(
+                    "premium-squad",
+                    sync.await_args.kwargs["override_detection_managed_internal_squads"],
+                )
+                self.assertNotIn("premium-squad", sync.await_args.args[1])
 
             upd.assert_awaited_once()
             self.assertFalse(upd.await_args.args[2]["premium_is_limited"])
-            panel_service.update_user_details_on_panel.assert_awaited_once()
-            squads = panel_service.update_user_details_on_panel.await_args.args[1][
+            panel_service.update_user_details_on_panel.assert_awaited()
+            squads = panel_service.update_user_details_on_panel.await_args_list[0].args[1][
                 "activeInternalSquads"
             ]
             self.assertIn("premium-squad", squads)

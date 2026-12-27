@@ -13,6 +13,7 @@ from bot.services.tariff_worker_shared import resolve_flexible_limit_baseline
 from config.tariffs_config import Tariff
 from db.dal import payment_dal, subscription_dal, tariff_dal, user_dal
 from db.models import Subscription
+from db.tariff_squad_sync import tariff_squad_override_detection_uuids
 
 from ._typing import SubscriptionServiceMixinContract
 from .entitlement_helpers import (
@@ -540,11 +541,22 @@ class TrafficMixin(SubscriptionServiceMixinContract):
 
         squads = self._panel_squads_for_tariff(tariff, include_premium=not premium_is_limited)
         try:
+            managed = tariff_squad_override_detection_uuids(sub, tariff)
+            await self.deactivate_panel_managed_internal_overrides(
+                session,
+                user_id=user_id,
+                panel_user_uuid=db_user.panel_user_uuid,
+                managed_internal_squads=managed,
+            )
             panel_updated = await self._sync_panel_squads_if_needed(
                 db_user.panel_user_uuid,
                 squads,
                 user_id=user_id,
                 source="admin_premium_override",
+                tariff=tariff,
+                subscription=sub,
+                include_premium=not premium_is_limited,
+                override_detection_managed_internal_squads=managed,
                 session=session,
             )
             if not panel_updated:
@@ -649,6 +661,13 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                 tariff,
                 include_premium=not bool(getattr(sub, "premium_is_limited", False)),
             )
+            managed = tariff_squad_override_detection_uuids(sub, tariff)
+            await self.deactivate_panel_managed_internal_overrides(
+                session,
+                user_id=user_id,
+                panel_user_uuid=db_user.panel_user_uuid,
+                managed_internal_squads=managed,
+            )
             panel_payload.update(
                 await self.build_effective_panel_squad_fields(
                     session,
@@ -659,6 +678,10 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                     managed_internal_squads=managed_squads,
                     include_internal_squads=True,
                     source="sync_main_traffic_limit",
+                    tariff=tariff,
+                    subscription=sub,
+                    include_premium=not bool(getattr(sub, "premium_is_limited", False)),
+                    override_detection_managed_internal_squads=managed,
                 )
             )
         panel_payload.update(self._panel_identity_payload_for_user(db_user))

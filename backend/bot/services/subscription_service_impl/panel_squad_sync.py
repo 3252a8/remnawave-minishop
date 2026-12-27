@@ -24,6 +24,10 @@ class PanelSquadSyncMixin:
         user_id: int,
         source: str,
         session: AsyncSession | None = None,
+        subscription: Any = None,
+        tariff: Any = None,
+        include_premium: bool = True,
+        override_detection_managed_internal_squads: list[str] | None = None,
     ) -> bool:
         panel_user: dict[str, Any] | None = None
         try:
@@ -47,6 +51,10 @@ class PanelSquadSyncMixin:
                         user_id=user_id,
                         panel_user_uuid=panel_user_uuid,
                         managed_internal_squads=desired_squads,
+                        subscription=subscription,
+                        tariff=tariff,
+                        include_premium=include_premium,
+                        override_detection_managed_internal_squads=override_detection_managed_internal_squads,
                         panel_user_snapshot=panel_user,
                         discover_panel_overrides=True,
                         fetch_panel_snapshot=False,
