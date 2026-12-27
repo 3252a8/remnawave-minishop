@@ -180,3 +180,132 @@ def test_deleting_an_account_removes_its_tokens_and_clears_revocation_references
             ]
 
     run_in_schema(scenario)
+
+
+def test_delete_with_subscription_anchors_and_retained_purchase_history() -> None:
+    from db.models import (
+        AutoRenewCycle,
+        Payment,
+        PlategaSubscription,
+        PromoCode,
+        RollyPaySubscription,
+        Subscription,
+        TributeEntitlement,
+        TributeProductPurchase,
+        WataSubscription,
+    )
+    from db.provider_mandate_models import ProviderMandate
+
+    async def scenario(engine: Any) -> None:
+        factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+        now = datetime.now(UTC)
+        async with factory() as session:
+            session.add(User(user_id=1))
+            await session.flush()
+            session.add_all(
+                [
+                    Subscription(
+                        subscription_id=1, user_id=1, panel_user_uuid="test-1", end_date=now
+                    ),
+                    Payment(payment_id=1, user_id=1, amount=10, currency="RUB", status="succeeded"),
+                ]
+            )
+            await session.flush()
+            session.add_all(
+                [
+                    AutoRenewCycle(
+                        user_id=1,
+                        subscription_id=1,
+                        provider="yookassa",
+                        cycle_anchor=now.date(),
+                        renewal_cycle_end=now,
+                        base_idempotence_key="test",
+                        payment_method_provider_id="test",
+                        request_snapshot="{}",
+                    ),
+                    WataSubscription(
+                        wata_subscription_id="w",
+                        anchor_payment_id=1,
+                        user_id=1,
+                        interval="month",
+                        period=1,
+                        max_periods=3,
+                        amount=10,
+                        currency="RUB",
+                        months=1,
+                    ),
+                    RollyPaySubscription(
+                        rollypay_subscription_id="r",
+                        anchor_payment_id=1,
+                        user_id=1,
+                        plan_id="p",
+                        plan_code="c",
+                        plan_version=1,
+                        interval="month",
+                        amount=10,
+                        months=1,
+                    ),
+                    PlategaSubscription(
+                        platega_subscription_id="p",
+                        user_id=1,
+                        amount=10,
+                        currency="RUB",
+                        interval_code=1,
+                        months=1,
+                    ),
+                    ProviderMandate(
+                        provider="cryptomus_subscription",
+                        remote_id="t",
+                        anchor_payment_id=1,
+                        user_id=1,
+                        provider_customer_id="u",
+                        period_days=30,
+                    ),
+                    TributeEntitlement(
+                        tribute_subscription_id=1,
+                        tribute_period_id=1,
+                        trb_user_id="1",
+                        telegram_user_id=1,
+                        user_id=1,
+                        active_until=now,
+                        last_event_name="test",
+                        last_event_created_at=now,
+                        last_event_fingerprint="e",
+                    ),
+                    TributeProductPurchase(
+                        user_id=1,
+                        payment_id=1,
+                        tribute_purchase_id=1,
+                        tribute_transaction_id=1,
+                        tribute_product_id=1,
+                        amount=1000,
+                        currency="RUB",
+                    ),
+                    PromoCode(
+                        user_id=1, code="PERSONAL", bonus_days=1, max_activations=1, is_active=True
+                    ),
+                ]
+            )
+            await session.commit()
+        async with factory() as session:
+            assert await delete_user_and_relations(session, 1)
+            await session.commit()
+        async with factory() as session:
+            for model in (
+                User,
+                Payment,
+                Subscription,
+                AutoRenewCycle,
+                WataSubscription,
+                RollyPaySubscription,
+                PlategaSubscription,
+                ProviderMandate,
+            ):
+                assert await session.scalar(select(model)) is None
+            code = (await session.scalars(select(PromoCode))).one()
+            assert code.user_id is None and not code.is_active
+            purchase = (await session.scalars(select(TributeProductPurchase))).one()
+            assert purchase.user_id is None and purchase.payment_id is None
+            assert (await session.scalars(select(TributeEntitlement))).one().user_id is None
+
+    run_in_schema(scenario)

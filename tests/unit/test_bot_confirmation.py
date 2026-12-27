@@ -194,18 +194,27 @@ def test_long_checkout_actions_roundtrip_only_for_the_recipient():
     from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
     from bot.middlewares.callback_payload import compact_markup, resolve_action
+    from bot.payment_providers import iter_provider_specs
     from config.settings import Settings
 
     async def run():
         settings = Mock(spec=Settings)
         settings.REDIS_URL = ""
-        for prefix in (
-            "pay_cispay_subscription_card",
-            "pay_platega_international",
-            "pay_yk_saved_list",
-            "tariff_change:confirm_pay",
-        ):
-            raw = prefix + ":1:299.0:subscription@длинный_тариф|d30|bot|hwid_renewal"
+        sale_mode = "subscription@длинный_тариф|d30|bot|hwid_renewal"
+        actions = [
+            spec.callback_data(value="1", rub_price=299.0, stars_price=300, sale_mode=sale_mode)
+            for spec in iter_provider_specs()
+            if spec.callback_prefix
+        ]
+        assert actions
+        actions.extend(
+            [
+                f"pay_yk_saved_list:1:299.0:{sale_mode}",
+                f"tariff_change:confirm_pay:1:299.0:{sale_mode}",
+            ]
+        )
+        for raw in actions:
+            assert raw and len(raw.encode("utf-8")) > 64
             markup = InlineKeyboardMarkup(
                 inline_keyboard=[
                     [
