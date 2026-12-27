@@ -23,3 +23,14 @@ def test_local_expiry(zone, hour, minute, language, expected):
     assert display_expiry(value, settings, language, with_time=True) == expected
     assert display_expiry(value.replace(tzinfo=None), settings, language) == expected[:10]
     assert display_expiry(None, settings, language) == ""
+
+
+def test_default_expiry_is_moscow(monkeypatch):
+    from config.settings import Settings
+
+    monkeypatch.delenv("DISPLAY_TIMEZONE", raising=False)
+    assert Settings.model_fields["DISPLAY_TIMEZONE"].default == "Europe/Moscow"
+    assert (
+        display_expiry(datetime(2027, 2, 26, 22, 30, tzinfo=UTC), None, "ru", with_time=True)
+        == "27.02.2027, 01:30 MSK"
+    )

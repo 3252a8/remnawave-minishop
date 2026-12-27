@@ -263,7 +263,7 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
         # Telegram HTML: names escaped, the zone named because the bot cannot localize it.
         self.assertIn("Basic &amp; Co → Pro &lt;Max&gt;.", preview.message)
         self.assertIn("devices — 5, traffic — 200 GB.", preview.message)
-        self.assertIn("expires on 2026-12-30 21:30 UTC.", preview.message)
+        self.assertIn("expires on 2026-12-31 00:30 MSK.", preview.message)
         # Web app: raw names and an ISO instant it formats in the reader's zone.
         response = _tariff_preview_response(preview)
         self.assertEqual(response["source_tariff_name"], "Basic & Co")
@@ -340,7 +340,7 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
         # Telegram HTML: the escaped plan name, not its key, and the zone named.
         self.assertEqual(
             assigned.bot_message(translate, lang="en"),
-            "Plan changed to Pro &lt;Max&gt;. Your subscription expires on 2026-12-30 21:30 UTC.",
+            "Plan changed to Pro &lt;Max&gt;. Your subscription expires on 2026-12-31 00:30 MSK.",
         )
         # Web app: the raw name and an ISO instant it formats in the reader's zone.
         response = _tariff_assigned_response(assigned)

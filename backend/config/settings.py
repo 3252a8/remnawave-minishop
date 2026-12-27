@@ -207,7 +207,7 @@ class Settings(
     )
 
     DEFAULT_LANGUAGE: str = Field(default="ru")
-    DISPLAY_TIMEZONE: str = Field(default="UTC")
+    DISPLAY_TIMEZONE: str = Field(default="Europe/Moscow")
     DEFAULT_CURRENCY_SYMBOL: str = Field(default="RUB")
     USER_BALANCE_ENABLED: bool = Field(default=False)
     SUBSCRIPTION_DAYS_DEVICES_ENABLED: bool = Field(default=False)

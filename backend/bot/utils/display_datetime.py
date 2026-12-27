@@ -22,8 +22,8 @@ def display_expiry(
 ) -> str:
     if not value:
         return ""
-    name = getattr(settings, "DISPLAY_TIMEZONE", "UTC")
-    zone = _zone(name.strip() if isinstance(name, str) and name.strip() else "UTC")
+    name = getattr(settings, "DISPLAY_TIMEZONE", None)
+    zone = _zone(name.strip() if isinstance(name, str) and name.strip() else "Europe/Moscow")
     local = (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(zone)
     ru = str(language).lower().split("-")[0].split("_")[0] == "ru"
     result = local.strftime("%d.%m.%Y" if ru else "%Y-%m-%d")
