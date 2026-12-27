@@ -700,12 +700,22 @@
     window.addEventListener("popstate", onPopState);
     const cleanupResumeLifecycle = resumeLifecycle.mount();
     let disposed = false;
-    void captureAdvertising(api).then((context) => {
+    let started = false;
+    const start = () => {
+      if (disposed || started) return;
+      started = true;
+      bootRuntime.boot();
+    };
+    void captureAdvertising(api, start).then((context) => {
       if (disposed) return;
-      if (context?.offer_available && context.offer_mode === "activation") {
+      if (
+        !actionsStore.promoCode &&
+        context?.offer_available &&
+        context.offer_mode === "activation"
+      ) {
         actionsStore.setPromoCode(context.offer_code || "");
       }
-      bootRuntime.boot();
+      start();
     });
     return () => {
       disposed = true;

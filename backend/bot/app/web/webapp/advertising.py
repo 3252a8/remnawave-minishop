@@ -119,10 +119,12 @@ async def advertising_context_route(request: web.Request) -> web.Response:
     code = str(request.query.get("code", ""))
     if len(code) > 64:
         return json_response({"ok": False, "error": "invalid_ad_start_param"}, status=400)
+    user_id = extract_authenticated_user_id(request)
+    visit_id = request.cookies.get(VISIT_COOKIE, "")
+    if not code and not user_id and not visit_id:
+        return json_response({"ok": True, "captured": False, "context": None})
     async with get_session_factory(request)() as session:
         if not code:
-            user_id = extract_authenticated_user_id(request)
-            visit_id = request.cookies.get(VISIT_COOKIE, "")
             condition = (
                 AdTouchpoint.user_id == user_id
                 if user_id
@@ -159,29 +161,32 @@ async def advertising_identity_middleware(
     request: web.Request, handler: Handler
 ) -> web.StreamResponse:
     visit_id = str(request.cookies.get(VISIT_COOKIE, ""))
-    if (
-        re.fullmatch(r"[0-9a-f]{32}", visit_id)
-        and request.path.startswith("/api/")
-        and not request.path.startswith("/api/admin/")
-    ):
-        user_id = extract_authenticated_user_id(request)
-        if user_id:
-            async with get_session_factory(request)() as session:
-                await claim_visit(session, visit_id, user_id)
+    if not re.fullmatch(r"[0-9a-f]{32}", visit_id):
+        return await handler(request)
+
+    async def bind(account_id: int) -> bool:
+        async with get_session_factory(request)() as session:
+            if await claim_visit(session, visit_id, account_id):
                 await session.commit()
+                return True
+            return False
+
+    linked = None
+    if request.path.startswith("/api/") and not request.path.startswith("/api/admin/"):
+        user_id = extract_authenticated_user_id(request)
+        if user_id and await bind(user_id):
+            linked = user_id
     try:
         response = await handler(request)
     except web.HTTPException as redirect:
         response = redirect
-    # All authentication methods issue the same signed session cookie. Linking the
-    # opaque visit here also covers OAuth redirects and an already active session.
     token = response.cookies.get(WEBAPP_SESSION_COOKIE_NAME)
-    if token and re.fullmatch(r"[0-9a-f]{32}", visit_id):
+    if token:
         user_id = verify_webapp_session_token(get_settings(request), token.value)
-        if user_id:
-            async with get_session_factory(request)() as session:
-                await claim_visit(session, visit_id, user_id)
-                await session.commit()
+        if user_id and user_id != linked and await bind(user_id):
+            linked = user_id
+    if linked and VISIT_COOKIE not in response.cookies and not response.prepared:
+        response.del_cookie(VISIT_COOKIE, path="/")
     return response
 
 

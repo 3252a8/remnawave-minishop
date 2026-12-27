@@ -13,7 +13,10 @@ export function advertisingCheckoutCode(): string {
     : "";
 }
 
-export async function captureAdvertising(api: ApiClient["api"]): Promise<typeof context> {
+export async function captureAdvertising(
+  api: ApiClient["api"],
+  onPassive?: () => void
+): Promise<typeof context> {
   context = null;
   const url = new URL(window.location.href);
   const params = url.searchParams;
@@ -37,6 +40,7 @@ export async function captureAdvertising(api: ApiClient["api"]): Promise<typeof 
   for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
     if (params.getAll(key).length === 1 && params.get(key)) utm[key] = params.get(key) || "";
   }
+  if (!code && !Object.keys(utm).length) onPassive?.();
   const fingerprint = JSON.stringify({ code, utm });
   const previous = window.history.state as Record<string, unknown> | null;
   const eventId =

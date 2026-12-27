@@ -167,18 +167,31 @@ async def capture_contact(
         [AdTouchpoint.event_key],
     )
     if user_id is not None:
-        await claim_visit(session, visit.id, user_id)
+        await claim_visit(session, visit.id, user_id, new_touch=True)
     return visit.id
 
 
-async def claim_visit(session: AsyncSession, visit_id: str, user_id: int) -> None:
+async def claim_visit(
+    session: AsyncSession, visit_id: str, user_id: int, *, new_touch: bool = False
+) -> bool:
+    if not new_touch:
+        existing = await session.get(AdVisit, visit_id)
+        if existing is None or utc(existing.expires_at) <= datetime.now(UTC):
+            return False
+        if existing.user_id is not None:
+            return existing.user_id == user_id
     visit = (
-        await session.execute(select(AdVisit).where(AdVisit.id == visit_id).with_for_update())
+        await session.execute(
+            select(AdVisit)
+            .where(AdVisit.id == visit_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
     ).scalar_one_or_none()
     if visit is None or utc(visit.expires_at) <= datetime.now(UTC):
-        return
+        return False
     if visit.user_id is not None and visit.user_id != user_id:
-        return
+        return False
     # FOR NO KEY UPDATE serializes claims without upgrading the KEY SHARE locks
     # held by contact/visit foreign keys, which can deadlock concurrent captures.
     user = (
@@ -187,7 +200,7 @@ async def claim_visit(session: AsyncSession, visit_id: str, user_id: int) -> Non
         )
     ).scalar_one_or_none()
     if user is None or user.is_banned:
-        return
+        return False
     visit.user_id = user_id
     touches = list(
         (
@@ -219,6 +232,7 @@ async def claim_visit(session: AsyncSession, visit_id: str, user_id: int) -> Non
             },
             [AdAttribution.user_id],
         )
+    return True
 
 
 async def project_mapped_contacts(
