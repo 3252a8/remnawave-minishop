@@ -25,7 +25,7 @@ _recent: OrderedDict[tuple[int, int, str], tuple[float, str]] = OrderedDict()
 async def compact_markup(
     markup: InlineKeyboardMarkup, settings: Settings, bot_id: int, chat_id: int
 ) -> InlineKeyboardMarkup:
-    actions = {}
+    actions: dict[str, str] = {}
     for row in markup.inline_keyboard:
         for button in row:
             action = button.callback_data
