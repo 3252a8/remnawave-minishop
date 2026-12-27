@@ -13,6 +13,7 @@
     AdminEmptyState,
     AdminField,
     AdminListToolbar,
+    AdminPagination,
     AdminSelect,
   } from "$components/patterns/admin/index.js";
   import { getAdminApi } from "$lib/admin/context";
@@ -663,15 +664,21 @@
             </li>{/each}
         </ul>
         {#if matches.length > pageSize}
-          <AdminButton variant="ghost" disabled={!page} onclick={() => (resultPage = page - 1)}
-            >{at("previous_page", {}, "Previous")}</AdminButton
-          >
-          {page + 1} / {Math.ceil(matches.length / pageSize)}
-          <AdminButton
-            variant="ghost"
-            disabled={(page + 1) * pageSize >= matches.length}
-            onclick={() => (resultPage = page + 1)}>{at("next_page", {}, "Next")}</AdminButton
-          >
+          <AdminPagination
+            {page}
+            total={matches.length}
+            pageCount={Math.max(1, Math.ceil(matches.length / pageSize))}
+            disabled={loading || layoutBusy}
+            onPageChange={(value) => (resultPage = value)}
+            pageLabel={at("page_short", {}, "Page")}
+            ofLabel={at("pagination_of", {}, "of")}
+            totalLabel={at("total", {}, "Total")}
+            jumpLabel={at("page_short", {}, "Page")}
+            jumpAriaLabel={at("pagination_jump_aria", {}, "Go to page")}
+            goLabel={at("pagination_go", {}, "Go")}
+            prevLabel={at("back", {}, "Back")}
+            nextLabel={at("next", {}, "Next")}
+          />
         {/if}
       {/if}
     </details>
