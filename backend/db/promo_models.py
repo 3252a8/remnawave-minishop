@@ -119,6 +119,7 @@ class PromoCodeActivation(Base):
     payment = relationship("Payment")
 
     __table_args__ = (
+        Index("ix_activations_code_user", "promo_code_id", "user_id"),
         Index(
             "uq_promo_user_activation_standard",
             "promo_code_id",

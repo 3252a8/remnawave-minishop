@@ -105,6 +105,16 @@ class User(
         return f"<User(user_id={self.user_id}, username='{self.username}')>"
 
 
+Index("ix_users_lower_email", func.lower(User.email))
+Index("ix_users_lower_username", func.lower(User.username))
+Index(
+    "ix_users_referrer",
+    User.referred_by_id,
+    postgresql_where=User.referred_by_id.is_not(None),
+    sqlite_where=User.referred_by_id.is_not(None),
+)
+
+
 class UserTelegramAvatar(Base):
     __tablename__ = "user_telegram_avatars"
 

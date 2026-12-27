@@ -164,3 +164,12 @@ class Payment(Base):
     user = relationship("User", back_populates="payments")
     promo_code_used = relationship("PromoCode", back_populates="payments_where_used")
     auto_renew_cycle = relationship("AutoRenewCycle")
+
+
+Index("ix_payments_chronological", Payment.created_at, Payment.payment_id)
+Index(
+    "ix_payments_code_id",
+    Payment.promo_code_id,
+    postgresql_where=Payment.promo_code_id.is_not(None),
+    sqlite_where=Payment.promo_code_id.is_not(None),
+)

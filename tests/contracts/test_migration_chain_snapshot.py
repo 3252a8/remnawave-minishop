@@ -178,6 +178,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0164_subscription_promo_code",
     "0165_promo_new_customers_only",
     "0166_payment_transaction_id",
+    "0167_lookup_indexes",
 ]
 
 
