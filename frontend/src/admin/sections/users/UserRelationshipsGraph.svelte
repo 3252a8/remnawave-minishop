@@ -84,8 +84,22 @@
       (edge) => String(edge.source) === selectedId || String(edge.target) === selectedId
     )
   );
+  let search = $state("");
+  let resultPage = $state(0);
+  const pageSize = 100;
+  $effect(() => {
+    const next = query.trim().toLocaleLowerCase();
+    const timer = setTimeout(() => {
+      search = next;
+      resultPage = 0;
+    }, 180);
+    return () => clearTimeout(timer);
+  });
+  const page = $derived(
+    Math.min(resultPage, Math.max(0, Math.ceil(matches.length / pageSize) - 1))
+  );
   const matches = $derived.by(() => {
-    const value = query.trim().toLocaleLowerCase();
+    const value = search;
     return subset.users.filter(
       (user) =>
         !value ||
@@ -274,10 +288,15 @@
               shape: "roundrectangle",
               width: cardWidth,
               height: cardHeight,
-              "background-opacity": 0,
+              "background-color": "#8695aa",
+              "background-opacity": 0.8,
               "border-width": 0,
               label: "",
             },
+          },
+          {
+            selector: "node:selected",
+            style: { "background-color": "#397aea", "background-opacity": 1 },
           },
           {
             selector: "edge",
@@ -438,6 +457,8 @@
     total={loading || failed ? undefined : subset.users.length}
     totalLabel={at("relationships_users", {}, "Connected users")}
     onsubmit={() => {
+      search = query.trim().toLocaleLowerCase();
+      resultPage = 0;
       if (matches[0]) selectUser(String(matches[0].user_id));
     }}
   >
@@ -635,12 +656,23 @@
       {#if userListOpen}
         {#if !matches.length}<p>{at("relationships_no_results", {}, "No matching users.")}</p>{/if}
         <ul>
-          {#each matches as user (user.user_id)}<li>
+          {#each matches.slice(page * pageSize, (page + 1) * pageSize) as user (user.user_id)}<li>
               <AdminButton variant="ghost" onclick={() => selectUser(String(user.user_id))}
                 >{userDisplayName(user)} · {user.minishop_id || user.user_id}</AdminButton
               >
             </li>{/each}
         </ul>
+        {#if matches.length > pageSize}
+          <AdminButton variant="ghost" disabled={!page} onclick={() => (resultPage = page - 1)}
+            >{at("previous_page", {}, "Previous")}</AdminButton
+          >
+          {page + 1} / {Math.ceil(matches.length / pageSize)}
+          <AdminButton
+            variant="ghost"
+            disabled={(page + 1) * pageSize >= matches.length}
+            onclick={() => (resultPage = page + 1)}>{at("next_page", {}, "Next")}</AdminButton
+          >
+        {/if}
       {/if}
     </details>
   {/if}

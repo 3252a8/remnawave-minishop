@@ -29,6 +29,14 @@ export function createRelationshipViewport(
     const scale = graph.zoom();
     const pan = graph.pan();
     layer.style.transform = `translate3d(${pan.x}px,${pan.y}px,0) scale(${scale})`;
+    if (scale < 0.25) {
+      coverage = undefined;
+      if (mounted.length) {
+        mounted = [];
+        onCards(mounted);
+      }
+      return;
+    }
     const extent = graph.extent();
     if (
       !force &&
@@ -55,6 +63,7 @@ export function createRelationshipViewport(
     const addBucket = (cards: RelationshipCardPosition[]) => {
       for (const card of cards)
         if (
+          next.length <= 150 &&
           allowed.has(String(card.user.user_id)) &&
           card.x <= bounds.x2 &&
           card.x + cardWidth >= bounds.x1 &&
@@ -76,6 +85,7 @@ export function createRelationshipViewport(
           if (bucket) addBucket(bucket);
         }
     }
+    if (next.length > 150) next.length = 0;
     next.sort((a, b) => a.order - b.order);
     if (next.length !== mounted.length || next.some((card, index) => card !== mounted[index])) {
       mounted = next;
