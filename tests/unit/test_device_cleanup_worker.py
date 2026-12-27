@@ -120,3 +120,18 @@ def test_cleanup_rechecks_each_device_even_when_account_vpn_activity_is_unknown(
     ]
     assert audit.await_count == len(expected)
     session.commit.assert_awaited_once()
+
+
+def test_bounded_inventory_skips_full_panel_pages():
+    import asyncio
+
+    from bot.services.device_platform_audiences import visit_device_inventory
+
+    panel = AsyncMock()
+    panel.get_user_devices.return_value = []
+    owners = {str(i): {i} for i in range(1, 100)}
+    owners["uuid"] = {100}
+    asyncio.run(visit_device_inventory(panel, owners, lambda *_: None, allow_bulk=False))
+    assert panel.get_user_devices.await_count == 100
+    panel.get_all_panel_users.assert_not_awaited()
+    panel.get_hwid_devices_page.assert_not_awaited()

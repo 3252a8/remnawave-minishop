@@ -116,13 +116,14 @@ async def visit_device_inventory(
     visit: Callable[[dict[str, Any], set[int]], None],
     *,
     force_refresh: bool = True,
+    allow_bulk: bool = True,
 ) -> None:
     # Bulk rows carry a numeric userId on panels that still use UUID account links.
     # Resolve those links using the generation-aware, user-scoped endpoint.
     # A 2.x → 3.x sync may leave unmatched UUIDs beside successfully relinked owners.
     # Intersect large mixed/legacy inventories with the panel's actual identities.
     # A missing or partial panel response must still fail the whole audience request.
-    if len(owners) >= 32 and any(not ref.isdecimal() for ref in owners):
+    if allow_bulk and len(owners) >= 32 and any(not ref.isdecimal() for ref in owners):
         users = await panel.get_all_panel_users(use_cache=not force_refresh)
         if users is None:
             raise DeviceInventoryUnavailable()
@@ -134,7 +135,7 @@ async def visit_device_inventory(
         }
         owners = {ref: ids for ref, ids in owners.items() if ref in current_refs}
     point_refs = list(owners)
-    if sum(ref.isdecimal() for ref in owners) >= 32:
+    if allow_bulk and sum(ref.isdecimal() for ref in owners) >= 32:
         start = 0
         while True:
             page = await panel.get_hwid_devices_page(start=start, size=500)

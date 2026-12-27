@@ -87,7 +87,7 @@ class DeviceCleanupWorker:
                 for user_id in users:
                     candidates[user_id].add(hwid)
 
-        await visit_device_inventory(self.panel, owners, collect)
+        await visit_device_inventory(self.panel, owners, collect, allow_bulk=False)
         for uid, ref in rows:
             if int(uid) in candidates:
                 async with self.session_factory() as session:
