@@ -75,7 +75,7 @@ def test_admin_card_refresh_keeps_original_screen(origin, target):
             "tariff_change:select:plan",
         ),
         ("subscription@plan|sw", "tariff:period:plan:10{suffix}:sw", "tariff_change:select:plan"),
-        ("tariff_upgrade@plan", "tariff_change:pay:plan:150.0", None),
+        ("tariff_upgrade@plan", "tariff_change:confirm_pay:plan:150.0", None),
     ],
 )
 def test_checkout_back_preserves_origin(sale_mode, provider_back, options_back, suffix):

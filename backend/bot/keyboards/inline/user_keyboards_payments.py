@@ -213,7 +213,9 @@ def get_yk_autopay_choice_keyboard(
     builder.row(
         InlineKeyboardButton(
             text=_(key="back_to_payment_methods_button"),
-            callback_data=back_callback or payment_methods_back_callback(value_str, sale_mode),
+            callback_data=(
+                back_callback or payment_methods_back_callback(value_str, sale_mode, price)
+            ),
         )
     )
     return builder.as_markup()

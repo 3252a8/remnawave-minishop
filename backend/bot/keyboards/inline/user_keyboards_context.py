@@ -188,7 +188,8 @@ def payment_methods_back_callback(
         return f"hwid_devices:{action}:{tariff_key}:{value}{suffix}"
     if sale_base == "tariff_upgrade" and tariff_key:
         amount = str(price) if price is not None else value
-        return f"tariff_change:pay:{tariff_key}:{amount}{callback_suffix_for_context(context)}"
+        suffix = callback_suffix_for_context(context)
+        return f"tariff_change:confirm_pay:{tariff_key}:{amount}{suffix}"
     if sale_base in {"subscription", "traffic"}:
         return f"subscribe_period:{value}{context_suffix}"
     return subscription_options_callback(
