@@ -435,7 +435,9 @@ class CryptoPayService(BaseProviderService):
             None,
         )
 
-    async def _invoice_paid_handler(self, update: CryptoPayUpdate, app: web.Application) -> None:
+    async def _invoice_paid_handler(
+        self, update: CryptoPayUpdate, app: web.Application
+    ) -> web.Response | None:
         from bot.app.web.context import (
             get_app_bot,
             get_app_i18n,
@@ -448,7 +450,7 @@ class CryptoPayService(BaseProviderService):
         invoice = update.payload
         if not invoice.payload:
             logger.warning("CryptoPay webhook without payload")
-            return
+            return None
         try:
             meta = json.loads(invoice.payload)
             user_id = int(meta["user_id"])
@@ -458,7 +460,7 @@ class CryptoPayService(BaseProviderService):
             )
         except Exception:
             logger.exception("Failed to parse CryptoPay payload.")
-            return
+            return None
 
         async_session_factory: sessionmaker = get_app_session_factory(app)
         bot: Bot = get_app_bot(app)
@@ -471,10 +473,10 @@ class CryptoPayService(BaseProviderService):
             payment = await payment_dal.get_payment_by_db_id(session, payment_db_id)
             if not payment:
                 logger.error("CryptoPay webhook: payment %s not found.", payment_db_id)
-                return
-            if payment.status == "succeeded":
-                logger.info("CryptoPay webhook: payment %s already succeeded.", payment_db_id)
-                return
+                return None
+            if payment.status in {"succeeded", "refunded", "reversed", "activation_failed"}:
+                logger.info("CryptoPay webhook: payment %s already processed.", payment_db_id)
+                return None
             if payment.user_id != user_id:
                 logger.error(
                     "CryptoPay webhook: payment %s belongs to user %s, not metadata user %s.",
@@ -482,10 +484,20 @@ class CryptoPayService(BaseProviderService):
                     payment.user_id,
                     user_id,
                 )
-                return
+                return None
 
-            currency_type = str(self.config.CURRENCY_TYPE or "fiat").strip().lower()
-            invoice_currency = invoice.asset if currency_type == "crypto" else invoice.fiat
+            currency_type = (
+                str(getattr(invoice, "currency_type", None) or "").strip().lower()
+                or str(self.config.CURRENCY_TYPE or "").strip().lower()
+                or "fiat"
+            )
+            invoice_currency = (
+                invoice.asset
+                if currency_type == "crypto"
+                else invoice.fiat
+                if currency_type == "fiat"
+                else None
+            )
             if not payment_amount_and_currency_match(
                 expected_amount=payment.amount,
                 expected_currency=payment.currency,
@@ -507,7 +519,7 @@ class CryptoPayService(BaseProviderService):
                     invoice_currency,
                     currency_type,
                 )
-                return
+                return None
 
             try:
                 payment = await payment_dal.claim_payment_finalization(
@@ -516,18 +528,18 @@ class CryptoPayService(BaseProviderService):
                     provider_payment_id=str(invoice.invoice_id),
                 )
                 if payment is None:
-                    return
+                    return None
             except Exception:
                 await session.rollback()
                 logger.exception(
                     "Failed to mark CryptoPay invoice %s as succeeded.",
                     payment_db_id,
                 )
-                return
+                return web.Response(status=500, text="processing_error")
 
             resolved_sale_mode = getattr(payment, "sale_mode", None) or sale_mode
             payment_units = payment_units_for_activation(payment, resolved_sale_mode)
-            await finalize_successful_payment(
+            outcome = await finalize_successful_payment(
                 PaymentSuccessRequest(
                     bot=bot,
                     settings=settings,
@@ -547,6 +559,19 @@ class CryptoPayService(BaseProviderService):
                     log_prefix="CryptoPay webhook",
                 )
             )
+            if outcome is None:
+                # A rejected entitlement is recorded separately after rollback.
+                # Re-delivery must not claim that terminal decision again.
+                current = await payment_dal.get_payment_by_db_id(session, payment_db_id, fresh=True)
+                if current is None or current.status not in {
+                    "activation_failed",
+                    "succeeded",
+                    "refunded",
+                    "reversed",
+                    "pending_review",
+                }:
+                    return web.Response(status=500, text="processing_error")
+            return None
 
     def _validate_webhook_signature(self, raw_body: bytes, signature: str) -> bool:
         if not self.token:
@@ -585,7 +610,9 @@ class CryptoPayService(BaseProviderService):
         if update.update_type != "invoice_paid":
             logger.info("CryptoPay webhook: ignored update type %s.", update.update_type)
             return web.Response(text="Status OK!")
-        await self._invoice_paid_handler(update, request.app)
+        response = await self._invoice_paid_handler(update, request.app)
+        if isinstance(response, web.Response):
+            return response
         return web.Response(text="Status OK!")
 
 

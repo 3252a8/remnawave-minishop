@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from bot.payment_providers import severpay
+from bot.payment_providers.base import ProviderWebhookPayload
 from bot.payment_providers.cryptopay import service as cryptopay_service
 from bot.payment_providers.severpay import service as severpay_service
 from bot.payment_providers.stars import service as stars_service
@@ -333,6 +334,75 @@ def test_cryptopay_webhook_rejects_invoice_for_different_user(monkeypatch):
 
     claim_mock.assert_not_awaited()
     finalize_mock.assert_not_awaited()
+
+
+def test_cryptopay_webhook_returns_500_on_claim_db_error(monkeypatch):
+    session = _FakeSession()
+    session.rollback = AsyncMock()
+    settings = SimpleNamespace(traffic_sale_mode=False, DEFAULT_CURRENCY_SYMBOL="RUB")
+    payment = SimpleNamespace(
+        payment_id=77, user_id=42, status="pending_cryptopay", amount=500.0, currency="RUB"
+    )
+    meta = json.dumps({"user_id": "42", "payment_db_id": "77", "sale_mode": "subscription"})
+    invoice_data = {
+        "invoice_id": 9001,
+        "status": "paid",
+        "currency_type": "fiat",
+        "fiat": "RUB",
+        "paid_asset": "USDT",
+        "amount": "500",
+        "payload": meta,
+    }
+    raw_body = json.dumps(
+        {"update_id": 1, "update_type": "invoice_paid", "request_date": "", "payload": invoice_data}
+    ).encode()
+    app = {
+        "async_session_factory": session,
+        "bot": SimpleNamespace(),
+        "settings": settings,
+        "i18n": None,
+        "subscription_service": SimpleNamespace(),
+        "referral_service": SimpleNamespace(),
+    }
+    finalize_mock = AsyncMock(side_effect=AssertionError("db failure must not finalize"))
+    dal = cryptopay_service.payment_dal
+    monkeypatch.setattr(dal, "get_payment_by_db_id", AsyncMock(return_value=payment))
+    monkeypatch.setattr(
+        dal, "claim_payment_finalization", AsyncMock(side_effect=RuntimeError("db down"))
+    )
+    monkeypatch.setattr(cryptopay_service, "finalize_successful_payment", finalize_mock)
+
+    service = cryptopay_service.CryptoPayService.__new__(cryptopay_service.CryptoPayService)
+    service.config = cryptopay_service.CryptoPayConfig(TOKEN="secret", CURRENCY_TYPE="fiat")
+    service.settings = settings
+    response = asyncio.run(
+        service.handle_verified_webhook(
+            SimpleNamespace(app=app), ProviderWebhookPayload(raw_body=raw_body)
+        )
+    )
+
+    assert response.status == 500
+    session.rollback.assert_awaited_once()
+    finalize_mock.assert_not_awaited()
+
+    claim = AsyncMock(return_value=payment)
+    monkeypatch.setattr(dal, "claim_payment_finalization", claim)
+    payment.subscription_duration_months = 1
+    payment.sale_mode = "subscription"
+
+    async def reject_order(_request):
+        payment.status = "activation_failed"
+
+    finalize_mock.side_effect = reject_order
+    for _ in range(2):
+        response = asyncio.run(
+            service.handle_verified_webhook(
+                SimpleNamespace(app=app), ProviderWebhookPayload(raw_body=raw_body)
+            )
+        )
+        assert response.status == 200
+    claim.assert_awaited_once()
+    finalize_mock.assert_awaited_once()
 
 
 def test_severpay_duplicate_success_webhook_does_not_finalize_again(monkeypatch):
