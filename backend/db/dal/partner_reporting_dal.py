@@ -136,11 +136,7 @@ async def list_profiles(
                 func.sum(
                     case(
                         (
-                            PartnerCommission.status == "reversed",
-                            -PartnerCommission.commission_amount_minor,
-                        ),
-                        (
-                            PartnerCommission.status != "excluded",
+                            PartnerCommission.status.in_(("pending", "available")),
                             PartnerCommission.commission_amount_minor,
                         ),
                         else_=0,
@@ -266,10 +262,10 @@ async def overview_metrics(session: AsyncSession, *, currency: str) -> dict[str,
                     func.sum(
                         case(
                             (
-                                PartnerCommission.status == "reversed",
-                                -PartnerCommission.commission_amount_minor,
+                                PartnerCommission.status.in_(("pending", "available")),
+                                PartnerCommission.commission_amount_minor,
                             ),
-                            else_=PartnerCommission.commission_amount_minor,
+                            else_=0,
                         )
                     ),
                     0,
@@ -367,10 +363,10 @@ async def overview_series(
                     func.sum(
                         case(
                             (
-                                PartnerCommission.status == "reversed",
-                                -PartnerCommission.commission_amount_minor,
+                                PartnerCommission.status.in_(("pending", "available")),
+                                PartnerCommission.commission_amount_minor,
                             ),
-                            else_=PartnerCommission.commission_amount_minor,
+                            else_=0,
                         )
                     ),
                     0,

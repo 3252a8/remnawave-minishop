@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -11,8 +11,9 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from db import partner_models as pm
 from db.base import Base
-from db.dal import partner_reporting_dal
+from db.dal import partner_profile_reporting_dal, partner_reporting_dal
 from db.partner_models import PartnerApplication, PartnerWithdrawal
 
 
@@ -145,3 +146,77 @@ def test_workspace_counts_filter_open_withdrawals_by_currency() -> None:
             "has_applications": True,
             "open_withdrawals": 2,
         }
+
+
+def test_reversed_commissions_are_excluded_not_double_subtracted() -> None:
+    engine = create_engine("sqlite://")
+    tables = [
+        pm.PartnerProfile.__table__,
+        pm.PartnerClient.__table__,
+        pm.PartnerCommission.__table__,
+        pm.PartnerLedgerEntry.__table__,
+        pm.PartnerWithdrawal.__table__,
+    ]
+    Base.metadata.create_all(engine, tables=tables)
+    day1, day2 = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 2, tzinfo=UTC)
+    common = {"currency": "RUB", "currency_scale": 2, "commission_bps_snapshot": 1000}
+    with Session(engine) as db:
+        db.add_all(
+            pm.PartnerProfile(partner_id=i, partner_code=f"c{i}", display_label_snapshot=f"P{i}")
+            for i in (1, 2, 3, 4)
+        )
+        db.add_all(
+            pm.PartnerCommission(
+                commission_id=cid,
+                partner_id=pid,
+                partner_client_id=pid,
+                gross_amount_minor=gross,
+                commission_amount_minor=comm,
+                status=status,
+                source_paid_at=ts,
+                available_at=ts,
+                created_at=ts,
+                **common,
+            )
+            for cid, pid, gross, comm, status, ts in [
+                (1, 4, 10000, 1000, "reversed", day1),
+                (2, 2, 10000, 1000, "available", day2),
+                (3, 2, 10000, 1000, "reversed", day2),
+                (4, 2, 5000, 500, "excluded", day2),
+                (5, 3, 5000, 500, "pending", day2),
+            ]
+        )
+        db.flush()
+        session = AsyncMock(spec=AsyncSession)
+        session.execute.side_effect = db.execute
+
+        async def run() -> None:
+            profiles, total = await partner_reporting_dal.list_profiles(
+                session,
+                status=None,
+                search=None,
+                currency="RUB",
+                sort="earned_desc",
+                limit=10,
+                offset=0,
+            )
+            assert total == 4 and [p.partner_id for p in profiles] == [2, 3, 4, 1]
+            overview = await partner_reporting_dal.overview_metrics(session, currency="RUB")
+            assert overview["gross_minor"] == 35000
+            assert overview["commissions_minor"] == 1500
+            assert overview["pending_minor"] == 500
+            series = await partner_reporting_dal.overview_series(
+                session, currency="RUB", since=None
+            )
+            assert [(p["date"], p["gross_minor"], p["commission_minor"]) for p in series] == [
+                ("2026-01-01", 10000, 0),
+                ("2026-01-02", 25000, 1500),
+            ]
+            by_id = await partner_profile_reporting_dal.currency_metrics_by_ids(
+                session, [1, 2, 3, 4], "RUB"
+            )
+            assert by_id[2] == {"payments_count": 2, "gross_minor": 20000, "earned_minor": 1000}
+            assert by_id[4] == {"payments_count": 1, "gross_minor": 10000, "earned_minor": 0}
+
+        asyncio.run(run())
+    engine.dispose()

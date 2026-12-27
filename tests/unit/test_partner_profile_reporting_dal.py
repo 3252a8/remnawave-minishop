@@ -159,7 +159,7 @@ def test_profile_summaries_keep_query_count_constant_and_preserve_accounting(
                 == 10
             )
             assert clients[1] == {"clients_count": 2, "latest_client": "Client 2"}
-            assert metrics[1] == {"payments_count": 3, "gross_minor": 3000, "earned_minor": 100}
+            assert metrics[1] == {"payments_count": 3, "gross_minor": 3000, "earned_minor": 200}
             for partner_id in ids[1:]:
                 assert balances[partner_id] == []
                 assert clients[partner_id] == {"clients_count": 0, "latest_client": None}
