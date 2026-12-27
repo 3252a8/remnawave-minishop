@@ -15,7 +15,7 @@ from bot.services.partner_common import (
 )
 from config.settings import Settings
 from db.balance_models import UserBalanceLedgerEntry
-from db.dal import partner_dal, user_balance_dal, user_dal
+from db.dal import gift_dal, partner_dal, user_balance_dal, user_dal
 from db.partner_models import PartnerLedgerEntry
 
 TERMINAL_CHECKOUT_STATUSES = frozenset(
@@ -336,6 +336,16 @@ class UserBalanceService:
         normalized = str(status or "").strip().lower()
         if normalized not in TERMINAL_CHECKOUT_STATUSES:
             return None
+        if normalized in {"refunded", "reversed"}:
+            spend = await user_balance_dal.get_ledger_entry_by_key(
+                session,
+                f"user-balance-checkout-spend:{payment_id}",
+            )
+            if spend is None:
+                return None
+            gift = await gift_dal.by_payment(session, payment_id)
+            if gift is not None and str(gift.status or "").strip().lower() == "revoked":
+                return None
         return await cls.release(
             session,
             payment_id=payment_id,

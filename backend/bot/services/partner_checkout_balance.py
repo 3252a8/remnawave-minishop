@@ -17,7 +17,7 @@ from bot.services.partner_common import (
     minor_to_decimal_string,
 )
 from config.settings import Settings
-from db.dal import partner_dal
+from db.dal import gift_dal, partner_dal
 from db.partner_models import PartnerLedgerEntry
 
 TERMINAL_CHECKOUT_STATUSES = frozenset(
@@ -285,6 +285,16 @@ class PartnerCheckoutBalanceService:
         normalized = _normalized_status(status)
         if normalized not in TERMINAL_CHECKOUT_STATUSES:
             return None
+        if normalized in {"refunded", "reversed"}:
+            spend = await partner_dal.get_ledger_entry_by_key(
+                session,
+                f"checkout-spend:{payment_id}",
+            )
+            if spend is None:
+                return None
+            gift = await gift_dal.by_payment(session, payment_id)
+            if gift is not None and str(gift.status or "").strip().lower() == "revoked":
+                return None
         return await cls.release(
             session,
             payment_id=payment_id,

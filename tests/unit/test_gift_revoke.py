@@ -1,10 +1,17 @@
 from types import SimpleNamespace
+from typing import cast
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from bot.services.gift_revoke import GiftRevokeError, revoke_paid_gift
+from bot.services.partner_program_worker import PartnerProgramWorker
+from config.settings import Settings
+from db.dal import partner_dal, payment_dal, user_balance_dal
 from db.gift_models import SubscriptionGift
-from db.models import Payment
+from db.models import Payment, User
+from db.partner_models import PartnerProfile
 
 
 class GiftRevokeTests(IsolatedAsyncioTestCase):
@@ -127,3 +134,102 @@ class GiftRevokeTests(IsolatedAsyncioTestCase):
     async def test_revocation_requires_a_reason_without_the_explicit_flag(self) -> None:
         with self.assertRaisesRegex(GiftRevokeError, "invalid_gift_revoke_reason"):
             await self.revoke(reason="   ")
+
+
+class GiftRevokeBalanceLedgerTests(IsolatedAsyncioTestCase):
+    async def test_balance_and_mixed_gift_revocations_never_double_credit(self) -> None:
+        cases = (  # (pid, amount, u_minor, p_minor, refund, exp_u, exp_p)
+            (11, 1000.0, 100_000, 0, True, 0, 0),
+            (12, 1000.0, 0, 100_000, True, 100_000, -100_000),
+            (13, 600.0, 40_000, 0, True, 60_000, 0),
+            (14, 600.0, 0, 40_000, True, 100_000, -40_000),
+            (15, 1000.0, 100_000, 0, False, -100_000, 0),
+            (16, 1000.0, 0, 100_000, False, 0, -100_000),
+            (21, 600.0, 40_000, 0, None, 0, 0),
+            (22, 600.0, 0, 40_000, None, 0, 0),
+        )
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(User.metadata.create_all)
+            async with async_sessionmaker(engine, expire_on_commit=False)() as s:
+                s.add(User(user_id=99))
+                for pid, amount, u_min, p_min, refund, _eu, _ep in cases:
+                    s.add(User(user_id=pid))
+                    if p_min:
+                        s.add(
+                            PartnerProfile(
+                                partner_id=pid,
+                                user_id=pid,
+                                status="active",
+                                partner_code=f"p{pid}",
+                                display_label_snapshot="P",
+                            )
+                        )
+                    s.add_all(
+                        [
+                            Payment(
+                                payment_id=pid,
+                                user_id=pid,
+                                status="succeeded",
+                                provider="yookassa",
+                                sale_mode="subscription@base|d30|gift",
+                                amount=amount,
+                                checkout_total_amount=1000.0,
+                                currency="RUB",
+                                user_balance_amount_minor=u_min or None,
+                                partner_balance_amount_minor=p_min or None,
+                            ),
+                            SubscriptionGift(
+                                gift_id=pid, payment_id=pid, purchaser_id=pid, token=f"T{pid:042d}"
+                            ),
+                        ]
+                    )
+                    await s.flush()
+                    row = {
+                        "currency": "RUB",
+                        "currency_scale": 2,
+                        "kind": "checkout_spend",
+                        "state": "posted",
+                        "reference_type": "payment",
+                        "reference_id": str(pid),
+                    }
+                    if u_min:
+                        await user_balance_dal.create_ledger_entry(
+                            s,
+                            user_id=pid,
+                            amount_minor=-u_min,
+                            idempotency_key=f"user-balance-checkout-spend:{pid}",
+                            **row,
+                        )
+                    if p_min:
+                        await partner_dal.create_ledger_entry(
+                            s,
+                            partner_id=pid,
+                            amount_minor=-p_min,
+                            idempotency_key=f"checkout-spend:{pid}",
+                            **row,
+                        )
+                    if refund is not None:
+                        await revoke_paid_gift(
+                            s,
+                            gift_id=pid,
+                            actor_admin_id=99,
+                            reason="duplicate purchase",
+                            restore_promo_usage=False,
+                            refund_to_balance=refund,
+                        )
+                await payment_dal.update_payment_status_by_db_id(s, 21, "refunded")
+                p22 = await s.get(Payment, 22)
+                assert p22 is not None
+                p22.status = "refunded"
+                await s.flush()
+                worker = PartnerProgramWorker(
+                    cast(Settings, SimpleNamespace()), cast(object, SimpleNamespace())
+                )
+                self.assertEqual(await worker._release_terminal_checkout_spends(s), 1)
+                for pid, _, _, _, _, exp_u, exp_p in cases:
+                    self.assertEqual(await user_balance_dal.balance_minor(s, pid, "RUB"), exp_u)
+                    self.assertEqual(await partner_dal.balance_minor(s, pid, "RUB"), exp_p)
+        finally:
+            await engine.dispose()

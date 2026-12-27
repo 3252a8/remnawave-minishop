@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import String, and_, cast, func, select
+from sqlalchemy import String, and_, cast, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from db.gift_models import SubscriptionGift
 from db.models import Payment
 from db.partner_models import PartnerLedgerEntry
 
@@ -81,6 +82,12 @@ async def list_terminal_partner_checkout_payments(
         .where(
             normalized_status.in_(tuple(sorted(statuses))),
             release.entry_id.is_(None),
+            ~exists(
+                select(1).where(
+                    SubscriptionGift.payment_id == Payment.payment_id,
+                    SubscriptionGift.status == "revoked",
+                )
+            ),
         )
         .order_by(Payment.payment_id)
         .limit(limit)
