@@ -1,5 +1,7 @@
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -34,3 +36,39 @@ def test_default_expiry_is_moscow(monkeypatch):
         display_expiry(datetime(2027, 2, 26, 22, 30, tzinfo=UTC), None, "ru", with_time=True)
         == "27.02.2027, 01:30 MSK"
     )
+
+
+@pytest.mark.parametrize(
+    ("zone", "language", "expected"),
+    [
+        ("Europe/Moscow", "ru", "27.02.2099, 01:30 MSK"),
+        ("UTC", "en", "2099-02-26 22:30 UTC"),
+    ],
+)
+def test_bot_grace_deadline_uses_store_timezone_and_customer_language(zone, language, expected):
+    from bot.handlers.user.subscription import core_status
+    from bot.middlewares.i18n import JsonI18n
+
+    message = SimpleNamespace(answer=AsyncMock())
+    latest = SimpleNamespace(
+        grace_until=datetime(2099, 2, 26, 22, 30, tzinfo=UTC),
+        grace_applied_at=datetime(2099, 2, 25, tzinfo=UTC),
+    )
+    with (
+        patch.object(core_status, "_event_user_id", return_value=42),
+        patch.object(
+            core_status.subscription_dal, "get_latest_subscription_by_user_id", return_value=latest
+        ),
+    ):
+        asyncio.run(
+            core_status.my_subscription_command_handler(
+                message,
+                {"current_language": language, "i18n_instance": JsonI18n("locales")},
+                SimpleNamespace(DEFAULT_LANGUAGE="en", DISPLAY_TIMEZONE=zone),
+                object(),
+                SimpleNamespace(get_active_subscription_details=AsyncMock(return_value=None)),
+                AsyncMock(),
+                AsyncMock(),
+            )
+        )
+    assert expected in message.answer.await_args.args[0]

@@ -132,7 +132,10 @@ async def my_subscription_command_handler(
         latest = await subscription_dal.get_latest_subscription_by_user_id(session, account_id)
         grace = visible_grace_until(latest)
         text = (
-            get_text("subscription_grace_message", date=grace.strftime("%Y-%m-%d %H:%M UTC"))
+            get_text(
+                "subscription_grace_message",
+                date=display_expiry(grace, settings, current_lang, with_time=True),
+            )
             if grace
             else get_text("subscription_not_active")
         )
