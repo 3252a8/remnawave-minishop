@@ -42,7 +42,7 @@ class AdminUserDeleteRouteTests(unittest.IsolatedAsyncioTestCase):
             match_info={"user_id": "42"},
         )
 
-    async def test_deletes_panel_users_before_bot_db_user(self):
+    async def test_checks_database_deletion_before_panel_calls(self):
         session = FakeSession()
         calls = []
 
@@ -87,9 +87,9 @@ class AdminUserDeleteRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             calls,
             [
+                ("db", 42),
                 ("panel", "panel-main", False),
                 ("panel", "panel-sub", False),
-                ("db", 42),
             ],
         )
         collect_uuids.assert_awaited_once_with(session, 42, user=user)
@@ -274,6 +274,6 @@ class AdminUserDeleteRouteTests(unittest.IsolatedAsyncioTestCase):
             "panel-main",
             log_response=False,
         )
-        delete_db.assert_not_awaited()
+        delete_db.assert_awaited_once_with(session, 42)
         self.assertTrue(session.rolled_back)
         self.assertFalse(session.committed)

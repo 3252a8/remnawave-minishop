@@ -508,6 +508,16 @@ async def process_delete_user_confirmation_handler(
             target_user_id,
             user=user_model,
         )
+        deleted = await user_dal.delete_user_and_relations(session, target_user_id)
+        if not deleted:
+            await message.answer(
+                _(
+                    "admin_user_delete_already_removed",
+                )
+            )
+            await state.clear()
+            return
+
         for panel_uuid in panel_user_uuids:
             panel_deleted = await panel_service.delete_user_from_panel(panel_uuid)
             if not panel_deleted:
@@ -519,16 +529,6 @@ async def process_delete_user_confirmation_handler(
                 await session.rollback()
                 await state.clear()
                 return
-
-        deleted = await user_dal.delete_user_and_relations(session, target_user_id)
-        if not deleted:
-            await message.answer(
-                _(
-                    "admin_user_delete_already_removed",
-                )
-            )
-            await state.clear()
-            return
 
         await _log_admin_user_deletion(
             session,

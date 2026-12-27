@@ -124,6 +124,11 @@ class AccountCleanupWorker:
                     != sorted(uuids)
                 ):
                     return False
+            if is_trial:
+                await account_cleanup_dal.remember_cleaned_trial(session, telegram_id, now)
+            if not await user_dal.delete_user_and_relations(session, user_id):
+                await session.rollback()
+                return False
             for panel_uuid in uuids:
                 deleted = await self.panel_service.delete_user_from_panel(
                     panel_uuid, log_response=False
@@ -134,11 +139,6 @@ class AccountCleanupWorker:
                     )
                     if lookup.get("not_found") is not True:
                         return False
-            if is_trial:
-                await account_cleanup_dal.remember_cleaned_trial(session, telegram_id, now)
-            if not await user_dal.delete_user_and_relations(session, user_id):
-                await session.rollback()
-                return False
             await message_log_dal.create_message_log_no_commit(
                 session,
                 {

@@ -118,6 +118,10 @@ async def admin_user_delete_route(request: web.Request) -> web.Response:
             await session.rollback()
             return _error(503, "panel_service_unavailable")
 
+        ok = await user_dal.delete_user_and_relations(session, target_id)
+        if not ok:
+            await session.rollback()
+            return _error(404, "not_found")
         for panel_uuid in panel_user_uuids:
             try:
                 panel_deleted = await panel_service.delete_user_from_panel(
@@ -153,10 +157,6 @@ async def admin_user_delete_route(request: web.Request) -> web.Response:
                     f"Failed to delete panel user {panel_uuid}",
                 )
 
-        ok = await user_dal.delete_user_and_relations(session, target_id)
-        if not ok:
-            await session.rollback()
-            return _error(404, "not_found")
         await message_log_dal.create_message_log_no_commit(
             session,
             {

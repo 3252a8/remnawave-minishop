@@ -254,6 +254,15 @@ class UserDalMergeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("email_verification_codes", delete_tables)
         self.assertIn("legacy_referral_codes", delete_tables)
         self.assertIn("legacy_import_mappings", delete_tables)
+        for anchor in (
+            "auto_renew_cycles",
+            "wata_subscriptions",
+            "rollypay_subscriptions",
+            "platega_subscriptions",
+        ):
+            self.assertLess(delete_tables.index(anchor), delete_tables.index("payments"))
+        for retained in ("tribute_entitlements", "tribute_product_purchases", "promo_codes"):
+            self.assertIn(retained, update_tables)
         session.delete.assert_awaited_once_with(user)
         session.flush.assert_awaited_once()
 

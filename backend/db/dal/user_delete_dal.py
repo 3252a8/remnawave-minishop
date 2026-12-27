@@ -12,6 +12,7 @@ from ..models import (
     AccountRole,
     AccountRoleEvent,
     AdAttribution,
+    AutoRenewCycle,
     EmailVerificationCode,
     FlexibleTrafficLimit,
     HwidDevicePurchase,
@@ -19,8 +20,11 @@ from ..models import (
     LegacyReferralCode,
     MessageLog,
     Payment,
+    PlategaSubscription,
+    PromoCode,
     PromoCodeActivation,
     QrLoginRequest,
+    RollyPaySubscription,
     Subscription,
     SubscriptionNotification,
     SupportTicket,
@@ -28,6 +32,8 @@ from ..models import (
     TariffChange,
     TrafficTopup,
     TrafficWarning,
+    TributeEntitlement,
+    TributeProductPurchase,
     User,
     UserBilling,
     UserEmailAddress,
@@ -35,6 +41,7 @@ from ..models import (
     UserPasskeyCredential,
     UserPaymentMethod,
     UserTelegramAvatar,
+    WataSubscription,
     WebAuthnChallenge,
 )
 from ..partner_models import PartnerApplication, PartnerClient, PartnerProfile
@@ -144,6 +151,31 @@ async def delete_user_and_relations(session: AsyncSession, user_id: int) -> bool
     subscription_ids = select(Subscription.subscription_id).where(Subscription.user_id == user_id)
     payment_ids = select(Payment.payment_id).where(Payment.user_id == user_id)
     support_ticket_ids = select(SupportTicket.ticket_id).where(SupportTicket.user_id == user_id)
+
+    # Remove recurring anchors before their subscription/payment parents.
+    await session.execute(
+        delete(AutoRenewCycle).where(
+            or_(
+                AutoRenewCycle.user_id == user_id,
+                AutoRenewCycle.subscription_id.in_(subscription_ids),
+            )
+        )
+    )
+    for model in (WataSubscription, RollyPaySubscription):
+        await session.execute(
+            delete(model).where(
+                or_(model.user_id == user_id, model.anchor_payment_id.in_(payment_ids))
+            )
+        )
+    await session.execute(delete(PlategaSubscription).where(PlategaSubscription.user_id == user_id))
+    for retained in (TributeEntitlement, TributeProductPurchase):
+        await session.execute(
+            update(retained).where(retained.user_id == user_id).values(user_id=None)
+        )
+    # A null owner otherwise makes a personal activation code available to everyone.
+    await session.execute(
+        update(PromoCode).where(PromoCode.user_id == user_id).values(user_id=None, is_active=False)
+    )
 
     # Clean up dependent tables that do not cascade automatically.
     await session.execute(
