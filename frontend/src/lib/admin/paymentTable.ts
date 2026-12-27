@@ -161,9 +161,13 @@ export function paymentProviderLabel(
   if (provider === "subscription_days") {
     return at("payments_provider_subscription_days", {}, "Subscription days");
   }
+  if (provider === "user_balance") {
+    return at("payments_provider_user_balance", {}, "Main balance");
+  }
   if (provider === "partner_balance") {
     return at("payments_provider_partner_balance", {}, "Partner balance");
   }
+  if (provider === "promo") return at("payments_provider_promo", {}, "Activation code");
   if (provider === "offline") return at("payments_provider_offline", {}, "Outside the shop");
   return paymentProviderDisplay(provider).label;
 }

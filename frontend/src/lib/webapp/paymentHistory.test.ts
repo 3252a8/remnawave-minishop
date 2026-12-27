@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import ru from "../../../../locales/ru.json";
 import en from "../../../../locales/en.json";
 import { formatTemplate } from "./formatters.js";
-import { paymentDescriptionDisplay, paymentPurchaseDisplay } from "../admin/paymentTable.js";
+import {
+  paymentDescriptionDisplay,
+  paymentProviderLabel,
+  paymentPurchaseDisplay,
+} from "../admin/paymentTable.js";
 import { paymentHistoryStatus, paymentHistoryTranslate } from "./paymentHistory.js";
 import { DATASET } from "./mockApi/dataset.js";
 import { demoPaymentHistoryItems } from "./mockApi/paymentHistory.js";
@@ -20,7 +24,18 @@ for (const [language, locale] of Object.entries({ ru, en })) {
 
     it("localizes provider and purchase cells without administrator translations or fallbacks", () => {
       const at = paymentHistoryTranslate(t);
-      expect(at("gifts_source_admin")).not.toContain("wa_");
+      expect(paymentProviderLabel("admin_gift", at)).toBe(
+        locale.wa_payment_history_gifts_source_admin
+      );
+      expect(paymentProviderLabel("offline", at)).toBe(locale.admin_payments_provider_offline);
+      expect(paymentProviderLabel("subscription_days", at)).toBe(
+        locale.admin_payments_provider_subscription_days
+      );
+      expect(paymentProviderLabel("partner_balance", at)).toBe(
+        locale.admin_payments_provider_partner_balance
+      );
+      expect(paymentProviderLabel("user_balance", at)).toBe(locale.wa_balance_source_user);
+      expect(paymentProviderLabel("promo", at)).toBe(locale.wa_payment_history_provider_promo);
       const purchases = paymentPurchaseDisplay(
         {
           purchases: [
