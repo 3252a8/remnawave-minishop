@@ -23,7 +23,7 @@ from db.models import User
 
 from .auth_common import (
     _build_webapp_auth_response,
-    _verify_email_password,
+    verify_password_async,
 )
 from .auth_referral import (
     _apply_referral_to_existing_user,
@@ -106,14 +106,23 @@ async def email_password_auth_route(request: web.Request) -> web.Response:
             db_user = await user_dal.get_user_by_email(session, email) or (
                 await user_email_dal.get_user_by_verified_email_address(session, email)
             )
-            password_ok = bool(
-                db_user
-                and db_user.email_verified_at
-                and db_user.password_hash
-                and _verify_email_password(password, db_user.password_hash)
-            )
+            password_ok = False
+            if db_user and db_user.email_verified_at and db_user.password_hash:
+                account_id, stored_hash = db_user.user_id, db_user.password_hash
+                await session.commit()
+                session.expire_all()
+                if await verify_password_async(password, stored_hash):
+                    db_user = await user_dal.get_user_by_email(session, email) or (
+                        await user_email_dal.get_user_by_verified_email_address(session, email)
+                    )
+                    password_ok = bool(
+                        db_user
+                        and db_user.user_id == account_id
+                        and db_user.email_verified_at
+                        and db_user.password_hash == stored_hash
+                    )
 
-            if not password_ok:
+            if not password_ok or db_user is None:
                 throttle_result = await security_dal.record_throttle_failure(
                     session,
                     scope=security_dal.EMAIL_PASSWORD_LOGIN_SCOPE,

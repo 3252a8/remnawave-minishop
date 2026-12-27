@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import (
@@ -22,7 +23,7 @@ from bot.services.login_method_rewards import record_method
 from config.settings import Settings
 from db.dal import user_dal, user_email_dal
 from db.dal.user_dal import UserMergeConflictError
-from db.models import UserTelegramAvatar
+from db.models import User, UserTelegramAvatar
 
 from .account_merge_proof import set_merge_proof
 from .assets import (
@@ -31,14 +32,13 @@ from .assets import (
 from .auth import (
     _build_account_merge_notice,
     _build_webapp_auth_response,
-    _hash_email_password,
     _link_telegram_to_user,
     _request_email_code,
     _sync_merged_panel_identity_for_user,
     _sync_panel_identity_for_user,
     _validate_telegram_auth_payload,
 )
-from .auth_common import _set_telegram_merge_proof_cookie
+from .auth_common import _set_telegram_merge_proof_cookie, hash_password_async
 from .auth_referral import _grant_deferred_referral_welcome_bonus_after_telegram_link
 from .billing_tariff_access import request_tariff_access_code
 from .common import (
@@ -342,7 +342,24 @@ async def account_password_confirm_route(request: web.Request) -> web.Response:
                     status=status,
                 )
 
-            db_user.password_hash = _hash_email_password(str(password_payload.password))
+            # Consume the one-time authorization before releasing the connection.
+            identity = (db_user.email, db_user.email_verified_at, db_user.password_hash)
+            await session.commit()
+            password_hash = await hash_password_async(str(password_payload.password))
+            db_user = await session.scalar(
+                select(User)
+                .where(User.user_id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if (
+                not db_user
+                or db_user.is_banned
+                or identity != (db_user.email, db_user.email_verified_at, db_user.password_hash)
+            ):
+                await session.rollback()
+                return _json_error(403, "access_denied", "Access denied")
+            db_user.password_hash = password_hash
             db_user.password_set_at = datetime.now(UTC)
             await session.flush()
             await session.commit()

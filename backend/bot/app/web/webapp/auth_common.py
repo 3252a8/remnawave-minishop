@@ -1,9 +1,11 @@
+import asyncio
 import base64
 import hashlib
 import hmac
 import ipaddress
 import re
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -196,6 +198,21 @@ def _urlsafe_sha256(value: str) -> str:
 
 PASSWORD_HASH_ALGORITHM = "pbkdf2_sha256"
 PASSWORD_HASH_ITERATIONS = 260_000
+
+
+_password_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="email-password")
+
+
+async def hash_password_async(password: str) -> str:
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_executor, _hash_email_password, password
+    )
+
+
+async def verify_password_async(password: str, stored_hash: str) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_executor, _verify_email_password, password, stored_hash
+    )
 
 
 def _password_hash_b64(value: bytes) -> str:
