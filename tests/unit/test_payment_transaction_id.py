@@ -473,3 +473,64 @@ def test_assign_payment_transaction_id_persists_across_savepoint_rollback() -> N
             await engine.dispose()
 
     asyncio.run(_run())
+
+
+def test_platega_sbp_returns_link_after_storing_checkout_identity() -> None:
+    from bot.payment_providers.base import WebAppPaymentContext
+    from bot.payment_providers.platega.service import create_sbp_webapp_payment
+
+    async def run() -> None:
+        engine = create_async_engine("sqlite+aiosqlite://")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(
+                    lambda sync: Base.metadata.create_all(
+                        sync, tables=[User.__table__, Payment.__table__]
+                    )
+                )
+            async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+                session.add(User(user_id=7, language_code="ru"))
+                await session.commit()
+                service = SimpleNamespace(
+                    configured=True,
+                    config=SimpleNamespace(SBP_ENABLED=True, sbp_method_resolved=2),
+                    create_transaction=AsyncMock(
+                        return_value=(
+                            True,
+                            {"transactionId": "invoice-7", "redirect": "https://pay.example/7"},
+                        )
+                    ),
+                )
+                ctx = WebAppPaymentContext(
+                    request=SimpleNamespace(
+                        app={
+                            "settings": SimpleNamespace(DEFAULT_CURRENCY="RUB"),
+                            "platega_service": service,
+                        }
+                    ),
+                    session=session,
+                    user_id=7,
+                    method="platega_sbp",
+                    months=0,
+                    price=40,
+                    stars_price=None,
+                    description="Traffic",
+                    sale_mode="premium_topup@demo",
+                    traffic_gb=10,
+                )
+                with patch(
+                    "bot.services.advertising.capture.record_payment_created",
+                    new_callable=AsyncMock,
+                ):
+                    response = await create_sbp_webapp_payment(ctx)
+                service.create_transaction.assert_awaited_once()
+                assert response.status == 200
+                assert "https://pay.example/7" in (response.text or "")
+                session.expire_all()
+                payment = (await session.scalars(select(Payment))).one()
+                assert payment.transaction_id and payment.provider_payment_id == "invoice-7"
+                assert payment.updated_at is not None
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
