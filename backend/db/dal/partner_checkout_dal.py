@@ -118,6 +118,7 @@ async def list_stale_partner_checkout_payments(
             ),
         )
         .where(
+            Payment.provider == "partner_balance",
             Payment.status == "succeeded_pending_finalization",
             last_activity < older_than,
             release.entry_id.is_(None),

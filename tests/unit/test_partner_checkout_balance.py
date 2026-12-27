@@ -524,3 +524,54 @@ class PartnerCheckoutBalanceWithdrawableTests(IsolatedAsyncioTestCase):
             self.assertEqual(await _balances(session), (120_000, 100_000))
 
         await _partner_ledger_session(scenario)
+
+    async def test_stale_recovery_leaves_external_payments_to_the_provider(self):
+        from datetime import UTC, datetime, timedelta
+
+        from db.balance_models import UserBalanceLedgerEntry
+        from db.base import Base
+        from db.dal import partner_checkout_dal, user_balance_dal
+        from db.models import Payment
+
+        engine = create_async_engine("sqlite+aiosqlite://")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+            async with async_sessionmaker(engine)() as session:
+                for i, provider in enumerate(
+                    ("user_balance", "partner_balance", "wata", "yookassa"), 1
+                ):
+                    session.add(
+                        Payment(
+                            payment_id=i,
+                            user_id=7,
+                            provider=provider,
+                            status="succeeded_pending_finalization",
+                            amount=10,
+                            currency="RUB",
+                        )
+                    )
+                    for row in (
+                        PartnerLedgerEntry(partner_id=7),
+                        UserBalanceLedgerEntry(user_id=7),
+                    ):
+                        row.currency = "RUB"
+                        row.currency_scale = 2
+                        row.amount_minor = -500
+                        row.kind = "checkout_spend"
+                        row.reference_type = "payment"
+                        row.reference_id = str(i)
+                        row.idempotency_key = f"spend-{i}"
+                        session.add(row)
+                await session.flush()
+                cutoff = datetime.now(UTC) + timedelta(minutes=1)
+                users = await user_balance_dal.list_stale_checkout_payments(
+                    session, older_than=cutoff, limit=20
+                )
+                partners = await partner_checkout_dal.list_stale_partner_checkout_payments(
+                    session, older_than=cutoff, limit=20
+                )
+                self.assertEqual([p.payment_id for p in users], [1])
+                self.assertEqual([p.payment_id for p in partners], [2])
+        finally:
+            await engine.dispose()
