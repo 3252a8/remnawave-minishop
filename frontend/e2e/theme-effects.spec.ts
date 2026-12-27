@@ -259,9 +259,12 @@ test("an updated effect replaces the running version and revocation stops it", a
   const first = state.digest;
   await expect(html).toHaveAttribute("data-theme-viewer-digest", first);
   state.digest = "c".repeat(64);
-  const checks = state.requests;
+  // Hiding the document cancels an unfinished check. Wait for the new descriptor.
+  const update = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/theme-effects" && response.ok()
+  );
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  await (await update).finished();
   // The reload that swaps versions waits until the customer leaves the Mini App.
   await expect(html).toHaveAttribute("data-theme-viewer-digest", first);
   await setHidden(page, true);

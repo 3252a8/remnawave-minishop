@@ -53,7 +53,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/demo/runtime/admin/users?users_filter=paid&theme_preview=dark");
     await page
-      .locator(width < 720 ? ".admin-user-mobile-plan" : "tbody tr")
+      .locator(width < 720 ? ".admin-user-mobile-plan" : "tr[data-user-id]")
       .first()
       .click();
 
