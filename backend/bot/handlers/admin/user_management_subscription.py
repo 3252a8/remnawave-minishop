@@ -444,6 +444,10 @@ async def handle_send_message_prompt(
     """Prompt admin to enter message to send to user"""
     _ = lambda key, **kwargs: i18n_instance.gettext(lang, key, **kwargs)
 
+    if not user.telegram_id:
+        await callback.answer(_("admin_error_no_telegram_account"), show_alert=True)
+        return
+
     await state.update_data(
         target_user_id=user.user_id, card_origin=user_card_return_origin(callback, user.user_id)
     )
