@@ -7,11 +7,15 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiohttp import web
 from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from bot.app.web.admin_api_impl import users_merge
 from bot.app.web.admin_api_impl import users_merge_context as merge_context
 from bot.app.web.admin_api_impl.users_queries import _user_search_condition
+from bot.handlers.admin.user_management_common import _find_user_by_admin_input
 from db.dal.user_merge_dal import UserMergeConflictError
+from db.models import User
 
 
 @pytest.fixture
@@ -289,6 +293,55 @@ def test_shared_candidate_search_can_find_signed_internal_and_telegram_ids(query
     assert f"users.telegram_id = {expected}" in sql
     for field in ("username", "first_name", "last_name", "email", "minishop_id", "panel_username"):
         assert f"users.{field}" in sql
+
+
+def test_panel_id_search_disambiguates_orders_in_admin_and_bot():
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(
+                    lambda sync: User.metadata.create_all(sync, tables=[User.__table__])
+                )
+            async with async_sessionmaker(engine)() as session:
+                legacy = "b061e59b-9ead-59af-89e8-bf00fa57df1c"
+                owner = User(user_id=10, panel_user_uuid="193")
+                other = User(user_id=193, username="client193", panel_user_uuid=legacy)
+                session.add_all(
+                    [
+                        owner,
+                        other,
+                        User(user_id=22, email="client193@example.test"),
+                        User(user_id=273, first_name="name273"),
+                        User(user_id=99, panel_user_uuid="1234567"),
+                    ]
+                )
+                await session.flush()
+
+                async def matches(query, exclude_owner=False):
+                    condition = _user_search_condition(query)
+                    assert condition is not None
+                    stmt = select(User.user_id).where(condition)
+                    if exclude_owner:
+                        stmt = stmt.where(User.user_id != owner.user_id)
+                    return set(await session.scalars(stmt))
+
+                for query in ("193", " #193 ", "000193"):
+                    assert await matches(query) == {10}
+                    assert await _find_user_by_admin_input(session, query) is owner
+                assert await matches("193", exclude_owner=True) == set()
+                assert {193, 22} <= await matches("@193")
+                assert 273 in await matches("#273")
+                assert 99 not in await matches("1234567")
+                assert await matches(legacy.upper()) == {193}
+                assert (await _find_user_by_admin_input(session, "#273")).user_id == 273
+                assert (
+                    await _find_user_by_admin_input(session, "193", prefer_panel_id=False) is other
+                )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize("query", ["--10", "9999999999999999999", "9" * 5000])

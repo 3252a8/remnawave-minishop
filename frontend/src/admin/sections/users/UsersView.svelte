@@ -421,7 +421,7 @@
     <Input
       type="search"
       class="input"
-      placeholder={at("users_search_placeholder", {}, "Minishop ID, @username, or email")}
+      placeholder={at("users_search_placeholder", {}, "Panel ID, Minishop ID, @username, email")}
       value={usersQuery}
       oninput={handleUsersSearchInput}
       onkeydown={handleUsersSearchKeydown}

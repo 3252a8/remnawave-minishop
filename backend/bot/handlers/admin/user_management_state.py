@@ -516,7 +516,8 @@ async def process_ban_user_handler(
     _ = lambda key, **kwargs: i18n.gettext(current_lang, key, **kwargs)
 
     input_text = (message.text or "").strip() if message.text else ""
-    user_model = await _find_user_by_admin_input(session, input_text)
+    # Direct bans take an internal ID. Do not reinterpret it as a panel search.
+    user_model = await _find_user_by_admin_input(session, input_text, prefer_panel_id=False)
 
     if not user_model:
         await message.answer(_("admin_user_not_found", input=hcode(input_text)))

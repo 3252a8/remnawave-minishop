@@ -285,9 +285,7 @@ async def format_user_card(
 
     # Panel info
     if user.panel_user_uuid:
-        card_parts.append(
-            f"{_('admin_user_panel_uuid_label')} {hcode(user.panel_user_uuid[:8] + '...' if len(user.panel_user_uuid) > 8 else user.panel_user_uuid)}"  # noqa: E501
-        )
+        card_parts.append(f"{_('admin_user_panel_uuid_label')} {hcode(user.panel_user_uuid)}")
 
     card_parts.append("")  # Empty line
 

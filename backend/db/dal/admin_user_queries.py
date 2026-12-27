@@ -1,5 +1,6 @@
 """SQL query construction for admin user search, filters and pagination."""
 
+import re
 from datetime import UTC, datetime
 
 from sqlalchemy import String, and_, case, or_, select
@@ -478,8 +479,17 @@ def _user_panel_status_condition(
     )
 
 
+def short_panel_id(text: str) -> str | None:
+    """Recognize the short number shown by the panel, without hijacking @name searches."""
+    raw = text.strip().removeprefix("#")
+    if len(raw) <= 6 and raw.isascii() and raw.isdecimal():
+        return str(int(raw))
+    return None
+
+
 def _user_search_condition(query: str) -> ColumnElement[bool] | None:
-    raw = (query or "").strip().lstrip("@")
+    text = (query or "").strip()
+    raw = text.lstrip("@#")
     if not raw:
         return None
 
@@ -499,4 +509,15 @@ def _user_search_condition(query: str) -> ColumnElement[bool] | None:
         if -(2**63) <= numeric < 2**63:
             conditions.extend([User.user_id == numeric, User.telegram_id == numeric])
 
-    return or_(*conditions)
+    if re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", text):
+        conditions.append(sa_func.lower(User.panel_user_uuid) == raw.lower())
+    matches = or_(*conditions)
+    panel_id = short_panel_id(text)
+    if panel_id is None:
+        return matches
+
+    # Check ownership independently of filters and pagination. If the owner
+    # is filtered out, never offer a different account with similar digits.
+    owner = aliased(User)
+    owner_exists = select(owner.user_id).where(owner.panel_user_uuid == panel_id).exists()
+    return or_(User.panel_user_uuid == panel_id, and_(~owner_exists, matches))

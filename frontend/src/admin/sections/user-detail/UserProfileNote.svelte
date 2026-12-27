@@ -21,6 +21,9 @@
   let error = $state("");
   let unavailable = $state("");
   let savedMessage = $state(false);
+  const editLabel = $derived(
+    saved ? at("btn_edit", {}, "Edit") : at("user_note_add", {}, "Add note")
+  );
   const dirty = $derived(saved !== null && draft !== saved);
 
   async function readNote() {
@@ -139,14 +142,14 @@
         >
         <AdminButton
           data-edit-note
+          aria-label={editLabel}
+          title={editLabel}
           size="sm"
           variant="ghost"
           disabled={busy}
           onclick={startEditing}
         >
-          <Pencil size={14} />{saved
-            ? at("btn_edit", {}, "Edit")
-            : at("user_note_add", {}, "Add note")}
+          <Pencil size={14} /><span class="note-edit-label">{editLabel}</span>
         </AdminButton>
       </div>
     {:else if !editing && (error || unavailable)}
@@ -257,5 +260,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  @container user-detail (max-width: 400px) {
+    .note-edit-label {
+      display: none;
+    }
   }
 </style>

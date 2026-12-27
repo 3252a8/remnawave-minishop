@@ -12,6 +12,7 @@ from bot.utils.text_sanitizer import (
 )
 from config.settings import Settings
 from db.dal import user_dal
+from db.dal.admin_user_queries import short_panel_id
 from db.models import User
 
 router = Router(name="admin_user_management_router")
@@ -57,7 +58,15 @@ def _format_used_with_period(
 async def _find_user_by_admin_input(
     session: AsyncSession,
     input_text: str,
+    *,
+    prefer_panel_id: bool = True,
 ) -> User | None:
+    input_text = input_text.strip()
+    if prefer_panel_id and (panel_id := short_panel_id(input_text)) is not None:
+        owner = await user_dal.get_user_by_panel_uuid(session, panel_id)
+        if owner is not None:
+            return owner
+        input_text = input_text.removeprefix("#")
     if input_text.lower().startswith("ms_"):
         return await session.scalar(select(User).where(User.minishop_id == input_text.lower()))
     if input_text.isdigit() or (input_text.startswith("-") and input_text[1:].isdigit()):

@@ -183,21 +183,28 @@ function hasDemoExpiredSubscription(user: DemoAdminUser): boolean {
 
 export function filterDemoUsers(params: URLSearchParams): DemoAdminUser[] {
   let out = (DATASET.adminUsers || []).map(withDemoAdminUserMetrics);
-  const q = (params.get("q") || params.get("search") || "").trim().toLowerCase();
-  if (q) {
-    out = out.filter((user) =>
-      [
-        user.minishop_id,
-        user.user_id,
-        user.telegram_id,
-        user.username,
-        user.first_name,
-        user.last_name,
-        user.email,
-        user.panel_user_uuid,
-      ]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q))
+  const text = (params.get("q") || params.get("search") || "").trim().toLowerCase();
+  const q = text.replace(/^[@#]+/, "");
+  const panelId = /^#?[0-9]{1,6}$/.test(text) ? String(Number(q)) : null;
+  const owner = panelId && out.find((user) => user.panel_user_uuid === panelId);
+  if (owner) {
+    out = [owner];
+  } else if (q) {
+    out = out.filter(
+      (user) =>
+        (text.includes("-") && user.panel_user_uuid?.toLowerCase() === text) ||
+        [
+          user.minishop_id,
+          user.user_id,
+          user.telegram_id,
+          user.username,
+          user.first_name,
+          user.last_name,
+          user.email,
+          user.panel_username,
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(q))
     );
   }
 

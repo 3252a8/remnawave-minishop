@@ -1,7 +1,7 @@
 <script lang="ts">
   import ReferralRewardDialog from "$components/patterns/ReferralRewardDialog.svelte";
   import { AdminButton, AdminCopyableValue } from "$components/patterns/admin/index.js";
-  import { ExternalLink, UsersRound } from "$components/ui/icons.js";
+  import { ExternalLink, Pencil, UsersRound } from "$components/ui/icons.js";
   import { openUserRelationshipsGraph } from "$lib/admin/userRelationships";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { AdminUserDetail } from "$lib/admin/stores/usersStoreState";
@@ -39,6 +39,7 @@
     routePrefix: string;
   } = $props();
   let editingRewardFor = $state<number | string | null>(null);
+  const panelId = $derived(openedUserDetail.user.panel_user_uuid?.trim());
   const rewardChoice = $derived(openedUserDetail.referral?.reward_choice);
   const referralCode = $derived(
     openedUserDetail.referral?.code || openedUserDetail.user?.referral_code || ""
@@ -53,20 +54,6 @@
 </script>
 
 <ul class="admin-meta-list admin-user-facts">
-  {#if openedUser.panel_username && openedUser.panel_username !== openedUser.minishop_id}
-    <li>
-      <span>{at("user_panel_username", {}, "Panel username")}</span>
-      <strong>
-        <AdminCopyableValue
-          wrap
-          value={openedUser.panel_username}
-          copyLabel={copyLabel(openedUser.panel_username)}
-          kind="username"
-          oncopy={copyValue}
-        />
-      </strong>
-    </li>
-  {/if}
   <li>
     <span>{at("user_internal_id")}</span>
     <strong>
@@ -95,6 +82,34 @@
     </strong>
   </li>
 
+  {#if panelId}
+    <li class:wide-panel-id={panelId.length > 16}>
+      <span>{at("user_panel_id")}</span>
+      <strong>
+        <AdminCopyableValue
+          wrap
+          value={panelId}
+          copyLabel={copyLabel(panelId)}
+          kind="panel-id"
+          oncopy={copyValue}
+        />
+      </strong>
+    </li>
+  {/if}
+  {#if openedUser.panel_username && openedUser.panel_username !== openedUser.minishop_id}
+    <li>
+      <span>{at("user_panel_username", {}, "Panel username")}</span>
+      <strong>
+        <AdminCopyableValue
+          wrap
+          value={openedUser.panel_username}
+          copyLabel={copyLabel(openedUser.panel_username)}
+          kind="username"
+          oncopy={copyValue}
+        />
+      </strong>
+    </li>
+  {/if}
   <li>
     <span>{at("user_label_registration", {}, "Registration")}</span><strong
       >{fmtDate(openedUser.registration_date)}</strong
@@ -106,6 +121,8 @@
       >{vpnLastConnectionLabel(openedUserDetail)}</strong
     >
   </li>
+</ul>
+<ul class="admin-meta-list admin-user-facts admin-user-referrals">
   <li>
     <span>{at("user_label_ref_code", {}, "Referral Code")}</span>
     <strong>
@@ -130,22 +147,24 @@
           ? at("user_referral_reward_balance")
           : at("user_referral_reward_days")}</strong
       >
-      <AdminButton size="sm" variant="ghost" onclick={() => (editingRewardFor = openedUser.user_id)}
-        >{at("btn_edit")}</AdminButton
+      <AdminButton
+        size="icon"
+        variant="ghost"
+        aria-label={at("btn_edit") + " · " + at("user_referral_reward_title")}
+        title={at("btn_edit")}
+        onclick={() => (editingRewardFor = openedUser.user_id)}
       >
+        <Pencil size={14} />
+      </AdminButton>
     </li>
   {/if}
-  <li class="admin-user-ref-row">
-    <span>{at("user_label_invited_by", {}, "Invited by")}</span>
-    <strong class="admin-user-ref-value">
-      {#if referralInviter}
+  {#if referralInviter}
+    <li class="admin-user-ref-row">
+      <span>{at("user_label_invited_by", {}, "Invited by")}</span>
+      <strong class="admin-user-ref-value">
         <span>{userDisplayName(referralInviter)}</span>
         <small>ID {referralInviter.minishop_id || "—"}</small>
-      {:else}
-        <span>{at("user_invited_by_none", {}, "—")}</span>
-      {/if}
-    </strong>
-    {#if referralInviter}
+      </strong>
       <AdminButton
         size="icon"
         variant="icon"
@@ -155,8 +174,8 @@
       >
         <ExternalLink size={14} />
       </AdminButton>
-    {/if}
-  </li>
+    </li>
+  {/if}
   {#if partnerAttribution}
     <li class="admin-user-ref-row">
       <span>{at("user_label_partner_attribution", {}, "Partner attribution")}</span>
@@ -181,16 +200,17 @@
   <li class="admin-user-ref-row">
     <span>{at("user_label_invited_users", {}, "Invited users")}</span>
     <strong>{referralInviteesTotal}</strong>
-    <AdminButton
-      data-admin-action="open-user-referrals"
-      size="sm"
-      variant="ghost"
-      disabled={referralInviteesTotal <= 0}
-      onclick={() => usersStore.openUserReferrals(0)}
-    >
-      <UsersRound size={14} />
-      {at("user_invitees_open", {}, "Show")}
-    </AdminButton>
+    {#if referralInviteesTotal > 0}
+      <AdminButton
+        data-admin-action="open-user-referrals"
+        size="sm"
+        variant="ghost"
+        onclick={() => usersStore.openUserReferrals(0)}
+      >
+        <UsersRound size={14} />
+        {at("user_invitees_open", {}, "Show")}
+      </AdminButton>
+    {/if}
   </li>
   {#if openedUserDetail.has_relationships}
     <li class="admin-user-ref-row">
