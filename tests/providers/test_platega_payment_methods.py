@@ -103,7 +103,8 @@ def test_new_payment_buttons_are_opt_in_with_documented_international_method() -
     assert platega_service.ALL_METHODS_SPEC.enabled(config) is False
 
 
-def test_international_payment_uses_method_12_on_legacy_endpoint(monkeypatch) -> None:
+def test_international_payment_uses_method_12_on_legacy_endpoint(monkeypatch, caplog) -> None:
+    caplog.set_level("INFO")
     service = _service(INTERNATIONAL_ENABLED=True)
     captured = _capture_create_request(monkeypatch, service)
 
@@ -112,6 +113,8 @@ def test_international_payment_uses_method_12_on_legacy_endpoint(monkeypatch) ->
             amount=150.0,
             currency="RUB",
             description="International card",
+            payload="private-checkout",
+            metadata={"user_email": "customer@example.org"},
             payment_method=service.international_method,
         )
     )
@@ -119,6 +122,10 @@ def test_international_payment_uses_method_12_on_legacy_endpoint(monkeypatch) ->
     assert success is True
     assert captured["url"].endswith("/transaction/process")
     assert captured["body"]["paymentMethod"] == 12
+    assert captured["body"]["payload"] == "private-checkout"
+    assert "Platega create_transaction method=12" in caplog.text
+    for private in ("X-MerchantId", "X-Secret", "private-checkout", "customer@example.org"):
+        assert private not in caplog.text
 
 
 def test_card_payment_uses_method_11_on_legacy_endpoint(monkeypatch) -> None:
