@@ -190,7 +190,41 @@ class TrafficMixin(SubscriptionServiceMixinContract):
         if active_sub and active_sub.end_date and active_sub.end_date > final_end_date:
             final_end_date = active_sub.end_date
 
-        managed_squads = self._panel_squads_for_tariff(tariff)
+        premium_baseline_bytes = self._premium_limit_for_tariff(tariff, 0)
+        premium_topup_balance_bytes = self._nonnegative_bytes(
+            getattr(active_sub, "premium_topup_balance_bytes", 0)
+        )
+        premium_topup_used_bytes = self._nonnegative_bytes(
+            getattr(active_sub, "premium_topup_used_bytes", 0)
+        )
+        premium_used_bytes = self._nonnegative_bytes(getattr(active_sub, "premium_used_bytes", 0))
+        premium_bonus_bytes = self._nonnegative_bytes(getattr(active_sub, "premium_bonus_bytes", 0))
+        premium_unlimited_override = bool(getattr(active_sub, "premium_unlimited_override", False))
+        premium_period_start_at = getattr(active_sub, "premium_period_start_at", None)
+        premium_limit_bytes = self._premium_effective_limit_bytes(
+            premium_baseline_bytes,
+            premium_topup_balance_bytes,
+            premium_topup_used_bytes,
+            premium_bonus_bytes,
+        )
+        premium_is_limited = self._premium_access_should_be_limited(
+            tariff,
+            premium_limit_bytes=premium_limit_bytes,
+            premium_used_bytes=premium_used_bytes,
+            premium_unlimited_override=premium_unlimited_override,
+        )
+        include_premium = not premium_is_limited
+
+        managed_squads = self._panel_squads_for_tariff(
+            tariff,
+            include_premium=include_premium,
+        )
+        # The upsert may mutate active_sub in place through the session identity map.
+        previous_managed_squads = (
+            self._managed_panel_squad_uuids_for_subscription(active_sub)[0]
+            if active_sub is not None
+            else []
+        )
         previous_tariff_key = getattr(active_sub, "tariff_key", None)
         create_options = panel_user_create_options(
             final_end_date,
@@ -202,6 +236,7 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             tariff.key if tariff else None,
             tariff=tariff,
             previous_subscription=active_sub,
+            include_premium=include_premium,
         )
         (
             panel_user_uuid,
@@ -279,12 +314,14 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             "topup_balance_bytes": new_balance,
             "regular_bonus_bytes": 0,
             "regular_unlimited_override": regular_unlimited_override,
-            "premium_baseline_bytes": self._premium_limit_for_tariff(tariff, 0),
-            "premium_topup_balance_bytes": 0,
-            "premium_topup_used_bytes": 0,
-            "premium_used_bytes": 0,
-            "premium_is_limited": False,
-            "premium_period_start_at": None,
+            "premium_baseline_bytes": premium_baseline_bytes,
+            "premium_topup_balance_bytes": premium_topup_balance_bytes,
+            "premium_topup_used_bytes": premium_topup_used_bytes,
+            "premium_used_bytes": premium_used_bytes,
+            "premium_bonus_bytes": premium_bonus_bytes,
+            "premium_unlimited_override": premium_unlimited_override,
+            "premium_is_limited": premium_is_limited,
+            "premium_period_start_at": premium_period_start_at,
             "period_start_at": None,
             "is_throttled": False,
             "effective_monthly_price_rub": None,
@@ -325,6 +362,14 @@ class TrafficMixin(SubscriptionServiceMixinContract):
             hwid_device_limit=effective_hwid_limit,
             include_default_squads=False,
         )
+        override_detection_managed_squads = list(
+            dict.fromkeys(
+                [
+                    *previous_managed_squads,
+                    *(self._panel_squads_for_tariff(tariff, include_premium=True) or []),
+                ]
+            )
+        )
         panel_update_payload.update(
             await self.build_effective_panel_squad_fields(
                 session,
@@ -335,10 +380,12 @@ class TrafficMixin(SubscriptionServiceMixinContract):
                     new_or_updated_sub, "tariff_managed_external_uuid", None
                 ),
                 managed_internal_squads=managed_squads,
+                override_detection_managed_internal_squads=override_detection_managed_squads,
                 subscription=new_or_updated_sub,
                 tariff=tariff,
                 previous_tariff_key=previous_tariff_key,
                 trigger="activation",
+                include_premium=include_premium,
                 created_squads=create_options.squad_resolution,
                 include_internal_squads=bool(tariff or managed_squads),
                 source="traffic_package",
