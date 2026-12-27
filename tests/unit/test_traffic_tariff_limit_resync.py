@@ -598,3 +598,20 @@ def test_traffic_package_preserves_premium_state_and_squad_limit(
     assert "premium-squad" in squad_kwargs["override_detection_managed_internal_squads"]
     if premium_state is not None:
         assert "previous-squad" in squad_kwargs["override_detection_managed_internal_squads"]
+
+
+def test_period_unlimited_stays_uncapped_with_purchased_and_granted_bytes(
+    settings: Settings,
+) -> None:
+    service = _make_service(settings)
+    assert (
+        service._compute_main_traffic_limit_bytes(
+            tier_baseline_bytes=0,
+            topup_balance_bytes=20 * GIB,
+            regular_bonus_bytes=10 * GIB,
+            regular_unlimited_override=False,
+            traffic_used_bytes=70 * GIB,
+            hwid_device_bonus_bytes=5 * GIB,
+        )
+        == 0
+    )

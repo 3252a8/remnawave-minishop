@@ -358,17 +358,15 @@ class TariffMixin(SubscriptionServiceMixinContract):
         hwid_device_bonus_bytes: int = 0,
     ) -> int:
         """Numeric cap sent to the panel; Remnawave treats ``0`` as unlimited."""
+        # Period plans use zero as a sentinel. Carry the remaining bytes locally
+        # so they are still available if the customer switches back to a capped plan.
+        if regular_unlimited_override or int(tier_baseline_bytes or 0) <= 0:
+            return 0
         floor = (
-            int(tier_baseline_bytes or 0)
+            int(tier_baseline_bytes)
             + max(0, int(topup_balance_bytes or 0))
             + max(0, int(regular_bonus_bytes or 0))
         )
-        if regular_unlimited_override:
-            return 0
-        if floor <= 0:
-            # ``0`` is unlimited on the panel; a device traffic bonus must
-            # never turn an unlimited tariff into a finite cap.
-            return floor
         return floor + max(0, int(hwid_device_bonus_bytes or 0))
 
     def _traffic_tariff_limit_bytes(
