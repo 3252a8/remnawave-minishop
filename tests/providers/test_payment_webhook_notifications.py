@@ -165,7 +165,9 @@ class PaymentWebhookNotificationTests(IsolatedAsyncioTestCase):
 
         self.assertIsNone(result)
         session.rollback.assert_awaited_once()
-        update_status.assert_awaited_once_with(session, 12, "activation_failed")
+        update_status.assert_awaited_once_with(
+            session, 12, "activation_failed", failure_kind="activation_error"
+        )
         session.commit.assert_awaited_once()
 
     async def test_finalize_none_activation_rolls_back_and_marks_payment_failed(self):
@@ -214,7 +216,9 @@ class PaymentWebhookNotificationTests(IsolatedAsyncioTestCase):
 
         self.assertIsNone(result)
         session.rollback.assert_awaited_once()
-        update_status.assert_awaited_once_with(session, 12, "activation_failed")
+        update_status.assert_awaited_once_with(
+            session, 12, "activation_failed", failure_kind="activation_unconfirmed"
+        )
         session.commit.assert_awaited_once()
         referral_service.apply_referral_bonuses_for_payment.assert_not_awaited()
         emit_model.assert_not_awaited()
@@ -264,7 +268,9 @@ class PaymentWebhookNotificationTests(IsolatedAsyncioTestCase):
             )
 
         self.assertIsNone(result)
-        update_status.assert_awaited_once_with(session, 12, "activation_failed")
+        update_status.assert_awaited_once_with(
+            session, 12, "activation_failed", failure_kind="activation_unconfirmed"
+        )
         session.commit.assert_awaited_once()
 
     async def test_finalize_subscription_without_end_date_is_activation_failure(self):
@@ -324,7 +330,9 @@ class PaymentWebhookNotificationTests(IsolatedAsyncioTestCase):
 
         self.assertIsNone(result)
         session.rollback.assert_awaited_once()
-        update_status.assert_awaited_once_with(session, 12, "activation_failed")
+        update_status.assert_awaited_once_with(
+            session, 12, "activation_failed", failure_kind="activation_unconfirmed"
+        )
         session.commit.assert_awaited_once()
         referral_service.apply_referral_bonuses_for_payment.assert_not_awaited()
         emit_model.assert_not_awaited()

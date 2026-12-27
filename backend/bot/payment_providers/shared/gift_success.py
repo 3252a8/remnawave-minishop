@@ -36,7 +36,9 @@ async def resolve_gift_payment(
         sale_mode_base(req.sale_mode) != "balance_topup"
         and await gift_dal.activating_for_user(req.session, req.user_id) is not None
     ):
-        await _mark_activation_failed(req, int(req.payment.payment_id))
+        await _mark_activation_failed(
+            req, int(req.payment.payment_id), "gift_activation_in_progress"
+        )
         return True, None
     return False, None
 
@@ -69,7 +71,7 @@ async def finalize_gift_payment(req: PaymentSuccessRequest) -> PaymentSuccessOut
         await req.session.commit()
     except Exception:
         logger.exception("Gift issuance failed for payment %s", payment_id)
-        await _mark_activation_failed(req, payment_id)
+        await _mark_activation_failed(req, payment_id, "gift_issuance_failed")
         return None
     await PartnerCommissionService.emit_recorded(partner_decision)
     await events.emit_model(

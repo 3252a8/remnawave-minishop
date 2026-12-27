@@ -426,7 +426,10 @@ async def process_successful_payment(
         await user_dal.lock_user_by_id(session, user_id)
         if await gift_dal.activating_for_user(session, user_id) is not None:
             await payment_dal.update_payment_status_by_db_id(
-                session, payment_db_id, "activation_failed"
+                session,
+                payment_db_id,
+                "activation_failed",
+                failure_kind="gift_activation_in_progress",
             )
             return None
         db_user = await user_dal.get_user_by_id(session, user_id)
@@ -500,6 +503,7 @@ async def process_successful_payment(
                 payment_db_id,
                 "activation_failed",
                 yk_payment_id_from_hook,
+                failure_kind="tribute_recurrence_active",
             )
             return None
 
@@ -520,8 +524,8 @@ async def process_successful_payment(
                     payment_db_id,
                     payment_dal.PAYMENT_STATUS_PENDING_REVIEW,
                     yk_payment_id_from_hook,
+                    failure_kind=entitlement_preflight.reason or "entitlement_invalid",
                 )
-                payment_record.failure_kind = entitlement_preflight.reason or "entitlement_invalid"
                 return None
 
     except (TypeError, ValueError) as e:

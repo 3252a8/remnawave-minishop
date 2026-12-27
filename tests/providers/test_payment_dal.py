@@ -3,7 +3,9 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra import events
 from bot.services.partner_checkout_balance import PartnerCheckoutBalanceService
 from bot.services.partner_commission_service import PartnerCommissionService
 from bot.services.user_balance_service import UserBalanceService
@@ -314,6 +316,42 @@ class PaymentDalStatusUpdateTests(IsolatedAsyncioTestCase):
             await payment_dal.update_payment_status_by_db_id(session, 1041, "succeeded")
 
         create_log.assert_not_awaited()
+
+    async def test_only_committed_external_activation_failure_alerts_admins(self):
+        receive = AsyncMock()
+        events.subscribe(events.PAYMENT_ACTIVATION_FAILED, receive)
+        self.addCleanup(events.unsubscribe, events.PAYMENT_ACTIVATION_FAILED, receive)
+        payment = SimpleNamespace(
+            payment_id=5, status="pending", amount=10, funding_source="external"
+        )
+        async with AsyncSession() as session:
+            with (
+                patch.object(payment_dal, "get_payment_by_db_id_for_update", return_value=payment),
+                patch.object(PartnerCheckoutBalanceService, "release_if_terminal", AsyncMock()),
+                patch.object(session, "refresh", AsyncMock()),
+                patch("bot.services.advertising.capture.record_payment_state", AsyncMock()),
+            ):
+                for source, amount, status, commit in [
+                    ("external", 10, "pending", False),
+                    ("internal_user_balance", 10, "pending", True),
+                    ("external", 0, "pending", True),
+                    ("external", 10, "succeeded", True),
+                    ("external", 10, "pending", True),
+                ]:
+                    payment.funding_source, payment.amount, payment.status = source, amount, status
+                    await session.begin()
+                    await payment_dal.update_payment_status_by_db_id(
+                        session, 5, "activation_failed", failure_kind="activation_error"
+                    )
+                    receive.assert_not_awaited()
+                    if commit:
+                        await session.commit()
+                    else:
+                        await session.rollback()
+        self.assertEqual(payment.failure_kind, "activation_error")
+        receive.assert_awaited_once_with(
+            events.PAYMENT_ACTIVATION_FAILED, {"payment_db_id": 5, "reason": "activation_error"}
+        )
 
     async def test_terminal_status_releases_partner_spend(self):
         savepoint = AsyncMock()

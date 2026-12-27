@@ -7,8 +7,9 @@ from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import SendMessage
 
 from bot.infra import events
+from bot.middlewares.i18n import JsonI18n
 from bot.plugins import PluginContext
-from bot.services import event_reactions
+from bot.services import event_reactions, payment_notification_claims
 from bot.services.event_reactions import register_core_reactions
 from tests.support.settings_stub import settings_stub
 
@@ -118,11 +119,73 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
 
     def setUp(self):
         events.reset_subscribers()
-        event_reactions._payment_notification_cache.clear()
+        payment_notification_claims._payment_notification_cache.clear()
 
     def tearDown(self):
         events.reset_subscribers()
-        event_reactions._payment_notification_cache.clear()
+        payment_notification_claims._payment_notification_cache.clear()
+
+    async def test_activation_alert_uses_stored_order_and_deduplicates_separately_from_success(
+        self,
+    ):
+        service = SimpleNamespace(send_custom_notification=AsyncMock())
+        ctx = _context_with_i18n(JsonI18n("locales"), notification_service=service)
+        ctx.settings.LOG_PAYMENT_FAILURES = False
+        ctx.settings.LOG_CHAT_ID = -123
+        ctx.settings.LOG_PAYMENTS_THREAD_ID = 17
+        payment = SimpleNamespace(
+            payment_id=42,
+            user_id=7,
+            user=SimpleNamespace(minishop_id="shop<&>"),
+            transaction_id="ab" * 32,
+            provider="bank<&>",
+            amount=123.45,
+            currency="RUB",
+            status="activation_failed",
+            failure_kind="activation_unconfirmed",
+        )
+
+        async def emit():
+            await events.emit(
+                events.PAYMENT_ACTIVATION_FAILED,
+                {"payment_db_id": payment.payment_id, "reason": payment.failure_kind},
+            )
+
+        with (
+            patch.object(event_reactions.payment_dal, "get_payment_by_db_id", return_value=payment),
+            patch.object(payment_notification_claims, "get_redis", return_value=None),
+        ):
+            register_core_reactions(ctx)
+            await emit()
+            await emit()
+            service.send_custom_notification.assert_awaited_once()
+            sent = service.send_custom_notification.await_args
+            for value in (
+                "#42",
+                "shop&lt;&amp;&gt;",
+                "ab" * 32,
+                "123.45 RUB",
+                "bank&lt;&amp;&gt;",
+                "did not confirm activation",
+            ):
+                self.assertIn(value, sent.args[0])
+            self.assertTrue(sent.kwargs["to_admins"])
+            self.assertFalse(sent.kwargs["to_log_channel"])
+            self.assertTrue(
+                await payment_notification_claims.claim_payment_log_notification(ctx, 42)
+            )
+            ctx.settings.LOG_PAYMENT_FAILURES = True
+            payment.status = "succeeded_pending_review"
+            payment.failure_kind = "active_subscription_changed"
+            await emit()
+            self.assertEqual(service.send_custom_notification.await_count, 2)
+            sent = service.send_custom_notification.await_args
+            self.assertTrue(sent.kwargs["to_log_channel"])
+            self.assertEqual(sent.kwargs["thread_id"], 17)
+            self.assertIn("active subscription changed", sent.args[0])
+            payment.status = "succeeded"
+            await emit()
+            self.assertEqual(service.send_custom_notification.await_count, 2)
 
     async def test_trial_activation_event_notifies_and_invalidates(self):
         end_date = datetime(2026, 1, 9, 3, 4, tzinfo=UTC)
@@ -665,7 +728,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         redis = SimpleNamespace(set=AsyncMock(side_effect=[True, False]))
 
         with (
-            patch.object(event_reactions, "get_redis", AsyncMock(return_value=redis)),
+            patch.object(payment_notification_claims, "get_redis", AsyncMock(return_value=redis)),
             patch.object(event_reactions.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
             patch.object(
                 event_reactions.payment_dal,
@@ -915,7 +978,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         redis = SimpleNamespace(set=AsyncMock(side_effect=[True, False]))
 
         with (
-            patch.object(event_reactions, "get_redis", AsyncMock(return_value=redis)),
+            patch.object(payment_notification_claims, "get_redis", AsyncMock(return_value=redis)),
             patch.object(event_reactions.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
             patch.object(
                 event_reactions.payment_dal,
@@ -964,7 +1027,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
             patch.object(
                 event_reactions, "_mark_payment_failure_notification_sent", AsyncMock()
             ) as mark,
-            patch.object(event_reactions, "get_redis", AsyncMock(return_value=None)),
+            patch.object(payment_notification_claims, "get_redis", AsyncMock(return_value=None)),
         ):
             register_core_reactions(ctx)
             await events.emit(events.PAYMENT_CANCELED, payload)
@@ -994,7 +1057,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         )
 
         with (
-            patch.object(event_reactions, "get_redis", AsyncMock(return_value=redis)),
+            patch.object(payment_notification_claims, "get_redis", AsyncMock(return_value=redis)),
             patch.object(event_reactions.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
             patch.object(
                 event_reactions.payment_dal,
@@ -1029,7 +1092,7 @@ class CoreEventReactionsTests(IsolatedAsyncioTestCase):
         payload = {"user_id": 42, "payment_db_id": 13, "message_key": "payment_failed"}
 
         with (
-            patch.object(event_reactions, "get_redis", AsyncMock(return_value=None)),
+            patch.object(payment_notification_claims, "get_redis", AsyncMock(return_value=None)),
             patch.object(event_reactions.user_dal, "get_user_by_id", AsyncMock(return_value=user)),
             patch.object(
                 event_reactions.payment_dal,

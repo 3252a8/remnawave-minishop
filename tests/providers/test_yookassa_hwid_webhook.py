@@ -137,8 +137,8 @@ class YooKassaHwidWebhookTests(IsolatedAsyncioTestCase):
             5,
             "succeeded_pending_review",
             "yk-stale-addon",
+            failure_kind="active_subscription_changed",
         )
-        assert payment.failure_kind == "active_subscription_changed"
 
     async def test_paid_subscription_with_stale_checkout_requires_review_without_activation(self):
         import json
@@ -220,9 +220,12 @@ class YooKassaHwidWebhookTests(IsolatedAsyncioTestCase):
         assert result is None
         subscription_service.activate_subscription.assert_not_awaited()
         update_status.assert_awaited_once_with(
-            ANY, 1270, "succeeded_pending_review", "yk-paid-stale-quote"
+            ANY,
+            1270,
+            "succeeded_pending_review",
+            "yk-paid-stale-quote",
+            failure_kind="active_subscription_end_changed",
         )
-        assert payment.failure_kind == "active_subscription_end_changed"
 
     async def test_active_tribute_recurrence_blocks_yookassa_subscription_race(self):
         payment = SimpleNamespace(
@@ -307,6 +310,7 @@ class YooKassaHwidWebhookTests(IsolatedAsyncioTestCase):
             5,
             "activation_failed",
             "yk-tribute-race",
+            failure_kind="tribute_recurrence_active",
         )
 
     async def test_tribute_tariff_upgrade_does_not_ride_the_subscription_exemption(self):
@@ -399,6 +403,7 @@ class YooKassaHwidWebhookTests(IsolatedAsyncioTestCase):
             5,
             "activation_failed",
             "yk-tribute-upgrade",
+            failure_kind="tribute_recurrence_active",
         )
 
     async def test_telegram_subscription_hwid_quote_is_stored_in_yookassa_metadata(self):

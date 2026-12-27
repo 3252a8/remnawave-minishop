@@ -397,7 +397,9 @@ def test_generic_finalizer_fails_closed_before_stale_addon_activation() -> None:
     assert outcome is None
     subscription_service.activate_subscription.assert_not_awaited()
     session.rollback.assert_awaited_once()
-    update_status.assert_awaited_once_with(session, 12, "activation_failed")
+    update_status.assert_awaited_once_with(
+        session, 12, "activation_failed", failure_kind="active_subscription_changed"
+    )
     session.commit.assert_awaited_once()
 
 
@@ -462,7 +464,9 @@ def test_generic_finalizer_blocks_cross_provider_subscription_race() -> None:
 
     assert outcome is None
     subscription_service.activate_subscription.assert_not_awaited()
-    update_status.assert_awaited_once_with(session, 12, "activation_failed")
+    update_status.assert_awaited_once_with(
+        session, 12, "activation_failed", failure_kind="tribute_recurrence_active"
+    )
     session.rollback.assert_awaited_once()
     session.commit.assert_awaited_once()
 
@@ -553,7 +557,9 @@ def test_generic_finalizer_blocks_a_tribute_tariff_upgrade_onto_live_recurrence(
 
     assert outcome is None
     subscription_service.activate_subscription.assert_not_awaited()
-    update_status.assert_awaited_once_with(ANY, 12, "activation_failed")
+    update_status.assert_awaited_once_with(
+        ANY, 12, "activation_failed", failure_kind="tribute_recurrence_active"
+    )
 
 
 def test_generic_finalizer_lets_the_tribute_subscription_webhook_through() -> None:

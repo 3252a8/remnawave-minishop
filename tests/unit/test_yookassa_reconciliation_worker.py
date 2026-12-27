@@ -345,8 +345,15 @@ class YooKassaReconciliationDalTests(IsolatedAsyncioTestCase):
 
     async def test_retry_record_cannot_downgrade_settled_or_reviewed_payments(self) -> None:
         session = AsyncMock()
-        await payment_dal.mark_yookassa_finalization_retry(session, 42, "yk-42")
-        stmt = session.execute.await_args.args[0]
+        with patch.object(yookassa_reconciliation_dal, "defer_event_until_commit") as defer:
+            session.scalar.return_value = None
+            await payment_dal.mark_yookassa_finalization_retry(session, 42, "yk-42")
+            defer.assert_not_called()
+            session.scalar.return_value = 42
+            await payment_dal.mark_yookassa_finalization_retry(session, 42, "yk-42")
+            defer.assert_called_once()
+            self.assertEqual(defer.call_args.args[1].reason, "fulfillment_retryable")
+        stmt = session.scalar.await_args.args[0]
         sql = str(
             stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
         )

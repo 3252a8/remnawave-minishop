@@ -122,6 +122,15 @@ class SubscriptionLapsedPayload(SubscriptionExpiredPayload):
     EVENT_NAME: ClassVar[str] = "subscription.lapsed"
 
 
+class PaymentActivationFailedPayload(EventPayload):
+    """Confirmed payment whose purchase could not be applied."""
+
+    EVENT_NAME: ClassVar[str] = "payment.activation_failed"
+
+    payment_db_id: int
+    reason: str
+
+
 class PaymentCanceledPayload(EventPayload):
     EVENT_NAME: ClassVar[str] = "payment.canceled"
 

@@ -6,7 +6,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.infra.event_payloads import PaymentActivationFailedPayload
 from db.models import Payment
+from db.transaction_events import defer_event_until_commit
 
 PAYMENT_STATUS_PENDING_REVIEW = "succeeded_pending_review"
 YOOKASSA_FINALIZATION_RETRY_KIND = "fulfillment_retryable"
@@ -83,7 +85,7 @@ async def mark_yookassa_finalization_retry(
 ) -> None:
     """Remember confirmed receipt after rollback without downgrading a settled order."""
 
-    await session.execute(
+    updated = await session.scalar(
         update(Payment)
         .where(
             Payment.payment_id == payment_id,
@@ -97,4 +99,12 @@ async def mark_yookassa_finalization_retry(
             failure_kind=YOOKASSA_FINALIZATION_RETRY_KIND,
             updated_at=func.now(),
         )
+        .returning(Payment.payment_id)
     )
+    if updated is not None:
+        defer_event_until_commit(
+            session,
+            PaymentActivationFailedPayload(
+                payment_db_id=payment_id, reason=YOOKASSA_FINALIZATION_RETRY_KIND
+            ),
+        )

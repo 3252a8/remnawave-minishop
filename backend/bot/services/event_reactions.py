@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import logging
-import time
-from collections import OrderedDict
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from html import escape
@@ -11,7 +9,6 @@ from typing import Any
 from bot.app.web.webapp.cache_helpers import invalidate_webapp_user_caches
 from bot.infra import events
 from bot.infra.payment_events import resolve_payment_success_snapshot
-from bot.infra.redis import get_redis, redis_key
 from bot.keyboards.inline.user_keyboards_payments import get_autorenew_cancel_keyboard
 from bot.payment_providers.shared.common import (
     make_translator,
@@ -29,8 +26,15 @@ from bot.services.event_reactions_partner import PartnerEventReactionsMixin
 from bot.services.event_reactions_payment_details import (
     _format_failed_payment_details,
     _int_or_none,
+    activation_failure_message,
 )
 from bot.services.notification_service import NotificationService
+from bot.services.payment_notification_claims import (
+    claim_payment_failure_notification,
+    claim_payment_log_notification,
+    claim_payment_notification,
+    release_payment_failure_notification,
+)
 from bot.services.reward_notifications import (
     credited_reward_message,
     credited_survey_title,
@@ -53,9 +57,6 @@ from db.payment_identity import payment_transaction_id
 logger = logging.getLogger(__name__)
 
 _registered_handlers: list[tuple[str, events.EventHandler]] = []
-_PAYMENT_NOTIFICATION_TTL_SECONDS = 24 * 60 * 60
-_PAYMENT_NOTIFICATION_CACHE_MAX = 4096
-_payment_notification_cache: OrderedDict[str, float] = OrderedDict()
 
 
 async def _log_telegram_notification_failure(
@@ -83,124 +84,6 @@ async def _log_telegram_notification_failure(
         exc,
     )
     return True
-
-
-def _payment_notification_key(
-    settings: Any,
-    notification_kind: str,
-    payment_db_id: int,
-) -> str:
-    return redis_key(settings, notification_kind, payment_db_id)
-
-
-def _claim_local_payment_notification(cache_key: str) -> bool:
-    now = time.monotonic()
-    expired_keys = [
-        key for key, expires_at in _payment_notification_cache.items() if expires_at <= now
-    ]
-    for key in expired_keys:
-        _payment_notification_cache.pop(key, None)
-
-    if cache_key in _payment_notification_cache:
-        _payment_notification_cache.move_to_end(cache_key)
-        return False
-
-    _payment_notification_cache[cache_key] = now + _PAYMENT_NOTIFICATION_TTL_SECONDS
-    while len(_payment_notification_cache) > _PAYMENT_NOTIFICATION_CACHE_MAX:
-        _payment_notification_cache.popitem(last=False)
-    return True
-
-
-async def _claim_payment_notification(
-    ctx: PluginContext,
-    payment_db_id: Any,
-    *,
-    notification_kind: str,
-    notification_label: str,
-) -> bool:
-    normalized_payment_id = _int_or_none(payment_db_id)
-    if normalized_payment_id is None:
-        return True
-
-    cache_key = _payment_notification_key(ctx.settings, notification_kind, normalized_payment_id)
-    redis = await get_redis(ctx.settings)
-    if redis is not None:
-        try:
-            claimed = await redis.set(
-                cache_key,
-                "1",
-                nx=True,
-                ex=_PAYMENT_NOTIFICATION_TTL_SECONDS,
-            )
-        except Exception as exc:
-            logger.warning(
-                "Redis %s notification dedupe failed for payment %s: %s",
-                notification_label,
-                normalized_payment_id,
-                exc,
-            )
-        else:
-            if claimed:
-                return True
-            logger.info(
-                "Skipping duplicate %s notification for payment %s.",
-                notification_label,
-                normalized_payment_id,
-            )
-            return False
-
-    claimed = _claim_local_payment_notification(cache_key)
-    if not claimed:
-        logger.info(
-            "Skipping duplicate in-process %s notification for payment %s.",
-            notification_label,
-            normalized_payment_id,
-        )
-    return claimed
-
-
-async def _claim_payment_log_notification(ctx: PluginContext, payment_db_id: Any) -> bool:
-    return await _claim_payment_notification(
-        ctx,
-        payment_db_id,
-        notification_kind="payment-log-notification",
-        notification_label="payment log",
-    )
-
-
-async def _claim_payment_failure_notification(ctx: PluginContext, payment_db_id: Any) -> bool:
-    return await _claim_payment_notification(
-        ctx,
-        payment_db_id,
-        notification_kind="payment-failure-notification",
-        notification_label="failed payment",
-    )
-
-
-async def _release_payment_failure_notification(
-    ctx: PluginContext,
-    payment_db_id: Any,
-) -> None:
-    """Release a failed Telegram delivery so a webhook/worker retry can resend it."""
-
-    normalized_payment_id = _int_or_none(payment_db_id)
-    if normalized_payment_id is None:
-        return
-    cache_key = _payment_notification_key(
-        ctx.settings,
-        "payment-failure-notification",
-        normalized_payment_id,
-    )
-    redis = await get_redis(ctx.settings)
-    if redis is not None:
-        try:
-            await redis.delete(cache_key)
-        except Exception:
-            logger.exception(
-                "Failed to release failed-payment notification claim for payment %s.",
-                normalized_payment_id,
-            )
-    _payment_notification_cache.pop(cache_key, None)
 
 
 async def _mark_payment_failure_notification_sent(
@@ -519,7 +402,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
         service = self._notification_service()
         if service is not None:
             try:
-                if await _claim_payment_log_notification(self.ctx, payload.get("payment_db_id")):
+                if await claim_payment_log_notification(self.ctx, payload.get("payment_db_id")):
                     snapshot = resolve_payment_success_snapshot(
                         payload,
                         payment,
@@ -583,6 +466,58 @@ class CoreEventReactions(PartnerEventReactionsMixin):
         except Exception:
             logger.exception("Failed to invalidate payment caches for user %s.", user_id)
 
+    async def on_payment_activation_failed(self, event_name: str, payload: dict[str, Any]) -> None:
+        payment_id = payload["payment_db_id"]
+        reason = payload["reason"]
+        payment = await self._load_payment(payment_id)
+        if payment is None:
+            logger.error(
+                "Could not load paid order %s after activation failure (%s).", payment_id, reason
+            )
+            return
+        # A concurrent retry may have completed the purchase since the commit.
+        if (
+            payment.status
+            not in {
+                "activation_failed",
+                "succeeded_pending_review",
+                "succeeded_pending_finalization",
+            }
+            or payment.failure_kind != reason
+        ):
+            return
+        logger.error(
+            "Paid order not fulfilled: payment_id=%s user_id=%s amount=%s %s provider=%s reason=%s",
+            payment_id,
+            payment.user_id,
+            payment.amount,
+            payment.currency,
+            payment.provider,
+            reason,
+        )
+        service = self._notification_service()
+        if service is None or self.ctx.i18n is None:
+            return
+        settings = self.ctx.settings
+        message = activation_failure_message(
+            lambda key, **kw: self.ctx.require_i18n().gettext(settings.DEFAULT_LANGUAGE, key, **kw),
+            payment,
+            reason,
+        )
+        # A later manual-review decision must still reach admins after a temporary failure.
+        if await claim_payment_notification(
+            self.ctx,
+            payment_id,
+            notification_kind=f"payment-activation-{payment.status}",
+            notification_label="payment activation failure",
+        ):
+            await service.send_custom_notification(
+                message,
+                to_admins=True,
+                to_log_channel=bool(settings.LOG_PAYMENT_FAILURES and settings.LOG_CHAT_ID),
+                thread_id=settings.LOG_PAYMENTS_THREAD_ID,
+            )
+
     async def on_payment_canceled(self, event_name: str, payload: dict[str, Any]) -> None:
         delivery_observed_at = datetime.now(UTC)
         del event_name
@@ -622,7 +557,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                 >= payment_reconciliation_dal.MAX_FAILURE_ATTEMPTS
             ):
                 return
-        if not await _claim_payment_failure_notification(self.ctx, payload.get("payment_db_id")):
+        if not await claim_payment_failure_notification(self.ctx, payload.get("payment_db_id")):
             return
         user = await self._load_user(user_id)
         chat_id = telegram_recipient(user, user_id)
@@ -738,7 +673,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                         await session.commit()
                 except Exception:
                     logger.exception("Could not schedule failure notification for %s", payment_id)
-            await _release_payment_failure_notification(self.ctx, payload.get("payment_db_id"))
+            await release_payment_failure_notification(self.ctx, payload.get("payment_db_id"))
 
     async def on_reward_granted(self, event_name: str, payload: dict[str, Any]) -> None:
         from bot.services.reward_service import GIB, PROMO_CODE_REWARD_SOURCE
@@ -979,6 +914,7 @@ def register_core_reactions(ctx: PluginContext) -> None:
         (events.ACCOUNT_EXTERNAL_IDENTITY_LINKED, reactions.on_account_external_identity_linked),
         (events.ACCOUNT_PASSKEY_LINKED, reactions.on_account_passkey_linked),
         (events.PAYMENT_SUCCEEDED, reactions.on_payment_succeeded),
+        (events.PAYMENT_ACTIVATION_FAILED, reactions.on_payment_activation_failed),
         (events.PAYMENT_CANCELED, reactions.on_payment_canceled),
         (events.REWARD_GRANTED, reactions.on_reward_granted),
         (events.REFERRAL_BONUS_GRANTED, reactions.on_referral_bonus_granted),

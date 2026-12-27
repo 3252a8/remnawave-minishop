@@ -2762,6 +2762,7 @@ def test_digital_product_retry_rejects_replaced_same_tariff_subscription(
         session,
         payment.payment_id,
         "activation_failed",
+        failure_kind="active_subscription_changed",
     )
     mocks.ensure_payment.assert_not_awaited()
     mocks.finalize.assert_not_awaited()

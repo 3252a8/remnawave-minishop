@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from html import escape
 from typing import Any
 
 from bot.infra.payment_events import PaymentPurchase, resolve_payment_success_snapshot
@@ -9,6 +10,39 @@ from bot.utils.subscription_periods import format_duration_days
 from db.payment_identity import payment_transaction_id
 
 logger = logging.getLogger(__name__)
+
+
+def activation_failure_message(translate: Callable[..., str], payment: Any, reason: str) -> str:
+    # Never interpolate provider responses, exception text or checkout data.
+    reason_key = {
+        "balance_credit_failed": "log_activation_balance_credit",
+        "tribute_recurrence_active": "log_activation_tribute",
+        "balance_recurrence_active": "log_activation_balance_recurrence",
+        "gift_activation_in_progress": "log_activation_gift_in_progress",
+        "gift_issuance_failed": "log_activation_gift_failed",
+        "activation_unconfirmed": "log_activation_unconfirmed",
+        "activation_error": "log_activation_error",
+        "fulfillment_retryable": "log_activation_retry",
+        "active_subscription_end_changed": "log_activation_expiry_changed",
+        "active_subscription_changed": "log_activation_subscription_changed",
+        "active_subscription_required": "log_activation_subscription_required",
+        "active_tariff_changed": "log_activation_tariff_changed",
+        "active_tariff_mismatch": "log_activation_tariff_changed",
+    }.get(reason, "log_activation_invalid_context")
+    public_id = getattr(payment.user, "minishop_id", None) or payment.user_id
+    message = translate(
+        "log_payment_activation_failed",
+        payment_id=payment.payment_id,
+        user_id=escape(str(public_id)),
+        amount=_format_plain_amount(payment.amount),
+        currency=escape(payment.currency),
+        provider=escape(payment.provider),
+        reason=translate(reason_key),
+    )
+    tx_id = payment_transaction_id(payment)
+    if tx_id:
+        message += "\n" + translate("log_payment_transaction_id_line", transaction_id=escape(tx_id))
+    return message
 
 
 def _int_or_none(value: Any) -> int | None:

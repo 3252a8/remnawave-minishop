@@ -227,21 +227,26 @@ class PaymentSuccessOutcome:
     language: str
 
 
-async def _mark_activation_failed(req: PaymentSuccessRequest, payment_id: int) -> None:
+async def _mark_activation_failed(req: PaymentSuccessRequest, payment_id: int, reason: str) -> None:
     await req.session.rollback()
     try:
         await payment_dal.update_payment_status_by_db_id(
             req.session,
             payment_id,
             "activation_failed",
+            failure_kind=reason,
         )
         await req.session.commit()
     except Exception:
         await req.session.rollback()
         logger.exception(
-            "%s: failed to mark payment %s activation_failed.",
+            "%s: failed to mark payment %s activation_failed (user_id=%s amount=%s %s reason=%s).",
             req.log_prefix,
             payment_id,
+            req.user_id,
+            req.amount,
+            req.currency,
+            reason,
         )
 
 
@@ -427,7 +432,7 @@ async def finalize_successful_payment(
                 req.log_prefix,
                 payment_id,
             )
-            await _mark_activation_failed(req, payment_id)
+            await _mark_activation_failed(req, payment_id, "balance_credit_failed")
             return None
 
         await events.emit_model(
@@ -512,7 +517,7 @@ async def finalize_successful_payment(
                 req.log_prefix,
                 payment_id,
             )
-            await _mark_activation_failed(req, payment_id)
+            await _mark_activation_failed(req, payment_id, "tribute_recurrence_active")
             return None
 
     if payment_uses_entitlement_context(locked_payment):
@@ -550,7 +555,9 @@ async def finalize_successful_payment(
                 entitlement_preflight.status,
                 entitlement_preflight.reason,
             )
-            await _mark_activation_failed(req, payment_id)
+            await _mark_activation_failed(
+                req, payment_id, entitlement_preflight.reason or "entitlement_invalid"
+            )
             return None
 
     is_subscription = base == "subscription"
@@ -567,7 +574,7 @@ async def finalize_successful_payment(
                 )
             )
         if balance_recurrence_blocks_purchase(active_subscription, req.sale_mode):
-            await _mark_activation_failed(req, payment_id)
+            await _mark_activation_failed(req, payment_id, "balance_recurrence_active")
             return None
     is_traffic = is_traffic_sale_base(base)
 
@@ -640,7 +647,7 @@ async def finalize_successful_payment(
                 effective_tariff_key,
                 activation_keys,
             )
-            await _mark_activation_failed(req, payment_id)
+            await _mark_activation_failed(req, payment_id, "activation_unconfirmed")
             return None
         referral_bonus = None
         locked_payment.referral_accrual_processed = bool(
@@ -736,7 +743,7 @@ async def finalize_successful_payment(
             req.log_prefix,
             payment_id,
         )
-        await _mark_activation_failed(req, payment_id)
+        await _mark_activation_failed(req, payment_id, "activation_error")
         return None
 
     await PartnerCommissionService.emit_recorded(partner_decision)

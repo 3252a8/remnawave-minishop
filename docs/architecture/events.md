@@ -354,6 +354,19 @@
 | `external_reference` | `str | None` | `None` |
 | `changed_at` | `datetime` | обязательно |
 
+## `payment.activation_failed`
+
+Модель данных события: `PaymentActivationFailedPayload`
+
+Источники события: `backend/db/dal/payment_status_events.py`, `backend/db/dal/yookassa_reconciliation_dal.py`
+
+Реакции Core: `CoreEventReactions.on_payment_activation_failed`
+
+| Поле | Тип | Значение по умолчанию |
+| --- | --- | --- |
+| `payment_db_id` | `int` | обязательно |
+| `reason` | `str` | обязательно |
+
 ## `payment.canceled`
 
 Модель данных события: `PaymentCanceledPayload`

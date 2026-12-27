@@ -36,6 +36,7 @@ from bot.infra.event_payloads import EventPayload
 logger = logging.getLogger(__name__)
 
 PAYMENT_SUCCEEDED = "payment.succeeded"
+PAYMENT_ACTIVATION_FAILED = "payment.activation_failed"
 PAYMENT_CANCELED = "payment.canceled"
 SUBSCRIPTION_CREATED = "subscription.created"
 SUBSCRIPTION_EXTENDED = "subscription.extended"

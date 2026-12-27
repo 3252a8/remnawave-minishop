@@ -30,6 +30,8 @@ from .payment_reporting_dal import (
     get_user_total_paid as get_user_total_paid,
 )
 from .payment_reporting_dal import snapshot_payment_provider_fee
+from .payment_status_events import add_payment_success_log as _add_payment_success_log
+from .payment_status_events import defer_activation_failure
 from .referral_payment_dal import count_user_succeeded_payments as count_user_succeeded_payments
 from .yookassa_reconciliation_dal import (
     PAYMENT_STATUS_PENDING_REVIEW as PAYMENT_STATUS_PENDING_REVIEW,
@@ -66,35 +68,6 @@ _PAYMENT_TERMINAL_STATUSES = frozenset(
 
 def _sale_mode_base(value: Any) -> str:
     return str(value or "").split("@", 1)[0].split("|", 1)[0]
-
-
-async def _add_payment_success_log(session: AsyncSession, payment: Payment) -> None:
-    """Add the user-visible audit row for a newly successful payment."""
-
-    from . import message_log_dal
-    from .extension_dal import record_payment_succeeded
-
-    await record_payment_succeeded(session, payment)
-
-    user_id = int(payment.user_id)
-    payment_id = int(payment.payment_id)
-    amount = str(payment.amount).strip()
-    currency = str(getattr(payment, "currency", "") or "").strip().upper()
-    provider = str(getattr(payment, "provider", "") or "").strip()
-    sale_mode = str(getattr(payment, "sale_mode", "") or "").strip()
-    await message_log_dal.create_message_log_no_commit(
-        session,
-        {
-            "user_id": user_id,
-            "event_type": "payment_succeeded",
-            "content": (
-                f"amount={amount} currency={currency} payment_id={payment_id} "
-                f"provider={provider} sale_mode={sale_mode}"
-            ),
-            "is_admin_event": False,
-            "target_user_id": user_id,
-        },
-    )
 
 
 async def _validate_payment_record_references(
@@ -761,6 +734,8 @@ async def update_payment_status_by_db_id(
             from bot.services.advertising.capture import record_payment_state
 
             await record_payment_state(session, payment)
+            if new_status in {"activation_failed", PAYMENT_STATUS_PENDING_REVIEW} and failure_kind:
+                defer_activation_failure(session, payment, failure_kind)
             logger.info("Payment record %s status updated to %s.", payment.payment_id, new_status)
     else:
         logger.warning("Payment record with DB ID %s not found for status update.", payment_db_id)

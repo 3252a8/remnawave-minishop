@@ -160,6 +160,7 @@ class TributeProductWebhookMixin(TributeWebhookRuntime):
                         session,
                         int(payment.payment_id),
                         "activation_failed",
+                        failure_kind=preflight.reason or "entitlement_invalid",
                     )
                     await session.commit()
                     return web.json_response(
