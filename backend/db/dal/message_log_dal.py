@@ -14,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 async def create_message_log(session: AsyncSession, log_data: dict) -> MessageLog | None:
-
     try:
         log_entry = await create_message_log_no_commit(session, log_data)
         await session.commit()
@@ -165,7 +164,6 @@ async def has_target_event_content(
 
 
 async def create_message_log_no_commit(session: AsyncSession, log_data: dict) -> MessageLog:
-
     if log_data.get("target_user_id"):
         from .user_dal import get_user_by_id
 
@@ -186,3 +184,17 @@ async def create_message_log_no_commit(session: AsyncSession, log_data: dict) ->
         log_data.get("event_type"),
     )
     return new_log
+
+
+async def insert_broadcast_logs(session: AsyncSession, entries: list[dict]) -> None:
+    from sqlalchemy import insert
+
+    from db.models import User
+
+    # A recipient could have disappeared while the message was being queued.
+    ids = {entry["target_user_id"] for entry in entries}
+    existing = set(await session.scalars(select(User.user_id).where(User.user_id.in_(ids))))
+    for entry in entries:
+        if entry["target_user_id"] not in existing:
+            entry["target_user_id"] = None
+    await session.execute(insert(MessageLog), entries)

@@ -337,11 +337,12 @@ async def pending_deliveries(
     return list((await session.execute(stmt)).scalars().all())
 
 
-async def mark_delivery_queued(session: AsyncSession, delivery_id: int) -> None:
+async def mark_delivery_queued(session: AsyncSession, delivery_id: int | list[int]) -> None:
+    ids = [delivery_id] if isinstance(delivery_id, int) else delivery_id
     await session.execute(
         update(AdminBroadcastDelivery)
         .where(
-            AdminBroadcastDelivery.delivery_id == delivery_id,
+            AdminBroadcastDelivery.delivery_id.in_(ids),
             AdminBroadcastDelivery.status == "pending",
         )
         .values(
@@ -361,20 +362,23 @@ async def mark_delivery_result(
     success: bool,
     error: str | None = None,
 ) -> None:
-    delivery = (
-        await session.execute(
-            select(AdminBroadcastDelivery)
-            .where(AdminBroadcastDelivery.delivery_id == delivery_id)
-            .with_for_update()
+    # A callback can win the race with a queue batch, or be retried.
+    await session.execute(
+        update(AdminBroadcastDelivery)
+        .where(
+            AdminBroadcastDelivery.delivery_id == delivery_id,
+            AdminBroadcastDelivery.status.not_in(FINAL_DELIVERY_STATUSES),
         )
-    ).scalar_one_or_none()
-    if delivery is None or delivery.status in FINAL_DELIVERY_STATUSES:
-        return
-    delivery.status = "sent" if success else "failed"
-    delivery.error = None if success else str(error or "delivery_failed")[:1000]
-    delivery.finished_at = utc_now()
-    await session.flush()
-    await refresh_broadcast_stats(session, int(delivery.broadcast_id), commit=False)
+        .values(
+            status="sent" if success else "failed",
+            error=None if success else str(error or "delivery_failed")[:1000],
+            attempts=case(
+                (AdminBroadcastDelivery.status == "pending", AdminBroadcastDelivery.attempts + 1),
+                else_=AdminBroadcastDelivery.attempts,
+            ),
+            finished_at=utc_now(),
+        )
+    )
     await session.commit()
 
 

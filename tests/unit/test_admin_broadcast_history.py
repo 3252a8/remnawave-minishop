@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
@@ -362,7 +362,7 @@ class AdminBroadcastDeliveryTests(unittest.IsolatedAsyncioTestCase):
             await queued["callback"](object())
 
         mark_queued.assert_awaited_once_with(1)
-        mark_result.assert_awaited_once_with(1, success=True, error=None)
+        mark_result.assert_awaited_once_with(1, success=True, error=None, telegram=ANY)
 
 
 class MessageQueueDeliveryCallbackTests(unittest.IsolatedAsyncioTestCase):

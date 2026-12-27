@@ -393,6 +393,19 @@ async def confirm_broadcast_callback_handler(
             )
             bot_username = await bot_username_for_shortcodes(bot, needed_shortcodes)
 
+        pending_logs: list[dict] = []
+
+        async def flush_logs() -> None:
+            if not pending_logs:
+                return
+            try:
+                await message_log_dal.insert_broadcast_logs(session, pending_logs)
+                await session.commit()
+            except Exception:
+                await session.rollback()
+                logger.exception("Error committing broadcast logs")
+            pending_logs.clear()
+
         # Queue all messages for sending
         for uid, chat_id in recipients:
             try:
@@ -450,8 +463,7 @@ async def confirm_broadcast_callback_handler(
                 sent_count += 1
 
                 # Log successful queuing
-                await message_log_dal.create_message_log(
-                    session,
+                pending_logs.append(
                     {
                         "user_id": admin_account_id,
                         "telegram_username": admin_user.username,
@@ -465,8 +477,7 @@ async def confirm_broadcast_callback_handler(
             except Exception as e:
                 failed_count += 1
                 logger.warning("Failed to queue broadcast to %s: %s – %s", uid, type(e).__name__, e)
-                await message_log_dal.create_message_log(
-                    session,
+                pending_logs.append(
                     {
                         "user_id": admin_account_id,
                         "telegram_username": admin_user.username,
@@ -478,11 +489,9 @@ async def confirm_broadcast_callback_handler(
                     },
                 )
 
-        try:
-            await session.commit()
-        except Exception as e_commit:
-            await session.rollback()
-            logger.error("Error committing broadcast logs: %s", e_commit)
+            if len(pending_logs) >= 500:
+                await flush_logs()
+        await flush_logs()
 
         # Prepare queue stats presentation
         queue_stats = queue_manager.get_queue_stats()

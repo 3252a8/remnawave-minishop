@@ -316,6 +316,14 @@ class AdminBroadcastDeliveryService:
                 )
             return button_cache[cache_key]
 
+        queue_batch: list[int] = []
+
+        async def queued_delivery(delivery_id: int) -> None:
+            queue_batch.append(delivery_id)
+            if len(queue_batch) >= 500:
+                await self._mark_queued(queue_batch.copy())
+                queue_batch.clear()
+
         queued = 0
         failed = 0
         catalog = registered_channels()
@@ -352,7 +360,9 @@ class AdminBroadcastDeliveryService:
                     rendered,
                     buttons_for(language, int(delivery.user_id)),
                     image=telegram_photo,
+                    defer_queue_status=True,
                 )
+                await queued_delivery(int(delivery.delivery_id))
                 queued += 1
                 continue
 
@@ -378,7 +388,6 @@ class AdminBroadcastDeliveryService:
                     except MessageValidationError as exc:
                         error = exc.detail or exc.code
                     else:
-                        await self._mark_queued(delivery_id)
                         error = await plugin_broadcasts.send(channel, message)
                 await self._mark_result(delivery_id, success=error is None, error=error)
                 if error is not None:
@@ -430,7 +439,9 @@ class AdminBroadcastDeliveryService:
 
         for recipient in email_recipients:
             if recipient.delivery_id is not None:
-                await self._mark_queued(recipient.delivery_id)
+                await queued_delivery(recipient.delivery_id)
+        if queue_batch:
+            await self._mark_queued(queue_batch)
         email_queued = schedule_broadcast_emails(
             settings=self.settings,
             i18n=self.i18n,
@@ -454,6 +465,7 @@ class AdminBroadcastDeliveryService:
         buttons: list[MessageButton],
         *,
         image: BufferedInputFile | None = None,
+        defer_queue_status: bool = False,
     ) -> None:
         if self.queue_manager is None:
             raise RuntimeError("queue_unavailable")
@@ -477,19 +489,16 @@ class AdminBroadcastDeliveryService:
                 )
 
         async def on_success(_result: Any) -> None:
-            try:
-                async with self.session_factory() as session:
-                    await mark_telegram_notifications_status(
-                        session,
-                        int(delivery.user_id),
-                        "enabled",
-                        telegram_id=int(delivery.destination),
-                        checked_at=delivery_attempted_at.get() or queued_at,
-                    )
-                    await session.commit()
-            except Exception:
-                logger.exception("metric telegram_delivery_state_write_errors_total=1")
-            await finish_part()
+            await self._mark_result(
+                delivery_id,
+                success=True,
+                error=None,
+                telegram=(
+                    int(delivery.user_id),
+                    int(delivery.destination),
+                    delivery_attempted_at.get() or queued_at,
+                ),
+            )
 
         async def on_failure(exc: Exception) -> None:
             nonlocal telegram_status_recorded
@@ -527,7 +536,8 @@ class AdminBroadcastDeliveryService:
                 callback=on_success,
                 error_callback=on_failure,
             )
-        await self._mark_queued(delivery_id)
+        if not defer_queue_status:
+            await self._mark_queued(delivery_id)
 
     async def _on_email_result(
         self,
@@ -538,7 +548,7 @@ class AdminBroadcastDeliveryService:
         if recipient.delivery_id is not None:
             await self._mark_result(recipient.delivery_id, success=success, error=error)
 
-    async def _mark_queued(self, delivery_id: int) -> None:
+    async def _mark_queued(self, delivery_id: int | list[int]) -> None:
         async with self.session_factory() as session:
             await broadcast_dal.mark_delivery_queued(session, delivery_id)
 
@@ -548,8 +558,21 @@ class AdminBroadcastDeliveryService:
         *,
         success: bool,
         error: str | None = None,
+        telegram: tuple[int, int, datetime] | None = None,
     ) -> None:
         async with self.session_factory() as session:
+            if telegram:
+                try:
+                    await mark_telegram_notifications_status(
+                        session,
+                        telegram[0],
+                        "enabled",
+                        telegram_id=telegram[1],
+                        checked_at=telegram[2],
+                    )
+                except Exception:
+                    await session.rollback()
+                    logger.exception("metric telegram_delivery_state_write_errors_total=1")
             await broadcast_dal.mark_delivery_result(
                 session, delivery_id, success=success, error=error
             )

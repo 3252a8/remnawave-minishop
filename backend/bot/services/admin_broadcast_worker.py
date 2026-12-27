@@ -12,7 +12,7 @@ from db.dal import broadcast_dal
 
 logger = logging.getLogger(__name__)
 
-BROADCAST_WORKER_INTERVAL_SECONDS = 1.0
+BROADCAST_WORKER_INTERVAL_SECONDS = 5.0
 
 
 class AdminBroadcastWorker:
@@ -48,8 +48,7 @@ class AdminBroadcastWorker:
             except Exception:
                 logger.exception("Admin broadcast %s dispatch failed", broadcast_id)
 
-        # Delivery callbacks normally finalize a broadcast. This pass closes a
-        # rare race where the last two callbacks commit at exactly the same time.
+        # Only the worker reconciles pending callbacks against the full audience.
         if due_ids:
             # Dispatch can start or finish jobs since the initial poll.
             async with self.session_factory() as session:
