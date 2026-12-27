@@ -25,6 +25,7 @@
 | Переменная | Где менять | Назначение |
 | --- | --- | --- |
 | `TELEGRAM_ENABLED` | Только `.env` | Включает Telegram-адаптер. Для браузерного режима задайте `False`; по умолчанию `True` для совместимости старых установок. |
+| `DISPLAY_TIMEZONE` | Только `.env` | Часовой пояс IANA для дат подписки в сообщениях, по умолчанию `UTC`. Пример для Москвы и порядок применения приведены в [руководстве по уведомлениям](../features/notifications.md#часовой-пояс). |
 | `BOT_TOKEN` | Только `.env` | Токен Telegram-бота, обязателен только при `TELEGRAM_ENABLED=True`. |
 | `TELEGRAM_BOT_PROXY_URL` | Только `.env` | Необязательный SOCKS5 proxy для исходящих запросов Telegram Bot API из `backend` и `worker`; может также использоваться server-side частью OAuth. |
 | `TELEGRAM_BOT_API_BASE_URL` | Только `.env` | Необязательный HTTP(S) endpoint собственного Local Bot API для `backend` и `worker`. |

@@ -99,6 +99,7 @@ RUN set -eux; \
       ca-certificates \
       curl \
       python3.12 \
+      tzdata \
       python3.12-venv; \
     # CVE-2026-111497: require the fixed Noble Brotli decoder used by curl.
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libbrotli1)" ge '1.1.0-2ubuntu0.1'; \

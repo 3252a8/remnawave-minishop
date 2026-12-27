@@ -70,7 +70,7 @@ async def confirm_tariff_preview(
         return
     await state.clear()
     if success and isinstance(result, PromoTariffAssigned):
-        text = result.bot_message(translate)
+        text = result.bot_message(translate, settings=settings, lang=lang)
     else:
         text = result if isinstance(result, str) else translate("promo_tariff_unavailable")
     await message.edit_text(text, parse_mode="HTML")

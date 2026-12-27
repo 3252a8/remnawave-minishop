@@ -824,6 +824,8 @@ async def finalize_successful_payment(
 
     success_text = build_success_message(
         SuccessMessage(
+            settings=req.settings,
+            language=language,
             translator=translator,
             duration_days=getattr(locked_payment, "subscription_duration_days", None)
             if payment_uses_fixed_days(locked_payment)
@@ -850,6 +852,8 @@ async def finalize_successful_payment(
             success_text = append_hwid_renewed_note(
                 success_text,
                 translator,
+                settings=req.settings,
+                language=language,
                 count=activation.get("hwid_devices_renewed_count"),
                 valid_until=final_end_date or activation.get("hwid_devices_renewed_until"),
             )
@@ -857,6 +861,8 @@ async def finalize_successful_payment(
             success_text = append_hwid_renewal_note(
                 success_text,
                 translator,
+                settings=req.settings,
+                language=language,
                 count=activation.get("hwid_devices_renewal_recommended_count"),
                 valid_until=activation.get("hwid_devices_valid_until"),
             )

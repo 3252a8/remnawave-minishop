@@ -22,6 +22,7 @@ from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_account import require_telegram_account_id
 from bot.states.user_states import UserPromoStates
 from bot.utils.callback_answer import callback_message, message_from_user, safe_answer_callback
+from bot.utils.display_datetime import display_expiry
 from bot.utils.install_links import (
     append_install_share_link_text,
     ensure_user_install_guide_links,
@@ -234,11 +235,15 @@ async def process_promo_code_input(
 
         response_to_user_text = _(
             "promo_code_applied_success_full",
-            end_date=(new_end_date.strftime("%d.%m.%Y %H:%M:%S") if new_end_date else "N/A"),
+            end_date=(
+                display_expiry(new_end_date, settings, current_lang, with_time=True)
+                if new_end_date
+                else "N/A"
+            ),
             config_link=config_link_text,
         )
         if isinstance(result, PromoTariffAssigned):
-            response_to_user_text = result.bot_message(_)
+            response_to_user_text = result.bot_message(_, settings=settings, lang=current_lang)
         install_links = await ensure_user_install_guide_links(session, settings, account_user_id)
         install_share_url = install_links.public_share_url
         if install_share_url:

@@ -19,6 +19,7 @@ from bot.services.partner_common import currency_scale, minor_to_decimal_string
 from bot.services.promo_effects import PromoEffects, summarize_effects, validate_effects
 from bot.services.reward_service import PROMO_CODE_REWARD_SOURCE, Reward, grant_reward
 from bot.services.subscription_days_quotes import payment_for_active_period
+from bot.utils.display_datetime import display_expiry
 from config.settings import Settings
 from db.dal import promo_code_dal, security_dal, subscription_dal, user_dal
 from db.dal.promo_usage_dal import can_repeat_activation, new_customer_redemption_allowed
@@ -60,12 +61,13 @@ class PromoTariffAssigned:
     end_date: datetime
     tariff_name: str = ""
 
-    def bot_message(self, translate: Callable[..., str]) -> str:
+    def bot_message(
+        self, translate: Callable[..., str], *, settings: object = None, lang: str = "ru"
+    ) -> str:
         return translate(
             "promo_tariff_success",
             tariff=html_escape(self.tariff_name or self.tariff_key),
-            # The bot cannot know the reader's zone, so it names UTC.
-            date=self.end_date.strftime("%d.%m.%Y %H:%M UTC"),
+            date=display_expiry(self.end_date, settings, lang, with_time=True),
         )
 
 
@@ -267,6 +269,7 @@ class PromoCodeService:
         code_display: str,
         activated_at: datetime | None,
         translate: Callable[..., str],
+        lang: str = "ru",
     ) -> tuple[str, datetime | None]:
         """Build the localized "you already used this code" explanation.
 
@@ -278,7 +281,7 @@ class PromoCodeService:
             message = translate(
                 "promo_code_already_used_details",
                 code=code_display,
-                date=activated_at.strftime("%d.%m.%Y"),
+                date=display_expiry(activated_at, self.settings, lang),
             )
         else:
             message = translate("promo_code_already_used_by_user", code=code_display)
@@ -294,7 +297,7 @@ class PromoCodeService:
                 f"{message} "
                 + translate(
                     "promo_code_already_used_subscription_until",
-                    end_date=subscription_end.strftime("%d.%m.%Y"),
+                    end_date=display_expiry(subscription_end, self.settings, lang),
                 )
             ).strip()
         return message, subscription_end
@@ -401,7 +404,7 @@ class PromoCodeService:
         ):
             activated_at = getattr(existing_activation, "activated_at", None)
             message, subscription_end = await self._already_used_message(
-                session, user_id, code_display, activated_at, _
+                session, user_id, code_display, activated_at, _, user_lang
             )
             return PromoCodeStatus(
                 status=PROMO_STATUS_ALREADY_USED,
@@ -557,6 +560,7 @@ class PromoCodeService:
                 code_display,
                 getattr(existing_activation, "activated_at", None),
                 _,
+                user_lang,
             )
             return False, message
 
@@ -788,8 +792,7 @@ class PromoCodeService:
                     "promo_tariff_confirm_details",
                     source=html_escape(source_name),
                     target=html_escape(target_name),
-                    # The bot cannot know the reader's zone, so it names UTC.
-                    expiry=expires_at.strftime("%d.%m.%Y %H:%M UTC"),
+                    expiry=display_expiry(expires_at, self.settings, user_lang, with_time=True),
                     devices=devices or unlimited,
                     traffic=(
                         translate("promo_tariff_traffic_gb", gb=f"{traffic_gb:g}")

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from bot.utils.display_datetime import display_expiry
+
 from .common import Translator, format_human_units, sale_mode_base
 
 _TRAFFIC_MODES = {"traffic", "traffic_package", "topup", "premium_topup"}
@@ -33,6 +35,8 @@ class SuccessMessage:
     fallback_date_text: str = ""
     duration_days: int | None = None
     transaction_id: str | None = None
+    settings: object = None
+    language: str = "en"
 
 
 def append_transaction_id_note(
@@ -47,10 +51,6 @@ def append_transaction_id_note(
     return f"{text}\n\n{line}"
 
 
-def _fmt_date(dt: datetime | None, fallback: str) -> str:
-    return dt.strftime("%Y-%m-%d") if dt else fallback
-
-
 def build_success_message(payload: SuccessMessage) -> str:
     """Render the post-payment user-facing text.
 
@@ -60,7 +60,10 @@ def build_success_message(payload: SuccessMessage) -> str:
     """
     base = sale_mode_base(payload.sale_mode)
     _ = payload.translator
-    end_text = _fmt_date(payload.final_end_date, payload.fallback_date_text)
+    end_text = (
+        display_expiry(payload.final_end_date, payload.settings, payload.language)
+        or payload.fallback_date_text
+    )
 
     if base == "tariff_upgrade":
         text = _("payment_successful_tariff_upgrade_full", end_date=end_text)
@@ -90,7 +93,12 @@ def build_success_message(payload: SuccessMessage) -> str:
         if payload.applied_promo_bonus_days:
             text += "\n" + _("payment_successful_bonus_days", days=payload.applied_promo_bonus_days)
     elif payload.applied_referee_bonus_days and payload.final_end_date:
-        base_end_text = _fmt_date(payload.base_end_date or payload.final_end_date, end_text)
+        base_end_text = (
+            display_expiry(
+                payload.base_end_date or payload.final_end_date, payload.settings, payload.language
+            )
+            or end_text
+        )
         if payload.referee_bonus_source == "partner":
             text = _(
                 "payment_successful_with_partner_client_bonus_full",
@@ -130,6 +138,8 @@ def append_hwid_renewal_note(
     *,
     count: Any,
     valid_until: datetime | None,
+    settings: object = None,
+    language: str = "en",
 ) -> str:
     try:
         count_int = int(count or 0)
@@ -137,7 +147,7 @@ def append_hwid_renewal_note(
         count_int = 0
     if count_int <= 0:
         return text
-    date_text = valid_until.strftime("%Y-%m-%d") if valid_until else ""
+    date_text = display_expiry(valid_until, settings, language)
     note = translator(
         "payment_successful_hwid_devices_renewal_note",
         count=format_human_units(count_int),
@@ -152,6 +162,8 @@ def append_hwid_renewed_note(
     *,
     count: Any,
     valid_until: datetime | None,
+    settings: object = None,
+    language: str = "en",
 ) -> str:
     try:
         count_int = int(count or 0)
@@ -159,7 +171,7 @@ def append_hwid_renewed_note(
         count_int = 0
     if count_int <= 0:
         return text
-    date_text = valid_until.strftime("%Y-%m-%d") if valid_until else ""
+    date_text = display_expiry(valid_until, settings, language)
     note = translator(
         "payment_successful_hwid_devices_renewed_note",
         count=format_human_units(count_int),

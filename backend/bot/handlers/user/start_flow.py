@@ -31,6 +31,7 @@ from bot.utils.callback_answer import (
     message_bot,
     message_from_user,
 )
+from bot.utils.display_datetime import display_expiry
 from bot.utils.install_links import (
     append_install_share_link_text,
     ensure_user_install_guide_links,
@@ -497,7 +498,12 @@ async def start_command_handler(
                                 _(
                                     "referral_welcome_bonus_applied",
                                     days=referral_welcome_days,
-                                    end_date=referral_bonus_end_date.strftime("%d.%m.%Y %H:%M:%S"),
+                                    end_date=display_expiry(
+                                        referral_bonus_end_date,
+                                        settings,
+                                        current_lang,
+                                        with_time=True,
+                                    ),
                                 ),
                                 parse_mode="HTML",
                             )
@@ -746,12 +752,14 @@ async def start_command_handler(
                 promo_success_text = _(
                     "promo_code_applied_success_full",
                     end_date=(
-                        new_end_date.strftime("%d.%m.%Y %H:%M:%S") if new_end_date else "N/A"
+                        display_expiry(new_end_date, settings, current_lang, with_time=True)
+                        if new_end_date
+                        else "N/A"
                     ),
                     config_link=config_link_text,
                 )
                 if isinstance(result, PromoTariffAssigned):
-                    promo_success_text = result.bot_message(_)
+                    promo_success_text = result.bot_message(_, settings=settings, lang=current_lang)
                 install_links = await ensure_user_install_guide_links(session, settings, user_id)
                 install_share_url = install_links.public_share_url
                 if install_share_url:

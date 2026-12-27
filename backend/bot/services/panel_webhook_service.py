@@ -33,6 +33,7 @@ from bot.services.subscription_lifecycle_notifications import (
     autorenew_48h_stage,
     subscription_auto_renew_supported,
 )
+from bot.utils.display_datetime import display_expiry
 from config.settings import Settings
 from db.dal import subscription_dal, tariff_dal, user_dal
 from db.models import Subscription, User
@@ -173,7 +174,7 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                 if count <= 0:
                     return ""
                 active_until = summary.get("active_until") or sub.end_date
-                date_text = active_until.strftime("%Y-%m-%d") if active_until else ""
+                date_text = display_expiry(active_until, self.settings, lang)
         except Exception:
             logger.exception("Failed to build HWID renewal note for user %s", internal_user_id)
             return ""
@@ -310,7 +311,12 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
                 self.settings,
                 tariff_key=self.lifecycle_notifications._renewal_tariff_key(sub),
             )
-            end_date_text = self._payload_expire_date(user_payload)
+            end_date_text = (
+                display_expiry(
+                    self._payload_expire_datetime(user_payload), self.settings, lang, with_time=True
+                )
+                or None
+            )
 
             panel_end = self._payload_expire_datetime(user_payload)
             local_end = getattr(sub, "end_date", None)
@@ -459,7 +465,9 @@ class PanelWebhookService(PanelWebhookPayloadMixin):
 
         kwargs: dict[str, object] = {
             "user_name": first_name,
-            "end_date": self._payload_expire_date(user_payload),
+            "end_date": display_expiry(
+                self._payload_expire_datetime(user_payload), self.settings, lang, with_time=True
+            ),
         }
         if stage.hours_before is not None:
             kwargs["hours"] = stage.hours_before

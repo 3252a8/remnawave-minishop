@@ -29,6 +29,8 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any, Literal
 
+from bot.utils.display_datetime import display_expiry
+
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -721,7 +723,7 @@ def _resolve_value(
         return dash
 
     if name == "end_date":
-        return _fmt_date(ctx.end_date) or t("broadcast_value_no_subscription")
+        return display_expiry(ctx.end_date, settings, lang) or t("broadcast_value_no_subscription")
     if name == "days_left":
         return str(_days_left(ctx.end_date))
     if name == "tariff_name":
@@ -740,12 +742,6 @@ def _resolve_value(
         left = max(0, int(ctx.traffic_limit_bytes) - int(ctx.traffic_used_bytes or 0))
         return _fmt_gb(left)
     return dash
-
-
-def _fmt_date(value: datetime | None) -> str:
-    if value is None:
-        return ""
-    return value.strftime("%Y-%m-%d")
 
 
 def _days_left(end_date: datetime | None) -> int:

@@ -202,7 +202,7 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
                 )
                 self.assertTrue(ok)
                 self.assertEqual(preview.target, "premium")
-                self.assertIn("30.12.2026", preview.message)
+                self.assertIn("2026-12-30", preview.message)
             consume.assert_not_awaited()
 
     async def test_upgrade_preview_escapes_only_the_telegram_message(self):
@@ -263,7 +263,7 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
         # Telegram HTML: names escaped, the zone named because the bot cannot localize it.
         self.assertIn("Basic &amp; Co → Pro &lt;Max&gt;.", preview.message)
         self.assertIn("devices — 5, traffic — 200 GB.", preview.message)
-        self.assertIn("expires on 30.12.2026 21:30 UTC.", preview.message)
+        self.assertIn("expires on 2026-12-30 21:30 UTC.", preview.message)
         # Web app: raw names and an ISO instant it formats in the reader's zone.
         response = _tariff_preview_response(preview)
         self.assertEqual(response["source_tariff_name"], "Basic & Co")
@@ -339,8 +339,8 @@ class PromoCodeServiceTests(IsolatedAsyncioTestCase):
         self.assertEqual(assigned.tariff_name, "Pro <Max>")
         # Telegram HTML: the escaped plan name, not its key, and the zone named.
         self.assertEqual(
-            assigned.bot_message(translate),
-            "Plan changed to Pro &lt;Max&gt;. Your subscription expires on 30.12.2026 21:30 UTC.",
+            assigned.bot_message(translate, lang="en"),
+            "Plan changed to Pro &lt;Max&gt;. Your subscription expires on 2026-12-30 21:30 UTC.",
         )
         # Web app: the raw name and an ISO instant it formats in the reader's zone.
         response = _tariff_assigned_response(assigned)
@@ -791,9 +791,9 @@ class PromoCodeStatusTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(status.status, PROMO_STATUS_ALREADY_USED)
         self.assertIn("promo_code_already_used_details", status.message)
-        self.assertIn("date=01.06.2026", status.message)
+        self.assertIn("date=2026-06-01", status.message)
         self.assertIn("promo_code_already_used_subscription_until", status.message)
-        self.assertIn("end_date=01.08.2026", status.message)
+        self.assertIn("end_date=2026-08-01", status.message)
         self.assertEqual(status.subscription_end_date, active_subscription.end_date)
 
     async def test_status_not_found_records_throttle_failure(self):
@@ -870,4 +870,4 @@ class PromoCodeStatusTests(IsolatedAsyncioTestCase):
 
         self.assertFalse(success)
         self.assertIn("promo_code_already_used_details", str(result))
-        self.assertIn("date=01.06.2026", str(result))
+        self.assertIn("date=2026-06-01", str(result))

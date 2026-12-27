@@ -32,6 +32,7 @@ from bot.services.traffic_topup_availability import resolve_traffic_topup_availa
 from bot.utils.callback_answer import (
     callback_message,
 )
+from bot.utils.display_datetime import display_expiry
 from bot.utils.install_links import (
     append_install_share_link_text,
     ensure_user_install_guide_links,
@@ -227,7 +228,9 @@ async def my_subscription_command_handler(
         text = get_text(
             "my_traffic_details",
             status=active.get("status_from_panel", get_text("status_active")).capitalize(),
-            end_date=end_date.strftime("%Y-%m-%d") if end_date else get_text("traffic_no_expiry"),
+            end_date=display_expiry(end_date, settings, current_lang)
+            if end_date
+            else get_text("traffic_no_expiry"),
             traffic_limit=limit_display,
             traffic_used=used_display,
             traffic_left=remaining_display,
@@ -242,7 +245,7 @@ async def my_subscription_command_handler(
                 tariff_prefix += f"{active.get('tariff_description')}\n"
         text = get_text(
             "my_subscription_details",
-            end_date=end_date.strftime("%Y-%m-%d") if end_date else "N/A",
+            end_date=display_expiry(end_date, settings, current_lang) if end_date else "N/A",
             days_left=max(0, days_left),
             status=active.get("status_from_panel", get_text("status_active")).capitalize(),
             config_link=config_link_value,

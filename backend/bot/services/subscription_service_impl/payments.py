@@ -13,6 +13,7 @@ from bot.services.user_notification_policy import (
     user_notification_delivery_plan,
 )
 from bot.services.user_notification_preferences import add_user_email_preferences_footer
+from bot.utils.display_datetime import display_expiry
 from config.tariffs_config import default_payment_currency_code_for_settings
 from db.dal import payment_dal, subscription_dal, user_billing_dal, user_dal
 from db.models import Payment, User
@@ -202,7 +203,9 @@ class PaymentContextMixin(SubscriptionServiceMixinContract):
         if not plan.email:
             return
 
-        end_date_text = end_date.strftime("%Y-%m-%d") if end_date else ""
+        end_date_text = display_expiry(
+            end_date, self.settings, db_user.language_code or self.settings.DEFAULT_LANGUAGE
+        )
         try:
             from bot.payment_providers import provider_label_map
 

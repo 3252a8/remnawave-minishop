@@ -821,6 +821,8 @@ async def process_successful_payment(
                 session, translator, db_user, referral_bonus_info
             )
         details_message, include_keyboard = _success_helpers.render_yookassa_success_message(
+            settings=settings,
+            language=user_lang,
             translator=translator,
             sale_mode=sale_mode,
             sale_mode_base=sale_mode_base,

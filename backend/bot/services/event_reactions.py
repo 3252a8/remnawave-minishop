@@ -45,6 +45,7 @@ from bot.services.user_notification_policy import (
     user_notification_channel_selected,
     user_notification_delivery_plan,
 )
+from bot.utils.display_datetime import display_expiry
 from db.dal import payment_dal, payment_reconciliation_dal, subscription_dal, user_dal
 from db.models import Payment, Subscription, User
 from db.payment_identity import payment_transaction_id
@@ -233,13 +234,6 @@ def _parse_datetime(value: Any) -> datetime | None:
     except (TypeError, ValueError):
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def _format_webapp_datetime(value: datetime | None) -> str:
-    if not value:
-        return ""
-    normalized = value if value.tzinfo else value.replace(tzinfo=UTC)
-    return normalized.strftime("%d.%m.%Y %H:%M")
 
 
 def _truthy(value: Any) -> bool:
@@ -839,7 +833,7 @@ class CoreEventReactions(PartnerEventReactionsMixin):
             message_key,
             days=inviter_bonus_days,
             referee_name=payload.get("referee_name") or f"User {payload.get('referee_user_id')}",
-            new_end_date=end_date.strftime("%Y-%m-%d") if end_date else "",
+            new_end_date=display_expiry(end_date, self.ctx.settings, language),
         )
         chat_id = telegram_recipient(inviter, inviter_user_id)
         plan = user_notification_delivery_plan(
@@ -926,7 +920,13 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                     telegram_id=payload.get("telegram_id"),
                     username=payload.get("username"),
                     first_name=payload.get("first_name"),
-                    final_end_date_text=_format_webapp_datetime(final_end_date),
+                    final_end_date_text=display_expiry(
+                        final_end_date,
+                        self.ctx.settings,
+                        payload.get("language")
+                        or getattr(self.ctx.settings, "DEFAULT_LANGUAGE", "ru"),
+                        with_time=True,
+                    ),
                     primary_panel_user_uuid=payload.get("target_panel_user_uuid"),
                     source_panel_user_uuid=payload.get("source_panel_user_uuid"),
                     reason=reason,
@@ -949,7 +949,13 @@ class CoreEventReactions(PartnerEventReactionsMixin):
                     or getattr(self.ctx.settings, "DEFAULT_LANGUAGE", "ru"),
                     primary_user_id=int(target_user_id),
                     removed_user_id=int(source_user_id),
-                    final_end_date_text=_format_webapp_datetime(final_end_date),
+                    final_end_date_text=display_expiry(
+                        final_end_date,
+                        self.ctx.settings,
+                        payload.get("language")
+                        or getattr(self.ctx.settings, "DEFAULT_LANGUAGE", "ru"),
+                        with_time=True,
+                    ),
                     i18n=self.ctx.i18n,
                 )
                 await email_service.send_rendered_email(email=email, content=content)

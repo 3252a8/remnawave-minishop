@@ -22,6 +22,7 @@ from bot.services.subscription_service_impl.core import SubscriptionService
 from bot.services.telegram_account import require_telegram_account_id
 from bot.utils.callback_answer import callback_message
 from bot.utils.config_link import prepare_config_links
+from bot.utils.display_datetime import display_expiry
 from bot.utils.install_links import (
     append_install_share_link_text,
     ensure_user_install_guide_links,
@@ -133,7 +134,9 @@ async def request_trial_confirmation_handler(
             "trial_activated_details_message",
             days=activation_result.get("days", settings.TRIAL_DURATION_DAYS),
             end_date=(
-                end_date_obj.strftime("%Y-%m-%d") if isinstance(end_date_obj, datetime) else "N/A"
+                display_expiry(end_date_obj, settings, current_lang)
+                if isinstance(end_date_obj, datetime)
+                else "N/A"
             ),
             config_link=config_link_for_trial,
             traffic_gb=traffic_display,
@@ -286,7 +289,9 @@ async def confirm_activate_trial_handler(
             "trial_activated_details_message",
             days=activation_result.get("days", settings.TRIAL_DURATION_DAYS),
             end_date=(
-                end_date_obj.strftime("%Y-%m-%d") if isinstance(end_date_obj, datetime) else "N/A"
+                display_expiry(end_date_obj, settings, current_lang)
+                if isinstance(end_date_obj, datetime)
+                else "N/A"
             ),
             config_link=config_link_for_trial,
             traffic_gb=traffic_display,

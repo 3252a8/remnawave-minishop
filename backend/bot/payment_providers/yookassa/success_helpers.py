@@ -8,6 +8,7 @@ from bot.infra.event_payloads import (
     SubscriptionCreatedPayload,
     SubscriptionExtendedPayload,
 )
+from bot.utils.display_datetime import display_expiry
 
 from ..base import normalize_payment_currency_code
 from ..shared import (
@@ -179,6 +180,8 @@ def render_yookassa_success_message(
     referee_bonus_source: str,
     activation_details: dict[str, Any],
     transaction_id: str | None,
+    settings: object = None,
+    language: str = "en",
 ) -> tuple[str, bool]:
     """Build the user-facing YooKassa confirmation text and keyboard flag."""
     if sale_mode_base == "subscription" and is_auto_renew and final_end_date:
@@ -189,7 +192,7 @@ def render_yookassa_success_message(
                 else "yookassa_auto_renewal",
                 days=activation_details.get("duration_days"),
                 months=int(subscription_months),
-                end_date=final_end_date.strftime("%Y-%m-%d"),
+                end_date=display_expiry(final_end_date, settings, language),
             ),
             translator,
             transaction_id,
@@ -218,6 +221,8 @@ def render_yookassa_success_message(
         )
         text = build_success_message(
             SuccessMessage(
+                settings=settings,
+                language=language,
                 translator=translator,
                 duration_days=activation_details.get("duration_days"),
                 sale_mode=sale_mode,
@@ -238,6 +243,8 @@ def render_yookassa_success_message(
         text = append_hwid_renewal_note(
             text,
             translator,
+            settings=settings,
+            language=language,
             count=activation_details.get("hwid_devices_renewal_recommended_count"),
             valid_until=activation_details.get("hwid_devices_valid_until"),
         )
