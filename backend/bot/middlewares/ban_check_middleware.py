@@ -43,8 +43,13 @@ class BanCheckMiddleware(BaseMiddleware):
             return await handler(event, data)
 
         try:
-            db_user_model = await user_dal.get_user_by_telegram_id(
-                session, event_user.id, with_suspension=True
+            lookup = data.get("telegram_account_lookup")
+            db_user_model = (
+                lookup[1]
+                if lookup and lookup[0] == event_user.id
+                else await user_dal.get_user_by_telegram_id(
+                    session, event_user.id, with_suspension=True
+                )
             )
         except Exception as e_db:
             logger.exception(

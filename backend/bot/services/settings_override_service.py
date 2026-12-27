@@ -425,6 +425,7 @@ async def refresh_overrides_from_db(
     *,
     keys: set[str] | None = None,
     previous: dict[str, Any] | None = None,
+    scoped: bool = False,
 ) -> int:
     """Refresh already-known runtime overrides without startup restore side effects."""
 
@@ -432,7 +433,7 @@ async def refresh_overrides_from_db(
         async with async_session_factory() as session:
             overrides = (
                 await app_settings_dal.get_all_overrides(session)
-                if keys is None or previous is not None
+                if keys is None or (previous is not None and not scoped)
                 else await app_settings_dal.get_override_values(session, keys)
             )
     except Exception as exc:
@@ -447,7 +448,7 @@ async def refresh_overrides_from_db(
             for key in previous.keys() | overrides.keys()
             if previous.get(key, missing) != overrides.get(key, missing)
         }
-        keys = changed | (keys or set())
+        keys = changed if scoped else changed | (keys or set())
         previous.clear()
         previous.update(overrides)
         if not keys:

@@ -38,7 +38,6 @@ class ActionLoggerMiddleware(BaseMiddleware):
         event: TelegramObject,
         data: dict[str, Any],
     ) -> Any:
-
         result = await handler(event, data)
 
         if data.get("skip_action_log") or data.get("antiflood_dropped"):
@@ -55,6 +54,7 @@ class ActionLoggerMiddleware(BaseMiddleware):
         is_admin_event_flag: bool = False
         target_user_id_for_log: int | None = None
 
+        linked_account = None
         if event_user:
             user_id = event_user.id
             telegram_username = event_user.username
@@ -100,7 +100,7 @@ class ActionLoggerMiddleware(BaseMiddleware):
         if user_id or current_event_type not in ["update"]:
             log_user_id_for_db = user_id
             if user_id:
-                user_exists = await user_dal.get_user_by_telegram_id(session, user_id)
+                user_exists = linked_account
                 if not user_exists:
                     logger.warning(
                         "ActionLoggerMiddleware: User %s not found in DB. Logging action with "

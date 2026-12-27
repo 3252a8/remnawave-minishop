@@ -75,7 +75,12 @@ class RegistrationInviteMiddleware(BaseMiddleware):
             )
         else:
             try:
-                db_user = await user_dal.get_user_by_telegram_id(session, event_user.id)
+                lookup = data.get("telegram_account_lookup")
+                db_user = (
+                    lookup[1]
+                    if lookup and lookup[0] == event_user.id
+                    else await user_dal.get_user_by_telegram_id(session, event_user.id)
+                )
                 registered = db_user is not None
             except Exception as db_error:
                 logger.exception(
