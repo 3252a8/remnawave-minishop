@@ -191,7 +191,8 @@ async def create_user(
     if "registration_date" not in user_data:
         user_data["registration_date"] = datetime.now(UTC)
 
-    if user_data.get("user_id") is None:
+    explicit_id = user_data.get("user_id") is not None
+    if not explicit_id:
         user_data["user_id"] = await generate_account_user_id(session)
 
     if not user_data.get("referral_code"):
@@ -199,21 +200,29 @@ async def create_user(
     else:
         user_data["referral_code"] = user_data["referral_code"].strip()
 
-    # Use PostgreSQL upsert to avoid IntegrityError on concurrent inserts
-    stmt = (
-        pg_insert(User)
-        .values(**user_data)
-        .on_conflict_do_nothing(index_elements=[User.user_id])
-        .returning(User.user_id)
-    )
-
-    result = await session.execute(stmt)
-    inserted_row = result.first()
-    created = inserted_row is not None
-
-    # Fetch the user (inserted just now or pre-existing)
     user_id: int = user_data["user_id"]
-    user = await get_user_by_id(session, user_id)
+    user: User | None = None
+    created = False
+    for attempt in range(3):
+        # The sequence gives competing inserts different primary keys. Let
+        # PostgreSQL wait for *any* unique-key owner before looking it up.
+        stmt = pg_insert(User).values(**user_data).on_conflict_do_nothing().returning(User.user_id)
+        result = await session.execute(stmt)
+        created = result.first() is not None
+        if created or explicit_id:
+            user = await get_user_by_id(session, user_id)
+            if user is not None or created:
+                break
+        telegram_id = user_data.get("telegram_id")
+        email = user_data.get("email")
+        if telegram_id:
+            user = await get_user_by_telegram_id(session, int(telegram_id))
+        elif email and user_data.get("email_verified_at"):
+            user = await get_user_by_email(session, email)
+        if user is not None:
+            break
+        if attempt < 2:
+            user_data["referral_code"] = await generate_unique_referral_code(session)
     if user is None:
         raise RuntimeError(f"Failed to load user {user_id} after upsert.")
 

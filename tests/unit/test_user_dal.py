@@ -704,3 +704,31 @@ class UserDalMergeTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(source_active_sub.is_active)
         self.assertTrue(source_active_sub.skip_notifications)
         self.assertEqual(source_active_sub.status_from_panel, "MERGED_INTO_ACCOUNT")
+
+
+class RegistrationConflictTests(unittest.IsolatedAsyncioTestCase):
+    async def test_conflict_returns_identity_owner_without_registering_again(self):
+        for data, lookup in [
+            ({"telegram_id": 987}, "get_user_by_telegram_id"),
+            (
+                {"email": "user@example.org", "email_verified_at": datetime.now(UTC)},
+                "get_user_by_email",
+            ),
+        ]:
+            result = Mock()
+            result.first.return_value = None
+            session = SimpleNamespace(execute=AsyncMock(return_value=result))
+            existing = SimpleNamespace(user_id=42)
+            with (
+                patch.object(user_dal, "generate_account_user_id", AsyncMock(return_value=100)),
+                patch.object(user_dal, lookup, AsyncMock(return_value=existing)),
+            ):
+                user, created = await user_dal.create_user(
+                    session, {**data, "referral_code": "example"}
+                )
+            self.assertIs(user, existing)
+            self.assertFalse(created)
+            self.assertIn(
+                "ON CONFLICT DO NOTHING",
+                str(session.execute.await_args.args[0].compile(dialect=postgresql.dialect())),
+            )
