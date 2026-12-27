@@ -51,7 +51,11 @@ def test_worker_keeps_outbound_settings_current_without_restart(monkeypatch) -> 
     assert "OutboundSettingsRefresh" in {spec.name for spec in main_worker._core_worker_tasks()}
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(main_worker._outbound_settings_refresh_task(ctx))
-    refresh.assert_awaited_once_with(settings, session_factory, keys=keys)
+    refresh.assert_awaited_once_with(settings, session_factory, keys=keys, previous={})
+    gift = next(
+        spec for spec in main_worker._core_worker_tasks() if spec.name == "GiftDeliveryWorker"
+    )
+    assert gift.enabled is None or gift.enabled(settings)
     sleep.assert_awaited_once_with(5)
 
 
@@ -354,3 +358,24 @@ def test_panel_queue_handler_refreshes_hwid_notification_settings() -> None:
         meta=None,
         context=payload["context"],
     )
+
+
+def test_worker_applies_and_removes_non_delivery_settings(monkeypatch):
+    from bot.services import settings_override_service as svc
+
+    settings = make_settings()
+    original = settings.DEFAULT_LANGUAGE
+    other = "en" if original != "en" else "ru"
+    snapshots = AsyncMock(
+        side_effect=[{"DEFAULT_LANGUAGE": other}, {"DEFAULT_LANGUAGE": other}, {}]
+    )
+    monkeypatch.setattr(svc.app_settings_dal, "get_all_overrides", snapshots)
+    monkeypatch.setattr(svc, "Settings", lambda: make_settings())
+    state = {}
+
+    def factory():
+        return AsyncMock()
+
+    for expected in [other, other, original]:
+        asyncio.run(svc.refresh_overrides_from_db(settings, factory, previous=state))
+        assert expected == settings.DEFAULT_LANGUAGE

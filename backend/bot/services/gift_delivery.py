@@ -79,6 +79,9 @@ async def run_gift_delivery_worker(
     settings: Settings, session_factory: sessionmaker, i18n: JsonI18n
 ) -> None:
     while True:
+        if not settings.smtp_delivery_configured:
+            await asyncio.sleep(5)
+            continue
         try:
             async with session_factory() as session:
                 ids = await gift_dal.pending_delivery(session)

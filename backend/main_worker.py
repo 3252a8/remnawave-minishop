@@ -555,9 +555,13 @@ async def _gift_activation_task(ctx: PluginContext) -> None:
 
 
 async def _outbound_settings_refresh_task(ctx: PluginContext) -> None:
+    previous: dict[str, Any] = {}
     keys = outbound_runtime_setting_keys()
     while True:
-        await refresh_overrides_from_db(ctx.settings, ctx.require_session_factory(), keys=keys)
+        await refresh_overrides_from_db(
+            ctx.settings, ctx.require_session_factory(), keys=keys, previous=previous
+        )
+        keys = set()
         await asyncio.sleep(5)
 
 
@@ -600,7 +604,6 @@ def _core_worker_tasks() -> list[WorkerTaskSpec]:
         WorkerTaskSpec(
             name="GiftDeliveryWorker",
             factory=_gift_delivery_task,
-            enabled=lambda settings: bool(settings.smtp_delivery_configured),
         ),
         WorkerTaskSpec(
             name="TariffTrafficWorker",

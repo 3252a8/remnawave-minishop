@@ -424,6 +424,7 @@ async def refresh_overrides_from_db(
     async_session_factory: sessionmaker,
     *,
     keys: set[str] | None = None,
+    previous: dict[str, Any] | None = None,
 ) -> int:
     """Refresh already-known runtime overrides without startup restore side effects."""
 
@@ -431,12 +432,27 @@ async def refresh_overrides_from_db(
         async with async_session_factory() as session:
             overrides = (
                 await app_settings_dal.get_all_overrides(session)
-                if keys is None
+                if keys is None or previous is not None
                 else await app_settings_dal.get_override_values(session, keys)
             )
     except Exception as exc:
         logger.warning("Could not refresh setting overrides from DB: %s", exc)
         return 0
+    if previous is not None:
+        # Keep the last successfully read snapshot. Include deletions and avoid
+        # reconstructing provider defaults on unchanged ticks.
+        missing = object()
+        changed = {
+            key
+            for key in previous.keys() | overrides.keys()
+            if previous.get(key, missing) != overrides.get(key, missing)
+        }
+        keys = changed | (keys or set())
+        previous.clear()
+        previous.update(overrides)
+        if not keys:
+            return 0
+        overrides = {key: overrides[key] for key in keys if key in overrides}
     if keys is not None:
         try:
             from bot.payment_providers import find_manifest_owner, get_provider_bundle
