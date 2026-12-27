@@ -186,3 +186,40 @@ def test_tariff_upgrade_back_button_passes_confirmation_middleware(suffix):
         call.assert_not_awaited()
 
     _run_with_confirmation(expected, body)
+
+
+def test_long_checkout_actions_roundtrip_only_for_the_recipient():
+    from unittest.mock import Mock
+
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+    from bot.middlewares.callback_payload import compact_markup, resolve_action
+    from config.settings import Settings
+
+    async def run():
+        settings = Mock(spec=Settings)
+        settings.REDIS_URL = ""
+        for prefix in (
+            "pay_cispay_subscription_card",
+            "pay_platega_international",
+            "pay_yk_saved_list",
+            "tariff_change:confirm_pay",
+        ):
+            raw = prefix + ":1:299.0:subscription@длинный_тариф|d30|bot|hwid_renewal"
+            markup = InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(text="Pay", callback_data=raw),
+                        InlineKeyboardButton(text="Back", callback_data="back"),
+                    ]
+                ]
+            )
+            converted = await compact_markup(markup, settings, 1, 42)
+            token = converted.inline_keyboard[0][0].callback_data
+            assert token and len(token.encode()) <= 64
+            assert await resolve_action(settings, 1, 42, token) == raw
+            assert await resolve_action(settings, 1, 43, token) is None
+            assert markup.inline_keyboard[0][0].callback_data == raw
+            assert converted.inline_keyboard[0][1].callback_data == "back"
+
+    asyncio.run(run())

@@ -13,6 +13,7 @@ from aiogram.exceptions import TelegramNetworkError
 from aiogram.methods import Response, TelegramMethod
 from aiohttp_socks import ProxyConnectionError, ProxyError, ProxyTimeoutError
 
+from bot.middlewares.callback_payload import CallbackPayloadMiddleware
 from config.settings import Settings
 from config.telegram_proxy import (
     safe_telegram_network_error_detail,
@@ -54,6 +55,7 @@ def create_telegram_bot(settings: Settings, *, token: str | None = None) -> Bot:
     if proxy_url is None and api_base_url is None:
         bot = Bot(token=bot_token, default=default)
         bot.session.middleware.register(CustomEmojiFallbackMiddleware())
+        bot.session.middleware.register(CallbackPayloadMiddleware(settings))
         return bot
 
     api_server: TelegramAPIServer | None = None
@@ -64,6 +66,7 @@ def create_telegram_bot(settings: Settings, *, token: str | None = None) -> Bot:
         assert api_server is not None
         session = AiohttpSession(api=api_server)
         session.middleware.register(CustomEmojiFallbackMiddleware())
+        session.middleware.register(CallbackPayloadMiddleware(settings))
         return Bot(token=bot_token, default=default, session=session)
 
     raw_proxy_url = proxy_url.get_secret_value()
@@ -78,4 +81,5 @@ def create_telegram_bot(settings: Settings, *, token: str | None = None) -> Bot:
     )
     session.middleware.register(TelegramProxyErrorMiddleware())
     session.middleware.register(CustomEmojiFallbackMiddleware())
+    session.middleware.register(CallbackPayloadMiddleware(settings))
     return Bot(token=bot_token, default=default, session=session)

@@ -8,6 +8,8 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message, TelegramObject
 
+from bot.middlewares.callback_payload import PREFIX as LONG_ACTION_PREFIX
+from bot.middlewares.callback_payload import resolve_action
 from bot.utils.callback_answer import safe_answer_callback
 
 _PREFIX = "confirm:"
@@ -111,6 +113,15 @@ class ConfirmationMiddleware(BaseMiddleware):
         if not isinstance(event, CallbackQuery):
             return await handler(event, data)
         callback = event.data or ""
+        if callback.startswith((LONG_ACTION_PREFIX, "pay_" + LONG_ACTION_PREFIX)):
+            restored = None
+            if event.message and event.message.chat.id == event.from_user.id:
+                restored = await resolve_action(
+                    data["settings"], data["bot"].id, event.from_user.id, callback
+                )
+            # Missing/expired keys take the same localized failure path as stale confirmations.
+            callback = restored or _PREFIX
+            event = event.model_copy(update={"data": callback})
         state = data.get("state")
         state = state if isinstance(state, FSMContext) else None
         draft = (await state.get_data()).get(_DRAFT) if state is not None else None

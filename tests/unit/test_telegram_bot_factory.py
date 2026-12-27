@@ -47,7 +47,8 @@ def test_factory_keeps_aiogram_default_session_without_proxy(monkeypatch) -> Non
     assert len(created_bots) == 1
     assert "session" not in created_bots[0]
     assert created_bots[0]["default"].parse_mode == ParseMode.HTML
-    assert len(middlewares) == 1
+    assert len(middlewares) == 2
+    assert isinstance(middlewares[-1], telegram_bot_factory.CallbackPayloadMiddleware)
     assert isinstance(middlewares[0], telegram_bot_factory.CustomEmojiFallbackMiddleware)
 
 
@@ -80,7 +81,10 @@ def test_factory_uses_local_bot_api_server(monkeypatch, caplog) -> None:
     assert len(created_sessions) == 1
     assert created_sessions[0].api.base == "http://telegram-bot-api:8081/bot{token}/{method}"
     assert created_sessions[0].api.is_local is True
-    assert len(created_sessions[0].middlewares) == 1
+    assert len(created_sessions[0].middlewares) == 2
+    assert isinstance(
+        created_sessions[0].middlewares[-1], telegram_bot_factory.CallbackPayloadMiddleware
+    )
     assert isinstance(
         created_sessions[0].middlewares[0], telegram_bot_factory.CustomEmojiFallbackMiddleware
     )
@@ -120,7 +124,10 @@ def test_factory_creates_one_proxy_session_and_redacts_startup_log(monkeypatch, 
     assert len(created_sessions) == 1
     assert len(created_bots) == 1
     assert created_sessions[0].proxy == raw_url
-    assert len(created_sessions[0].middlewares) == 2
+    assert len(created_sessions[0].middlewares) == 3
+    assert isinstance(
+        created_sessions[0].middlewares[-1], telegram_bot_factory.CallbackPayloadMiddleware
+    )
     assert isinstance(
         created_sessions[0].middlewares[0],
         telegram_bot_factory.TelegramProxyErrorMiddleware,
