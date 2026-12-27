@@ -332,7 +332,7 @@ def test_expiry_tick_commits_each_sent_stage_before_the_next(monkeypatch):
         asyncio.run(worker.expiry_tick(_PassSession(subs, log)))
 
     # The first message's mark is already committed when the pass dies on the third one.
-    assert log == [("send", 1), "commit", "lock", ("send", 2), ("send", 3)]
+    assert log == [("send", 1), "commit", ("send", 2), ("send", 3)]
 
 
 def test_trial_traffic_tick_commits_each_depleted_notice(monkeypatch):
@@ -373,7 +373,7 @@ def test_trial_traffic_tick_commits_each_depleted_notice(monkeypatch):
     with pytest.raises(RuntimeError):
         asyncio.run(worker.trial_traffic_tick(_PassSession(subs, log)))
 
-    assert log == [("mark", 1, "trial_traffic_depleted:telegram"), "commit", "lock"]
+    assert log == [("mark", 1, "trial_traffic_depleted:telegram"), "commit"]
 
 
 def test_trial_traffic_check_leaves_tariff_subscriptions_to_the_tariff_worker(monkeypatch):

@@ -1,6 +1,7 @@
 import logging
 import re
 import secrets
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -578,7 +579,6 @@ async def delete_all_user_subscriptions(session: AsyncSession, user_id: int) -> 
 async def update_subscription_end_date(
     session: AsyncSession, subscription_id: int, new_end_date: datetime
 ) -> Subscription | None:
-
     return await update_subscription(
         session,
         subscription_id,
@@ -746,12 +746,55 @@ async def _record_lifecycle_notification(
     )
 
 
+async def preload_notification_history(
+    session: AsyncSession, subscriptions: Sequence[Subscription]
+) -> None:
+    """Snapshot current-period and legacy delivery keys for this worker pass."""
+    ids = [int(sub.subscription_id) for sub in subscriptions]
+    current: set[tuple[int, str]] = set()
+    legacy: set[tuple[int, str]] = set()
+    for start in range(0, len(ids), 500):
+        batch = ids[start : start + 500]
+        history = SubscriptionLifecycleNotification
+        current.update(
+            (int(sid), str(key))
+            for sid, key in await session.execute(
+                select(history.subscription_id, history.notification_key)
+                .join(Subscription, Subscription.subscription_id == history.subscription_id)
+                .where(
+                    history.subscription_id.in_(batch),
+                    history.period_end_date == Subscription.end_date,
+                )
+            )
+        )
+        marker = SubscriptionNotification
+        legacy.update(
+            (int(sid), str(key))
+            for sid, key in await session.execute(
+                select(marker.subscription_id, marker.notification_key).where(
+                    marker.subscription_id.in_(batch)
+                )
+            )
+        )
+    session.info["notification_pass"] = (set(ids), current, legacy)
+
+
 async def has_subscription_notification(
     session: AsyncSession,
     subscription_id: int,
     notification_key: str,
 ) -> bool:
     offset = _lifecycle_notification_offset(notification_key)
+    snapshot = getattr(session, "info", {}).get("notification_pass")
+    if isinstance(snapshot, tuple) and subscription_id in snapshot[0]:
+        key = (subscription_id, notification_key)
+        if key in snapshot[1]:
+            return True
+        if key not in snapshot[2]:
+            return False
+        if offset is None:
+            return True
+        # A legacy lifecycle marker needs the original period-window check below.
     if offset is not None:
         sub = await session.get(Subscription, subscription_id)
         end = _notification_utc(sub.end_date) if sub else None
@@ -819,6 +862,9 @@ async def record_subscription_notification(
     existing = await has_subscription_notification(session, subscription_id, notification_key)
     if existing:
         return
+    snapshot = getattr(session, "info", {}).get("notification_pass")
+    if isinstance(snapshot, tuple):
+        snapshot[1].add((subscription_id, notification_key))
     if _lifecycle_notification_offset(notification_key) is not None:
         sub = await session.get(Subscription, subscription_id)
         end = _notification_utc(sub.end_date) if sub else None
@@ -842,7 +888,6 @@ async def record_subscription_notification(
 async def find_subscription_for_notification_update(
     session: AsyncSession, user_id: int, subscription_end_date_to_match: datetime
 ) -> Subscription | None:
-
     if subscription_end_date_to_match.tzinfo is None:
         subscription_end_date_to_match = subscription_end_date_to_match.replace(tzinfo=UTC)
 

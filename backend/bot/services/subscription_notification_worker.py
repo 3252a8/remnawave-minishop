@@ -46,7 +46,6 @@ from bot.services.user_notification_policy import (
 from config.settings import Settings
 from db.advisory_locks import (
     acquire_subscription_background_sync_lock,
-    commit_subscription_background_sync_batch,
 )
 from db.dal import subscription_dal
 from db.models import Subscription
@@ -97,7 +96,6 @@ class SubscriptionNotificationWorker:
                     else:
                         started = time.monotonic()
                         async with self.session_factory() as session:
-                            await acquire_subscription_background_sync_lock(session)
                             await self.expiry_tick(session)
                             await self.trial_traffic_tick(session)
                             await session.commit()
@@ -149,6 +147,9 @@ class SubscriptionNotificationWorker:
             {getattr(sub, "user_id", None) for sub in subs},
             now=now,
         )
+        if isinstance(getattr(session, "info", None), dict):
+            await subscription_dal.preload_notification_history(session, subs)
+            await session.commit()
         for sub in subs:
             delivery_stage = self.stage_for_subscription(sub, now)
             event_stage = self.stage_for_subscription(
@@ -188,7 +189,7 @@ class SubscriptionNotificationWorker:
             if sent:
                 # Keep the marks of what already went out: a later failure or a
                 # restart in this pass must not roll them back and resend it.
-                await commit_subscription_background_sync_batch(session)
+                await session.commit()
 
     def _delivery_for(
         self,
@@ -407,12 +408,39 @@ class SubscriptionNotificationWorker:
         references = [
             str(getattr(sub, "panel_user_uuid", "") or "").strip() for sub in subscriptions
         ]
+        if isinstance(getattr(session, "info", None), dict):
+            await subscription_dal.preload_notification_history(session, subscriptions)
+            await session.commit()
         panel_snapshot = await load_panel_users_by_reference(
             self.panel_service,
             references,
             threshold=50,
             concurrency=10,
         )
+        # Serialize only short batches of local writes after panel I/O.
+        for start in range(0, len(subscriptions), 100):
+            writing = False
+            for sub in subscriptions[start : start + 100]:
+                panel_reference = str(getattr(sub, "panel_user_uuid", "") or "").strip()
+                panel_data = panel_snapshot.users_by_reference.get(panel_reference)
+                if not panel_data:
+                    continue
+                if not writing:
+                    await acquire_subscription_background_sync_lock(session)
+                    writing = True
+                await record_subscription_panel_activity(session, sub, panel_data)
+                panel_used, panel_limit, _ = (
+                    self.subscription_service._extract_panel_traffic_details(panel_data)
+                )
+                if panel_used is not None:
+                    sub.traffic_used_bytes = int(panel_used)
+                if panel_limit is not None:
+                    sub.traffic_limit_bytes = int(panel_limit)
+                panel_status = str(panel_data.get("status") or "").upper()
+                if panel_status:
+                    sub.status_from_panel = panel_status
+            if writing:
+                await session.commit()
         for sub in subscriptions:
             legacy_sent = await subscription_dal.has_subscription_notification(
                 session,
@@ -434,23 +462,6 @@ class SubscriptionNotificationWorker:
 
             used = int(getattr(sub, "traffic_used_bytes", 0) or 0)
             limit = int(getattr(sub, "traffic_limit_bytes", 0) or 0)
-            panel_reference = str(getattr(sub, "panel_user_uuid", "") or "").strip()
-            panel_data = panel_snapshot.users_by_reference.get(panel_reference)
-            if panel_data:
-                await record_subscription_panel_activity(session, sub, panel_data)
-                panel_used, panel_limit, _ = (
-                    self.subscription_service._extract_panel_traffic_details(panel_data)
-                )
-                if panel_used is not None:
-                    used = int(panel_used)
-                    sub.traffic_used_bytes = used
-                if panel_limit is not None:
-                    limit = int(panel_limit)
-                    sub.traffic_limit_bytes = limit
-                panel_status = str(panel_data.get("status") or "").upper()
-                if panel_status:
-                    sub.status_from_panel = panel_status
-
             if limit <= 0 or used < limit:
                 continue
             delivery = await self._send_trial_traffic_depleted(
@@ -477,7 +488,7 @@ class SubscriptionNotificationWorker:
                     "trial_traffic_depleted:email",
                     sent_at=now,
                 )
-            await commit_subscription_background_sync_batch(session)
+            await session.commit()
 
     async def _send_trial_traffic_depleted(
         self,
