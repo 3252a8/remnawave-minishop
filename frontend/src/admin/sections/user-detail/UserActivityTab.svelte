@@ -1,18 +1,12 @@
 <script lang="ts">
-  import {
-    AdminBadge,
-    AdminButton,
-    AdminEmptyState,
-    AdminTable,
-  } from "$components/patterns/admin/index.js";
-  import { FileText } from "$components/ui/icons.js";
+  import { AdminBadge, AdminEmptyState, AdminTable } from "$components/patterns/admin/index.js";
+  import PaymentIdCell from "../PaymentIdCell.svelte";
   import { Tabs } from "$components/ui/primitives.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
   import {
     formatPaymentTrafficGb,
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
-    paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
   import type { AdminUserDetail } from "$lib/admin/stores/usersStoreState";
   import PaymentProviderCell from "$components/patterns/admin/PaymentProviderCell.svelte";
@@ -72,20 +66,13 @@
         </thead>
         <tbody>
           {#each openedUserDetail.recent_payments as payment (payment.payment_id)}
-            {const txDisplay = $derived(paymentTransactionId(payment))}
             <tr>
-              <td class="admin-cell-id" data-label="ID">
-                <AdminButton
-                  class="admin-payment-id-btn"
-                  variant="ghost"
-                  size="sm"
-                  title={txDisplay || at("payment_detail_open", {}, "Open payment")}
-                  aria-label={at("payment_detail_open", {}, "Open payment")}
-                  onclick={() => onOpenPaymentCard(payment.payment_id)}
-                >
-                  <FileText size={14} />
-                  <span class="admin-user-payment-id-text">{txDisplay}</span>
-                </AdminButton>
+              <td class="admin-cell-id admin-cell-primary" data-label="ID">
+                <PaymentIdCell
+                  {payment}
+                  {at}
+                  onopen={() => onOpenPaymentCard(payment.payment_id)}
+                />
               </td>
               <td data-label={at("amount", {}, "Amount")}>
                 {fmtMoney(payment.amount, payment.currency)}
@@ -150,19 +137,6 @@
     width: 136px;
   }
 
-  .admin-user-payments-table :global(.admin-payment-id-btn.admin-btn) {
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .admin-user-payment-id-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-family: var(--font-mono);
-  }
-
   .admin-user-payments-table :global(.admin-user-payment-col-amount) {
     width: 92px;
   }
@@ -194,6 +168,9 @@
   @media (max-width: 720px) {
     .admin-user-payments-table :global(.admin-user-payments-table-grid) {
       min-width: 0;
+    }
+    .admin-user-payments-table td.admin-cell-traffic-gb::before {
+      white-space: normal;
     }
   }
 </style>

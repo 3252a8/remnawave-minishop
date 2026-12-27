@@ -542,6 +542,7 @@
                     text={display(row.value)}
                     copyLabel={copyLabel(row.copy)}
                     showIcon={false}
+                    wrap
                     oncopy={copy}
                   />
                 {:else}
@@ -553,6 +554,7 @@
                   size="icon"
                   variant="icon"
                   title={at("user_copy_tooltip", {}, "Copy")}
+                  aria-label={copyLabel(row.copy)}
                   onclick={() => copy(row.copy)}
                 >
                   <Copy size={14} />
@@ -624,6 +626,7 @@
                         text={display(row.value)}
                         copyLabel={copyLabel(row.copy)}
                         showIcon={false}
+                        wrap
                         oncopy={copy}
                       />
                     {:else}
@@ -635,6 +638,7 @@
                       size="icon"
                       variant="icon"
                       title={at("user_copy_tooltip", {}, "Copy")}
+                      aria-label={copyLabel(row.copy)}
                       onclick={() => copy(row.copy)}
                     >
                       <Copy size={14} />
@@ -669,6 +673,7 @@
                           text={display(row.value)}
                           copyLabel={copyLabel(row.copy)}
                           showIcon={false}
+                          wrap
                           oncopy={copy}
                         />
                       {:else}
@@ -681,6 +686,7 @@
                       size="icon"
                       variant="icon"
                       title={at("user_copy_tooltip", {}, "Copy")}
+                      aria-label={copyLabel(row.copy)}
                       onclick={() => copy(row.copy)}
                     >
                       <Copy size={14} />

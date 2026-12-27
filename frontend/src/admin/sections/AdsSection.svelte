@@ -2,6 +2,7 @@
   import { getAdsStore } from "$lib/admin/context";
   import { Input, DateInput } from "$components/ui/index.js";
   import AdWorkspace from "./advertising/AdWorkspace.svelte";
+  import PaymentIdCell from "./PaymentIdCell.svelte";
   import AdUnassignedPanel from "./advertising/AdUnassignedPanel.svelte";
   import { onMount } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
@@ -509,7 +510,7 @@
   title={at("ad_purchases_title", {}, "Campaign Purchases")}
   closeLabel={at("close", {}, "Close")}
   onclose={() => adsStore.setPurchasesOpen(false)}
-  class="admin-dialog"
+  class="admin-dialog admin-ad-dialog"
 >
   <div class="admin-dialog-content" data-dialog-content>
     {#if adPurchasesLoading}
@@ -521,7 +522,7 @@
         <span class="admin-muted">{at("ad_purchases_empty", {}, "No purchases yet")}</span>
       </AdminEmptyState>
     {:else}
-      <AdminTable layout="fixed">
+      <AdminTable layout="fixed" minWidth="0px">
         <thead>
           <tr>
             <th>{at("id", {}, "ID")}</th>
@@ -534,8 +535,8 @@
         <tbody>
           {#each adPurchasesList as p (p.payment_id)}
             <tr>
-              <td class="admin-cell-id" title={p.transaction_id || `#${p.payment_id}`}>
-                {p.transaction_id ? `${p.transaction_id.slice(0, 12)}…` : `#${p.payment_id}`}
+              <td class="admin-cell-id admin-cell-primary" data-label={at("id")}>
+                <PaymentIdCell payment={p} {at} />
               </td>
               <td>{p.username || p.user_id}</td>
               <td>{p.amount.toLocaleString()} {p.currency}</td>

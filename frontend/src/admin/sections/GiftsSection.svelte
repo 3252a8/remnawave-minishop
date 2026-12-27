@@ -19,6 +19,7 @@
   import { unwrap, buildAdminGiftPath, type ApiClient } from "$lib/webapp/publicApi.js";
   import type { components } from "$lib/api/openapi.generated.js";
   import PaymentProviderCell from "$components/patterns/admin/PaymentProviderCell.svelte";
+  import PaymentIdCell from "./PaymentIdCell.svelte";
   import GiftCreateDialog from "./GiftCreateDialog.svelte";
   import GiftRevokeDialog from "./GiftRevokeDialog.svelte";
   import { canRevokePaidGift } from "$lib/admin/giftRevoke.js";
@@ -490,17 +491,7 @@
               gift.discount_amount,
               gift.currency
             )}{gift.promo_code_id ? ` · #${gift.promo_code_id}` : ""}</span
-          >{/if}<AdminButton
-          variant="ghost"
-          size="sm"
-          class="gift-link"
-          title={gift.payment_transaction_id || `#${gift.payment_id}`}
-          onclick={() => openPayment(gift.payment_id)}
-          >{at("gifts_payment", {}, "Payment")}
-          {gift.payment_transaction_id
-            ? `${gift.payment_transaction_id.slice(0, 12)}…`
-            : `#${gift.payment_id}`}</AdminButton
-        >
+          >{/if}
       </div>
       <div>
         <small>{at("gifts_email", {}, "Email delivery")}</small><span
@@ -508,6 +499,14 @@
         ><span>{at(`gifts_delivery_${gift.delivery_status || "not_requested"}`)}</span><span
           >{fmtDate(gift.delivered_at)}</span
         >
+      </div>
+      <div class="gift-payment-id">
+        <small>{at("gifts_payment")}</small>
+        <PaymentIdCell
+          {at}
+          payment={{ payment_id: gift.payment_id, transaction_id: gift.payment_transaction_id }}
+          onopen={() => openPayment(gift.payment_id)}
+        />
       </div>
     </div>
     {#if canRevokePaidGift(gift)}
@@ -541,16 +540,6 @@
     display: grid;
     gap: 8px;
     padding-bottom: 16px;
-  }
-  :global(.admin-gift-dialog .gift-link) {
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    padding: 0;
-    cursor: pointer;
-    font: inherit;
-    text-align: left;
-    overflow-wrap: anywhere;
   }
   small,
   .gift-secondary {
@@ -663,6 +652,9 @@
     gap: 6px;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .gift-payment-id {
+    grid-column: 1 / -1;
   }
   .gift-revoke-action {
     display: flex;

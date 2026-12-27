@@ -8,7 +8,7 @@
     copyLabel: string;
     kind?: string;
     showIcon?: boolean;
-    wrap?: boolean;
+    wrap?: boolean | "mobile";
     oncopy?: (value: string) => void;
     class?: string;
   };
@@ -35,7 +35,10 @@
 
 <button
   type="button"
-  class={[cn("admin-copyable-value", className), { "is-wrapping": wrap }]}
+  class={[
+    cn("admin-copyable-value", className),
+    { "is-wrapping": wrap === true, "wrap-mobile": wrap === "mobile" },
+  ]}
   data-copyable-value
   data-copy-kind={kind || undefined}
   aria-label={copyLabel}
@@ -91,6 +94,13 @@
   .admin-copyable-value.is-wrapping > span {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 720px) {
+    .admin-copyable-value.wrap-mobile > span {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 
   .admin-copyable-value :global(svg) {

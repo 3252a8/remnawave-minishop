@@ -7,6 +7,7 @@
   import Badge from "$components/ui/badge.svelte";
   import { Tooltip } from "$components/ui/primitives.js";
   import {
+    AdminCopyableValue,
     AdminPagination,
     AdminTable,
     AdminTableSkeleton,
@@ -18,6 +19,7 @@
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
     paymentPurchaseDisplay,
+    paymentTransactionCopyValue,
     paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
@@ -27,15 +29,17 @@
     paymentHistoryTranslate,
     type PaymentHistoryItem,
   } from "$lib/webapp/paymentHistory.js";
-  import type { Translate, VoidAction } from "$lib/webapp/types.js";
+  import type { CopyTextAction, Translate, VoidAction } from "$lib/webapp/types.js";
 
   let {
     api,
+    copyText,
     currentLang = "ru",
     goSettings,
     t,
   }: {
     api: ApiClient["api"];
+    copyText: CopyTextAction;
     currentLang?: string;
     goSettings: VoidAction;
     t: Translate;
@@ -206,9 +210,16 @@
                 {const description = $derived(paymentDescriptionDisplay(item, at))}
                 {const txDisplay = $derived(paymentTransactionId(item))}
                 <tr class="ph-row" data-payment-history-id={item.payment_id}>
-                  <td class="ph-id" data-label={headers[0]} data-numeric title={txDisplay}
-                    ><strong class="ph-id-value">{txDisplay}</strong></td
-                  >
+                  <td class="ph-id" data-label={headers[0]}>
+                    <AdminCopyableValue
+                      kind="payment-id"
+                      value={paymentTransactionCopyValue(item)}
+                      text={txDisplay}
+                      copyLabel={`${t("wa_copy")} ${txDisplay}`}
+                      wrap="mobile"
+                      oncopy={copyText}
+                    />
+                  </td>
                   <td
                     class="ph-purchases"
                     data-label={headers[1]}
@@ -330,13 +341,9 @@
   .payment-history-list {
     min-width: 0;
   }
-  .ph-id-value {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .ph-id {
     font-family: var(--font-mono);
+    font-weight: 600;
   }
   .payment-history-content {
     position: relative;
@@ -392,21 +399,22 @@
   :global(.payment-history-empty h2) {
     font-size: 18px;
   }
-  /* Phones: one compact item per payment: number and amount on top, date and
-     status under them, then what was bought; empty fields are hidden instead of
-     printing eight label rows per payment. */
+  /* The full transaction ID needs its own row, independent of the status width. */
   @media (max-width: 720px) {
-    :global(.payment-history-list .webapp-table-wrap tr.ph-row) {
-      grid-template-columns: minmax(0, 1fr) auto;
+    .payment-history-list :global(.webapp-table-wrap tbody tr.ph-row) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
       grid-template-areas:
-        "id amount"
-        "date status"
+        "id id"
+        "amount status"
         "purchases purchases"
         "provider provider"
         "description description"
-        "discount discount";
+        "discount discount"
+        "date date";
       gap: 6px 12px;
       padding: 12px 14px;
+      margin: 0;
     }
     :global(.payment-history-list .webapp-table-wrap tr.ph-row > td) {
       display: block;
@@ -419,10 +427,11 @@
     }
     :global(.payment-history-list tr.ph-row > .ph-id) {
       grid-area: id;
+      font-size: 12px;
     }
     :global(.payment-history-list tr.ph-row > .ph-amount) {
       grid-area: amount;
-      justify-self: end;
+      align-self: center;
       font-size: 15px;
       font-weight: 700;
     }

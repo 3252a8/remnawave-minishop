@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { demoTransactionId } from "../src/lib/webapp/demoIdentities";
 
 async function expectCurrentPage(page: Page, number: number) {
   const pages = page.locator(".webapp-pagination .admin-pagination-page");
@@ -38,6 +39,27 @@ for (const width of [1440, 390]) {
       const rows = page.locator("[data-payment-history-id]");
       await expect(rows).toHaveCount(10);
       await expectCurrentPage(page, 1);
+      const firstRow = rows.first();
+      const transactionId = demoTransactionId(
+        Number(await firstRow.getAttribute("data-payment-history-id"))
+      );
+      const copy = firstRow.locator('[data-copy-kind="payment-id"]');
+      await expect(copy).toHaveText(transactionId);
+      await expect(copy.locator("svg")).toBeInViewport();
+      if (width <= 720) {
+        for (const selector of [".webapp-table-wrap", ".ph-row", ".ph-id button span"]) {
+          expect(
+            await page
+              .locator(selector)
+              .evaluateAll((nodes) =>
+                nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)
+              )
+          ).toBe(true);
+        }
+      }
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await copy.click();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(transactionId);
       const paginationHeights = await page
         .locator(".webapp-pagination input, .webapp-pagination button")
         .evaluateAll((nodes) =>

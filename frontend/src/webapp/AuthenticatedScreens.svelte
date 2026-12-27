@@ -900,7 +900,7 @@
       <NotificationSettingsScreen {api} {emailAuthEnabled} {goSettings} {t} {user} />
     {:else if shownView === "payment-history" && paymentHistoryScreen.component}
       {const Screen = $derived(paymentHistoryScreen.component)}
-      <Screen {api} {currentLang} {goSettings} {t} />
+      <Screen {api} {copyText} {currentLang} {goSettings} {t} />
     {:else if shownView === "security" && securityScreen.component}
       {const Screen = $derived(securityScreen.component)}
       <Screen

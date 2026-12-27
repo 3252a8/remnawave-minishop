@@ -10,7 +10,7 @@
     AdminTableSkeleton,
     VirtualTableRows,
   } from "$components/patterns/admin/index.js";
-  import { FileText, User } from "$components/ui/icons.js";
+  import { User } from "$components/ui/icons.js";
   import { Popover } from "$components/ui/primitives.js";
   import { TableHandler } from "@vincjo/datatables";
   import {
@@ -18,14 +18,13 @@
     paymentTableLayout,
     paymentDescriptionDisplay,
     paymentDiscountDisplay,
-    paymentTransactionCopyValue,
-    paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
   import type { PaymentOut } from "$lib/admin/stores/paymentsStore";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import type { AdminSortColumn } from "$lib/admin/tableSort.js";
   import PaymentPurchasesCell from "./PaymentPurchasesCell.svelte";
+  import PaymentIdCell from "./PaymentIdCell.svelte";
   import PaymentProviderCell from "$components/patterns/admin/PaymentProviderCell.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -180,29 +179,9 @@
       >
         {#snippet children(p)}
           {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
-          {const txDisplay = $derived(paymentTransactionId(p))}
-          {const txCopy = $derived(paymentTransactionCopyValue(p))}
           <tr>
             <td class="admin-cell-id" data-label="ID">
-              <span class="admin-payment-id-actions">
-                <AdminButton
-                  class="admin-payment-id-btn"
-                  variant="ghost"
-                  size="icon"
-                  title={at("payment_detail_open", {}, "Open payment")}
-                  aria-label={at("payment_detail_open", {}, "Open payment")}
-                  onclick={() => paymentsStore.openPayment(p)}
-                >
-                  <FileText size={14} />
-                </AdminButton>
-                <AdminCopyableValue
-                  value={txCopy}
-                  text={txDisplay}
-                  copyLabel={copyLabel(txCopy)}
-                  kind="payment-id"
-                  oncopy={copyValue}
-                />
-              </span>
+              <PaymentIdCell {at} payment={p} onopen={() => paymentsStore.openPayment(p)} />
             </td>
             <td class="admin-cell-user-with-action" data-label={at("user", {}, "User")}>
               <span class="admin-payments-user-cell">
@@ -283,30 +262,10 @@
     <ul class="admin-payments-mobile-list">
       {#each paymentsTable.rows as p (p.payment_id)}
         {const userLabel = $derived(String(p.user_label || p.user_minishop_id || ""))}
-        {const txDisplay = $derived(paymentTransactionId(p))}
-        {const txCopy = $derived(paymentTransactionCopyValue(p))}
         <li class="admin-payment-mobile-card" data-mobile-payment-id={p.payment_id}>
           <div class="admin-payment-mobile-head">
-            <span class="admin-payment-id-actions">
-              <AdminButton
-                class="admin-payment-id-btn"
-                variant="ghost"
-                size="icon"
-                title={at("payment_detail_open", {}, "Open payment")}
-                aria-label={at("payment_detail_open", {}, "Open payment")}
-                onclick={() => paymentsStore.openPayment(p)}
-              >
-                <FileText size={14} />
-              </AdminButton>
-              <AdminCopyableValue
-                value={txCopy}
-                text={txDisplay}
-                copyLabel={copyLabel(txCopy)}
-                kind="payment-id"
-                oncopy={copyValue}
-              />
-            </span>
-            <AdminBadge variant={paymentStatusVariant(p.status)}
+            <PaymentIdCell {at} payment={p} compact onopen={() => paymentsStore.openPayment(p)} />
+            <AdminBadge wrap variant={paymentStatusVariant(p.status)}
               >{paymentStatusLabel(p.status, at)}</AdminBadge
             >
           </div>
@@ -468,36 +427,6 @@
     height: 14px;
   }
 
-  .admin-cell-id :global(.admin-payment-id-btn.admin-btn) {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    flex: 0 0 28px;
-    padding: 0;
-    gap: 6px;
-    border-radius: 7px;
-    color: var(--admin-text);
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-
-  .admin-payment-id-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    width: 100%;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .admin-payment-id-actions :global(.admin-copyable-value) {
-    flex: 1 1 auto;
-    gap: 2px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-
   .admin-payments-table-shell :global(.admin-payments-table tbody td.admin-cell-id) {
     padding-inline: 6px;
   }
@@ -545,13 +474,9 @@
       gap: 10px;
     }
 
-    .admin-payment-mobile-head .admin-payment-id-actions {
-      flex: 1 1 auto;
-      width: auto;
-    }
-
     .admin-payment-mobile-head :global(.admin-badge) {
       flex: 0 0 auto;
+      max-width: 50%;
     }
 
     .admin-payment-mobile-user {
@@ -639,12 +564,6 @@
     .admin-payment-mobile-foot > span {
       flex: 1 1 auto;
       min-width: 0;
-    }
-
-    .admin-payment-mobile-card :global(.admin-payment-id-btn.admin-btn) {
-      height: 30px;
-      min-height: 30px;
-      padding: 0 8px;
     }
 
     .admin-payment-mobile-card :global(.admin-payments-user-btn.admin-btn) {

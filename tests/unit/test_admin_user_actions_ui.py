@@ -30,6 +30,7 @@ USER_BALANCE_ACTION = (
 USER_DIALOGS = REPO_ROOT / "frontend/src/admin/sections/user-detail/UserDetailDialogs.svelte"
 PAYMENTS_SECTION = REPO_ROOT / "frontend/src/admin/sections/PaymentsSection.svelte"
 PAYMENT_TABLE = REPO_ROOT / "frontend/src/admin/sections/PaymentTable.svelte"
+PAYMENT_ID_CELL = REPO_ROOT / "frontend/src/admin/sections/PaymentIdCell.svelte"
 PAYMENT_PURCHASES_CELL = REPO_ROOT / "frontend/src/admin/sections/PaymentPurchasesCell.svelte"
 PAYMENT_DETAIL_MODAL = REPO_ROOT / "frontend/src/admin/sections/PaymentDetailModal.svelte"
 TICKET_MESSAGE_BUBBLE = (
@@ -307,9 +308,12 @@ def test_stats_recent_payments_open_payment_and_user_cards():
     assert 'payment.status === "succeeded"' in stats
     assert "paymentsStore.openPayment(p)" in table
     assert "onOpenUserCard(p.user_id)" in table
-    assert "payment_detail_open" in table
+    assert table.count("<PaymentIdCell") == 2
+    cell = PAYMENT_ID_CELL.read_text(encoding="utf-8")
+    assert "payment_detail_open" in cell
     assert "payments_open_user" in table
-    assert "admin-payment-id-btn" in table
+    assert "admin-payment-id-btn" in cell
+    assert "onclick={onopen}" in cell
     assert "admin-payments-user-btn" in table
 
 
@@ -332,9 +336,8 @@ def test_user_recent_payments_open_payment_cards():
     lazy_modals = ADMIN_LAZY_MODALS.read_text(encoding="utf-8")
     panel = ADMIN_PANEL.read_text(encoding="utf-8")
 
-    assert "onOpenPaymentCard(payment.payment_id)" in activity
-    assert "payment_detail_open" in activity
-    assert "admin-payment-id-btn" in activity
+    assert "<PaymentIdCell" in activity
+    assert "onopen={() => onOpenPaymentCard(payment.payment_id)}" in activity
     assert "{onOpenPaymentCard}" in modal
     assert "{onOpenPaymentCard}" in view
     assert "{onOpenPaymentCard}" in layout

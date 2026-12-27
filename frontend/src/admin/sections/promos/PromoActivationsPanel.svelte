@@ -16,6 +16,7 @@
   import { formatAdminPromoEffect } from "$lib/admin/promoEffectDisplay.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
   import { currencyDisplay } from "$lib/currency.js";
+  import PaymentIdCell from "../PaymentIdCell.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type PromoActivation = components["schemas"]["PromoActivationOut"];
@@ -95,13 +96,6 @@
   function activationEffectText(row: PromoActivation): string {
     if (row.balance_amount_minor) return at("promo_effect_balance_title");
     return formatAdminPromoEffect(row, at);
-  }
-
-  function paymentLabel(row: PromoActivation): string {
-    if (!row.payment_id) return at("promo_activation_standalone", {}, "Standalone");
-    return row.payment_transaction_id
-      ? `${row.payment_transaction_id.slice(0, 12)}…`
-      : `#${row.payment_id}`;
   }
 
   function amountLabel(row: PromoActivation): string {
@@ -304,7 +298,17 @@
                 class="admin-cell-mono"
                 data-label={at("payment_detail_payment_section", {}, "Payment")}
               >
-                {paymentLabel(row)}
+                {#if row.payment_id}
+                  <PaymentIdCell
+                    {at}
+                    payment={{
+                      payment_id: row.payment_id,
+                      transaction_id: row.payment_transaction_id,
+                    }}
+                  />
+                {:else}
+                  {at("promo_activation_standalone")}
+                {/if}
               </td>
               <td data-label={at("amount", {}, "Amount")}>{amountLabel(row)}</td>
               <td data-label={at("promo_col_base_amount", {}, "Base")}>
@@ -358,6 +362,7 @@
 <style>
   .admin-promo-activations-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 12px;
     height: 100%;
@@ -387,7 +392,7 @@
 
   .admin-promo-revenue-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
     gap: 8px;
   }
 
@@ -455,6 +460,10 @@
   }
 
   @media (max-width: 720px) {
+    .admin-promo-revenue-empty {
+      grid-column: 1 / -1;
+    }
+
     .admin-promo-activations-body {
       grid-template-rows: auto auto auto;
       height: auto;
