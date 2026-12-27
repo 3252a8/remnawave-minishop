@@ -106,7 +106,7 @@ async def load_platform_groups(
                 if rule.matches(version, platform):
                     groups[rule.target].user_ids.update(ids)
 
-    await visit_device_inventory(panel, owners, collect)
+    await visit_device_inventory(panel, owners, collect, force_refresh=user_id is None)
     return groups
 
 

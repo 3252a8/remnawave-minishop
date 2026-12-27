@@ -50,6 +50,8 @@ async def user_filter_predicates(
     filters: Mapping[str, str],
     sessions: sessionmaker,
     panel: Any,
+    *,
+    viewer_id: int | None = None,
 ) -> tuple[ColumnElement[bool], ...]:
     values = {key: str(filters.get(key, "")).strip() for key in USER_FILTER_PARAMETERS}
     if any(len(value) > 128 for value in values.values()):
@@ -103,7 +105,7 @@ async def user_filter_predicates(
     if panel is None:
         raise DeviceInventoryUnavailable()
     squad_refs: set[str] | None = None
-    if squad:
+    if squad and viewer_id is None:
         panel_users = await panel.get_all_panel_users()
         if panel_users is None:
             raise DeviceInventoryUnavailable()
@@ -115,7 +117,20 @@ async def user_filter_predicates(
             if (ref := panel_user_reference(entry.get(field)))
         }
 
-    owners = await _owners_for_panel_filters(sessions, squad_refs)
+    owners = await _owners_for_panel_filters(
+        sessions, squad_refs, [viewer_id] if viewer_id is not None else None
+    )
+    if squad and viewer_id is not None:
+        for reference in list(owners):
+            account = await panel.get_user_by_uuid(reference, use_cache=True)
+            if account is None:
+                lookup = await panel.get_user_by_uuid_lookup(reference)
+                if not (lookup.get("not_found") or lookup.get("reference_incompatible")):
+                    raise DeviceInventoryUnavailable()
+            if account is None or squad not in (
+                normalize_panel_internal_squad_uuids(account) or ()
+            ):
+                del owners[reference]
     matching: set[int] = set()
     if has_devices:
         matches = device_filter_matcher(filters)

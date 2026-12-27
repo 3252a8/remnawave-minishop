@@ -151,6 +151,7 @@ class AudienceSegmentationService:
             if str(key).strip()
         ]
         self._providers: dict[str, AudienceProvider] = {}
+        self._provider_cache = AsyncTTLCache(15, max_entries=32, load_timeout=180)
         self._device_cache = AsyncTTLCache(60, max_entries=32, load_timeout=180)
 
     def register_provider(self, provider: AudienceProvider) -> None:
@@ -500,6 +501,15 @@ class AudienceSegmentationService:
         if provider is not None:
             if not self._provider_is_available(provider):
                 raise AudienceUnavailableError(normalized)
+            if user_id is not None:
+
+                async def members():
+                    return frozenset(int(uid) for uid in await provider.resolve_user_ids())
+
+                cached = await self._provider_cache.get_or_load(
+                    f"{normalized}:{id(provider)}", members
+                )
+                return [user_id] if user_id in cached else []
             user_ids = await provider.resolve_user_ids()
             return [int(uid) for uid in dict.fromkeys(user_ids)]
         if normalized not in AUDIENCE_TARGETS:

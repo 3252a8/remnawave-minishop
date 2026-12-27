@@ -106,7 +106,7 @@ async def matching_users(
     sessions, panel, settings, filters: AudienceFilters, user_id: int | None = None
 ):
     values = filters.model_dump(exclude={"extensions"})
-    predicates = await user_filter_predicates(values, sessions, panel)
+    predicates = await user_filter_predicates(values, sessions, panel, viewer_id=user_id)
     if filters.extensions:
         extensions = users_table_extensions()
         allowed = {f"{key}={o.id}" for key, item in extensions.filters for o in item.options}
