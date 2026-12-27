@@ -2,11 +2,11 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, or_, update
+from sqlalchemy import and_, func, or_, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import joinedload
 
 from db.models import Payment, User
 
@@ -795,16 +795,41 @@ async def get_all_payments_count(session: AsyncSession) -> int:
     return result.scalar() or 0
 
 
-async def get_all_succeeded_payments_with_user(session: AsyncSession) -> list[Payment]:
-    """Get all successful payments with user data for export."""
+async def succeeded_payment_export_page(
+    session: AsyncSession,
+    before: tuple[datetime, int] | None,
+    *,
+    limit: int = 500,
+) -> list[Any]:
     stmt = (
-        select(Payment)
-        .options(selectinload(Payment.user))
+        select(
+            Payment.payment_id,
+            Payment.user_id,
+            User.username,
+            User.first_name,
+            User.minishop_id,
+            Payment.amount,
+            Payment.currency,
+            Payment.provider,
+            Payment.status,
+            Payment.description,
+            Payment.purchased_gb,
+            Payment.subscription_duration_months,
+            Payment.sale_mode,
+            Payment.tariff_key,
+            Payment.created_at,
+            Payment.provider_payment_id,
+            Payment.transaction_id,
+        )
+        .outerjoin(User, User.user_id == Payment.user_id)
         .where(Payment.status == "succeeded")
-        .order_by(Payment.created_at.desc())
     )
-    result = await session.execute(stmt)
-    return list(result.scalars().all())
+    if before is not None:
+        stmt = stmt.where(tuple_(Payment.created_at, Payment.payment_id) < before)
+    result = await session.execute(
+        stmt.order_by(Payment.created_at.desc(), Payment.payment_id.desc()).limit(limit)
+    )
+    return list(result.all())
 
 
 async def get_user_succeeded_payments_after(

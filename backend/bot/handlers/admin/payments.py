@@ -2,6 +2,8 @@ import html
 import io
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from aiogram import F, Router, types
 from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardButton
@@ -209,14 +211,7 @@ async def export_payments_csv_handler(
     _ = lambda key, **kwargs: i18n.gettext(current_lang, key, **kwargs)
 
     try:
-        # Get all successful payments
-        all_payments = await payment_dal.get_all_succeeded_payments_with_user(session)
-
-        if not all_payments:
-            await callback.answer(_("admin_no_payments_to_export"), show_alert=True)
-            return
-
-        # Create CSV in memory
+        # Encode a single CSV record at a time.
         output = io.StringIO()
         writer = SpreadsheetWriter(output)
 
@@ -242,53 +237,92 @@ async def export_payments_csv_handler(
             ]
         )
 
-        # Write payment data
-        for payment in all_payments:
-            units_val = payment.purchased_gb or payment.subscription_duration_months or ""
-            if (payment.purchased_gb is not None) and units_val not in ("", None):
-                try:
-                    units_val = (
-                        str(int(units_val)) if float(units_val).is_integer() else f"{units_val:g}"
-                    )
-                except Exception:
-                    units_val = payment.purchased_gb or payment.subscription_duration_months or ""
-            writer.writerow(
-                [
-                    payment.payment_id,
-                    payment.user_id,
-                    payment.user.username if payment.user and payment.user.username else "",
-                    payment.user.first_name if payment.user and payment.user.first_name else "",
-                    payment.amount,
-                    payment.currency,
-                    payment.provider or "",
-                    payment.status,
-                    payment.description or "",
-                    units_val,
-                    payment.sale_mode or "",
-                    payment.tariff_key or "",
-                    payment.purchased_gb or "",
-                    payment.created_at.strftime("%Y-%m-%d %H:%M:%S") if payment.created_at else "",
-                    payment.provider_payment_id or "",
-                    payment_transaction_id(payment) or "",
-                ]
-            )
-
-        # Prepare file
-        csv_content = output.getvalue().encode("utf-8-sig")  # UTF-8 with BOM for Excel
-        output.close()
-
-        # Generate filename with current date
+        header = output.getvalue().encode("utf-8-sig")
         current_time = datetime.now(UTC).strftime("%Y-%m-%d_%H-%M")
-        filename = f"payments_export_{current_time}.csv"
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "payments.csv"
 
-        # Send file
-        from aiogram.types import BufferedInputFile
+            async def send_part(number: int, count: int) -> None:
+                file = types.FSInputFile(
+                    path, filename=f"payments_export_{current_time}_{number}.csv"
+                )
+                await callback_message(callback).reply_document(
+                    document=file, caption=_("admin_payments_export_success", count=count)
+                )
 
-        file = BufferedInputFile(csv_content, filename=filename)
-
-        await callback_message(callback).reply_document(
-            document=file, caption=_("admin_payments_export_success", count=len(all_payments))
-        )
+            before = None
+            part = 1
+            count = 0
+            size = len(header)
+            path.write_bytes(header)
+            while True:
+                page = await payment_dal.succeeded_payment_export_page(session, before)
+                await session.commit()
+                if not page:
+                    break
+                before = (page[-1].created_at, page[-1].payment_id)
+                with path.open("ab") as stream:
+                    for payment in page:
+                        output.seek(0)
+                        output.truncate()
+                        units_val = (
+                            payment.purchased_gb or payment.subscription_duration_months or ""
+                        )
+                        if (payment.purchased_gb is not None) and units_val not in ("", None):
+                            try:
+                                units_val = (
+                                    str(int(units_val))
+                                    if float(units_val).is_integer()
+                                    else f"{units_val:g}"
+                                )
+                            except Exception:
+                                units_val = (
+                                    payment.purchased_gb
+                                    or payment.subscription_duration_months
+                                    or ""
+                                )
+                        writer.writerow(
+                            [
+                                payment.payment_id,
+                                payment.user_id,
+                                payment.username or "",
+                                payment.first_name or "",
+                                payment.amount,
+                                payment.currency,
+                                payment.provider or "",
+                                payment.status,
+                                payment.description or "",
+                                units_val,
+                                payment.sale_mode or "",
+                                payment.tariff_key or "",
+                                payment.purchased_gb or "",
+                                payment.created_at.strftime("%Y-%m-%d %H:%M:%S")
+                                if payment.created_at
+                                else "",
+                                payment.provider_payment_id or "",
+                                payment_transaction_id(payment, minishop_id=payment.minishop_id)
+                                or "",
+                            ]
+                        )
+                        record = output.getvalue().encode("utf-8")
+                        if size + len(record) > 48 * 1024 * 1024:
+                            stream.flush()
+                            if count == 0 or len(header) + len(record) > 48 * 1024 * 1024:
+                                raise ValueError("Payment row exceeds Telegram upload limit")
+                            await send_part(part, count)
+                            part += 1
+                            stream.seek(0)
+                            stream.truncate()
+                            stream.write(header)
+                            size = len(header)
+                            count = 0
+                        stream.write(record)
+                        size += len(record)
+                        count += 1
+            if count == 0:
+                await callback.answer(_("admin_no_payments_to_export"), show_alert=True)
+                return
+            await send_part(part, count)
 
         await callback.answer(_("admin_export_sent"), show_alert=False)
 
