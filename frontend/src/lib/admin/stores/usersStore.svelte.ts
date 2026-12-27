@@ -487,14 +487,15 @@ export function createUsersStore({
       if (res?.ok) {
         invalidateUsersQueries(openedUser.user_id);
         applyState((st) => {
-          const updatedUser: AdminUser = { ...openedUser, is_banned: banned };
+          const selected = st.openedUser?.user_id === openedUser.user_id;
           return {
             ...st,
-            openedUser: updatedUser,
+            openedUser:
+              selected && st.openedUser ? { ...st.openedUser, is_banned: banned } : st.openedUser,
             users: st.users.map((u: AdminUser) =>
-              u.user_id === updatedUser.user_id ? updatedUser : u
+              u.user_id === openedUser.user_id ? { ...u, is_banned: banned } : u
             ),
-            userBanConfirmOpen: false,
+            userBanConfirmOpen: selected ? false : st.userBanConfirmOpen,
           };
         });
         onToast(

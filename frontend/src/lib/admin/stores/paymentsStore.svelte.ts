@@ -270,6 +270,7 @@ export function createPaymentsStore({
     void loadPayments();
   }
 
+  let paymentDetailRequestSeq = 0;
   async function openPayment(
     paymentOrId: AdminPayment | PaymentOut | number | string,
     opts: PaymentOpenOptions = {}
@@ -279,6 +280,8 @@ export function createPaymentsStore({
       : Number(paymentOrId);
     if (!Number.isFinite(paymentId) || paymentId <= 0) return;
 
+    const seq = ++paymentDetailRequestSeq;
+    const current = () => seq === paymentDetailRequestSeq && state.openedPaymentId === paymentId;
     state.openedPaymentId = paymentId;
     state.openedPayment = hasPaymentId(paymentOrId)
       ? { ...paymentOrId }
@@ -294,6 +297,7 @@ export function createPaymentsStore({
         queryKey: paymentDetailQueryKey(paymentId),
         queryFn: () => requestPaymentDetail(paymentId),
       });
+      if (!current()) return;
       if (isOkResponse(res)) {
         const result = unwrap(res);
         state.openedPayment = result.payment || state.openedPayment;
@@ -304,16 +308,18 @@ export function createPaymentsStore({
         if (!opts.skipPush) pushPaymentPath(null);
       }
     } catch (error) {
+      if (!current()) return;
       onToast(adminLoadErrorMessage(error, at, paymentLoadFailedText()));
       state.openedPaymentId = null;
       state.openedPayment = null;
       if (!opts.skipPush) pushPaymentPath(null);
     } finally {
-      state.paymentDetailLoading = false;
+      if (current()) state.paymentDetailLoading = false;
     }
   }
 
   function closePayment(opts: PaymentOpenOptions = {}): void {
+    paymentDetailRequestSeq++;
     const wasOpen = Boolean(state.openedPaymentId);
     state.openedPaymentId = null;
     state.openedPayment = null;
@@ -322,7 +328,7 @@ export function createPaymentsStore({
   }
 
   function acceptActionPayment(payment: PaymentDetailOut): void {
-    state.openedPayment = payment;
+    if (state.openedPaymentId === payment.payment_id) state.openedPayment = payment;
     payments = payments.map((row) =>
       row.payment_id === payment.payment_id ? { ...row, ...payment } : row
     );
@@ -334,7 +340,14 @@ export function createPaymentsStore({
     confirmSubscriptionEndChange = false
   ): Promise<boolean> {
     const paymentId = state.openedPaymentId;
-    if (!paymentId || state.paymentActionBusy) return false;
+    const seq = paymentDetailRequestSeq;
+    if (
+      !paymentId ||
+      state.openedPayment?.payment_id !== paymentId ||
+      state.paymentActionBusy ||
+      state.paymentDetailLoading
+    )
+      return false;
     state.paymentActionBusy = true;
     try {
       const response = await api(buildAdminPaymentFinalizePath(paymentId), {
@@ -345,6 +358,10 @@ export function createPaymentsStore({
           confirm_subscription_end_change: confirmSubscriptionEndChange,
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/finalize">),
       });
+      if (seq !== paymentDetailRequestSeq) {
+        void loadPayments({ refresh: true });
+        return false;
+      }
       if (!isOkResponse(response)) {
         onToast(
           adminErrorMessage(
@@ -361,6 +378,7 @@ export function createPaymentsStore({
       void loadPayments({ refresh: true });
       return true;
     } catch (error) {
+      if (seq !== paymentDetailRequestSeq) return false;
       // 502/503 codes (panel sync, fulfillment unavailable) arrive inside the thrown error.
       onToast(
         adminErrorMessage(
@@ -382,7 +400,14 @@ export function createPaymentsStore({
     withoutReason: boolean = false
   ): Promise<boolean> {
     const paymentId = state.openedPaymentId;
-    if (!paymentId || state.paymentActionBusy) return false;
+    const seq = paymentDetailRequestSeq;
+    if (
+      !paymentId ||
+      state.openedPayment?.payment_id !== paymentId ||
+      state.paymentActionBusy ||
+      state.paymentDetailLoading
+    )
+      return false;
     state.paymentActionBusy = true;
     try {
       const response = await api(buildAdminPaymentReversePath(paymentId), {
@@ -394,6 +419,10 @@ export function createPaymentsStore({
           refund_to_balance: refundToBalance,
         } satisfies PostPayload<"/api/admin/payments/{payment_id}/reverse">),
       });
+      if (seq !== paymentDetailRequestSeq) {
+        void loadPayments({ refresh: true });
+        return false;
+      }
       if (!isOkResponse(response)) {
         onToast(
           adminErrorMessage(
@@ -410,6 +439,7 @@ export function createPaymentsStore({
       void loadPayments({ refresh: true });
       return true;
     } catch (error) {
+      if (seq !== paymentDetailRequestSeq) return false;
       // 502/503 codes (panel sync, fulfillment unavailable) arrive inside the thrown error.
       onToast(
         adminErrorMessage(error, at, at("payment_reverse_failed", {}, "Failed to reverse payment"))

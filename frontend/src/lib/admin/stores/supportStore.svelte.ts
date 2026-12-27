@@ -334,7 +334,10 @@ export function createAdminSupportStore({
     void loadStats().catch(() => {});
   }
 
+  let listSeq = 0;
+  let patchSeq = 0;
   async function loadList(options: LoadListOptions = {}) {
+    const seq = ++listSeq;
     const silent = options.silent === true;
     if (!silent) updateState((s) => ({ ...s, loading: true }));
     let filters;
@@ -345,6 +348,7 @@ export function createAdminSupportStore({
         if (value) params.set(key, value);
       }
       const res = await api(buildAdminSupportTicketsPath(params));
+      if (seq !== listSeq) return;
       if (res?.ok) {
         const payload = unwrap(res);
         updateState((s) => ({
@@ -354,7 +358,7 @@ export function createAdminSupportStore({
         }));
       } else onToast(adminErrorMessage(res, at));
     } finally {
-      if (!silent) updateState((s) => ({ ...s, loading: false }));
+      if (seq === listSeq) updateState((s) => ({ ...s, loading: false }));
     }
   }
 
@@ -554,10 +558,15 @@ export function createAdminSupportStore({
       return s;
     });
     if (!current) return;
+    const seq = ++patchSeq;
     const res = await api(buildAdminSupportTicketPath(current), {
       method: "PATCH",
       body: JSON.stringify(snapshotForPayload(updates)),
     });
+    if (seq !== patchSeq || getSnapshot().openedTicketId !== current) {
+      if (res?.ok) await Promise.allSettled([loadList({ silent: true }), loadStats(true)]);
+      return;
+    }
     if (res?.ok) {
       const payload = unwrap(res);
       updateState((s) => ({

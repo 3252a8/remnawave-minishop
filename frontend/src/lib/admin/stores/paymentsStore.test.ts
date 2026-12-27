@@ -109,3 +109,23 @@ describe("paymentsStore actions", () => {
     expect(onToast).toHaveBeenLastCalledWith("translated:payment_reverse_failed");
   });
 });
+
+it("ignores an older payment response after switching cards", async () => {
+  let finish!: (value: unknown) => void;
+  const pending = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const api = vi
+    .fn()
+    .mockReturnValueOnce(pending)
+    .mockResolvedValue({ ok: true, payment: { payment_id: 72 } });
+  const store = createPaymentsStore({ api: api as never });
+  const first = store.openPayment(71, { skipPush: true });
+  await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+  expect(await store.reversePayment("wrong", false)).toBe(false);
+  await store.openPayment(72, { skipPush: true });
+  finish({ ok: true, payment: { payment_id: 71 } });
+  await first;
+  expect(store.openedPayment?.payment_id).toBe(72);
+  expect(store.paymentDetailLoading).toBe(false);
+});
