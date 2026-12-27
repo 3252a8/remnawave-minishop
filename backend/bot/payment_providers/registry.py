@@ -529,14 +529,25 @@ def provider_manages_recurring(provider: str | None) -> bool:
     )
 
 
+# Payments recorded without a payment gateway have no provider spec to name them.
+_NON_GATEWAY_LABEL_KEYS = {
+    "user_balance": "wa_balance_source_user",
+    "partner_balance": "wa_balance_source_partner",
+    "subscription_days": "wa_payment_history_provider_subscription_days",
+    "offline": "wa_payment_history_provider_offline",
+    "admin_gift": "wa_payment_history_gifts_source_admin",
+    "promo": "wa_payment_history_provider_promo",
+}
+
+
 def provider_label_map(settings: Any = None, language: str | None = None) -> dict[str, str]:
     from bot.middlewares.i18n import get_i18n_instance
 
     i18n = get_i18n_instance()
-    balance_language = language or (settings.DEFAULT_LANGUAGE if settings is not None else "en")
-    labels: dict[str, str] = {
-        "user_balance": i18n.gettext(balance_language, "wa_balance_source_user"),
-        "partner_balance": i18n.gettext(balance_language, "wa_balance_source_partner"),
+    label_language = language or (settings.DEFAULT_LANGUAGE if settings is not None else "en")
+    labels = {
+        provider: i18n.gettext(label_language, key)
+        for provider, key in _NON_GATEWAY_LABEL_KEYS.items()
     }
     for spec in PAYMENT_PROVIDER_SPECS:
         presentation = resolve_provider_presentation(

@@ -189,8 +189,8 @@
               <col style="width: 110px" />
               <col style="width: 90px" />
               <col style="width: 80px" />
-              <col style="width: 105px" />
-              <col style="width: 135px" />
+              <col style="width: 127px" />
+              <col style="width: 113px" />
               <col style="width: 160px" />
               <col style="width: 140px" />
             </colgroup>
@@ -225,7 +225,7 @@
                     data-empty={discount === "—" ? "" : undefined}>{discount}</td
                   >
                   <td class="ph-provider" data-label={headers[4]}
-                    ><PaymentProviderCell provider={item.provider} {at} /></td
+                    ><PaymentProviderCell provider={item.provider} {at} wrapPhrases /></td
                   >
                   <td
                     class="ph-description"
