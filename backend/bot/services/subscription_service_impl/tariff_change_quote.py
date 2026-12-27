@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import StrEnum
 
+from bot.services.partner_common import amount_to_minor, currency_scale
 from config.tariffs_config import TariffsConfig
 from db.models import Payment, Subscription
 
@@ -17,6 +18,44 @@ _SNAPSHOT_VERSION = 1
 _TRANSITION_MODE = "period_to_period"
 _TRANSITION_BILLING_MODEL = "period"
 _CURRENCY_QUANTUM = Decimal("0.01")
+
+
+def funded_tariff_amount(payment: Payment | None) -> Decimal | None:
+    """Check the external charge and recorded balance allocation before using the total."""
+    if payment is None:
+        return None
+    try:
+        paid = Decimal(str(getattr(payment, "amount", None)))
+        if not paid.is_finite() or paid < 0:
+            return None
+        scale = currency_scale(str(getattr(payment, "currency", "")))
+        covered = 0
+        for source in ("partner", "user"):
+            part = int(getattr(payment, f"{source}_balance_amount_minor", 0) or 0)
+            if not part:
+                continue
+            if (
+                part < 0
+                or covered
+                or getattr(payment, f"{source}_balance_currency_scale", None) != scale
+            ):
+                return None
+            covered = part
+        if not covered:
+            return paid
+        total = Decimal(str(getattr(payment, "checkout_total_amount", None)))
+        if not total.is_finite() or total <= 0:
+            return None
+        # Fully funded records store the entire order as their amount.
+        if getattr(payment, "provider", None) in {"user_balance", "partner_balance"}:
+            return (
+                total if paid == total and covered == amount_to_minor(total, scale=scale) else None
+            )
+        if amount_to_minor(paid, scale=scale) + covered != amount_to_minor(total, scale=scale):
+            return None
+        return total
+    except (InvalidOperation, ValueError, TypeError, OverflowError):
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,7 +202,7 @@ def preflight_paid_tariff_change(
         or (stored_tariff_key and stored_tariff_key != normalized_expected_target)
         or payment_tariff_key != normalized_expected_target
         or snapshot.target_tariff_key != payment_tariff_key
-        or not snapshot.charged_amount_matches(getattr(payment, "amount", None))
+        or not snapshot.charged_amount_matches(funded_tariff_amount(payment))
         or snapshot.currency != payment_currency
     ):
         return TariffChangePreflightResult(

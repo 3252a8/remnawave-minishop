@@ -27,6 +27,7 @@ from .hwid_limits import resolve_hwid_base_limit
 from .sale_mode import parse_sale_mode_context
 from .tariff_change_quote import (
     TariffChangeQuoteSnapshot,
+    funded_tariff_amount,
     preflight_paid_tariff_change,
 )
 
@@ -453,7 +454,7 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
             payment_tariff_key = (
                 sale_context.tariff_key or str(getattr(payment, "tariff_key", "") or "").strip()
             )
-            paid_amount = float(getattr(payment, "amount", 0) or 0)
+            paid_amount = funded_tariff_amount(payment)
             required_amount = float(options.get("paid_diff_rub") or 0)
             payment_is_invalid = (
                 not payment
@@ -462,7 +463,11 @@ class SubscriptionLifecycleSwitchMixin(SubscriptionServiceMixinContract):
                 or payment_tariff_key != target.key
             )
             if quote_snapshot is None:
-                payment_is_invalid = payment_is_invalid or paid_amount + 0.01 < required_amount
+                payment_is_invalid = (
+                    payment_is_invalid
+                    or paid_amount is None
+                    or float(paid_amount) < required_amount
+                )
             if payment_is_invalid:
                 logger.warning(
                     "Rejecting paid tariff switch for user %s -> %s: payment=%s "

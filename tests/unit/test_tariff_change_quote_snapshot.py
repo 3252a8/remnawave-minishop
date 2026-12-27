@@ -222,6 +222,30 @@ class TariffChangeQuoteSnapshotTests(IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(result.reason, reason)
 
+    def test_mixed_payment_must_cover_the_full_quote(self) -> None:
+        for source in ("user", "partner"):
+            internal = _quoted_payment(
+                provider=source + "_balance",
+                checkout_total_amount=75.5,
+                **{f"{source}_balance_amount_minor": 7550, f"{source}_balance_currency_scale": 2},
+            )
+            self.assertTrue(_preflight(internal, _active_subscription()).allowed)
+            for external, minor, scale, valid in [
+                (55.5, 2000, 2, True),
+                (55.49, 2000, 2, False),
+                (55.5, 2000, 0, False),
+                (55.5, 1999, 2, False),
+            ]:
+                payment = _quoted_payment(
+                    amount=external,
+                    checkout_total_amount=75.5,
+                    **{
+                        f"{source}_balance_amount_minor": minor,
+                        f"{source}_balance_currency_scale": scale,
+                    },
+                )
+                self.assertEqual(_preflight(payment, _active_subscription()).allowed, valid)
+
     def test_preflight_accepts_matching_immutable_quote(self) -> None:
         result = _preflight(_quoted_payment(), _active_subscription())
 
