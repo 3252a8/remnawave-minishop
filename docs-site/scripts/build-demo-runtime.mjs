@@ -11,10 +11,6 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installGuidesConfigPayload } from "./install-guides-config.mjs";
-import {
-  lookSheetNames,
-  servedLookSheet,
-} from "../../frontend/scripts/look-sheets.mjs";
 
 const siteRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const repoRoot = path.resolve(siteRoot, "..");
@@ -135,6 +131,11 @@ async function copyThemeFile(sourcePath, targetPath) {
 // The look sheets as the server serves them: each in its layer, with the
 // built-in theme files they refer to at their demo address.
 async function writeLookSheets() {
+  // On a clean checkout only docs-site is installed when this script starts.
+  // Resolve PostCSS from the frontend after ensureFrontendDependencies().
+  const { lookSheetNames, servedLookSheet } = await import(
+    "../../frontend/scripts/look-sheets.mjs"
+  );
   await mkdir(looksTargetDir, { recursive: true });
   for (const name of await lookSheetNames()) {
     const css = await servedLookSheet(name);
