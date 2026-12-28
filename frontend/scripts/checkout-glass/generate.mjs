@@ -8,10 +8,12 @@
  * The files are kept in the repository and no build runs this: it needs a video
  * card, Chrome and ffmpeg with libx264, and takes about an hour.
  * `--only` draws some objects anew and leaves the rest as they are, `--missing`
- * goes on with a set that was interrupted.
+ * goes on with a set that was interrupted. `--large` draws only the large stills, a
+ * quarter of an hour for all of them.
  *
- * Every object has a still picture, a small one for rows of figures and a short
- * clip of its motion, cut to the square the object ever takes.
+ * Every object has a still picture, a large one for a place wider than that (the
+ * background of a theme), a small one for rows of figures and a short clip of its
+ * motion, cut to the square the object ever takes.
  */
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -24,9 +26,18 @@ import { openTracer } from "./tracer.mjs";
 
 const frontendRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const outputDir = path.join(frontendRoot, "public", "checkout-art", "glass");
-const catalogPath = path.join(frontendRoot, "src", "lib", "checkout", "glass.generated.json");
+const catalogPath = path.join(
+  frontendRoot,
+  "src",
+  "lib",
+  "appearance",
+  "art",
+  "glass.generated.json"
+);
 
 const STILL = { size: 720, samples: 8000, quality: 72 };
+/** Four points in place of one: each needs fewer samples for the same calm glass. */
+const LARGE = { size: 1440, samples: 4000, quality: 72 };
 /** On a large screen an object takes 600 to 900 points: a smaller clip looks blurred there. */
 const CLIP = { size: 720, samples: 2000, quality: 31 };
 const THUMB = 128;
@@ -40,6 +51,7 @@ const option = (name) => {
 };
 const only = option("--only").split(",").filter(Boolean);
 const missingOnly = process.argv.includes("--missing");
+const largeOnly = process.argv.includes("--large");
 
 const round = (value) => Math.round(value * 1000) / 1000;
 
@@ -62,10 +74,13 @@ async function squareOf(tracer, poses) {
   return [start(left, right), start(top, bottom), round(side)];
 }
 
-/** One version for all files of an object: they are only ever drawn together. */
-async function versionOf(items) {
+const isLarge = (file) => file.endsWith("-large.webp");
+
+/** One version for all files of an object: they are only ever drawn together. The large
+    ones, drawn by themselves too, have their own. */
+async function versionOf(items, large = false) {
   const hash = createHash("sha256");
-  const names = (await readdir(outputDir)).sort();
+  const names = (await readdir(outputDir)).filter((file) => isLarge(file) === large).sort();
   for (const name of names.filter((file) => items.some((item) => isFileOf(file, item))))
     hash.update(await readFile(path.join(outputDir, name)));
   return hash.digest("hex").slice(0, 8);
@@ -109,6 +124,17 @@ const cameraOf = ({ turn: [tilt, yaw], zoom, motion }) => {
   const { turn } = MOTIONS[motion];
   return turn && { camera: { tilt, yaw, turn, zoom } };
 };
+
+/** The still to show when nothing moves, large. */
+async function drawLarge(tracer, item, square) {
+  const started = performance.now();
+  const motion = MOTIONS[item.motion];
+  const pose = { ...item, ...motion.pose(motion.states[0]) };
+  const rgba = await tracer.trace(pose, { ...LARGE, box: square });
+  const body = await encodeStill(rgba, LARGE.size, LARGE.quality);
+  await writeFile(path.join(outputDir, `${item.file}-large.webp`), body);
+  console.log(item.file, `large ${Math.round((performance.now() - started) / 1000)} s`);
+}
 
 async function draw(tracer, item, square) {
   const motion = MOTIONS[item.motion];
@@ -164,19 +190,29 @@ async function main() {
   try {
     for (const name of only.length ? only : names) {
       const items = set.filter((item) => item.name === name);
+      if (largeOnly) {
+        for (const item of items) await drawLarge(tracer, item, catalog[name].square);
+        catalog[name] = { ...catalog[name], large: await versionOf(items, true) };
+        await saveCatalog(catalog);
+        continue;
+      }
       const drawn = missingOnly && isDrawn(await readdir(outputDir), items);
       if (drawn && catalog[name]) continue;
       const [dark] = items;
       const motion = MOTIONS[dark.motion];
       const poses = Array.from({ length: 9 }, (_, i) => ({ ...dark, ...clipPose(motion, i / 8) }));
       const square = await squareOf(tracer, poses);
-      for (const item of drawn ? [] : items) await draw(tracer, item, square);
+      for (const item of drawn ? [] : items) {
+        await draw(tracer, item, square);
+        await drawLarge(tracer, item, square);
+      }
       catalog[name] = {
         motion: dark.motion,
         square,
         ...cameraOf(dark),
         accent: dark.accent ?? accents(dark.tint),
         version: await versionOf(items),
+        large: await versionOf(items, true),
       };
       await saveCatalog(catalog);
     }

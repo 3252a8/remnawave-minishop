@@ -35,3 +35,24 @@ export async function contactSheet(browser, { drawn, grain, sheetPath }) {
   await page.screenshot({ path: sheetPath, fullPage: true });
   await page.close();
 }
+
+/** The screen pictures as a phone (390x844) and a computer (1440x900) crop them. */
+export async function screenSheet(browser, { drawn, sheetPath }) {
+  const page = await browser.newPage({ viewport: { width: 1816, height: 900 } });
+  const cell = (width, height) => (picture) =>
+    `<figure style="width:${width}px;height:${height}px;background-image:url(${dataUrl(picture.body)})" class="${picture.tone}"><b>${picture.name}</b></figure>`;
+  const rows = ["dark", "light"].flatMap((tone) => {
+    const tones = drawn.filter((picture) => picture.tone === tone);
+    return [tones.map(cell(144, 312)), tones.map(cell(294, 184))];
+  });
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>
+    body{margin:0;padding:8px;background:#777;font:12px Arial}
+    div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+    figure{margin:0;position:relative;background:center/cover no-repeat}
+    b{position:absolute;left:6px;top:6px;color:#111;font-weight:400}
+    .dark b{color:#fff}
+  </style>${rows.map((row) => `<div>${row.join("")}</div>`).join("")}`);
+  await page.waitForLoadState("load");
+  await page.screenshot({ path: sheetPath, fullPage: true });
+  await page.close();
+}
