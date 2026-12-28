@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import shutil
@@ -13,6 +14,9 @@ from pydantic import JsonValue, ValidationError
 from config.webapp_themes_models import WebappTheme, WebappThemesConfig
 
 from .archive import content_digest
+from .builder import BUILDER_FILENAME
+from .builder_entry import MIGRATED_SHEET
+from .css import CUSTOM_LAYER, LEGACY_LAYER
 from .effects import effects_allowed
 from .models import (
     BUILTINS,
@@ -20,34 +24,29 @@ from .models import (
     InstalledTheme,
     LibraryOut,
     PackageError,
+    PackageMetadata,
     Registry,
     ThemeInstallation,
 )
-from .paths import atomic_model, confined, registry_lock
+from .paths import atomic_bytes, confined, read_json, registry_lock
 from .preview_storage import PREVIEW_NAME, preview_file, preview_url
+from .registry_files import read_state, write_state
 
 logger = logging.getLogger(__name__)
 
 
 def read_registry(root: Path) -> Registry:
-    path = confined(root, "_registry/current.json")
-    if not path.exists():
-        return Registry()
-    if path.stat().st_size > 8 * 1024 * 1024:
-        raise PackageError("registry_invalid", status=500)
     try:
-        return Registry.model_validate_json(path.read_bytes())
+        return read_state(root)
     except (ValidationError, ValueError) as exc:
         raise PackageError("registry_invalid", status=500) from exc
 
 
-def write_registry(root: Path, state: Registry) -> None:
+def write_registry(root: Path, state: Registry, *, older_from: Path | None = None) -> None:
     if state.schema_version == 1:
         original = confined(root, "_registry/current.json")
         backup = confined(root, "_registry/before-effects-v2.json")
         if original.is_file() and not backup.exists():
-            from .paths import atomic_bytes
-
             atomic_bytes(backup, original.read_bytes())
         state.schema_version = 2
     state.retired = {
@@ -58,13 +57,20 @@ def write_registry(root: Path, state: Registry) -> None:
     # Receipts are small and bounded; installed operation records provide the
     # long-lived result after receipt retention.
     state.completed = dict(list(state.completed.items())[-256:])
-    atomic_model(confined(root, "_registry/current.json"), state)
+    write_state(root, state, older_from=older_from)
 
 
 def effective_theme(key: str, entry: InstalledTheme) -> WebappTheme:
     data = entry.original.model_dump(mode="json")
     for field, value in entry.overrides.items():
-        if field in {"tokens", "variants"} and isinstance(value, dict):
+        if field == "use_primary_accent" and entry.source.kind == "builder":
+            # The settings say whether the accent is the shop's. The library writes the value of
+            # every theme at every save, so an earlier one would outlive the accent it was for.
+            continue
+        if field == "looks" and isinstance(value, dict):
+            # An owner's look over the package's: a newer version still brings the rest.
+            data[field] = {**(data.get(field) or {}), **value}
+        elif field in {"tokens", "variants"} and isinstance(value, dict):
             original = data.get(field) or {}
             if field == "variants":
                 for variant, changed in value.items():
@@ -80,6 +86,7 @@ def effective_theme(key: str, entry: InstalledTheme) -> WebappTheme:
         elif field not in {
             "key",
             "css_file",
+            "base_css_file",
             "css_variables",
             "css_variables_by_variant",
             "assets_version",
@@ -88,6 +95,8 @@ def effective_theme(key: str, entry: InstalledTheme) -> WebappTheme:
     data["key"] = key
     if entry.original.css_file:
         data["css_file"] = f"revisions/{entry.digest}/{entry.original.css_file}"
+    if entry.original.base_css_file:
+        data["base_css_file"] = f"revisions/{entry.digest}/{entry.original.base_css_file}"
     data["assets_version"] = max(1, int(entry.digest[:12], 16))
     return WebappTheme.model_validate(data)
 
@@ -140,6 +149,32 @@ def asset_path(root: Path, relative: Path) -> tuple[Path, str, str, str]:
     return path, "", "", ""
 
 
+def css_layer(root: Path, digest: str, resource: str = "") -> str:
+    """The cascade layer a theme's style sheet is served in.
+
+    Packages of theme_api 2 (declared, or built from settings: ``builder.json``)
+    get ``theme.custom``. Everything older (packages of theme_api 1 or without a
+    declared one, themes placed on the server) gets ``core.base``, the layer of
+    the core, so the cascade between them and the core is what it was before the
+    layers. So does the sheet a theme of the older format brought into the editor
+    (``migrated.css`` beside ``builder.json``): it stays under the parameters.
+    """
+    if not digest:
+        return LEGACY_LAYER
+    if confined(root, f"_packages/{digest}/{BUILDER_FILENAME}").is_file():
+        return LEGACY_LAYER if resource == MIGRATED_SHEET else CUSTOM_LAYER
+    try:
+        metadata_file = confined(root, f"_packages/{digest}/theme-package.json")
+        metadata = (
+            PackageMetadata.model_validate(read_json(metadata_file))
+            if metadata_file.is_file()
+            else PackageMetadata()
+        )
+    except (OSError, ValueError):
+        return LEGACY_LAYER
+    return CUSTOM_LAYER if metadata.compatibility.theme_api >= 2 else LEGACY_LAYER
+
+
 def owner_overrides(original: WebappTheme, changed: WebappTheme) -> dict[str, object]:
     old = original.model_dump(mode="json")
     new = changed.model_dump(mode="json")
@@ -148,6 +183,7 @@ def owner_overrides(original: WebappTheme, changed: WebappTheme) -> dict[str, ob
         if field in {
             "key",
             "css_file",
+            "base_css_file",
             "css_variables",
             "css_variables_by_variant",
             "assets_version",
@@ -264,6 +300,10 @@ def check_generation(state: Registry, expected: int | None) -> None:
 
 
 def library(root: Path, catalog: WebappThemesConfig) -> LibraryOut:
+    # Both read the registry through this module.
+    from .owner_look import has_look
+    from .placed import theme_source
+
     state = read_registry(root)
     writable = os.access(root if root.exists() else root.parent, os.W_OK)
     result = LibraryOut(
@@ -285,6 +325,10 @@ def library(root: Path, catalog: WebappThemesConfig) -> LibraryOut:
             item.effects_digest = entry.effects_digest
             item.effects_enabled = effects_allowed(state, theme.key, entry)
             item.can_rollback = bool(entry.history)
+            item.has_builder = (
+                confined(root, f"_packages/{entry.digest}") / BUILDER_FILENAME
+            ).is_file()
+            item.has_hidden_look = item.has_builder and has_look(entry.overrides)
             item.modified = (
                 content_digest(confined(root, f"_packages/{entry.digest}")) != entry.digest
             )
@@ -299,6 +343,13 @@ def library(root: Path, catalog: WebappThemesConfig) -> LibraryOut:
             if entry.adopted_digest and legacy.is_dir():
                 item.modified = item.modified or content_digest(legacy) != entry.adopted_digest
         else:
+            if theme.key not in BUILTINS:
+                # The name of the folder may differ from the key; a theme the shop shows
+                # without a folder of its own has neither.
+                with contextlib.suppress(PackageError):
+                    folder, placed = theme_source(root, state, theme.key)
+                    item.has_builder = (folder / BUILDER_FILENAME).is_file()
+                    item.has_hidden_look = item.has_builder and has_look(placed.overrides)
             override = preview_file(root, theme.key)
             preview = root / theme.key / "preview.webp"
             if override.is_file():
@@ -339,6 +390,9 @@ def collect_garbage(root: Path, *, now: float | None = None) -> None:
             for digest, until in versions.items()
             if until > now
         )
+        from .compat_store import collect_reports
+
+        collect_reports(root, referenced, now=now)
         folder = confined(root, "_packages")
         if not folder.exists():
             return

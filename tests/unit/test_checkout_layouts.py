@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from bot.app.web.webapp.contract_schemas import WebappBootstrapConfigOut
 from bot.middlewares.i18n import is_valid_locale_language_code
-from bot.services.checkout_layout_assets import (
+from bot.services.appearance_assets import (
     CHECKOUT_ASSET_MAX_BYTES,
     CheckoutAssetError,
     prepare_checkout_asset,
@@ -457,12 +457,15 @@ def _old_showcase_copy(**fields: Any) -> dict[str, Any]:
 def test_a_template_saved_before_this_version_looks_the_same() -> None:
     old = _old_showcase_copy()
     payload = layout_payload(resolve_layout(old, key="winter", name=old["name"]))
-    # The base is lit and wide now and has its own gift; the copy takes none of it.
+    # The base is lit and wide now and has its own gift; the copy takes none of it. Its
+    # look of schema 1 (a relaxed window) is its special style now, on.
     assert payload == {
         **old,
+        "schema_version": 2,
         "backdrop": "none",
         "surface": THEME_SURFACE,
         "typography": {**old["typography"], "title_font": "theme"},
+        "special_style": {"enabled": True, "density": "relaxed"},
     }
     # Once the owner picked a light it stays, and a partial draft still follows its base.
     assert resolve_layout({**old, "backdrop": "tariff"}, key="x").backdrop == "tariff"

@@ -571,11 +571,13 @@ async def admin_themes_save_route(request: web.Request) -> web.Response:
 
     try:
         config = WebappThemesConfig.model_validate(catalog)
+        # A theme may name tokens of its own, so what they hold is known only when written.
+        config, _changed = ensure_webapp_core_themes(
+            config, settings.WEBAPP_PRIMARY_COLOR or "#00fe7a"
+        )
+        config = _bump_theme_asset_versions(config, previous_config)
     except (ValidationError, ValueError) as exc:
         return _error(400, "invalid_webapp_themes_config", str(exc))
-
-    config, _changed = ensure_webapp_core_themes(config, settings.WEBAPP_PRIMARY_COLOR or "#00fe7a")
-    config = _bump_theme_asset_versions(config, previous_config)
 
     try:
         await asyncio.to_thread(

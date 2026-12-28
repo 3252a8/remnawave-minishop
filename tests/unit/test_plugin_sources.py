@@ -288,3 +288,75 @@ def test_repository_download_checks_size_without_content_length() -> None:
         assert exc.value.status == 413
 
     asyncio.run(scenario())
+
+
+def test_the_blocks_a_theme_may_hide() -> None:
+    """A view on two points of a screen is one block; on two screens, two."""
+    slots = [
+        {
+            "id": "a",
+            "view": "strip",
+            "target": "user.home.subscription",
+            "label": "Status",
+            "placement": "before",
+            "order": 77,
+        },
+        {"id": "b", "view": "strip", "target": "user.home.summary", "label": "Status"},
+        {"id": "c", "view": "strip", "target": "user.invite.gifts", "label": "Status"},
+        {"id": "d", "view": "old", "target": "user.profile.actions"},
+        {"id": "e", "view": "nope", "target": "admin.dashboard"},
+        "broken",
+    ]
+    assert plugin_packages._user_blocks("lbw", {"user": {"slots": slots}}) == [
+        {
+            "block": f"plugin.lbw.{view}",
+            "screen": screen,
+            "label": label,
+            "target": target,
+            "placement": placement,
+            "order": 77 if screen == "home" else 100,
+        }
+        for view, screen, label, target, placement in (
+            ("strip", "home", "Status", "user.home.subscription", "before"),
+            ("strip", "invite", "Status", "user.invite.gifts", "after"),
+            ("old", "settings", "old", "user.profile.actions", "after"),
+        )
+    ]
+    assert plugin_packages._user_blocks("lbw", None) == []
+
+
+def test_the_pages_a_plugin_puts_in_the_menu() -> None:
+    frontend = {
+        "user": {
+            "pages": [
+                {"id": "wheel", "label": "Wheel", "view": "wheel"},
+                {"id": "status", "label": "Status", "navigation": "hidden"},
+                {"id": "event", "label": "Event", "navigation": "section", "parent": "invite"},
+                {"id": "quests", "label": "Quests", "navigation": "primary"},
+                {"label": "No id"},
+            ]
+        }
+    }
+    assert plugin_packages._user_pages("lbw", frontend) == [
+        {"id": "lbw:wheel", "label": "Wheel"},
+        {"id": "lbw:quests", "label": "Quests"},
+    ]
+    assert plugin_packages._user_pages("lbw", None) == []
+    assert plugin_packages._user_pages("lbw", {"user": {"pages": "nope"}}) == []
+
+
+def test_the_events_a_plugin_signals_to_the_look() -> None:
+    frontend = {
+        "user": {
+            "appearance_events": [
+                {"id": "holiday", "label": "Holiday", "i18nKey": "wheel_holiday"},
+                {"id": "sale", "label": "Sale"},
+                "broken",
+            ]
+        }
+    }
+    assert plugin_packages._appearance_events("lbw", frontend) == [
+        {"id": "lbw.holiday", "label": "Holiday", "i18nKey": "wheel_holiday"},
+        {"id": "lbw.sale", "label": "Sale", "i18nKey": ""},
+    ]
+    assert plugin_packages._appearance_events("lbw", None) == []

@@ -7,6 +7,7 @@ import json
 import shutil
 import time
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -20,6 +21,10 @@ from .archive import (
     extract_archive,
     inspect_collection,
 )
+from .builder import BUILDER_FILENAME, BUILDER_THEME_API, read_builder
+from .builder_entry import STYLE_FILE, short_descriptor, starting_builder
+from .builder_revisions import discard_draft, editor_overrides
+from .compat_store import annotate_candidates
 from .css import fork_css
 from .models import (
     BUILTINS,
@@ -27,6 +32,7 @@ from .models import (
     MAX_ARCHIVE,
     MAX_EXPANDED,
     Candidate,
+    Compatibility,
     ExportRequest,
     ImportRecord,
     InstalledTheme,
@@ -49,6 +55,12 @@ from .registry import (
     require_capacity,
     write_registry,
 )
+
+# The default theme: the one built-in theme without builder.json, the others are built from it.
+DEFAULT_BUILTIN = "dark"
+# A name of its own: the older core reads every ``record.json`` strictly before an import,
+# and after a return to it the records of this core would stop its imports.
+IMPORT_RECORD = "import.json"
 
 
 def operation_dir(root: Path, operation_id: str) -> Path:
@@ -75,11 +87,11 @@ def create_import(root: Path, actor: int, source: ThemeSource) -> ImportRecord:
                 continue
             if now - folder.stat().st_mtime > IMPORT_TTL:
                 shutil.rmtree(confined(imports, folder.name))
-            elif (folder / "record.json").exists():
-                record = ImportRecord.model_validate_json((folder / "record.json").read_bytes())
+            elif (folder / IMPORT_RECORD).exists():
+                record = ImportRecord.model_validate_json((folder / IMPORT_RECORD).read_bytes())
                 if record.state in {"downloading", "validating"} and now - record.created_at > 120:
                     record.state, record.error = "failed", "import_interrupted"
-                    atomic_model(folder / "record.json", record)
+                    atomic_model(folder / IMPORT_RECORD, record)
                 if record.state in {"downloading", "validating", "ready"}:
                     active += 1
         if active >= 4:
@@ -95,14 +107,14 @@ def create_import(root: Path, actor: int, source: ThemeSource) -> ImportRecord:
         )
         directory = operation_dir(root, record.id)
         directory.mkdir(mode=0o700)
-        atomic_model(directory / "record.json", record)
+        atomic_model(directory / IMPORT_RECORD, record)
         return record
 
 
 def get_import(root: Path, operation_id: str, actor: int) -> ImportRecord:
     folder = operation_dir(root, operation_id)
     try:
-        record = ImportRecord.model_validate_json((folder / "record.json").read_bytes())
+        record = ImportRecord.model_validate_json((folder / IMPORT_RECORD).read_bytes())
     except (OSError, ValidationError) as exc:
         raise PackageError("import_not_found", status=404) from exc
     if record.actor != actor:
@@ -119,6 +131,37 @@ def get_import(root: Path, operation_id: str, actor: int) -> ImportRecord:
     return record
 
 
+def _editor_source(
+    previous: InstalledTheme | None, source: ThemeSource, package: Path
+) -> ThemeSource | None:
+    """The source of a theme of the editor that takes in its own ZIP and stays one.
+
+    The owner downloads the theme, changes its files and installs them back: with
+    ``builder.json`` the editor opens it as before. A repository is a source of updates of
+    its own, and a package without the settings leaves the editor nothing to open.
+    """
+    if previous is None or source.kind != "archive" or not (package / BUILDER_FILENAME).is_file():
+        return None
+    made_here = (v.source for v in [previous, *previous.history] if v.source.kind == "builder")
+    return next(made_here, None)
+
+
+def _annotate_editor_themes(root: Path, record: ImportRecord, candidates: list[Candidate]) -> None:
+    """Says of a package that it would take a theme of the editor out of the editor."""
+    entries = read_registry(root).entries
+    for candidate in candidates:
+        entry = entries.get(candidate.key)
+        if candidate.error or entry is None or entry.source.kind != "builder":
+            continue
+        folder = candidate_folder(root, record.id, candidate.path)
+        if _editor_source(entry, record.source, folder) is None:
+            candidate.warnings.append(
+                "editor_theme_repository"
+                if (folder / BUILDER_FILENAME).is_file()
+                else "editor_theme_replaced"
+            )
+
+
 def inspect_import(root: Path, record: ImportRecord, body: bytes) -> ImportRecord:
     folder = operation_dir(root, record.id)
     try:
@@ -128,10 +171,15 @@ def inspect_import(root: Path, record: ImportRecord, body: bytes) -> ImportRecor
         for candidate in candidates:
             if candidate.key in BUILTINS:
                 candidate.error, candidate.detail = "protected_theme", candidate.key
+        _annotate_editor_themes(root, record, candidates)
+        annotate_candidates(root, folder / "files", candidates)
         record.candidates, record.state = candidates, "ready"
     except PackageError as exc:
         record.state, record.error, record.detail = "failed", exc.code, exc.detail
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
+        # Its text names the folder of the server.
+        record.state, record.error, record.detail = "failed", "import_failed", exc.strerror or ""
+    except ValueError as exc:
         record.state, record.error, record.detail = "failed", "import_failed", str(exc)[:300]
     with registry_lock(root):
         current = get_import(root, record.id, record.actor)
@@ -141,7 +189,7 @@ def inspect_import(root: Path, record: ImportRecord, body: bytes) -> ImportRecor
             return current
         if record.state == "failed" and (folder / "files").exists():
             shutil.rmtree(confined(folder, "files"))
-        atomic_model(folder / "record.json", record)
+        atomic_model(folder / IMPORT_RECORD, record)
     return record
 
 
@@ -151,7 +199,7 @@ def fail_import(root: Path, record: ImportRecord, error: PackageError) -> None:
         if current.state == "cancelled":
             return
         current.state, current.error, current.detail = "failed", error.code, error.detail
-        atomic_model(operation_dir(root, record.id) / "record.json", current)
+        atomic_model(operation_dir(root, record.id) / IMPORT_RECORD, current)
 
 
 def cancel_import(root: Path, operation_id: str, actor: int) -> ImportRecord:
@@ -161,7 +209,7 @@ def cancel_import(root: Path, operation_id: str, actor: int) -> ImportRecord:
             raise PackageError("import_already_installed", status=409)
         previous_state = record.state
         record.state = "cancelled"
-        atomic_model(operation_dir(root, operation_id) / "record.json", record)
+        atomic_model(operation_dir(root, operation_id) / IMPORT_RECORD, record)
         files = operation_dir(root, operation_id) / "files"
         if previous_state not in {"downloading", "validating"} and files.exists():
             shutil.rmtree(confined(operation_dir(root, operation_id), "files"))
@@ -228,6 +276,9 @@ def install_import(
                 ):
                     raise PackageError("theme_modified_on_server", choice.key, 409)
                 entry.overrides = previous.overrides
+                if own := _editor_source(previous, record.source, folder):
+                    entry.source = own
+                    entry.overrides = editor_overrides(previous.overrides)
                 entry.history = [
                     InstalledVersion.model_validate(
                         previous.model_dump(
@@ -290,8 +341,11 @@ def install_import(
             state.entries[candidate.key] = entry
         state.completed[receipt] = keys
         write_registry(root, state)
+        for key in keys:
+            # Unsaved changes over the replaced version would hide the installed one.
+            discard_draft(root, key)
         record.state, record.installed = "installed", keys
-        atomic_model(operation_dir(root, operation_id) / "record.json", record)
+        atomic_model(operation_dir(root, operation_id) / IMPORT_RECORD, record)
         return MutationOut(generation=state.generation, keys=keys)
 
 
@@ -321,6 +375,9 @@ def remove_theme(root: Path, key: str, generation: int, active_key: str) -> Muta
         del state.entries[key]
         preview_file(root, key).unlink(missing_ok=True)
         write_registry(root, state)
+        # Left behind, it would open in the next theme of this key and keep its pictures
+        # from being deleted.
+        discard_draft(root, key)
         return MutationOut(generation=state.generation, keys=[key])
 
 
@@ -354,7 +411,13 @@ def rollback_theme(root: Path, key: str, generation: int) -> MutationOut:
         return MutationOut(generation=state.generation, keys=[key])
 
 
-def export_themes(root: Path, request: ExportRequest) -> bytes:
+def export_themes(
+    root: Path,
+    request: ExportRequest,
+    extra: Mapping[str, Mapping[str, bytes]] | None = None,
+) -> bytes:
+    """A ZIP of the themes; ``extra`` adds files a theme names outside its package
+    (``theme_files.py``: ``{key: {"media/<sha>.<ext>": bytes}}``)."""
     if len(set(request.keys)) != len(request.keys) or (request.new_key and len(request.keys) != 1):
         raise PackageError("invalid_export_selection")
     if request.new_key in BUILTINS and request.new_key not in request.keys:
@@ -388,6 +451,9 @@ def export_themes(root: Path, request: ExportRequest) -> bytes:
                 if not path.is_file() or not (allowed_file(path) or declared_script):
                     continue
                 name = path.relative_to(folder).as_posix()
+                if name == STYLE_FILE and key in BUILTINS and (folder / BUILDER_FILENAME).is_file():
+                    # The source of a look the core draws, not CSS of the theme's own.
+                    continue
                 content = path.read_bytes()
                 if name == "theme.json":
                     source_theme = WebappTheme.model_validate_json(content)
@@ -415,10 +481,30 @@ def export_themes(root: Path, request: ExportRequest) -> bytes:
                     data.pop("variant_alias_for", None)
                     if entry:
                         data["css_file"] = entry.original.css_file
+                        data["base_css_file"] = entry.original.base_css_file
                         data["assets_version"] = entry.original.assets_version
+                    builder = read_builder(folder)
+                    if builder is None and entry is None and key == DEFAULT_BUILTIN:
+                        builder = starting_builder(data)
+                        settings = builder.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+                        output[f"{new_key}/{BUILDER_FILENAME}"] = settings.encode()
+                    if builder is not None:
+                        # The settings travel in builder.json; theme.json keeps the rest.
+                        data = short_descriptor(data, builder)
+                    data = {name: value for name, value in data.items() if value is not None}
                     content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode()
                 elif path.suffix.lower() == ".css" and (request.new_key or key in BUILTINS):
                     content = fork_css(content.decode("utf-8"), key, new_key, name).encode("utf-8")
+                output[f"{new_key}/{name}"] = content
+            if key in BUILTINS - {"light"} and not package_metadata_path.is_file():
+                # A built-in theme's copy is a package of the author's from the start.
+                own = PackageMetadata(
+                    version="1.0.0", compatibility=Compatibility(theme_api=BUILDER_THEME_API)
+                )
+                output[f"{new_key}/theme-package.json"] = (
+                    own.model_dump_json(indent=2, exclude_defaults=True) + "\n"
+                ).encode()
+            for name, content in (extra or {}).get(key, {}).items():
                 output[f"{new_key}/{name}"] = content
             captured = preview_file(root, key)
             if captured.is_file():

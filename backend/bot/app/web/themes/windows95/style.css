@@ -42,6 +42,7 @@
   --info-border: #000080;
   --blue: #000080;
   --radius: 0px;
+  --radius-pill: 0px;
   --font-sans: "MS Sans Serif", Tahoma, "Segoe UI", sans-serif;
   --font-logo: "Press Start 2P", "Pixel Cyr", "MS Sans Serif", Tahoma, "Segoe UI", sans-serif;
   --font-mono: Consolas, "Courier New", monospace;
@@ -129,10 +130,43 @@
   background: var(--bg) !important;
 }
 
-.theme-key-windows95 *,
+.theme-key-windows95:not([data-radius="roles"]) *,
 .theme-key-windows95 *::before,
 .theme-key-windows95 *::after {
   border-radius: 0 !important;
+}
+
+/* The corners a theme gives by roles reach all that has a role. What the core draws round
+   whatever the roles are — the menu, dots, avatars, marks — stays square. */
+.theme-key-windows95[data-radius="roles"]
+  :is(
+    .bottom-nav,
+    .nav-seg,
+    .nav-topbar,
+    .nav-sheet,
+    .nav-fab,
+    .nav-fab-toggle,
+    .nav-head-button,
+    .nav-sheet-toggle,
+    [data-part="nav.item"],
+    .attention-dot,
+    .settings-avatar,
+    .ticket-message-avatar,
+    .ui-spinner,
+    .checkout-promo-clear,
+    .support-choice-item,
+    .co-carousel-dot,
+    .co-pair-arrow,
+    .co-progress > *,
+    .co-term-bar,
+    svg
+  ) {
+  border-radius: 0 !important;
+}
+
+/* The caption follows the corners a theme gives to the cards. */
+.theme-key-windows95[data-radius="roles"] :is(.card, .dialog-card)::before {
+  border-radius: var(--radius-card) var(--radius-card) 0 0 !important;
 }
 
 /* Only replace named pictograms. Respect the size requested by the control:
@@ -399,6 +433,12 @@
   --win95-button-icon: url("/webapp-theme-assets/windows95/icons/menu.png?v=9");
 }
 
+/* On the round button of the menu the black glyph takes the colour of the text there. */
+.theme-key-windows95 .nav-fab-toggle svg.lucide-menu {
+  background: var(--accent-contrast);
+  mask: var(--win95-button-icon) center / contain no-repeat;
+}
+
 .theme-key-windows95 svg.lucide-monitor {
   --win95-button-icon: url("/webapp-theme-assets/windows95/icons/monitor.png?v=9");
 }
@@ -586,11 +626,31 @@
   border-width: 2px;
   border-style: solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: var(--panel);
   box-shadow:
     inset 1px 1px 0 #dfdfdf,
     inset -1px -1px 0 #808080;
+}
+
+/* The form of a request fills its window, the choice of the language its row of «Settings»: a
+   frame of their own closed on the words. */
+.theme-key-windows95 .settings-row .language-select-trigger,
+.theme-key-windows95 :is(.support-create-card, .help-desk-form) .support-create-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* So are the green and the olive of the state of the devices: 4.3:1 and 3.6:1 → 6:1. */
+.theme-key-windows95.theme-variant-light
+  :is(.devices-summary-card, .devices-places-card, .devices-rows-card, .devices-focus-card, .settings-tile, .settings-values, .settings-channel) {
+  --success-text: #004800;
+  --warning-text: #3f3f00;
+}
+
+/* The olive name of the admin's row on grey is deepened in the light scheme: 3.6:1 → 6:1. */
+.theme-key-windows95.theme-variant-light .settings-row-admin strong {
+  color: color-mix(in srgb, var(--warning-text) 65%, #000000);
 }
 
 .theme-key-windows95 .dialog-card,
@@ -610,7 +670,7 @@ body:has(.theme-key-windows95) .admin-select-content {
   border-style: solid;
   border-color: #ffffff #404040 #404040 #ffffff;
   border-radius: 0 !important;
-  background: #c0c0c0;
+  background: var(--panel, #c0c0c0);
   box-shadow:
     inset 1px 1px 0 #dfdfdf,
     inset -1px -1px 0 #808080,
@@ -653,6 +713,17 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
   margin: -18px -18px 14px;
 }
 
+/* «Bonuses»: the envelope and the ticket are cut to a shape of their own, which a caption
+   would cross; the line of a promo code has less padding than a card. */
+.theme-key-windows95
+  .card:is(.referral-letter, .referral-envelope, .code-ticket, .code-torn-body, .code-torn-stub)::before {
+  content: none;
+}
+
+.theme-key-windows95 .card.code-line::before {
+  margin: -6px -6px 6px;
+}
+
 .theme-key-windows95 .btn,
 .theme-key-windows95 .co-icon-button,
 .theme-key-windows95 .co-stepper-button,
@@ -670,7 +741,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
   min-height: 34px;
   border: 2px solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: var(--panel);
   color: var(--text);
   box-shadow:
@@ -689,7 +759,7 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
       inset -1px -1px 0 #808080 !important;
   }
 
-  .theme-key-windows95 .bottom-nav button {
+  .theme-key-windows95 .bottom-nav button:not(:where([data-nav-active] .active)) {
     min-height: 34px !important;
     border: 2px solid !important;
     border-color: #ffffff #404040 #404040 #ffffff !important;
@@ -701,9 +771,9 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
       inset -1px -1px 0 #808080 !important;
   }
 
-  .theme-key-windows95 .bottom-nav button.active {
+  .theme-key-windows95:not([data-nav-active]) .bottom-nav button.active {
     background: var(--accent) !important;
-    color: #ffffff !important;
+    color: var(--accent-contrast, #ffffff) !important;
     border-color: #ffffff #404040 #404040 #ffffff !important;
   }
 
@@ -742,8 +812,8 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 .theme-key-windows95 .support-select-item[data-highlighted],
 .theme-key-windows95 .support-select-item[data-selected],
 .theme-key-windows95 .install-app-button.active {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--accent-own, var(--accent));
+  color: var(--accent-contrast, #ffffff);
 }
 
 /* ---------- New webapp surfaces: support, purchase info, password login ---------- */
@@ -794,7 +864,7 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 }
 
 .theme-key-windows95 .link-button:hover:not(:disabled),
-.theme-key-windows95 .support-status-tabs-trigger:hover {
+.theme-key-windows95 .support-status-tabs-trigger:not([data-state="active"]):hover {
   background: color-mix(in srgb, var(--accent) 16%, var(--panel));
 }
 
@@ -811,7 +881,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 .theme-key-windows95 .ticket-card::before {
   inset: 0 auto 0 0;
   width: 4px;
-  border-radius: 0;
   background: var(--ticket-accent, var(--accent));
 }
 
@@ -845,7 +914,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 
 .theme-key-windows95 .ticket-message-bubble,
 .theme-key-windows95 .ticket-message-row--outgoing .ticket-message-bubble {
-  border-radius: 0;
   color: #000000;
 }
 
@@ -879,14 +947,14 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 
 .theme-key-windows95 .install-platform-trigger:hover,
 .theme-key-windows95 .install-app-button:hover:not(:disabled):not(.active) {
-  background: #dfdfdf;
+  background: var(--panel-2);
   transform: none;
 }
 
 .theme-key-windows95 .install-app-button.active,
 .theme-key-windows95 .install-app-button.active:hover:not(:disabled) {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--accent-own, var(--accent));
+  color: var(--accent-contrast, #ffffff);
   border-color: #404040 #ffffff #ffffff #404040;
   box-shadow:
     inset 1px 1px 0 #000000,
@@ -922,13 +990,13 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] svg {
 }
 
 body:has(.theme-key-windows95) .install-platform-content {
-  background: #c0c0c0;
+  background: var(--panel, #c0c0c0);
 }
 
 body:has(.theme-key-windows95) .install-platform-item[data-highlighted],
 body:has(.theme-key-windows95) .install-platform-item[data-selected] {
-  background: var(--accent);
-  color: #ffffff !important;
+  background: var(--accent-own, var(--accent));
+  color: var(--accent-contrast, #ffffff) !important;
 }
 
 .theme-key-windows95 .install-feature-star.attention-dot {
@@ -948,13 +1016,19 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   color: var(--accent);
 }
 
+/* The heading of a promo code on dark grey: the accent made for the buttons does not read
+   there, so the lighter one for words, an owner's accent included (below). */
+.theme-key-windows95.theme-variant-dark .card-heading-accent {
+  color: var(--accent-readable);
+}
+
 .theme-key-windows95 .traffic-top strong {
   color: var(--muted);
 }
 
 .theme-key-windows95 .btn-primary,
 .theme-key-windows95 .bottom-nav button.active {
-  color: #ffffff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .progress {
@@ -975,10 +1049,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .progress[data-state="reached"],
 .theme-key-windows95 :is(.traffic-card-depleted, .premium-traffic-card-limited) .progress {
   --win-fill: var(--danger);
-}
-
-.theme-key-windows95 .language-select-item {
-  border-radius: 0;
 }
 
 .theme-key-windows95 .settings-profile {
@@ -1008,12 +1078,8 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 
 .theme-key-windows95 .language-select-item[data-highlighted],
 .theme-key-windows95 .language-select-item[data-selected] {
-  background: var(--accent);
-  color: #ffffff !important;
-}
-
-.theme-key-windows95 .field-error-tooltip {
-  border-radius: 0;
+  background: var(--accent-own, var(--accent));
+  color: var(--accent-contrast, #ffffff) !important;
 }
 
 .theme-key-windows95 .admin-screen-wrap {
@@ -1037,7 +1103,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   border-width: 2px;
   border-style: solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: var(--admin-surface);
   box-shadow:
     inset 1px 1px 0 #dfdfdf,
@@ -1052,12 +1117,12 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 
 .theme-key-windows95 .admin-header {
   background: var(--win-caption);
-  color: #ffffff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .admin-header-title h2,
 .theme-key-windows95 .admin-header-title small {
-  color: #ffffff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .admin-nav-item,
@@ -1069,7 +1134,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .admin-language-trigger {
   border: 2px solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: var(--admin-surface);
   color: var(--admin-text);
   box-shadow:
@@ -1120,7 +1184,7 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .admin-tabs-trigger[data-state="active"],
 .theme-key-windows95 .admin-revenue-period-btn.is-active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast, #ffffff);
   border-color: #ffffff #404040 #404040 #ffffff;
 }
 
@@ -1137,10 +1201,9 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   padding: 3px 6px;
   border: 2px solid;
   border-color: #404040 #ffffff #ffffff #404040;
-  border-radius: 0;
   background: #ffffff;
   color: #000000;
-  font: 13px "MS Sans Serif", Tahoma, "Segoe UI", sans-serif;
+  font: 13px var(--font-ui);
   line-height: 1.35;
   box-shadow:
     inset 1px 1px 0 #000000,
@@ -1306,7 +1369,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .ui-sortable-item.is-drop-target::before {
   top: -7px;
   height: 2px;
-  border-radius: 0;
   background: #000080;
   box-shadow:
     0 1px 0 #ffffff,
@@ -1358,7 +1420,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 }
 
 .theme-key-windows95 .admin-config-alert-dot {
-  border-radius: 0;
   background: #808000;
   box-shadow:
     1px 1px 0 #ffffff,
@@ -1372,7 +1433,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .admin-config-alert-link {
   border: 2px solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: #c0c0c0;
   color: #000000;
   box-shadow:
@@ -1399,14 +1459,9 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   color: #808080;
 }
 
-.theme-key-windows95 .admin-cn-badge,
-.theme-key-windows95 .admin-badge {
-  border-radius: 0;
-}
-
 .theme-key-windows95 ::selection {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast, #ffffff);
 }
 
 .theme-key-windows95 .btn:focus-visible,
@@ -1581,13 +1636,13 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 
 .theme-key-windows95 .admin-screen-wrap a:not(.admin-btn):not(.admin-nav-item),
 .theme-key-windows95 a:not(.btn):not(.bottom-nav button):not([class*="-trigger"]) {
-  color: var(--accent);
+  color: var(--win-link, var(--accent));
   text-decoration: underline;
 }
 
 .theme-key-windows95 .admin-screen-wrap a:not(.admin-btn):not(.admin-nav-item):visited,
 .theme-key-windows95 a:not(.btn):not(.bottom-nav button):not([class*="-trigger"]):visited {
-  color: #800080;
+  color: var(--win-visited, #800080);
 }
 
 /* ---------- Newer webapp surfaces: telegram banner, traffic /
@@ -1600,7 +1655,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   border-width: 2px;
   border-style: solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: var(--panel);
   color: var(--text);
   box-shadow:
@@ -1615,7 +1669,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
   border-width: 2px;
   border-style: solid;
   border-color: #ffffff #404040 #404040 #ffffff;
-  border-radius: 0;
   background: var(--panel);
   box-shadow:
     inset 1px 1px 0 #dfdfdf,
@@ -1634,7 +1687,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .referral-tariff-dropdown summary:hover .premium-server-help-icon,
 .theme-key-windows95 .referral-tariff-dropdown[open] .premium-server-help-icon {
   padding: 0;
-  border-radius: 0;
   background: transparent;
   color: var(--text);
 }
@@ -1644,11 +1696,6 @@ body:has(.theme-key-windows95) .install-platform-item[data-selected] {
 .theme-key-windows95 .language-select-item[data-highlighted] .language-select-item-check,
 .theme-key-windows95 .language-select-item[data-selected] .language-select-item-check {
   filter: brightness(0) invert(1);
-}
-
-/* Login-screen language trigger: square the rounded chip. */
-.theme-key-windows95 .auth-language-trigger {
-  border-radius: 0;
 }
 
 /* ---------- Newer surfaces: attention badges, resumable payments, promo
@@ -1890,7 +1937,7 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .admin-settings-search-result:focus-visible,
 .theme-key-windows95 .admin-settings-search-result.is-active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast, #ffffff);
 }
 
 .theme-key-windows95 .admin-setting.is-search-highlighted {
@@ -2032,10 +2079,10 @@ body:has(.theme-key-windows95) .app-toast {
   .co-tile-name
 ) {
   justify-self: start;
-  background: var(--accent);
+  background: var(--accent-own, var(--accent));
   box-shadow:
-    -4px 0 0 var(--accent),
-    4px 0 0 var(--accent);
+    -4px 0 0 var(--accent-own, var(--accent)),
+    4px 0 0 var(--accent-own, var(--accent));
   color: var(--accent-contrast);
 }
 
@@ -2601,7 +2648,10 @@ body:has(.theme-key-windows95) .app-toast {
    the home screen only. The scrollable list and dialogs paint their own surfaces. */
 .theme-key-windows95 {
   --win-paper: url("/webapp-theme-assets/windows95/harbor-day.png");
-  --win-caption: #000080;
+  /* The blue of the captions and the bars: the accent of a theme that has one of its own
+     (--theme-accent), and the text over it. */
+  --win-caption: var(--theme-accent, #000080);
+  --win-caption-ink: var(--theme-button-text, #fff);
   --win-bar: var(--win-caption);
   --win-ink: #000070;
   --win-field: #fff;
@@ -2612,12 +2662,29 @@ body:has(.theme-key-windows95) .app-toast {
 
 .theme-key-windows95.theme-variant-dark {
   --win-paper: url("/webapp-theme-assets/windows95/harbor-night.png");
-  --win-bar: #77beff;
-  --win-caption: #183e80;
+  --win-bar: var(--theme-accent, #77beff);
+  --win-caption: var(--theme-accent, #183e80);
   --win-ink: #9edbff;
+  /* The colours of a link by day do not read on dark grey. */
+  --win-link: var(--win-ink);
+  --win-visited: #dcb0ff;
   --win-field: #17191f;
   --win-bevel: inset 1px 1px #85868b, inset -1px -1px #000, inset 2px 2px #55565d, inset -2px -2px #16171c;
   --win-inset: inset 1px 1px #000, inset -1px -1px #85868b, inset 2px 2px #16171c, inset -2px -2px #55565d;
+}
+
+/* The words in a colour (the shop's name in the menu, a heading) are of a theme's own accent
+   too, as light or as dark as it takes to read on the grey. */
+@supports (color: oklch(from red l c h)) {
+  .theme-key-windows95 {
+    --win-ink-own: oklch(from var(--theme-accent) min(l, 0.36) c h);
+    --win-ink: var(--win-ink-own, #000070);
+  }
+
+  .theme-key-windows95.theme-variant-dark {
+    --win-ink-own: oklch(from var(--theme-accent) max(l, 0.8) c h);
+    --win-ink: var(--win-ink-own, #9edbff);
+  }
 }
 
 .theme-key-windows95 .home-screen {
@@ -2636,7 +2703,7 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .login-brand h1 {
   font-size: clamp(18px, 6vw, 40px);
   line-height: 1.3;
-  color: #fff;
+  color: var(--win-caption-ink);
   text-shadow: 2px 2px #000044;
   background: var(--win-caption);
   padding: .18em .35em;
@@ -2644,6 +2711,15 @@ body:has(.theme-key-windows95) .app-toast {
   overflow-wrap: anywhere;
   outline: 1px dotted white;
   outline-offset: -3px;
+}
+
+/* The cabinet is a column of 440 px up to a computer's width: a name sized by the screen
+   broke its words and lost its first line over the edge. */
+@media (min-width: 440px) and (max-width: 1023.98px) {
+  .theme-key-windows95 .home-brand h1,
+  .theme-key-windows95 .login-brand h1 {
+    font-size: 27px;
+  }
 }
 
 .theme-key-windows95 .home-brand .brand-mark {
@@ -2671,6 +2747,8 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .home-bottom .card::before,
 .theme-key-windows95 .settings-profile::before,
 .theme-key-windows95 .device-card::before,
+.theme-key-windows95 .card:is(.devices-places-card, .devices-rows-card, .devices-focus-card, .devices-tile, .devices-none)::before,
+.theme-key-windows95 .card:is(.settings-tile, .settings-values, .settings-channel, .settings-look, .settings-foot)::before,
 .theme-key-windows95 .install-step::before,
 .theme-key-windows95 .install-subscription-card::before {
   content: none;
@@ -2680,17 +2758,18 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .home-bottom .home-compact-summary {
   background: var(--win-caption);
   box-shadow: var(--win-bevel);
-  color: white;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .home-bottom :is(.status-card, .home-compact-summary)
   :is(.sub-status, .compact-status-copy, .sub-status p, .sub-status-details, .meta-separator, .auto-renew-copy) {
-  color: white;
+  color: var(--win-caption-ink);
   opacity: 1;
 }
 
 .theme-key-windows95 .home-bottom:has(.traffic-card-depleted) .status-card,
 .theme-key-windows95 .home-bottom .status-card-warning {
+  --win-caption-ink: #fff;
   background: #803300;
 }
 
@@ -2742,7 +2821,6 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .payment-method-select-trigger,
 .theme-key-windows95 .checkout-tariff-card .checkout-tariff-toggle {
   border: 0;
-  border-radius: 0;
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--win-bevel);
@@ -2773,7 +2851,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .payment-method-select-item[data-highlighted] {
-  color: #fff;
+  color: var(--win-caption-ink);
   background: var(--win-caption);
 }
 
@@ -2800,16 +2878,21 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .admin-btn-primary:not(:disabled),
 .theme-key-windows95 .install-app-button.active {
   background-color: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
   outline: 1px solid #000;
 }
 
-.theme-key-windows95 .bottom-nav button.active,
+/* The text over the accent a theme of the editor on this base names. */
+.theme-key-windows95 .btn-primary:not(:disabled) {
+  color: var(--theme-button-text, #fff);
+}
+
+.theme-key-windows95:not([data-nav-active]) .bottom-nav button.active,
 .theme-key-windows95 .admin-nav-item.active {
   border-color: #404040 #fff #fff #404040 !important;
   background: var(--win-caption) !important;
   box-shadow: inset 1px 1px #000 !important;
-  color: #fff !important;
+  color: var(--win-caption-ink) !important;
   font-weight: 700;
 }
 
@@ -2833,7 +2916,7 @@ body:has(.theme-key-windows95) .app-toast {
 
 .theme-key-windows95 .admin-header {
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .app-header.accent-title,
@@ -2843,7 +2926,7 @@ body:has(.theme-key-windows95) .app-toast {
   border: 2px solid var(--panel);
   box-shadow: var(--win-bevel);
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .support-ticket-screen > .support-ticket-card {
@@ -2875,11 +2958,11 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .support-ticket-state-card .screen-heading :is(h1, h2, p, small) {
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .app-header.accent-title :is(strong, h1, a) {
-  color: white;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .install-topbar {
@@ -2904,12 +2987,12 @@ body:has(.theme-key-windows95) .app-toast {
 
 .theme-key-windows95 .ticket-message-row--outgoing .ticket-message-bubble {
   background: var(--win-caption);
-  color: white;
+  color: var(--win-caption-ink);
   box-shadow: var(--win-bevel);
 }
 
 .theme-key-windows95 .ticket-message-row--outgoing .ticket-message-bubble a {
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .support-message-scroll {
@@ -2959,7 +3042,7 @@ body:has(.theme-key-windows95) .app-toast {
   margin: -14px -14px 0;
   padding: 0;
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 /* Size the end cell from the caption height. The title spans both columns
@@ -2989,14 +3072,14 @@ body:has(.theme-key-windows95) .app-toast {
   font-size: 15px;
   line-height: 20px;
   font-weight: 700;
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head:has(> .dialog-close-button) :is(.dialog-title-copy, .support-mobile-title) p,
 .theme-key-windows95 .dialog-card:not(.checkout) > .dialog-head .payment-checkout-header > p {
   margin-top: 4px;
   line-height: 20px;
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .dialog-card.admin-dialog:is(.support-ticket-dialog, .support-ticket-tools) > .dialog-head:has(> .dialog-close-button) {
@@ -3019,7 +3102,7 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .dialog-card:not(.checkout):has(> .dialog-head .subscription-purchase-description-header)::before,
 .theme-key-windows95 .co-window[data-pictured]::before {
   content: attr(data-dialog-title);
-  color: #fff;
+  color: var(--win-caption-ink);
   background: var(--win-caption) url("/webapp-theme-assets/windows95/icons/card.png?v=9") 6px center / 16px no-repeat;
   text-indent: 28px;
   font-size: 13px;
@@ -3070,6 +3153,11 @@ body:has(.theme-key-windows95) .app-toast {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The cross stands on the caption: the bar of the steps has no place beside it to run under. */
+.theme-key-windows95 .checkout > .dialog-head:has(> .dialog-close-button) .co-progress {
+  margin-right: 0;
+}
+
 .theme-key-windows95 .co-window[data-window="split"] > .dialog-body-scroll {
   margin-top: calc(-1 * var(--win95-bar));
 }
@@ -3092,13 +3180,13 @@ body:has(.theme-key-windows95) .app-toast {
   padding: 0 46px 0 var(--co-order-pad);
   align-items: center;
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 :is(.ui-color-picker-head, .image-viewer-toolbar, .partner-tour-head) {
   padding: 2px 6px;
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .compact-traffic-help {
@@ -3216,7 +3304,7 @@ body:has(.theme-key-windows95) .app-toast {
 
 .theme-key-windows95 .checkout:not([data-accent]) .btn-primary {
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .checkout[data-accent] .btn-primary:not(:disabled) {
@@ -3231,7 +3319,7 @@ body:has(.theme-key-windows95) .app-toast {
   max-height: 16px;
 }
 
-.theme-key-windows95 :is(.appearance-preferences-card, .library-theme-card, .cb-card, .broadcast-control-panel,
+.theme-key-windows95 :is(.appearance-preferences-card, .appearance-general, .library-theme-card, .cb-card, .broadcast-control-panel,
   .bulk-actions, .admin-users-bulk-popover, .admin-users-bulk-sheet, .admin-kpi-tile, .admin-setting-card,
   .admin-list-toolbar, .admin-dialog, .admin-popover-content) {
   border: none;
@@ -3240,7 +3328,7 @@ body:has(.theme-key-windows95) .app-toast {
   box-shadow: var(--win-bevel);
 }
 
-.theme-key-windows95 :is(.card-preview-wrap, .cb-card-preview, .admin-table-wrap, .bulk-menu) {
+.theme-key-windows95 :is(.card-preview-wrap, .cb-card-preview, .builder-card-preview, .admin-table-wrap, .bulk-menu) {
   box-shadow: var(--win-inset);
   background-color: var(--win-field);
 }
@@ -3250,9 +3338,9 @@ body:has(.theme-key-windows95) .app-toast {
   outline-offset: -4px;
 }
 
-.theme-key-windows95 :is(.preview-active, .cb-card-active, .bulk-option:hover, .bulk-option:focus-visible) {
+.theme-key-windows95 :is(.preview-active, .cb-card-active, .builder-card-active, .bulk-option:hover, .bulk-option:focus-visible) {
   background: var(--win-caption);
-  color: white;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .admin-table thead th {
@@ -3310,7 +3398,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .ticket-message-row--outgoing {
-  --ticket-bubble-text: white;
+  --ticket-bubble-text: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .ticket-message-row--incoming {
@@ -3322,7 +3410,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .support-ticket-detail-header :is(h1, h2, strong, small, .ticket-detail-meta) {
-  color: white;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .support-ticket-screen .support-message-scroll,
@@ -3359,7 +3447,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .home-bottom .status-card .auto-renew-copy :is(small, strong) {
-  color: white;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .ui-checkbox {
@@ -3371,12 +3459,12 @@ body:has(.theme-key-windows95) .app-toast {
 
 .theme-key-windows95 .ui-checkbox:is([data-state="checked"], [data-state="indeterminate"]) {
   background: var(--win-caption);
-  color: white;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .ui-checkbox svg.lucide-check {
   background: none;
-  color: white !important;
+  color: var(--win-caption-ink) !important;
   stroke: currentColor !important;
 }
 
@@ -3386,7 +3474,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .admin-main :is(.cb-chip, .cb-sketch, .cb-look-views button)[aria-pressed="true"] {
-  color: white;
+  color: var(--win-caption-ink);
   background: var(--win-caption);
   box-shadow: var(--win-inset);
 }
@@ -3425,7 +3513,6 @@ body:has(.theme-key-windows95) .app-toast {
   width: 44px;
   height: 24px;
   border: 0;
-  border-radius: 0;
   padding: 2px;
   background: var(--win-field);
   box-shadow: var(--win-inset);
@@ -3433,7 +3520,7 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 :is(.notification-preferences__switch, .balance-recurring-switch, .admin-switch-root)[data-state="checked"] {
-  background: #000080;
+  background: var(--theme-accent, #000080);
   filter: none;
 }
 
@@ -3443,7 +3530,7 @@ body:has(.theme-key-windows95) .app-toast {
   left: 6px;
   width: 12px;
   height: 10px;
-  background: white;
+  background: var(--theme-button-text, white);
   clip-path: polygon(0 40%, 33% 70%, 100% 0, 100% 30%, 33% 100%, 0 70%);
 }
 
@@ -3456,7 +3543,6 @@ body:has(.theme-key-windows95) .app-toast {
   width: 20px;
   height: 20px;
   margin: 0;
-  border-radius: 0;
   background: repeating-linear-gradient(to right, #808080 0 1px, #fff 1px 2px, transparent 2px 4px)
     center / 6px 10px no-repeat #c0c0c0;
   box-shadow: inset 1px 1px white, inset -1px -1px #000, inset -2px -2px #808080;
@@ -3481,12 +3567,12 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .cb-editor-dialog > .dialog-head {
-  color: #fff;
+  color: var(--win-caption-ink);
   background: var(--win-caption);
 }
 
 .theme-key-windows95 .cb-editor-dialog > .dialog-head :is(h2, h3, .dialog-title, .cb-editor-state) {
-  color: #fff;
+  color: var(--win-caption-ink);
 }
 
 .theme-key-windows95 .cb-editor-main {
@@ -3502,7 +3588,7 @@ body:has(.theme-key-windows95) .app-toast {
 .theme-key-windows95 .cb-editor .cb-rail-item[aria-current],
 .theme-key-windows95 .cb-editor .cb-tabs-trigger[data-state="active"] {
   background: var(--win-caption);
-  color: #fff;
+  color: var(--win-caption-ink);
   box-shadow: var(--win-inset);
   --admin-muted: #fff;
   --admin-text: #fff;
@@ -3510,5 +3596,85 @@ body:has(.theme-key-windows95) .app-toast {
 }
 
 .theme-key-windows95 .cb-editor .cb-rail-item[aria-current] svg:not(.lucide) {
-  color: white;
+  color: var(--win-caption-ink);
+}
+
+/* ---------- Words that read on every surface of both schemes ---------- */
+
+/* The accent of the night scheme is made for buttons: as text on dark grey it is too dark
+   (2.2:1), so words take a lighter one of the same hue, an owner's accent included. */
+.theme-key-windows95.theme-variant-dark {
+  --accent-readable: color-mix(in srgb, var(--accent) 40%, #ffffff);
+}
+
+.theme-key-windows95.theme-variant-dark .option-row:not(.active) .promo-price-pair,
+.theme-key-windows95.theme-variant-dark .option-row:not(.active) em,
+.theme-key-windows95.theme-variant-dark
+  :is(
+    .tariff-action-meta em,
+    .change-email-step,
+    .partner-kicker,
+    .auth-legal-links a,
+    .help-topic-icon,
+    .balance-topup-body .balance-presets button.active,
+    .referral-bonus-summary svg.lucide
+  ) {
+  color: var(--accent-readable);
+}
+
+/* The step of the tour is written on a caption bar, in its blue the words were not seen. */
+.theme-key-windows95 .partner-tour-head .partner-tour-step {
+  color: var(--win-caption-ink);
+}
+
+/* The chosen row is filled with the accent: its price and small print take the row's ink. */
+.theme-key-windows95 .option-row.active :is(small, em, .promo-price-pair) {
+  color: inherit;
+}
+
+/* Fields stay white in both schemes, and so do the signs in them. */
+.theme-key-windows95 .balance-amount-field > div > b,
+.theme-key-windows95 .support-choice-trigger svg.lucide {
+  color: #404040;
+}
+
+/* Small print right on the desktop, not on a grey panel. */
+.theme-key-windows95.theme-variant-light .auth-card-wrap .auth-legal .auth-legal-links a:not(.btn),
+.theme-key-windows95.theme-variant-light
+  :is(
+    .auth-legal-intro,
+    .auth-legal-links,
+    .auth-language-trigger,
+    .status-topbar p,
+    .status-section > h2,
+    .status-footer small
+  ) {
+  color: var(--text);
+  opacity: 1;
+}
+
+/* Green on a green of its own: the word is deepened by day, as the olive of the admin's row. */
+.theme-key-windows95.theme-variant-light .gift-status.activated {
+  color: color-mix(in srgb, var(--success-text) 65%, #000000);
+}
+
+/* What a payment bought is written on a fill of its own colour, in small print. */
+.theme-key-windows95.theme-variant-light .admin-payment-purchase {
+  color: color-mix(in srgb, var(--purchase-color) 40%, #000000);
+}
+
+/* The counters of the partner's tabs, as those of the support's. */
+.theme-key-windows95 .partner-tabs-trigger b {
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* The caption bar of a card is a row of its own, not a cell of the card's grid. */
+.theme-key-windows95 .status-overview.card::before {
+  grid-column: 1 / -1;
+}
+
+/* A server's dot tells its state; only unread marks are red. */
+.theme-key-windows95 .status-dot.attention-dot {
+  background: var(--attention-dot-color);
 }

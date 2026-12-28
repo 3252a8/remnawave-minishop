@@ -89,6 +89,18 @@ try {
   surface('shell.background', screen);
   surface('home.header.surface', isolate(document.querySelector('.home-brand')));
   surface('home.card.surface', isolate(document.querySelector('.status-card')));
+  // The mock was taken before the parts of the contract: a layer stands on those it has.
+  const parts = { 'shell': '.app-shell', 'shell.screen': '.phone-screen',
+    'nav': '.bottom-nav', 'home.subscription': '.status-card' };
+  for (const [name, selector] of Object.entries(parts)) {
+    const part = document.querySelector(selector);
+    if (!part || !config.targets.includes(name)) continue;
+    const layer = document.createElement('theme-layer');
+    layer.setAttribute('data-theme-effect-target', name);
+    layer.setAttribute('aria-hidden', 'true');
+    if (getComputedStyle(part).position === 'static') part.style.position = 'relative';
+    part.append(layer);
+  }
   const module = await import(config.entry);
   if (!controller.signal.aborted) {
     instance = await module.mount(host, config.context);
@@ -147,6 +159,10 @@ def _context(theme, variant: str) -> dict[str, object]:
         "colors": {name: value for name, value in tokens.items() if isinstance(value, str)},
         "language": "en",
         "reducedMotion": False,
+        # The mock is the home screen of a customer with a running subscription.
+        "screen": "home",
+        "sub": "active",
+        "traffic": "ok",
     }
 
 
@@ -191,7 +207,9 @@ def effects_preview(root: Path, key: str, actor: int, operation_id: str = "") ->
         '<meta http-equiv="Content-Security-Policy" '
         f'content="{html.escape(_policy(nonce), quote=True)}">'
         "<style>.theme-effect-surface{position:absolute;inset:0;overflow:hidden;"
-        "border-radius:inherit;pointer-events:none;z-index:-1}</style>"
+        "border-radius:inherit;pointer-events:none;z-index:-1}"
+        "theme-layer{position:absolute;inset:0;z-index:1;display:block;overflow:hidden;"
+        "border-radius:inherit;pointer-events:none}</style>"
         f"{styles}"
         f'<script nonce="{nonce}" type="module">const config = {payload};\n{BOOTSTRAP}</script>'
     )

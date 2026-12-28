@@ -3,6 +3,7 @@ import hashlib
 import re
 import string
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +12,13 @@ from aiohttp import web
 from bot.app.web.context import (
     get_settings,
 )
-from bot.services.checkout_layout_schema import (
+from config.checkout_art import (
     CHECKOUT_FIGURES,
     CHECKOUT_OBJECTS,
     CHECKOUT_PICTURES,
 )
 from config.settings import Settings
+from config.theme_packages.builder_background import BACKGROUND_DESIGNS
 
 from .asset_paths import APP_ROOT, ASSET_DIR
 from .constants import ROBOTS_TX
@@ -26,6 +28,11 @@ _TEXT_FILE_CACHE: dict[tuple[str, bool], tuple[int, int, str]] = {}
 _BINARY_FILE_CACHE: dict[str, tuple[int, int, bytes]] = {}
 _GZIP_BODY_CACHE: dict[str, bytes] = {}
 _ASSET_NAME_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
+_CHUNK_IMPORTS_CACHE: dict[str, tuple[list[str], list[str]]] = {}
+# `import{a as b}from"./chunk.js"` and `import"./chunk.js"`; with a bracket, `import("./chunk.js")`.
+_CHUNK_IMPORT = re.compile(
+    r"""\b(?:from|import)\s*(\(?)\s*["']\./(subscription_webapp\.[A-Za-z0-9_.-]+\.js)["']"""
+)
 _I18N_PAYLOAD_CACHE: dict[tuple[int, str, tuple[tuple[str, int, int], ...]], dict[str, Any]] = {}
 _ASSET_NAME_CACHE_TTL_SECONDS = 30.0
 WEBAPP_HTML_CACHE_CONTROL = "no-store, no-cache, must-revalidate, max-age=0"
@@ -49,6 +56,18 @@ CHECKOUT_ART_SOURCE_DIR = APP_ROOT / "frontend" / "public" / "checkout-art"
 CHECKOUT_ART_FILENAMES = frozenset(
     {"grain.webp"}
     | {f"{name}-{tone}.webp" for name in CHECKOUT_PICTURES for tone in ("light", "dark")}
+)
+# The same pictures drawn for a whole screen: the backgrounds of themes.
+CHECKOUT_SCREEN_FILENAMES = CHECKOUT_ART_FILENAMES - {"grain.webp"}
+# The forms of the background ``shapes`` of a theme and the garland of its effects.
+BACKGROUND_SHAPE_FILENAMES = frozenset(
+    [
+        f"{name}-{tone}.webp"
+        for name in BACKGROUND_DESIGNS["shapes"]
+        if name != "figures"  # the glass of the media library has files of its own
+        for tone in ("light", "dark")
+    ]
+    + [f"garland-{part}.webp" for part in ("wire", "even", "odd")]
 )
 CHECKOUT_GLASS_NAMES = frozenset({*CHECKOUT_FIGURES, *CHECKOUT_OBJECTS})
 CHECKOUT_GLASS_TYPES = {"webp": "image/webp", "mp4": "video/mp4"}
@@ -152,6 +171,26 @@ async def checkout_art_asset_route(request: web.Request) -> web.Response:
     if not settings.WEBAPP_ENABLED or filename not in CHECKOUT_ART_FILENAMES:
         raise web.HTTPNotFound(text="checkout_art_not_found")
     return _checkout_art_response(filename, "image/webp")
+
+
+async def checkout_screen_asset_route(request: web.Request) -> web.Response:
+    """A built-in picture drawn for a whole screen, versioned in the same way."""
+
+    settings: Settings = get_settings(request)
+    filename = str(request.match_info.get("filename") or "")
+    if not settings.WEBAPP_ENABLED or filename not in CHECKOUT_SCREEN_FILENAMES:
+        raise web.HTTPNotFound(text="checkout_art_not_found")
+    return _checkout_art_response(f"screen/{filename}", "image/webp")
+
+
+async def background_shape_asset_route(request: web.Request) -> web.Response:
+    """A rendered form of the background ``shapes``; the style sheet names its version."""
+
+    settings: Settings = get_settings(request)
+    filename = str(request.match_info.get("filename") or "")
+    if not settings.WEBAPP_ENABLED or filename not in BACKGROUND_SHAPE_FILENAMES:
+        raise web.HTTPNotFound(text="checkout_art_not_found")
+    return _checkout_art_response(f"shapes/{filename}", "image/webp")
 
 
 async def checkout_glass_asset_route(request: web.Request) -> web.Response:
@@ -433,6 +472,43 @@ def _resolve_webapp_js_asset_name() -> str:
         kind="js",
         base_name="subscription_webapp",
     )
+
+
+def _webapp_chunk_imports(asset_name: str) -> tuple[list[str], list[str]]:
+    """The files a file of the Mini App imports at its start and those it opens later.
+
+    A file's name changes with its content, so the answer is kept by name.
+    """
+    cached = _CHUNK_IMPORTS_CACHE.get(asset_name)
+    if cached is not None:
+        return cached
+    try:
+        source = (ASSET_DIR / asset_name.partition("?")[0]).read_text(encoding="utf-8")
+    except OSError:
+        return [], []
+    if len(_CHUNK_IMPORTS_CACHE) >= 256:
+        _CHUNK_IMPORTS_CACHE.clear()
+    found = _CHUNK_IMPORT.findall(source)
+    imports = [name for later, name in found if not later], [name for later, name in found if later]
+    _CHUNK_IMPORTS_CACHE[asset_name] = imports
+    return imports
+
+
+def _webapp_startup_chunk_names(js_asset_name: str, home_views: Iterable[str] = ()) -> list[str]:
+    """The files the first screen needs besides the main bundle, with all they import.
+
+    The browser learns of an import only from the file it has downloaded, one round trip
+    late for every step, unless the shell names them. ``home_views`` are the views of the
+    home screen the theme chose: the shell stays hidden until their code is there.
+    """
+    views = tuple(f"subscription_webapp.Home{view.capitalize()}View." for view in home_views)
+    names = [js_asset_name]
+    for name in names:
+        # The list grows while it is read: what a file imports is read in its turn.
+        now, later = _webapp_chunk_imports(name)
+        wanted = [*now, *(chunk for chunk in later if chunk.startswith(views))]
+        names.extend(chunk for chunk in dict.fromkeys(wanted) if chunk not in names)
+    return names[1:]
 
 
 def _resolve_webapp_admin_js_asset_name() -> str:

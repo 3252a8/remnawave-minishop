@@ -58,10 +58,13 @@ from .assets import (
     webapp_logo_route,
     webapp_uploaded_logo_route,
 )
+from .assets_looks import look_css_route
 from .assets_static import (
+    background_shape_asset_route,
     checkout_art_asset_route,
     checkout_font_asset_route,
     checkout_glass_asset_route,
+    checkout_screen_asset_route,
     flag_font_asset_route,
 )
 from .auth import (
@@ -330,6 +333,7 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     )
     app.router.add_get("/subscription_webapp_admin.css", admin_css_asset_route)
     app.router.add_get(r"/webapp-theme-css/{path:.+}", theme_css_asset_route)
+    app.router.add_get(r"/webapp-looks/{name:[a-z0-9]+(?:-[a-z0-9]+)?}.css", look_css_route)
     app.router.add_get(r"/webapp-theme-assets/{path:.+}", theme_asset_route)
     app.router.add_get(
         r"/provider-logos/{filename:[A-Za-z0-9_-]+\.png}",
@@ -338,6 +342,12 @@ def setup_subscription_webapp_routes(app: web.Application) -> None:
     app.router.add_get("/fonts/TwemojiCountryFlags.woff2", flag_font_asset_route)
     app.router.add_get(r"/fonts/{filename:[A-Za-z-]+\.woff2}", checkout_font_asset_route)
     app.router.add_get(r"/checkout-art/{filename:[a-z-]+\.webp}", checkout_art_asset_route)
+    app.router.add_get(
+        r"/checkout-art/screen/{filename:[a-z-]+\.webp}", checkout_screen_asset_route
+    )
+    app.router.add_get(
+        r"/checkout-art/shapes/{filename:[a-z-]+\.webp}", background_shape_asset_route
+    )
     app.router.add_get(
         r"/checkout-art/glass/{filename:[a-z0-9-]+\.(?:webp|mp4)}", checkout_glass_asset_route
     )

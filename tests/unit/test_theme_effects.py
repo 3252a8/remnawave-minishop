@@ -161,6 +161,36 @@ def test_export_reimport_restore_and_preview_do_not_transfer_consent(tmp_path: P
     assert not read_registry(restored).effects
 
 
+@pytest.mark.parametrize(
+    ("target", "known"),
+    [
+        ("shell.background", True),
+        ("home.subscription", True),
+        ("nav", True),
+        ("plugin.bonus-wheel.status-banner", True),
+        # The parts a layer may harm: fields, windows, the purchase; and a block no one has.
+        ("field", False),
+        ("dialog", False),
+        ("tile", False),
+        ("checkout.window", False),
+        ("nav.item", False),
+        ("plugin.bonus-wheel", False),
+        ('home.subscription"] , *', False),
+    ],
+)
+def test_a_layer_lies_only_on_the_parts_open_to_it(
+    tmp_path: Path, target: str, known: bool
+) -> None:
+    files = executable()
+    metadata = json.loads(files["ocean/theme-package.json"])
+    metadata["effects"]["targets"] = ["home.header.surface", target]
+    files["ocean/theme-package.json"] = json.dumps(metadata).encode()
+    [candidate] = ready(tmp_path, files).candidates
+    assert candidate.error == ("" if known else "invalid_theme_effects")
+    if not known:
+        assert target in candidate.detail
+
+
 def test_import_effect_preview_includes_styles_assets_and_real_surfaces(tmp_path: Path) -> None:
     files = executable()
     metadata = json.loads(files["ocean/theme-package.json"])

@@ -7,13 +7,15 @@ deleted copy can never leave another one without its base.
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from pydantic import ValidationError
 
+from bot.services.builder_common.diff import merge_fields, without_identity
+from bot.services.builder_common.errors import BuilderError, validation_place
+from bot.services.builder_common.keys import slugify_key as _slugify
+from bot.services.builder_common.keys import unique_key
 from bot.services.checkout_layout_builtins import (
     BUILTIN_LAYOUT_DATA,
     BUILTIN_LAYOUTS,
@@ -22,6 +24,7 @@ from bot.services.checkout_layout_builtins import (
 from bot.services.checkout_layout_schema import (
     ADDED_CHECKOUT_BLOCKS,
     CHECKOUT_BLOCK_VIEWS,
+    CHECKOUT_LAYOUT_SCHEMA_VERSION,
     CHECKOUT_SCENARIO_BLOCKS,
     CHECKOUT_SCREEN_ONLY_VIEWS,
     CHECKOUT_SCREEN_OWN_BLOCKS,
@@ -33,6 +36,7 @@ from bot.services.checkout_layout_schema import (
     CheckoutLayoutDraft,
     CheckoutScenarioOverride,
 )
+from bot.services.checkout_special_style import special_style_of, with_special_style
 from config.tariffs_config import TariffsConfig
 
 # Path segments of the admin API that can never be layout keys.
@@ -44,7 +48,6 @@ RESERVED_LAYOUT_KEYS = frozenset({*BUILTIN_LAYOUTS, "active", "import", "assets"
 _MERGED_FIELDS = ("window", "typography", "surface")
 _DRAFT_IDENTITY = ("key", "name", "based_on")
 _KEY_LIMIT = 40
-_PATH_PART = re.compile(r"[A-Za-z0-9_-]+")
 # Haptics of templates saved before it existed: they never vibrated.
 LEGACY_HAPTICS = "off"
 # A template that writes down every one of these fields but no `backdrop` was saved or
@@ -53,30 +56,14 @@ LEGACY_BACKDROP = "none"
 _WHOLE_FIELDS = frozenset(
     name for name, field in CheckoutLayout.model_fields.items() if field.is_required()
 ) - set(_DRAFT_IDENTITY)
-_PYDANTIC_TAGS = frozenset({"int", "str", "bool", "float", "dict", "list", "none"})
 
 
-class CheckoutLayoutError(ValueError):
+class CheckoutLayoutError(BuilderError):
     """A template that cannot be saved; `path` points at the offending field."""
-
-    def __init__(self, path: str, message: str) -> None:
-        super().__init__(message)
-        self.path = path
-        self.message = message
 
 
 def error_from_validation(exc: ValidationError, prefix: str = "") -> CheckoutLayoutError:
-    errors = exc.errors()
-    if not errors:
-        return CheckoutLayoutError(prefix, "invalid value")
-    parts = [prefix] if prefix else []
-    for part in errors[0]["loc"]:
-        # Union branches and dict keys add pydantic tags such as "int" or "[key]".
-        text = str(part)
-        if not _PATH_PART.fullmatch(text) or text in _PYDANTIC_TAGS:
-            break
-        parts.append(text)
-    return CheckoutLayoutError(".".join(parts), errors[0]["msg"])
+    return CheckoutLayoutError(*validation_place(exc, prefix))
 
 
 def is_builtin(key: str | None) -> bool:
@@ -92,15 +79,7 @@ def builtin_layout(key: str) -> CheckoutLayout:
 def merge_layout(base: Mapping[str, Any], draft: Mapping[str, Any]) -> dict[str, Any]:
     """Overlay a draft on a full layout: objects merge by field, block lists replace."""
 
-    merged = dict(base)
-    for field, value in draft.items():
-        if value is None:
-            continue
-        if field in _MERGED_FIELDS and isinstance(value, Mapping):
-            merged[field] = {**dict(base.get(field) or {}), **value}
-        else:
-            merged[field] = value
-    return merged
+    return merge_fields(base, draft, _MERGED_FIELDS)
 
 
 def _check_blocks(
@@ -246,6 +225,19 @@ def normalize_layout(layout: CheckoutLayout) -> CheckoutLayout:
     return layout.model_copy(update={"scenarios": scenarios})
 
 
+def _with_window_style(merged: dict[str, Any], values: Mapping[str, Any]) -> dict[str, Any]:
+    """The template's look: its `special_style` decides, the fields of schema 1 follow it.
+
+    A draft that writes the block down is taken by it; one that does not (a stored copy
+    of schema 1) gets the block its fields say over its base.
+    """
+
+    special = values.get("special_style")
+    if special is not None:
+        return with_special_style(merged, special)
+    return {**merged, "special_style": special_style_of(merged)}
+
+
 def resolve_layout(
     draft: CheckoutLayoutDraft | Mapping[str, Any],
     *,
@@ -265,13 +257,13 @@ def resolve_layout(
     values = draft.model_dump(exclude_none=True, exclude=set(_DRAFT_IDENTITY))
     if values.keys() >= _WHOLE_FIELDS:
         values.setdefault("backdrop", LEGACY_BACKDROP)
-    merged = merge_layout(BUILTIN_LAYOUT_DATA[based_on], values)
+    merged = _with_window_style(merge_layout(BUILTIN_LAYOUT_DATA[based_on], values), values)
     merged.update(
         {
             "key": key,
             "name": dict(name if name is not None else (draft.name or {})),
             "based_on": draft.based_on,
-            "schema_version": 1,
+            "schema_version": CHECKOUT_LAYOUT_SCHEMA_VERSION,
         }
     )
     try:
@@ -348,7 +340,7 @@ def stored_draft(
     (`legacy_stored_draft`), whatever its base does now.
     """
 
-    stored = draft.model_dump(mode="json", exclude_none=True, exclude=set(_DRAFT_IDENTITY))
+    stored = without_identity(draft, _DRAFT_IDENTITY)
     if layout is not None:
         stored.setdefault("haptics", layout.haptics)
     return stored
@@ -368,30 +360,28 @@ def flatten_draft(
 
     if base is None:
         return draft
-    inherited = base.model_dump(mode="json", exclude_none=True, exclude=set(_DRAFT_IDENTITY))
+    inherited = without_identity(base, _DRAFT_IDENTITY)
+    # The base's look is in its fields too: a draft that does not write the block down
+    # takes the look its own fields give over them.
+    inherited.pop("special_style", None)
     merged = merge_layout(inherited, stored_draft(draft))
     merged.update({"key": draft.key, "name": draft.name, "based_on": base.based_on or CLASSIC_KEY})
     return CheckoutLayoutDraft.model_validate(merged)
 
 
 def slugify_key(text: str) -> str:
-    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    slug = re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-_")
-    return slug[:_KEY_LIMIT].rstrip("-_")
+    return _slugify(text, _KEY_LIMIT)
 
 
 def unique_layout_key(candidates: Iterable[str], taken: Callable[[str], bool]) -> str:
     """The first candidate that gives a key, numbered when that key is already used."""
 
-    stem = next((slug for slug in map(slugify_key, candidates) if slug), "layout")
-    if stem not in RESERVED_LAYOUT_KEYS and not taken(stem):
-        return stem
-    for number in range(2, 10_000):
-        suffix = f"-{number}"
-        key = f"{stem[: _KEY_LIMIT - len(suffix)].rstrip('-_')}{suffix}"
-        if key not in RESERVED_LAYOUT_KEYS and not taken(key):
-            return key
-    raise CheckoutLayoutError("key", "no free layout key")
+    key = unique_key(
+        candidates, taken, reserved=RESERVED_LAYOUT_KEYS, limit=_KEY_LIMIT, fallback="layout"
+    )
+    if key is None:
+        raise CheckoutLayoutError("key", "no free layout key")
+    return key
 
 
 RESOLVED_BUILTINS: dict[str, CheckoutLayout] = {

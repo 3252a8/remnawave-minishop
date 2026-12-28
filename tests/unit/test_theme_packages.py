@@ -346,7 +346,7 @@ def test_actor_ttl_cancel_and_tampering(tmp_path: Path) -> None:
     with pytest.raises(PackageError, match="import_not_ready"):
         install(tmp_path, record)
     record.created_at = time.time() - 1900
-    (tmp_path / "_imports" / record.id / "record.json").write_text(record.model_dump_json())
+    (tmp_path / "_imports" / record.id / "import.json").write_text(record.model_dump_json())
     with pytest.raises(PackageError, match="import_expired"):
         get_import(tmp_path, record.id, 7)
 
@@ -373,6 +373,31 @@ def test_archive_paths_are_confined(tmp_path: Path, name: str) -> None:
         archive.writestr(info, "{}")
     with pytest.raises(PackageError):
         extract_archive(stream.getvalue(), tmp_path / "files")
+
+
+@pytest.mark.parametrize("method", [zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_a_damaged_archive_is_refused_and_frees_its_place(tmp_path: Path, method: int) -> None:
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", method) as archive:
+        archive.writestr("ocean/theme.css", bytes(range(256)) * 40)
+    body = bytearray(stream.getvalue())
+    start = 30 + len("ocean/theme.css")
+    body[start + 8 : start + 40] = b"\xff" * 32
+    record = inspect_import(
+        tmp_path, create_import(tmp_path, 7, ThemeSource(label="x.zip")), bytes(body)
+    )
+    assert record.state == "failed"
+    assert str(tmp_path) not in record.model_dump_json()
+
+
+def test_a_refusal_does_not_name_the_folders_of_the_server(tmp_path: Path) -> None:
+    index = {"schema_version": 1, "themes": [{"path": "ocean"}, {"path": "lost"}]}
+    files = package(prefix="ocean/")
+    files["minishop-themes.json"] = json.dumps(index).encode()
+    record = ready(tmp_path, files)
+    lost = next(item for item in record.candidates if item.path.endswith("lost"))
+    assert lost.error == "invalid_theme_manifest" and lost.detail.startswith("theme.json: ")
+    assert tmp_path.name not in record.model_dump_json()
 
 
 def test_symlink_zip_and_case_collisions(tmp_path: Path) -> None:

@@ -28,32 +28,36 @@
     <title>Subscription</title>
     <link rel="stylesheet" href="/subscription_webapp.css" />
     <style>
-      .app-boot-fallback {
-        min-height: 100dvh;
-        display: grid;
-        place-items: center;
-        padding: 24px;
-        background: #03070b;
-      }
-
-      .app-boot-fallback__spinner {
-        width: 28px;
-        height: 28px;
-        border: 2px solid rgba(242, 247, 244, 0.18);
-        border-top-color: var(--accent, #00fe7a);
-        border-radius: 999px;
-        animation: appBootSpin 0.8s linear infinite;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .app-boot-fallback__spinner {
-          animation: none;
+      /* The cascade layer of the core (frontend/src/lib/theme/layers.ts). */
+      @layer core.reset, core.base, core.looks, plugins, theme.style, theme.custom;
+      @layer core.base {
+        .app-boot-fallback {
+          min-height: 100dvh;
+          display: grid;
+          place-items: center;
+          padding: 24px;
+          background: #03070b;
         }
-      }
 
-      @keyframes appBootSpin {
-        to {
-          transform: rotate(360deg);
+        .app-boot-fallback__spinner {
+          width: 28px;
+          height: 28px;
+          border: 2px solid rgba(242, 247, 244, 0.18);
+          border-top-color: var(--accent, #00fe7a);
+          border-radius: 999px;
+          animation: appBootSpin 0.8s linear infinite;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .app-boot-fallback__spinner {
+            animation: none;
+          }
+        }
+
+        @keyframes appBootSpin {
+          to {
+            transform: rotate(360deg);
+          }
         }
       }
     </style>

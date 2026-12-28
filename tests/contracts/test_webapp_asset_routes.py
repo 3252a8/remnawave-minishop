@@ -75,6 +75,8 @@ def test_checkout_font_has_a_dedicated_static_route():
 def test_checkout_pictures_have_a_dedicated_static_route():
     assert _resolve("/checkout-art/wave-dark.webp") == "checkout_art_asset_route"
     assert _resolve("/checkout-art/grain.webp") == "checkout_art_asset_route"
+    assert _resolve("/checkout-art/screen/wave-dark.webp") == "checkout_screen_asset_route"
+    assert _resolve("/checkout-art/shapes/rings-dark.webp") == "background_shape_asset_route"
     assert _resolve("/checkout-art/glass/crystal-dark.webp") == "checkout_glass_asset_route"
     assert _resolve("/checkout-art/glass/signal1-light.mp4") == "checkout_glass_asset_route"
 
@@ -83,3 +85,12 @@ def test_information_pages_are_reached_only_after_fixed_webapp_routes():
     assert _resolve("/legal/terms") == "information_page_route"
     assert _resolve("/company/about") == "information_page_route"
     assert _resolve("/api/pages/company/about") == "information_page_content_route"
+
+
+def test_every_look_sheet_resolves():
+    # The home views and the effects have a hyphen in their names; a pattern without
+    # one left them to 404 behind the real server while the demo served them as files.
+    from bot.app.web.webapp.assets_looks import LOOK_STYLE_SHEETS
+
+    for name in LOOK_STYLE_SHEETS:
+        assert _resolve(f"/webapp-looks/{name}.css") == "look_css_route", name

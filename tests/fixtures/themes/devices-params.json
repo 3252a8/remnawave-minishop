@@ -1,0 +1,60 @@
+{
+  "devices": {
+    "blocks": [
+      {
+        "type": "summary",
+        "variant": "number",
+        "params": {
+          "count": true,
+          "figure": "builtin:router",
+          "status": {
+            "form": "badge",
+            "place": "heading",
+            "states": {
+              "available": { "text": "  Свободно {free} из {limit} ", "icon": "Sparkles", "color": "#ff6b8b" },
+              "reached": { "text": "   ", "color": "danger" },
+              "unlimited": {}
+            }
+          }
+        }
+      },
+      { "type": "topup", "hidden": true },
+      {
+        "type": "list",
+        "variant": "shelf",
+        "params": {
+          "free": "each",
+          "fields": [
+            { "type": "last_active" },
+            { "type": "hwid", "hidden": true },
+            { "type": "client", "hidden": false }
+          ],
+          "icon": false,
+          "actions": []
+        }
+      }
+    ],
+    "desktop": {
+      "blocks": [
+        { "type": "list", "variant": "cards", "params": { "icon": true, "actions": ["rename"] } },
+        { "type": "summary", "params": { "status": { "states": { "available": {} } } } }
+      ]
+    }
+  },
+  "params": {
+    "summary": {
+      "count": true,
+      "figure": "builtin:router",
+      "status": {
+        "form": "badge",
+        "place": "heading",
+        "states": {
+          "available": { "text": "Свободно {free} из {limit}", "icon": "Sparkles", "color": "#ff6b8b" },
+          "reached": { "color": "danger" }
+        }
+      }
+    },
+    "list": { "free": "each", "fields": ["last_active", "client"], "icon": false, "actions": [] }
+  },
+  "desktop_params": { "list": { "actions": ["rename"] } }
+}

@@ -941,6 +941,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/appearance/fonts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Appearance Font Upload */
+    post: operations["post_admin_appearance_font_upload_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/appearance/logo": {
     parameters: {
       query?: never;
@@ -3129,6 +3146,127 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/themes/builder": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Theme Builder Create */
+    post: operations["post_admin_theme_builder_create_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/builder/migrate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Theme Migrate */
+    post: operations["post_admin_theme_migrate_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/builder/migration/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Theme Migration */
+    get: operations["get_admin_theme_migration_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/builder/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Theme Builder Read */
+    get: operations["get_admin_theme_builder_read_route"];
+    /** Admin Theme Builder Publish */
+    put: operations["put_admin_theme_builder_publish_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/builder/{key}/adopt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Theme Adopt File */
+    post: operations["post_admin_theme_adopt_file_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/builder/{key}/css-check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Admin Theme Css Check */
+    post: operations["post_admin_theme_css_check_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/builder/{key}/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Admin Theme Builder Draft */
+    put: operations["put_admin_theme_builder_draft_route"];
+    post?: never;
+    /** Admin Theme Builder Draft Delete */
+    delete: operations["delete_admin_theme_builder_draft_delete_route"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/themes/export": {
     parameters: {
       query?: never;
@@ -3266,6 +3404,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/themes/library/{key}/compat": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Theme Compat */
+    get: operations["get_admin_theme_compat_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/themes/library/{key}/effects": {
     parameters: {
       query?: never;
@@ -3293,6 +3448,24 @@ export interface paths {
     /** Admin Theme Effects Preview */
     get: operations["get_admin_theme_effects_preview_route"];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/themes/library/{key}/look": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Theme Look */
+    get: operations["get_admin_theme_look_route"];
+    /** Admin Theme Look Save */
+    put: operations["put_admin_theme_look_save_route"];
     post?: never;
     delete?: never;
     options?: never;
@@ -4349,8 +4522,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Checkout Layout Asset */
-    get: operations["get_checkout_layout_asset_route"];
+    /** Theme Font */
+    get: operations["get_theme_font_route"];
     put?: never;
     post?: never;
     delete?: never;
@@ -10268,6 +10441,24 @@ export interface components {
        */
       username: string | null;
     };
+    /** AdoptFileOut */
+    AdoptFileOut: {
+      /** Url */
+      url: string;
+    };
+    /**
+     * AdoptFileRequest
+     * @description A file of the theme's package (a picture, a font) put into the media library.
+     */
+    AdoptFileRequest: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "picture" | "font";
+      /** Path */
+      path: string;
+    };
     /** AdvertisingReportOut */
     AdvertisingReportOut: {
       /** Attributed Users */
@@ -10310,6 +10501,35 @@ export interface components {
       returning_users: number;
       /** Trials */
       trials: number;
+    };
+    /**
+     * AppearancePictureTariff
+     * @description A tariff whose look is a picture.
+     */
+    AppearancePictureTariff: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+    };
+    /**
+     * AppearancePictureTheme
+     * @description A theme that names a picture: its current revision, its draft or an older revision.
+     */
+    AppearancePictureTheme: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+      /**
+       * Place
+       * @enum {string}
+       */
+      place: "current" | "draft" | "revision";
     };
     /** AudienceCatalog */
     AudienceCatalog: {
@@ -10818,6 +11038,1409 @@ export interface components {
        */
       valid_days: number;
     };
+    /**
+     * BlockOutline
+     * @description A line, a halo and a tint around a block's card; unset: the accent, 2 px, a halo of 3 px
+     *     and the tint.
+     */
+    BlockOutline: {
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /**
+       * Halo
+       * @default null
+       */
+      halo: number | null;
+      /**
+       * Tint
+       * @default null
+       */
+      tint: boolean | null;
+      /**
+       * Width
+       * @default null
+       */
+      width: number | null;
+    };
+    /**
+     * BlockPicture
+     * @description A glass figure or a picture on a block's card, under its content;
+     *     unset: at the right, in the size and the strength of its kind (``blockPicture.ts``).
+     */
+    BlockPicture: {
+      /**
+       * Side
+       * @default null
+       */
+      side: ("right" | "left") | null;
+      /**
+       * Size
+       * @default null
+       */
+      size: number | null;
+      /** Source */
+      source: string;
+      /**
+       * Strength
+       * @default null
+       */
+      strength: number | null;
+    };
+    /** BonusesArrangement */
+    BonusesArrangement: {
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /** BonusesLayout */
+    BonusesLayout: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** @default null */
+      desktop: components["schemas"]["BonusesArrangement"] | null;
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Phone Width */
+      phone_width?: {
+        [key: string]: number;
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** @default null */
+      spacing: components["schemas"]["HomeSpacing"] | null;
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /** BuilderBackground */
+    BuilderBackground: {
+      /**
+       * Kind
+       * @default null
+       */
+      kind: ("plain" | "dots" | "grid" | "light" | "scene" | "tariff" | "media" | "shapes") | null;
+      media?: components["schemas"]["BuilderBackgroundMedia"];
+      params?: components["schemas"]["BuilderBackgroundParams"];
+    };
+    /**
+     * BuilderBackgroundMedia
+     * @description The picture for each scheme and for a phone (below 1024 px); each falls back to dark.
+     *
+     *     ``figures``: the glass of the drawing ``figures`` of the shapes, the nearest first.
+     */
+    BuilderBackgroundMedia: {
+      /**
+       * Dark
+       * @default null
+       */
+      dark: string | null;
+      /**
+       * Figures
+       * @default null
+       */
+      figures: string[] | null;
+      /**
+       * Light
+       * @default null
+       */
+      light: string | null;
+      /**
+       * Phone
+       * @default null
+       */
+      phone: string | null;
+    };
+    /**
+     * BuilderBackgroundParams
+     * @description What a kind of background takes; the others are left as they are.
+     */
+    BuilderBackgroundParams: {
+      /**
+       * Alpha
+       * @default null
+       */
+      alpha: number | null;
+      /**
+       * Color From
+       * @default null
+       */
+      color_from: string | null;
+      /**
+       * Color To
+       * @default null
+       */
+      color_to: string | null;
+      /**
+       * Design
+       * @default null
+       */
+      design:
+        ("soft" | "rays" | "horizon" | "duo" | "spheres" | "rings" | "ribbons" | "figures") | null;
+      /**
+       * Dim
+       * @default null
+       */
+      dim: number | null;
+      /**
+       * Fit
+       * @default null
+       */
+      fit: ("cover" | "contain" | "tile") | null;
+      /**
+       * Grain
+       * @default null
+       */
+      grain: ("fine" | "medium" | "strong" | "none") | null;
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("none" | "shimmer" | "drift" | "spin" | "breathe") | null;
+      /**
+       * Pixelated
+       * @default null
+       */
+      pixelated: boolean | null;
+      /**
+       * Place
+       * @default null
+       */
+      place: ("top" | "center" | "corners") | null;
+      /**
+       * Position
+       * @default null
+       */
+      position: ("center" | "top" | "bottom") | null;
+      /**
+       * Scale
+       * @default null
+       */
+      scale: number | null;
+      /**
+       * Size
+       * @default null
+       */
+      size: number | null;
+      /**
+       * Speed
+       * @default null
+       */
+      speed: number | null;
+      /**
+       * Step
+       * @default null
+       */
+      step: number | null;
+      /**
+       * Tile
+       * @default null
+       */
+      tile: number | null;
+      /**
+       * Tint
+       * @default null
+       */
+      tint: ("theme" | "own") | null;
+    };
+    /** BuilderBonuses */
+    BuilderBonuses: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderBonusesBlock"][];
+      /**
+       * Bonus List
+       * @default null
+       */
+      bonus_list: ("collapsed" | "expanded" | "list") | null;
+      /** @default null */
+      desktop: components["schemas"]["BuilderBonusesDesktop"] | null;
+      /**
+       * Folded
+       * @default null
+       */
+      folded: boolean | null;
+      spacing?: components["schemas"]["BuilderSpacing"];
+    };
+    /** BuilderBonusesBlock */
+    BuilderBonusesBlock: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Kept
+       * @default false
+       */
+      kept: boolean;
+      /** @default null */
+      outline: components["schemas"]["BlockOutline"] | null;
+      /**
+       * Phone Width
+       * @default null
+       */
+      phone_width: (6 | 3) | null;
+      /** @default null */
+      picture: components["schemas"]["BlockPicture"] | null;
+      /** Type */
+      type: ("gifts" | "codes" | "referrals") | string;
+      /**
+       * Variant
+       * @default null
+       */
+      variant: string | null;
+      /**
+       * Width
+       * @default 6
+       * @enum {integer}
+       */
+      width: 6 | 4 | 3 | 2;
+    };
+    /** BuilderBonusesDesktop */
+    BuilderBonusesDesktop: {
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderBonusesBlock"][];
+    };
+    /** BuilderBorder */
+    BuilderBorder: {
+      /**
+       * Color
+       * @default null
+       */
+      color: ("border" | "text" | "accent") | null;
+      /**
+       * Style
+       * @default null
+       */
+      style: ("line" | "corners") | null;
+      /**
+       * Width
+       * @default null
+       */
+      width: number | null;
+    };
+    /** BuilderButtons */
+    BuilderButtons: {
+      /**
+       * Caps
+       * @default null
+       */
+      caps: boolean | null;
+      /**
+       * Fill
+       * @default null
+       */
+      fill: ("gradient" | "flat" | "soft" | "outline" | "raised") | null;
+      /**
+       * Height
+       * @default null
+       */
+      height: number | null;
+      /**
+       * Shadow
+       * @default null
+       */
+      shadow: "card" | components["schemas"]["BuilderShadow"] | null;
+    };
+    /** BuilderCabinet */
+    BuilderCabinet: {
+      bonuses?: components["schemas"]["BuilderBonuses"];
+      devices?: components["schemas"]["BuilderDevices"];
+      dialogs?: components["schemas"]["BuilderDialogs"];
+      home?: components["schemas"]["BuilderHome"];
+      nav?: components["schemas"]["BuilderNav"];
+      plugins?: components["schemas"]["BuilderPlugins"];
+      settings?: components["schemas"]["BuilderSettings"];
+      support?: components["schemas"]["BuilderSupport"];
+    };
+    /** BuilderCreateRequest */
+    BuilderCreateRequest: {
+      /**
+       * Based On
+       * @default null
+       */
+      based_on: ("dark" | "windows95" | "ascii") | null;
+      /**
+       * Copy Of
+       * @default null
+       */
+      copy_of: string | null;
+      /** @default null */
+      draft: components["schemas"]["BuilderDraft"] | null;
+      /** Expected Generation */
+      expected_generation: number;
+      /** Name */
+      name: string;
+    };
+    /** BuilderDeviceField */
+    BuilderDeviceField: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "platform" | "client" | "model" | "type" | "last_active" | "created" | "hwid";
+    };
+    /** BuilderDevices */
+    BuilderDevices: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderDevicesBlock"][];
+      /** @default null */
+      desktop: components["schemas"]["BuilderDevicesDesktop"] | null;
+      spacing?: components["schemas"]["BuilderSpacing"];
+    };
+    /** BuilderDevicesBlock */
+    BuilderDevicesBlock: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Kept
+       * @default false
+       */
+      kept: boolean;
+      /** @default null */
+      outline: components["schemas"]["BlockOutline"] | null;
+      /** @default null */
+      params: components["schemas"]["BuilderDevicesParams"] | null;
+      /**
+       * Phone Width
+       * @default null
+       */
+      phone_width: (6 | 3) | null;
+      /** @default null */
+      picture: components["schemas"]["BlockPicture"] | null;
+      /** Type */
+      type: ("summary" | "topup" | "list") | string;
+      /**
+       * Variant
+       * @default null
+       */
+      variant: string | null;
+      /**
+       * Width
+       * @default 6
+       * @enum {integer}
+       */
+      width: 6 | 4 | 3 | 2;
+    };
+    /** BuilderDevicesDesktop */
+    BuilderDevicesDesktop: {
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderDevicesBlock"][];
+    };
+    /** BuilderDevicesParams */
+    BuilderDevicesParams: {
+      /**
+       * Actions
+       * @default null
+       */
+      actions: ("rename" | "disconnect")[] | null;
+      /**
+       * Count
+       * @default null
+       */
+      count: boolean | null;
+      /**
+       * Fields
+       * @default null
+       */
+      fields: components["schemas"]["BuilderDeviceField"][] | null;
+      /**
+       * Figure
+       * @default null
+       */
+      figure: string | null;
+      /**
+       * Free
+       * @default null
+       */
+      free: ("one" | "none" | "each") | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: boolean | null;
+      /** @default null */
+      status: components["schemas"]["BuilderDevicesStatus"] | null;
+    };
+    /** BuilderDevicesStatus */
+    BuilderDevicesStatus: {
+      /**
+       * Form
+       * @default null
+       */
+      form: ("text" | "badge" | "strip" | "dot" | "none") | null;
+      /**
+       * Place
+       * @default null
+       */
+      place: ("below" | "heading") | null;
+      /** @default null */
+      states: components["schemas"]["BuilderStatusStates"] | null;
+    };
+    /**
+     * BuilderDialogs
+     * @description The windows and notices of the cabinet; the purchase windows follow their template.
+     */
+    BuilderDialogs: {
+      /**
+       * Blur
+       * @default null
+       */
+      blur: number | null;
+      /**
+       * Dim
+       * @default null
+       */
+      dim: number | null;
+      /**
+       * Place
+       * @default null
+       */
+      place: ("center" | "sheet" | "page") | null;
+      /**
+       * Toasts
+       * @default null
+       */
+      toasts:
+        | (
+            | "bottom-right"
+            | "bottom-center"
+            | "bottom-left"
+            | "top-left"
+            | "top-center"
+            | "top-right"
+          )
+        | null;
+    };
+    /** BuilderDraft */
+    BuilderDraft: {
+      builder: components["schemas"]["ThemeBuilder"];
+      /**
+       * Custom Css
+       * @default
+       */
+      custom_css: string;
+      /**
+       * Migrated Css
+       * @default
+       */
+      migrated_css: string;
+    };
+    /** BuilderDraftDeletedOut */
+    BuilderDraftDeletedOut: {
+      /** Key */
+      key: string;
+    };
+    /** BuilderEffect */
+    BuilderEffect: {
+      /** @default null */
+      dates: components["schemas"]["EffectDates"] | null;
+      /**
+       * Id
+       * @constant
+       */
+      id: "fall";
+      params?: components["schemas"]["FallParams"];
+      /**
+       * When
+       * @default always
+       */
+      when: string;
+    };
+    /**
+     * BuilderFontFile
+     * @description A font of the theme's own for a role: a file of the media library.
+     */
+    BuilderFontFile: {
+      /** File */
+      file: string;
+    };
+    /**
+     * BuilderHeroFrames
+     * @description An own picture for a state; a state without one shows the hero's own picture.
+     */
+    BuilderHeroFrames: {
+      /**
+       * Active
+       * @default null
+       */
+      active: string | null;
+      /**
+       * Depleted
+       * @default null
+       */
+      depleted: string | null;
+      /**
+       * Expiring
+       * @default null
+       */
+      expiring: string | null;
+      /**
+       * Inactive
+       * @default null
+       */
+      inactive: string | null;
+      /**
+       * None
+       * @default null
+       */
+      none: string | null;
+      /**
+       * Trial
+       * @default null
+       */
+      trial: string | null;
+    };
+    /**
+     * BuilderHeroParams
+     * @description What the hero block draws besides its view: its height and the own pictures.
+     */
+    BuilderHeroParams: {
+      frames?: components["schemas"]["BuilderHeroFrames"];
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Pixelated
+       * @default null
+       */
+      pixelated: boolean | null;
+      /**
+       * Size
+       * @default null
+       */
+      size: ("s" | "m" | "l") | null;
+    };
+    /** BuilderHome */
+    BuilderHome: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderHomeBlock"][];
+      buttons?: components["schemas"]["BuilderHomeButtons"];
+      /** @default null */
+      desktop: components["schemas"]["BuilderHomeDesktop"] | null;
+      spacing?: components["schemas"]["BuilderSpacing"];
+      subscription?: components["schemas"]["BuilderSubscription"];
+    };
+    /** BuilderHomeBlock */
+    BuilderHomeBlock: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Kept
+       * @default false
+       */
+      kept: boolean;
+      /** @default null */
+      outline: components["schemas"]["BlockOutline"] | null;
+      /** @default null */
+      params: components["schemas"]["BuilderHeroParams"] | null;
+      /**
+       * Phone Width
+       * @default null
+       */
+      phone_width: (6 | 3) | null;
+      /** @default null */
+      picture: components["schemas"]["BlockPicture"] | null;
+      /** Type */
+      type:
+        | (
+            | "banners"
+            | "offers"
+            | "subscription"
+            | "traffic"
+            | "trial"
+            | "server_status"
+            | "actions"
+            | "sections"
+            | "hero"
+            | "logo"
+            | "devices"
+            | "balance"
+            | "premium_traffic"
+          )
+        | string;
+      /**
+       * Variant
+       * @default null
+       */
+      variant: string | null;
+      /**
+       * Width
+       * @default 6
+       * @enum {integer}
+       */
+      width: 6 | 4 | 3 | 2;
+    };
+    /** BuilderHomeButton */
+    BuilderHomeButton: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "install" | "pay" | "change_tariff" | "topup" | "topup_premium" | "support";
+    };
+    /** BuilderHomeButtons */
+    BuilderHomeButtons: {
+      /** Items */
+      items?: components["schemas"]["BuilderHomeButton"][];
+      /**
+       * Layout
+       * @default null
+       */
+      layout: ("stack" | "pair" | "main_pair" | "icons" | "tiles") | null;
+    };
+    /**
+     * BuilderHomeDesktop
+     * @description The home screen on a computer, when it differs: its own order, widths and columns.
+     */
+    BuilderHomeDesktop: {
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderHomeBlock"][];
+      /**
+       * Columns
+       * @default 1
+       * @enum {integer}
+       */
+      columns: 1 | 2;
+    };
+    /** BuilderIcons */
+    BuilderIcons: {
+      /** Set */
+      set?: {
+        [key: string]: string;
+      };
+      /**
+       * Size
+       * @default null
+       */
+      size: number | null;
+      /**
+       * Stroke
+       * @default null
+       */
+      stroke: number | null;
+    };
+    /**
+     * BuilderLooks
+     * @description A whole look: the parameters lie over it.
+     */
+    BuilderLooks: {
+      /**
+       * Surface
+       * @default null
+       */
+      surface: ("plain" | "win95" | "ascii") | null;
+    };
+    /** BuilderMaterial */
+    BuilderMaterial: {
+      /**
+       * Blur
+       * @default null
+       */
+      blur: number | null;
+      /**
+       * Fill
+       * @default null
+       */
+      fill: number | null;
+      /**
+       * Kind
+       * @default null
+       */
+      kind: ("solid" | "glass" | "crystal" | "tint" | "outline") | null;
+    };
+    /** BuilderNav */
+    BuilderNav: {
+      desktop?: components["schemas"]["BuilderNavDesktop"];
+      /** Items */
+      items?: components["schemas"]["BuilderNavItem"][];
+      phone?: components["schemas"]["BuilderNavPhone"];
+    };
+    /** BuilderNavDesktop */
+    BuilderNavDesktop: {
+      /**
+       * Format
+       * @default null
+       */
+      format: ("column" | "topbar" | "launcher") | null;
+    };
+    /** BuilderNavItem */
+    BuilderNavItem: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /** Id */
+      id: string;
+    };
+    /** BuilderNavPhone */
+    BuilderNavPhone: {
+      /**
+       * Active
+       * @default null
+       */
+      active: ("tint" | "pill" | "line") | null;
+      /**
+       * Format
+       * @default null
+       */
+      format: ("bar" | "island" | "seg" | "sheet" | "fab" | "launcher") | null;
+      /**
+       * Height
+       * @default null
+       */
+      height: number | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: number | null;
+      /**
+       * Labels
+       * @default null
+       */
+      labels: ("auto" | "always" | "active" | "none") | null;
+      /**
+       * Place
+       * @default null
+       */
+      place: ("bottom" | "top") | null;
+      /**
+       * Position
+       * @default null
+       */
+      position: ("stretch" | "center" | "left" | "right") | null;
+    };
+    /**
+     * BuilderPluginBlocks
+     * @description The blocks of plugins on a screen: the hidden ones. A plugin that is gone keeps its
+     *     entry, so the block stays hidden when it comes back.
+     */
+    BuilderPluginBlocks: {
+      /** Hidden */
+      hidden?: string[];
+    };
+    /** BuilderPlugins */
+    BuilderPlugins: {
+      devices?: components["schemas"]["BuilderPluginBlocks"];
+      home?: components["schemas"]["BuilderPluginBlocks"];
+      invite?: components["schemas"]["BuilderPluginBlocks"];
+      settings?: components["schemas"]["BuilderPluginBlocks"];
+      support?: components["schemas"]["BuilderPluginBlocks"];
+    };
+    /** BuilderProgress */
+    BuilderProgress: {
+      /**
+       * Height
+       * @default null
+       */
+      height: number | null;
+      /**
+       * Kind
+       * @default null
+       */
+      kind: ("solid" | "glow" | "segments" | "dashes" | "blocks") | null;
+      thresholds?: components["schemas"]["BuilderThresholds"];
+    };
+    /** BuilderPublishRequest */
+    BuilderPublishRequest: {
+      builder: components["schemas"]["ThemeBuilder"];
+      /**
+       * Custom Css
+       * @default
+       */
+      custom_css: string;
+      /** Expected Generation */
+      expected_generation: number;
+      /**
+       * Migrated Css
+       * @default
+       */
+      migrated_css: string;
+    };
+    /** BuilderRadius */
+    BuilderRadius: {
+      /**
+       * Button
+       * @default null
+       */
+      button: number | null;
+      /**
+       * Card
+       * @default null
+       */
+      card: number | null;
+      /**
+       * Control
+       * @default null
+       */
+      control: number | null;
+      /**
+       * Pill
+       * @default null
+       */
+      pill: number | null;
+      /**
+       * Tile
+       * @default null
+       */
+      tile: number | null;
+    };
+    /** BuilderRevisionOut */
+    BuilderRevisionOut: {
+      /** Digest */
+      digest: string;
+      /** Saved At */
+      saved_at: number;
+      /** Version */
+      version: string;
+    };
+    /** BuilderSaved */
+    BuilderSaved: {
+      builder: components["schemas"]["ThemeBuilder"];
+      /**
+       * Custom Css
+       * @default
+       */
+      custom_css: string;
+      /**
+       * Migrated Css
+       * @default
+       */
+      migrated_css: string;
+      /** Saved At */
+      saved_at: number;
+    };
+    /** BuilderScreens */
+    BuilderScreens: {
+      cabinet?: components["schemas"]["BuilderCabinet"];
+    };
+    /** BuilderSettings */
+    BuilderSettings: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderSettingsGroup"][];
+      /** @default null */
+      desktop: components["schemas"]["BuilderSettingsDesktop"] | null;
+      spacing?: components["schemas"]["BuilderSpacing"];
+    };
+    /** BuilderSettingsDesktop */
+    BuilderSettingsDesktop: {
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderSettingsGroup"][];
+    };
+    /** BuilderSettingsGroup */
+    BuilderSettingsGroup: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Kept
+       * @default false
+       */
+      kept: boolean;
+      /** @default null */
+      outline: components["schemas"]["BlockOutline"] | null;
+      /**
+       * Phone Width
+       * @default null
+       */
+      phone_width: (6 | 3) | null;
+      /** @default null */
+      picture: components["schemas"]["BlockPicture"] | null;
+      /** Type */
+      type: ("profile" | "account" | "codes" | "general" | "look" | "menu") | string;
+      /**
+       * Variant
+       * @default null
+       */
+      variant: string | null;
+      /**
+       * Width
+       * @default 6
+       * @enum {integer}
+       */
+      width: 6 | 4 | 3 | 2;
+    };
+    /** BuilderShadow */
+    BuilderShadow: {
+      /**
+       * Alpha
+       * @default null
+       */
+      alpha: number | null;
+      /**
+       * Blur
+       * @default null
+       */
+      blur: number | null;
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /**
+       * X
+       * @default null
+       */
+      x: number | null;
+      /**
+       * Y
+       * @default null
+       */
+      y: number | null;
+    };
+    /**
+     * BuilderShape
+     * @description Corners (pixels for every role at once or by roles), border, shadow.
+     */
+    BuilderShape: {
+      border?: components["schemas"]["BuilderBorder"];
+      /**
+       * Radius
+       * @default null
+       */
+      radius: number | components["schemas"]["BuilderRadius"] | null;
+      shadow?: components["schemas"]["BuilderShadow"];
+    };
+    /**
+     * BuilderSpacing
+     * @description Pixels: between the blocks, at the sides of the screen, above the blocks.
+     */
+    BuilderSpacing: {
+      /**
+       * Gap
+       * @default null
+       */
+      gap: number | null;
+      /**
+       * Pad
+       * @default null
+       */
+      pad: number | null;
+      /**
+       * Top
+       * @default null
+       */
+      top: number | null;
+    };
+    /**
+     * BuilderStatusState
+     * @description The status in one state; unset, the core's localised text, its icon and colour. The
+     *     text takes ``{free}``, ``{used}`` and ``{limit}``.
+     */
+    BuilderStatusState: {
+      /**
+       * Color
+       * @default null
+       */
+      color: string | null;
+      /**
+       * Icon
+       * @default null
+       */
+      icon: string | null;
+      /**
+       * Text
+       * @default null
+       */
+      text: string | null;
+    };
+    /** BuilderStatusStates */
+    BuilderStatusStates: {
+      /** @default null */
+      available: components["schemas"]["BuilderStatusState"] | null;
+      /** @default null */
+      reached: components["schemas"]["BuilderStatusState"] | null;
+      /** @default null */
+      unlimited: components["schemas"]["BuilderStatusState"] | null;
+    };
+    /**
+     * BuilderStyle
+     * @description The style of the theme: everywhere, the cabinet and the windows of plugins.
+     */
+    BuilderStyle: {
+      /**
+       * Animate Values
+       * @default null
+       */
+      animate_values: ("on" | "off") | null;
+      background?: components["schemas"]["BuilderBackground"];
+      buttons?: components["schemas"]["BuilderButtons"];
+      /**
+       * Haptics
+       * @default null
+       */
+      haptics: ("off" | "light" | "medium" | "heavy") | null;
+      icons?: components["schemas"]["BuilderIcons"];
+      looks?: components["schemas"]["BuilderLooks"];
+      material?: components["schemas"]["BuilderMaterial"];
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("smooth" | "subtle" | "none") | null;
+      progress?: components["schemas"]["BuilderProgress"];
+      /**
+       * Scheme
+       * @default null
+       */
+      scheme: ("light" | "dark") | null;
+      /**
+       * Schemes
+       * @default null
+       */
+      schemes: ("light" | "dark")[] | null;
+      shape?: components["schemas"]["BuilderShape"];
+      spacing?: components["schemas"]["BuilderStyleSpacing"];
+      /** Tokens */
+      tokens?: {
+        [key: string]: string | number;
+      };
+      type?: components["schemas"]["BuilderType"];
+      /** Variants */
+      variants?: {
+        [key: string]: components["schemas"]["BuilderVariant"];
+      };
+    };
+    /**
+     * BuilderStyleSpacing
+     * @description The spacing of every screen (``style.spacing``): a screen's own wins where it is
+     *     set. ``inner`` is the step of the spacing inside the blocks.
+     */
+    BuilderStyleSpacing: {
+      /**
+       * Gap
+       * @default null
+       */
+      gap: number | null;
+      /**
+       * Inner
+       * @default null
+       */
+      inner: (3 | 4 | 5) | null;
+      /**
+       * Pad
+       * @default null
+       */
+      pad: number | null;
+      /**
+       * Top
+       * @default null
+       */
+      top: number | null;
+    };
+    /** BuilderSubscription */
+    BuilderSubscription: {
+      /** Show */
+      show?: {
+        [key: string]: "auto" | "hidden" | "visible";
+      };
+      /**
+       * Term
+       * @default false
+       */
+      term: boolean;
+      /**
+       * View
+       * @default null
+       */
+      view:
+        | ("card" | "compact" | "line" | "ticket" | "ring" | "plate" | "stage" | "poster" | "scale")
+        | null;
+    };
+    /** BuilderSupport */
+    BuilderSupport: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderSupportBlock"][];
+      /** @default null */
+      desktop: components["schemas"]["BuilderSupportDesktop"] | null;
+      spacing?: components["schemas"]["BuilderSpacing"];
+    };
+    /** BuilderSupportBlock */
+    BuilderSupportBlock: {
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Kept
+       * @default false
+       */
+      kept: boolean;
+      /** @default null */
+      outline: components["schemas"]["BlockOutline"] | null;
+      /**
+       * Phone Width
+       * @default null
+       */
+      phone_width: (6 | 3) | null;
+      /** @default null */
+      picture: components["schemas"]["BlockPicture"] | null;
+      /** Type */
+      type: ("start" | "help" | "list" | "chat") | string;
+      /**
+       * Variant
+       * @default null
+       */
+      variant: string | null;
+      /**
+       * Width
+       * @default 6
+       * @enum {integer}
+       */
+      width: 6 | 4 | 3 | 2;
+    };
+    /** BuilderSupportDesktop */
+    BuilderSupportDesktop: {
+      /** Blocks */
+      blocks?: components["schemas"]["BuilderSupportBlock"][];
+    };
+    /** BuilderThemeOut */
+    BuilderThemeOut: {
+      builder: components["schemas"]["ThemeBuilder"];
+      /** Builtin */
+      builtin: boolean;
+      /**
+       * Custom Css
+       * @default
+       */
+      custom_css: string;
+      /**
+       * Digest
+       * @default
+       */
+      digest: string;
+      /** @default null */
+      draft: components["schemas"]["BuilderSaved"] | null;
+      /** Generation */
+      generation: number;
+      /** Key */
+      key: string;
+      /**
+       * Migrated Css
+       * @default
+       */
+      migrated_css: string;
+      /**
+       * Migrated From
+       * @default
+       */
+      migrated_from: string;
+      /** @default null */
+      migration: components["schemas"]["MigrationReport"] | null;
+      /** Package Description */
+      package_description?: {
+        [key: string]: string;
+      };
+      /** Revisions */
+      revisions?: components["schemas"]["BuilderRevisionOut"][];
+    };
+    /** BuilderThresholds */
+    BuilderThresholds: {
+      /**
+       * Expiring
+       * @default null
+       */
+      expiring: (6 | 12 | 24 | 48 | 72 | 168) | null;
+      /**
+       * Low
+       * @default null
+       */
+      low: number | null;
+    };
+    /**
+     * BuilderType
+     * @description Type by roles: the interface, headings and names, buttons, the menu.
+     */
+    BuilderType: {
+      /**
+       * Buttons
+       * @default null
+       */
+      buttons:
+        | (
+            | "ui"
+            | "mono"
+            | "serif"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | components["schemas"]["BuilderFontFile"]
+        | null;
+      /**
+       * Caps
+       * @default null
+       */
+      caps: boolean | null;
+      /**
+       * Display
+       * @default null
+       */
+      display:
+        | (
+            | "theme"
+            | "serif"
+            | "grotesque"
+            | "mono"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | components["schemas"]["BuilderFontFile"]
+        | null;
+      /**
+       * Menu
+       * @default null
+       */
+      menu:
+        | (
+            | "ui"
+            | "mono"
+            | "serif"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | components["schemas"]["BuilderFontFile"]
+        | null;
+      /**
+       * Ui
+       * @default null
+       */
+      ui:
+        | (
+            | "system"
+            | "mono"
+            | "serif"
+            | "retro"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | components["schemas"]["BuilderFontFile"]
+        | null;
+    };
+    /**
+     * BuilderVariant
+     * @description What differs in one colour scheme.
+     */
+    BuilderVariant: {
+      /** Tokens */
+      tokens?: {
+        [key: string]: string | number;
+      };
+    };
     /** ButtonAppearance */
     ButtonAppearance: {
       /**
@@ -10870,6 +12493,8 @@ export interface components {
     };
     /** Candidate */
     Candidate: {
+      /** @default null */
+      compat: components["schemas"]["CompatSummary"] | null;
       /**
        * Detail
        * @default
@@ -11118,12 +12743,13 @@ export interface components {
       };
       /**
        * Schema Version
-       * @default 1
-       * @constant
+       * @default 2
+       * @enum {integer}
        */
-      schema_version: 1;
+      schema_version: 1 | 2;
       /** Skip Single Choice */
       skip_single_choice: boolean;
+      special_style?: components["schemas"]["CheckoutSpecialStyle"];
       surface?: components["schemas"]["CheckoutSurface"];
       /** Tariffs */
       tariffs: {
@@ -11239,12 +12865,14 @@ export interface components {
        * Schema Version
        * @default null
        */
-      schema_version: 1 | null;
+      schema_version: (1 | 2) | null;
       /**
        * Skip Single Choice
        * @default null
        */
       skip_single_choice: boolean | null;
+      /** @default null */
+      special_style: components["schemas"]["CheckoutSpecialStyle"] | null;
       /** @default null */
       surface: components["schemas"]["CheckoutSurfaceOverride"] | null;
       /**
@@ -11278,6 +12906,11 @@ export interface components {
       name: {
         [key: string]: string;
       };
+      /**
+       * Origin
+       * @default null
+       */
+      origin: string | null;
       /**
        * State
        * @default ok
@@ -11327,10 +12960,42 @@ export interface components {
       sha256: string;
       /** Size */
       size: number;
+      /**
+       * Tariffs
+       * @default []
+       */
+      tariffs: components["schemas"]["AppearancePictureTariff"][];
+      /**
+       * Themes
+       * @default []
+       */
+      themes: components["schemas"]["AppearancePictureTheme"][];
       /** Url */
       url: string;
       /** Used In */
       used_in: components["schemas"]["CheckoutPictureTemplate"][];
+    };
+    /**
+     * CheckoutPictureBlockedOut
+     * @description A picture a theme or a tariff shows: it is taken out there first.
+     */
+    CheckoutPictureBlockedOut: {
+      /**
+       * Error
+       * @default checkout_picture_blocked
+       * @constant
+       */
+      error: "checkout_picture_blocked";
+      /**
+       * Ok
+       * @default false
+       * @constant
+       */
+      ok: false;
+      /** Tariffs */
+      tariffs: components["schemas"]["AppearancePictureTariff"][];
+      /** Themes */
+      themes: components["schemas"]["AppearancePictureTheme"][];
     };
     /** CheckoutPictureInUseOut */
     CheckoutPictureInUseOut: {
@@ -11453,6 +13118,47 @@ export interface components {
       typography: components["schemas"]["CheckoutTypographyOverride"] | null;
       /** @default null */
       window: components["schemas"]["CheckoutWindowOverride"] | null;
+    };
+    /**
+     * CheckoutSpecialStyle
+     * @description `special_style` of a template: a short list of differences from the theme.
+     */
+    CheckoutSpecialStyle: {
+      /**
+       * Density
+       * @default null
+       */
+      density: ("compact" | "regular" | "relaxed") | null;
+      /**
+       * Enabled
+       * @default false
+       */
+      enabled: boolean;
+      /**
+       * Palette
+       * @default null
+       */
+      palette: ("paper" | "studio") | null;
+      /**
+       * Radius
+       * @default null
+       */
+      radius: 0 | null;
+      /**
+       * Surface
+       * @default null
+       */
+      surface: ("cards" | "lines") | null;
+      /**
+       * Tiles
+       * @default null
+       */
+      tiles: ("plain" | "glass") | null;
+      /**
+       * Title Font
+       * @default null
+       */
+      title_font: ("serif" | "grotesque") | null;
     };
     /** CheckoutSurface */
     CheckoutSurface: {
@@ -11632,6 +13338,187 @@ export interface components {
        */
       phone: "sheet" | "center" | "page";
     };
+    /**
+     * CompatCounts
+     * @description Selectors (rules) by verdict; ``other`` rely on no class of the core.
+     */
+    CompatCounts: {
+      /**
+       * Absent
+       * @default 0
+       */
+      absent: number;
+      /**
+       * Contract
+       * @default 0
+       */
+      contract: number;
+      /**
+       * Missing
+       * @default 0
+       */
+      missing: number;
+      /**
+       * Other
+       * @default 0
+       */
+      other: number;
+      /**
+       * Protected
+       * @default 0
+       */
+      protected: number;
+      /**
+       * Unprotected
+       * @default 0
+       */
+      unprotected: number;
+    };
+    /** CompatFile */
+    CompatFile: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "css" | "js";
+      /** Path */
+      path: string;
+      /**
+       * Selectors
+       * @default 0
+       */
+      selectors: number;
+    };
+    /**
+     * CompatItem
+     * @description A class or part the package relies on, with the selectors that use it.
+     */
+    CompatItem: {
+      /** Name */
+      name: string;
+      /**
+       * Reason
+       * @default
+       */
+      reason: string;
+      /**
+       * Replacement
+       * @default
+       */
+      replacement: string;
+      /**
+       * Rules
+       * @default 0
+       */
+      rules: number;
+      /** Selectors */
+      selectors?: string[];
+      /**
+       * Since
+       * @default
+       */
+      since: string;
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: "contract" | "protected" | "unprotected" | "missing" | "absent";
+    };
+    /** CompatOther */
+    CompatOther: {
+      /** Name */
+      name: string;
+      /**
+       * Origin
+       * @enum {string}
+       */
+      origin: "own" | "foreign";
+      /**
+       * Rules
+       * @default 0
+       */
+      rules: number;
+    };
+    /** CompatReport */
+    CompatReport: {
+      /** Files */
+      files?: components["schemas"]["CompatFile"][];
+      /** Items */
+      items?: components["schemas"]["CompatItem"][];
+      /** Others */
+      others?: components["schemas"]["CompatOther"][];
+      /**
+       * Partial
+       * @default false
+       */
+      partial: boolean;
+      /**
+       * Queries
+       * @default 0
+       */
+      queries: number;
+      summary: components["schemas"]["CompatSummary"];
+      /**
+       * Truncated
+       * @default false
+       */
+      truncated: boolean;
+      /** Warnings */
+      warnings?: components["schemas"]["CompatWarning"][];
+    };
+    /** CompatSummary */
+    CompatSummary: {
+      /**
+       * Classes Version
+       * @default
+       */
+      classes_version: string;
+      /**
+       * Core
+       * @default
+       */
+      core: string;
+      /**
+       * Core Version
+       * @default
+       */
+      core_version: string;
+      counts?: components["schemas"]["CompatCounts"];
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: "contract2" | "legacy-ok" | "legacy-risk" | "broken";
+      /**
+       * Theme Api
+       * @default 1
+       */
+      theme_api: number;
+      /**
+       * Warnings
+       * @default 0
+       */
+      warnings: number;
+    };
+    /** CompatWarning */
+    CompatWarning: {
+      /** Count */
+      count: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "important"
+        | "style_injection"
+        | "unknown_role"
+        | "script_core_classes"
+        | "node_moves"
+        | "mutation_observer"
+        | "structure";
+      /** Samples */
+      samples?: string[];
+    };
     /** Compatibility */
     Compatibility: {
       /**
@@ -11715,10 +13602,171 @@ export interface components {
       /** Subject */
       subject: string;
     };
+    /** CssCheckOut */
+    CssCheckOut: {
+      /** Issues */
+      issues?: components["schemas"]["CssIssue"][];
+      /**
+       * Partial
+       * @default false
+       */
+      partial: boolean;
+      /**
+       * Rules
+       * @default 0
+       */
+      rules: number;
+      /**
+       * Truncated
+       * @default false
+       */
+      truncated: boolean;
+    };
+    /**
+     * CssCheckRequest
+     * @description The text as it is in the editor, saved or not.
+     */
+    CssCheckRequest: {
+      /** Css */
+      css: string;
+    };
+    /** CssIssue */
+    CssIssue: {
+      /**
+       * Error
+       * @default false
+       */
+      error: boolean;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "refused"
+        | "unclosed"
+        | "missing"
+        | "absent"
+        | "unprotected"
+        | "setting"
+        | "important"
+        | "unknown_role";
+      /** Line */
+      line: number;
+      /**
+       * Name
+       * @default
+       */
+      name: string;
+      /**
+       * Reason
+       * @default
+       */
+      reason: string;
+      /**
+       * Replacement
+       * @default
+       */
+      replacement: string;
+      /**
+       * Since
+       * @default
+       */
+      since: string;
+    };
     /** DeviceCleanupBody */
     DeviceCleanupBody: {
       /** Enabled */
       enabled: boolean;
+    };
+    /** DevicesArrangement */
+    DevicesArrangement: {
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Params */
+      params?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /** DevicesLayout */
+    DevicesLayout: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** @default null */
+      desktop: components["schemas"]["DevicesArrangement"] | null;
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Params */
+      params?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Phone Width */
+      phone_width?: {
+        [key: string]: number;
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** @default null */
+      spacing: components["schemas"]["HomeSpacing"] | null;
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /** EffectDates */
+    EffectDates: {
+      /** From */
+      from: string;
+      /** To */
+      to: string;
     };
     /** EffectsRequest */
     EffectsRequest: {
@@ -12131,6 +14179,24 @@ export interface components {
       /** View */
       view: string;
     };
+    /** FallParams */
+    FallParams: {
+      /**
+       * Amount
+       * @default null
+       */
+      amount: ("few" | "many") | null;
+      /**
+       * Layer
+       * @default null
+       */
+      layer: ("behind" | "over") | null;
+      /**
+       * Shape
+       * @default null
+       */
+      shape: ("snow" | "heart" | "star" | "gift" | "bolt" | "garland" | "event") | null;
+    };
     /** FlexibleTrafficLimitConfig */
     FlexibleTrafficLimitConfig: {
       /** Max Total Gb */
@@ -12279,6 +14345,197 @@ export interface components {
       /** Reason */
       reason: string;
     };
+    /**
+     * HomeButtonsEntry
+     * @description The group of buttons: its layout, the order and the hidden ones.
+     */
+    HomeButtonsEntry: {
+      /** Hidden */
+      hidden?: string[];
+      /**
+       * Layout
+       * @default null
+       */
+      layout: ("stack" | "pair" | "main_pair" | "icons" | "tiles") | null;
+      /** Order */
+      order?: string[];
+    };
+    /** HomeDesktopLayout */
+    HomeDesktopLayout: {
+      /**
+       * Columns
+       * @default 1
+       * @enum {integer}
+       */
+      columns: 1 | 2;
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /**
+     * HomeHero
+     * @description The hero of the home screen (``layout.home.hero``).
+     */
+    HomeHero: {
+      /** @default null */
+      frames: components["schemas"]["HomeHeroFrames"] | null;
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+      /**
+       * Pixelated
+       * @default null
+       */
+      pixelated: boolean | null;
+      /**
+       * Size
+       * @default null
+       */
+      size: ("s" | "m" | "l") | null;
+      /**
+       * View
+       * @enum {string}
+       */
+      view: "glass" | "picture" | "own";
+    };
+    /** HomeHeroFrames */
+    HomeHeroFrames: {
+      /**
+       * Active
+       * @default null
+       */
+      active: string | null;
+      /**
+       * Depleted
+       * @default null
+       */
+      depleted: string | null;
+      /**
+       * Expiring
+       * @default null
+       */
+      expiring: string | null;
+      /**
+       * Inactive
+       * @default null
+       */
+      inactive: string | null;
+      /**
+       * None
+       * @default null
+       */
+      none: string | null;
+      /**
+       * Trial
+       * @default null
+       */
+      trial: string | null;
+    };
+    /**
+     * HomeLayout
+     * @description The home screen of a theme built from settings; nothing set = the core's own.
+     */
+    HomeLayout: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** @default null */
+      buttons: components["schemas"]["HomeButtonsEntry"] | null;
+      /** @default null */
+      desktop: components["schemas"]["HomeDesktopLayout"] | null;
+      /** @default null */
+      hero: components["schemas"]["HomeHero"] | null;
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /**
+       * Logo Hidden
+       * @default false
+       */
+      logo_hidden: boolean;
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Phone Width */
+      phone_width?: {
+        [key: string]: number;
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** @default null */
+      spacing: components["schemas"]["HomeSpacing"] | null;
+      /**
+       * Term
+       * @default false
+       */
+      term: boolean;
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /**
+     * HomeSpacing
+     * @description The spacing of the screen in pixels; a value out of its bounds is dropped.
+     */
+    HomeSpacing: {
+      /**
+       * Gap
+       * @default null
+       */
+      gap: number | null;
+      /**
+       * Pad
+       * @default null
+       */
+      pad: number | null;
+      /**
+       * Top
+       * @default null
+       */
+      top: number | null;
+    };
     /** HwidDevicePackage */
     HwidDevicePackage: {
       /** Count */
@@ -12382,6 +14639,15 @@ export interface components {
       effects_policy: number;
       /** Key */
       key: string;
+    };
+    /** InstallOut */
+    InstallOut: {
+      /** Generation */
+      generation: number;
+      /** Keys */
+      keys?: string[];
+      /** Refused Files */
+      refused_files?: components["schemas"]["RefusedThemeFile"][];
     };
     /** InstallRequest */
     InstallRequest: {
@@ -12618,6 +14884,108 @@ export interface components {
       /** Sent */
       sent: boolean;
     };
+    /** MigrateRequest */
+    MigrateRequest: {
+      /** Expected Generation */
+      expected_generation: number;
+      /** Name */
+      name: string;
+      /** Source */
+      source: string;
+    };
+    /**
+     * MigrationItem
+     * @description What stays in the moved sheet, by kind and section of the editor.
+     */
+    MigrationItem: {
+      /**
+       * Code
+       * @enum {string}
+       */
+      code:
+        | "script"
+        | "script_only"
+        | "background_image"
+        | "element_picture"
+        | "own_font"
+        | "gradient"
+        | "motion"
+        | "script_state"
+        | "rules"
+        | "unscoped";
+      /**
+       * Count
+       * @default 0
+       */
+      count: number;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      /** Files */
+      files?: string[];
+      /**
+       * Name
+       * @default
+       */
+      name: string;
+      /** Section */
+      section: string;
+      /** Selectors */
+      selectors?: string[];
+      /**
+       * Similar Effect
+       * @default false
+       */
+      similar_effect: boolean;
+    };
+    /**
+     * MigrationPreviewOut
+     * @description What moving a theme gives, before it is made: its name and the report.
+     */
+    MigrationPreviewOut: {
+      /** Name */
+      name: string;
+      report: components["schemas"]["MigrationReport"];
+    };
+    /**
+     * MigrationReport
+     * @description What the move did: the settings it gave, what stays and the counts.
+     */
+    MigrationReport: {
+      /**
+       * Declarations
+       * @default 0
+       */
+      declarations: number;
+      /** Left */
+      left?: components["schemas"]["MigrationItem"][];
+      /** Moved */
+      moved?: {
+        [key: string]: number;
+      };
+      /**
+       * Remaining
+       * @default 0
+       */
+      remaining: number;
+      /**
+       * Replaced
+       * @default 0
+       */
+      replaced: number;
+      /**
+       * Settings
+       * @default 0
+       */
+      settings: number;
+      /**
+       * Taken
+       * @default 0
+       */
+      taken: number;
+    };
     /** MutationOut */
     MutationOut: {
       /** Generation */
@@ -12632,6 +15000,16 @@ export interface components {
     };
     /** @enum {string} */
     NativeStatusProvider: "uptime-kuma" | "xray-checker";
+    /**
+     * NavLayout
+     * @description The order of the menu's items and the hidden ones; read leniently.
+     */
+    NavLayout: {
+      /** Hidden */
+      hidden?: string[];
+      /** Order */
+      order?: string[];
+    };
     /** NotificationPreferencesOut */
     NotificationPreferencesOut: {
       /** Marketing Email */
@@ -14638,6 +17016,19 @@ export interface components {
        */
       regular_gb: number;
     };
+    /**
+     * RefusedThemeFile
+     * @description A file the shop did not take, by its path in the package: a copy of a picture or a
+     *     font (the theme shows it missing) or a purchase template (``checkout/<name>.json``).
+     */
+    RefusedThemeFile: {
+      /** File */
+      file: string;
+      /** Key */
+      key: string;
+      /** Reason */
+      reason: string;
+    };
     /** Release */
     Release: {
       /**
@@ -14727,6 +17118,77 @@ export interface components {
        * @default null
        */
       updatedAt: string | null;
+    };
+    /** SettingsArrangement */
+    SettingsArrangement: {
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
+    /** SettingsLayout */
+    SettingsLayout: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** @default null */
+      desktop: components["schemas"]["SettingsArrangement"] | null;
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Phone Width */
+      phone_width?: {
+        [key: string]: number;
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** @default null */
+      spacing: components["schemas"]["HomeSpacing"] | null;
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
     };
     /** StatusGroup */
     StatusGroup: {
@@ -14823,6 +17285,35 @@ export interface components {
       /** Suspended */
       suspended: boolean;
     };
+    /** SupportArrangement */
+    SupportArrangement: {
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
+    };
     /** SupportCategoryOut */
     SupportCategoryOut: {
       /** Id */
@@ -14848,6 +17339,48 @@ export interface components {
       total: number;
     } & {
       [key: string]: unknown;
+    };
+    /** SupportLayout */
+    SupportLayout: {
+      /**
+       * Align
+       * @default null
+       */
+      align: ("start" | "center" | "end") | null;
+      /** @default null */
+      desktop: components["schemas"]["SupportArrangement"] | null;
+      /** Hidden */
+      hidden?: string[];
+      /** Kept */
+      kept?: string[];
+      /** Order */
+      order?: string[];
+      /** Outline */
+      outline?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** Phone Width */
+      phone_width?: {
+        [key: string]: number;
+      };
+      /** Picture */
+      picture?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      /** @default null */
+      spacing: components["schemas"]["HomeSpacing"] | null;
+      /** Variant */
+      variant?: {
+        [key: string]: string;
+      };
+      /** Width */
+      width?: {
+        [key: string]: number;
+      };
     };
     /**
      * SupportMessageButtonOut
@@ -15447,6 +17980,8 @@ export interface components {
       addon_period_factors?: {
         [key: string]: number;
       };
+      /** @default null */
+      appearance: components["schemas"]["TariffAppearance"] | null;
       /**
        * Billing Model
        * @enum {string}
@@ -15605,6 +18140,39 @@ export interface components {
       /** @default null */
       tribute: components["schemas"]["TributeTariffConfig"] | null;
     };
+    /**
+     * TariffAppearance
+     * @description The colour, the picture, the glass figure, the label and the corner of a tariff.
+     */
+    TariffAppearance: {
+      /**
+       * Accent
+       * @default null
+       */
+      accent: string | null;
+      /**
+       * Corner
+       * @default null
+       */
+      corner: string | null;
+      /**
+       * Figure
+       * @default null
+       */
+      figure: string | null;
+      /**
+       * Label
+       * @default null
+       */
+      label: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Picture
+       * @default null
+       */
+      picture: string | null;
+    };
     /** TariffsSaveBody */
     TariffsSaveBody: {
       /**
@@ -15651,6 +18219,114 @@ export interface components {
       languages: components["schemas"]["MenuLanguage"][];
       /** Revision */
       revision: string;
+    };
+    /**
+     * ThemeBackgroundMedia
+     * @description The background's picture for each scheme and for a phone; the figures of the shapes.
+     */
+    ThemeBackgroundMedia: {
+      /**
+       * Dark
+       * @default null
+       */
+      dark: string | null;
+      /**
+       * Figures
+       * @default null
+       */
+      figures: string[] | null;
+      /**
+       * Light
+       * @default null
+       */
+      light: string | null;
+      /**
+       * Phone
+       * @default null
+       */
+      phone: string | null;
+    };
+    /** ThemeBuilder */
+    ThemeBuilder: {
+      /**
+       * Based On
+       * @default null
+       */
+      based_on: ("dark" | "windows95" | "ascii") | null;
+      /**
+       * Custom Css
+       * @default false
+       */
+      custom_css: boolean;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      /** Effects */
+      effects?: components["schemas"]["BuilderEffect"][];
+      /**
+       * Migrated Css
+       * @default false
+       */
+      migrated_css: boolean;
+      /**
+       * Name
+       * @default
+       */
+      name: string;
+      /**
+       * Schema Version
+       * @default 1
+       * @constant
+       */
+      schema_version: 1;
+      screens?: components["schemas"]["BuilderScreens"];
+      style?: components["schemas"]["BuilderStyle"];
+      /**
+       * Theme Api
+       * @default 2
+       * @constant
+       */
+      theme_api: 2;
+    };
+    /**
+     * ThemeEffect
+     * @description An effect of the theme entry: what it draws and when.
+     */
+    ThemeEffect: {
+      /**
+       * Amount
+       * @default null
+       */
+      amount: ("few" | "many") | null;
+      /**
+       * From
+       * @default null
+       */
+      from: string | null;
+      /**
+       * Id
+       * @constant
+       */
+      id: "fall";
+      /**
+       * Layer
+       * @default null
+       */
+      layer: ("behind" | "over") | null;
+      /**
+       * Shape
+       * @default null
+       */
+      shape: ("snow" | "heart" | "star" | "gift" | "bolt" | "garland" | "event") | null;
+      /**
+       * To
+       * @default null
+       */
+      to: string | null;
+      /** When */
+      when: string;
     };
     /** ThemeEffectsDescriptor */
     ThemeEffectsDescriptor: {
@@ -15700,7 +18376,7 @@ export interface components {
       /** Styles */
       styles?: string[];
       /** Targets */
-      targets: ("shell.background" | "home.header.surface" | "home.card.surface")[];
+      targets: string[];
     };
     /** ThemeEffectsOut */
     ThemeEffectsOut: {
@@ -15714,6 +18390,8 @@ export interface components {
        * @default false
        */
       can_rollback: boolean;
+      /** @default null */
+      compat: components["schemas"]["CompatSummary"] | null;
       /**
        * Digest
        * @default
@@ -15734,6 +18412,16 @@ export interface components {
        * @default 1
        */
       effects_policy: number;
+      /**
+       * Has Builder
+       * @default false
+       */
+      has_builder: boolean;
+      /**
+       * Has Hidden Look
+       * @default false
+       */
+      has_hidden_look: boolean;
       /** Key */
       key: string;
       /**
@@ -15766,6 +18454,390 @@ export interface components {
        */
       version: string;
     };
+    /**
+     * ThemeLayout
+     * @description The arrangement of the cabinet's screens a theme gives (``WebappTheme.layout``).
+     */
+    ThemeLayout: {
+      /** @default null */
+      bonuses: components["schemas"]["BonusesLayout"] | null;
+      /** @default null */
+      devices: components["schemas"]["DevicesLayout"] | null;
+      /** @default null */
+      home: components["schemas"]["HomeLayout"] | null;
+      /** @default null */
+      nav: components["schemas"]["NavLayout"] | null;
+      /**
+       * Plugins
+       * @default null
+       */
+      plugins: {
+        [key: string]: {
+          [key: string]: string[];
+        };
+      } | null;
+      /** @default null */
+      settings: components["schemas"]["SettingsLayout"] | null;
+      /** @default null */
+      support: components["schemas"]["SupportLayout"] | null;
+    };
+    /**
+     * ThemeLook
+     * @description Tokens of the whole theme and of each scheme: the scheme's win over the theme's.
+     */
+    ThemeLook: {
+      /** Tokens */
+      tokens?: {
+        [key: string]: string | number;
+      };
+      /** Variants */
+      variants?: {
+        [key: string]: {
+          [key: string]: string | number;
+        };
+      };
+    };
+    /** ThemeLookOut */
+    ThemeLookOut: {
+      author: components["schemas"]["ThemeLook"];
+      /** Generation */
+      generation: number;
+      own: components["schemas"]["ThemeLook"];
+      /** Schemes */
+      schemes: ("light" | "dark")[];
+    };
+    /** ThemeLookRequest */
+    ThemeLookRequest: {
+      /** Expected Generation */
+      expected_generation: number;
+      own: components["schemas"]["ThemeLook"];
+    };
+    /**
+     * ThemeLooks
+     * @description The looks and shell settings of a theme entry (``WebappTheme.looks``).
+     *
+     *     Lenient like the rest of the entry: an unknown value is dropped, so a theme
+     *     written by a newer core still loads.
+     */
+    ThemeLooks: {
+      /**
+       * Animate Values
+       * @default null
+       */
+      animate_values: ("on" | "off") | null;
+      /**
+       * Background
+       * @default null
+       */
+      background:
+        ("plain" | "dots" | "grid" | "light" | "scene" | "tariff" | "media" | "shapes") | null;
+      /**
+       * Bg Design
+       * @default null
+       */
+      bg_design:
+        ("soft" | "rays" | "horizon" | "duo" | "spheres" | "rings" | "ribbons" | "figures") | null;
+      /**
+       * Bg Fit
+       * @default null
+       */
+      bg_fit: ("cover" | "contain" | "tile") | null;
+      /**
+       * Bg Grain
+       * @default null
+       */
+      bg_grain: ("fine" | "medium" | "strong" | "none") | null;
+      /**
+       * Bg Motion
+       * @default null
+       */
+      bg_motion: ("none" | "shimmer" | "drift" | "spin" | "breathe") | null;
+      /**
+       * Bg Pixels
+       * @default null
+       */
+      bg_pixels: ("smooth" | "crisp") | null;
+      /**
+       * Bg Place
+       * @default null
+       */
+      bg_place: ("top" | "center" | "corners") | null;
+      /**
+       * Bg Position
+       * @default null
+       */
+      bg_position: ("center" | "top" | "bottom") | null;
+      /**
+       * Bg Tint
+       * @default null
+       */
+      bg_tint: ("theme" | "own") | null;
+      /**
+       * Border Color
+       * @default null
+       */
+      border_color: ("border" | "text" | "accent") | null;
+      /**
+       * Border Style
+       * @default null
+       */
+      border_style: ("line" | "corners") | null;
+      /**
+       * Border Width
+       * @default null
+       */
+      border_width: ("core" | "own") | null;
+      /**
+       * Button Caps
+       * @default null
+       */
+      button_caps: ("written" | "caps") | null;
+      /**
+       * Button Fill
+       * @default null
+       */
+      button_fill: ("gradient" | "flat" | "soft" | "outline" | "raised") | null;
+      /**
+       * Button Height
+       * @default null
+       */
+      button_height: ("core" | "own") | null;
+      /**
+       * Button Shadow
+       * @default null
+       */
+      button_shadow: ("none" | "card" | "own") | null;
+      /**
+       * Button Shape
+       * @default null
+       */
+      button_shape: "rounded" | null;
+      /**
+       * Density
+       * @default null
+       */
+      density: ("compact" | "regular" | "relaxed") | null;
+      /**
+       * Dialog Blur
+       * @default null
+       */
+      dialog_blur: ("core" | "own") | null;
+      /**
+       * Dialog Dim
+       * @default null
+       */
+      dialog_dim: ("core" | "own") | null;
+      /**
+       * Dialog Place
+       * @default null
+       */
+      dialog_place: ("center" | "sheet" | "page") | null;
+      /**
+       * Font Button
+       * @default null
+       */
+      font_button:
+        | (
+            | "ui"
+            | "mono"
+            | "serif"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | null;
+      /**
+       * Font Display
+       * @default null
+       */
+      font_display:
+        | (
+            | "theme"
+            | "serif"
+            | "grotesque"
+            | "mono"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | null;
+      /**
+       * Font Menu
+       * @default null
+       */
+      font_menu:
+        | (
+            | "ui"
+            | "mono"
+            | "serif"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | null;
+      /**
+       * Font Ui
+       * @default null
+       */
+      font_ui:
+        | (
+            | "system"
+            | "mono"
+            | "serif"
+            | "retro"
+            | "inter"
+            | "onest"
+            | "manrope"
+            | "nunito"
+            | "unbounded"
+            | "plex"
+            | "file"
+          )
+        | null;
+      /**
+       * Haptics
+       * @default null
+       */
+      haptics: ("off" | "light" | "medium" | "heavy") | null;
+      /**
+       * Heading Caps
+       * @default null
+       */
+      heading_caps: ("written" | "caps") | null;
+      /**
+       * Home View
+       * @default null
+       */
+      home_view:
+        | ("card" | "compact" | "line" | "ticket" | "ring" | "plate" | "stage" | "poster" | "scale")
+        | null;
+      /**
+       * Icon Set
+       * @default null
+       */
+      icon_set: ("core" | "own") | null;
+      /**
+       * Icon Size
+       * @default null
+       */
+      icon_size: ("core" | "own") | null;
+      /**
+       * Icon Stroke
+       * @default null
+       */
+      icon_stroke: ("core" | "own") | null;
+      /**
+       * Material
+       * @default null
+       */
+      material: ("solid" | "glass" | "crystal" | "tint" | "outline") | null;
+      /**
+       * Motion
+       * @default null
+       */
+      motion: ("smooth" | "subtle" | "none") | null;
+      /**
+       * Nav
+       * @default null
+       */
+      nav: ("bar" | "island" | "seg" | "sheet" | "fab" | "launcher") | null;
+      /**
+       * Nav Active
+       * @default null
+       */
+      nav_active: ("tint" | "pill" | "line") | null;
+      /**
+       * Nav Desktop
+       * @default null
+       */
+      nav_desktop: ("column" | "topbar" | "launcher") | null;
+      /**
+       * Nav Height
+       * @default null
+       */
+      nav_height: ("core" | "own") | null;
+      /**
+       * Nav Icon
+       * @default null
+       */
+      nav_icon: ("core" | "own") | null;
+      /**
+       * Nav Labels
+       * @default null
+       */
+      nav_labels: ("auto" | "always" | "active" | "none") | null;
+      /**
+       * Nav Place
+       * @default null
+       */
+      nav_place: ("bottom" | "top") | null;
+      /**
+       * Nav Pos
+       * @default null
+       */
+      nav_pos: ("stretch" | "center" | "left" | "right") | null;
+      /**
+       * Progress
+       * @default null
+       */
+      progress: ("solid" | "glow" | "segments" | "dashes" | "blocks") | null;
+      /**
+       * Progress Height
+       * @default null
+       */
+      progress_height: ("core" | "own") | null;
+      /**
+       * Radius
+       * @default null
+       */
+      radius: ("core" | "roles") | null;
+      /**
+       * Shadow
+       * @default null
+       */
+      shadow: ("core" | "own") | null;
+      /**
+       * Sub Expiring
+       * @default null
+       */
+      sub_expiring: ("6" | "12" | "24" | "48" | "72" | "168") | null;
+      /**
+       * Surface
+       * @default null
+       */
+      surface: ("plain" | "win95" | "ascii") | null;
+      /**
+       * Toast Place
+       * @default null
+       */
+      toast_place:
+        | (
+            | "bottom-right"
+            | "bottom-center"
+            | "bottom-left"
+            | "top-left"
+            | "top-center"
+            | "top-right"
+          )
+        | null;
+      /**
+       * Traffic Low
+       * @default null
+       */
+      traffic_low: ("50" | "55" | "60" | "65" | "70" | "75" | "80" | "85" | "90" | "95") | null;
+    };
     /** ThemeSource */
     ThemeSource: {
       /**
@@ -15774,16 +18846,28 @@ export interface components {
        */
       commit: string;
       /**
+       * Copied From
+       * @default
+       */
+      copied_from: string;
+      /**
        * Kind
        * @default archive
        * @enum {string}
        */
-      kind: "archive" | "github" | "gitlab";
+      kind: "archive" | "github" | "gitlab" | "builder";
       /**
        * Label
        * @default
        */
       label: string;
+      /**
+       * Migrated From
+       * @default
+       */
+      migrated_from: string;
+      /** @default null */
+      migration: components["schemas"]["MigrationReport"] | null;
       /**
        * Ref
        * @default
@@ -16067,10 +19151,15 @@ export interface components {
        */
       rail_bg: string | null;
       /**
+       * Referral Bonus Fold
+       * @default null
+       */
+      referral_bonus_fold: ("folded" | "open") | null;
+      /**
        * Referral Bonus List
        * @default null
        */
-      referral_bonus_list: ("plain" | "collapsed" | "expanded") | null;
+      referral_bonus_list: ("plain" | "collapsed" | "expanded" | "list") | null;
       /**
        * Separator
        * @default null
@@ -16178,6 +19267,37 @@ export interface components {
       warning_text: string | null;
     } & {
       [key: string]: unknown;
+    };
+    /** ThemeUpdateWarning */
+    ThemeUpdateWarning: {
+      /**
+       * Active
+       * @default false
+       */
+      active: boolean;
+      /** Key */
+      key: string;
+      /**
+       * Level After
+       * @enum {string}
+       */
+      level_after: "contract2" | "legacy-ok" | "legacy-risk" | "broken";
+      /**
+       * Level Before
+       * @enum {string}
+       */
+      level_before: "contract2" | "legacy-ok" | "legacy-risk" | "broken";
+      /** Lost */
+      lost?: components["schemas"]["CompatItem"][];
+      /**
+       * Lost Total
+       * @default 0
+       */
+      lost_total: number;
+      /** Names */
+      names?: {
+        [key: string]: string;
+      };
     };
     /** ThemesSaveBody */
     ThemesSaveBody: {
@@ -16306,6 +19426,11 @@ export interface components {
       status: "ahead" | "behind" | "identical" | "diverged";
       /** Target */
       target: string;
+      /**
+       * Themes
+       * @default []
+       */
+      themes: components["schemas"]["ThemeUpdateWarning"][];
       /** Total */
       total: number;
     };
@@ -17108,8 +20233,6 @@ export interface components {
       checkoutPlans?: {
         [key: string]: unknown;
       }[];
-      /** Compacthomeenabled */
-      compactHomeEnabled: boolean;
       /** Compactloginenabled */
       compactLoginEnabled: boolean;
       /** Currency */
@@ -17134,6 +20257,11 @@ export interface components {
       /** Logourl */
       logoUrl: string;
       /**
+       * Lookstylesheetsversion
+       * @default
+       */
+      lookStyleSheetsVersion: string;
+      /**
        * Maintenancemodeenabled
        * @default false
        */
@@ -17151,8 +20279,6 @@ export interface components {
       privacyPolicyUrl: string;
       /** Recommendedauthproviders */
       recommendedAuthProviders: string[];
-      /** Referralbonuslistcollapsible */
-      referralBonusListCollapsible: boolean;
       /** Registrationinviteonlyenabled */
       registrationInviteOnlyEnabled: boolean;
       /** Serverstatusinternal */
@@ -17251,6 +20377,13 @@ export interface components {
        * @default 1
        */
       assets_version: number;
+      /** @default null */
+      background_media: components["schemas"]["ThemeBackgroundMedia"] | null;
+      /**
+       * Base Css File
+       * @default null
+       */
+      base_css_file: string | null;
       /**
        * Css File
        * @default null
@@ -17271,18 +20404,38 @@ export interface components {
        * @default false
        */
       default: boolean;
+      /** Effects */
+      effects?: components["schemas"]["ThemeEffect"][];
       /**
        * Enabled
        * @default true
        */
       enabled: boolean;
       /**
+       * Font Files
+       * @default null
+       */
+      font_files: {
+        [key: string]: string;
+      } | null;
+      /**
        * Hidden
        * @default false
        */
       hidden: boolean;
+      /**
+       * Icon Files
+       * @default null
+       */
+      icon_files: {
+        [key: string]: string;
+      } | null;
       /** Key */
       key: string;
+      /** @default null */
+      layout: components["schemas"]["ThemeLayout"] | null;
+      /** @default null */
+      looks: components["schemas"]["ThemeLooks"] | null;
       /** Names */
       names?: {
         [key: string]: string;
@@ -18951,6 +22104,36 @@ export interface operations {
       };
     };
   };
+  post_admin_appearance_font_upload_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          file: string;
+        };
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CheckoutLayoutAssetOut"];
+        };
+      };
+    };
+  };
   post_admin_appearance_logo_upload_route: {
     parameters: {
       query?: never;
@@ -20211,6 +23394,15 @@ export interface operations {
                 quote_token: string | null;
               };
               subtitle?: string;
+              tariff_appearance?: {
+                accent?: string;
+                corner?: string;
+                figure?: string;
+                label?: {
+                  [key: string]: string;
+                };
+                picture?: string;
+              };
               tariff_key?: string;
               tariff_name?: string;
               title?: string;
@@ -23229,6 +26421,251 @@ export interface operations {
       };
     };
   };
+  post_admin_theme_builder_create_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BuilderCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["MutationOut"];
+        };
+      };
+    };
+  };
+  post_admin_theme_migrate_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MigrateRequest"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["MutationOut"];
+        };
+      };
+    };
+  };
+  get_admin_theme_migration_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["MigrationPreviewOut"];
+        };
+      };
+    };
+  };
+  get_admin_theme_builder_read_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BuilderThemeOut"];
+        };
+      };
+    };
+  };
+  put_admin_theme_builder_publish_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BuilderPublishRequest"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["MutationOut"];
+        };
+      };
+    };
+  };
+  post_admin_theme_adopt_file_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdoptFileRequest"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["AdoptFileOut"];
+        };
+      };
+    };
+  };
+  post_admin_theme_css_check_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CssCheckRequest"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CssCheckOut"];
+        };
+      };
+    };
+  };
+  put_admin_theme_builder_draft_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BuilderDraft"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BuilderSaved"];
+        };
+      };
+    };
+  };
+  delete_admin_theme_builder_draft_delete_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["BuilderDraftDeletedOut"];
+        };
+      };
+    };
+  };
   post_admin_theme_export_route: {
     parameters: {
       query?: never;
@@ -23381,7 +26818,7 @@ export interface operations {
           "application/json": {
             /** @constant */
             ok: true;
-          } & components["schemas"]["MutationOut"];
+          } & components["schemas"]["InstallOut"];
         };
       };
     };
@@ -23461,6 +26898,31 @@ export interface operations {
       };
     };
   };
+  get_admin_theme_compat_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["CompatReport"];
+        };
+      };
+    };
+  };
   put_admin_theme_effects_route: {
     parameters: {
       query?: never;
@@ -23508,6 +26970,60 @@ export interface operations {
         };
         content: {
           "text/html": string;
+        };
+      };
+    };
+  };
+  get_admin_theme_look_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["ThemeLookOut"];
+        };
+      };
+    };
+  };
+  put_admin_theme_look_save_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ThemeLookRequest"];
+      };
+    };
+    responses: {
+      /** @description JSON response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["MutationOut"];
         };
       };
     };
@@ -25635,13 +29151,13 @@ export interface operations {
       };
     };
   };
-  get_checkout_layout_asset_route: {
+  get_theme_font_route: {
     parameters: {
       query?: never;
       header?: never;
       path: {
         sha256: string;
-        ext: "png" | "jpg" | "webp" | "svg";
+        ext: "woff2" | "woff" | "ttf" | "otf";
       };
       cookie?: never;
     };
@@ -25653,7 +29169,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "image/*": string;
+          "font/*": string;
         };
       };
     };
@@ -25891,6 +29407,15 @@ export interface operations {
                 quote_token: string | null;
               };
               subtitle?: string;
+              tariff_appearance?: {
+                accent?: string;
+                corner?: string;
+                figure?: string;
+                label?: {
+                  [key: string]: string;
+                };
+                picture?: string;
+              };
               tariff_key?: string;
               tariff_name?: string;
               title?: string;
@@ -26312,6 +29837,15 @@ export interface operations {
                 quote_token: string | null;
               };
               subtitle?: string;
+              tariff_appearance?: {
+                accent?: string;
+                corner?: string;
+                figure?: string;
+                label?: {
+                  [key: string]: string;
+                };
+                picture?: string;
+              };
               tariff_key?: string;
               tariff_name?: string;
               title?: string;
@@ -26639,6 +30173,15 @@ export interface operations {
                 quote_token: string | null;
               };
               subtitle?: string;
+              tariff_appearance?: {
+                accent?: string;
+                corner?: string;
+                figure?: string;
+                label?: {
+                  [key: string]: string;
+                };
+                picture?: string;
+              };
               tariff_key?: string;
               tariff_name?: string;
               title?: string;
@@ -26825,6 +30368,15 @@ export interface operations {
                   quote_token: string | null;
                 };
                 subtitle?: string;
+                tariff_appearance?: {
+                  accent?: string;
+                  corner?: string;
+                  figure?: string;
+                  label?: {
+                    [key: string]: string;
+                  };
+                  picture?: string;
+                };
                 tariff_key?: string;
                 tariff_name?: string;
                 title?: string;
@@ -28472,6 +32024,15 @@ export interface operations {
                 quote_token: string | null;
               };
               subtitle?: string;
+              tariff_appearance?: {
+                accent?: string;
+                corner?: string;
+                figure?: string;
+                label?: {
+                  [key: string]: string;
+                };
+                picture?: string;
+              };
               tariff_key?: string;
               tariff_name?: string;
               title?: string;

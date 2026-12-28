@@ -26,7 +26,7 @@ def test_app_toast_class_owns_visual_surface():
     end = css.index(".app-toast [data-content]", start)
     block = css[start:end]
 
-    assert "background: color-mix(in srgb, var(--panel)" in block
+    assert "background: color-mix(in srgb, var(--role-surface-raised, var(--panel))" in block
     assert "color: var(--text);" in block
     assert "border: 1px solid var(--border-strong);" in block
     assert "box-shadow: var(--shadow-popover);" in block

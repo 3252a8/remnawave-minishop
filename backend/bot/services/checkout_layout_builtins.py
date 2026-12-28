@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from bot.services.checkout_layout_schema import CheckoutLayout
+from bot.services.checkout_layout_schema import CHECKOUT_LAYOUT_SCHEMA_VERSION, CheckoutLayout
 
 CLASSIC_KEY = "classic"
 
@@ -19,7 +19,7 @@ _LABELED_FACTS = [*_CARD_FACTS, "label"]
 
 def _base(key: str, name: str) -> dict[str, Any]:
     return {
-        "schema_version": 1,
+        "schema_version": CHECKOUT_LAYOUT_SCHEMA_VERSION,
         "key": key,
         "name": {"en": name},
         "based_on": None,

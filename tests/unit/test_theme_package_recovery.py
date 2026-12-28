@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from config.theme_packages.archive import deterministic_zip
+from config.theme_packages.archive import content_digest, deterministic_zip
 from config.theme_packages.backup import prepare_restore, restore_themes, snapshot_themes
 from config.theme_packages.css import validate_css
 from config.theme_packages.models import PackageError
@@ -39,7 +39,12 @@ def test_snapshot_restore_keeps_versions_and_excludes_imports(tmp_path: Path) ->
     entry = read_registry(target).entries["ocean"]
     assert entry.metadata.version == "2.0.0"
     assert len(entry.history) == 1
-    assert (target / "_packages" / entry.digest / "theme.json").exists()
+    folder = target / "_packages" / entry.digest
+    assert (folder / "theme.json").exists()
+    # A restore the power cut short leaves the half of a file; the next one is whole again.
+    (folder / ".theme.css.0123456789abcdef.tmp").write_bytes(b"ha")
+    restore_themes(prepared, target)
+    assert content_digest(folder) == entry.digest
     files["config/themes/_packages/" + entry.digest + "/theme.css"] = b"body{color:red}"
     with zipfile.ZipFile(io.BytesIO(deterministic_zip(files))) as archive:
         second = tmp_path / "invalid"

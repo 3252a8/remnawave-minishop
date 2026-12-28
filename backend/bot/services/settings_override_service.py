@@ -73,7 +73,15 @@ PARTNER_SETTING_KEYS = {
     "PARTNER_REQUISITES_RETENTION_DAYS",
 }
 # DEPRECATED: apply only to persisted overrides from pre-full-URL installations.
-LEGACY_RUNTIME_OVERRIDE_KEYS = {"SERVER_STATUS_KUMA_SLUG"}
+# Keys once editable that the overrides table may still hold: applied at start, absent
+# from the manifest. «Compact home» and «collapse referral bonuses» moved into themes;
+# the move reads them once.
+LEGACY_RUNTIME_OVERRIDE_KEYS = {
+    "SERVER_STATUS_KUMA_SLUG",
+    "WEBAPP_COMPACT_HOME_ENABLED",
+    "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+}
+_TRUE_TEXT = frozenset({"1", "true", "yes", "on"})
 APP_ROOT = Path(__file__).resolve().parents[3]
 APPEARANCE_OVERRIDES_BACKUP_PATH = APP_ROOT / "data" / "webapp-logo" / "appearance-settings.json"
 
@@ -172,7 +180,10 @@ def _apply_overrides(
             # This key was once editable and may still exist in the overrides
             # table. Apply it at startup, but keep it absent from the manifest.
             if key in LEGACY_RUNTIME_OVERRIDE_KEYS:
-                value = str(raw_value).strip() if raw_value is not None else None
+                value: Any = str(raw_value).strip() if raw_value is not None else None
+                attr_name = _resolve_attribute_name(settings, key)
+                if attr_name and isinstance(getattr(settings, attr_name, None), bool):
+                    value = str(value).lower() in _TRUE_TEXT
                 if _apply_value(settings, key, value):
                     applied.append(key)
                 else:
@@ -354,6 +365,9 @@ def _read_appearance_backup() -> dict[str, Any]:
             continue
         field = get_field_by_key(key)
         if not field:
+            # Out of the manifest but still read once at start (LEGACY_RUNTIME_OVERRIDE_KEYS).
+            if key in LEGACY_RUNTIME_OVERRIDE_KEYS:
+                restored[key] = value
             continue
         try:
             restored[key] = coerce_value(field, value)

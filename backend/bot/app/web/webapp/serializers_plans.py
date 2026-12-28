@@ -58,6 +58,10 @@ def _serialize_plans(
             }
             if access_tariff and access_tariff.key == tariff.key:
                 common["access_via_link"] = True
+            if tariff.appearance is not None:
+                common["tariff_appearance"] = tariff.appearance.model_dump(
+                    mode="json", exclude_none=True
+                )
             if tariff.billing_model == "period":
                 # Render periods in the configured order (enabled_periods is the
                 # source of truth for purchase-period ordering, matching the bot

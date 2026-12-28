@@ -11,12 +11,14 @@ from pathlib import Path
 
 import pytest
 from aiohttp import FormData, web
-from aiohttp.test_utils import TestClient, TestServer
+from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from aiohttp.web_exceptions import NotAppKeyWarning
 from PIL import Image
 
 from bot.app.web import session as web_session
 from bot.app.web.admin_api_impl import theme_library
+from bot.app.web.checkout_layouts import _read_upload
+from bot.services.appearance_assets import CheckoutAssetError
 from config.theme_packages.archive import deterministic_zip
 from tests.support.settings_stub import settings_stub
 from tests.unit.test_theme_packages import package
@@ -215,3 +217,36 @@ def test_multipart_theme_upload_exceeds_the_ordinary_request_limit(
             assert (await response.json())["operation"]["state"] == "ready"
 
     asyncio.run(scenario())
+
+
+def test_a_preview_that_is_no_upload_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        async with client_context(tmp_path, monkeypatch) as client:
+            for content_type in (
+                "application/json",
+                "multipart/form-data",
+                "multipart/form-data; boundary=x",
+            ):
+                response = await client.post(
+                    "/api/admin/themes/library/dark/preview",
+                    headers={
+                        "Authorization": "Bearer user7",
+                        "X-Test-Admin": "yes",
+                        "Content-Type": content_type,
+                    },
+                    data=b"{}",
+                )
+                assert response.status == 400, content_type
+                assert (await response.json())["error"] == "preview_file_required"
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("content_type", ["multipart/form-data", "multipart/form-data; boundary="])
+def test_a_picture_in_a_broken_body_is_refused(content_type: str) -> None:
+    request = make_mocked_request("POST", "/", headers={"Content-Type": content_type})
+    with pytest.raises(CheckoutAssetError) as caught:
+        asyncio.run(_read_upload(request))
+    assert caught.value.code == "checkout_asset_invalid"

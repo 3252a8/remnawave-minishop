@@ -269,16 +269,12 @@ class SettingsStub(SimpleNamespace):
             title=getattr(self, "WEBAPP_TITLE", "/minishop"),
             primary_color=getattr(self, "WEBAPP_PRIMARY_COLOR", "#00fe7a"),
             user_theme_mode_enabled=bool(getattr(self, "WEBAPP_USER_THEME_MODE_ENABLED", True)),
-            compact_home_enabled=bool(getattr(self, "WEBAPP_COMPACT_HOME_ENABLED", False)),
             compact_login_enabled=bool(getattr(self, "WEBAPP_COMPACT_LOGIN_ENABLED", False)),
             checkout_addon_value_animation_enabled=bool(
                 getattr(self, "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", True)
             ),
             checkout_addon_editor_expanded_by_default=bool(
                 getattr(self, "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", False)
-            ),
-            referral_bonus_list_collapsible=bool(
-                getattr(self, "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE", True)
             ),
             logo_url=getattr(self, "WEBAPP_LOGO_URL", None),
             favicon_use_custom=bool(getattr(self, "WEBAPP_FAVICON_USE_CUSTOM", False)),

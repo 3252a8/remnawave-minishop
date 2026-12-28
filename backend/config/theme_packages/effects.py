@@ -7,6 +7,7 @@ import json
 import time
 from pathlib import Path
 
+from .compat import PLUGIN_PART, current_core
 from .models import (
     EffectsGrant,
     EffectsPermission,
@@ -21,6 +22,8 @@ from .paths import confined, relative_path
 EFFECTS_POLICY = 1
 MAX_EFFECT_SCRIPT = 2 * 1024 * 1024
 MAX_EFFECT_RESOURCES = 5 * 1024 * 1024
+# The surfaces the Core keeps under the content (webapp/ThemeEffectSurface.svelte).
+EFFECT_SURFACES = frozenset({"shell.background", "home.header.surface", "home.card.surface"})
 EFFECT_RESOURCE_SUFFIXES = {
     ".png",
     ".jpg",
@@ -39,10 +42,22 @@ def effect_files(manifest: ThemeEffectsManifest) -> list[str]:
     return [manifest.entry, *manifest.styles, *manifest.assets]
 
 
+def effect_target_known(name: str) -> bool:
+    """A surface, a part a layer may lie on (``effect_parts``) or a plugin's block."""
+    return (
+        name in EFFECT_SURFACES
+        or name in current_core().effect_parts
+        or bool(PLUGIN_PART.fullmatch(name))
+    )
+
+
 def validate_effects(folder: Path, metadata: PackageMetadata) -> str:
     effect = metadata.effects
     if effect is None:
         return ""
+    for target in effect.targets:
+        if not effect_target_known(target):
+            raise PackageError("invalid_theme_effects", f"no such target: {target}")
     names = effect_files(effect)
     if len({name.casefold() for name in names}) != len(names):
         raise PackageError("invalid_theme_effects")
@@ -75,11 +90,22 @@ def validate_effects(folder: Path, metadata: PackageMetadata) -> str:
 
 
 def trust_fingerprint(entry: InstalledVersion) -> str:
-    source = entry.source.model_dump(exclude={"commit", "label"})
+    """What the owner agreed to: the code, where it comes from and who wrote it.
+
+    The fields are named one by one. The value is stored with the consent, so a field a
+    newer core adds to a model must not reach it: every consent given before the update
+    would be lost.
+    """
+    source, author = entry.source, entry.metadata.author
     data = {
         "digest": entry.effects_digest,
-        "source": source,
-        "author": entry.metadata.author.model_dump() if entry.metadata.author else None,
+        "source": {
+            "kind": source.kind,
+            "url": source.url,
+            "ref": source.ref,
+            "subdir": source.subdir,
+        },
+        "author": {"name": author.name} if author else None,
         "policy": EFFECTS_POLICY,
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()

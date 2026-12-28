@@ -19,6 +19,10 @@ from .webapp_themes_config import WebappThemesConfig, resolved_webapp_themes_cat
 # (coarse file system clocks), so a directory that has one is not cached yet.
 _SETTLE_NS = 2_000_000_000
 
+# What the catalogue does not read. The theme editor writes its draft while the owner
+# moves a slider: read as a change, every page of the cabinet would resolve it again.
+_NOT_READ = frozenset({"_drafts", "_imports", "_compat", "_restore"})
+
 type _Fingerprint = tuple[tuple[str, str, int, int, int, int], ...]
 _cache: dict[tuple[str, str, str | None], tuple[_Fingerprint, WebappThemesConfig]] = {}
 _lock = threading.Lock()
@@ -34,6 +38,8 @@ def _theme_dir_fingerprint(root: Path) -> tuple[_Fingerprint, int] | None:
     files = []
     newest = 0
     for directory, dirs, names in os.walk(root, onerror=mark_unreadable):
+        if directory == str(root):
+            dirs[:] = [name for name in dirs if name not in _NOT_READ]
         dirs.sort()
         # The catalog can read through mounted links, which os.walk does not
         # reliably traverse. Keep those installations on the uncached path.

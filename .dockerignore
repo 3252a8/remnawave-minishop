@@ -87,6 +87,7 @@ backend/bot/app/web/templates/subscription_webapp_docs_demo.*.css.gz
 backend/bot/app/web/templates/provider-logos/
 backend/bot/app/web/templates/fonts/
 backend/bot/app/web/templates/checkout-art/
+backend/bot/app/web/templates/looks/
 
 # Split chunks, source maps and compressed variants are rebuilt in Docker too.
 bot/app/web/templates/subscription_webapp*.js*

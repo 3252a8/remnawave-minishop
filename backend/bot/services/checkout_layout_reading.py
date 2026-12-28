@@ -13,17 +13,23 @@ from collections.abc import Mapping
 from typing import Any, Literal, NamedTuple
 
 from pydantic import ValidationError
+from pydantic_core import ErrorDetails
 
+from bot.services.builder_common.lenient import (
+    Path,
+    drop_invalid,
+    existing_path,
+    remove_at,
+    value_at,
+)
 from bot.services.checkout_layout_builtins import CLASSIC_KEY
 from bot.services.checkout_layout_schema import (
     CHECKOUT_BLOCK_VIEWS,
-    CHECKOUT_PICTURE_PREFIX,
     CHECKOUT_SCENARIO_BLOCKS,
     REQUIRED_BASE_BLOCKS,
     SCENARIO_REQUIRED_BLOCKS,
     CheckoutLayout,
     CheckoutLayoutDraft,
-    known_picture,
 )
 from bot.services.checkout_layouts import (
     CheckoutLayoutError,
@@ -31,6 +37,10 @@ from bot.services.checkout_layouts import (
     is_builtin,
     legacy_stored_draft,
     resolve_layout,
+)
+from config.checkout_art import (
+    CHECKOUT_PICTURE_PREFIX,
+    known_picture,
 )
 
 # `partial`: something of a newer version was left out; `broken`: the row has no base
@@ -45,79 +55,27 @@ class StoredLayout(NamedTuple):
     state: CheckoutLayoutState
 
 
-type _Path = tuple[str | int, ...]
+def _block_part(value: Any, error: ErrorDetails, path: Path) -> Path:
+    """A known block keeps its place: only its unknown view or facts are taken out."""
 
-
-def _at(data: Any, path: _Path) -> Any:
-    for part in path:
-        data = data[part]
-    return data
-
-
-def _existing(data: Any, loc: tuple[int | str, ...]) -> _Path:
-    """The part of an error's place that is in the data; the rest are pydantic's own tags."""
-
-    path: list[str | int] = []
-    for part in loc:
-        inside = part in data if isinstance(data, dict) else False
-        if isinstance(data, list):
-            inside = isinstance(part, int) and 0 <= part < len(data)
-        if not inside:
-            break
-        path.append(part)
-        data = data[part]
-    return tuple(path)
-
-
-def _remove(data: dict[str, Any], path: _Path) -> bool:
-    if not path:
-        return False
-    del _at(data, path[:-1])[path[-1]]
-    return True
-
-
-def _drop_invalid(data: dict[str, Any], exc: ValidationError) -> bool:
-    """Take out what validation refused: the smallest piece that holds each error."""
-
-    removed: set[_Path] = set()
-    changed = False
-    for error in exc.errors():
-        path = _existing(data, error["loc"])
-        limit = (error.get("ctx") or {}).get("max_length")
-        value = _at(data, path)
-        if error["type"] in {"too_long", "string_too_long"} and isinstance(limit, int):
-            # As in the Mini App: the beginning of a long text or list is still good.
-            kept = dict(list(value.items())[:limit]) if isinstance(value, dict) else value[:limit]
-            if path and isinstance(value, str):
-                kept = value.strip()[:limit]
-            if path:
-                _at(data, path[:-1])[path[-1]] = kept
-                changed = True
-            continue
-        if isinstance(value, dict) and error["type"] == "value_error" and "type" in value:
-            # The block itself is known, its view or its facts are not.
-            known = value.get("view") in (None, *CHECKOUT_BLOCK_VIEWS.get(value["type"], ()))
-            path = (*path, "show" if known else "view")
-        removed.add(path)
-    # From the end, so that the places of list items stay true; a piece goes with its whole.
-    for path in sorted(removed, key=lambda item: [str(p).zfill(4) for p in item], reverse=True):
-        if not any(path[:size] in removed for size in range(1, len(path))):
-            changed = _remove(data, path) or changed
-    return changed
+    if isinstance(value, dict) and error["type"] == "value_error" and "type" in value:
+        known = value.get("view") in (None, *CHECKOUT_BLOCK_VIEWS.get(value["type"], ()))
+        return (*path, "show" if known else "view")
+    return path
 
 
 def _mend_blocks(data: dict[str, Any], error_path: str) -> bool:
     """Make a block list usable: no second copies or foreign views, every required block."""
 
-    parts: _Path = tuple(int(part) if part.isdigit() else part for part in error_path.split("."))
-    path = _existing(data, parts)
+    parts: Path = tuple(int(part) if part.isdigit() else part for part in error_path.split("."))
+    path = existing_path(data, parts)
     if "blocks" not in path:
         return False
     if path[-1] == "view":
-        return _remove(data, path)
+        return remove_at(data, path)
     if path[-1] != "blocks":
-        return _remove(data, path[: path.index("blocks") + 2])
-    blocks = _at(data, path)
+        return remove_at(data, path[: path.index("blocks") + 2])
+    blocks = value_at(data, path)
     scenario = str(path[1]) if path[0] == "scenarios" else "first_purchase"
     required = SCENARIO_REQUIRED_BLOCKS[scenario] if len(path) > 1 else REQUIRED_BASE_BLOCKS
     order = CHECKOUT_SCENARIO_BLOCKS[scenario]
@@ -174,7 +132,7 @@ def read_stored_layout(
         try:
             layout = resolve_layout(CheckoutLayoutDraft.model_validate(data), key=key)
         except ValidationError as exc:
-            mended = _drop_invalid(data, exc)
+            mended = drop_invalid(data, exc, _block_part)
         except CheckoutLayoutError as exc:
             mended = _mend_blocks(data, exc.path)
         else:

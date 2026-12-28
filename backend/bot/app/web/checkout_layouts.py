@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
+from functools import partial
+from pathlib import Path
 from typing import Any, Literal
 
 from aiohttp import BodyPartReader, web
@@ -24,13 +27,20 @@ from bot.app.web.route_contracts import (
     ok_envelope_for,
     register_contract,
 )
-from bot.services.checkout_layout_assets import (
+from bot.services.appearance_assets import (
     CHECKOUT_ASSET_CONTENT_TYPES,
     CHECKOUT_ASSET_MAX_BYTES,
     CheckoutAssetError,
     asset_url,
     extension_for,
     prepare_checkout_asset,
+)
+from bot.services.appearance_picture_uses import (
+    BLOCKING_PLACES,
+    TariffUse,
+    ThemeUse,
+    tariff_uses,
+    theme_uses,
 )
 from bot.services.checkout_layout_builtins import BUILTIN_LAYOUT_ORDER, BUILTIN_LAYOUTS, CLASSIC_KEY
 from bot.services.checkout_layout_pictures import (
@@ -40,7 +50,6 @@ from bot.services.checkout_layout_pictures import (
 )
 from bot.services.checkout_layout_reading import CheckoutLayoutState
 from bot.services.checkout_layout_schema import (
-    CHECKOUT_LAYOUT_ASSET_PATH,
     CheckoutLayout,
     CheckoutLayoutDraft,
     LayoutKey,
@@ -73,6 +82,10 @@ from bot.services.checkout_layouts import (
     stored_draft,
     unique_layout_key,
 )
+from config.checkout_art import (
+    CHECKOUT_LAYOUT_ASSET_PATH,
+)
+from config.theme_packages.models import PackageError
 from db.checkout_layout_models import CheckoutLayoutAsset, CheckoutLayoutRecord
 from db.dal import message_log_dal
 
@@ -95,6 +108,8 @@ class CheckoutLayoutItem(BaseModel):
     # Whether this version understood the whole stored template; saving over one it did
     # not takes `replace_unread`.
     state: CheckoutLayoutState = "ok"
+    # Where the template came from: `theme:<key>/<file>` for one a theme brought.
+    origin: str | None = None
     layout: CheckoutLayout
 
     @classmethod
@@ -119,6 +134,7 @@ class CheckoutLayoutItem(BaseModel):
             based_on=values.get("based_on"),
             updated_at=utc(values.get("updated_at")),
             state=state,
+            origin=values.get("origin"),
             layout=layout,
         )
 
@@ -154,6 +170,21 @@ class CheckoutPictureTemplate(BaseModel):
     active: bool
 
 
+class AppearancePictureTheme(BaseModel):
+    """A theme that names a picture: its current revision, its draft or an older revision."""
+
+    key: str
+    name: dict[str, str]
+    place: Literal["current", "draft", "revision"]
+
+
+class AppearancePictureTariff(BaseModel):
+    """A tariff whose look is a picture."""
+
+    key: str
+    name: dict[str, str]
+
+
 class CheckoutPicture(BaseModel):
     """An uploaded picture of the store, without its bytes."""
 
@@ -163,6 +194,8 @@ class CheckoutPicture(BaseModel):
     size: int
     created_at: datetime
     used_in: list[CheckoutPictureTemplate]
+    themes: list[AppearancePictureTheme] = []
+    tariffs: list[AppearancePictureTariff] = []
 
 
 class CheckoutPictureListOut(BaseModel):
@@ -173,6 +206,15 @@ class CheckoutPictureInUseOut(BaseModel):
     ok: Literal[False] = False
     error: Literal["checkout_picture_in_use"] = "checkout_picture_in_use"
     used_in: list[CheckoutPictureTemplate]
+
+
+class CheckoutPictureBlockedOut(BaseModel):
+    """A picture a theme or a tariff shows: it is taken out there first."""
+
+    ok: Literal[False] = False
+    error: Literal["checkout_picture_blocked"] = "checkout_picture_blocked"
+    themes: list[AppearancePictureTheme]
+    tariffs: list[AppearancePictureTariff]
 
 
 class CheckoutLayoutCopyBody(HttpBodyModel):
@@ -391,6 +433,15 @@ async def admin_checkout_layout_active_route(request: web.Request) -> web.Respon
 
 
 async def _read_upload(request: web.Request) -> tuple[bytes, str, str]:
+    try:
+        return await _read_file_field(request)
+    except CheckoutAssetError:
+        raise
+    except ValueError as exc:
+        raise CheckoutAssetError("checkout_asset_invalid", "broken multipart body") from exc
+
+
+async def _read_file_field(request: web.Request) -> tuple[bytes, str, str]:
     reader = await request.multipart()
     async for part in reader:
         if not isinstance(part, BodyPartReader) or part.name != "file":
@@ -470,18 +521,33 @@ def _shown_by(
     ]
 
 
+def _themes_root(request: web.Request) -> Path:
+    return Path(get_settings(request).WEBAPP_THEMES_DIR).expanduser()
+
+
+def _themes_out(uses: list[ThemeUse]) -> list[AppearancePictureTheme]:
+    return [AppearancePictureTheme(key=use.key, name=use.names, place=use.place) for use in uses]
+
+
+def _tariffs_out(uses: list[TariffUse]) -> list[AppearancePictureTariff]:
+    return [AppearancePictureTariff(key=use.key, name=use.names) for use in uses]
+
+
 async def admin_checkout_pictures_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     asset = CheckoutLayoutAsset
     async with get_session_factory(request)() as session:
         rows = await session.execute(
-            select(asset.sha256, asset.content_type, asset.size, asset.created_at).order_by(
-                asset.created_at.desc(), asset.sha256
-            )
+            select(asset.sha256, asset.content_type, asset.size, asset.created_at)
+            # Fonts of themes share the store; the library of pictures shows images.
+            .where(asset.content_type.in_(tuple(CHECKOUT_ASSET_CONTENT_TYPES.values())))
+            .order_by(asset.created_at.desc(), asset.sha256)
         )
         stored = rows.all()
         templates = templates_by_picture(await list_records(session) if stored else [])
         active_key = await get_active_key(session)
+    themes = await asyncio.to_thread(theme_uses, _themes_root(request)) if stored else {}
+    tariffs = tariff_uses(get_settings(request).tariffs_config)
     pictures = [
         CheckoutPicture(
             url=asset_url(sha256, extension_for(content_type) or ""),
@@ -490,6 +556,8 @@ async def admin_checkout_pictures_route(request: web.Request) -> web.Response:
             size=size,
             created_at=utc(created_at) or created_at,
             used_in=_shown_by(templates.get(sha256, []), active_key),
+            themes=_themes_out(themes.get(sha256, [])),
+            tariffs=_tariffs_out(tariffs.get(sha256, [])),
         )
         for sha256, content_type, size, created_at in stored
     ]
@@ -506,6 +574,20 @@ async def admin_checkout_picture_delete_route(request: web.Request) -> web.Respo
     actor_id = _require_admin_user_id(request)
     sha256 = request.match_info["sha256"]
     confirmed = {key for key in request.query.get("confirmed", "").split(",") if key}
+    # A tariff's look is changed in «Tariffs», a theme in its editor, not from here: the
+    # picture stays. An older revision of a theme does not keep it.
+    tariffs = tariff_uses(get_settings(request).tariffs_config).get(sha256, [])
+    try:
+        uses = await asyncio.to_thread(partial(theme_uses, strict=True), _themes_root(request))
+    except PackageError:
+        # Which themes show it is not known: nothing is deleted.
+        return _error(409, "checkout_picture_themes_unknown", "the theme registry cannot be read")
+    themes = [use for use in uses.get(sha256, []) if use.place in BLOCKING_PLACES]
+    if tariffs or themes:
+        blocked = CheckoutPictureBlockedOut(
+            themes=_themes_out(themes), tariffs=_tariffs_out(tariffs)
+        )
+        return json_response(blocked.model_dump(mode="json"), status=409)
     async with get_session_factory(request)() as session:
         # Locked till the commit: a template saved meanwhile is not written over.
         records = await list_records(session, lock=True)
@@ -556,6 +638,7 @@ def setup_checkout_layout_routes(router: web.UrlDispatcher) -> None:
     router.add_get(base, admin_checkout_layouts_route)
     router.add_post(base, admin_checkout_layout_copy_route)
     router.add_post(f"{base}/import", admin_checkout_layout_import_route)
+    # The shop's one picture library, for the template and the theme editors.
     router.add_post(f"{base}/assets", admin_checkout_layout_asset_upload_route)
     router.add_get(f"{base}/assets", admin_checkout_pictures_route)
     router.add_delete(base + "/assets/{sha256:[0-9a-f]{64}}", admin_checkout_picture_delete_route)
@@ -607,36 +690,33 @@ def setup_checkout_layout_routes(router: web.UrlDispatcher) -> None:
             models=(CheckoutLayoutActiveBody, CheckoutLayoutActiveOut),
         ),
     )
-    register_contract(
-        "admin_checkout_layout_asset_upload_route",
-        RouteContract(
-            request_content={"multipart/form-data": _UPLOAD_SCHEMA},
-            response_schema=ok_envelope_for(CheckoutLayoutAssetOut),
-            models=(CheckoutLayoutAssetOut,),
+    upload = RouteContract(
+        request_content={"multipart/form-data": _UPLOAD_SCHEMA},
+        response_schema=ok_envelope_for(CheckoutLayoutAssetOut),
+        models=(CheckoutLayoutAssetOut,),
+    )
+    pictures = RouteContract(
+        response_schema=ok_envelope_for(CheckoutPictureListOut),
+        models=(CheckoutPictureListOut, CheckoutPictureInUseOut, CheckoutPictureBlockedOut),
+    )
+    delete = RouteContract(
+        response_schema=GENERIC_OK_RESPONSE,
+        query_parameters=(
+            {
+                "name": "confirmed",
+                "in": "query",
+                "required": False,
+                "description": "Keys of the templates that may lose the picture",
+                "schema": {"type": "string"},
+            },
         ),
     )
-    register_contract(
-        "admin_checkout_pictures_route",
-        RouteContract(
-            response_schema=ok_envelope_for(CheckoutPictureListOut),
-            models=(CheckoutPictureListOut, CheckoutPictureInUseOut),
-        ),
-    )
-    register_contract(
-        "admin_checkout_picture_delete_route",
-        RouteContract(
-            response_schema=GENERIC_OK_RESPONSE,
-            query_parameters=(
-                {
-                    "name": "confirmed",
-                    "in": "query",
-                    "required": False,
-                    "description": "Keys of the templates that may lose the picture",
-                    "schema": {"type": "string"},
-                },
-            ),
-        ),
-    )
+    for name, route_contract in (
+        ("admin_checkout_layout_asset_upload_route", upload),
+        ("admin_checkout_pictures_route", pictures),
+        ("admin_checkout_picture_delete_route", delete),
+    ):
+        register_contract(name, route_contract)
     register_contract(
         "checkout_layout_asset_route",
         RouteContract(

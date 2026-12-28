@@ -4,15 +4,27 @@ import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// --root <folder>: another checkout with examples/theme-effects-src and examples/theme-effects.
+const given = process.argv.indexOf("--root");
+const root = path.resolve(
+  given > 0 ? process.argv[given + 1] : path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
+);
 const check = process.argv.includes("--check");
-for (const name of ["tilt"]) {
+const sources = path.join(root, "examples/theme-effects-src");
+// Every source with a package beside it: examples/theme-effects-src/<name>.ts.
+const names = (await readdir(sources))
+  .filter(file => file.endsWith(".ts") && !file.endsWith(".d.ts"))
+  .map(file => file.slice(0, -".ts".length)).sort();
+for (const name of names) {
   const folder = path.join(root, "examples/theme-effects", name);
   const result = await build({
-    entryPoints: [path.join(root, "examples/theme-effects-src", name + ".ts")],
+    entryPoints: [path.join(sources, name + ".ts")],
     bundle: true, format: "esm", target: "es2022", minify: true, write: false,
   });
   const output = result.outputFiles[0].contents;
+  await readFile(path.join(folder, "theme.json")).catch(() => {
+    throw Error(`No package for ${name}.ts: create examples/theme-effects/${name}/theme.json`);
+  });
   const entry = path.join(folder, "effects/main.js");
   if (check) {
     if (!Buffer.from(output).equals(await readFile(entry))) throw Error("Stale example: " + name);

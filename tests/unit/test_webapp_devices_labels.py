@@ -12,8 +12,12 @@ def test_devices_screen_passes_subscription_limit_as_initial_fallback():
         "effectiveMaxDevices = $derived(devicesData?.max_devices ?? subscription?.max_devices)"
         in source
     )
-    assert "devicesCountLabel(devicesData, t, effectiveMaxDevices)" in source
-    assert "devicesPercent(devicesData, effectiveMaxDevices)" in source
+    assert "maxDevices={effectiveMaxDevices}" in source
+    summary = (REPO_ROOT / "frontend/src/webapp/devices/DevicesSummary.svelte").read_text(
+        encoding="utf-8"
+    )
+    assert "devicesCountLabel(devicesData, t, maxDevices)" in summary
+    assert "devicesPercent(devicesData, maxDevices)" in summary
     assert "devicesLimitLabel(devicesData, t, effectiveMaxDevices)" in source
 
 

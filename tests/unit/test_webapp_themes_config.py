@@ -16,9 +16,11 @@ from config.webapp_themes_config import (
     ensure_webapp_core_themes,
     load_webapp_theme_dir,
     public_themes_catalog_payload,
+    resolve_webapp_theme_tokens,
     resolved_webapp_themes_catalog,
     write_webapp_theme_dir,
 )
+from config.webapp_themes_models import WebappTheme
 from config.webapp_themes_store import _write_webapp_theme_file
 
 
@@ -71,20 +73,25 @@ class WebappThemesConfigTests(unittest.TestCase):
         self.assertTrue(light.hidden)
         self.assertEqual(light.variant_alias_for, "dark")
         self.assertEqual(light.active_variant, "light")
-        self.assertEqual(win95.css_file, "style.css")
+        # Built from settings (builder.json): the core draws the look, no style sheet.
+        self.assertIsNone(win95.css_file)
         self.assertEqual(win95.tokens.style_preset, "win95")
+        self.assertEqual(win95.tokens.bg, "#008080")
+        self.assertEqual(win95.variants["dark"].bg, "#101820")
+        self.assertEqual(win95.looks.surface, "win95")
+        self.assertIsNone(win95.tokens.accent)
         self.assertFalse(win95.use_primary_accent)
         self.assertTrue(win95.use_in_admin)
-        self.assertEqual(win95.assets_version, 19)
+        self.assertEqual(win95.assets_version, 20)
         self.assertEqual(set(win95.variants), {"light", "dark"})
         self.assertEqual(win95.variants["dark"].color_scheme, "dark")
         self.assertEqual(cfg.theme_by_key("light").assets_version, 7)
         ascii_theme = cfg.theme_by_key("ascii")
         self.assertIsNotNone(ascii_theme)
-        self.assertEqual(ascii_theme.css_file, "style.css")
+        self.assertIsNone(ascii_theme.css_file)
         self.assertFalse(ascii_theme.use_primary_accent)
         self.assertTrue(ascii_theme.use_in_admin)
-        self.assertEqual(ascii_theme.assets_version, 13)
+        self.assertEqual(ascii_theme.assets_version, 14)
         self.assertEqual(set(ascii_theme.variants), {"light", "dark"})
         self.assertEqual(ascii_theme.variants["light"].color_scheme, "light")
 
@@ -132,8 +139,10 @@ class WebappThemesConfigTests(unittest.TestCase):
         self.assertTrue(descriptors["dark"]["default"])
         self.assertIn("variants", descriptors["dark"])
         self.assertTrue(descriptors["light"]["hidden"])
-        self.assertEqual(descriptors["windows95"]["css_file"], "style.css")
-        self.assertEqual(descriptors["ascii"]["css_file"], "style.css")
+        self.assertNotIn("css_file", descriptors["windows95"])
+        self.assertNotIn("css_file", descriptors["ascii"])
+        self.assertEqual(descriptors["windows95"]["looks"]["surface"], "win95")
+        self.assertEqual(descriptors["ascii"]["looks"]["surface"], "ascii")
         self.assertEqual(set(descriptors["windows95"]["variants"]), {"light", "dark"})
         self.assertEqual(set(descriptors["ascii"]["variants"]), {"light", "dark"})
 
@@ -166,7 +175,7 @@ class WebappThemesConfigTests(unittest.TestCase):
             self.assertNotIn("css_variables", saved)
             self.assertNotIn("css_variables_by_variant", saved)
 
-    def test_css_variables_include_each_ascii_variant(self):
+    def test_ascii_palette_of_each_variant_is_in_its_tokens(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = resolved_webapp_themes_catalog(
                 theme_dir=Path(tmp) / "themes",
@@ -176,9 +185,10 @@ class WebappThemesConfigTests(unittest.TestCase):
             theme = cfg.theme_by_key("ascii")
 
             self.assertIsNotNone(theme)
-            self.assertEqual(theme.css_variables_by_variant["dark"]["--ascii-bg"], "#000000")
-            self.assertEqual(theme.css_variables_by_variant["light"]["--ascii-bg"], "#ffffff")
-            self.assertEqual(theme.css_variables_by_variant["light"]["--nav-bg"], "var(--ascii-bg)")
+            self.assertEqual(resolve_webapp_theme_tokens(theme, "dark").bg, "#000000")
+            self.assertEqual(resolve_webapp_theme_tokens(theme, "light").bg, "#ffffff")
+            self.assertEqual(resolve_webapp_theme_tokens(theme, "light").nav_bg, "#ffffff")
+            self.assertEqual(theme.css_variables_by_variant, {})
 
     def test_resolved_creates_default_files_when_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -192,10 +202,12 @@ class WebappThemesConfigTests(unittest.TestCase):
             self.assertTrue((themes_dir / "dark" / "theme.json").exists())
             self.assertTrue((themes_dir / "light" / "theme.json").exists())
             self.assertTrue((themes_dir / "windows95" / "theme.json").exists())
-            self.assertTrue((themes_dir / "windows95" / "style.css").exists())
+            self.assertTrue((themes_dir / "windows95" / "builder.json").exists())
+            self.assertFalse((themes_dir / "windows95" / "style.css").exists())
             self.assertTrue((themes_dir / "windows95" / "icons" / "save.png").exists())
             self.assertTrue((themes_dir / "ascii" / "theme.json").exists())
-            self.assertTrue((themes_dir / "ascii" / "style.css").exists())
+            self.assertTrue((themes_dir / "ascii" / "builder.json").exists())
+            self.assertEqual(cfg.theme_by_key("ascii").looks.surface, "ascii")
             self.assertEqual(cfg.default_theme, "dark")
             self.assertIsNone(cfg.theme_by_key("dark").tokens.accent)
 
@@ -805,34 +817,18 @@ class WebappThemesConfigTests(unittest.TestCase):
             )
 
             descriptor = json.loads((stale_theme_dir / "theme.json").read_text(encoding="utf-8"))
-            css = (stale_theme_dir / "style.css").read_text(encoding="utf-8")
-            self.assertEqual(
-                descriptor["assets_version"],
-                cfg.theme_by_key("windows95").assets_version,
-            )
-            self.assertEqual(descriptor["assets_version"], 19)
-            self.assertIn("lucide-house", css)
-            self.assertIn("lucide-earth", css)
-            self.assertIn("lucide-circle-check", css)
-            self.assertIn("lucide-circle-check-big", css)
-            self.assertIn("filter: none !important", css)
-            self.assertIn("Press Start 2P", css)
-            self.assertIn("::-webkit-slider-thumb", css)
-            self.assertIn("icons/qr.png", css)
-            self.assertIn("lucide-life-buoy", css)
-            self.assertIn("lucide-qr-code", css)
-            self.assertIn("New webapp surfaces: support, purchase info, password login", css)
-            self.assertIn("Install guide theme surfaces", css)
-            self.assertIn("Admin controls: range sliders and sortable rows", css)
-            self.assertIn("Admin health config alerts", css)
-            self.assertIn(
-                (
-                    ".theme-key-windows95 .support-list-card {\n"
-                    "    grid-template-rows: auto auto minmax(0, 1fr);"
-                ),
-                css,
-            )
-            self.assertIn(".theme-key-windows95 .traffic-top strong", css)
+            theme = cfg.theme_by_key("windows95")
+            self.assertEqual(descriptor["assets_version"], theme.assets_version)
+            self.assertEqual(descriptor["assets_version"], 20)
+            # The copied style sheet gave way to the look the core draws.
+            self.assertNotIn("css_file", descriptor)
+            self.assertIsNone(theme.css_file)
+            self.assertFalse((stale_theme_dir / "style.css").exists())
+            self.assertTrue((stale_theme_dir / "builder.json").exists())
+            self.assertEqual(theme.looks.surface, "win95")
+            self.assertEqual(theme.tokens.panel, "#c0c0c0")
+            # Values of builder.json are not copied into theme.json.
+            self.assertNotIn("panel", descriptor.get("tokens", {}))
             for asset in (
                 "icons/dashboard.png",
                 "icons/phone.png",
@@ -906,10 +902,31 @@ class WebappThemesConfigTests(unittest.TestCase):
             )
 
             descriptor = json.loads((stale_theme_dir / "theme.json").read_text(encoding="utf-8"))
-            css = (stale_theme_dir / "style.css").read_text(encoding="utf-8")
-            self.assertEqual(descriptor["assets_version"], cfg.theme_by_key("ascii").assets_version)
-            self.assertEqual(descriptor["assets_version"], 13)
-            self.assertIn("Console-style tables", css)
-            self.assertIn("Install guide theme surfaces", css)
-            self.assertIn("Admin controls: range sliders and sortable rows", css)
-            self.assertIn("Admin health config alerts", css)
+            theme = cfg.theme_by_key("ascii")
+            self.assertEqual(descriptor["assets_version"], theme.assets_version)
+            self.assertEqual(descriptor["assets_version"], 14)
+            self.assertNotIn("css_file", descriptor)
+            self.assertFalse((stale_theme_dir / "style.css").exists())
+            self.assertEqual(theme.looks.surface, "ascii")
+
+
+def test_an_admin_colour_of_one_scheme_is_not_the_others() -> None:
+    theme = WebappTheme.model_validate(
+        {
+            "key": "own",
+            "names": {"en": "Own"},
+            "active_variant": "dark",
+            "tokens": {"color_scheme": "dark", "accent": "#112233"},
+            "variants": {
+                "dark": {"admin_surface": "#3a1050", "admin_bg": "#200030"},
+                "light": {"color_scheme": "light", "admin_bg": "#fff0d8"},
+            },
+        }
+    )
+    # The shop sends the tokens with the values of the scheme the theme opens in.
+    sent = theme.model_copy(update={"tokens": resolve_webapp_theme_tokens(theme)})
+    light = resolve_webapp_theme_tokens(sent, "light")
+    assert (light.admin_bg, light.admin_surface) == ("#fff0d8", None)
+    assert light.accent == "#112233"
+    dark = resolve_webapp_theme_tokens(sent, "dark")
+    assert (dark.admin_bg, dark.admin_surface) == ("#200030", "#3a1050")

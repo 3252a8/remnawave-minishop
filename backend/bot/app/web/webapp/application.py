@@ -42,6 +42,7 @@ from .assets import (
     _warm_webapp_logo_cache,
     _webapp_edge_token_middleware,
 )
+from .assets_looks import look_style_sheets_version
 from .guides import warm_subscription_guides_config
 from .maintenance import maintenance_middleware
 from .owner_bootstrap import owner_bootstrap_middleware
@@ -50,6 +51,7 @@ from .routes import (
     setup_subscription_webapp_routes,
 )
 from .telegram_oauth_transport import close_telegram_oauth_http_session
+from .theme_settings_move import move_settings_into_themes
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +92,8 @@ def create_subscription_webapp_application(
     app[SERVER_STATUS_SERVICE] = ServerStatusService(settings)
 
     async def _warm_caches(app_obj: web.Application) -> None:
+        # Every page names the version of the looks' sheets: half a second of parsing.
+        await asyncio.to_thread(look_style_sheets_version)
         try:
             await _warm_webapp_logo_cache(app_obj)
         except Exception:
@@ -115,6 +119,16 @@ def create_subscription_webapp_application(
     # must not delay opening the webapp listener.
     async def _startup(app_obj: web.Application) -> None:
         nonlocal warmup_task, emoji_warmup_task
+        # Before the first page: the shop's look moves into its themes once.
+        i18n = get_app_i18n(app_obj)
+        language = settings.DEFAULT_LANGUAGE
+
+        def theme_name(name: str) -> str:
+            if i18n is None:
+                return name
+            return i18n.gettext(language, "theme_moved_name", name=name)
+
+        await move_settings_into_themes(settings, async_session_factory, theme_name)
         await app_obj[SERVER_STATUS_SERVICE].start()
         await _ensure_shared_http_session()
         warmup_task = asyncio.create_task(_warm_caches(app_obj))
