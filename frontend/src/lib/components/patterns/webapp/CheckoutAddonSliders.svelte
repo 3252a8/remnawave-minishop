@@ -16,7 +16,7 @@
     CheckoutAddonSelection,
     Translate,
   } from "$lib/webapp/types.js";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
   import TariffLimitFacts from "./TariffLimitFacts.svelte";
 
   let {

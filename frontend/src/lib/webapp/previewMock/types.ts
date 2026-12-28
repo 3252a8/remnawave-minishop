@@ -13,6 +13,8 @@ export type PreviewTheme = {
   assets_version?: number;
   tokens?: PreviewThemeTokens;
   variants?: Record<string, PreviewThemeTokens>;
+  /** Looks of a theme built from settings (lib/theme/looks.ts). */
+  looks?: Record<string, string>;
 };
 
 export type PreviewThemesCatalog = {

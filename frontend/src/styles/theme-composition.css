@@ -1,0 +1,809 @@
+/*
+ * The composition of a theme's screens (lib/theme/composition.ts, layout.<screen>):
+ * the home screen's grid is `.home-bottom` with `.home-cell`, every other screen's
+ * `.screen-grid` with `.screen-cell` (webapp/ScreenComposition.svelte).
+ *
+ * The composition of a theme's home screen (lib/theme/composition.ts, layout.home):
+ * the blocks on a grid of six columns, each in a cell as wide as the theme says
+ * (data-width 6, 4, 3, 2 — narrow cells stand side by side; on a phone data-phone-width
+ * 6 or 3); where the blocks stand
+ * (data-align on the layout); the theme's spacing (--home-gap, --home-pad, --home-top,
+ * set by the layout only when the theme gives them — otherwise the core's own). A
+ * theme without an arrangement keeps the core's markup and none of this applies.
+ */
+@layer core.looks {
+  /* The sides of a phone's screen (the distance from its edge to the blocks: the screen's
+     own padding is taken back, a notch at the side never covered) and the room above the blocks, when the theme sets them. */
+  @media (max-width: 1023.98px) {
+    .home-layout[style*="--home-pad"] {
+      margin-inline: calc(
+        max(var(--home-pad), var(--safe-inline)) - max(var(--screen-gutter), var(--safe-inline))
+      );
+    }
+  }
+  .home-layout[style*="--home-top"] {
+    padding-top: var(--home-top);
+  }
+
+  .home-bottom[data-composed] {
+    --composition-gap: var(--home-gap, var(--home-block-gap));
+  }
+  .screen-grid {
+    --composition-gap: var(--screen-gap, 12px);
+  }
+  /* One gap of the theme between everything that stands on the screen as a block of its
+     own: the blocks, the buttons of the group, the cards of the devices, the pages of
+     plugins, moved or not, which otherwise bring a margin. */
+  .home-layout[style*="--home-gap"] > .home-bottom {
+    --home-block-gap: var(--home-gap);
+  }
+  .content[style*="--screen-gap"] {
+    gap: var(--screen-gap);
+  }
+  .content[style*="--screen-gap"] .screen-cell > .devices-list {
+    gap: var(--screen-gap);
+  }
+  .home-layout[style*="--home-gap"] .home-cell > .extension-content,
+  .content[style*="--screen-gap"] > .extension-content,
+  .content[style*="--screen-gap"] .screen-cell > .extension-content {
+    gap: var(--composition-gap, var(--screen-gap));
+    margin-block: 0;
+  }
+  /* The line over the administrator's row stood for the gap there. */
+  .content[style*="--screen-gap"] .settings-admin-block > .settings-divider {
+    display: none;
+  }
+  /* No gap at all: the surfaces join into one (lib/webapp/joinedBlocks.ts says at which
+     sides a surface meets another), with one line between two and round corners only at
+     the outside. */
+  :is(.home-layout, .content) > [data-composed][data-composed]:has([data-join]) {
+    align-items: stretch;
+  }
+  [data-composed]:has([data-join]) > :is(.home-cell, .screen-cell) {
+    align-content: stretch;
+  }
+  [data-join] {
+    --join: calc(-1 * var(--theme-border-width, 1px));
+  }
+  [data-join~="top"] {
+    margin-top: var(--join);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  [data-join~="bottom"] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  [data-join~="left"] {
+    margin-left: var(--join);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  [data-join~="right"] {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  [data-join]:focus-visible {
+    z-index: 1;
+  }
+  /* Six columns as lines of blocks: the blocks of a filled row ([data-fill]) share what a
+     neighbour with nothing to show leaves, so a row of the theme has no hole. */
+  .home-bottom[data-composed],
+  .screen-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: var(--composition-gap);
+    min-width: 0;
+  }
+  :is(.home-cell, .screen-cell) {
+    --composition-span: 6;
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--composition-gap);
+    /* Less than a whole row, a hair under its share: rounded widths never send the last
+       block to the next line. */
+    width: calc(
+      (100% + var(--composition-gap)) * var(--composition-span) / 6 - var(--composition-gap) -
+        (6 - var(--composition-span)) * 0.01px
+    );
+    min-width: 0;
+  }
+  :is(.home-cell, .screen-cell)[data-width="4"] {
+    --composition-span: 4;
+  }
+  :is(.home-cell, .screen-cell)[data-width="3"] {
+    --composition-span: 3;
+  }
+  :is(.home-cell, .screen-cell)[data-width="2"] {
+    --composition-span: 2;
+  }
+  :is(.home-cell, .screen-cell)[data-fill] {
+    flex-grow: var(--composition-span);
+  }
+  /* A phone: the whole row or half of it (data-phone-width, lib/theme/phoneWidths.ts), in
+     rows of their own (data-phone-fill): a third of 390 px is a column of letters. */
+  @media (max-width: 1023.98px) {
+    :is(.home-cell, .screen-cell)[data-phone-width] {
+      --composition-span: 6;
+      flex-grow: 0;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"] {
+      --composition-span: 3;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-fill] {
+      flex-grow: var(--composition-span);
+    }
+  }
+  /* The traffic in half a row or less: the caption over the figures, on as many lines
+     as it takes — cut to «Tr…» two cards of figures do not say which is the premium. */
+  .home-cell:is([data-block="traffic"], [data-block="premium_traffic"]):is(
+      [data-width="2"],
+      [data-width="3"]
+    )
+    .traffic-summary-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+  }
+  .home-cell:is([data-block="traffic"], [data-block="premium_traffic"]):is(
+      [data-width="2"],
+      [data-width="3"]
+    )
+    :is(.traffic-summary-left, .traffic-summary-left span) {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  .home-cell:is([data-block="traffic"], [data-block="premium_traffic"]):is(
+      [data-width="2"],
+      [data-width="3"]
+    )
+    .traffic-summary-right {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  /* A computer with little room: a third of a row is a column of letters, so the blocks of
+     the screens with words in them stand two in a row there. */
+  @media (min-width: 1024px) and (max-width: 1279.98px) {
+    .screen-cell:not([data-block="topup"]):is(
+        [data-width="2"],
+        [data-width="4"]:has(+ .screen-cell[data-width="2"]:not([data-block="topup"])),
+        .screen-cell[data-width="2"]:not([data-block="topup"]) + [data-width="4"]
+      ) {
+      --composition-span: 3;
+    }
+  }
+  /* A tablet: the column of a phone, so a heading with its button stands as there (webapp.css
+     counts from the screen); also on a screen the theme gave no arrangement but wider type. */
+  @media (min-width: 520.02px) and (max-width: 1023.98px) {
+    :is(
+        .screen-cell,
+        :is(
+            [data-font-ui],
+            [data-font-display],
+            [data-font-button],
+            [data-button-caps],
+            [data-heading-caps]
+          )
+          .content
+      )
+      .screen-heading.stack-actions {
+      &.has-actions {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+      > .screen-heading-actions {
+        grid-column: 1 / -1;
+      }
+      > .screen-heading-actions > * {
+        flex: 1 1 auto;
+      }
+    }
+  }
+  /* Half a row or less on a computer: a heading with its button, and a link with the button
+     that copies it, stand as on a phone, one under the other. */
+  @media (min-width: 1024px) {
+    .screen-cell:is([data-width="2"], [data-width="3"]) .screen-heading.has-actions.stack-actions {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .screen-cell:is([data-width="2"], [data-width="3"])
+      .screen-heading.stack-actions
+      > .screen-heading-actions {
+      grid-column: 1 / -1;
+    }
+    .screen-cell:is([data-width="2"], [data-width="3"])
+      .screen-heading.stack-actions
+      > .screen-heading-actions
+      > * {
+      flex: 1 1 auto;
+    }
+    .screen-cell:is([data-width="2"], [data-width="3"]) .copy-link-field {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .screen-cell:is([data-width="2"], [data-width="3"]) .copy-link-field > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+  /* «Buy devices» beside another block: the button across its part of the row, level
+     with the middle of its neighbour instead of alone at the top. */
+  .screen-cell[data-block="topup"]:is([data-width="2"], [data-width="3"], [data-width="4"]) {
+    align-content: center;
+  }
+  .screen-cell[data-block="topup"]:is([data-width="2"], [data-width="3"], [data-width="4"])
+    > .devices-summary-actions
+    > .btn {
+    width: 100%;
+    min-width: 0;
+  }
+  /* A phone: beside the card of the places the button is a tile as high as the card, alone in
+     its row it stands in the middle of it. */
+  @media (max-width: 1023.98px) {
+    .screen-cell[data-block="topup"][data-phone-width="3"] {
+      align-content: stretch;
+    }
+    .screen-cell[data-block="topup"][data-phone-width="3"]:not([data-phone-fill]) {
+      margin-inline: auto;
+    }
+    .screen-cell[data-block="topup"][data-phone-width="3"] > .devices-summary-actions > .btn {
+      flex-direction: column;
+      gap: 6px;
+      height: 100%;
+      min-height: 64px;
+      white-space: normal;
+      text-align: center;
+    }
+    .screen-cell[data-block="topup"][data-phone-width="3"] .btn > svg {
+      width: 22px;
+      height: 22px;
+    }
+  }
+  /* Beside the list, which is much taller, at its top. */
+  .screen-cell[data-block="list"]:not([data-width="6"]) + .screen-cell[data-block="topup"],
+  .screen-cell[data-block="topup"]:has(+ .screen-cell[data-block="list"]:not([data-width="6"])) {
+    align-content: start;
+  }
+  /* A block with nothing to show today takes no row. */
+  :is(.home-cell, .screen-cell):not(:has(> :not([hidden]))),
+  .home-cell:has(> .action-stack:empty) {
+    display: none;
+  }
+  /* The administrator's row is an item of the menu on a computer. */
+  @media (min-width: 1024px) {
+    .screen-cell:not(:has(> :not([hidden], .settings-admin-block))) {
+      display: none;
+    }
+  }
+  /* A block of a plugin the theme moved stands as the core's blocks, by the gap alone. */
+  :is(.home-cell, .screen-cell)[data-block^="plugin."]:not([data-kept]) > .extension-content {
+    margin-block: 0;
+  }
+
+  /* The logo hidden or among the blocks: the blocks are the only row of the layout, as high
+     as they are. In the row of the logo, as high as the screen, a long list held to the
+     bottom left past the top edge, where nothing scrolls to. */
+  .home-layout:not(:has(> .home-brand)) {
+    grid-template-rows: minmax(max-content, 1fr);
+  }
+
+  /* A phone: a name of two or three lines takes its own room over the row of the logo, and
+     the mark keeps half its size; the row is as high as before while they fit it. */
+  @media (max-width: 1023.98px) {
+    .home-layout:not([data-align="start"], [data-align="center"]):has(> .home-brand):has(
+        > .home-bottom[data-composed]
+      ) {
+      grid-template-rows: minmax(max-content, 1fr) auto;
+    }
+    .home-layout:not([data-align="start"], [data-align="center"]):has(> .home-bottom[data-composed])
+      > .home-brand {
+      min-height: var(--home-brand-min-height);
+    }
+    .home-layout:not([data-align="start"], [data-align="center"]):has(> .home-bottom[data-composed])
+      > .home-brand
+      .home-logo-slot {
+      flex: 1 1 auto;
+      height: calc(3rem * var(--home-logo-scale-effective, 1));
+      max-height: calc(6rem * var(--home-logo-scale-effective, 1));
+    }
+  }
+  /* Windows 95 draws the blocks on a window of its own, without the room the core's column
+     keeps under itself for the menu: a home taller than the screen ended under the bar. The
+     room is a row of the layout there. */
+  @media (max-width: 1023.98px) {
+    [data-look-surface="win95"] .home-layout:has(> .home-bottom) {
+      padding-bottom: 0;
+    }
+    [data-look-surface="win95"] .home-layout:has(> .home-bottom)::after {
+      content: "";
+      height: calc(var(--bottom-nav-clearance) - 18px);
+    }
+  }
+
+  /* Where the blocks stand: at the bottom (the core's own), at the top, in the middle. */
+  .home-layout[data-align="start"],
+  .home-layout[data-align="center"] {
+    grid-template-rows: max-content max-content;
+  }
+  .home-layout[data-align="start"] {
+    align-content: start;
+  }
+  .home-layout[data-align="center"] {
+    align-content: safe center;
+  }
+  .home-layout:is([data-align="start"], [data-align="center"]) > .home-bottom {
+    align-self: start;
+  }
+  /* On a computer the mark of the logo takes the free height whole, and no place would differ
+     from another: with a place chosen it has the half it keeps on a full screen. */
+  @media (min-width: 1024px) {
+    .home-layout:is([data-align="start"], [data-align="center"]) .home-logo-slot {
+      height: calc(clamp(180px, 18vw, 260px) * var(--home-logo-scale-effective, 1) * 0.5);
+      min-height: 0;
+    }
+  }
+
+  /* The logo: on the left, or large; as a block of the grid it takes no free space. */
+  .home-brand[data-logo="left"] {
+    align-items: flex-start;
+    text-align: start;
+  }
+  .home-brand[data-logo="left"] .home-logo-slot {
+    place-items: center start;
+  }
+  /* A computer: in one line with the column of the blocks, not with the screen. */
+  @media (min-width: 1024px) {
+    .home-layout > .home-brand[data-logo="left"] {
+      width: min(100%, 560px);
+      justify-self: center;
+    }
+    .home-layout[data-home-wide] > .home-brand[data-logo="left"] {
+      width: min(100%, 1120px);
+    }
+  }
+  /* Large: the mark half as large again as the shop's own size. */
+  .app-shell .home-brand[data-logo="big"] {
+    --home-logo-scale-effective: calc(
+      1.5 * var(--home-logo-scale-mobile, var(--home-logo-scale, 1))
+    );
+    --home-logo-width-effective: calc(
+      1.5 * var(--home-logo-width-mobile, var(--home-logo-scale-mobile, var(--home-logo-scale, 1)))
+    );
+  }
+  @media (min-width: 1024px) {
+    .app-shell .home-brand[data-logo="big"] {
+      --home-logo-scale-effective: calc(
+        1.5 * var(--home-logo-scale-desktop, var(--home-logo-scale, 1))
+      );
+      --home-logo-width-effective: calc(
+        1.5 *
+          var(--home-logo-width-desktop, var(--home-logo-scale-desktop, var(--home-logo-scale, 1)))
+      );
+    }
+  }
+  .home-brand[data-logo="big"] h1 {
+    --brand-size: 42px;
+    max-width: 100%;
+  }
+  .home-cell > .home-brand:not([data-logo="big"]) h1 {
+    --brand-size: 32px;
+  }
+  @media (min-width: 1024px) {
+    .home-brand[data-logo="big"] h1 {
+      --brand-size: clamp(48px, 5.4vw, 78px);
+    }
+    .home-cell > .home-brand:not([data-logo="big"]) h1 {
+      --brand-size: clamp(36px, 4vw, 58px);
+    }
+  }
+  [data-look-surface="win95"] .home-cell > .home-brand:not([data-logo="big"]) h1 {
+    --brand-size: clamp(18px, 6vw, 40px);
+  }
+  /* The name large, or in a cell of the grid: no larger than its longest word takes whole
+     (--brand-word, its letters; --brand-letter, how wide one is). */
+  .home-brand[data-logo="big"],
+  .home-cell > .home-brand {
+    container-type: inline-size;
+  }
+  .home-brand[data-logo="big"] h1,
+  .home-cell > .home-brand h1 {
+    font-size: min(
+      var(--brand-size),
+      calc(100cqi / (var(--brand-word, 8) * var(--brand-letter, 0.7)))
+    );
+  }
+  [data-look-surface="win95"] .home-brand,
+  [data-font-display="unbounded"] .home-brand {
+    --brand-letter: 1.15;
+  }
+  .home-cell > .home-brand {
+    min-height: auto;
+  }
+  /* A composed home taller than the screen (the sections as tiles, many blocks) shrank
+     the mark of the logo to a dot beside its large name: on a computer it keeps half
+     its size and the page scrolls instead. */
+  @media (min-width: 1024px) {
+    .home-layout:has(> .home-bottom[data-composed]) .home-logo-slot {
+      min-height: calc(clamp(180px, 18vw, 260px) * var(--home-logo-scale-effective, 1) * 0.5);
+    }
+    /* A name of two lines takes its own room: the mark starts at half its size and grows into
+       what is left, so the row is as high as the half and the whole name. */
+    .home-layout:not([data-align="start"], [data-align="center"]):has(> .home-bottom[data-composed])
+      > .home-brand
+      .home-logo-slot {
+      flex: 1 1 auto;
+      height: calc(clamp(180px, 18vw, 260px) * var(--home-logo-scale-effective, 1) * 0.5);
+      max-height: calc(clamp(180px, 18vw, 260px) * var(--home-logo-scale-effective, 1));
+    }
+    /* The mark at half its size and the name under it: their row is never lower than both,
+       so the name does not reach the first block and the mark does not leave the screen. */
+    .home-layout:not([data-align="start"], [data-align="center"]):has(> .home-brand):has(
+        > .home-bottom[data-composed]
+      ) {
+      grid-template-rows: minmax(max-content, 1fr) auto;
+    }
+  }
+
+  /* A computer's own arrangement in two columns: the home screen is wide. */
+  @media (min-width: 1024px) {
+    .home-layout[data-home-wide] {
+      width: min(100%, 1180px);
+    }
+    .home-layout[data-home-wide] > .home-bottom {
+      width: min(100%, 1120px);
+    }
+  }
+}
+
+/* The group of buttons (layout.home.buttons.layout): a column (the core's own), pairs,
+   the main one over a pair, round icons in a row, tiles. */
+@layer core.looks {
+  .action-stack:is([data-layout="pair"], [data-layout="main_pair"], [data-layout="tiles"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .action-stack[data-layout="main_pair"] > :first-child {
+    grid-column: 1 / -1;
+  }
+  /* Half a row: less air and a smaller size, so a label takes two lines at most. */
+  .action-stack:is([data-layout="pair"], [data-layout="main_pair"]) > .btn {
+    gap: 6px;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+  .action-stack:is([data-layout="pair"], [data-layout="main_pair"]) > .btn svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  .action-stack[data-layout="main_pair"] > .btn:first-child {
+    padding-inline: revert-layer;
+    font-size: revert-layer;
+  }
+  /* Too narrow for two (a 360 px phone): a
+     column, as «A column» draws it — two lines of a label in a square read as none. */
+  :has(> .action-stack:is([data-layout="pair"], [data-layout="main_pair"])) {
+    container-type: inline-size;
+  }
+  @container (max-width: 359.98px) {
+    .action-stack:is([data-layout="pair"], [data-layout="main_pair"]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .action-stack:is([data-layout="pair"], [data-layout="main_pair"]) > .btn {
+      padding-inline: revert-layer;
+      font-size: revert-layer;
+      white-space: revert-layer;
+    }
+  }
+  /* Capitals with their spacing are a third wider: «INSTALL AND SET UP» takes two lines
+     in half a phone's row, and the icon is pushed to the edge. Under a computer's
+     width such a pair is a column too. */
+  @container (max-width: 459.98px) {
+    [data-button-caps="caps"] .action-stack:is([data-layout="pair"], [data-layout="main_pair"]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-button-caps="caps"]
+      .action-stack:is([data-layout="pair"], [data-layout="main_pair"])
+      > .btn {
+      padding-inline: revert-layer;
+      font-size: revert-layer;
+      white-space: revert-layer;
+    }
+  }
+  /* A pair of an odd count: the last one takes the whole row. */
+  .action-stack[data-layout="pair"] > :last-child:nth-child(odd),
+  .action-stack[data-layout="main_pair"] > :last-child:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+
+  .action-stack[data-layout="icons"] {
+    /* As many in a row as their words take, the rest under them. */
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    align-items: start;
+  }
+  .action-stack[data-layout="icons"] > .btn.btn {
+    flex-direction: column;
+    gap: 6px;
+    height: auto;
+    min-height: 0;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: var(--text);
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+  .action-stack[data-layout="icons"] > .btn svg {
+    box-sizing: border-box;
+    width: 52px;
+    height: 52px;
+    padding: 15px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--panel);
+  }
+  /* The size of the icons is the drawing's: the circle around it stays. */
+  [data-icon-size] .action-stack[data-layout="icons"] > .btn.btn svg.lucide {
+    width: 52px;
+    height: 52px;
+    padding: calc((50px - var(--theme-icon-size)) / 2);
+    background-size: var(--theme-icon-size);
+  }
+  .action-stack[data-layout="icons"] > .btn-primary svg {
+    border-color: transparent;
+    background: var(--accent);
+    --icon-ink: var(--accent-contrast, var(--bg));
+    color: var(--icon-ink);
+  }
+  /* The fill of the main button is its circle's here (style.buttons.fill). */
+  [data-button-fill="gradient"] .action-stack[data-layout="icons"] > .btn-primary svg {
+    background: linear-gradient(
+      135deg,
+      var(--accent),
+      color-mix(in srgb, var(--accent) 60%, var(--gradient-to, white))
+    );
+  }
+  [data-button-fill="soft"] .action-stack[data-layout="icons"] > .btn-primary svg {
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+    --icon-ink: var(--accent-readable, var(--accent));
+  }
+  [data-button-fill="outline"] .action-stack[data-layout="icons"] > .btn-primary svg {
+    border: 1.5px solid var(--accent);
+    background: var(--panel);
+    --icon-ink: var(--accent-readable, var(--accent));
+  }
+  [data-button-fill="raised"] .action-stack[data-layout="icons"] > .btn svg {
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, black 34%, transparent);
+  }
+
+  /* The pictures of Windows 95 are the ground of its icons: they lie on the button's fill. */
+  .app-shell[data-look-surface="win95"] .action-stack[data-layout="icons"] > .btn svg {
+    background-image: var(--win95-button-icon);
+    background-position: center;
+    background-size: 24px;
+    background-repeat: no-repeat;
+  }
+  .app-shell[data-look-surface="win95"][data-button-fill="gradient"]
+    .action-stack[data-layout="icons"]
+    > .btn-primary
+    svg {
+    background-color: var(--accent);
+  }
+
+  .action-stack[data-layout="tiles"] > .btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    height: auto;
+    min-height: 92px;
+    white-space: normal;
+    text-align: center;
+  }
+  .action-stack[data-layout="tiles"] > .btn svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* Every other screen of the cabinet with a theme's arrangement (layout.<screen>): its
+   blocks on the same grid, the theme's spacing (--screen-gap, --screen-pad,
+   --screen-top) and where they stand. A screen without one keeps the core's markup. */
+@layer core.looks {
+  @media (max-width: 1023.98px) {
+    .content[style*="--screen-pad"] {
+      margin-inline: calc(
+        max(var(--screen-pad), var(--safe-inline)) - max(var(--screen-gutter), var(--safe-inline))
+      );
+    }
+    /* The blocks of plugins that stand before and after the screen, not in the theme's list. */
+    .phone-screen[style*="--side-pad"]
+      > :is(.extension-content, .extension-cards, .extension-subsections) {
+      margin-inline: calc(
+        max(var(--side-pad), var(--safe-inline)) - max(var(--screen-gutter), var(--safe-inline))
+      );
+    }
+  }
+  .content[style*="--screen-top"] {
+    padding-top: var(--screen-top);
+  }
+  /* «Support» on a computer: the list of requests is as high as its requests and scrolls
+     inside when they do not fit the screen: no empty half of a card under three of them. */
+  @media (min-width: 1024px) {
+    .support-screen > .screen-grid:not([data-align], :has(> :not([data-width="6"]))) {
+      flex-flow: column nowrap;
+      grid-row: 1 / -1;
+    }
+    .support-screen > .screen-grid > .screen-cell:is([data-block="list"], [data-block="help"]) {
+      align-content: stretch;
+    }
+    /* The help beside a taller block ends level with it: its content stays at the top and
+       the line between the topics and the article goes down to the edge. */
+    .support-screen .screen-cell > .support-help-card {
+      align-content: start;
+    }
+    .support-screen .screen-cell > .support-help-desk > .help-desk-columns {
+      height: 100%;
+    }
+    .support-screen
+      > .screen-grid:not([data-align], :has(> :not([data-width="6"])))
+      > .screen-cell[data-block="list"] {
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+  }
+  .content:has(> .screen-grid[data-align="center"]) {
+    align-content: center;
+    min-height: calc(100dvh - var(--bottom-nav-clearance, 0px));
+  }
+  .content:has(> .screen-grid[data-align="end"]) {
+    align-content: end;
+    min-height: calc(100dvh - var(--bottom-nav-clearance, 0px));
+  }
+}
+
+/* «Devices» (layout.devices): the share of the limit as segments, one for each place. */
+@layer core.looks {
+  .devices-segments {
+    display: flex;
+    gap: 6px;
+  }
+  .devices-segments > span {
+    flex: 1;
+    height: var(--theme-progress-height, 8px);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text) 14%, transparent);
+  }
+  .devices-segments > span.is-on {
+    background: var(--places, var(--accent));
+  }
+  /* All the places taken: the colour of the bar in the same state. */
+  .devices-segments[data-state="reached"] {
+    --places: var(--warning);
+  }
+  /* The look of the bars (style.progress.kind) on a bar that is of pieces already. */
+  :is([data-progress="glow"], [data-progress="solid"]) .devices-segments > span {
+    border-radius: 999px;
+  }
+  [data-progress="glow"] .devices-segments > span.is-on {
+    background: linear-gradient(
+      90deg,
+      var(--places, var(--accent)),
+      color-mix(in srgb, var(--places, var(--accent)) 72%, white)
+    );
+    box-shadow: 0 0 14px color-mix(in srgb, var(--places, var(--accent)) 45%, transparent);
+  }
+  :is([data-progress="segments"], [data-progress="dashes"], [data-progress="blocks"])
+    .devices-segments
+    > span {
+    border-radius: 0;
+  }
+  [data-progress="dashes"] .devices-segments > span {
+    mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 10px);
+  }
+  [data-progress="blocks"] .devices-segments > span {
+    mask: repeating-linear-gradient(
+      90deg,
+      #000 0 var(--theme-progress-height, 8px),
+      transparent var(--theme-progress-height, 8px) calc(var(--theme-progress-height, 8px) + 2px)
+    );
+  }
+}
+
+/* «Support» (layout.support): in a narrow cell and in a column of «Statuses» a request
+   stands as on a phone — the title over the number and the state. */
+@layer core.looks {
+  :is(.screen-cell[data-width="2"], .screen-cell[data-width="3"], .support-column) .ticket-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  :is(.screen-cell[data-width="2"], .screen-cell[data-width="3"], .support-column)
+    :is(.ticket-card-main, .ticket-card-side) {
+    display: contents;
+  }
+  :is(.screen-cell[data-width="2"], .screen-cell[data-width="3"], .support-column)
+    .ticket-card-title {
+    flex: 1 0 100%;
+  }
+  :is(.screen-cell[data-width="2"], .screen-cell[data-width="3"], .support-column)
+    .ticket-card-title
+    strong {
+    white-space: normal;
+  }
+}
+
+/* The windows of the cabinet (looks dialog_dim, dialog_blur): how dark the screen grows
+   under them, per cent of black, and how much it is blurred, in pixels. Only the dialogs
+   the cabinet's shell gives the theme's look (data-theme-dialog); the purchase windows
+   and the admin keep their own. */
+@layer core.looks {
+  [data-dialog-dim] .dialog[data-theme-dialog]:not(.dialog--page) > .dialog-backdrop {
+    background: color-mix(in srgb, black var(--theme-dialog-dim), transparent);
+  }
+  [data-dialog-blur] .dialog[data-theme-dialog] > .dialog-backdrop {
+    backdrop-filter: blur(var(--theme-dialog-blur));
+  }
+}
+
+/*
+ * A block's own outline (lib/theme/blockOutline.ts), drawn on the block's card inside its
+ * cell: the core's part; in a plugin's block its parts with data-part-base, which stand
+ * in the box the core gives the plugin (.plugin-host), else its root.
+ * A hidden card leaves no frame. The card's border takes the colour and a band inside it
+ * the rest of the width (--block-outline-edge: the border the card already has), so no
+ * block moves; the halo is the outline, so the theme's shadow and the edge of glass stay
+ * and the ring of the keyboard's focus takes its place; the tint lies under the content.
+ */
+@layer core.looks {
+  :is(.home-cell, .screen-cell)[data-outline] {
+    --block-outline-edge: var(--theme-border-width, 1px);
+  }
+  :is(.home-cell, .screen-cell)[data-outline-tint] {
+    --block-tint: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--block-outline) 20%, transparent),
+      transparent 60%
+    );
+  }
+  :is(.home-cell, .screen-cell)[data-outline][data-block^="plugin."]
+    > .extension-content:not(:has([data-part-base])) {
+    --block-outline-edge: 0px;
+  }
+  :is(
+    :is(.home-cell, .screen-cell)[data-outline]:not([data-block^="plugin."])
+      > [data-part]:not(.extension-content),
+    :is(.home-cell, .screen-cell)[data-outline][data-block^="plugin."]
+      > .extension-content
+      [data-part-base]:not([hidden], [data-part-base] [data-part-base]),
+    :is(.home-cell, .screen-cell)[data-outline][data-block^="plugin."]
+      > .extension-content:not([data-reserved], :has([data-part-base])):has(> :not([hidden]))
+  ) {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    border-color: var(--block-outline);
+    &:not(:focus-visible) {
+      outline: var(--block-halo) solid color-mix(in srgb, var(--block-outline) 22%, transparent);
+      outline-offset: 0;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border: max(0px, calc(var(--block-outline-width) - var(--block-outline-edge))) solid
+        var(--block-outline);
+      border-radius: inherit;
+      background: var(--block-tint, none);
+      pointer-events: none;
+    }
+  }
+}

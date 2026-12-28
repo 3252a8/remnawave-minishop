@@ -1,0 +1,1069 @@
+/*
+ * The menu of the cabinet as a theme sets it (screens.cabinet.nav of builder.json,
+ * frontend/src/lib/theme/nav.ts): its format on a phone and on a computer, the edge it
+ * stands at, the island's alignment, the mark of the current item, the labels and the
+ * sizes.
+ *
+ * The bar and the island of a phone and the core's column on a computer are the core's
+ * own menu (.bottom-nav, webapp/nav/NavBar.svelte) drawn by these attributes; the
+ * capsule, the sheet, the round button, the bar on top of a computer and the tiles on
+ * the home screen are drawn by their own components (webapp/nav/*). Every rule here is gated by an attribute of the shell or
+ * belongs to an element only those formats render, so a theme without settings looks
+ * as it did. Layer core.looks: above the core's own styles, below the themes'.
+ */
+@layer core.looks {
+  /* Sizes: the height of the menu on a phone and its icons, in pixels. */
+  @media (max-width: 1023.98px) {
+    [data-nav-height] .bottom-nav {
+      height: var(--bottom-nav-height);
+      min-height: var(--bottom-nav-height);
+    }
+  }
+  [data-nav-icon] :is([data-part="nav.item"], [data-part="nav.tile"]) > svg {
+    width: var(--nav-icon);
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  @media (min-width: 1024px) {
+    /* The column gives a large icon its own place; the settings' own pages stay smaller. */
+    [data-nav-icon] .bottom-nav {
+      --nav-icon-column: max(22px, var(--nav-icon));
+    }
+    [data-nav-icon] .rail-settings-subnav [data-part="nav.item"] > svg {
+      width: min(18px, var(--nav-icon));
+      height: min(18px, var(--nav-icon));
+    }
+  }
+
+  /* The current item. A tint, the core's own: the accent over a light wash of it. A pill:
+     filled with the accent. A line of the accent and no fill: at the edge of the item; a
+     round item of the fan has it all around. */
+  [data-part="nav.item"] {
+    --nav-mark: var(--accent-readable, var(--accent));
+    --nav-line-color: var(--accent);
+    --nav-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .theme-light [data-part="nav.item"] {
+    --nav-line-color: var(--accent-own, var(--accent));
+  }
+  /* Over glass the text takes a lighter or a darker accent; the wash keeps the theme's own
+     and is denser, so it is not lost among the colours under the glass. */
+  :is([data-material="glass"], [data-material="crystal"]) [data-part="nav.item"] {
+    --nav-wash: color-mix(in srgb, var(--accent-own, var(--accent)) 26%, transparent);
+  }
+  :where([data-material="glass"], [data-material="crystal"]) .bottom-nav button.active {
+    background: var(--nav-wash);
+  }
+  /* Windows 95 and ASCII mark the item their own way: a tint chosen over them is written out. */
+  [data-nav-active="tint"]:is([data-look-surface="win95"], [data-look-surface="ascii"])
+    [data-part="nav.item"].active {
+    border-color: transparent;
+    background: var(--nav-wash);
+    box-shadow: none;
+    --icon-ink: var(--nav-mark);
+    color: var(--nav-mark);
+  }
+  [data-nav-active="pill"] [data-part="nav.item"].active {
+    border-color: transparent;
+    background: var(--accent);
+    --icon-ink: var(--accent-contrast);
+    color: var(--accent-contrast);
+  }
+  [data-nav-active="line"] [data-part="nav.item"].active {
+    border-color: transparent;
+    border-radius: 0;
+    background: linear-gradient(var(--nav-line-color), var(--nav-line-color))
+      var(--nav-line, center top / var(--nav-line-width, min(36px, 70%)) 3px) no-repeat;
+    --icon-ink: var(--nav-mark);
+    color: var(--nav-mark);
+  }
+  [data-nav-active="line"]:is([data-nav-place="top"], [data-nav="seg"]) [data-part="nav.item"],
+  [data-nav-active="line"] .nav-topbar [data-part="nav.item"] {
+    --nav-line: center bottom / var(--nav-line-width, min(28px, 70%)) 3px;
+  }
+  [data-nav-active="line"] .nav-sheet [data-part="nav.item"].active {
+    border-color: var(--border);
+    border-radius: var(--role-radius-control, var(--radius));
+    background:
+      linear-gradient(var(--nav-line-color), var(--nav-line-color)) left center / 3px 60% no-repeat,
+      var(--nav-tile);
+  }
+  @media (min-width: 1024px) {
+    [data-nav-active="line"] .bottom-nav [data-part="nav.item"] {
+      --nav-line: left center / 3px 60%;
+    }
+    /* The settings with one of their own pages open: that page is the marked one. */
+    :is([data-nav-active], [data-material="glass"], [data-material="crystal"])
+      .bottom-nav
+      [data-part="nav.item"].has-active-child {
+      background: transparent;
+      color: var(--text);
+    }
+  }
+
+  /* Labels: only at the current item, or none (the label stays for screen readers). The
+     names of the items always fit: lib/webapp/navFit.ts takes the first step (`data-fit`)
+     that shows them whole, `--nav-fit` is the number of the steps a format has. */
+  @media (max-width: 1023.98px) {
+    [data-nav-labels="active"] .bottom-nav button:not(.active) .bottom-nav-label,
+    [data-nav-labels="none"] .bottom-nav .bottom-nav-label {
+      display: none;
+    }
+    /* Labels always, or the current item's: shown even where the core hides them (many
+       items, a narrow phone). */
+    [data-nav-labels="always"] .bottom-nav .bottom-nav-label,
+    [data-nav-labels="active"] .bottom-nav button.active .bottom-nav-label {
+      display: block;
+    }
+
+    /* An item is its icon over its name; in a low menu the icon gives way to the name. */
+    :is([data-nav-labels], [data-nav-height], [data-nav-icon], [data-nav-pos]) .bottom-nav {
+      --nav-fit: 8;
+      --nav-icon-room: calc(var(--bottom-nav-height) - 28px);
+      --nav-icon-drawn: min(var(--nav-icon, 21px), var(--nav-icon-room));
+      grid-template-columns: repeat(var(--bottom-nav-visible-items, 5), minmax(0, 1fr));
+      overflow-x: hidden;
+    }
+    [data-nav-labels="none"] .bottom-nav {
+      --nav-icon-room: calc(var(--bottom-nav-height) - 14px);
+    }
+    :is([data-nav-labels], [data-nav-height], [data-nav-icon], [data-nav-pos]) .bottom-nav button {
+      grid-template-rows: auto;
+      grid-auto-rows: auto;
+      gap: 2px;
+      padding: 1px 2px;
+    }
+    :is([data-nav-labels], [data-nav-height], [data-nav-icon], [data-nav-pos])
+      .bottom-nav
+      button
+      > svg {
+      width: var(--nav-icon-drawn);
+      max-width: 100%;
+      height: var(--nav-icon-drawn);
+    }
+    :is([data-nav-labels], [data-nav-height], [data-nav-icon], [data-nav-pos])
+      .bottom-nav
+      .nav-attention-dot {
+      top: 4px;
+      right: max(0px, calc(50% - var(--nav-icon-drawn) / 2 - 8px));
+    }
+
+    /* The line has its own place, clear of the icon over it or the name under it. */
+    [data-nav-active="line"]:is(
+        [data-nav-labels],
+        [data-nav-height],
+        [data-nav-icon],
+        [data-nav-pos]
+      ):not([data-nav-labels="none"])
+      .bottom-nav {
+      --nav-icon-room: calc(var(--nav-line-bar, var(--bottom-nav-height)) - 31px);
+    }
+    [data-nav-active="line"]:is(
+        [data-nav-labels],
+        [data-nav-height],
+        [data-nav-icon],
+        [data-nav-pos]
+      ):not([data-nav-labels="none"])
+      .bottom-nav
+      button {
+      padding-top: 4px;
+    }
+    [data-nav-active="line"][data-nav-place="top"]:not([data-nav-labels="none"])
+      .bottom-nav
+      button {
+      padding-top: 1px;
+      padding-bottom: 4px;
+    }
+
+    /* Room for the tails of the letters. */
+    :is([data-nav-labels], [data-nav-height], [data-nav-icon], [data-nav-pos]) .bottom-nav-label {
+      line-height: 1.25;
+    }
+
+    /* The steps: a column as wide as its name instead of equal ones, smaller names, names of
+       several words in two lines, at last the current item's name alone: no name is cut. */
+    .bottom-nav[data-fit] {
+      grid-template-columns: repeat(var(--bottom-nav-visible-items, 5), minmax(24px, auto));
+    }
+    .bottom-nav[data-fit] .bottom-nav-label {
+      font-size: var(--nav-name, 11px);
+    }
+    [data-part="nav"][data-fit="2"] {
+      --nav-name: 10.5px;
+    }
+    [data-part="nav"][data-fit="3"] {
+      --nav-name: 10px;
+    }
+    [data-part="nav"][data-fit="4"] {
+      --nav-name: 9.5px;
+    }
+    [data-part="nav"]:is([data-fit="5"], [data-fit="6"], [data-fit="7"]) {
+      --nav-name: 9px;
+    }
+    [data-part="nav"]:is([data-fit="6"], [data-fit="7"]) {
+      gap: 0;
+      letter-spacing: -0.03em;
+    }
+    .bottom-nav:is([data-fit="6"], [data-fit="7"]) button {
+      padding-inline: 1px;
+    }
+    [data-part="nav"][data-fit="7"] :is(.nav-label, .bottom-nav-label) {
+      white-space: normal;
+      line-height: 1.15;
+      text-align: center;
+      text-wrap: balance;
+    }
+    [data-part="nav"][data-fit="7"] button > svg,
+    [data-part="nav"][data-fit="8"] button:not(.active) > svg {
+      max-width: 22px;
+      max-height: 22px;
+    }
+    [data-part="nav"][data-fit="8"] button:not(.active) :is(.nav-label, .bottom-nav-label) {
+      display: none;
+    }
+  }
+  /* A font of the theme may be wider than the core's: its names take the steps too; the
+     column of a computer has room for a second line. */
+  @media (max-width: 1023.98px) {
+    :is([data-font-menu], [data-font-ui]) .bottom-nav {
+      --nav-fit: 8;
+    }
+  }
+  @media (min-width: 1024px) {
+    :is([data-font-menu], [data-font-ui]) .bottom-nav .bottom-nav-label {
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+  }
+  @media (max-width: 460px) {
+    /* The core lowers a bar of five items and more, unless the theme gives the height. */
+    .bottom-nav {
+      --nav-line-bar: 56px;
+    }
+    [data-nav-height] .bottom-nav {
+      --nav-line-bar: var(--bottom-nav-height);
+    }
+    :is([data-nav-height], [data-nav-icon], [data-nav-pos]):is(
+        :not([data-nav-labels]),
+        [data-nav-labels="auto"]
+      )
+      .bottom-nav.bottom-nav-many {
+      --nav-icon-room: calc(var(--bottom-nav-height) - 14px);
+    }
+  }
+  [data-nav-labels="active"] .nav-topbar button:not(.active) .nav-label,
+  [data-nav-labels="none"] :is(.nav-topbar, .nav-seg) .nav-label {
+    display: none;
+  }
+
+  @media (max-width: 1023.98px) {
+    /* A bar along the bottom edge instead of the island. */
+    :is([data-nav="bar"], [data-nav="docked"]) {
+      --bottom-nav-offset: 0px;
+      --bottom-nav-bottom: 0px;
+      --bottom-nav-left: 0px;
+      --bottom-nav-width: 100%;
+    }
+    :is([data-nav="bar"], [data-nav="docked"]) .bottom-nav {
+      height: calc(var(--bottom-nav-height) + var(--content-safe-area-bottom));
+      padding-bottom: calc(4px + var(--content-safe-area-bottom));
+      border-width: 1px 0 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    /* The bar and the island on top: under Telegram's header; the screens leave room
+       for the menu there instead of at the bottom. */
+    [data-nav-place="top"]:is(
+      :not([data-nav]),
+      [data-nav="island"],
+      [data-nav="floating"],
+      [data-nav="bar"],
+      [data-nav="docked"]
+    ) {
+      --bottom-nav-top: max(8px, var(--content-safe-area-top));
+      --bottom-nav-clearance: max(18px, var(--content-safe-area-bottom));
+      --top-nav-room: calc(var(--bottom-nav-height) + var(--bottom-nav-top) + 12px);
+    }
+    [data-nav-place="top"]:is(:not([data-nav]), [data-nav="island"], [data-nav="floating"])
+      .bottom-nav {
+      top: var(--bottom-nav-top);
+      bottom: auto;
+    }
+    [data-nav-place="top"]:is([data-nav="bar"], [data-nav="docked"]) {
+      --bottom-nav-top: var(--content-safe-area-top);
+    }
+    [data-nav-place="top"]:is([data-nav="bar"], [data-nav="docked"]) .bottom-nav {
+      top: 0;
+      bottom: auto;
+      height: calc(var(--bottom-nav-height) + var(--content-safe-area-top));
+      padding-top: calc(4px + var(--content-safe-area-top));
+      padding-bottom: 4px;
+      border-width: 0 0 1px;
+    }
+
+    /* The island aligned: narrow, in the middle or at a side. */
+    :is([data-nav-pos="center"], [data-nav-pos="left"], [data-nav-pos="right"]):is(
+        :not([data-nav]),
+        [data-nav="island"],
+        [data-nav="floating"]
+      )
+      .bottom-nav {
+      grid-template-columns: repeat(var(--bottom-nav-visible-items, 5), minmax(24px, auto));
+      --nav-line-width: 20px;
+      width: max-content;
+      min-width: min(
+        calc(var(--bottom-nav-visible-items, 5) * 48px + 10px),
+        calc(100% - (var(--nav-inline-gutter) * 2))
+      );
+      max-width: calc(100% - (var(--nav-inline-gutter) * 2));
+      border-radius: calc(var(--bottom-nav-height) / 2);
+    }
+    :where([data-nav-pos="center"], [data-nav-pos="left"], [data-nav-pos="right"]):where(
+        :not([data-nav]),
+        [data-nav="island"],
+        [data-nav="floating"]
+      )
+      .bottom-nav
+      button.active {
+      border-radius: calc(var(--bottom-nav-height) / 2 - 5px);
+    }
+    :is([data-nav-pos="center"], [data-nav-pos="left"], [data-nav-pos="right"]):is(
+        :not([data-nav]),
+        [data-nav="island"],
+        [data-nav="floating"]
+      )
+      .bottom-nav:not([data-fit])
+      button {
+      padding-inline: 6px;
+    }
+    [data-nav-pos="center"]:is(:not([data-nav]), [data-nav="island"], [data-nav="floating"])
+      .bottom-nav {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    [data-nav-pos="left"]:is(:not([data-nav]), [data-nav="island"], [data-nav="floating"])
+      .bottom-nav {
+      left: var(--nav-inline-gutter);
+    }
+    [data-nav-pos="right"]:is(:not([data-nav]), [data-nav="island"], [data-nav="floating"])
+      .bottom-nav {
+      right: var(--nav-inline-gutter);
+      left: auto;
+    }
+
+    /* The capsule is higher with a name under every icon. */
+    [data-nav="seg"] {
+      --nav-seg-height: 44px;
+    }
+    [data-nav="seg"][data-nav-labels="always"] {
+      --nav-seg-height: 58px;
+    }
+    [data-nav="seg"][data-nav-labels="always"][data-nav-active="line"] {
+      --nav-seg-height: 62px;
+    }
+    [data-nav="seg"][data-nav-labels="always"][data-nav-active="line"] .nav-seg button {
+      padding-bottom: 4px;
+    }
+
+    /* Formats with a button or the capsule in the header: the screens leave room on top
+       and none at the bottom. */
+    :is([data-nav="seg"], [data-nav="launcher"], [data-nav="fab"]) {
+      --nav-head-top: max(8px, var(--content-safe-area-top));
+      --top-nav-room: calc(var(--nav-seg-height, 44px) + var(--nav-head-top) + 12px);
+      --bottom-nav-clearance: max(18px, var(--content-safe-area-bottom));
+    }
+    [data-nav="fab"] {
+      --bottom-nav-clearance: calc(56px + max(16px, var(--content-safe-area-bottom)) + 16px);
+    }
+    /* The button of the sheet stands where the bar does. */
+    [data-nav="sheet"] {
+      --nav-sheet-button: 48px;
+      --bottom-nav-clearance: calc(var(--nav-sheet-button) + var(--bottom-nav-bottom) + 28px);
+    }
+    /* The capsule at the bottom: the room is there. */
+    [data-nav="seg"][data-nav-place="bottom"] {
+      --bottom-nav-clearance: calc(var(--nav-seg-height) + var(--bottom-nav-bottom) + 28px);
+    }
+    [data-nav="seg"][data-nav-place="bottom"] .nav-seg {
+      top: auto;
+      bottom: var(--bottom-nav-bottom);
+    }
+  }
+  @media (max-width: 1023.98px) {
+    :is(
+        [data-nav="seg"]:not([data-nav-place="bottom"]),
+        [data-nav-place="top"]:not(
+          [data-nav="seg"],
+          [data-nav="sheet"],
+          [data-nav="fab"],
+          [data-nav="launcher"]
+        )
+      )
+      .phone-screen:is(*, .home-screen),
+    [data-nav="launcher"] .phone-screen:not(.home-screen) {
+      padding-top: var(--top-nav-room);
+    }
+    :is(
+        [data-nav="seg"]:not([data-nav-place="bottom"]),
+        [data-nav-place="top"]:not(
+          [data-nav="seg"],
+          [data-nav="sheet"],
+          [data-nav="fab"],
+          [data-nav="launcher"]
+        )
+      )
+      .home-layout {
+      height: calc(100dvh - var(--top-nav-room) - 18px);
+    }
+  }
+
+  /* A ticket of the support takes the whole phone and has its own way back: the core
+     hides its bar there, and the other formats would lie over the chat. */
+  @media (max-width: 1023.98px) {
+    .phone-screen:has(.support-ticket-screen)
+      > :is(.nav-seg, .nav-sheet-menu, .nav-fab-menu, .nav-head-button) {
+      display: none;
+    }
+  }
+  /* The keyboard would lift the capsule and the sheet's button over the form, as the core's bar. */
+  @media (max-width: 767px) {
+    body:has(input:focus, textarea:focus, [contenteditable]:focus)
+      :is([data-nav="seg"][data-nav-place="bottom"] .nav-seg, .nav-sheet-toggle) {
+      display: none;
+    }
+  }
+
+  /* The short notices stand clear of the menu (the offsets of the Toaster, App.svelte). */
+  @media (max-width: 1023.98px) {
+    :root:is([data-nav], [data-nav-place], [data-toast-place]) {
+      --toast-edge-top: var(--top-nav-room, max(16px, var(--content-safe-area-top)));
+      --toast-edge-bottom: calc(var(--bottom-nav-clearance) - 12px);
+    }
+    :root:is([data-nav="fab"], [data-nav="seg"][data-nav-place="bottom"]) {
+      --toast-edge-top: max(16px, var(--content-safe-area-top));
+    }
+  }
+  @media (min-width: 1024px) {
+    :root[data-nav-desktop="topbar"] {
+      --toast-edge-top: calc(64px + max(16px, var(--content-safe-area-top)));
+    }
+    /* With a place of the theme they keep to the screen beside the column at the left, the
+       cabinet's or the admin's. */
+    :root[data-toast-place] {
+      --toast-rail: var(--desktop-rail-width);
+      --toast-edge-left: calc(var(--toast-rail) + 16px);
+    }
+    :root:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]):not(:has(.admin-sidebar)) {
+      --toast-rail: 0px;
+    }
+    :root[data-toast-place] [data-sonner-toaster][data-x-position="center"] {
+      translate: calc(var(--toast-rail) / 2) 0;
+    }
+  }
+
+  /* A computer: the bar on top or the tiles instead of the column at the left. */
+  @media (min-width: 1024px) {
+    .app-shell:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]) {
+      --desktop-rail-width: 0px;
+    }
+    .app-shell[data-nav-desktop="topbar"] {
+      --top-nav-room: calc(64px + max(16px, var(--content-safe-area-top)));
+    }
+    .app-shell[data-nav-desktop="topbar"] .phone-screen,
+    .app-shell[data-nav-desktop="topbar"] .phone-screen.home-screen {
+      padding-top: calc(var(--top-nav-room) + 16px);
+    }
+    .app-shell[data-nav-desktop="topbar"] .home-layout {
+      height: calc(100dvh - var(--top-nav-room) - 58px);
+    }
+    .app-shell[data-nav-desktop="launcher"] .phone-screen:not(.home-screen) {
+      padding-top: calc(max(28px, var(--content-safe-area-top)) + 48px);
+    }
+  }
+
+  /* The button in the header: the way back to the tiles. */
+  .nav-head-button {
+    position: fixed;
+    z-index: 81;
+    top: var(--nav-head-top, max(8px, var(--content-safe-area-top)));
+    left: calc(var(--nav-inline-gutter, 12px));
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control, 12px);
+    background: linear-gradient(var(--nav-bg), var(--nav-bg)), var(--bg);
+    color: var(--text);
+    box-shadow: var(--shadow-soft);
+  }
+  .nav-head-button:focus-visible,
+  .nav-fab-toggle:focus-visible,
+  .nav-sheet-toggle:focus-visible,
+  :is(.nav-sheet, .nav-fab-fan, .nav-seg, .nav-topbar, .home-sections) button:focus-visible {
+    outline: 2px solid var(--accent-readable, var(--accent));
+    outline-offset: 2px;
+  }
+  @media (min-width: 1024px) {
+    .nav-head-button {
+      top: max(24px, var(--content-safe-area-top));
+      left: var(--desktop-page-gutter);
+    }
+  }
+
+  /* A shade under the sheet and the fan; a tap on it closes them. */
+  .nav-scrim {
+    position: fixed;
+    z-index: 89;
+    inset: 0;
+    border: 0;
+    padding: 0;
+    background: var(--overlay-scrim, rgb(0 0 0 / 45%));
+  }
+
+  /* The sheet: a button at the bottom with the open section's name, and the sections over
+     the screen, as wide as the phone, two to a row; the last one of an odd number takes it. */
+  .nav-sheet-menu {
+    --nav-sheet-surface: var(--role-surface-raised, var(--panel));
+  }
+  .nav-sheet-toggle {
+    position: fixed;
+    z-index: 81;
+    bottom: var(--bottom-nav-bottom);
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100% - (var(--nav-inline-gutter, 12px) * 2));
+    height: var(--nav-sheet-button, 48px);
+    padding: 0 14px 0 16px;
+    transform: translateX(-50%);
+    border: 1px solid var(--border-strong, var(--border));
+    border-radius: var(--role-radius-card, var(--radius));
+    background: linear-gradient(var(--nav-sheet-surface), var(--nav-sheet-surface)), var(--bg);
+    color: var(--text);
+    box-shadow: var(--shadow-soft);
+    font-size: 14px;
+    font-weight: 700;
+    touch-action: none;
+  }
+  .nav-sheet-toggle > svg {
+    flex: none;
+    --icon-ink: var(--accent-readable, var(--accent));
+    color: var(--accent-readable, var(--accent));
+  }
+  .nav-sheet-toggle > .nav-sheet-arrow {
+    --icon-ink: var(--muted);
+    color: var(--muted);
+  }
+  .nav-sheet-toggle .nav-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nav-sheet {
+    --nav-tile: color-mix(in srgb, var(--text) 5%, transparent);
+    position: fixed;
+    z-index: 90;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(100%, 560px);
+    max-height: calc(100dvh - var(--content-safe-area-top) - 48px);
+    margin-inline: auto;
+    padding: 0 max(12px, var(--safe-inline, 0px)) max(14px, var(--content-safe-area-bottom));
+    border: 1px solid var(--border-strong, var(--border));
+    border-bottom: 0;
+    border-radius: var(--role-radius-card, var(--radius)) var(--role-radius-card, var(--radius)) 0 0;
+    background: linear-gradient(var(--nav-sheet-surface), var(--nav-sheet-surface)), var(--bg);
+    box-shadow: var(--shadow-strong, var(--shadow-soft));
+    outline: none;
+    touch-action: none;
+    transition: translate calc(160ms * var(--motion-scale, 1)) ease-out;
+  }
+  .nav-sheet[data-pulled] {
+    transition: none;
+  }
+  .nav-sheet-handle {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+  }
+  .nav-sheet-handle::before {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+    content: "";
+  }
+  .nav-sheet-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .nav-sheet[data-scrolls] .nav-sheet-items {
+    touch-action: pan-y;
+  }
+  .nav-sheet-items > button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--role-radius-control, var(--radius));
+    background: var(--nav-tile);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+  }
+  .nav-sheet-items > button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .nav-sheet-items > button > svg {
+    flex: none;
+  }
+  .nav-sheet-items > button:not(.active) > svg {
+    --icon-ink: var(--muted);
+    color: var(--muted);
+  }
+  .nav-sheet-items > button.active {
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: var(--nav-wash);
+    color: var(--nav-mark);
+  }
+  .nav-sheet-items .nav-label {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  /* On the corner of the button, as it is of the sections one cannot see; in the item. */
+  .nav-sheet-toggle .nav-attention-dot {
+    top: 2px;
+    right: 2px;
+  }
+  .nav-sheet-items .nav-attention-dot {
+    top: 13px;
+    right: 13px;
+  }
+  @media (max-width: 340px) {
+    .nav-sheet-items > button {
+      gap: 9px;
+      padding-inline: 10px 6px;
+      font-size: 14px;
+    }
+  }
+
+  /* In Windows 95 the sheet is a window with buttons, and there and in ASCII the open section
+     is filled as in their own menu; a material or a mark a theme gives stays the theme's. */
+  [data-look-surface="win95"]:not([data-material])
+    :is(.nav-sheet, .nav-sheet-toggle, .nav-sheet-items > button) {
+    border: 2px solid;
+    border-color: #ffffff #404040 #404040 #ffffff;
+    box-shadow:
+      inset 1px 1px 0 #dfdfdf,
+      inset -1px -1px 0 #808080;
+  }
+  [data-look-surface="win95"]:not([data-material])
+    :is(.nav-sheet-toggle, .nav-sheet-items > button):active {
+    border-color: #404040 #ffffff #ffffff #404040;
+    box-shadow:
+      inset 1px 1px 0 #808080,
+      inset -1px -1px 0 #dfdfdf;
+  }
+  :is([data-look-surface="win95"], [data-look-surface="ascii"]):not([data-nav-active])
+    .nav-sheet-items
+    > button.active {
+    background: var(--nav-own-fill, var(--accent));
+    --icon-ink: var(--nav-own-ink, var(--accent-contrast));
+    color: var(--nav-own-ink, var(--accent-contrast));
+  }
+  [data-look-surface="ascii"]:not([data-nav-active]) .nav-sheet-items > button.active {
+    --nav-own-fill: var(--theme-accent, var(--signal, var(--accent)));
+    --nav-own-ink: var(--theme-button-text, var(--ascii-bg, var(--accent-contrast)));
+    border-color: var(--nav-own-fill);
+    box-shadow: inset 0 0 0 2px var(--ascii-bg, var(--bg));
+  }
+
+  /* The round button and its items in a fan above it. */
+  .nav-fab {
+    position: fixed;
+    z-index: 91;
+    right: max(16px, var(--nav-inline-gutter));
+    bottom: max(16px, var(--content-safe-area-bottom));
+    width: 56px;
+    height: 56px;
+  }
+  .nav-fab-toggle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    --icon-ink: var(--accent-contrast);
+    color: var(--accent-contrast);
+    box-shadow: var(--shadow-strong, var(--shadow-soft));
+  }
+  .nav-fab-fan button {
+    position: absolute;
+    right: calc(var(--fan-x) + 4px);
+    bottom: calc(var(--fan-y) + 4px);
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--nav-fan-surface, var(--role-surface-raised, var(--panel)));
+    color: var(--text);
+    box-shadow: var(--shadow-soft);
+    animation: nav-fan-in var(--motion-base, 0.18s) ease-out backwards;
+  }
+  .nav-fab-fan button.active {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background:
+      linear-gradient(var(--nav-wash), var(--nav-wash)),
+      var(--nav-fan-surface, var(--role-surface-raised, var(--panel)));
+    color: var(--nav-mark);
+  }
+  [data-nav-active="line"] .nav-fab-fan [data-part="nav.item"].active {
+    border: 3px solid var(--nav-line-color);
+    border-radius: 50%;
+    background: var(--nav-fan-surface, var(--role-surface-raised, var(--panel)));
+  }
+  :is([data-material="glass"], [data-material="crystal"]) .nav-fab-fan {
+    --nav-fan-surface: var(--glass-sheen), var(--glass-body);
+  }
+  :is([data-material="glass"], [data-material="crystal"]) .nav-fab-fan [data-part="nav.item"] {
+    --nav-wash: color-mix(in srgb, var(--accent-own, var(--accent)) 30%, transparent);
+  }
+  .nav-fab-fan .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @keyframes nav-fan-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--fan-x), var(--fan-y)) scale(0.6);
+    }
+  }
+
+  /* The capsule, on top unless the theme puts it at the bottom: as wide as its items, up to
+     the margins of the screen. Icons alone, the current one with its name beside it, or
+     every name under its icon. */
+  .nav-seg {
+    --nav-fit: 6;
+    position: fixed;
+    z-index: 81;
+    top: var(--nav-head-top, max(8px, var(--content-safe-area-top)));
+    left: 50%;
+    display: grid;
+    grid-auto-columns: minmax(24px, 44px);
+    grid-auto-flow: column;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100% - (var(--nav-inline-gutter, 12px) * 2));
+    height: var(--nav-seg-height, 44px);
+    padding: 4px;
+    overflow: hidden;
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: linear-gradient(var(--nav-bg), var(--nav-bg)), var(--bg);
+    box-shadow: var(--shadow-soft);
+  }
+  .nav-seg button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .nav-seg button > svg {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .nav-seg button.active {
+    background: var(--nav-wash);
+    color: var(--nav-mark);
+  }
+  .nav-seg .nav-label {
+    display: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+  [data-nav-labels="always"] .nav-seg .nav-label,
+  [data-nav-labels="active"] .nav-seg button.active .nav-label {
+    display: block;
+  }
+  /* The current item's name beside its icon; the steps draw the items closer. */
+  [data-nav-labels="active"] .nav-seg {
+    --nav-seg-pad: 12px;
+    grid-auto-columns: minmax(24px, auto);
+  }
+  [data-nav-labels="active"] .nav-seg button {
+    padding: 0 var(--nav-seg-pad);
+    font-size: var(--nav-name, 12px);
+  }
+  [data-nav-labels="active"] .nav-seg button > svg {
+    flex: none;
+  }
+  [data-nav-labels="active"] .nav-seg[data-fit="1"] {
+    --nav-seg-pad: 8px;
+  }
+  [data-nav-labels="active"] .nav-seg[data-fit="2"] {
+    --nav-seg-pad: 5px;
+    --nav-name: 12px;
+  }
+  [data-nav-labels="active"] .nav-seg[data-fit="3"] {
+    --nav-seg-pad: 3px;
+    --nav-name: 11px;
+  }
+  [data-nav-labels="active"] .nav-seg:is([data-fit="4"], [data-fit="5"], [data-fit="6"]) {
+    --nav-seg-pad: 2px;
+    --nav-name: 10.5px;
+  }
+  [data-nav-labels="active"] .nav-seg:is([data-fit="4"], [data-fit="5"], [data-fit="6"]) button {
+    gap: 4px;
+  }
+  [data-nav-labels="active"]
+    .nav-seg:is([data-fit="4"], [data-fit="5"], [data-fit="6"])
+    button
+    > svg {
+    max-width: 20px;
+  }
+  [data-nav-labels="active"] .nav-seg:is([data-fit="5"], [data-fit="6"]) {
+    --nav-name: 10px;
+    gap: 0;
+  }
+  [data-nav-labels="active"] .nav-seg[data-fit="6"] {
+    --nav-seg-pad: 1px;
+    --nav-name: 9.5px;
+  }
+  [data-nav-labels="active"] .nav-seg[data-fit] button.active {
+    padding-inline: calc(var(--nav-seg-pad) + 4px);
+  }
+  /* Every name under its icon, in equal columns; the steps are those of the bar. */
+  [data-nav-labels="always"] .nav-seg {
+    --nav-fit: 8;
+    grid-auto-columns: minmax(24px, 1fr);
+    border-radius: 24px;
+  }
+  [data-nav-labels="always"] .nav-seg button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 6px;
+    border-radius: 19px;
+    font-size: var(--nav-name, 11px);
+  }
+  [data-nav-labels="always"] .nav-seg button > svg {
+    flex: none;
+  }
+  [data-nav-labels="always"] .nav-seg[data-fit] {
+    grid-auto-columns: minmax(24px, auto);
+  }
+  [data-nav-labels="always"] .nav-seg:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) button {
+    padding-inline: 3px;
+  }
+  [data-nav-labels="always"]
+    .nav-seg:is([data-fit="5"], [data-fit="6"], [data-fit="7"], [data-fit="8"])
+    button {
+    padding-inline: 1px;
+  }
+
+  [data-nav-labels="always"] .nav-seg[data-fit="8"] button.active {
+    padding-inline: 6px;
+  }
+
+  /* The bar on top of a computer: the logo and the items, in the middle. Its steps: without
+     the shop's name, the items closer, then every name under its icon. */
+  .nav-topbar {
+    --nav-fit: 4;
+    position: fixed;
+    z-index: 80;
+    top: max(16px, var(--content-safe-area-top));
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    max-width: calc(100% - (var(--desktop-page-gutter, 32px) * 2));
+    height: 56px;
+    padding: 6px 8px 6px 16px;
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: linear-gradient(var(--nav-bg), var(--nav-bg)), var(--bg);
+    box-shadow: var(--shadow-soft);
+  }
+  .nav-topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .nav-topbar-brand strong {
+    max-width: 220px;
+    font-family: var(--font-logo);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nav-topbar[data-fit] .nav-topbar-brand strong {
+    display: none;
+  }
+  .nav-topbar button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .nav-topbar button > svg {
+    flex: none;
+  }
+  .nav-topbar button:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  .nav-topbar button.active {
+    background: var(--nav-wash);
+    color: var(--nav-mark);
+  }
+  .nav-topbar:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) {
+    gap: 2px;
+    padding-inline: 10px 8px;
+  }
+  .nav-topbar[data-fit="2"] button {
+    gap: 6px;
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+  .nav-topbar:is([data-fit="3"], [data-fit="4"]) button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 9px;
+    border-radius: 14px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .nav-topbar:is([data-fit="3"], [data-fit="4"]) button > svg {
+    max-width: 24px;
+    max-height: 24px;
+  }
+  [data-nav-active="line"] .nav-topbar:is([data-fit="3"], [data-fit="4"]) button {
+    padding-bottom: 4px;
+  }
+  [data-nav-active="line"] .nav-topbar:is([data-fit="3"], [data-fit="4"]) button > svg {
+    max-width: 20px;
+    max-height: 20px;
+  }
+  .nav-topbar:is([data-fit="3"], [data-fit="4"]) .nav-attention-dot {
+    top: 2px;
+    right: calc(50% - 20px);
+  }
+  .nav-topbar[data-fit="4"] button {
+    min-width: 0;
+    padding: 0 3px;
+    font-size: 10px;
+  }
+  .nav-topbar[data-fit="4"] .nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* No menu: the sections as tiles on the home screen. */
+  .home-sections {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  /* Four sections, as most shops have: two rows of two, not three and one. */
+  .home-sections.home-sections:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-sections button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 8px;
+    min-height: 82px;
+    padding: 12px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card, var(--radius));
+    background: var(--role-surface-raised, var(--panel));
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  @media (min-width: 1024px) {
+    .home-sections {
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+  }
+  .home-sections .nav-attention-dot,
+  :is(.nav-seg, .nav-topbar) .nav-attention-dot,
+  .nav-fab-toggle .nav-attention-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+  }
+  .nav-seg .nav-attention-dot {
+    top: 3px;
+    right: max(0px, calc(50% - var(--nav-icon, 20px) / 2 - 6px));
+  }
+  [data-nav-labels="active"] .nav-seg button.active .nav-attention-dot {
+    right: 4px;
+  }
+}

@@ -1,6 +1,6 @@
 {
   "classic": {
-    "schema_version": 1,
+    "schema_version": 2,
     "key": "classic",
     "name": {
       "en": "Classic"
@@ -44,7 +44,12 @@
       {
         "type": "tariffs",
         "view": "list",
-        "show": ["description", "traffic", "devices", "from_price"]
+        "show": [
+          "description",
+          "traffic",
+          "devices",
+          "from_price"
+        ]
       },
       {
         "type": "limits",
@@ -78,10 +83,13 @@
       }
     ],
     "scenarios": {},
+    "special_style": {
+      "enabled": false
+    },
     "based_on": null
   },
   "steps": {
-    "schema_version": 1,
+    "schema_version": 2,
     "key": "steps",
     "name": {
       "en": "Step by step"
@@ -121,7 +129,13 @@
       {
         "type": "tariffs",
         "view": "list",
-        "show": ["description", "traffic", "devices", "from_price", "label"],
+        "show": [
+          "description",
+          "traffic",
+          "devices",
+          "from_price",
+          "label"
+        ],
         "current": "row"
       },
       {
@@ -170,7 +184,13 @@
           {
             "type": "tariffs",
             "view": "list",
-            "show": ["description", "traffic", "devices", "from_price", "label"]
+            "show": [
+              "description",
+              "traffic",
+              "devices",
+              "from_price",
+              "label"
+            ]
           },
           {
             "type": "compare",
@@ -191,10 +211,13 @@
         ]
       }
     },
+    "special_style": {
+      "enabled": false
+    },
     "based_on": null
   },
   "compact": {
-    "schema_version": 1,
+    "schema_version": 2,
     "key": "compact",
     "name": {
       "en": "Compact"
@@ -234,7 +257,14 @@
       {
         "type": "tariffs",
         "view": "tabs",
-        "show": ["image", "description", "traffic", "devices", "from_price", "label"],
+        "show": [
+          "image",
+          "description",
+          "traffic",
+          "devices",
+          "from_price",
+          "label"
+        ],
         "current": "row"
       },
       {
@@ -283,7 +313,13 @@
           {
             "type": "tariffs",
             "view": "tabs",
-            "show": ["description", "traffic", "devices", "from_price", "label"]
+            "show": [
+              "description",
+              "traffic",
+              "devices",
+              "from_price",
+              "label"
+            ]
           },
           {
             "type": "compare",
@@ -304,10 +340,13 @@
         ]
       }
     },
+    "special_style": {
+      "enabled": false
+    },
     "based_on": null
   },
   "showcase": {
-    "schema_version": 1,
+    "schema_version": 2,
     "key": "showcase",
     "name": {
       "en": "Showcase"
@@ -347,7 +386,14 @@
       {
         "type": "tariffs",
         "view": "carousel",
-        "show": ["image", "description", "traffic", "devices", "from_price", "label"],
+        "show": [
+          "image",
+          "description",
+          "traffic",
+          "devices",
+          "from_price",
+          "label"
+        ],
         "image_overflow": true,
         "figures": true,
         "current": "card",
@@ -399,7 +445,12 @@
           {
             "type": "tariffs",
             "view": "pair",
-            "show": ["image", "description", "traffic", "devices"],
+            "show": [
+              "image",
+              "description",
+              "traffic",
+              "devices"
+            ],
             "image_overflow": true
           },
           {
@@ -478,7 +529,14 @@
           {
             "type": "tariffs",
             "view": "carousel",
-            "show": ["image", "description", "traffic", "devices", "from_price", "label"],
+            "show": [
+              "image",
+              "description",
+              "traffic",
+              "devices",
+              "from_price",
+              "label"
+            ],
             "image_overflow": true,
             "figures": true,
             "current": "card",
@@ -521,10 +579,13 @@
         ]
       }
     },
+    "special_style": {
+      "enabled": false
+    },
     "based_on": null
   },
   "poster": {
-    "schema_version": 1,
+    "schema_version": 2,
     "key": "poster",
     "name": {
       "en": "Poster"
@@ -564,7 +625,15 @@
       {
         "type": "tariffs",
         "view": "poster",
-        "show": ["image", "description", "traffic", "devices", "premium", "label", "corner"],
+        "show": [
+          "image",
+          "description",
+          "traffic",
+          "devices",
+          "premium",
+          "label",
+          "corner"
+        ],
         "figures": true,
         "current": "poster"
       },
@@ -616,7 +685,11 @@
           {
             "type": "tariffs",
             "view": "poster",
-            "show": ["image", "label", "corner"],
+            "show": [
+              "image",
+              "label",
+              "corner"
+            ],
             "figures": true,
             "current": "poster"
           },
@@ -698,7 +771,13 @@
           {
             "type": "tariffs",
             "view": "poster",
-            "show": ["image", "traffic", "devices", "label", "corner"],
+            "show": [
+              "image",
+              "traffic",
+              "devices",
+              "label",
+              "corner"
+            ],
             "figures": false,
             "current": "poster"
           },
@@ -739,10 +818,17 @@
         ]
       }
     },
+    "special_style": {
+      "enabled": true,
+      "surface": "lines",
+      "radius": 0,
+      "title_font": "serif",
+      "palette": "paper"
+    },
     "based_on": null
   },
   "prism": {
-    "schema_version": 1,
+    "schema_version": 2,
     "key": "prism",
     "name": {
       "en": "Prism"
@@ -782,7 +868,14 @@
       {
         "type": "tariffs",
         "view": "poster",
-        "show": ["image", "description", "traffic", "devices", "label", "corner"],
+        "show": [
+          "image",
+          "description",
+          "traffic",
+          "devices",
+          "label",
+          "corner"
+        ],
         "figures": true,
         "current": "poster",
         "switcher": "neighbours",
@@ -836,7 +929,11 @@
           {
             "type": "tariffs",
             "view": "poster",
-            "show": ["image", "label", "corner"],
+            "show": [
+              "image",
+              "label",
+              "corner"
+            ],
             "figures": true,
             "current": "poster",
             "switcher": "neighbours",
@@ -921,7 +1018,13 @@
           {
             "type": "tariffs",
             "view": "poster",
-            "show": ["image", "traffic", "devices", "label", "corner"],
+            "show": [
+              "image",
+              "traffic",
+              "devices",
+              "label",
+              "corner"
+            ],
             "figures": false,
             "current": "poster",
             "switcher": "neighbours",
@@ -964,6 +1067,13 @@
         ],
         "picture": "builtin:gift"
       }
+    },
+    "special_style": {
+      "enabled": true,
+      "surface": "lines",
+      "title_font": "grotesque",
+      "tiles": "glass",
+      "palette": "studio"
     },
     "based_on": null
   }

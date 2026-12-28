@@ -34,7 +34,7 @@
     checkoutWindows,
     createCheckoutOpening,
   } from "./checkout/checkoutTemplate.svelte.js";
-  import { createCheckoutHaptics } from "$lib/checkout/haptics.js";
+  import { createCheckoutHaptics } from "$lib/appearance/haptics.js";
   import { DialogOptionsSkeleton } from "$components/patterns/webapp/index.js";
   import TopupPaymentControls from "./payment-dialogs/TopupPaymentControls.svelte";
   import {

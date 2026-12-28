@@ -3,14 +3,8 @@
   import { Megaphone } from "$components/ui/icons.js";
   import Card from "$components/ui/card.svelte";
   import NotificationPreferencesPanel from "$components/patterns/NotificationPreferencesPanel.svelte";
-  import {
-    normalizeNotificationPreferences,
-    type NotificationPreferences,
-  } from "$lib/webapp/notificationPreferences.js";
-  import {
-    buildAccountNotificationPreferencesPath,
-    type ApiClient,
-  } from "$lib/webapp/publicApi.js";
+  import { createNotificationSaver } from "$lib/webapp/notificationSaver.svelte";
+  import type { ApiClient } from "$lib/webapp/publicApi.js";
   import type { Translate, UserProfile, VoidAction } from "$lib/webapp/types.js";
 
   type Props = {
@@ -43,52 +37,18 @@
         )
   );
 
-  let notificationPreferences = $state<NotificationPreferences>(
-    normalizeNotificationPreferences(null)
+  const saver = createNotificationSaver({ api: () => api, user: () => user });
+  const notificationPreferencesStatus = $derived(
+    saver.result === "saved"
+      ? t("wa_notification_preferences_saved", {}, "Notification preferences saved")
+      : saver.result === "failed"
+        ? t(
+            "wa_notification_preferences_save_failed",
+            {},
+            "Could not save notification preferences"
+          )
+        : ""
   );
-  let notificationPreferencesBusy = $state(false);
-  let notificationPreferencesStatus = $state("");
-  let initializedNotificationUserId = $state<number | string | null>(null);
-
-  $effect(() => {
-    const userId = user?.id ?? null;
-    if (userId !== initializedNotificationUserId) {
-      initializedNotificationUserId = userId;
-      notificationPreferences = normalizeNotificationPreferences(user?.notification_preferences);
-    }
-  });
-
-  async function updateNotificationPreferences(next: NotificationPreferences): Promise<void> {
-    if (notificationPreferencesBusy) return;
-    const previous = notificationPreferences;
-    notificationPreferences = next;
-    notificationPreferencesStatus = "";
-    if (!api) return;
-    notificationPreferencesBusy = true;
-    try {
-      const response = await api(buildAccountNotificationPreferencesPath(), {
-        method: "POST",
-        body: JSON.stringify(next),
-      });
-      if (!response?.ok) throw response;
-      notificationPreferences = normalizeNotificationPreferences(response.notification_preferences);
-      user.notification_preferences = notificationPreferences;
-      notificationPreferencesStatus = t(
-        "wa_notification_preferences_saved",
-        {},
-        "Notification preferences saved"
-      );
-    } catch (_error) {
-      notificationPreferences = previous;
-      notificationPreferencesStatus = t(
-        "wa_notification_preferences_save_failed",
-        {},
-        "Could not save notification preferences"
-      );
-    } finally {
-      notificationPreferencesBusy = false;
-    }
-  }
 </script>
 
 <main class="content with-nav security-screen">
@@ -103,9 +63,9 @@
   </Card>
 
   <NotificationPreferencesPanel
-    preferences={notificationPreferences}
+    preferences={saver.preferences}
     telegramOnly={!emailAuthEnabled}
-    disabled={notificationPreferencesBusy}
+    disabled={saver.busy}
     title={t("wa_notification_preferences_delivery_title", {}, "Delivery settings")}
     description=""
     marketingLabel={t("wa_notification_preferences_marketing", {}, "News and offers")}
@@ -128,6 +88,6 @@
         {},
         "Personal administrator messages, security messages and support replies are always delivered."
       )}
-    onChange={updateNotificationPreferences}
+    onChange={saver.save}
   />
 </main>

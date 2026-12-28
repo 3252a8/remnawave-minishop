@@ -26,7 +26,7 @@
   import CheckoutPeriodPrice from "./CheckoutPeriodPrice.svelte";
   import { checkoutWindows } from "../checkout/checkoutTemplate.svelte.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
 
   let {
     options = [],

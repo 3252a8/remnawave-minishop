@@ -8,7 +8,7 @@
     createThemeEffectsRuntime,
     type ThemeEffectDescriptor,
   } from "$lib/webapp/themeEffectsRuntime";
-  import type { ThemeEffectContext } from "$lib/webapp/themeEffectsSdk";
+  import type { ThemeEffectContext, ThemeEffectState } from "$lib/webapp/themeEffectsSdk";
 
   let {
     client,
@@ -17,6 +17,7 @@
     themeKey,
     previewKey,
     context,
+    state: shown,
   }: {
     client: ApiClient;
     enabled: boolean;
@@ -24,6 +25,8 @@
     themeKey: string;
     previewKey: string;
     context: ThemeEffectContext;
+    /** The screen and the customer's state, as the shell's attributes say them. */
+    state: ThemeEffectState;
   } = $props();
 
   const runtime = createThemeEffectsRuntime();
@@ -37,6 +40,8 @@
   // taken for a running effect.
   let epoch = 0;
   let mountingEpoch = -1;
+  // The effect failed on a change of the screen: it is off, the Mini App stays open.
+  let stoppedQuietly = false;
 
   // Lease. Each confirmed check grants the running version a lease
   // (lease_seconds). Without a new confirmation it may run for at most that much
@@ -125,6 +130,19 @@
     stop(true);
   }
 
+  /** A failure while the customer walks the screens: no reload in the middle of the way. */
+  function failQuietly(descriptor: ThemeEffectDescriptor) {
+    if (leaving || activeDescriptor?.digest !== descriptor.digest) return;
+    markThemeEffectsFailed(descriptor.key, descriptor.digest);
+    stoppedQuietly = true;
+    activeDescriptor = null;
+    reloadWhenHidden = false;
+    stop(false);
+  }
+
+  /** The look with the state of the moment: what `mount` and `update` get. */
+  const fullContext = (): ThemeEffectContext => ({ ...context, ...shown });
+
   async function mountEffect(descriptor: ThemeEffectDescriptor) {
     if (
       leaving ||
@@ -136,10 +154,10 @@
     const current = epoch;
     mountingEpoch = current;
     try {
-      await runtime.start(descriptor, context);
+      await runtime.start(descriptor, fullContext());
       if (current !== epoch) return;
       mounted = true;
-      await runtime.update(context);
+      await runtime.update(fullContext());
     } catch {
       if (current === epoch) fail(descriptor);
     } finally {
@@ -196,6 +214,8 @@
         reloadWhenHidden = true;
         return;
       }
+      // Nothing runs after a quiet stop, so there is no lease to grant.
+      if (stoppedQuietly) return;
       confirmLease(descriptor);
       if (activeDescriptor) await mountEffect(descriptor);
     } finally {
@@ -210,16 +230,32 @@
     void previewKey;
     untrack(() => {
       activeDescriptor = null;
+      stoppedQuietly = false;
       reloadWhenHidden = false;
       stop(true);
       void refresh();
     });
   });
 
+  // By value: the look is worked out anew with every screen, mostly to the same, and an
+  // effect that did not ask for the screens must not hear of them.
+  const lookKey = $derived(JSON.stringify(context));
   $effect(() => {
+    void lookKey;
     const descriptor = activeDescriptor;
-    void runtime.update(context).catch(() => {
+    void runtime.update(untrack(fullContext)).catch(() => {
       if (descriptor) fail(descriptor);
+    });
+  });
+
+  // One value: the shell works its state out anew every minute, mostly to the same.
+  const stateKey = $derived([shown.screen, shown.sub, shown.traffic].join("|"));
+  $effect(() => {
+    void stateKey;
+    if (!runtime.watchesState) return;
+    const descriptor = activeDescriptor;
+    void runtime.update(untrack(fullContext)).catch(() => {
+      if (descriptor) failQuietly(descriptor);
     });
   });
 
@@ -270,3 +306,19 @@
     };
   });
 </script>
+
+<style>
+  /* A layer of the theme's JavaScript over a part of the contract (themeEffectsSdk.ts). */
+  :global(theme-layer) {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  :global([data-theme-layered]) {
+    position: relative;
+  }
+</style>

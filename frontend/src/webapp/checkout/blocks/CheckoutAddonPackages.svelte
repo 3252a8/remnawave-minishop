@@ -20,10 +20,10 @@
 <script lang="ts">
   import { Minus, Plus } from "$components/ui/icons.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
-  import CheckoutStrip from "./CheckoutStrip.svelte";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
+  import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
 
   // Top-up packages (devices or traffic) in a checkout template: a stepper
   // through the packages, a list of them (the "sliders" view) or price cards.

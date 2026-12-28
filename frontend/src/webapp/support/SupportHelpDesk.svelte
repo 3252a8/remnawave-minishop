@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { Attachment } from "svelte/attachments";
+  import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import Skeleton from "$components/ui/skeleton.svelte";
   import { ArrowLeft } from "$components/ui/icons.js";
@@ -32,6 +34,7 @@
     actions = {},
     form,
     t,
+    measure,
     ontopic,
     onarticle,
     onback,
@@ -45,6 +48,8 @@
     actions?: HelpActions;
     form: Snippet;
     t: Translate;
+    /** For a block of a theme's arrangement: the width it has decides on its view. */
+    measure?: Attachment<HTMLElement>;
     ontopic: (topic: HelpTopic) => void;
     onarticle: (article: HelpArticle) => void;
     onback: (parent?: SupportView) => void;
@@ -79,7 +84,7 @@
   });
 </script>
 
-<Card class="support-help-desk" aria-busy={!help}>
+<Card data-part="support.help" class="support-help-desk" aria-busy={!help} {@attach measure}>
   <!-- A grid of its own: a theme may put its title bar into the card before it. -->
   <div class="help-desk-columns">
     <aside>
@@ -91,6 +96,8 @@
             <button
               type="button"
               class="help-desk-topic"
+              data-part="list.row"
+              data-state={!searching && topic?.id === item.id ? "active" : undefined}
               data-help-topic={item.id}
               aria-current={!searching && topic?.id === item.id ? "true" : undefined}
               onclick={() => {
@@ -127,13 +134,14 @@
         </div>
       {:else if view.name === "article" && article}
         <div class="help-desk-article">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             class="help-desk-back"
+            data-part="screen.back"
             onclick={() => onback(topic ? { name: "topic", id: topic.id } : undefined)}
           >
             <ArrowLeft size={16} aria-hidden="true" />{topic?.title ?? t("wa_back")}
-          </button>
+          </Button>
           <HelpArticleView
             {article}
             {actions}
@@ -211,9 +219,8 @@
   .help-desk-topic[aria-current] {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
-  .help-desk-topic:focus-visible,
-  .help-desk-back:focus-visible {
-    outline: 2px solid var(--accent);
+  .help-desk-topic:focus-visible {
+    outline: 2px solid var(--accent-readable, var(--accent));
     outline-offset: 2px;
   }
   .help-desk-topic > span:last-child {
@@ -241,23 +248,17 @@
     min-width: 0;
     max-width: 620px;
   }
-  .help-desk-back {
-    display: inline-flex;
-    align-items: center;
+  .help-desk-article > :global(.btn.help-desk-back) {
     justify-self: start;
-    gap: 8px;
     min-height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-inner);
-    background: transparent;
+    margin-inline-start: -8px;
+    padding: 0 8px;
     color: var(--muted);
-    font: inherit;
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
+    text-align: left;
   }
-  .help-desk-back:hover {
+  .help-desk-article > :global(.btn.help-desk-back:hover) {
     color: var(--text);
   }
   /* The form is the one of the full screen; here the pane is its frame. */

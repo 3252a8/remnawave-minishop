@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import { scrollRow } from "../scrollRow.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import { CheckCircle2 } from "$components/ui/icons.js";
   import type { TariffCardFact } from "$lib/checkout/layout.js";
   import type { Translate } from "$lib/webapp/types.js";

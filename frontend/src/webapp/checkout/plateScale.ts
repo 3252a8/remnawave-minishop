@@ -3,19 +3,8 @@
  * the places for devices one has and gets. They are drawn only when they say
  * something true, so limits that cannot be compared have none.
  */
+import type { PlateScale } from "../parts/plate.js";
 import type { CheckoutTariffOption } from "./checkoutTariffs.js";
-
-export type PlateBar = {
-  /** 0 to 1. */
-  height: number;
-  /** `on`: in the scale's colour, `had`: there before, `off`: an empty place. */
-  state: "on" | "had" | "off";
-};
-export type PlateScale = {
-  bars: readonly PlateBar[];
-  /** #rrggbb of the bars that are on; empty: the window's own. */
-  color: string;
-};
 
 const MAX_TARIFFS = 8;
 const MAX_PLACES = 16;

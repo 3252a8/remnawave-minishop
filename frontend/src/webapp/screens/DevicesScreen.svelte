@@ -1,36 +1,42 @@
 <script lang="ts">
-  import { MediaQuery } from "svelte/reactivity";
-  import {
-    ArrowRight,
-    CircleX,
-    Trash2,
-    Pencil,
-    Plus,
-    RefreshCw,
-    Smartphone,
-  } from "$components/ui/icons.js";
+  import { onMount } from "svelte";
+  import { ArrowRight, CircleX, Plus, Smartphone } from "$components/ui/icons.js";
 
   import Button from "$components/ui/button.svelte";
-  import ScreenHeading from "$components/patterns/webapp/ScreenHeading.svelte";
   import Card from "$components/ui/card.svelte";
   import Skeleton from "$components/ui/skeleton.svelte";
   import { rememberDevicesCount, rememberedDevicesCount } from "$lib/webapp/devicesCountMemory";
-  import UserExtensionPoint from "../extensions/UserExtensionPoint.svelte";
-  import {
-    DeviceGlyph,
-    EmptyCard,
-    LinearProgress,
-    StatusMessage,
-  } from "$components/patterns/webapp/index.js";
+  import { EmptyCard, StatusMessage } from "$components/patterns/webapp/index.js";
   import {
     deviceLimitReached,
-    devicesCountLabel,
     devicesLimitLabel,
-    devicesPercent,
     devicesProgressState,
     hasFiniteDeviceLimit,
   } from "../../lib/webapp/devicesLabels.js";
-  import { deviceClientLabel } from "../../lib/webapp/deviceClient.js";
+  import {
+    DEVICES_REGISTRY,
+    devicesParams,
+    screenCells,
+    topupInSummary,
+    screenSpacingStyle,
+    type ThemeScreenLayout,
+  } from "$lib/webapp/screenLayout";
+  import type { DevicesBlock } from "$lib/theme/screensComposition";
+  import type { ComposedCell } from "$lib/theme/composition";
+  import { idleDevice } from "$lib/webapp/devicesViews";
+  import { innerWidth } from "svelte/reactivity/window";
+  import { previewFocus, previewing } from "$lib/webapp/builderPreview.svelte";
+  import { sampledBlocks } from "$lib/webapp/previewSamples";
+  import PreviewExample from "../PreviewExample.svelte";
+  import ScreenComposition from "../ScreenComposition.svelte";
+  import DeviceCards from "../devices/DeviceCards.svelte";
+  import DevicesSummary from "../devices/DevicesSummary.svelte";
+  import DevicesEmpty from "../devices/DevicesEmpty.svelte";
+  import DevicesFocus from "../devices/DevicesFocus.svelte";
+  import DevicesList from "../devices/DevicesList.svelte";
+  import DevicesPlaces from "../devices/DevicesPlaces.svelte";
+  import DevicesShelf from "../devices/DevicesShelf.svelte";
+  import DeviceWindow from "../devices/DeviceWindow.svelte";
   import type {
     DeviceView,
     DevicesData,
@@ -49,7 +55,12 @@
     devicesLoaded?: boolean;
     devicesStatus?: string;
     subscription?: SubscriptionView;
+    /** The theme's arrangement of the screen (`layout.devices`); null for the core's. */
+    devicesLayout?: ThemeScreenLayout["devices"];
+    language?: string;
     loadDevices?: (force?: boolean) => void;
+    /** Opens the guide or the link to connect a device; null when there is neither. */
+    openConnect?: VoidAction | null;
     openDeviceDisconnectDialog?: (device: DeviceView) => void;
     openDeviceRenameDialog?: (device: DeviceView) => void;
     openDeviceTopupModal?: VoidAction;
@@ -66,7 +77,10 @@
     devicesLoaded = false,
     devicesStatus = "",
     subscription = {},
+    devicesLayout = null,
+    language = "",
     loadDevices = () => {},
+    openConnect = null,
     openDeviceDisconnectDialog = () => {},
     openDeviceRenameDialog = () => {},
     openDeviceTopupModal = () => {},
@@ -74,7 +88,10 @@
     t = (key: string) => key,
   }: Props = $props();
 
-  const desktop = new MediaQuery("(min-width: 1024px)");
+  // A screen drawn before its data (the theme editor's preview shows it directly) asks for it.
+  onMount(() => {
+    if (!devicesLoaded && !devicesBusy) loadDevices();
+  });
   const deviceList = $derived(Array.isArray(devicesData?.devices) ? devicesData.devices : []);
   // The first visit after a start draws as many placeholder cards as the list
   // had last time on this device, instead of a one-line card the list replaces.
@@ -105,17 +122,18 @@
     const reason = subscription?.device_topup_unavailable_reason;
     return reason === "trial_subscription" || reason === "balance_recurring" ? reason : null;
   });
-  const showDeviceTopupAction = $derived(
+  const wide = $derived((innerWidth.current ?? 0) >= 1024);
+  const listed = $derived(screenCells(devicesLayout, DEVICES_REGISTRY, wide));
+  const offersTopup = $derived(
     Boolean(subscription?.active && hasFiniteDevices && subscription?.can_topup_devices)
   );
-  const progressStatusText = $derived.by(() => {
-    if (progressState === "reached") {
-      if (showDeviceTopupAction) return t("wa_devices_progress_reached_topup");
-      if (subscription?.active === false)
-        return t("wa_device_topup_unavailable_subscription_inactive");
-    }
-    return t(`wa_devices_progress_${progressState}`);
-  });
+  /** The theme editor sets this button up: it is there whatever the customer. */
+  const topupSetUp = $derived(sampledBlocks(listed, previewFocus.block, wide).has("topup"));
+  const showDeviceTopupAction = $derived(offersTopup || topupSetUp);
+  /** Not of the customer the preview draws (previewCustomer.ts). */
+  const topupExample = $derived(
+    showDeviceTopupAction && (!offersTopup || subscription?.device_topup_example === true)
+  );
   const showTopupGuidance = $derived(
     Boolean(subscription?.active && hasReachedDeviceLimit && deviceTopupUnavailableReason) &&
       !showDeviceTopupAction
@@ -135,208 +153,264 @@
     }
   }
 
-  // A renamed device keeps its model visible next to the platform.
-  function deviceSubtitle(device: DeviceView): string {
-    return (
-      [
-        device.custom_name ? device.default_name : "",
-        deviceClientLabel(device.user_agent),
-        device.device_type === "router" ? t("wa_devices_type_router") : "",
-        device.platform_label,
-      ]
-        .filter(Boolean)
-        .join(" · ") || t("wa_devices_platform_unknown")
-    );
-  }
+  /**
+   * The button for more places stands in the card of the places, as in the core, while it
+   * is the next block after it in a whole row; the theme takes it out by moving it or by
+   * giving either a part of the row.
+   */
+  const topupInCard = $derived(topupInSummary(listed, !wide));
+  const inCard = $derived(topupInCard && !(hideDevicesSummary && topupSetUp));
+  const cells = $derived(inCard ? listed.filter((cell) => cell.type !== "topup") : listed);
+  const params = $derived(devicesParams(devicesLayout, wide));
+  const limit = $derived(hasFiniteDevices ? Number(effectiveMaxDevices) : null);
+  /** The places taken, as the server counts them. */
+  const usedPlaces = $derived(Number(devicesData?.current_devices ?? deviceList.length));
+  const sellsPlaces = $derived(listed.some((cell) => cell.type === "topup"));
+  /** On a computer the button of that card stands in its heading, as in the core. */
+  const topupInHeading = $derived(inCard && wide && showDeviceTopupAction);
+  /** The screen shows a way to more places. */
+  const canGetPlaces = $derived((showDeviceTopupAction || showTrialTariffAction) && sellsPlaces);
+  /** What the status says at the limit when there is more to say than «disconnect one». */
+  const reachedText = $derived.by(() => {
+    if (progressState !== "reached") return "";
+    if (showDeviceTopupAction && canGetPlaces) return t("wa_devices_progress_reached_topup");
+    if (subscription?.active === false)
+      return t("wa_device_topup_unavailable_subscription_inactive");
+    return "";
+  });
+
+  let openedDevice = $state<DeviceView | null>(null);
+
+  // When the screen was drawn: how long ago a device was active counts from it.
+  const now = Date.now();
+  const fieldsContext = $derived({ t, language, now });
+
+  const viewOf = (type: DevicesBlock) => listed.find((cell) => cell.type === type)?.variant ?? "";
+  /** The theme draws the places its own way: the card has the button to connect a device. */
+  const ownPlaces = $derived(!hideDevicesSummary && !["", "bar"].includes(viewOf("summary")));
+  const placeLeft = $derived(
+    Boolean(subscription?.active) && devicesLoaded && progressState !== "reached"
+  );
+  /** The way to connect a device while there is a place for one. */
+  const connect = $derived(placeLeft && progressState !== "pending" ? openConnect : null);
+  /** The list has a free place that connects: the card of the places does not repeat it. */
+  const listConnects = $derived(
+    hasDevices &&
+      (viewOf("list") === "focus" || (viewOf("list") === "shelf" && params.list?.free !== "none"))
+  );
+  /** With no place left: the device the views of a theme offer to disconnect. */
+  const idle = $derived(progressState === "reached" ? idleDevice(deviceList, now) : null);
+  /** What a view of a theme says at the limit: one line, and only what no button says. */
+  const placesNote = $derived.by(() => {
+    if (progressState !== "reached") return "";
+    if (showTrialTariffAction) return t("wa_devices_trial_limit");
+    if (showTopupGuidance) return t(`wa_device_topup_unavailable_${deviceTopupUnavailableReason}`);
+    if (subscription?.active === false)
+      return t("wa_device_topup_unavailable_subscription_inactive");
+    return canGetPlaces ? "" : t("wa_devices_status_reached_hint");
+  });
 </script>
 
-{#snippet buyDevices()}
-  <Button
-    data-webapp-action="open-device-topup"
-    variant={hasReachedDeviceLimit ? "default" : "secondary"}
-    class={desktop.current ? "" : "wide"}
-    onclick={openDeviceTopupModal}
-  >
-    <Plus size={17} />
-    {t("wa_buy_hwid_devices")}
-  </Button>
-{/snippet}
-
-<main class="content with-nav">
-  {#if !hideDevicesSummary}
-    <Card class="devices-summary-card">
-      <ScreenHeading
-        title={t("wa_devices_title")}
-        subtitle={devicesCountLabel(devicesData, t, effectiveMaxDevices)}
-      >
-        {#snippet icon()}<Smartphone />{/snippet}
-        {#snippet actions()}
-          {#if desktop.current && showDeviceTopupAction}
-            {@render buyDevices()}
-          {/if}
-          <Button
-            variant="icon"
-            size="icon"
-            onclick={refreshDevices}
-            disabled={devicesBusy || refreshing}
-            aria-label={t("wa_devices_refresh")}
-          >
-            <RefreshCw size={18} />
-          </Button>
-        {/snippet}
-      </ScreenHeading>
-      <LinearProgress
-        class="devices-progress"
-        value={progressState === "pending" ? 0 : devicesPercent(devicesData, effectiveMaxDevices)}
-        label={t("wa_devices_title")}
-        state={progressState}
-        aria-valuetext={progressStatusText}
+<main class="content with-nav" style={screenSpacingStyle(devicesLayout?.spacing)}>
+  {#snippet summaryBlock(variant: string)}
+    {#if ownPlaces}
+      <DevicesPlaces
+        {variant}
+        params={params.summary}
+        devices={deviceList}
+        {devicesData}
+        {subscription}
+        count={usedPlaces}
+        {limit}
+        maxDevices={effectiveMaxDevices}
+        {progressState}
+        busy={devicesBusy || refreshing}
+        joined={devicesLayout?.spacing.gap === 0}
+        note={placesNote}
+        context={fieldsContext}
+        onopen={(device) => (openedDevice = device)}
+        onconnect={listConnects ? null : connect}
+        onbuy={inCard && showDeviceTopupAction && (usedPlaces > 0 || topupSetUp)
+          ? openDeviceTopupModal
+          : null}
+        onchoose={inCard && showTrialTariffAction ? openPaymentModal : null}
+        buyExample={topupExample}
+        buyMark={inCard && previewing.on ? "topup" : undefined}
+        onrefresh={refreshDevices}
       />
-      <StatusMessage class="devices-progress-status" data-state={progressState} role="status">
-        {progressStatusText}
-      </StatusMessage>
-      {#if Number(subscription?.extra_hwid_devices || 0) > 0 && subscription?.extra_hwid_devices_valid_until_text}
-        <p class="devices-topup-validity">
-          {t("wa_hwid_devices_valid_until", {
-            count: Number(subscription.extra_hwid_devices || 0),
-            date: subscription.extra_hwid_devices_valid_until_text,
-          })}
-        </p>
-      {/if}
-      {#if showTopupGuidance}
-        <StatusMessage>
-          {t(`wa_device_topup_unavailable_${deviceTopupUnavailableReason}`)}
-        </StatusMessage>
-      {/if}
-      {#if (!desktop.current && showDeviceTopupAction) || showTrialTariffAction}
-        <div class="devices-summary-actions">
-          {#if showDeviceTopupAction}
-            {@render buyDevices()}
-          {:else}
-            <Button
-              data-webapp-action="open-trial-tariff-purchase"
-              variant="secondary"
-              class="wide"
-              onclick={openPaymentModal}
-            >
-              {t("wa_trial_device_limit_choose_tariff")}
-              <ArrowRight size={17} />
-            </Button>
-          {/if}
-        </div>
-      {/if}
-    </Card>
-  {/if}
-
-  {#if devicesBusy && !devicesLoaded && placeholderCount}
-    <div class="devices-list" role="status" aria-busy="true" aria-label={t("wa_devices_loading")}>
-      {#each Array.from({ length: placeholderCount }, (_, index) => index) as index (index)}
-        <Card class="device-card device-card-placeholder" aria-hidden="true">
-          <div class="device-card-head">
-            <div class="device-icon"><Skeleton width="24px" height="24px" /></div>
-            <span>
-              <span class="device-placeholder-line device-placeholder-name"
-                ><Skeleton variant="title" /></span
-              >
-              <span class="device-placeholder-line"><Skeleton variant="short" /></span>
-            </span>
-          </div>
-          <div class="device-meta">
-            {#each [0, 1] as row (row)}
-              <div>
-                <span class="device-placeholder-line"><Skeleton variant="tiny" /></span>
-                <span class="device-placeholder-line"><Skeleton variant="short" /></span>
-              </div>
-            {/each}
-          </div>
-          <Skeleton class="device-placeholder-action" />
-        </Card>
-      {/each}
-    </div>
-  {:else if devicesBusy && !devicesLoaded}
-    <EmptyCard>{t("wa_devices_loading")}</EmptyCard>
-  {:else if showInactiveDevicesNotice}
-    <EmptyCard class="devices-empty-card devices-inactive-card">
-      <CircleX size={28} />
-      <span>{t("wa_home_subscription_inactive")}</span>
-    </EmptyCard>
-  {:else if devicesStatus}
-    <EmptyCard>
-      <StatusMessage error={devicesIsError}>{devicesStatus}</StatusMessage>
-    </EmptyCard>
-  {:else if !hasDevices}
-    <EmptyCard class="devices-empty-card">
-      <Smartphone size={28} />
-      <span>{t("wa_devices_empty")}</span>
-      <small>
-        {t("wa_devices_empty_hint", {
-          max: devicesLimitLabel(devicesData, t, effectiveMaxDevices),
-        })}
-      </small>
-    </EmptyCard>
-  {:else}
-    <div class="devices-list">
-      {#each deviceList as device (device.token || device.index)}
-        {const deviceContext = $derived({ device: Object.freeze({ ...device }) })}
-        <UserExtensionPoint target="user.devices.card" context={deviceContext}>
-          <Card class="device-card">
-            <UserExtensionPoint target="user.devices.card.header" context={deviceContext}>
-              <div class="device-card-head">
-                <div class="device-icon"><DeviceGlyph {device} size={24} /></div>
-                <span class="device-name-row">
-                  <strong
-                    >{device.display_name ||
-                      t("wa_device_fallback_name", { index: device.index })}</strong
-                  >
-                  {#if device.token}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      data-webapp-action="open-device-rename"
-                      onclick={() => openDeviceRenameDialog(device)}
-                      aria-label={t("wa_devices_rename")}
-                      title={t("wa_devices_rename")}
-                    >
-                      <Pencil size={15} />
-                    </Button>
-                  {/if}
-                  <small>{deviceSubtitle(device)}</small>
-                </span>
-              </div>
-            </UserExtensionPoint>
-            <UserExtensionPoint target="user.devices.card.details" context={deviceContext}>
-              <div class="device-meta">
-                {#if device.last_connected_at_text}
-                  <div>
-                    <span>{t("wa_devices_last_connected_at")}</span>
-                    <strong>{device.last_connected_at_text}</strong>
-                  </div>
-                {/if}
-                {#if device.hwid_short}
-                  <div>
-                    <span>HWID</span>
-                    <code>{device.hwid_short}</code>
-                  </div>
-                {/if}
-              </div>
-            </UserExtensionPoint>
-            <UserExtensionPoint target="user.devices.card.actions" context={deviceContext}>
-              {#if device.can_disconnect}
-                <Button
-                  data-webapp-action="open-device-disconnect"
-                  variant="outline"
-                  class="wide device-disconnect-button"
-                  title={t("wa_devices_disconnect")}
-                  onclick={() => openDeviceDisconnectDialog(device)}
+    {:else if !hideDevicesSummary}
+      <DevicesSummary
+        params={params.summary}
+        {devicesData}
+        {subscription}
+        count={usedPlaces}
+        {limit}
+        maxDevices={effectiveMaxDevices}
+        {progressState}
+        {reachedText}
+        busy={devicesBusy || refreshing}
+        {canGetPlaces}
+        unavailableReason={showTopupGuidance ? (deviceTopupUnavailableReason ?? "") : ""}
+        onrefresh={refreshDevices}
+        headingAction={topupInHeading ? buyDevices : undefined}
+        {t}
+      >
+        {#if inCard && !topupInHeading}{@render topupBlock()}{/if}
+      </DevicesSummary>
+    {/if}
+  {/snippet}
+  {#snippet buyDevices()}
+    <Button
+      data-webapp-action="open-device-topup"
+      variant={hasReachedDeviceLimit ? "default" : "secondary"}
+      class={topupInHeading ? "" : "wide"}
+      data-preview-block={inCard && previewing.on ? "topup" : undefined}
+      onclick={openDeviceTopupModal}
+    >
+      <Plus size={17} />
+      {t("wa_buy_hwid_devices")}
+      {#if topupExample}<PreviewExample {t} />{/if}
+    </Button>
+  {/snippet}
+  {#snippet topupBlock()}
+    {#if showDeviceTopupAction || showTrialTariffAction}
+      <div class="devices-summary-actions">
+        {#if showDeviceTopupAction}
+          {@render buyDevices()}
+        {:else}
+          <Button
+            data-webapp-action="open-trial-tariff-purchase"
+            variant="secondary"
+            class="wide"
+            onclick={openPaymentModal}
+          >
+            {t("wa_trial_device_limit_choose_tariff")}
+            <ArrowRight size={17} />
+          </Button>
+        {/if}
+      </div>
+    {/if}
+  {/snippet}
+  {#snippet listBlock(variant: string)}
+    {#if devicesBusy && !devicesLoaded && placeholderCount}
+      <div class="devices-list" role="status" aria-busy="true" aria-label={t("wa_devices_loading")}>
+        {#each Array.from({ length: placeholderCount }, (_, index) => index) as index (index)}
+          <Card
+            data-part="devices.card"
+            class="device-card device-card-placeholder"
+            aria-hidden="true"
+          >
+            <div class="device-card-head">
+              <div class="device-icon"><Skeleton width="24px" height="24px" /></div>
+              <span>
+                <span class="device-placeholder-line device-placeholder-name"
+                  ><Skeleton variant="title" /></span
                 >
-                  <Trash2 size={17} aria-hidden="true" />
-                  <span class="device-disconnect-label">{t("wa_devices_disconnect")}</span>
-                </Button>
-              {/if}
-            </UserExtensionPoint>
+                <span class="device-placeholder-line"><Skeleton variant="short" /></span>
+              </span>
+            </div>
+            <div class="device-meta">
+              {#each [0, 1] as row (row)}
+                <div>
+                  <span class="device-placeholder-line"><Skeleton variant="tiny" /></span>
+                  <span class="device-placeholder-line"><Skeleton variant="short" /></span>
+                </div>
+              {/each}
+            </div>
+            <Skeleton class="device-placeholder-action" />
           </Card>
-        </UserExtensionPoint>
-      {/each}
-    </div>
-  {/if}
+        {/each}
+      </div>
+    {:else if devicesBusy && !devicesLoaded}
+      <EmptyCard>{t("wa_devices_loading")}</EmptyCard>
+    {:else if showInactiveDevicesNotice}
+      <EmptyCard class="devices-empty-card devices-inactive-card">
+        <CircleX size={28} />
+        <span>{t("wa_home_subscription_inactive")}</span>
+      </EmptyCard>
+    {:else if devicesStatus}
+      <EmptyCard>
+        <StatusMessage error={devicesIsError}>{devicesStatus}</StatusMessage>
+      </EmptyCard>
+    {:else if !hasDevices && variant !== "cards"}
+      <DevicesEmpty {t} onconnect={ownPlaces ? null : connect} />
+    {:else if !hasDevices}
+      <EmptyCard class="devices-empty-card">
+        <Smartphone size={28} />
+        <span>{t("wa_devices_empty")}</span>
+        <small>
+          {t("wa_devices_empty_hint", {
+            max: devicesLimitLabel(devicesData, t, effectiveMaxDevices),
+          })}
+        </small>
+      </EmptyCard>
+    {:else if variant === "list"}
+      <DevicesList
+        devices={deviceList}
+        params={params.list}
+        context={fieldsContext}
+        {idle}
+        onopen={(device) => (openedDevice = device)}
+        onrename={openDeviceRenameDialog}
+        ondisconnect={openDeviceDisconnectDialog}
+      />
+    {:else if variant === "shelf"}
+      <DevicesShelf
+        devices={deviceList}
+        {limit}
+        params={params.list}
+        context={fieldsContext}
+        onopen={(device) => (openedDevice = device)}
+        onconnect={connect}
+      />
+    {:else if variant === "focus"}
+      <DevicesFocus
+        devices={deviceList}
+        params={params.list}
+        context={fieldsContext}
+        {idle}
+        onopen={(device) => (openedDevice = device)}
+        onrename={openDeviceRenameDialog}
+        ondisconnect={openDeviceDisconnectDialog}
+        onconnect={connect}
+      />
+    {:else}
+      <DeviceCards
+        devices={deviceList}
+        params={params.list}
+        context={fieldsContext}
+        {t}
+        onopen={(device) => (openedDevice = device)}
+        onrename={openDeviceRenameDialog}
+        ondisconnect={openDeviceDisconnectDialog}
+      />
+    {/if}
+  {/snippet}
+  {#snippet block(cell: ComposedCell<DevicesBlock>)}
+    {#if cell.type === "summary"}{@render summaryBlock(cell.variant)}
+    {:else if cell.type === "topup"}{#if !hideDevicesSummary || topupSetUp}{@render topupBlock()}{/if}
+    {:else}{@render listBlock(cell.variant)}{/if}
+  {/snippet}
+  <ScreenComposition
+    {cells}
+    composed={Boolean(devicesLayout)}
+    {block}
+    data-screen="devices"
+    data-align={devicesLayout?.align || undefined}
+    joined={devicesLayout?.spacing.gap === 0}
+  />
 </main>
+
+<DeviceWindow
+  device={openedDevice}
+  context={fieldsContext}
+  onrename={(device) => {
+    openedDevice = null;
+    openDeviceRenameDialog(device);
+  }}
+  ondisconnect={(device) => {
+    openedDevice = null;
+    openDeviceDisconnectDialog(device);
+  }}
+  onclose={() => (openedDevice = null)}
+/>

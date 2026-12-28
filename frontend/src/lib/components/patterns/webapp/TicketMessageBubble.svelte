@@ -220,7 +220,7 @@
     max-width: 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
   }
 
   .is-gallery :global(.ticket-message-image-trigger) {

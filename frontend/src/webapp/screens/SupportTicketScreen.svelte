@@ -322,7 +322,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
+    gap: var(--role-space-1, 4px) var(--role-space-2, 8px);
     margin-top: 4px;
   }
 </style>

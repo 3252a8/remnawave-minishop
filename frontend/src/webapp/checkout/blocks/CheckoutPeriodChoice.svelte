@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import { scrollRow } from "../scrollRow.js";
   import { ChevronRight } from "$components/ui/icons.js";
   import CheckoutPrice from "./CheckoutPrice.svelte";
@@ -15,9 +15,9 @@
     wholeUnitPlan,
   } from "../checkoutTariffs.js";
   import { tileSpans } from "../tileSpans.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import { revealInCheckout } from "../revealInCheckout.js";
-  import CheckoutStrip from "./CheckoutStrip.svelte";
+  import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
 
   let {
     view,

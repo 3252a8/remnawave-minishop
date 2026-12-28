@@ -43,6 +43,7 @@
     cn("screen-heading", className),
     { "has-actions": Boolean(actions), "stack-actions": stackActions },
   ]}
+  data-part="screen.header"
 >
   {#if back}
     <ScreenBackLink
@@ -75,7 +76,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     min-width: 0;
   }
 
@@ -134,7 +135,7 @@
   .screen-heading-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
 
   @media (max-width: 520px) {

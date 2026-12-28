@@ -17,6 +17,7 @@
 
 <div
   class={cn("progress", className)}
+  data-part="progress"
   data-state={state}
   role={label ? "progressbar" : undefined}
   aria-label={label || undefined}

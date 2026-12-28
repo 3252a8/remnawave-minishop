@@ -12,7 +12,8 @@
   --radius-control: 0px;
   --radius-inner: 0px;
   --co-radius-card: 0px;
-  --co-radius-tile: 0px;
+  --radius-tile: 0px;
+  --co-radius-tile: var(--radius-tile);
 }
 
 .checkout[data-corners="square"]
@@ -174,11 +175,15 @@
   --border-strong: #cfe8ff80;
   --control-border: #cfe8ff80;
   --accent: #eaf6ff;
+  --accent-own: #eaf6ff;
   --accent-contrast: #04080c;
   --accent-readable: #eaf6ff;
-  --co-ground: #040606;
-  --co-surface: #040606;
-  --co-sunken: #0b1013;
+  --surface-ground: #040606;
+  --co-ground: var(--surface-ground);
+  --surface-raised: #040606;
+  --co-surface: var(--surface-raised);
+  --surface-sunken: #0b1013;
+  --co-sunken: var(--surface-sunken);
   --co-accent-ink: var(--co-hue-text);
   /* In the dark what is chosen is lit by that colour, on paper it is in ink. */
   --co-selected: var(--co-hue);
@@ -201,11 +206,15 @@
   --border-strong: #15130f;
   --control-border: #15130f80;
   --accent: #15130f;
+  --accent-own: #15130f;
   --accent-contrast: #ece8de;
   --accent-readable: #15130f;
-  --co-ground: #ece8de;
-  --co-surface: #ece8de;
-  --co-sunken: #e4dfd3;
+  --surface-ground: #ece8de;
+  --co-ground: var(--surface-ground);
+  --surface-raised: #ece8de;
+  --co-surface: var(--surface-raised);
+  --surface-sunken: #e4dfd3;
+  --co-sunken: var(--surface-sunken);
   --co-selected: var(--accent);
   --co-selected-ink: var(--accent-contrast);
   --co-glow-text: none;
@@ -251,11 +260,15 @@
   --border-strong: #ffffff33;
   --control-border: #ffffff40;
   --accent: #f4f0ff;
+  --accent-own: #f4f0ff;
   --accent-contrast: #0c0917;
   --accent-readable: #f4f0ff;
-  --co-ground: #08060f;
-  --co-surface: #0d0a17;
-  --co-sunken: #13101e;
+  --surface-ground: #08060f;
+  --co-ground: var(--surface-ground);
+  --surface-raised: #0d0a17;
+  --co-surface: var(--surface-raised);
+  --surface-sunken: #13101e;
+  --co-sunken: var(--surface-sunken);
   --co-cell: #ffffff0b;
   --co-accent-ink: var(--co-hue-text);
   --co-selected: var(--co-hue);
@@ -279,11 +292,15 @@
   --border-strong: #12181d40;
   --control-border: #12181d59;
   --accent: #12181d;
+  --accent-own: #12181d;
   --accent-contrast: #fff;
   --accent-readable: #12181d;
-  --co-ground: #c3cfd6;
-  --co-surface: #dbe3e7;
-  --co-sunken: #cfd9df;
+  --surface-ground: #c3cfd6;
+  --co-ground: var(--surface-ground);
+  --surface-raised: #dbe3e7;
+  --co-surface: var(--surface-raised);
+  --surface-sunken: #cfd9df;
+  --co-sunken: var(--surface-sunken);
   --co-cell: #ffffff5c;
   --co-selected: var(--accent);
   --co-selected-ink: var(--accent-contrast);

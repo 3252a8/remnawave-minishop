@@ -1,0 +1,179 @@
+/* The poster: the picture of the tariff is the card. Its subject is a third of the way down
+   its file: the picture is lifted so that the subject stands in the free part of the card,
+   and the words have a ground of their own under it. */
+.home-sub-view {
+  align-content: stretch;
+  padding: 0;
+}
+
+.home-print {
+  --room: 196px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  /* Not `hidden`: that scrolls when a search in the page or a focus brings a word in sight. */
+  overflow: clip;
+  background: var(--role-surface-raised, var(--panel));
+}
+
+.home-print-picture {
+  --wide: max(100cqi, 230px);
+  position: absolute;
+  top: calc(var(--room) / 2 - var(--wide) * 0.52);
+  left: 50%;
+  width: var(--wide);
+  aspect-ratio: 390 / 620;
+  translate: -50% 0;
+}
+
+/* The band of the block's outline goes over the picture, not under it; the tint would dim it. */
+[data-outline] > .home-sub-card::after {
+  z-index: 1;
+  background: none;
+}
+
+/* The frame of Windows 95 is drawn inside its card: the picture leaves it seen. */
+[data-look-surface="win95"] .home-print {
+  margin: 3px;
+}
+
+/* The subject of a picture whose ground is clear stands on the light of the card. */
+.home-print .co-art {
+  position: absolute;
+  inset: 0;
+}
+
+.home-print .co-art.is-glass {
+  inset: 22% 14% 36%;
+}
+
+.home-print .co-art.is-glass img {
+  object-fit: contain;
+}
+
+.home-print.is-off .home-print-picture {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.home-print-words {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: var(--room) var(--sub-pad) var(--sub-pad);
+  background: linear-gradient(
+    transparent calc(var(--room) - 52px),
+    color-mix(in srgb, var(--role-surface-raised, var(--panel)) 90%, transparent) var(--room),
+    var(--role-surface-raised, var(--panel)) calc(var(--room) + 24px)
+  );
+}
+
+.home-print-name {
+  margin-inline-start: -0.03em;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(
+    16px,
+    calc((100cqi - 2 * var(--sub-pad)) / (var(--letters) * var(--sub-letter, 0.7))),
+    50px
+  );
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.home-print-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sub-apart) 12px;
+}
+
+.home-print-foot > div {
+  --sub-quiet: color-mix(in srgb, var(--text) 86%, var(--muted));
+  min-width: 0;
+}
+
+.home-print-foot .home-end {
+  font-size: 14px;
+}
+
+.home-print-foot .home-note {
+  color: var(--sub-quiet);
+}
+
+.home-print > .home-sub-renew {
+  position: relative;
+  margin: 0;
+  padding: 12px var(--sub-pad);
+  background: var(--role-surface-raised, var(--panel));
+}
+
+/* A wide card: the words on the left, the picture whole beside them. */
+@container (min-width: 440px) {
+  .home-print {
+    --side: 46cqi;
+    align-content: center;
+    min-height: 220px;
+  }
+
+  .home-print-picture {
+    --wide: 58cqi;
+    top: 50%;
+    right: 0;
+    left: auto;
+    translate: 0 -34%;
+    mask: linear-gradient(90deg, transparent 4%, #000 42%);
+  }
+
+  .home-print-words {
+    max-width: calc(100% - 38cqi);
+    padding: var(--sub-pad);
+    background: none;
+  }
+
+  .home-print-name {
+    font-size: clamp(
+      20px,
+      calc((62cqi - 2 * var(--sub-pad)) / (var(--letters) * var(--sub-letter, 0.7))),
+      58px
+    );
+  }
+
+  .home-print-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .home-print > .home-sub-renew {
+    align-self: end;
+  }
+}
+
+@container (max-width: 299.98px) {
+  .home-print {
+    --room: 150px;
+  }
+
+  .home-print-foot:has(> .is-main) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-print-foot > .is-main {
+    justify-self: stretch;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-print {
+    --room: 120px;
+  }
+
+  .home-print-foot {
+    display: grid;
+  }
+}

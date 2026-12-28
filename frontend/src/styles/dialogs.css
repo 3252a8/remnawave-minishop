@@ -37,15 +37,19 @@
   z-index: 1;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--role-space-4, 16px);
   width: min(100%, 520px);
   max-height: min(86dvh, 760px, var(--dialog-available-height));
   overflow: hidden;
   overscroll-behavior: contain;
   padding: 18px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-dialog);
-  background: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  border-radius: var(--role-radius-card, var(--radius-dialog));
+  background: color-mix(
+    in srgb,
+    var(--role-surface-raised, var(--panel)) 96%,
+    var(--role-surface-ground, var(--bg))
+  );
   color: var(--text);
   box-shadow: var(--shadow-strong);
 }
@@ -86,7 +90,8 @@
   padding-top: 26px;
   padding-bottom: max(18px, var(--content-safe-area-bottom));
   border-bottom: 0;
-  border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+  border-radius: var(--role-radius-card, var(--radius-dialog))
+    var(--role-radius-card, var(--radius-dialog)) 0 0;
   /* The second shadow continues the sheet below the screen edge, so a sheet
      gliding to a shorter height never shows a gap under it. */
   box-shadow:
@@ -122,7 +127,7 @@
 }
 
 .dialog--page .dialog-backdrop {
-  background: var(--bg);
+  background: var(--role-surface-ground, var(--bg));
 }
 
 .dialog--page .dialog-card {
@@ -133,7 +138,7 @@
     max(18px, var(--content-safe-area-bottom)) max(20px, var(--content-safe-area-left));
   border: 0;
   border-radius: 0;
-  background: var(--bg);
+  background: var(--role-surface-ground, var(--bg));
   box-shadow: none;
 }
 
@@ -150,7 +155,7 @@
 .dialog-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   align-items: start;
 }
 
@@ -226,7 +231,7 @@
 
 .payment-dialog-body {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .webapp-subscription-reissue-dialog {
@@ -396,7 +401,7 @@
   z-index: 220;
   padding: var(--content-safe-area-top) var(--content-safe-area-right)
     var(--content-safe-area-bottom) var(--content-safe-area-left);
-  background: var(--bg);
+  background: var(--role-surface-ground, var(--bg));
   overflow-y: auto;
   overscroll-behavior: contain;
   animation: email-code-fullscreen-enter 0.2s ease-out both;
@@ -414,7 +419,7 @@
 
 @media (min-width: 720px) {
   .dialog-card {
-    border-radius: var(--radius-dialog);
-    padding: 20px;
+    border-radius: var(--role-radius-card, var(--radius-dialog));
+    padding: var(--role-space-5, 20px);
   }
 }

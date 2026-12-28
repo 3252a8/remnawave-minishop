@@ -11,7 +11,7 @@
 // allows it.
 
 export type SlotBox = { h: number; mt: string; mb: string };
-export type RememberedSlot = SlotBox & { id: string; after: boolean };
+export type RememberedSlot = SlotBox & { id: string; after: boolean; view?: string };
 
 type Stored = { w: number; targets: Record<string, RememberedSlot[]> };
 
@@ -74,7 +74,7 @@ function cleanSlots(list: readonly RememberedSlot[]): RememberedSlot[] {
   for (const slot of list.slice(0, MAX_SLOTS)) {
     const box = cleanBox(slot);
     if (box && typeof slot.id === "string" && ID.test(slot.id) && !slots.has(slot.id))
-      slots.set(slot.id, { id: slot.id, after: slot.after === true, ...box });
+      slots.set(slot.id, { id: slot.id, view: slot.view, after: slot.after === true, ...box });
   }
   return [...slots.values()];
 }

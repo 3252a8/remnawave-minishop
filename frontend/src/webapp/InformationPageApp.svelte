@@ -16,6 +16,9 @@
   import { createApiClient, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import type { Translate } from "$lib/webapp/types.js";
   import { createTelegramRuntime } from "$lib/webapp/telegramRuntime.js";
+  import { backgroundFigures, backgroundMediaStyle } from "$lib/theme/background";
+  import { syncThemeGoogleFonts, type ThemeEntry } from "$lib/webapp/themeStyle";
+  import BackgroundFigures from "./BackgroundFigures.svelte";
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import {
     APP_SECTION_PATHS,
@@ -36,6 +39,9 @@
     shellThemeClass = "",
     shellToneClass = "theme-dark",
     themeCssHref = "",
+    shellLookAttributes = {},
+    lookStyleSheetHrefs = [],
+    themeEntry = null,
     t,
   }: {
     documentSlug?: string;
@@ -46,8 +52,23 @@
     shellThemeClass?: string;
     shellToneClass?: string;
     themeCssHref?: string;
+    /** `data-look-*`, `data-density`, … of a theme built from settings. */
+    shellLookAttributes?: Record<string, string>;
+    lookStyleSheetHrefs?: string[];
+    /** The theme shown: its built-in pictures and Google fonts come after the first frame. */
+    themeEntry?: Record<string, unknown> | null;
     t: Translate;
   } = $props();
+
+  // The files of the built-in pictures are found by a module of their own, so the style the
+  // page was mounted with has none of them yet (lib/appearance/art/themeArtLazy.ts).
+  const pageStyle = $derived(
+    [shellStyle, backgroundMediaStyle(themeEntry)].filter(Boolean).join(";")
+  );
+  // Only the fonts chosen by roles: nothing else of a theme changes this page.
+  $effect(() => {
+    if (themeEntry?.looks) syncThemeGoogleFonts({ looks: themeEntry.looks } as ThemeEntry);
+  });
 
   let markdown = $state("");
   let loading = $state(true);
@@ -124,9 +145,19 @@
 
 <svelte:head>
   {#if themeCssHref}<link rel="stylesheet" href={themeCssHref} />{/if}
+  {#each lookStyleSheetHrefs as href (href)}<link rel="stylesheet" {href} />{/each}
 </svelte:head>
 
-<div class="app-shell {shellToneClass} {shellThemeClass}" style={shellStyle}>
+<div
+  class="app-shell {shellToneClass} {shellThemeClass}"
+  data-part="shell"
+  {...shellLookAttributes}
+  style={pageStyle}
+>
+  <BackgroundFigures
+    figures={backgroundFigures(themeEntry)}
+    tone={shellToneClass === "theme-light" ? "light" : "dark"}
+  />
   <main class="information-page content">
     <div class="information-page-topbar">
       <Button
@@ -274,7 +305,7 @@
     min-width: 0;
     min-height: 42px;
     padding: 8px 10px;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     justify-content: flex-start;
     text-align: left;
     white-space: normal;

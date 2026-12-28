@@ -1,0 +1,38 @@
+/*
+ * The bar of a term: the part of it that is paid for, filled. One source for the
+ * windows of the templates (the term now and after paying) and the home screen
+ * (what is left of the last paid period). `--co-term-now` is the filled share.
+ */
+.co-term-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--tc-accent, var(--accent));
+  overflow: hidden;
+}
+
+.co-term-bar::before {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--text) 78%, var(--panel));
+  content: "";
+  transform: scaleX(var(--co-term-now, 0));
+  transform-origin: left;
+  transition: transform var(--co-speed, 380ms) var(--co-ease, ease);
+}
+
+/* What is left of a term (the home screen): a faint track, and the part left in the
+   tariff's colour, brighter towards its end. */
+.co-term-bar.is-left {
+  height: 5px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.co-term-bar.is-left::before {
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tc-accent, var(--accent)) 50%, transparent),
+    var(--tc-accent, var(--accent))
+  );
+}

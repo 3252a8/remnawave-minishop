@@ -12,6 +12,7 @@ import {
 function tariff(patch: Partial<ShopTariff> & { key: string }): ShopTariff {
   return {
     access_code: null,
+    appearance: null,
     billing_model: "period",
     conversion_rate_per_gb: null,
     conversion_rate_rub_per_gb: null,

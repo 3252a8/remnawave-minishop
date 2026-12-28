@@ -309,8 +309,8 @@
     min-height: 24px;
     padding: 0 var(--pagination-count-padding, 8px);
     font-size: var(--pagination-count-size, 12px);
-    border: 1px solid var(--border);
-    border-radius: 999px;
+    border: var(--theme-border-width, 1px) solid var(--theme-border-color, var(--border));
+    border-radius: var(--role-radius-pill, 999px);
     background: var(--panel);
     white-space: nowrap;
   }

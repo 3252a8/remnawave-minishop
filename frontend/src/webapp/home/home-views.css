@@ -1,0 +1,204 @@
+/*
+ * The views of the subscription on the home screen (theme setting `home_view`): what all of
+ * them share. Each view has a file of its own in `views/styles`; the build puts this one and
+ * that into the view's sheet, under the view's attribute (frontend/scripts/home-view-sheets.mjs).
+ * The card is the theme's card (material, border, shadow, corners); its padding goes to the
+ * view, whose own width decides how its parts stand.
+ */
+
+.home-sub-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.home-sub-view {
+  --sub-pad: clamp(12px, 8cqi, var(--role-space-4, 16px));
+  --sub-apart: 15px;
+  --co-accent: var(--accent);
+  --tc-accent: var(--co-accent);
+  --co-ground: var(--panel);
+  /* What the parts of the checkout windows ask their window for. */
+  --co-mask: #000;
+  --co-speed: 380ms;
+  --co-ease: ease;
+  --sub-track: color-mix(in srgb, var(--text) 16%, transparent);
+  --sub-warn: var(--warning-text, var(--warning));
+  --sub-bad: var(--danger-text, var(--danger));
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  container-type: inline-size;
+  min-width: 0;
+  padding: var(--sub-pad);
+  border-radius: inherit;
+  color: var(--text);
+}
+
+/* By day the colours of the states are deep enough for a grey panel too. */
+.theme-light .home-sub-view {
+  --sub-warn: color-mix(in srgb, var(--warning-text, var(--warning)) 72%, var(--text));
+  --sub-bad: color-mix(in srgb, var(--danger-text, var(--danger)) 84%, var(--text));
+}
+
+/* A theme's view is a block of its own until its code arrives. */
+.home-sub-view:empty {
+  min-height: 72px;
+}
+
+.home-name {
+  display: block;
+  font-family: var(--font-display, inherit);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.home-note {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* Near inside a group, twice as far between groups: the end of the term belongs to the tariff
+   over it; what the tariff gives, the action and auto-renewal stand apart from it. */
+.home-end {
+  margin-top: 5px;
+  color: var(--sub-quiet, var(--muted));
+  font-size: 13px;
+}
+
+.home-given:not(:first-child) {
+  margin-top: var(--sub-apart);
+}
+
+/* The tariff and what it gives: side by side where both fit, else one under the other. */
+.home-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sub-apart) 22px;
+}
+
+.home-pair > * {
+  min-width: 0;
+}
+
+.home-pair > .home-given {
+  margin-top: 0;
+}
+
+.home-sub-view .is-warn {
+  color: var(--sub-warn);
+}
+
+.home-sub-view .is-bad {
+  color: var(--sub-bad);
+}
+
+/* A word too long for the smallest size (fitWords.ts). */
+.home-sub-view .is-cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-sub-view b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The action of the card: quiet beside the tariff, in the shop's colour when it is time. */
+.home-act {
+  flex: none;
+  justify-self: start;
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 6px 14px;
+}
+
+.home-act > svg {
+  flex: none;
+}
+
+/* The switch of auto-renewal: one quiet line of the same card. */
+.home-sub-renew {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: var(--sub-apart);
+  padding-top: 13px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  font-size: 14px;
+}
+
+/* A meter: its name and figures over the theme's bar. */
+.home-meter {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.home-meter > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+
+.home-meter-figure {
+  white-space: nowrap;
+}
+
+.home-meter [data-part="progress"] {
+  margin: 0;
+}
+
+.home-meter.is-spent {
+  --theme-progress: var(--danger);
+}
+
+.home-meter.is-spent .home-meter-figure {
+  color: var(--sub-bad);
+}
+
+.home-meter.is-spent [data-part="progress"] > span {
+  background: var(--danger);
+}
+
+/* A narrow card keeps the icon of the quiet action, its name for a screen reader. */
+@container (min-width: 200px) and (max-width: 439.98px) {
+  .home-act.is-slim:not(.is-main) {
+    gap: 0;
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+/* A third of a row on a computer, half a small phone. */
+@container (max-width: 199.98px) {
+  .home-name {
+    font-size: 15px;
+  }
+
+  .home-act {
+    justify-self: stretch;
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .home-sub-renew {
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+  }
+}

@@ -154,8 +154,8 @@
     min-height: 44px;
     padding: 8px 16px 8px var(--home-status-inset, 16px);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--panel);
+    border-radius: var(--role-radius-card, var(--radius));
+    background: var(--role-surface-raised, var(--panel));
     color: var(--text);
     font: inherit;
     font-size: 14px;

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { pictureDot } from "$lib/checkout/pictures.js";
+  import { pictureDot } from "$lib/appearance/art/pictures.js";
   import type { Translate } from "$lib/webapp/types.js";
   import type { CheckoutTariffOption } from "../checkoutTariffs.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import { scrollRow } from "../scrollRow.js";
 
   // The tariffs by name, in the print of the other strips: the poster over them is

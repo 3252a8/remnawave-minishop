@@ -1,18 +1,18 @@
 <script lang="ts">
   import type { CheckoutSwitcher, TariffCardFact } from "$lib/checkout/layout.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import { shownFacts, tariffFactLine, type CheckoutTariffOption } from "../checkoutTariffs.js";
-  import { leadLetters } from "../leadPrint.js";
+  import { leadLetters } from "../../parts/leadPrint.js";
   import { limitCells } from "../plateCells.js";
   import { tariffScale } from "../plateScale.js";
-  import { posterStyle, wordsStyle } from "../posterMotion.js";
-  import type { PosterPager } from "../posterPager.svelte.js";
+  import { posterStyle, wordsStyle } from "../../parts/posterMotion.js";
+  import type { PosterPager } from "../../parts/posterPager.svelte.js";
   import CheckoutBeside from "./CheckoutBeside.svelte";
   import CheckoutFigures from "./CheckoutFigures.svelte";
-  import CheckoutMark from "./CheckoutMark.svelte";
+  import CheckoutMark from "../../parts/CheckoutMark.svelte";
   import CheckoutNames from "./CheckoutNames.svelte";
-  import CheckoutPlate from "./CheckoutPlate.svelte";
+  import CheckoutPlate from "../../parts/CheckoutPlate.svelte";
   import CheckoutTurner from "./CheckoutTurner.svelte";
 
   // Tariffs as posters: the name over the window's picture, its words and big

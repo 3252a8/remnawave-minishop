@@ -69,6 +69,10 @@ export function createThemeEffectsRuntime(
     get digest() {
       return digest;
     },
+    /** The running effect asked for the changes of the screen and of the customer's state. */
+    get watchesState() {
+      return instance?.watchState === true;
+    },
     dispose,
     async start(effect: ThemeEffectDescriptor, context: ThemeEffectContext) {
       if (!validEffectDescriptor(effect)) throw new Error("invalid_theme_effect_descriptor");

@@ -1,6 +1,6 @@
 .partner-page {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   color: var(--text);
 }
 .partner-overview-card,
@@ -8,7 +8,7 @@
 .partner-stats-card {
   display: grid;
   gap: 14px;
-  padding: 16px;
+  padding: var(--role-space-4, 16px);
   min-width: 0;
 }
 .partner-overview-head,
@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   min-width: 0;
 }
 .partner-overview-title,
@@ -37,7 +37,7 @@
 .partner-overview-title > div,
 .partner-section-title > div {
   display: grid;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
   min-width: 0;
 }
 .partner-overview-title strong,
@@ -68,13 +68,13 @@
 }
 .partner-heading {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 .partner-screen-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   min-width: 0;
 }
 .partner-screen-head > div {
@@ -116,13 +116,13 @@
   place-items: center;
   border-radius: var(--radius-card);
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel-2));
+  background: color-mix(in srgb, var(--accent) 14%, var(--role-surface-sunken, var(--panel-2)));
 }
 .partner-application-card,
 .partner-state-card {
   display: grid;
   gap: 18px;
-  padding: 20px;
+  padding: var(--role-space-5, 20px);
 }
 .partner-benefits {
   display: grid;
@@ -162,7 +162,7 @@
 .partner-field-foot {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 .partner-network-select-trigger {
   display: flex;
@@ -171,10 +171,10 @@
   gap: 10px;
   width: 100%;
   min-height: 46px;
-  padding: 8px 16px;
+  padding: var(--role-space-2, 8px) var(--role-space-4, 16px);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel-2);
+  border-radius: var(--role-radius-control, var(--radius));
+  background: var(--role-surface-sunken, var(--panel-2));
   color: var(--text);
   font-family: var(--font-ui, var(--font-sans, system-ui, sans-serif));
   font-size: 14px;
@@ -195,7 +195,7 @@
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--panel-2);
+  background: var(--role-surface-sunken, var(--panel-2));
   color: var(--text);
   box-shadow: var(--shadow-soft);
   font-family: var(--font-ui, var(--font-sans, system-ui, sans-serif));
@@ -211,7 +211,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   min-height: 38px;
   padding: 8px 10px;
   border-radius: var(--radius-inner);
@@ -252,7 +252,7 @@
   align-items: center;
   width: fit-content;
   padding: 4px 9px;
-  border-radius: 999px;
+  border-radius: var(--role-radius-pill, 999px);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -294,8 +294,8 @@
 }
 .partner-application-summary div {
   display: grid;
-  gap: 4px;
-  padding: 12px;
+  gap: var(--role-space-1, 4px);
+  padding: var(--role-space-3, 12px);
   border-radius: var(--radius-inner);
   background: var(--surface-muted);
 }
@@ -335,10 +335,10 @@
 .partner-link-list,
 .partner-link-item {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 .partner-link-list {
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 .partner-link-item {
   min-width: 0;
@@ -348,10 +348,10 @@
   border-top: 1px solid var(--border);
 }
 .partner-promo-offer {
-  padding: 12px;
+  padding: var(--role-space-3, 12px);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--panel-2);
+  background: var(--role-surface-sunken, var(--panel-2));
 }
 .partner-promo-offer h3 {
   margin: 0;
@@ -380,10 +380,10 @@
   display: flex;
   gap: 5px;
   width: fit-content;
-  padding: 4px;
+  padding: var(--role-space-1, 4px);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--panel-2);
+  background: var(--role-surface-sunken, var(--panel-2));
 }
 .partner-currency-switcher button {
   border: 0;
@@ -404,7 +404,7 @@
 .partner-balance-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
+  gap: var(--role-space-4, 16px);
   align-items: center;
 }
 .partner-balance-main {
@@ -428,14 +428,14 @@
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   padding: 10px 12px;
   border-radius: var(--radius-inner);
   background: var(--surface-muted);
 }
 .partner-balance-breakdown div {
   display: grid;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
   min-width: 0;
 }
 .partner-balance-breakdown span {
@@ -459,11 +459,11 @@
 .partner-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 .partner-kpis div {
   display: grid;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
   min-width: 0;
   padding: 10px 11px;
   border: 1px solid var(--border);
@@ -583,7 +583,7 @@
 .partner-dialog-actions {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 .partner-dialog-actions > .btn {
   justify-content: center;
@@ -591,7 +591,7 @@
 .partner-withdraw-balance {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   padding: 14px;
   border-radius: var(--radius-inner);
   background: var(--surface-muted);
@@ -603,13 +603,13 @@
 }
 .partner-method-options button {
   display: grid;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   color: var(--text);
-  background: var(--panel-2);
+  background: var(--role-surface-sunken, var(--panel-2));
   text-align: left;
 }
 .partner-method-options button.active {
@@ -625,7 +625,7 @@
 .partner-amount-row {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 .partner-amount-row .input,
 .partner-field > .field-error-wrap .input {
@@ -741,7 +741,7 @@
 .partner-tour-actions {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 .partner-tour-actions .btn {
   justify-content: center;
@@ -753,7 +753,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   color: var(--muted);
   font-size: 13px;
 }

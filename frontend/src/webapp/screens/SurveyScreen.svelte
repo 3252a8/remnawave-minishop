@@ -222,13 +222,13 @@
     margin-inline: auto;
     display: grid;
     align-content: start;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
   form,
   fieldset,
   :global(.survey-body) {
     display: grid;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
   h2,
   p {
@@ -250,14 +250,14 @@
   .survey-actions {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   fieldset {
     border: 0;
     padding: 0;
     margin: 0;
     min-width: 0;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   fieldset h2 {
     margin-block: 0.25rem;
@@ -268,7 +268,7 @@
     gap: 0.75rem;
     min-height: 44px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: var(--role-radius-tile, var(--radius));
     padding: 0.65rem 0.85rem;
     cursor: pointer;
   }

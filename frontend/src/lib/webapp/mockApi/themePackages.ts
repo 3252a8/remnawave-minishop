@@ -1,4 +1,7 @@
 /** The documentation demo keeps packages in memory and never downloads Git repositories. */
+import { THEME_CASCADE_LAYERS } from "$lib/theme/layers";
+import { ROLES_RULE } from "$lib/theme/roles";
+import { DEMO_SHEET_PREFIX, demoSheetId, storeDemoThemeSheet } from "$lib/webapp/demoThemeSheets";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { DOMParser } from "@xmldom/xmldom";
 import svgPolicy from "../../../../../backend/config/defaults/svg_policy.json";
@@ -6,7 +9,12 @@ import type { ThemeEntry } from "../../admin/appearanceOptions";
 import type { components } from "../../api/openapi.generated";
 import { DEV_MOCK } from "../previewMock";
 import type { PreviewThemesCatalog } from "../previewMock/types";
-import { demoThemePreview, demoThemePreviewImage } from "./themePreview";
+import { demoPackageCss, demoThemePreview, demoThemePreviewImage } from "./themePreview";
+import type { ThemeBuilder } from "../../theme/builder";
+import { packageThemeEntry, shortThemeDescriptor } from "../../theme/builderPackage";
+import { demoCompatReports } from "./themeCompat";
+import { demoThemePictureUses, themeBuilderResponse, type DemoThemeStore } from "./themeBuilder";
+import { addDemoThemePictureUses, fileDataUrl } from "./checkoutLayouts";
 
 type Theme = ThemeEntry;
 type Candidate = Omit<components["schemas"]["Candidate"], "theme"> & { theme: Theme };
@@ -31,10 +39,46 @@ const protectedKeys = new Set(["dark", "light", "ascii", "windows95"]);
 function themes(): Theme[] {
   return structuredClone(DEV_MOCK.config.themesCatalog?.themes || []) as Theme[];
 }
+/** The demo's name of an installed package's style sheet, by package. */
+const sheets = new WeakMap<DemoPackage, Partial<Record<"css_file" | "base_css_file", string>>>();
+/** Sheets still being kept: an answer that names one waits until other pages can read it. */
+const keeping: Promise<unknown>[] = [];
+/**
+ * The style sheet of an installed package, as the server serves it (registry.css_layer):
+ * in theme.custom for a package of contract 2 or with the editor's settings, in core.base
+ * for an older one. The demo has no server, so the sheet is kept in the demo's storage
+ * and named `demo-sheet:<id>` (`css_url`): the page that draws the theme, a preview tab
+ * included, makes its own address for it.
+ */
+function packageSheet(item: DemoPackage, field: "css_file" | "base_css_file" = "css_file"): string {
+  const file = String(item.theme[field] || "");
+  if (!file || !item.files[file]) return "";
+  const known = sheets.get(item)?.[field];
+  if (known) return known;
+  // The sheet a theme of the older format brought into the editor stays in core.base.
+  const modern =
+    field === "css_file" &&
+    (Boolean(item.files["builder.json"]) || item.metadata.compatibility?.theme_api === 2);
+  const { css, imports } = demoPackageCss(item, file);
+  const text = `@layer ${THEME_CASCADE_LAYERS.join(", ")};\n${imports.join("\n")}\n@layer ${
+    modern ? "theme.custom" : "core.base"
+  } {\n${modern ? ROLES_RULE : ""}\n${css}\n}\n`;
+  const name = DEMO_SHEET_PREFIX + demoSheetId(item.theme.key + field, text);
+  keeping.push(storeDemoThemeSheet(item.theme.key + field, text));
+  sheets.set(item, { ...sheets.get(item), [field]: name });
+  return name;
+}
 function save(items: Theme[], defaultTheme?: string) {
   const catalog = {
     default_theme: defaultTheme || DEV_MOCK.config.themesCatalog?.default_theme || "dark",
-    themes: items.map((theme) => (packages.has(theme.key) ? { ...theme, css_file: "" } : theme)),
+    themes: items.map((theme) => {
+      const item = packages.get(theme.key);
+      if (!item) return theme;
+      const url = packageSheet(item);
+      const base = packageSheet(item, "base_css_file");
+      const shown = url ? { ...theme, css_url: url } : { ...theme, css_file: "" };
+      return base ? { ...shown, base_css_url: base } : { ...shown, base_css_file: "" };
+    }),
   };
   DEV_MOCK.config.themesCatalog = catalog as PreviewThemesCatalog;
   DEV_MOCK.data.themes_catalog = structuredClone(catalog) as PreviewThemesCatalog;
@@ -122,6 +166,22 @@ function assertSafeSvgStyle(style: string, properties: Set<string>) {
   )
     throw { error: "unsafe_svg", detail: "SVG contains unsafe inline CSS" };
 }
+/** The settings of a package and the built-in theme they start from. */
+function builderOf(files: DemoPackage["files"]): { builder: ThemeBuilder; base: unknown } | null {
+  if (!files["builder.json"]) return null;
+  const builder = json(files["builder.json"]) as ThemeBuilder;
+  const base = builder.based_on && themes().find((theme) => theme.key === builder.based_on);
+  return { builder, base: base || {} };
+}
+/** `theme.json` with the settings under it, as the server reads a package. */
+function packageTheme(data: Theme, files: DemoPackage["files"]): Theme {
+  const settings = builderOf(files);
+  if (!settings) return data;
+  const { builder, base } = settings;
+  if (builder.custom_css && !data.css_file && !files["style.css"])
+    throw { error: "custom_css_without_file" };
+  return packageThemeEntry(data, builder, base) as Theme;
+}
 export function readDemoZip(bytes: Uint8Array): DemoPackage[] {
   if (!bytes.length || bytes.length > 20 * 1024 * 1024) throw { error: "archive_too_large" };
   let total = 0;
@@ -175,7 +235,7 @@ export function readDemoZip(bytes: Uint8Array): DemoPackage[] {
     for (const [file, content] of Object.entries(themeFiles)) {
       if (/\.svg$/i.test(file)) assertSafeSvg(content);
     }
-    const theme = data as Theme;
+    const theme = packageTheme(data as Theme, themeFiles);
     const metadata = themeFiles["theme-package.json"]
       ? (json(themeFiles["theme-package.json"]) as components["schemas"]["PackageMetadata"])
       : {
@@ -238,11 +298,15 @@ function samePackage(left: DemoPackage, right: DemoPackage): boolean {
 }
 // The public docs demo models consent UI, but never executes uploaded JavaScript.
 const effectsEnabled = new Set<string>();
-function installation(theme: Theme): Installation {
+function installation(
+  theme: Theme,
+  compat: components["schemas"]["CompatSummary"] | null = null
+): Installation {
   const item = packages.get(theme.key);
   return {
     key: theme.key,
     protected: protectedKeys.has(theme.key),
+    compat,
     managed: Boolean(item),
     version: item?.metadata.version || "",
     metadata: item?.metadata || null,
@@ -252,9 +316,27 @@ function installation(theme: Theme): Installation {
     effects_policy: 1,
     modified: false,
     can_rollback: Boolean(history.get(theme.key)?.length),
+    has_builder: Boolean(item?.files["builder.json"]),
+    has_hidden_look: Boolean(
+      item?.files["builder.json"] &&
+      item.source?.kind !== "builder" &&
+      hasValues(ownLook(item, theme))
+    ),
     source:
       item?.source ||
-      (item ? { kind: "archive", label: "ZIP", commit: "", ref: "", subdir: "", url: "" } : null),
+      (item
+        ? {
+            kind: "archive",
+            label: "ZIP",
+            commit: "",
+            ref: "",
+            subdir: "",
+            url: "",
+            copied_from: "",
+            migrated_from: "",
+            migration: null,
+          }
+        : null),
     preview_url:
       previewUrls.get(theme.key) ||
       (!item && protectedKeys.has(theme.key)
@@ -262,15 +344,127 @@ function installation(theme: Theme): Installation {
         : ""),
   };
 }
+type Values = Record<string, string | number>;
+type LookSide = { tokens?: Values; variants?: Record<string, Values> };
+const plainTokens = (tokens: unknown): Values =>
+  Object.fromEntries(
+    Object.entries((tokens || {}) as Values).filter(
+      ([name, value]) => name !== "color_scheme" && value !== null && value !== undefined
+    )
+  );
+const changedTokens = (now: unknown, before: unknown): Values => {
+  const theirs = plainTokens(before);
+  return Object.fromEntries(
+    Object.entries(plainTokens(now)).filter(([name, value]) => theirs[name] !== value)
+  );
+};
+const hasValues = (look: LookSide) =>
+  [look.tokens, ...Object.values(look.variants || {})].some(
+    (side) => Object.keys(side || {}).length
+  );
+/** The owner's values over the package's: what the catalogue has otherwise. */
+function ownLook(item: DemoPackage, shown: Theme): LookSide {
+  const author = (item.theme.variants || {}) as Record<string, Values>;
+  const variants = (shown.variants || {}) as Record<string, Values>;
+  return {
+    tokens: changedTokens(shown.tokens, item.theme.tokens),
+    variants: Object.fromEntries(
+      Object.entries(author)
+        .map(([scheme, tokens]) => [scheme, changedTokens(variants[scheme], tokens)] as const)
+        .filter(([, values]) => Object.keys(values).length)
+    ),
+  };
+}
+/** «Colours and logo»: the owner's values over the package's, as `owner_look.py` keeps them. */
+function themeLook(key: string, body: Record<string, unknown> | null) {
+  const item = packages.get(key);
+  const shown = themes().find((theme) => theme.key === key);
+  if (!item || !shown) throw { error: "theme_not_found" };
+  const own = body?.own as LookSide | undefined;
+  const nothing = own && !hasValues(own);
+  if (!nothing && (item.source?.kind === "builder" || item.files["builder.json"]))
+    throw { error: "theme_has_settings" };
+  const author = (item.theme.variants || {}) as Record<string, Values>;
+  if (body) {
+    if (body.expected_generation !== generation) throw { error: "catalog_changed" };
+    const own = body.own as LookSide;
+    save(
+      themes().map((theme) =>
+        theme.key !== key
+          ? theme
+          : {
+              ...theme,
+              tokens: { ...item.theme.tokens, ...own.tokens },
+              variants: Object.fromEntries(
+                Object.entries(author).map(([scheme, tokens]) => [
+                  scheme,
+                  { ...tokens, ...own.variants?.[scheme] },
+                ])
+              ),
+            }
+      )
+    );
+    generation++;
+    return { ok: true, generation, keys: [key] };
+  }
+  const opens = String(item.theme.active_variant || item.theme.tokens?.color_scheme || "dark");
+  return {
+    ok: true,
+    generation,
+    schemes: [opens, ...["dark", "light"].filter((name) => name !== opens && author[name])],
+    author: {
+      tokens: plainTokens(item.theme.tokens),
+      variants: Object.fromEntries(
+        Object.entries(author).map(([scheme, tokens]) => [scheme, plainTokens(tokens)])
+      ),
+    },
+    own: ownLook(item, shown),
+  };
+}
+/** A theme of the editor takes in its own ZIP and stays one, as on the server. */
+function staysInEditor(previous: DemoPackage | undefined, next: DemoPackage): boolean {
+  return previous?.source?.kind === "builder" && !next.source && Boolean(builderOf(next.files));
+}
+function leavesEditor(item: DemoPackage): string[] {
+  const previous = packages.get(item.theme.key);
+  if (previous?.source?.kind !== "builder" || staysInEditor(previous, item)) return [];
+  return [builderOf(item.files) ? "editor_theme_repository" : "editor_theme_replaced"];
+}
+/** The library as the theme editor's demo API sees it (`themeBuilder.ts`). */
+const builderStore: DemoThemeStore = {
+  generation: () => generation,
+  changed: () => ++generation,
+  get: (key) => packages.get(key),
+  history: (key) => history.get(key) || [],
+  put(key, item) {
+    const previous = packages.get(key);
+    if (previous) history.set(key, [previous, ...(history.get(key) || [])].slice(0, 5));
+    packages.set(key, item);
+  },
+  themes,
+  save: (items) => save(items),
+  builtin: (key) => protectedKeys.has(key),
+};
+
+addDemoThemePictureUses((url) => demoThemePictureUses(builderStore, url));
+
 export function themePackageResponse(
   path: string,
   options: RequestInit
 ): Promise<unknown> | undefined {
   if (path !== "/admin/themes" && !path.startsWith("/admin/themes/")) return undefined;
-  return handle(path, options).catch((error: unknown) => ({
-    ok: false,
-    error: error && typeof error === "object" && "error" in error ? error.error : "invalid_archive",
-  }));
+  const builder = themeBuilderResponse(path, options, builderStore);
+  if (builder) return builder;
+  return handle(path, options)
+    .then(async (answer) => {
+      await Promise.all(keeping.splice(0));
+      return answer;
+    })
+    .catch((error: unknown) => ({
+      ok: false,
+      error:
+        error && typeof error === "object" && "error" in error ? error.error : "invalid_archive",
+    }));
 }
 async function handle(path: string, options: RequestInit): Promise<unknown> {
   const url = new URL(path, "https://demo.invalid");
@@ -293,15 +487,19 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
       catalog: structuredClone(DEV_MOCK.config.themesCatalog),
     };
   }
-  if (url.pathname === "/admin/themes/library")
+  if (url.pathname === "/admin/themes/library") {
+    const reports = await demoCompatReports();
     return {
       ok: true,
       generation,
       writable: true,
+      reason: "",
+      max_archive_bytes: 20 * 1024 * 1024,
       installations: themes()
         .filter((theme) => !theme.hidden && !theme.variant_alias_for)
-        .map(installation),
+        .map((theme) => installation(theme, reports[theme.key]?.summary ?? null)),
     };
+  }
   if (url.pathname === "/admin/themes/imports" && method === "POST") {
     let items: DemoPackage[];
     let label: string;
@@ -329,6 +527,9 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
         item.source = {
           kind: source.hostname === "github.com" ? "github" : "gitlab",
           label,
+          copied_from: "",
+          migrated_from: "",
+          migration: null,
           url: String(body.url),
           ref: String(body.ref || "main"),
           subdir: String(body.subdir || ""),
@@ -336,6 +537,7 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
         };
     }
     const candidates: Candidate[] = items.map((item) => ({
+      compat: null,
       detail: "",
       digest: "",
       effects_digest: "",
@@ -349,9 +551,12 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
         ? "protected_theme"
         : items.filter((other) => other.theme.key === item.theme.key).length > 1
           ? "duplicate_theme_key"
-          : item.metadata.compatibility?.theme_api && item.metadata.compatibility.theme_api !== 1
+          : // Both contracts, as the server takes them; a package with the editor's settings is of 2.
+            item.metadata.compatibility?.theme_api &&
+              ![1, 2].includes(item.metadata.compatibility.theme_api)
             ? "incompatible_theme_api"
             : "",
+      warnings: leavesEditor(item),
     }));
     const record: Operation = {
       id: crypto.randomUUID().replaceAll("-", ""),
@@ -361,8 +566,19 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
       generation,
       error: "",
       detail: "",
-      source: { kind: "archive", label, commit: "", ref: "", subdir: "", url: "" },
+      source: {
+        kind: "archive",
+        label,
+        commit: "",
+        ref: "",
+        subdir: "",
+        url: "",
+        copied_from: "",
+        migrated_from: "",
+        migration: null,
+      },
       candidates,
+      installed: [],
     };
     operations.set(record.id, { record, packages: items });
     return { ok: true, operation: record };
@@ -389,7 +605,7 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
       const receipt = receipts.get(receiptKey);
       if (receipt) {
         if (receipt.fingerprint !== fingerprint) throw { error: "idempotency_conflict" };
-        return { ok: true, generation, keys: receipt.keys };
+        return { ok: true, generation, keys: receipt.keys, refused_files: [] };
       }
       if (operation.record.state !== "ready") throw { error: "import_not_ready" };
       if (body.expected_generation !== generation) throw { error: "catalog_changed" };
@@ -409,9 +625,22 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
         const previous = packages.get(choice.key);
         if (previous && !samePackage(previous, item))
           history.set(choice.key, [previous, ...(history.get(choice.key) || [])].slice(0, 5));
-        packages.set(choice.key, structuredClone(item));
+        // As the server records it: the package keeps the source it was installed from.
+        packages.set(choice.key, {
+          ...structuredClone(item),
+          source: staysInEditor(previous, item)
+            ? previous?.source
+            : item.source || structuredClone(operation.record.source),
+        });
         const existing = current.findIndex((theme) => theme.key === choice.key);
-        if (existing >= 0)
+        // Over a theme of the editor there are no owner's edits to keep: it is its package.
+        if (existing >= 0 && previous?.source?.kind === "builder")
+          current[existing] = {
+            ...item.theme,
+            enabled: current[existing].enabled,
+            default: current[existing].default,
+          };
+        else if (existing >= 0)
           current[existing] = {
             ...item.theme,
             ...current[existing],
@@ -424,16 +653,25 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
       operation.record.state = "installed";
       const keys = choices.map((choice) => choice.key);
       receipts.set(receiptKey, { fingerprint, keys });
-      return { ok: true, generation, keys };
+      return { ok: true, generation, keys, refused_files: [] };
     }
     return { ok: true, operation: operation.record };
   }
   if (parts[3] === "library" && parts[4]) {
     const key = decodeURIComponent(parts[4]);
+    if (parts[5] === "compat" && method === "GET") {
+      const report = (await demoCompatReports())[key];
+      if (!report) throw { error: "theme_not_found" };
+      return { ok: true, ...report };
+    }
     if (parts[5] === "effects-preview") throw { error: "theme_preview_unavailable" };
+    if (parts[5] === "look") return themeLook(key, method === "PUT" ? payload(options) : null);
     if (parts[5] === "preview") {
       if (method === "POST") {
-        previewUrls.set(key, "/demo/runtime/themes/" + key + "/preview.webp?custom=1");
+        // The picture itself, as the upload in the demo has no server to keep it.
+        const file = options.body instanceof FormData ? options.body.get("file") : null;
+        if (!(file instanceof File)) throw { error: "preview_file_required" };
+        previewUrls.set(key, await fileDataUrl(file));
         generation++;
         return { ok: true, preview_url: previewUrls.get(key) };
       }
@@ -465,7 +703,17 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
       const current = packages.get(key);
       if (current) history.get(key)?.unshift(current);
       packages.set(key, previous);
-      save(themes().map((theme) => (theme.key === key ? { ...previous.theme, ...theme } : theme)));
+      // A theme of the editor is its revision; an installed one keeps the owner's edits.
+      const own = previous.source?.kind === "builder";
+      save(
+        themes().map((theme) =>
+          theme.key !== key
+            ? theme
+            : own
+              ? { ...theme, ...previous.theme, enabled: theme.enabled }
+              : { ...previous.theme, ...theme }
+        )
+      );
     }
     generation++;
     return { ok: true, generation, keys: [key] };
@@ -485,12 +733,23 @@ async function handle(path: string, options: RequestInit): Promise<unknown> {
       for (const [name, bytes] of Object.entries(item.files)) {
         let content = bytes;
         if (name === "theme.json") {
-          const theme = body.include_overrides
-            ? themes().find((theme) => theme.key === key) || item.theme
-            : item.theme;
-          content = strToU8(
-            JSON.stringify({ ...theme, key: newKey, default: false, hidden: false }, null, 2)
-          );
+          const settings = builderOf(item.files);
+          const shown = body.include_overrides && themes().find((theme) => theme.key === key);
+          const theme: Record<string, unknown> = {
+            ...(shown || item.theme),
+            key: newKey,
+            default: false,
+            hidden: settings ? undefined : false,
+            // The demo's own addresses of the sheets stay in the demo.
+            css_file: item.theme.css_file,
+            css_url: undefined,
+            base_css_file: item.theme.base_css_file,
+            base_css_url: undefined,
+          };
+          const written = settings
+            ? shortThemeDescriptor(theme, settings.builder, settings.base)
+            : theme;
+          content = strToU8(JSON.stringify(written, null, 2));
         } else if (name.endsWith(".css") && newKey !== key) {
           content = strToU8(strFromU8(bytes).replaceAll("theme-key-" + key, "theme-key-" + newKey));
         }

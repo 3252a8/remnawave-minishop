@@ -171,12 +171,12 @@
     display: grid;
     place-items: center;
     padding: 28px 16px;
-    background: var(--bg);
+    background: var(--role-surface-ground, var(--bg));
   }
 
   .unsubscribe-shell {
     display: grid;
-    gap: 16px;
+    gap: var(--role-space-4, 16px);
     width: min(100%, 620px);
   }
 
@@ -203,7 +203,7 @@
     justify-self: center;
     padding: 7px 11px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--role-radius-pill, 999px);
     color: var(--muted);
     font-size: 12px;
   }

@@ -1,0 +1,46 @@
+{
+  "css": ".app-shell {\n  --accent: #ff5a36;\n}\n\n[data-part=\"home.subscripton\"] {\n  border-width: 2px;\n}\n\n[data-part=\"card\"] {\n  box-shadow: none !important;\n}\n\n.addon-expanded {\n  opacity: 0.9;\n}\n",
+  "answer": {
+    "rules": 4,
+    "issues": [
+      {
+        "line": 5,
+        "kind": "absent",
+        "error": true,
+        "name": "[data-part=\"home.subscripton\"]",
+        "replacement": "[data-part=\"home.subscription\"]",
+        "reason": "",
+        "since": ""
+      },
+      {
+        "line": 13,
+        "kind": "missing",
+        "error": true,
+        "name": ".addon-expanded",
+        "replacement": "",
+        "reason": "",
+        "since": "v3.9.1"
+      },
+      {
+        "line": 2,
+        "kind": "setting",
+        "error": false,
+        "name": "--accent",
+        "replacement": "",
+        "reason": "",
+        "since": ""
+      },
+      {
+        "line": 10,
+        "kind": "important",
+        "error": false,
+        "name": "[data-part=\"card\"]",
+        "replacement": "",
+        "reason": "",
+        "since": ""
+      }
+    ],
+    "truncated": false,
+    "partial": false
+  }
+}

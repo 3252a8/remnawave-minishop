@@ -3,10 +3,10 @@
   import Input from "$components/ui/input.svelte";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import { moneyParts } from "../checkoutMoney.js";
   import { withoutRepeats } from "../uniqueKeys.js";
-  import CheckoutStrip from "./CheckoutStrip.svelte";
+  import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
 
   // Ready sums of a top-up as a strip, with a row under it for any other sum.
   let {

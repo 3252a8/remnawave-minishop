@@ -83,18 +83,18 @@
     display: flex;
     align-items: stretch;
     border: 1px solid var(--border);
-    border-radius: var(--radius-inner, var(--radius));
+    border-radius: var(--radius-inner, var(--role-radius-tile, var(--radius)));
   }
   .cleanup-copy {
     display: grid;
     flex: 1;
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
     padding: 13px 14px;
   }
   .cleanup-label {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
     min-width: 0;
   }
   .cleanup-copy small {

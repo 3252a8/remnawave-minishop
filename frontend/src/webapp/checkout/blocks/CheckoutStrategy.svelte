@@ -1,9 +1,9 @@
 <script lang="ts" generics="Action">
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import { CheckCircle2 } from "$components/ui/icons.js";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
   import type { TariffChangeTile } from "../tariffChangeText.js";
-  import CheckoutStrip from "./CheckoutStrip.svelte";
+  import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
 
   let {
     view = "cards",

@@ -823,27 +823,8 @@
   font-weight: 400;
 }
 
-/* What is left now and what the payment adds. */
-.co-term-bar {
-  position: relative;
-  height: 6px;
-  border-radius: 99px;
-  background: var(--tc-accent);
-  overflow: hidden;
-}
-
 .co-current.is-card .co-term-bar {
   height: 10px;
-}
-
-.co-term-bar::before {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--text) 78%, var(--panel));
-  content: "";
-  transform: scaleX(var(--co-term-now, 0));
-  transform-origin: left;
-  transition: transform var(--co-speed) var(--co-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {

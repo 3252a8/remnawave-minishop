@@ -8,7 +8,15 @@
     standalone,
   } from "$lib/webapp/pwaInstall.svelte";
   import type { Translate } from "$lib/webapp/types";
-  let { t }: { t: Translate } = $props();
+  import type { Snippet } from "svelte";
+  let {
+    t,
+    button,
+  }: {
+    t: Translate;
+    /** The button of a view of a theme; none for the core's row. */
+    button?: Snippet<[{ busy: boolean; install: () => void }]>;
+  } = $props();
   let open = $state(false),
     busy = $state(false);
   const platform = installPlatform();
@@ -28,7 +36,11 @@
   }
 </script>
 
-{#if !inTelegram() && !standalone()}
+{#if inTelegram() || standalone()}
+  <!-- It is an application already. -->
+{:else if button}
+  {@render button({ busy, install: () => void install() })}
+{:else}
   <button
     type="button"
     class="settings-row"

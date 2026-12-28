@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { checkoutEndDateText, checkoutTerm, currentEndDateText, termBarShare } from "./endDate.js";
+import { termBarShare } from "../../webapp/parts/termBar.js";
+import { checkoutEndDateText, checkoutTerm, currentEndDateText } from "./endDate.js";
 
 const NOW = new Date("2026-12-12T10:00:00Z");
 const active = { active: true, end_date: "2027-01-11T10:00:00Z" };

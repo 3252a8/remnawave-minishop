@@ -63,6 +63,9 @@
 <textarea
   id={textareaId}
   class={`textarea ${className}`.trim()}
+  data-part="field"
+  data-part-base="field"
+  data-state={disabled ? "disabled" : undefined}
   bind:value
   {name}
   {rows}

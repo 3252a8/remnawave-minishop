@@ -1,0 +1,233 @@
+/*
+ * Shapes falling over the cabinet's screens: the effects `fall` of a theme (effects[]
+ * of builder.json, frontend/src/lib/theme/effects.ts). Each effect due now is a layer of
+ * the shell (webapp/FallLayers.svelte: .effect-fall-layer with the shape, the amount and
+ * the layer), up to three at once; the shell's attributes data-effect-fall* name the
+ * first. This sheet is loaded only while an effect is drawn
+ * (/webapp-looks/effect-fall.css, core.looks).
+ *
+ * A layer is tiles of shapes moved by a transform only, nothing to click. The second
+ * and third layers start aside and fall at their own pace, so shapes do not stack.
+ * Without motion (prefers-reduced-motion, data-motion="none") there is no effect at all.
+ */
+.app-shell:has(> .effect-fall-layer) {
+  isolation: isolate;
+}
+.effect-fall-layer {
+  /* Every picture is one tile, 240 px high, with one small shape of 12-20 px in it. */
+  --fall-tile: 240px;
+  position: fixed;
+  z-index: -1;
+  top: calc(var(--fall-tile) * -1);
+  right: 0;
+  left: 0;
+  height: calc(100vh + var(--fall-tile));
+  pointer-events: none;
+  background-image: var(--fall-1), var(--fall-2), var(--fall-3);
+  background-repeat: repeat;
+  background-position: 0 0;
+  opacity: 0.75;
+  will-change: transform;
+  animation: effect-fall 10s linear infinite;
+}
+/* The second and third layers: aside, at another point of the fall and another pace. */
+.effect-fall-layer[data-fall-index="1"] {
+  left: 70px;
+  right: -70px;
+  animation-delay: -4s;
+}
+.effect-fall-layer[data-fall-index="2"] {
+  left: 140px;
+  right: -140px;
+  animation-delay: -7s;
+}
+/* Many: the same tiles once more, half a tile aside; the shapes keep their size. */
+.effect-fall-layer[data-fall-amount="many"] {
+  background-image:
+    var(--fall-1), var(--fall-2), var(--fall-3), var(--fall-1), var(--fall-2), var(--fall-3);
+  background-position:
+    0 0,
+    0 0,
+    0 0,
+    105px 120px,
+    85px 120px,
+    65px 120px;
+  opacity: 0.85;
+  animation-duration: 8s;
+}
+.effect-fall-layer:is([data-fall-index="1"], [data-fall-index="2"]) {
+  animation-duration: 12.5s;
+}
+/* The light scheme paints the screen itself (base.css), over the shapes behind the
+   content: the shell under it has the same colour, so the screen lets them through. */
+.app-shell.theme-light:has(> .effect-fall-layer) .phone-screen {
+  background: transparent;
+}
+.effect-fall-layer[data-fall-layer="over"] {
+  z-index: 60;
+  opacity: 0.6;
+}
+/* One tile down: the next tile stands where the first was, so the loop does not jump. */
+@keyframes effect-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, var(--fall-tile), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .effect-fall-layer {
+    display: none;
+  }
+}
+[data-motion="none"] .effect-fall-layer {
+  display: none;
+}
+
+.effect-fall-layer[data-fall="snow"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3M4.6 10.6l4.1-1.1-1.1-4.1M19.4 13.4l-4.1 1.1 1.1 4.1M4.6 13.4l4.1 1.1-1.1 4.1M19.4 10.6l-4.1-1.1 1.1-4.1%22 fill=%22none%22 stroke=%22%23e8f2ff%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3M4.6 10.6l4.1-1.1-1.1-4.1M19.4 13.4l-4.1 1.1 1.1 4.1M4.6 13.4l4.1 1.1-1.1 4.1M19.4 10.6l-4.1-1.1 1.1-4.1%22 fill=%22none%22 stroke=%22%23e8f2ff%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3M4.6 10.6l4.1-1.1-1.1-4.1M19.4 13.4l-4.1 1.1 1.1 4.1M4.6 13.4l4.1 1.1-1.1 4.1M19.4 10.6l-4.1-1.1 1.1-4.1%22 fill=%22none%22 stroke=%22%23e8f2ff%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.app-shell.theme-light .effect-fall-layer[data-fall="snow"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3M4.6 10.6l4.1-1.1-1.1-4.1M19.4 13.4l-4.1 1.1 1.1 4.1M4.6 13.4l4.1 1.1-1.1 4.1M19.4 10.6l-4.1-1.1 1.1-4.1%22 fill=%22none%22 stroke=%22%237fa6d6%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3M4.6 10.6l4.1-1.1-1.1-4.1M19.4 13.4l-4.1 1.1 1.1 4.1M4.6 13.4l4.1 1.1-1.1 4.1M19.4 10.6l-4.1-1.1 1.1-4.1%22 fill=%22none%22 stroke=%22%237fa6d6%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4l3 3 3-3M9 20l3-3 3 3M4.6 10.6l4.1-1.1-1.1-4.1M19.4 13.4l-4.1 1.1 1.1 4.1M4.6 13.4l4.1 1.1-1.1 4.1M19.4 10.6l-4.1-1.1 1.1-4.1%22 fill=%22none%22 stroke=%22%237fa6d6%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.effect-fall-layer[data-fall="heart"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 20.5s-7.8-4.7-9.4-9.6C1.4 7.3 3.7 4 7.1 4c2.1 0 3.6 1.1 4.9 2.8C13.3 5.1 14.8 4 16.9 4c3.4 0 5.7 3.3 4.5 6.9-1.6 4.9-9.4 9.6-9.4 9.6z%22 fill=%22%23ff5c8d%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 20.5s-7.8-4.7-9.4-9.6C1.4 7.3 3.7 4 7.1 4c2.1 0 3.6 1.1 4.9 2.8C13.3 5.1 14.8 4 16.9 4c3.4 0 5.7 3.3 4.5 6.9-1.6 4.9-9.4 9.6-9.4 9.6z%22 fill=%22%23ff5c8d%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 20.5s-7.8-4.7-9.4-9.6C1.4 7.3 3.7 4 7.1 4c2.1 0 3.6 1.1 4.9 2.8C13.3 5.1 14.8 4 16.9 4c3.4 0 5.7 3.3 4.5 6.9-1.6 4.9-9.4 9.6-9.4 9.6z%22 fill=%22%23ff5c8d%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.app-shell.theme-light .effect-fall-layer[data-fall="heart"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 20.5s-7.8-4.7-9.4-9.6C1.4 7.3 3.7 4 7.1 4c2.1 0 3.6 1.1 4.9 2.8C13.3 5.1 14.8 4 16.9 4c3.4 0 5.7 3.3 4.5 6.9-1.6 4.9-9.4 9.6-9.4 9.6z%22 fill=%22%23e83d72%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 20.5s-7.8-4.7-9.4-9.6C1.4 7.3 3.7 4 7.1 4c2.1 0 3.6 1.1 4.9 2.8C13.3 5.1 14.8 4 16.9 4c3.4 0 5.7 3.3 4.5 6.9-1.6 4.9-9.4 9.6-9.4 9.6z%22 fill=%22%23e83d72%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 20.5s-7.8-4.7-9.4-9.6C1.4 7.3 3.7 4 7.1 4c2.1 0 3.6 1.1 4.9 2.8C13.3 5.1 14.8 4 16.9 4c3.4 0 5.7 3.3 4.5 6.9-1.6 4.9-9.4 9.6-9.4 9.6z%22 fill=%22%23e83d72%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.effect-fall-layer[data-fall="star"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z%22 fill=%22%23ffc54a%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z%22 fill=%22%23ffc54a%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z%22 fill=%22%23ffc54a%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.app-shell.theme-light .effect-fall-layer[data-fall="star"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z%22 fill=%22%23e09a12%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z%22 fill=%22%23e09a12%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z%22 fill=%22%23e09a12%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.effect-fall-layer[data-fall="gift"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.6-3.6-5.8-3.6-5.2-.9.4 1.4 3.1.9 5.2.9zm0 0c1.6-3.6 5.8-3.6 5.2-.9-.4 1.4-3.1.9-5.2.9z%22 fill=%22none%22 stroke=%22%23ffb054%22 stroke-width=%221.7%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.6-3.6-5.8-3.6-5.2-.9.4 1.4 3.1.9 5.2.9zm0 0c1.6-3.6 5.8-3.6 5.2-.9-.4 1.4-3.1.9-5.2.9z%22 fill=%22none%22 stroke=%22%23ffb054%22 stroke-width=%221.7%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.6-3.6-5.8-3.6-5.2-.9.4 1.4 3.1.9 5.2.9zm0 0c1.6-3.6 5.8-3.6 5.2-.9-.4 1.4-3.1.9-5.2.9z%22 fill=%22none%22 stroke=%22%23ffb054%22 stroke-width=%221.7%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.app-shell.theme-light .effect-fall-layer[data-fall="gift"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.6-3.6-5.8-3.6-5.2-.9.4 1.4 3.1.9 5.2.9zm0 0c1.6-3.6 5.8-3.6 5.2-.9-.4 1.4-3.1.9-5.2.9z%22 fill=%22none%22 stroke=%22%23e07a1a%22 stroke-width=%221.7%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.6-3.6-5.8-3.6-5.2-.9.4 1.4 3.1.9 5.2.9zm0 0c1.6-3.6 5.8-3.6 5.2-.9-.4 1.4-3.1.9-5.2.9z%22 fill=%22none%22 stroke=%22%23e07a1a%22 stroke-width=%221.7%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-1.6-3.6-5.8-3.6-5.2-.9.4 1.4 3.1.9 5.2.9zm0 0c1.6-3.6 5.8-3.6 5.2-.9-.4 1.4-3.1.9-5.2.9z%22 fill=%22none%22 stroke=%22%23e07a1a%22 stroke-width=%221.7%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.effect-fall-layer[data-fall="bolt"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M13.5 2L5 13.5h6L10 22l9-12h-6.2z%22 fill=%22%23ffd24a%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M13.5 2L5 13.5h6L10 22l9-12h-6.2z%22 fill=%22%23ffd24a%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M13.5 2L5 13.5h6L10 22l9-12h-6.2z%22 fill=%22%23ffd24a%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+.app-shell.theme-light .effect-fall-layer[data-fall="bolt"] {
+  --fall-1: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22210%22 height=%22240%22 viewBox=%220 0 210 240%22%3E%3Csvg x=%2230%22 y=%2240%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M13.5 2L5 13.5h6L10 22l9-12h-6.2z%22 fill=%22%23e39b0c%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-2: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22170%22 height=%22240%22 viewBox=%220 0 170 240%22%3E%3Csvg x=%22110%22 y=%22150%22 width=%2215%22 height=%2215%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M13.5 2L5 13.5h6L10 22l9-12h-6.2z%22 fill=%22%23e39b0c%22/%3E%3C/svg%3E%3C/svg%3E");
+  --fall-3: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22240%22 viewBox=%220 0 130 240%22%3E%3Csvg x=%2260%22 y=%22205%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M13.5 2L5 13.5h6L10 22l9-12h-6.2z%22 fill=%22%23e39b0c%22/%3E%3C/svg%3E%3C/svg%3E");
+}
+
+/*
+ * The garland does not fall: a wire with bulbs along the top edge, under Telegram's header
+ * and under a menu on top (--top-nav-room). Three pictures (public/checkout-art/shapes, drawn
+ * by scripts/background-shapes/garland.glsl): the wire with its bulbs, and the light of the
+ * even and of the odd ones, which glow in turn by their opacity. Without motion all glow.
+ */
+.effect-fall-layer[data-fall="garland"] {
+  --garland: 252px;
+  top: var(--garland-top, 0px);
+  right: 0;
+  left: 0;
+  height: calc(var(--garland) * 0.3);
+  background: url("/checkout-art/shapes/garland-wire.webp?v=1") 50% 0 / var(--garland) auto repeat-x;
+  opacity: 1;
+  will-change: auto;
+  animation: none;
+}
+.effect-fall-layer[data-fall="garland"][data-fall-amount="many"] {
+  --garland: 180px;
+}
+.effect-fall-layer[data-fall="garland"]::before,
+.effect-fall-layer[data-fall="garland"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/checkout-art/shapes/garland-even.webp?v=1") 50% 0 / var(--garland) auto repeat-x;
+  animation: effect-garland 3.2s ease-in-out infinite alternate;
+}
+.effect-fall-layer[data-fall="garland"]::after {
+  background-image: url("/checkout-art/shapes/garland-odd.webp?v=1");
+  animation-delay: -3.2s;
+}
+/* The wire hangs from Telegram's header, or just under a menu on top (its room has 12 px to
+   spare); the screens begin under the bulbs, counted from the wire: this wins over the room
+   the menu gives them (theme-nav.css). */
+.app-shell:has(> [data-fall="garland"]) {
+  --garland-top: calc(var(--top-nav-room, calc(var(--content-safe-area-top, 0px) + 8px)) - 8px);
+  --garland-room: calc(var(--garland-top) + 48px);
+}
+/* Formats with room on top for a button, yet nothing at the top edge of this screen. */
+@media (max-width: 1023.98px) {
+  .app-shell:is(
+      [data-nav="fab"],
+      [data-nav="seg"][data-nav-place="bottom"],
+      [data-nav="launcher"]:has(.home-screen)
+    ):has(> [data-fall="garland"]) {
+    --garland-top: var(--content-safe-area-top, 0px);
+  }
+}
+@media (min-width: 1024px) {
+  .app-shell:has(> [data-fall="garland"]) {
+    --garland-room: calc(var(--garland-top) + 60px);
+  }
+}
+.app-shell.app-shell:has(> [data-fall="garland"]) .phone-screen:is(*, .home-screen) {
+  padding-top: var(--garland-room);
+}
+.app-shell.app-shell:has(> [data-fall="garland"]) .home-layout {
+  height: calc(100dvh - var(--garland-room) - 18px);
+}
+@keyframes effect-garland {
+  from,
+  40% {
+    opacity: 1;
+  }
+  60%,
+  to {
+    opacity: 0.22;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .effect-fall-layer[data-fall="garland"] {
+    display: block;
+  }
+  .effect-fall-layer[data-fall="garland"]::before,
+  .effect-fall-layer[data-fall="garland"]::after {
+    animation: none;
+  }
+}
+[data-motion="none"] .effect-fall-layer[data-fall="garland"] {
+  display: block;
+}
+[data-motion="none"] .effect-fall-layer[data-fall="garland"]::before,
+[data-motion="none"] .effect-fall-layer[data-fall="garland"]::after {
+  animation: none;
+}

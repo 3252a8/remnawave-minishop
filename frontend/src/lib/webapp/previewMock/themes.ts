@@ -1,4 +1,7 @@
 import type { PreviewTheme, PreviewThemeTokens } from "./types";
+// Windows 95 and ASCII are built from settings (builder.json); the server's
+// compiler writes their tokens and looks here (scripts/export_theme_builtins.py).
+import BUILTIN_THEMES from "./builtinThemes.generated.json";
 
 export const DEFAULT_THEME_VARIANTS: Record<string, PreviewThemeTokens> = {
   dark: {
@@ -32,6 +35,11 @@ export const DEFAULT_THEME_VARIANTS: Record<string, PreviewThemeTokens> = {
     info_border: "color-mix(in srgb, var(--info) 34%, var(--border))",
     surface_hover: "rgba(255,255,255,0.07)",
     surface_muted: "rgba(255,255,255,0.04)",
+    // As the server's own theme gives them: without these the demo drew the core's defaults.
+    surface_sheen_soft: "rgba(255,255,255,0.018)",
+    surface_subtle: "rgba(255,255,255,0.03)",
+    surface_subtle_border: "rgba(255,255,255,0.1)",
+    overlay_scrim: "rgba(0,0,0,0.56)",
     nav_bg: "rgba(3,7,11,0.9)",
     rail_bg: "rgba(7,11,18,0.92)",
     shadow_soft: "0 18px 48px rgba(0,0,0,0.22)",
@@ -73,6 +81,10 @@ export const DEFAULT_THEME_VARIANTS: Record<string, PreviewThemeTokens> = {
     info_border: "color-mix(in srgb, var(--info) 30%, var(--border))",
     surface_hover: "rgba(15,23,42,0.055)",
     surface_muted: "rgba(15,23,42,0.04)",
+    surface_sheen_soft: "rgba(15,23,42,0.012)",
+    surface_subtle: "rgba(15,23,42,0.025)",
+    surface_subtle_border: "rgba(15,23,42,0.1)",
+    overlay_scrim: "rgba(15,23,42,0.34)",
     nav_bg: "rgba(255,255,255,0.94)",
     rail_bg: "rgba(255,255,255,0.9)",
     shadow_soft: "0 8px 24px rgba(15,23,42,0.07)",
@@ -112,18 +124,19 @@ export const WINDOWS_95_THEME: PreviewTheme = {
   names: { ru: "Windows 95", en: "Windows 95" },
   enabled: true,
   default: false,
-  css_file: "style.css",
   use_primary_accent: false,
-  assets_version: 19,
+  assets_version: 20,
   active_variant: "light",
   tokens: {
+    ...BUILTIN_THEMES.windows95.tokens,
     color_scheme: "light",
     style_preset: "win95",
   },
   variants: {
     light: { color_scheme: "light" },
-    dark: { color_scheme: "dark" },
+    dark: { ...BUILTIN_THEMES.windows95.variants.dark, color_scheme: "dark" },
   },
+  looks: BUILTIN_THEMES.windows95.looks,
 };
 
 export const ASCII_THEME: PreviewTheme = {
@@ -131,17 +144,18 @@ export const ASCII_THEME: PreviewTheme = {
   names: { ru: "ASCII", en: "ASCII" },
   enabled: true,
   default: false,
-  css_file: "style.css",
   use_primary_accent: false,
-  assets_version: 13,
+  assets_version: 14,
   active_variant: "dark",
   tokens: {
+    ...BUILTIN_THEMES.ascii.tokens,
     color_scheme: "dark",
     style_preset: "ascii",
     referral_bonus_list: "collapsed",
   },
   variants: {
-    light: { color_scheme: "light" },
+    light: { ...BUILTIN_THEMES.ascii.variants.light, color_scheme: "light" },
     dark: { color_scheme: "dark" },
   },
+  looks: BUILTIN_THEMES.ascii.looks,
 };

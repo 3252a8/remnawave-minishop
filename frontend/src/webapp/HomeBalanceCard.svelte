@@ -15,7 +15,7 @@
   } = $props();
 </script>
 
-<Card class="home-balance-card">
+<Card class="home-balance-card" data-part="home.balance">
   <div class="home-balance-summary">
     <WalletCards size={22} />
     <span>
@@ -97,7 +97,7 @@
       padding: 7px 11px;
     }
     .home-balance-summary {
-      gap: 8px;
+      gap: var(--role-space-2, 8px);
     }
   }
 </style>

@@ -5,6 +5,8 @@
 export { default as DeviceGlyph } from "./DeviceGlyph.svelte";
 export { default as DialogOptionsSkeleton } from "./DialogOptionsSkeleton.svelte";
 export { default as EmptyCard } from "./EmptyCard.svelte";
+export { default as FactList } from "./FactList.svelte";
+export type { Fact } from "./factList";
 export { default as HelpPopover } from "./HelpPopover.svelte";
 export { default as AnimatedPrice } from "./AnimatedPrice.svelte";
 export { default as CheckoutAddonSliders } from "./CheckoutAddonSliders.svelte";

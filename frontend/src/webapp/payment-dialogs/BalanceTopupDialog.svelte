@@ -8,10 +8,10 @@
   import CheckoutPaymentFallback from "./CheckoutPaymentFallback.svelte";
   import Button from "$components/ui/button.svelte";
   import Dialog from "$components/ui/dialog.svelte";
-  import { createCheckoutHaptics } from "$lib/checkout/haptics.js";
+  import { createCheckoutHaptics } from "$lib/appearance/haptics.js";
   import type { CheckoutLayout } from "$lib/checkout/layout.js";
   import type { CheckoutDevice, ResolvedCheckoutBlock } from "$lib/checkout/resolve.js";
-  import type { CheckoutFrame } from "../checkout/checkoutFrame.js";
+  import type { CheckoutFrame } from "../parts/checkoutFrame.js";
   import {
     activeCheckoutLayout,
     checkoutWindows,
@@ -482,6 +482,7 @@
         <div>
           <input
             type="text"
+            data-part-base="field"
             value={amount}
             maxlength={24}
             inputmode="decimal"
@@ -547,15 +548,16 @@
   </Dialog>{/if}
 
 <style>
+  /* Closer inside a group than between two; all of it fits a low screen (520 px). */
   .balance-topup-body {
     display: grid;
-    gap: 13px;
+    gap: var(--role-space-3, 12px);
   }
   .balance-topup-current {
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 13px;
+    padding: 10px 13px;
     border-radius: var(--radius-card);
     background: color-mix(in srgb, var(--accent) 12%, var(--panel-2));
   }
@@ -568,10 +570,14 @@
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 15%, var(--panel));
   }
-  .balance-topup-current div,
-  .balance-amount-field {
+  .balance-topup-current div {
     display: grid;
     gap: 3px;
+  }
+  /* The field between its name and its limits. */
+  .balance-amount-field {
+    display: grid;
+    gap: 6px;
   }
   .balance-topup-current small,
   .balance-amount-field > small {
@@ -593,7 +599,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-inner);
     color: var(--text);
-    background: var(--panel-2);
+    background: var(--role-surface-sunken, var(--panel-2));
     font: inherit;
     font-size: 18px;
     font-weight: 700;
@@ -629,7 +635,7 @@
   .balance-presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   .balance-presets button {
     flex: 1 1 100px;
@@ -637,13 +643,13 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-inner);
     color: var(--text);
-    background: var(--panel-2);
+    background: var(--role-surface-sunken, var(--panel-2));
     cursor: pointer;
   }
   .balance-presets button.active {
     border-color: var(--accent);
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, var(--panel-2));
+    background: color-mix(in srgb, var(--accent) 10%, var(--role-surface-sunken, var(--panel-2)));
   }
   .balance-topup-error {
     color: var(--danger);

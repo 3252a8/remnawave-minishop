@@ -11,7 +11,8 @@
   --co-edge: 18px;
   --co-foot: 18px;
   /* What lies under the cards: the panel, or the page of a full screen. */
-  --co-ground: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  --surface-ground: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  --co-ground: var(--surface-ground);
 }
 
 .co-window[data-window="sheet"] {
@@ -22,7 +23,8 @@
 .co-window[data-window="wide"] {
   --co-edge: 20px;
   --co-foot: max(18px, var(--content-safe-area-bottom));
-  --co-ground: var(--bg);
+  --surface-ground: var(--bg);
+  --co-ground: var(--surface-ground);
 }
 
 .co-window .dialog-body-scroll {

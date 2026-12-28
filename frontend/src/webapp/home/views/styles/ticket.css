@@ -1,0 +1,141 @@
+/* The ticket: its outline with the notches is cut by ticketShape.ts. */
+.home-sub-view {
+  align-content: stretch;
+  padding: 0;
+}
+
+.home-ticket {
+  display: grid;
+  min-height: 100%;
+}
+
+.home-ticket.has-stub {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.home-ticket-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: var(--sub-apart);
+  min-width: 0;
+  padding: var(--sub-pad);
+}
+
+.home-ticket .home-name {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.home-ticket .home-sub-renew {
+  margin-top: 0;
+}
+
+.home-ticket-stub {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  /* As wide as its button in the theme's font, never the larger part. */
+  min-width: 118px;
+  max-width: 46cqi;
+  padding: 16px 12px;
+  border-inline-start: 2px dashed color-mix(in srgb, var(--text) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  text-align: center;
+}
+
+.home-sub-view .home-ticket-stub.is-warn {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.home-sub-view[data-care="ended"] .home-ticket-stub,
+.home-sub-view[data-care="none"] .home-ticket-stub {
+  background: none;
+}
+
+.home-ticket-term {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+}
+
+.home-ticket-term b {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(24px, calc(84px / (var(--letters) * var(--sub-digit, 0.62))), 48px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.home-ticket-term span {
+  color: color-mix(in srgb, var(--text) 80%, var(--muted));
+  font-size: 13px;
+}
+
+.home-ticket-stub.is-warn .home-ticket-term span {
+  color: inherit;
+}
+
+.home-ticket-stub .home-act {
+  justify-self: stretch;
+  padding: 8px 12px;
+}
+
+.home-ticket-stub .home-act > svg {
+  display: none;
+}
+
+@container (min-width: 440px) {
+  .home-ticket-stub {
+    min-width: 150px;
+  }
+
+  .home-ticket .home-name {
+    font-size: 28px;
+  }
+
+  .home-ticket-body {
+    gap: 18px;
+  }
+
+  .home-ticket-term b {
+    font-size: clamp(30px, calc(114px / (var(--letters) * var(--sub-digit, 0.62))), 62px);
+  }
+}
+
+/* A narrow card tears its stub off below. */
+@container (max-width: 299.98px) {
+  .home-ticket.has-stub {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+
+  .home-ticket .home-name {
+    font-size: 20px;
+  }
+
+  .home-ticket-stub {
+    min-width: 0;
+    max-width: none;
+    gap: 8px;
+    padding: 14px 16px;
+    border-inline-start: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--text) 28%, transparent);
+  }
+
+  .home-ticket-term {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .home-ticket-term b {
+    font-size: 30px;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-ticket .home-name {
+    font-size: 16px;
+  }
+}

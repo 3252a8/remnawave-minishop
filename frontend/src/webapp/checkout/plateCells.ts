@@ -1,16 +1,7 @@
 /** The numbers of a plate: a limit, a date or a sum with a word over each. */
 import type { Translate } from "$lib/webapp/types.js";
+import type { PlateCell } from "../parts/plate.js";
 import { tariffPosterFigure, type CheckoutTariffFact } from "./checkoutTariffs.js";
-
-export type PlateCell = {
-  key: string;
-  label: string;
-  value: string;
-  /** What the purchase leads to: in the window's colour. */
-  next?: boolean;
-  /** A row of its own under the others. */
-  wide?: boolean;
-};
 
 /**
  * The limits of a tariff as cells. Beside the bars there is room for two: premium

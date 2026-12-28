@@ -19,6 +19,7 @@
     clickGuardArmed = false,
     closeLabel = "Close",
     label = "Language",
+    mark = undefined,
     onOpenChange = () => {},
     onValueChange = () => {},
   }: {
@@ -32,6 +33,8 @@
     clickGuardArmed?: boolean;
     closeLabel?: string;
     label?: string;
+    /** The block of the theme editor this row stands for (webapp/preview). */
+    mark?: string;
     onOpenChange?: (open: boolean) => void;
     onValueChange?: (value: string) => void;
   } = $props();
@@ -55,7 +58,7 @@
   ></button>
 {/if}
 
-<div class="settings-row settings-row-language">
+<div class="settings-row settings-row-language" data-preview-block={mark}>
   <Globe2 size={21} />
   <Select.Root
     type="single"

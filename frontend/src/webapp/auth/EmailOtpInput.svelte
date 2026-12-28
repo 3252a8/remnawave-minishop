@@ -17,8 +17,11 @@
   }
 </script>
 
+<!-- The field lies unseen over the six cells that are drawn: it is no part a theme styles. -->
 <label class="otp-input-wrap">
   <Input
+    data-part={undefined}
+    data-part-base={undefined}
     value={code}
     inputmode="numeric"
     autocomplete="one-time-code"

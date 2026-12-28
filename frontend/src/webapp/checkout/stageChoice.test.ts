@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NAME_TRACK, nameTrack } from "./nameTrack.js";
-import { besideStyle, wordsStyle } from "./posterMotion.js";
-import { radioKeyTarget } from "./radioGroupKeys.js";
-import { boxOf, standingPlace } from "./visibleBox.js";
+import { besideStyle, wordsStyle } from "../parts/posterMotion.js";
+import { radioKeyTarget } from "../parts/radioGroupKeys.js";
+import { boxOf, standingPlace } from "../parts/visibleBox.js";
 
 describe("the row of names", () => {
   const widths = [100, 200, 100];

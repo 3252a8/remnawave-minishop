@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createExtensionHost, extensionPath, extensionRequestPath } from "./extensionHost";
+import {
+  createExtensionHost,
+  extensionPackageFilesMatch,
+  extensionPath,
+  extensionRequestPath,
+} from "./extensionHost";
 import { createApiClient } from "./publicApi";
 import { sectionFromPath, syncSectionPath } from "./routes";
 
@@ -98,5 +103,30 @@ describe("customer extension host", () => {
       body_format: "text",
     });
     expect((options.headers as Headers).get("X-CSRF-Token")).toBe("session-csrf");
+  });
+});
+
+describe("the files of a customer extension", () => {
+  const digest = "a".repeat(64);
+  const base = `/api/extensions/assets/sample/${digest}/`;
+  const files = (entry: string, style: string) =>
+    extensionPackageFilesMatch({
+      id: "sample",
+      digest,
+      entry: base + entry,
+      styles: [base + style],
+      views: [],
+    });
+
+  it("takes the sheets as the server names them: in the Core's cascade layer", () => {
+    // backend/config/theme_packages/css.py, THEME_CSS_LAYERS_QUERY.
+    expect(files("index.js", "style.css?layers=1")).toBe(true);
+    expect(files("index.js", "style.css")).toBe(true);
+  });
+
+  it("takes no other query and none on the module", () => {
+    expect(files("index.js", "style.css?layers=2")).toBe(false);
+    expect(files("index.js", "style.css?x=1?layers=1")).toBe(false);
+    expect(files("index.js?layers=1", "style.css")).toBe(false);
   });
 });

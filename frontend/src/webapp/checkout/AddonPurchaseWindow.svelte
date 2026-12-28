@@ -20,7 +20,7 @@
   import CheckoutAddonPackages, {
     type CheckoutAddonPackage,
   } from "./blocks/CheckoutAddonPackages.svelte";
-  import CheckoutLead from "./blocks/CheckoutLead.svelte";
+  import CheckoutLead from "../parts/CheckoutLead.svelte";
   import CheckoutAddonResult from "./blocks/CheckoutAddonResult.svelte";
   import { addonResult, type AddonLimit } from "./addonResult.js";
   import { buildTariffOptions } from "./checkoutTariffs.js";

@@ -1,3 +1,4 @@
+import type { TariffAppearance } from "$lib/checkout/tariffAppearance.svelte";
 import { billingDurationDays, durationParts } from "./subscriptionPeriods.js";
 import { formatMoney, formatTrafficGb } from "./formatters.js";
 import type { WebappRecord } from "./domainTypes.js";
@@ -52,6 +53,8 @@ export type TariffLimitFact = CheckoutTariffLimit & {
 
 export type BillingPlan = WebappRecord & {
   access_via_link?: boolean;
+  /** How the plan's tariff looks (`tariffs.json`); a template's own looks win over it. */
+  tariff_appearance?: TariffAppearance;
   available_payment_method_ids?: string[] | null;
   externally_managed_price_method_ids?: string[] | null;
   billing_model?: string | null;
@@ -118,6 +121,7 @@ export type TariffCatalogEntry = Pick<
   plans_count: number;
   title: string;
   traffic_packages: number[];
+  appearance?: TariffAppearance;
 };
 export type PaymentMethodGroup = "fiat" | "crypto" | "stars" | "mixed";
 
@@ -357,6 +361,7 @@ export function buildTariffCatalog(
         traffic_limit_strategy: plan.traffic_limit_strategy,
         traffic_packages: [],
         plans_count: 0,
+        ...(plan.tariff_appearance ? { appearance: plan.tariff_appearance } : {}),
       } satisfies TariffCatalogEntry);
     if (!entry.description && plan?.description) entry.description = String(plan.description);
     if (plan?.is_default_tariff) entry.is_default = true;

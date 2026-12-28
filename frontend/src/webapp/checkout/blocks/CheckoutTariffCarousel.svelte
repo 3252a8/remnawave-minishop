@@ -2,7 +2,7 @@
   import type { TariffCardFact } from "$lib/checkout/layout.js";
   import type { Translate } from "$lib/webapp/types.js";
   import type { CheckoutTariffOption } from "../checkoutTariffs.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import CheckoutTariffCard from "./CheckoutTariffCard.svelte";
 
   let {

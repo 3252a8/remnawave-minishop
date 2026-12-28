@@ -57,7 +57,11 @@
   }
 </script>
 
-<section class="notification-preferences" aria-labelledby="notification-preferences-title">
+<section
+  class="notification-preferences"
+  data-part-base="card"
+  aria-labelledby="notification-preferences-title"
+>
   <div class="notification-preferences__intro">
     <strong id="notification-preferences-title">{title}</strong>
     {#if description}<small>{description}</small>{/if}

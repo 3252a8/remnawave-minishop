@@ -375,12 +375,12 @@
   }
 
   .change-email-body {
-    gap: 16px;
+    gap: var(--role-space-4, 16px);
     padding: 18px;
   }
 
   .change-email-form {
-    gap: 16px;
+    gap: var(--role-space-4, 16px);
   }
 
   .change-email-field {

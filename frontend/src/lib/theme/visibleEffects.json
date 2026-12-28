@@ -1,0 +1,2786 @@
+{
+  "$comment": "Where each setting of builder.json shows: e2e/theme-visible-effects.spec.ts draws every value on its screen and compares it with the theme without it and with the other values; tests/contracts/test_theme_visible_effects.py keeps the list whole. `same`: the value a base already has (it may look as the base). `pending`: the stage that makes it visible, with the reason; such a value is reported and expected to fail until then. `mock`: the demo data of the screen instead of its own (`?mock=`), for a state of the customer. `claims`: the other places the setting names in the editor (the fields, a window, the menu), each drawn and compared by itself, so a change of the cards does not pass for them. `check: measure`: the number is a distance, and the frame must show that very distance; of `width`, the share of the row its block takes on that device. `omit`: a value of an enumeration that is not tried, with the reason.",
+  "threshold": 0.0006,
+  "screens": {
+    "devices": "devices?mock=devices",
+    "home": "app/?mock=theme-home"
+  },
+  "mask": [".brand-mark"],
+  "exempt": {
+    "schema_version": "the version of the file",
+    "theme_api": "the version of the contract",
+    "based_on": "the base every other setting is drawn over",
+    "name": "the theme's name in the library",
+    "description": "the theme's description in the library",
+    "custom_css": "says that style.css exists; its rules are the owner's",
+    "style.background.media.light": "drawn in the light scheme only, which this check does not draw; e2e/theme-background.spec.ts checks it",
+    "style.background.params.pixelated": "scaling only, the same picture; e2e/theme-elements.spec.ts reads the rule it gives",
+    "style.background.params.design": "each light has drawings of its own, and one kind's drawing is no value of another; e2e/theme-background.spec.ts draws every drawing of every light and checks it differs",
+    "screens.cabinet.plugins.home.hidden": "names the blocks of the shop's plugins, which this check has none of; e2e/theme-plugins.spec.ts hides one",
+    "screens.cabinet.plugins.devices.hidden": "names the blocks of the shop's plugins, which this check has none of; e2e/theme-plugins.spec.ts hides one",
+    "screens.cabinet.plugins.invite.hidden": "names the blocks of the shop's plugins, which this check has none of; e2e/theme-plugins.spec.ts hides one",
+    "screens.cabinet.plugins.support.hidden": "names the blocks of the shop's plugins, which this check has none of; e2e/theme-plugins.spec.ts hides one",
+    "screens.cabinet.plugins.settings.hidden": "names the blocks of the shop's plugins, which this check has none of; e2e/theme-plugins.spec.ts hides one",
+    "migrated_css": "says that migrated.css exists; its rules are the moved theme's own, served under the parameters"
+  },
+  "fields": {
+    "effects": {
+      "screen": "home",
+      "values": [
+        [
+          {
+            "id": "fall",
+            "when": "always",
+            "params": {
+              "shape": "snow"
+            }
+          }
+        ],
+        [
+          {
+            "id": "fall",
+            "when": "always",
+            "params": {
+              "shape": "heart",
+              "amount": "many",
+              "layer": "over"
+            }
+          }
+        ]
+      ]
+    },
+    "screens.cabinet.bonuses.blocks": {
+      "screen": "invite",
+      "values": [
+        [
+          {
+            "type": "referrals"
+          }
+        ],
+        [
+          {
+            "type": "referrals",
+            "variant": "offer"
+          }
+        ],
+        [
+          {
+            "type": "referrals",
+            "variant": "road"
+          }
+        ],
+        [
+          {
+            "type": "referrals",
+            "variant": "invite"
+          }
+        ],
+        [
+          {
+            "type": "gifts",
+            "variant": "box"
+          }
+        ],
+        [
+          {
+            "type": "gifts",
+            "variant": "line"
+          }
+        ],
+        [
+          {
+            "type": "codes"
+          }
+        ],
+        [
+          {
+            "type": "codes",
+            "variant": "line"
+          }
+        ],
+        [
+          {
+            "type": "codes",
+            "variant": "ticket"
+          }
+        ],
+        [
+          {
+            "type": "codes",
+            "width": 3
+          },
+          {
+            "type": "gifts",
+            "variant": "line",
+            "width": 3
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the codes on a phone",
+          "region": ".screen-cell[data-block=\"codes\"], .card:has(.promo-apply-row)",
+          "threshold": 0.05,
+          "values": [
+            [
+              {
+                "type": "codes"
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "variant": "line"
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "variant": "ticket"
+              }
+            ]
+          ],
+          "same": {
+            "dark": [
+              {
+                "type": "codes"
+              }
+            ]
+          }
+        },
+        {
+          "what": "the width on a phone",
+          "values": [
+            [
+              {
+                "type": "codes",
+                "phone_width": 3
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "phone_width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "codes"
+          }
+        },
+        {
+          "what": "the width on a computer",
+          "device": "desktop",
+          "values": [
+            [
+              {
+                "type": "codes",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "codes"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.nav.desktop.format": {
+      "screen": "home",
+      "viewport": "desktop",
+      "values": ["column", "topbar", "launcher"],
+      "same": {
+        "dark": "column"
+      }
+    },
+    "screens.cabinet.nav.items": {
+      "screen": "home",
+      "region": ".bottom-nav",
+      "values": [
+        [
+          {
+            "id": "settings"
+          },
+          {
+            "id": "home"
+          }
+        ],
+        [
+          {
+            "id": "invite",
+            "hidden": true
+          }
+        ]
+      ]
+    },
+    "screens.cabinet.nav.phone.active": {
+      "screen": "home",
+      "region": ".bottom-nav",
+      "values": ["tint", "pill", "line"],
+      "same": {
+        "dark": "tint"
+      }
+    },
+    "screens.cabinet.nav.phone.format": {
+      "screen": "home",
+      "values": ["bar", "island", "seg", "sheet", "fab", "launcher"],
+      "same": {
+        "dark": "island"
+      }
+    },
+    "screens.cabinet.nav.phone.height": {
+      "screen": "home",
+      "values": [44, 60, 76]
+    },
+    "screens.cabinet.nav.phone.icon": {
+      "screen": "home",
+      "region": ".bottom-nav",
+      "values": [16, 22, 28]
+    },
+    "screens.cabinet.nav.phone.labels": {
+      "screen": "home",
+      "region": ".bottom-nav",
+      "values": ["auto", "always", "active", "none"],
+      "same": {
+        "dark": "auto"
+      },
+      "pending": [
+        {
+          "value": "auto",
+          "stage": "by design",
+          "reason": "the core's own rule: the names of up to five items as «always», icons only of more items or on a narrow phone; e2e/theme-nav-fit.spec.ts draws six"
+        }
+      ]
+    },
+    "screens.cabinet.nav.phone.place": {
+      "screen": "home",
+      "values": ["bottom", "top"],
+      "same": {
+        "dark": "bottom"
+      }
+    },
+    "screens.cabinet.nav.phone.position": {
+      "screen": "home",
+      "with": {
+        "screens.cabinet.nav.phone.format": "island"
+      },
+      "values": ["stretch", "center", "left", "right"],
+      "same": {
+        "dark": "stretch"
+      }
+    },
+    "style.animate_values": {
+      "screen": "checkout",
+      "check": {
+        "kind": "property",
+        "selector": "number-flow-svelte",
+        "name": "animated"
+      },
+      "values": ["on", "off"],
+      "same": {
+        "dark": "on"
+      }
+    },
+    "style.background.kind": {
+      "screen": "home",
+      "with": {
+        "style.background.media.dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "style.background.media.phone": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      },
+      "values": ["plain", "dots", "grid", "light", "scene", "tariff", "media", "shapes"],
+      "same": {
+        "dark": "plain"
+      }
+    },
+    "style.background.media.dark": {
+      "screen": "home",
+      "viewport": "desktop",
+      "with": {
+        "style.background.kind": "media"
+      },
+      "values": [
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzIyZTA3YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZDI0YSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      ]
+    },
+    "style.background.media.phone": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "media",
+        "style.background.media.dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      },
+      "values": [
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzIyZTA3YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZDI0YSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      ],
+      "same": {
+        "dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      }
+    },
+    "style.background.params.alpha": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "dots"
+      },
+      "values": [6, 30]
+    },
+    "style.background.params.color_from": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "shapes"
+      },
+      "values": ["#ff5a1f"]
+    },
+    "style.background.params.color_to": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "shapes"
+      },
+      "values": ["#ffd21f"]
+    },
+    "style.background.params.tile": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "media",
+        "style.background.media.dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "style.background.params.fit": "tile"
+      },
+      "values": [16, 320]
+    },
+    "style.background.params.dim": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "media",
+        "style.background.media.dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "style.background.media.phone": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      },
+      "values": [30, 80]
+    },
+    "style.background.params.fit": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "media",
+        "style.background.media.dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "style.background.media.phone": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      },
+      "values": ["cover", "contain", "tile"],
+      "same": {
+        "dark": "cover"
+      }
+    },
+    "style.background.params.place": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "light"
+      },
+      "values": ["top", "center", "corners"],
+      "same": {
+        "dark": "top"
+      }
+    },
+    "style.background.params.position": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "media",
+        "style.background.media.dark": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4=",
+        "style.background.media.phone": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmMzM2NiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzMzNjZmZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48L3N2Zz4="
+      },
+      "values": ["center", "top", "bottom"],
+      "same": {
+        "dark": "center"
+      }
+    },
+    "style.background.params.motion": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "light"
+      },
+      "check": {
+        "kind": "attribute",
+        "selector": ".app-shell",
+        "name": "data-bg-motion"
+      },
+      "values": ["none", "shimmer", "drift", "spin", "breathe"]
+    },
+    "style.background.params.speed": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "light",
+        "style.background.params.motion": "drift"
+      },
+      "check": {
+        "kind": "style",
+        "selector": ".app-shell",
+        "property": "--bg-speed"
+      },
+      "values": [1, 5]
+    },
+    "style.background.params.size": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "dots"
+      },
+      "values": [2, 3]
+    },
+    "style.background.params.step": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "dots"
+      },
+      "values": [10, 32]
+    },
+    "style.buttons.caps": {
+      "screen": "home",
+      "region": "[data-part-base=\"button\"].btn-primary",
+      "values": [true, false],
+      "same": {
+        "dark": false
+      }
+    },
+    "style.buttons.fill": {
+      "screen": "home",
+      "bases": ["dark", "windows95", "ascii"],
+      "region": "[data-part-base=\"button\"].btn-primary",
+      "values": ["gradient", "flat", "soft", "outline", "raised"],
+      "same": {
+        "dark": "gradient"
+      },
+      "claims": [
+        {
+          "what": "the circle of «Icons in a row»",
+          "bases": ["dark"],
+          "region": ".action-stack .btn-primary",
+          "with": {
+            "screens.cabinet.home.buttons.layout": "icons"
+          },
+          "same": {
+            "dark": "flat"
+          }
+        }
+      ]
+    },
+    "style.buttons.shadow": {
+      "screen": "home",
+      "region": "[data-part=\"home.actions\"]",
+      "with": {
+        "style.shape.shadow.x": 4,
+        "style.shape.shadow.y": 4,
+        "style.shape.shadow.blur": 0,
+        "style.shape.shadow.alpha": 100
+      },
+      "values": ["card"]
+    },
+    "style.buttons.shadow.alpha": {
+      "screen": "home",
+      "region": "[data-part=\"home.actions\"]",
+      "with": {
+        "style.buttons.shadow.color": "accent",
+        "style.buttons.shadow.blur": 0
+      },
+      "values": [60, 100]
+    },
+    "style.buttons.shadow.blur": {
+      "screen": "home",
+      "region": "[data-part=\"home.actions\"]",
+      "with": {
+        "style.buttons.shadow.color": "accent",
+        "style.buttons.shadow.alpha": 100
+      },
+      "values": [0, 40]
+    },
+    "style.buttons.shadow.color": {
+      "screen": "home",
+      "region": "[data-part=\"home.actions\"]",
+      "with": {
+        "style.buttons.shadow.alpha": 100,
+        "style.buttons.shadow.blur": 0
+      },
+      "values": ["dark", "text", "accent", "#ff3366"],
+      "same": {
+        "dark": "dark"
+      }
+    },
+    "style.buttons.shadow.x": {
+      "screen": "home",
+      "region": "[data-part=\"home.actions\"]",
+      "with": {
+        "style.buttons.shadow.color": "accent",
+        "style.buttons.shadow.alpha": 100
+      },
+      "values": [-8, 8]
+    },
+    "style.buttons.shadow.y": {
+      "screen": "home",
+      "region": "[data-part=\"home.actions\"]",
+      "with": {
+        "style.buttons.shadow.color": "accent",
+        "style.buttons.shadow.alpha": 100
+      },
+      "values": [0, 16]
+    },
+    "style.buttons.height": {
+      "screen": "home",
+      "values": [34, 64]
+    },
+    "style.haptics": {
+      "screen": "checkout",
+      "check": {
+        "kind": "attribute",
+        "selector": ".checkout",
+        "name": "data-haptics"
+      },
+      "values": ["off", "light", "medium", "heavy"],
+      "same": {
+        "dark": "light"
+      }
+    },
+    "style.icons.set": {
+      "screen": "home",
+      "region": "[data-nav-item=\"home\"]",
+      "values": [
+        {
+          "home": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiByeD0iMiIvPjwvc3ZnPg=="
+        }
+      ]
+    },
+    "style.icons.size": {
+      "screen": "home",
+      "values": [14, 28]
+    },
+    "style.icons.stroke": {
+      "screen": "home",
+      "values": [1.0, 3.0]
+    },
+    "style.looks.surface": {
+      "screen": "home",
+      "bases": ["dark", "windows95", "ascii"],
+      "values": ["plain", "win95", "ascii"],
+      "same": {
+        "dark": "plain",
+        "windows95": "win95",
+        "ascii": "ascii"
+      }
+    },
+    "style.material.blur": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": "[data-part-base=\"card\"]",
+        "property": "backdrop-filter"
+      },
+      "with": {
+        "style.material.kind": "glass"
+      },
+      "values": [0, 32]
+    },
+    "style.material.fill": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": "[data-part-base=\"card\"]",
+        "property": "background-color"
+      },
+      "with": {
+        "style.material.kind": "glass"
+      },
+      "values": [10, 90]
+    },
+    "style.material.kind": {
+      "screen": "home",
+      "bases": ["dark", "windows95", "ascii"],
+      "values": ["solid", "glass", "crystal", "tint", "outline"],
+      "same": {
+        "dark": "solid",
+        "windows95": "solid",
+        "ascii": "solid"
+      },
+      "claims": [
+        {
+          "what": "a window",
+          "region": ":is([data-part-base=\"dialog\"], [data-part-base=\"sheet\"])",
+          "sample": true,
+          "bases": ["dark"]
+        },
+        {
+          "what": "the menu",
+          "region": ".bottom-nav",
+          "bases": ["dark"]
+        }
+      ]
+    },
+    "style.motion": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": ".content",
+        "property": "animation-duration"
+      },
+      "values": ["smooth", "subtle", "none"],
+      "same": {
+        "dark": "smooth"
+      }
+    },
+    "style.progress.height": {
+      "screen": "home",
+      "values": [4, 20],
+      "claims": [
+        {
+          "what": "the places as segments",
+          "device": "desktop",
+          "bases": ["dark"],
+          "screen": "devices",
+          "region": ".devices-segments",
+          "with": {
+            "screens.cabinet.devices.blocks": [
+              {
+                "type": "summary",
+                "variant": "number"
+              }
+            ]
+          }
+        },
+        {
+          "what": "the ring of the traffic",
+          "bases": ["dark"],
+          "region": ".home-mini-ring",
+          "with": {
+            "screens.cabinet.home.blocks": [
+              {
+                "type": "traffic",
+                "variant": "ring"
+              }
+            ]
+          }
+        },
+        {
+          "what": "the places of the home screen",
+          "bases": ["dark"],
+          "region": ".home-slots",
+          "with": {
+            "screens.cabinet.home.blocks": [
+              {
+                "type": "devices",
+                "variant": "slots"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "style.progress.kind": {
+      "screen": "home",
+      "bases": ["dark", "windows95", "ascii"],
+      "values": ["solid", "glow", "segments", "dashes", "blocks"],
+      "same": {
+        "dark": "glow"
+      },
+      "region": "[data-part=\"progress\"]",
+      "claims": [
+        {
+          "what": "the places as segments",
+          "device": "desktop",
+          "bases": ["dark"],
+          "screen": "devices",
+          "region": ".devices-segments",
+          "with": {
+            "screens.cabinet.devices.blocks": [
+              {
+                "type": "summary",
+                "variant": "number"
+              }
+            ]
+          },
+          "same": {
+            "dark": "solid"
+          }
+        },
+        {
+          "what": "the ring of the traffic",
+          "bases": ["dark"],
+          "region": ".home-mini-ring",
+          "with": {
+            "screens.cabinet.home.blocks": [
+              {
+                "type": "traffic",
+                "variant": "ring"
+              }
+            ]
+          },
+          "same": {
+            "dark": "solid"
+          }
+        },
+        {
+          "what": "the places of the home screen",
+          "bases": ["dark"],
+          "region": ".home-slots",
+          "with": {
+            "screens.cabinet.home.blocks": [
+              {
+                "type": "devices",
+                "variant": "slots"
+              }
+            ]
+          },
+          "same": {
+            "dark": "solid"
+          }
+        }
+      ]
+    },
+    "style.progress.thresholds.expiring": {
+      "screen": "home",
+      "check": {
+        "kind": "attribute",
+        "selector": ".app-shell",
+        "name": "data-sub-expiring"
+      },
+      "values": [6, 12, 24, 48, 72, 168],
+      "claims": [
+        {
+          "what": "the card of the subscription",
+          "mock": "theme-expiring",
+          "region": "[data-part=\"home.subscription\"]",
+          "check": {
+            "kind": "pixels"
+          },
+          "values": [6, 72],
+          "same": {
+            "dark": 6
+          }
+        }
+      ]
+    },
+    "style.progress.thresholds.low": {
+      "screen": "home",
+      "check": {
+        "kind": "attribute",
+        "selector": ".app-shell",
+        "name": "data-traffic-low"
+      },
+      "values": [50, 95],
+      "claims": [
+        {
+          "what": "the bar of the traffic",
+          "mock": "theme-low",
+          "region": "[data-part=\"home.traffic\"]",
+          "check": {
+            "kind": "pixels"
+          },
+          "values": [50, 95],
+          "same": {
+            "dark": 95
+          }
+        }
+      ]
+    },
+    "style.shape.border.color": {
+      "screen": "home",
+      "with": {
+        "style.shape.border.width": 2
+      },
+      "values": ["border", "text", "accent"],
+      "same": {
+        "dark": "border"
+      },
+      "claims": [
+        {
+          "what": "the fields",
+          "screen": "invite",
+          "region": "[data-part-base=\"field\"]"
+        }
+      ]
+    },
+    "style.shape.border.style": {
+      "screen": "home",
+      "values": ["line", "corners"],
+      "same": {
+        "dark": "line"
+      }
+    },
+    "style.shape.border.width": {
+      "screen": "home",
+      "values": [0, 4],
+      "claims": [
+        {
+          "what": "the fields",
+          "screen": "invite",
+          "region": "[data-part-base=\"field\"]"
+        },
+        {
+          "what": "the main button",
+          "region": "[data-part-base=\"button\"].btn-secondary"
+        }
+      ]
+    },
+    "style.shape.radius": {
+      "screen": "home",
+      "values": [0, 32]
+    },
+    "style.shape.radius.button": {
+      "screen": "home",
+      "region": "[data-part-base=\"button\"].btn-primary",
+      "values": [0, 12, 999]
+    },
+    "style.shape.radius.card": {
+      "screen": "home",
+      "values": [0, 32],
+      "region": "[data-part-base=\"card\"]"
+    },
+    "style.shape.radius.control": {
+      "screen": "checkout",
+      "values": [0, 4],
+      "claims": [
+        {
+          "what": "the fields of the cabinet",
+          "screen": "invite",
+          "region": "[data-part-base=\"field\"]",
+          "tone": 6
+        }
+      ]
+    },
+    "style.shape.radius.pill": {
+      "screen": "home",
+      "region": "[data-part=\"progress\"]",
+      "values": [0, 999],
+      "same": {
+        "dark": 999
+      }
+    },
+    "style.shape.radius.tile": {
+      "screen": "checkout",
+      "values": [0, 32]
+    },
+    "style.shape.shadow.alpha": {
+      "screen": "home",
+      "with": {
+        "style.shape.shadow.color": "accent",
+        "style.shape.shadow.blur": 0
+      },
+      "values": [60, 100]
+    },
+    "style.shape.shadow.blur": {
+      "screen": "home",
+      "with": {
+        "style.shape.shadow.color": "accent",
+        "style.shape.shadow.alpha": 100
+      },
+      "values": [0, 40]
+    },
+    "style.shape.shadow.color": {
+      "screen": "home",
+      "with": {
+        "style.shape.shadow.alpha": 100,
+        "style.shape.shadow.blur": 0
+      },
+      "values": ["dark", "text", "accent", "#ff3366"],
+      "same": {
+        "dark": "dark"
+      }
+    },
+    "style.shape.shadow.x": {
+      "screen": "home",
+      "with": {
+        "style.shape.shadow.color": "accent",
+        "style.shape.shadow.alpha": 100
+      },
+      "values": [-8, 8]
+    },
+    "style.shape.shadow.y": {
+      "screen": "home",
+      "with": {
+        "style.shape.shadow.color": "accent",
+        "style.shape.shadow.alpha": 100
+      },
+      "values": [0, 16]
+    },
+    "style.tokens": {
+      "screen": "home",
+      "values": [
+        {
+          "accent": "#ff3366"
+        },
+        {
+          "bg": "#3a0d24"
+        },
+        {
+          "text": "#ffd24a"
+        },
+        {
+          "panel": "#12324a"
+        }
+      ]
+    },
+    "style.type.buttons": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": "[data-part-base=\"button\"].btn-primary",
+        "property": "font-family"
+      },
+      "values": [
+        "ui",
+        "mono",
+        "serif",
+        "inter",
+        "onest",
+        "manrope",
+        "nunito",
+        "unbounded",
+        "plex",
+        "file"
+      ],
+      "same": {
+        "dark": "ui"
+      }
+    },
+    "style.type.buttons.file": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": "[data-part-base=\"button\"].btn-primary",
+        "property": "font-family"
+      },
+      "values": [
+        "data:font/woff2;base64,d09GMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      ]
+    },
+    "style.type.caps": {
+      "screen": "devices",
+      "values": [true, false],
+      "same": {
+        "dark": false
+      }
+    },
+    "style.type.display": {
+      "screen": "devices",
+      "check": {
+        "kind": "style",
+        "selector": "h1, h2",
+        "property": "font-family"
+      },
+      "values": [
+        "theme",
+        "serif",
+        "grotesque",
+        "mono",
+        "inter",
+        "onest",
+        "manrope",
+        "nunito",
+        "unbounded",
+        "plex",
+        "file"
+      ],
+      "same": {
+        "dark": "theme"
+      }
+    },
+    "style.type.display.file": {
+      "screen": "devices",
+      "check": {
+        "kind": "style",
+        "selector": "h1, h2",
+        "property": "font-family"
+      },
+      "values": [
+        "data:font/woff2;base64,d09GMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      ]
+    },
+    "style.type.menu": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": "[data-part=\"nav\"]",
+        "property": "font-family"
+      },
+      "values": [
+        "ui",
+        "mono",
+        "serif",
+        "inter",
+        "onest",
+        "manrope",
+        "nunito",
+        "unbounded",
+        "plex",
+        "file"
+      ],
+      "same": {
+        "dark": "ui"
+      }
+    },
+    "style.type.menu.file": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": "[data-part=\"nav\"]",
+        "property": "font-family"
+      },
+      "values": [
+        "data:font/woff2;base64,d09GMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      ]
+    },
+    "style.type.ui": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": ".app-shell",
+        "property": "font-family"
+      },
+      "values": [
+        "system",
+        "mono",
+        "serif",
+        "retro",
+        "inter",
+        "onest",
+        "manrope",
+        "nunito",
+        "unbounded",
+        "plex",
+        "file"
+      ],
+      "same": {
+        "dark": "system"
+      }
+    },
+    "style.type.ui.file": {
+      "screen": "home",
+      "check": {
+        "kind": "style",
+        "selector": ".app-shell",
+        "property": "font-family"
+      },
+      "values": [
+        "data:font/woff2;base64,d09GMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      ]
+    },
+    "style.variants": {
+      "screen": "home",
+      "values": [
+        {
+          "dark": {
+            "tokens": {
+              "bg": "#2a1033"
+            }
+          }
+        }
+      ]
+    },
+    "screens.cabinet.home.blocks": {
+      "screen": "home",
+      "values": [
+        [
+          {
+            "type": "actions"
+          },
+          {
+            "type": "subscription"
+          }
+        ],
+        [
+          {
+            "type": "traffic",
+            "hidden": true
+          }
+        ],
+        [
+          {
+            "type": "banners",
+            "hidden": true
+          }
+        ],
+        [
+          {
+            "type": "logo",
+            "variant": "left"
+          }
+        ],
+        [
+          {
+            "type": "logo",
+            "variant": "big"
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic",
+            "variant": "ring"
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic",
+            "variant": "num"
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic",
+            "variant": "num",
+            "picture": {
+              "source": "builtin:cup"
+            }
+          }
+        ],
+        [
+          {
+            "type": "devices"
+          },
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic"
+          }
+        ],
+        [
+          {
+            "type": "devices",
+            "variant": "slots"
+          },
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic"
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic"
+          },
+          {
+            "type": "balance"
+          }
+        ],
+        [
+          {
+            "type": "hero",
+            "variant": "glass"
+          }
+        ],
+        [
+          {
+            "type": "subscription",
+            "variant": "ticket"
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic",
+            "width": 3
+          },
+          {
+            "type": "premium_traffic",
+            "width": 3
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic"
+          },
+          {
+            "type": "premium_traffic",
+            "variant": "ring"
+          }
+        ],
+        [
+          {
+            "type": "banners"
+          },
+          {
+            "type": "subscription"
+          },
+          {
+            "type": "traffic"
+          },
+          {
+            "type": "premium_traffic",
+            "variant": "num"
+          }
+        ],
+        [
+          {
+            "type": "hero",
+            "variant": "glass",
+            "params": {
+              "size": "s"
+            }
+          }
+        ],
+        [
+          {
+            "type": "hero",
+            "variant": "glass",
+            "params": {
+              "size": "l"
+            }
+          }
+        ],
+        [
+          {
+            "type": "hero",
+            "variant": "picture"
+          }
+        ],
+        [
+          {
+            "type": "hero",
+            "variant": "own",
+            "params": {
+              "picture": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCI+PGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMTgiIGZpbGw9IiNmZjMzNjYiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PC9zdmc+"
+            }
+          }
+        ],
+        [
+          {
+            "type": "logo",
+            "hidden": true
+          }
+        ],
+        [
+          {
+            "type": "subscription",
+            "outline": {}
+          }
+        ],
+        [
+          {
+            "type": "traffic",
+            "outline": {
+              "color": "#ff6b8b",
+              "width": 4,
+              "halo": 8,
+              "tint": false
+            }
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a phone",
+          "values": [
+            [
+              {
+                "type": "subscription",
+                "phone_width": 3
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "phone_width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "subscription"
+          }
+        },
+        {
+          "what": "the width on a computer",
+          "device": "desktop",
+          "values": [
+            [
+              {
+                "type": "subscription",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "subscription"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.home.desktop.blocks": {
+      "screen": "home",
+      "device": "desktop",
+      "values": [
+        [
+          {
+            "type": "actions"
+          },
+          {
+            "type": "subscription"
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a computer",
+          "values": [
+            [
+              {
+                "type": "subscription",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "subscription",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "subscription"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.home.desktop.columns": {
+      "screen": "home",
+      "device": "desktop",
+      "values": [1, 2],
+      "same": {
+        "dark": 1
+      }
+    },
+    "screens.cabinet.home.subscription.show": {
+      "screen": "home",
+      "threshold": 0.0004,
+      "values": [
+        {
+          "period": "hidden"
+        },
+        {
+          "tariff_name": "hidden"
+        },
+        {
+          "end": "hidden"
+        },
+        {
+          "regular_traffic": "hidden"
+        },
+        {
+          "premium_traffic": "hidden"
+        },
+        {
+          "change_tariff": "hidden"
+        },
+        {
+          "balance": "hidden"
+        },
+        {
+          "auto_renew": "hidden"
+        }
+      ]
+    },
+    "screens.cabinet.home.subscription.term": {
+      "screen": "home",
+      "values": [true, false],
+      "same": {
+        "dark": false
+      },
+      "with": {
+        "screens.cabinet.home.subscription.view": "card"
+      },
+      "claims": [
+        {
+          "what": "the editor's own demo",
+          "mock": "editor"
+        }
+      ]
+    },
+    "screens.cabinet.home.subscription.view": {
+      "screen": "home",
+      "values": ["card", "compact", "line", "ticket", "ring", "plate", "stage", "poster", "scale"],
+      "same": {
+        "dark": "card"
+      }
+    },
+    "screens.cabinet.home.buttons.layout": {
+      "screen": "home",
+      "with": {
+        "screens.cabinet.home.buttons.items": [
+          {
+            "type": "change_tariff"
+          }
+        ]
+      },
+      "values": ["stack", "pair", "main_pair", "icons", "tiles"],
+      "same": {
+        "dark": "stack"
+      }
+    },
+    "screens.cabinet.home.buttons.items": {
+      "screen": "home",
+      "values": [
+        [
+          {
+            "type": "support"
+          }
+        ],
+        [
+          {
+            "type": "pay",
+            "hidden": true
+          }
+        ],
+        [
+          {
+            "type": "change_tariff"
+          }
+        ]
+      ]
+    },
+    "screens.cabinet.home.align": {
+      "screen": "home",
+      "with": {
+        "screens.cabinet.home.blocks": [
+          {
+            "type": "banners",
+            "hidden": true
+          },
+          {
+            "type": "offers",
+            "hidden": true
+          },
+          {
+            "type": "traffic",
+            "hidden": true
+          },
+          {
+            "type": "trial",
+            "hidden": true
+          },
+          {
+            "type": "server_status",
+            "hidden": true
+          }
+        ]
+      },
+      "values": ["start", "center", "end"],
+      "same": {
+        "dark": "end"
+      }
+    },
+    "screens.cabinet.home.spacing.gap": {
+      "screen": "home",
+      "values": [0, 24, 40],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.home.spacing.pad": {
+      "screen": "home",
+      "values": [0, 32],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.home.spacing.top": {
+      "screen": "home",
+      "with": {
+        "screens.cabinet.home.align": "start",
+        "screens.cabinet.home.blocks": [
+          {
+            "type": "banners",
+            "hidden": true
+          },
+          {
+            "type": "offers",
+            "hidden": true
+          },
+          {
+            "type": "traffic",
+            "hidden": true
+          },
+          {
+            "type": "trial",
+            "hidden": true
+          },
+          {
+            "type": "server_status",
+            "hidden": true
+          }
+        ]
+      },
+      "values": [40, 240]
+    },
+    "screens.cabinet.devices.blocks": {
+      "screen": "devices",
+      "values": [
+        [
+          {
+            "type": "summary",
+            "variant": "seats"
+          }
+        ],
+        [
+          {
+            "type": "summary",
+            "variant": "number"
+          }
+        ],
+        [
+          {
+            "type": "summary",
+            "variant": "stage"
+          }
+        ],
+        [
+          {
+            "type": "summary",
+            "variant": "stage",
+            "params": {
+              "figure": "builtin:shield"
+            }
+          }
+        ],
+        [
+          {
+            "type": "summary",
+            "variant": "line"
+          }
+        ],
+        [
+          {
+            "type": "list",
+            "variant": "list"
+          }
+        ],
+        [
+          {
+            "type": "list",
+            "variant": "shelf"
+          }
+        ],
+        [
+          {
+            "type": "list",
+            "variant": "focus"
+          }
+        ],
+        [
+          {
+            "type": "list"
+          },
+          {
+            "type": "summary"
+          }
+        ],
+        [
+          {
+            "type": "summary",
+            "width": 2
+          },
+          {
+            "type": "topup"
+          },
+          {
+            "type": "list",
+            "width": 4
+          }
+        ],
+        [
+          {
+            "type": "summary",
+            "outline": {}
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a phone",
+          "values": [
+            [
+              {
+                "type": "summary",
+                "phone_width": 3
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "phone_width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "summary"
+          }
+        },
+        {
+          "what": "the width on a computer",
+          "device": "desktop",
+          "values": [
+            [
+              {
+                "type": "summary",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "summary"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.devices.desktop.blocks": {
+      "screen": "devices",
+      "viewport": "desktop",
+      "values": [
+        [
+          {
+            "type": "summary",
+            "variant": "number",
+            "width": 2
+          },
+          {
+            "type": "list",
+            "variant": "shelf",
+            "width": 4
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a computer",
+          "values": [
+            [
+              {
+                "type": "summary",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "summary",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "summary"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.devices.align": {
+      "screen": "devices",
+      "values": ["start", "center", "end"],
+      "same": {
+        "dark": "start"
+      },
+      "with": {
+        "screens.cabinet.devices.blocks": [
+          {
+            "type": "summary",
+            "variant": "line"
+          },
+          {
+            "type": "list",
+            "variant": "focus"
+          }
+        ]
+      }
+    },
+    "screens.cabinet.devices.spacing.gap": {
+      "screen": "devices",
+      "values": [0, 24, 40],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.devices.spacing.pad": {
+      "screen": "devices",
+      "values": [0, 32],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.devices.spacing.top": {
+      "screen": "devices",
+      "values": [40, 160]
+    },
+    "screens.cabinet.bonuses.align": {
+      "screen": "invite",
+      "values": ["start", "center", "end"],
+      "same": {
+        "dark": "start"
+      },
+      "with": {
+        "screens.cabinet.bonuses.blocks": [
+          {
+            "type": "codes",
+            "variant": "line"
+          },
+          {
+            "type": "gifts",
+            "variant": "line"
+          }
+        ]
+      },
+      "mock": "partner-referral-disabled"
+    },
+    "screens.cabinet.bonuses.spacing.gap": {
+      "screen": "invite",
+      "values": [0, 24, 40],
+      "with": {
+        "screens.cabinet.bonuses.blocks": [
+          {
+            "type": "codes",
+            "variant": "line"
+          },
+          {
+            "type": "gifts",
+            "variant": "line"
+          },
+          {
+            "type": "referrals"
+          }
+        ]
+      },
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.bonuses.spacing.pad": {
+      "screen": "invite",
+      "values": [0, 32],
+      "with": {
+        "screens.cabinet.bonuses.blocks": [
+          {
+            "type": "codes",
+            "variant": "line"
+          },
+          {
+            "type": "gifts",
+            "variant": "line"
+          },
+          {
+            "type": "referrals"
+          }
+        ]
+      },
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.bonuses.spacing.top": {
+      "screen": "invite",
+      "values": [40, 160],
+      "with": {
+        "screens.cabinet.bonuses.blocks": [
+          {
+            "type": "codes",
+            "variant": "line"
+          },
+          {
+            "type": "gifts",
+            "variant": "line"
+          },
+          {
+            "type": "referrals"
+          }
+        ]
+      }
+    },
+    "screens.cabinet.settings.align": {
+      "screen": "settings",
+      "viewport": "desktop",
+      "values": ["start", "center", "end"],
+      "same": {
+        "dark": "start"
+      },
+      "with": {
+        "screens.cabinet.settings.blocks": [
+          {
+            "type": "profile",
+            "variant": "line"
+          },
+          {
+            "type": "account",
+            "variant": "values"
+          },
+          {
+            "type": "look",
+            "variant": "switches"
+          }
+        ]
+      }
+    },
+    "screens.cabinet.settings.spacing.gap": {
+      "screen": "settings",
+      "values": [0, 24, 40],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.settings.spacing.pad": {
+      "screen": "settings",
+      "values": [0, 32],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.settings.spacing.top": {
+      "screen": "settings",
+      "values": [40, 160]
+    },
+    "screens.cabinet.support.align": {
+      "screen": "support",
+      "with": {
+        "screens.cabinet.support.blocks": [
+          {
+            "type": "help",
+            "hidden": true
+          }
+        ]
+      },
+      "values": ["start", "center", "end"],
+      "same": {
+        "dark": "start"
+      }
+    },
+    "screens.cabinet.support.spacing.gap": {
+      "screen": "support",
+      "values": [0, 24, 40],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.support.spacing.pad": {
+      "screen": "support",
+      "values": [0, 32],
+      "claims": [
+        {
+          "what": "as a distance",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.support.spacing.top": {
+      "screen": "support",
+      "values": [40, 160]
+    },
+    "screens.cabinet.bonuses.desktop.blocks": {
+      "screen": "invite",
+      "viewport": "desktop",
+      "values": [
+        [
+          {
+            "type": "referrals",
+            "variant": "invite",
+            "width": 3
+          },
+          {
+            "type": "codes",
+            "variant": "ticket",
+            "width": 3
+          },
+          {
+            "type": "gifts",
+            "variant": "line"
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a computer",
+          "values": [
+            [
+              {
+                "type": "codes",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "codes",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "codes"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.settings.blocks": {
+      "screen": "settings",
+      "values": [
+        [
+          {
+            "type": "profile",
+            "hidden": true
+          }
+        ],
+        [
+          {
+            "type": "general"
+          },
+          {
+            "type": "account"
+          }
+        ],
+        [
+          {
+            "type": "profile",
+            "variant": "line"
+          }
+        ],
+        [
+          {
+            "type": "profile",
+            "variant": "pass"
+          }
+        ],
+        [
+          {
+            "type": "account",
+            "variant": "panel"
+          }
+        ],
+        [
+          {
+            "type": "account",
+            "variant": "values"
+          }
+        ],
+        [
+          {
+            "type": "account",
+            "variant": "channels"
+          }
+        ],
+        [
+          {
+            "type": "general",
+            "variant": "foot"
+          }
+        ],
+        [
+          {
+            "type": "look",
+            "variant": "scenes"
+          }
+        ],
+        [
+          {
+            "type": "look",
+            "variant": "switches"
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the groups the demo has nothing for",
+          "examples": true,
+          "region": ".screen-cell[data-block=\"menu\"]",
+          "with": {
+            "screens.cabinet.settings.blocks": [
+              {
+                "type": "menu"
+              }
+            ]
+          },
+          "values": [
+            [
+              {
+                "type": "menu",
+                "variant": "list"
+              }
+            ],
+            [
+              {
+                "type": "menu",
+                "variant": "chips"
+              }
+            ],
+            [
+              {
+                "type": "menu",
+                "variant": "showcase"
+              }
+            ]
+          ],
+          "same": {
+            "dark": [
+              {
+                "type": "menu",
+                "variant": "list"
+              }
+            ]
+          }
+        },
+        {
+          "what": "the width on a phone",
+          "values": [
+            [
+              {
+                "type": "profile",
+                "phone_width": 3
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "phone_width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "profile"
+          }
+        },
+        {
+          "what": "the width on a computer",
+          "device": "desktop",
+          "values": [
+            [
+              {
+                "type": "profile",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "profile"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.settings.desktop.blocks": {
+      "screen": "settings",
+      "viewport": "desktop",
+      "values": [
+        [
+          {
+            "type": "profile",
+            "variant": "pass",
+            "width": 2
+          },
+          {
+            "type": "account",
+            "width": 4,
+            "variant": "values"
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a computer",
+          "values": [
+            [
+              {
+                "type": "profile",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "profile",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "profile"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.support.blocks": {
+      "screen": "support",
+      "values": [
+        [
+          {
+            "type": "chat"
+          },
+          {
+            "type": "start"
+          },
+          {
+            "type": "list"
+          }
+        ],
+        [
+          {
+            "type": "list",
+            "variant": "statuses"
+          }
+        ],
+        [
+          {
+            "type": "help"
+          },
+          {
+            "type": "start"
+          },
+          {
+            "type": "list"
+          }
+        ],
+        [
+          {
+            "type": "list"
+          },
+          {
+            "type": "start"
+          }
+        ],
+        [
+          {
+            "type": "start"
+          },
+          {
+            "type": "list"
+          },
+          {
+            "type": "help",
+            "hidden": true
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a phone",
+          "values": [
+            [
+              {
+                "type": "start",
+                "phone_width": 3
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "phone_width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "start"
+          }
+        },
+        {
+          "what": "the width on a computer",
+          "device": "desktop",
+          "values": [
+            [
+              {
+                "type": "start",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "start"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.support.desktop.blocks": {
+      "screen": "support",
+      "viewport": "desktop",
+      "values": [
+        [
+          {
+            "type": "start"
+          },
+          {
+            "type": "list",
+            "width": 2
+          },
+          {
+            "type": "chat",
+            "width": 4
+          }
+        ]
+      ],
+      "claims": [
+        {
+          "what": "the width on a computer",
+          "values": [
+            [
+              {
+                "type": "start",
+                "width": 2
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "width": 3
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "width": 4
+              }
+            ],
+            [
+              {
+                "type": "start",
+                "width": 6
+              }
+            ]
+          ],
+          "check": {
+            "kind": "measure",
+            "what": "width",
+            "block": "start"
+          }
+        }
+      ]
+    },
+    "screens.cabinet.dialogs.place": {
+      "screen": "home",
+      "sample": true,
+      "values": ["center", "sheet", "page"],
+      "same": {
+        "dark": "center"
+      }
+    },
+    "screens.cabinet.dialogs.dim": {
+      "screen": "home",
+      "sample": true,
+      "values": [0, 28, 96]
+    },
+    "screens.cabinet.dialogs.blur": {
+      "screen": "home",
+      "sample": true,
+      "values": [4, 12, 24]
+    },
+    "screens.cabinet.dialogs.toasts": {
+      "screen": "home",
+      "action": "toast",
+      "values": [
+        "bottom-right",
+        "bottom-center",
+        "bottom-left",
+        "top-left",
+        "top-center",
+        "top-right"
+      ],
+      "same": {
+        "dark": "bottom-right"
+      },
+      "viewport": "desktop"
+    },
+    "screens.cabinet.bonuses.bonus_list": {
+      "screen": "invite",
+      "values": ["collapsed", "expanded", "list"],
+      "same": {
+        "dark": "collapsed"
+      },
+      "region": ".referral-bonus-list",
+      "open": ".referral-bonus-summary",
+      "threshold": 0.02
+    },
+    "screens.cabinet.bonuses.folded": {
+      "screen": "invite",
+      "values": [true, false],
+      "same": {
+        "dark": true
+      },
+      "region": ".referral-bonus-list"
+    },
+    "style.scheme": {
+      "screen": "home",
+      "values": ["light", "dark"],
+      "same": {
+        "dark": "dark"
+      }
+    },
+    "style.schemes": {
+      "screen": "settings",
+      "values": [["dark"], ["light"]]
+    },
+    "style.spacing.gap": {
+      "screen": "home",
+      "values": [0, 40],
+      "claims": [
+        {
+          "what": "as a distance: home",
+          "screen": "home",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        },
+        {
+          "what": "as a distance: devices",
+          "screen": "devices",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        },
+        {
+          "what": "as a distance: bonuses",
+          "screen": "invite",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        },
+        {
+          "what": "as a distance: settings",
+          "screen": "settings",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        },
+        {
+          "what": "as a distance: support",
+          "screen": "support",
+          "values": [0, 24, 40],
+          "check": {
+            "kind": "measure",
+            "what": "gap"
+          }
+        }
+      ]
+    },
+    "style.spacing.inner": {
+      "screen": "home",
+      "values": [3, 4, 5],
+      "same": {
+        "dark": 4
+      }
+    },
+    "style.spacing.pad": {
+      "screen": "home",
+      "values": [0, 32],
+      "claims": [
+        {
+          "what": "as a distance: home",
+          "screen": "home",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        },
+        {
+          "what": "as a distance: devices",
+          "screen": "devices",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        },
+        {
+          "what": "as a distance: bonuses",
+          "screen": "invite",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        },
+        {
+          "what": "as a distance: settings",
+          "screen": "settings",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        },
+        {
+          "what": "as a distance: support",
+          "screen": "support",
+          "values": [0, 8, 32],
+          "check": {
+            "kind": "measure",
+            "what": "edge"
+          }
+        }
+      ]
+    },
+    "style.spacing.top": {
+      "screen": "home",
+      "values": [0, 240],
+      "same": {
+        "dark": 0
+      }
+    },
+    "effects[].params.shape": {
+      "screen": "home",
+      "with": {
+        "effects[]": {
+          "id": "fall",
+          "when": "always",
+          "params": {
+            "shape": "snow",
+            "amount": "many"
+          }
+        }
+      },
+      "values": ["snow", "heart", "star", "gift", "bolt", "garland"],
+      "same": {
+        "dark": "snow"
+      },
+      "omit": {
+        "event": "the shape the event of a plugin says; tests of activeFalls (style.test.ts) and e2e/theme-fall.spec.ts give one"
+      }
+    },
+    "effects[].params.amount": {
+      "screen": "home",
+      "with": {
+        "effects[]": {
+          "id": "fall",
+          "when": "always",
+          "params": {
+            "shape": "snow"
+          }
+        }
+      },
+      "values": ["few", "many"],
+      "same": {
+        "dark": "few"
+      }
+    },
+    "effects[].params.layer": {
+      "screen": "home",
+      "with": {
+        "effects[]": {
+          "id": "fall",
+          "when": "always",
+          "params": {
+            "shape": "snow",
+            "amount": "many"
+          }
+        }
+      },
+      "region": "[data-part=\"home.subscription\"]",
+      "values": ["behind", "over"],
+      "same": {
+        "dark": "behind"
+      }
+    },
+    "style.background.media.figures": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "shapes",
+        "style.background.params.design": "figures"
+      },
+      "values": [["builtin:shield"], ["builtin:planet", "builtin:ring"]]
+    },
+    "style.background.params.tint": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "shapes",
+        "style.background.params.design": "figures",
+        "style.background.media.figures": ["builtin:heart"]
+      },
+      "values": ["theme", "own"],
+      "same": {
+        "dark": "theme"
+      }
+    },
+    "style.background.params.scale": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "shapes",
+        "style.background.params.design": "figures",
+        "style.background.media.figures": ["builtin:heart"]
+      },
+      "values": [60, 140]
+    },
+    "style.background.params.grain": {
+      "screen": "home",
+      "with": {
+        "style.background.kind": "shapes"
+      },
+      "values": ["none", "fine", "medium", "strong"],
+      "same": {
+        "dark": "fine"
+      },
+      "tone": 5,
+      "threshold": 0.02
+    }
+  }
+}

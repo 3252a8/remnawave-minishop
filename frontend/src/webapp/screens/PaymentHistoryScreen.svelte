@@ -156,7 +156,7 @@
 </script>
 
 <main class="content with-nav payment-history-screen">
-  <Card class="payment-history-heading">
+  <Card data-part="payments.heading" class="payment-history-heading">
     <ScreenHeading
       title={t("wa_payment_history_title")}
       subtitle={t("wa_payment_history_hint")}
@@ -372,7 +372,7 @@
     max-width: 100%;
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--role-radius-pill, 999px);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -392,8 +392,8 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
-    padding: 16px;
+    gap: var(--role-space-3, 12px);
+    padding: var(--role-space-4, 16px);
   }
   :global(.payment-history-empty) {
     text-align: center;
@@ -411,6 +411,10 @@
     align-items: center;
     gap: 8px 12px;
     padding: 12px 14px;
+  }
+  /* A payment stands on the page as a card does: with the shadow a theme gives the cards. */
+  :global([data-shadow="own"]) .payment-history-list.cards .ph-row {
+    box-shadow: var(--theme-shadow);
   }
   .payment-history-list.cards .ph-row > td {
     display: block;

@@ -3,6 +3,7 @@ import { listenForInstall } from "./lib/webapp/pwaInstall.svelte";
 import { readJsonScript } from "./lib/webapp/browser.js";
 import { createI18n } from "./lib/webapp/i18n.js";
 import { createApiClient } from "./lib/webapp/publicApi.js";
+import { lookStyleSheetHref } from "./lib/theme/looks";
 import { computeThemeView } from "./lib/webapp/themeView.js";
 
 import App from "./App.svelte";
@@ -21,6 +22,7 @@ import {
   informationPagePathFromLocation,
 } from "./lib/webapp/informationPages.js";
 import { stripRoutePrefix } from "./lib/webapp/routes.js";
+import { applyThemeRootTokens } from "./lib/webapp/shellEffects";
 import type { WebappMockSource } from "./lib/webapp/types";
 import "./styles.css";
 import {
@@ -182,6 +184,8 @@ async function bootstrap(): Promise<void> {
         primaryColor: String(DEV_MOCK.config.primaryColor || "#00fe7a"),
         userThemeModeEnabled: false,
       });
+      // The server writes the theme's attributes on <html>; the demo has no server.
+      applyThemeRootTokens(theme.shellStyle, theme.shellThemeClass, theme.shellLookAttributes);
       mount(InformationPageApp, {
         target,
         props: {
@@ -193,6 +197,11 @@ async function bootstrap(): Promise<void> {
           shellThemeClass: theme.shellThemeClass,
           shellToneClass: theme.shellToneClass,
           themeCssHref: theme.shellThemeCssHref || "",
+          shellLookAttributes: theme.shellLookAttributes,
+          themeEntry: theme.effectiveThemeEntry,
+          lookStyleSheetHrefs: theme.shellLookStyleSheets.map((name) =>
+            lookStyleSheetHref(name, String(DEV_MOCK.config.lookStyleSheetsVersion || ""))
+          ),
           t: i18n.t,
         },
       });

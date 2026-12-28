@@ -33,6 +33,21 @@ const gift = (id: number, status = "ready"): GiftView => ({
   extends_subscription: false,
 });
 let gifts = [gift(4101), gift(4100, "activated")];
+/** Of every kind (`?gift_demo=several`): a long name, one opened, one taken back. */
+const several = [
+  gift(4204, "revoked"),
+  { ...gift(4203, "activated"), tariff_title: "Стандарт", duration_days: 30, bonus_days: 0 },
+  {
+    ...gift(4202),
+    tariff_title: "Семейный безлимитный для всей семьи",
+    devices: 0,
+    regular_limit_gb: 0,
+    premium_unlimited: true,
+    delivery_status: "failed",
+  },
+  { ...gift(4201, "activating"), recipient_email: null },
+  gift(4200, "activated"),
+];
 const claimed = new Set<string>();
 let nextId = 4200;
 type AdminGift = components["schemas"]["AdminGiftView"];
@@ -246,11 +261,15 @@ export function giftsDemoResponse(path: string, options: RequestInit, fullPath =
       gifts:
         demo === "empty" || demo === "disabled-empty"
           ? []
-          : gifts.map((item) =>
-              demo === "email-failed" && item.status === "ready"
-                ? { ...item, delivery_status: "failed", delivered_at: null }
-                : item
-            ),
+          : demo === "one"
+            ? gifts.slice(0, 1)
+            : demo === "several" || demo === "three"
+              ? several.slice(0, demo === "three" ? 3 : undefined)
+              : gifts.map((item) =>
+                  demo === "email-failed" && item.status === "ready"
+                    ? { ...item, delivery_status: "failed", delivered_at: null }
+                    : item
+                ),
     };
   if (path === "/gifts/options")
     return {

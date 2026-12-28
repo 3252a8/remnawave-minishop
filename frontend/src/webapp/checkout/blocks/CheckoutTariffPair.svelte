@@ -9,8 +9,8 @@
     type CheckoutTariffFact,
     type CheckoutTariffOption,
   } from "../checkoutTariffs.js";
-  import { longestWord } from "../leadPrint.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { longestWord } from "../../parts/leadPrint.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import CheckoutTariffPicture from "./CheckoutTariffPicture.svelte";
 
   // A tariff change as two cards: the customer's tariff, an arrow and the new

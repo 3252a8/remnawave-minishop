@@ -33,7 +33,7 @@
     grid-template-columns: minmax(0, 440px);
     place-content: safe center;
     justify-items: center;
-    gap: 24px;
+    gap: var(--role-space-6, 24px);
     padding: 32px 20px;
     box-sizing: border-box;
   }
@@ -58,7 +58,7 @@
   .maintenance-copy {
     display: grid;
     justify-items: center;
-    gap: 16px;
+    gap: var(--role-space-4, 16px);
     text-align: center;
   }
   .maintenance-icon {

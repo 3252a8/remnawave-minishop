@@ -22,6 +22,8 @@
 
 <span
   data-slot="badge"
+  data-part="chip"
+  data-part-base="chip"
   class={cn(
     "admin-cn-badge",
     wrap && "admin-cn-badge-wrap",

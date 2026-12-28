@@ -10,10 +10,10 @@
   import { trafficUnitLabel } from "$lib/webapp/trafficUnit.svelte.js";
   import type { Translate } from "$lib/webapp/types.js";
   import type { AddonResult } from "../addonResult.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
-  import type { PlateCell } from "../plateCells.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
+  import type { PlateCell } from "../../parts/plate.js";
   import { placesScale } from "../plateScale.js";
-  import CheckoutLead from "./CheckoutLead.svelte";
+  import CheckoutLead from "../../parts/CheckoutLead.svelte";
 
   // What the limit becomes with the chosen package: "3 → 6 devices". The places
   // are drawn only while the biggest package fits them too, so choosing another

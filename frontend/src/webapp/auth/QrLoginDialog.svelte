@@ -155,7 +155,7 @@
   .qr-login {
     display: grid;
     justify-items: center;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     min-width: 0;
   }
   .qr-login-wait {

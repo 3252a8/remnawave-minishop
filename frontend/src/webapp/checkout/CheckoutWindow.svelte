@@ -23,8 +23,8 @@
     pictureAccent,
     pictureView,
     type CheckoutTone,
-  } from "$lib/checkout/pictures.js";
-  import { createCheckoutHaptics, provideCheckoutHaptics } from "$lib/checkout/haptics.js";
+  } from "$lib/appearance/art/pictures.js";
+  import { createCheckoutHaptics, provideCheckoutHaptics } from "$lib/appearance/haptics.js";
   import type { TariffLimitFact } from "$lib/webapp/tariffs.js";
   import type { Translate } from "$lib/webapp/types.js";
   import { termRingLevel, type CheckoutTerm } from "$lib/checkout/endDate.js";
@@ -43,21 +43,21 @@
   import { checkoutFocus, focusedBlock } from "./checkoutFocus.js";
   import { picturedTariffs, tariffPicture, twoDigits } from "./checkoutPictures.js";
   import { glideBlocks } from "./blockGlide.js";
-  import { createCheckoutTone } from "./checkoutTone.svelte.js";
+  import { createCheckoutTone } from "../parts/checkoutTone.svelte.js";
   import { measurePictureRoom } from "./pictureRoom.js";
   import { hintOnce } from "./hintOnce.js";
   import { moreBelow } from "./moreBelow.js";
   import { orderAir } from "./orderAir.js";
   import { measureTextZoom } from "./textZoom.js";
-  import { createPosterPager } from "./posterPager.svelte.js";
-  import { provideCheckoutFrame, type CheckoutFrame } from "./checkoutFrame.js";
+  import { createPosterPager } from "../parts/posterPager.svelte.js";
+  import { provideCheckoutFrame, type CheckoutFrame } from "../parts/checkoutFrame.js";
   import CheckoutBackdrop from "./blocks/CheckoutBackdrop.svelte";
   import CheckoutCurrentTariff from "./blocks/CheckoutCurrentTariff.svelte";
   import CheckoutHeaderBlock from "./blocks/CheckoutHeaderBlock.svelte";
-  import CheckoutLead from "./blocks/CheckoutLead.svelte";
+  import CheckoutLead from "../parts/CheckoutLead.svelte";
   import CheckoutLimitsBlock from "./blocks/CheckoutLimitsBlock.svelte";
-  import CheckoutScene from "./blocks/CheckoutScene.svelte";
-  import CheckoutStage from "./blocks/CheckoutStage.svelte";
+  import CheckoutScene from "../parts/CheckoutScene.svelte";
+  import CheckoutStage from "../parts/CheckoutStage.svelte";
   import CheckoutTariffPoster from "./blocks/CheckoutTariffPoster.svelte";
   import CheckoutTariffChoice from "./blocks/CheckoutTariffChoice.svelte";
   import CheckoutTextBlock from "./blocks/CheckoutTextBlock.svelte";

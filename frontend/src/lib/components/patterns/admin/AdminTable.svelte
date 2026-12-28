@@ -127,7 +127,7 @@
     display: grid;
     gap: 10px;
     padding: 16px;
-    border: 1px solid var(--border);
+    border: var(--theme-border-width, 1px) solid var(--theme-border-color, var(--border));
     border-radius: var(--radius-inner);
     background: var(--panel);
   }

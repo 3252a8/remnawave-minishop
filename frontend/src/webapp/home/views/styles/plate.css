@@ -1,0 +1,163 @@
+/* One large figure with its unit under it: as high as the words beside, and no wider than its
+   digits need. The unit is the number's, the words stand apart from both. */
+.home-large {
+  --digit: var(--sub-digit, 0.62);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sub-apart) 22px;
+}
+
+.home-large-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-width: 150px;
+}
+
+.home-large-figure b {
+  margin-inline-start: -0.04em;
+  font-family: var(--font-display, inherit);
+  font-size: min(84px, calc(140px / (var(--letters) * var(--digit))));
+  font-weight: 800;
+  line-height: 0.86;
+  letter-spacing: -0.04em;
+}
+
+.home-large-figure span {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.home-large-text {
+  min-width: 0;
+}
+
+.home-large > .home-meter {
+  grid-column: 1 / -1;
+}
+
+/* A word in place of the number: a row of its own, the rest under it. */
+.home-large.is-word {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 12px;
+}
+
+.home-large.is-word > .home-large-figure {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+.home-large.is-word .home-large-figure b {
+  font-size: min(58px, calc(100cqi / (var(--letters) * 0.68)));
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+@container (min-width: 440px) {
+  .home-large {
+    column-gap: 28px;
+  }
+
+  .home-large .home-name {
+    font-size: 20px;
+  }
+}
+
+/* The action the state asks for takes a row of its own under the number and the words. */
+@container (max-width: 439.98px) {
+  .home-large:not(.is-word) > .home-act.is-main {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+/* A narrow card: the words under the number, the quiet action at the end of its row. */
+@container (max-width: 299.98px) {
+  .home-large {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .home-large-figure b {
+    font-size: min(84px, calc((100cqi - 110px) / (var(--letters) * var(--digit))));
+  }
+
+  .home-large-figure {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: 6px 8px;
+    max-width: none;
+  }
+
+  .home-large-figure span {
+    font-size: 16px;
+  }
+
+  .home-large > .home-large-text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 4px;
+    column-gap: 14px;
+  }
+
+  .home-large > .home-act.is-main {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+/* Only the tariff is under the number: the action stands at the end of both. */
+@container (min-width: 200px) and (max-width: 299.98px) {
+  .home-large:not(.is-word):not(:has(.home-given)) > .home-act:not(.is-main) {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  .home-large:not(.is-word):not(:has(.home-given)):has(> .home-act:not(.is-main))
+    > .home-large-text {
+    grid-column: 1;
+  }
+}
+
+/* With the action in a row of its own the words stand beside the number here too. */
+@container (min-width: 200px) and (max-width: 299.98px) {
+  .home-large:not(.is-word):has(> .home-act.is-main) {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    column-gap: 18px;
+
+    .home-large-figure {
+      flex-flow: column;
+      align-items: flex-start;
+      max-width: 112px;
+    }
+
+    .home-large-figure b {
+      font-size: min(80px, calc(102px / (var(--letters) * var(--digit))));
+    }
+
+    > .home-large-text {
+      grid-column: 2;
+      grid-row: 1;
+      margin-top: 0;
+    }
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-large-figure b {
+    margin-inline-start: 0;
+    font-size: min(68px, calc((100cqi - 54px) / (var(--letters) * var(--digit))));
+  }
+
+  .home-large > .home-act:not(.is-main) {
+    gap: 0;
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+}

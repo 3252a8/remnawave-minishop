@@ -42,6 +42,8 @@
 
 <div
   bind:this={ref}
+  data-part="plate"
+  data-part-base="plate"
   {...rest}
   class={[
     cn("ui-plate", arrow !== "none" && `ui-plate--arrow-${arrow}`, className),

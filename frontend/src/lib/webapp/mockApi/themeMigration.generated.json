@@ -1,0 +1,224 @@
+{
+  "ocean": {
+    "name": "Океан",
+    "builder": {
+      "based_on": "dark",
+      "name": "Океан",
+      "style": {
+        "tokens": {
+          "accent": "#39bce0",
+          "bg": "#0c1b2a",
+          "text": "#edf9ff"
+        },
+        "variants": {
+          "light": {
+            "tokens": {
+              "bg": "#faf6ef",
+              "panel": "#111820",
+              "panel_2": "#0b1118",
+              "panel_3": "#17212b",
+              "border": "rgba(255, 255, 255, 0.12)",
+              "border_strong": "rgba(255, 255, 255, 0.2)",
+              "text": "#29231b",
+              "muted": "#a9b4b0",
+              "dim": "#7a8480",
+              "danger": "#ff6b6b",
+              "blue": "#2d9cff",
+              "radius": "8px",
+              "danger_text": "#ffb4b4",
+              "danger_soft": "color-mix(in srgb, var(--danger) 12%, var(--panel))",
+              "danger_border": "color-mix(in srgb, var(--danger) 34%, var(--border))",
+              "success": "#3ecf8e",
+              "success_text": "#7ff0b9",
+              "success_soft": "color-mix(in srgb, var(--success) 12%, var(--panel))",
+              "success_border": "color-mix(in srgb, var(--success) 34%, var(--border))",
+              "warning": "#ffd166",
+              "warning_text": "#ffd166",
+              "warning_soft": "color-mix(in srgb, var(--warning) 12%, var(--panel))",
+              "warning_border": "color-mix(in srgb, var(--warning) 34%, var(--border))",
+              "info": "#2d9cff",
+              "info_text": "#8ed0ff",
+              "info_soft": "color-mix(in srgb, var(--info) 12%, var(--panel))",
+              "info_border": "color-mix(in srgb, var(--info) 34%, var(--border))",
+              "accent_contrast": "#03100a",
+              "surface_sheen": "rgba(255, 255, 255, 0.055)",
+              "surface_sheen_soft": "rgba(255, 255, 255, 0.018)",
+              "surface_hover": "rgba(255, 255, 255, 0.04)",
+              "surface_muted": "rgba(255, 255, 255, 0.035)",
+              "surface_subtle": "rgba(255, 255, 255, 0.03)",
+              "surface_subtle_border": "rgba(255, 255, 255, 0.1)",
+              "overlay_scrim": "rgba(0, 0, 0, 0.56)",
+              "nav_bg": "rgba(7, 12, 17, 0.88)",
+              "rail_bg": "rgba(7, 12, 17, 0.55)",
+              "shadow_soft": "0 18px 48px rgba(0, 0, 0, 0.22)",
+              "shadow_strong": "0 26px 70px rgba(0, 0, 0, 0.46)",
+              "shadow_popover": "0 20px 34px rgba(0, 0, 0, 0.42)",
+              "inset_highlight": "rgba(255, 255, 255, 0.05)",
+              "color_scheme": "dark"
+            }
+          }
+        },
+        "scheme": "dark"
+      },
+      "migrated_css": true
+    },
+    "migrated_css": "html.theme-key-ocean .card {\n  border-color: color-mix(in srgb, var(--accent) 27%, transparent);\n}\n",
+    "report": {
+      "moved": {
+        "tokens": 1
+      },
+      "settings": 47,
+      "left": [
+        {
+          "code": "rules",
+          "section": "general",
+          "count": 1,
+          "selectors": ["html.theme-key-ocean .card"],
+          "files": [],
+          "name": "",
+          "description": "",
+          "similar_effect": false
+        }
+      ],
+      "declarations": 2,
+      "taken": 1,
+      "replaced": 1,
+      "remaining": 1
+    }
+  },
+  "paper": {
+    "name": "Бумага",
+    "builder": {
+      "based_on": "dark",
+      "name": "Бумага",
+      "style": {
+        "tokens": {
+          "accent": "#946c38",
+          "bg": "#0c1b2a",
+          "text": "#edf9ff"
+        },
+        "variants": {
+          "light": {
+            "tokens": {
+              "bg": "#faf6ef",
+              "panel": "#111820",
+              "panel_2": "#0b1118",
+              "panel_3": "#17212b",
+              "border": "rgba(255, 255, 255, 0.12)",
+              "border_strong": "rgba(255, 255, 255, 0.2)",
+              "text": "#29231b",
+              "muted": "#a9b4b0",
+              "dim": "#7a8480",
+              "danger": "#ff6b6b",
+              "blue": "#2d9cff",
+              "radius": "8px",
+              "danger_text": "#ffb4b4",
+              "danger_soft": "color-mix(in srgb, var(--danger) 12%, var(--panel))",
+              "danger_border": "color-mix(in srgb, var(--danger) 34%, var(--border))",
+              "success": "#3ecf8e",
+              "success_text": "#7ff0b9",
+              "success_soft": "color-mix(in srgb, var(--success) 12%, var(--panel))",
+              "success_border": "color-mix(in srgb, var(--success) 34%, var(--border))",
+              "warning": "#ffd166",
+              "warning_text": "#ffd166",
+              "warning_soft": "color-mix(in srgb, var(--warning) 12%, var(--panel))",
+              "warning_border": "color-mix(in srgb, var(--warning) 34%, var(--border))",
+              "info": "#2d9cff",
+              "info_text": "#8ed0ff",
+              "info_soft": "color-mix(in srgb, var(--info) 12%, var(--panel))",
+              "info_border": "color-mix(in srgb, var(--info) 34%, var(--border))",
+              "accent_contrast": "#03100a",
+              "surface_sheen": "rgba(255, 255, 255, 0.055)",
+              "surface_sheen_soft": "rgba(255, 255, 255, 0.018)",
+              "surface_hover": "rgba(255, 255, 255, 0.04)",
+              "surface_muted": "rgba(255, 255, 255, 0.035)",
+              "surface_subtle": "rgba(255, 255, 255, 0.03)",
+              "surface_subtle_border": "rgba(255, 255, 255, 0.1)",
+              "overlay_scrim": "rgba(0, 0, 0, 0.56)",
+              "nav_bg": "rgba(7, 12, 17, 0.88)",
+              "rail_bg": "rgba(7, 12, 17, 0.55)",
+              "shadow_soft": "0 18px 48px rgba(0, 0, 0, 0.22)",
+              "shadow_strong": "0 26px 70px rgba(0, 0, 0, 0.46)",
+              "shadow_popover": "0 20px 34px rgba(0, 0, 0, 0.42)",
+              "inset_highlight": "rgba(255, 255, 255, 0.05)",
+              "color_scheme": "dark"
+            }
+          }
+        },
+        "scheme": "dark"
+      },
+      "migrated_css": true
+    },
+    "migrated_css": "html.theme-key-paper .card {\n  border-color: color-mix(in srgb, var(--accent) 27%, transparent);\n}\n",
+    "report": {
+      "moved": {
+        "tokens": 1
+      },
+      "settings": 47,
+      "left": [
+        {
+          "code": "rules",
+          "section": "general",
+          "count": 1,
+          "selectors": ["html.theme-key-paper .card"],
+          "files": [],
+          "name": "",
+          "description": "",
+          "similar_effect": false
+        }
+      ],
+      "declarations": 2,
+      "taken": 1,
+      "replaced": 1,
+      "remaining": 1
+    }
+  },
+  "tilt": {
+    "name": "Tilt",
+    "builder": {
+      "based_on": "dark",
+      "name": "Tilt",
+      "style": {
+        "tokens": {
+          "accent": "#38a4c8",
+          "bg": "#10141d",
+          "text": "#f3f6fc"
+        },
+        "scheme": "dark",
+        "schemes": ["dark"]
+      },
+      "migrated_css": true
+    },
+    "migrated_css": "html.theme-key-tilt .card {\n  border: 1px solid #799ab744;\n}\n",
+    "report": {
+      "moved": {},
+      "settings": 6,
+      "left": [
+        {
+          "code": "script",
+          "section": "backdrop",
+          "count": 1,
+          "selectors": [],
+          "files": [],
+          "name": "",
+          "description": "",
+          "similar_effect": false
+        },
+        {
+          "code": "rules",
+          "section": "general",
+          "count": 1,
+          "selectors": ["html.theme-key-tilt .card"],
+          "files": [],
+          "name": "",
+          "description": "",
+          "similar_effect": false
+        }
+      ],
+      "declarations": 1,
+      "taken": 0,
+      "replaced": 0,
+      "remaining": 1
+    }
+  }
+}

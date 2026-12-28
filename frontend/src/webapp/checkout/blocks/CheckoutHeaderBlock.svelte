@@ -3,7 +3,7 @@
   import type { Translate } from "$lib/webapp/types.js";
   import { prefersReducedMotion } from "svelte/motion";
   import { cubicOut } from "svelte/easing";
-  import { captionLines, WIDE_CAPTION_LINE } from "../leadPrint.js";
+  import { captionLines, WIDE_CAPTION_LINE } from "../../parts/leadPrint.js";
 
   let {
     view = "bar",

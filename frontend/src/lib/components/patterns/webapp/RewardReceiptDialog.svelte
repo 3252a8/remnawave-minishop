@@ -111,7 +111,7 @@
   .receipt,
   .receipt-details {
     display: grid;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     min-width: 0;
   }
   h3,
@@ -140,8 +140,8 @@
     align-items: center;
     gap: 10px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 8px 12px;
+    border-radius: var(--role-radius-tile, var(--radius));
+    padding: var(--role-space-2, 8px) var(--role-space-3, 12px);
     overflow-wrap: anywhere;
   }
 </style>

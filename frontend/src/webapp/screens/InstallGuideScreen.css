@@ -1,6 +1,6 @@
 .install-layout {
   display: grid;
-  gap: 16px;
+  gap: var(--role-space-4, 16px);
   padding: 18px 16px 96px;
 }
 
@@ -21,7 +21,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .install-topbar.public {
@@ -58,7 +58,7 @@
   min-height: min(360px, 48dvh);
   place-items: center;
   align-content: center;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
@@ -69,7 +69,7 @@
 }
 
 .install-content-stage {
-  gap: 16px;
+  gap: var(--role-space-4, 16px);
 }
 
 .install-app-picker.card-compact {
@@ -79,8 +79,8 @@
 
 .install-selector-block {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--role-space-2, 8px);
+  padding: var(--role-space-3, 12px);
 }
 
 .install-selector-block + .install-selector-block {
@@ -88,7 +88,7 @@
 }
 
 [data-install-recommended] {
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 10%, var(--role-surface-raised, var(--panel)));
 }
 
 .install-section-title {
@@ -105,7 +105,7 @@
 .install-apps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .install-apps.apps-mobile-remainder-one button:last-child {
@@ -119,7 +119,7 @@
   gap: 9px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 88%, transparent);
   color: var(--text);
   padding: 10px;
   font: inherit;
@@ -136,12 +136,12 @@
 }
 
 [data-install-recommended] .install-apps button:where(:not(.active)) {
-  background: color-mix(in srgb, var(--panel) 46%, transparent);
+  background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 46%, transparent);
 }
 
 .install-apps button.active {
   border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 12%, var(--role-surface-raised, var(--panel)));
   box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 12%, transparent);
   transform: translateY(-1px);
 }
@@ -165,9 +165,9 @@
   min-height: 48px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 88%, transparent);
   color: var(--text);
-  padding: 0 12px;
+  padding: 0 var(--role-space-3, 12px);
   font: inherit;
   text-align: left;
   box-shadow: var(--shadow-soft);
@@ -209,7 +209,7 @@
   box-shadow: var(--shadow-popover);
   overflow: hidden;
   box-sizing: border-box;
-  animation: dropdown-enter 0.16s ease-out both;
+  animation: dropdown-enter var(--role-motion-base, 0.16s) ease-out both;
 }
 
 .install-platform-viewport {
@@ -221,7 +221,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   min-height: 40px;
   border-radius: var(--radius-inner);
   padding: 8px 9px;
@@ -255,7 +255,7 @@
 .install-apps button > span {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .install-svg,
@@ -303,12 +303,12 @@
 .install-step {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .install-subscription-card {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   justify-self: stretch;
   transition:
     border-color 0.18s ease,
@@ -330,7 +330,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   padding: 2px 0 12px;
   border-bottom: 1px solid var(--border);
 }
@@ -467,7 +467,7 @@
 .install-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   padding-top: 3px;
 }
 
@@ -478,7 +478,7 @@
 .install-subscription-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   align-content: start;
   padding-top: 0;
 }
@@ -510,12 +510,12 @@
 @media (hover: hover) {
   .install-apps button:hover {
     border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
-    background: color-mix(in srgb, var(--text) 4%, var(--panel));
+    background: color-mix(in srgb, var(--text) 4%, var(--role-surface-raised, var(--panel)));
     transform: translateY(-1px);
   }
 
   .install-apps button.active:hover {
-    background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+    background: color-mix(in srgb, var(--accent) 15%, var(--role-surface-raised, var(--panel)));
     transform: translateY(-2px);
   }
 }
@@ -557,7 +557,7 @@
     width: fit-content;
     max-width: 100%;
     justify-self: center;
-    padding: 16px;
+    padding: var(--role-space-4, 16px);
   }
 
   .install-subscription-header,

@@ -12,11 +12,12 @@ import stage from "./checkout-stage.css?inline";
 import surface from "./checkout-surface.css?inline";
 import screens from "./checkout-screens.css?inline";
 import large from "./checkout-large.css?inline";
+import termBar from "../parts/term-bar.css?inline";
 
 /** Adds the styles once for the page, the admin bundle's preview included. */
 export function installCheckoutStyles(): void {
   installInlineStyles(
     "checkout-template-styles",
-    [base, frame, tariffs, poster, stage, surface, screens, large].join("\n")
+    [base, frame, tariffs, termBar, poster, stage, surface, screens, large].join("\n")
   );
 }

@@ -40,7 +40,11 @@ describe("shell effects", () => {
   it("mirrors theme tokens onto the document element and drops stale ones", () => {
     const properties = new Map<string, string>();
     const classes = new Set<string>();
+    const attributes = new Map<string, string>([["data-density", "compact"]]);
     const documentElement = {
+      getAttribute: (name: string) => attributes.get(name) ?? null,
+      setAttribute: (name: string, value: string) => void attributes.set(name, value),
+      removeAttribute: (name: string) => void attributes.delete(name),
       style: {
         setProperty: (name: string, value: string) => void properties.set(name, value),
         removeProperty: (name: string) => void properties.delete(name),
@@ -59,6 +63,17 @@ describe("shell effects", () => {
     expect(properties.get("--accent")).toBe("#00fe7a");
     expect(properties.get("--font-sans")).toBe("Inter, Arial, sans-serif");
     expect(classes).toEqual(new Set(["theme-key-dark", "theme-variant-dark"]));
+    // A theme without settings: no look attributes, not even the server's first-frame ones.
+    expect(attributes.size).toBe(0);
+
+    applyThemeRootTokens("--accent:#00fe7a", "theme-key-ascii", {
+      "data-look-surface": "ascii",
+      "data-motion": "none",
+    });
+    expect(Object.fromEntries(attributes)).toEqual({
+      "data-look-surface": "ascii",
+      "data-motion": "none",
+    });
 
     // Switching to a theme that does not define --bg must not leave the old
     // value behind on the document element.
@@ -66,6 +81,7 @@ describe("shell effects", () => {
     expect(properties.get("--accent")).toBe("#10b981");
     expect(properties.has("--bg")).toBe(false);
     expect(classes).toEqual(new Set(["theme-key-windows95", "theme-variant-light"]));
+    expect(attributes.size).toBe(0);
   });
 
   it("clears a stale inline body background for CSS-file themes", () => {

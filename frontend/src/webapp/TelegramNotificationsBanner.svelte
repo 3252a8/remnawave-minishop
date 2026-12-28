@@ -38,6 +38,7 @@
 
 {#if isBlocked || !dismissals || dismissals.isVisible(bannerKey)}
   <Card
+    data-part="home.notifications"
     class={`telegram-notifications-card attention-wrap${isBlocked ? " is-blocked" : dismissals ? " is-dismissible" : ""}`}
   >
     {#if isBlocked}<AttentionDot class="telegram-notifications-dot" />{/if}

@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { EmptyCard, PaymentMethodPicker } from "$components/patterns/webapp/index.js";
   import type { CheckoutLayout } from "$lib/checkout/layout.js";
-  import { createCheckoutHaptics } from "$lib/checkout/haptics.js";
+  import { createCheckoutHaptics } from "$lib/appearance/haptics.js";
   import {
     currentCheckoutDevice,
     localizedText,
@@ -25,7 +25,7 @@
   import CheckoutMethodChoice from "./blocks/CheckoutMethodChoice.svelte";
   import CheckoutStrategy from "./blocks/CheckoutStrategy.svelte";
   import CheckoutTariffPair from "./blocks/CheckoutTariffPair.svelte";
-  import type { CheckoutTone } from "$lib/checkout/pictures.js";
+  import type { CheckoutTone } from "$lib/appearance/art/pictures.js";
   import { colouredTariffs } from "./checkoutAccent.js";
   import { picturedTariffs } from "./checkoutPictures.js";
   import { buildTariffOptions, priceMethod } from "./checkoutTariffs.js";

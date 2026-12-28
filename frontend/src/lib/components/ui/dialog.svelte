@@ -14,6 +14,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { fade, fly } from "svelte/transition";
   import Button from "./button.svelte";
+  import { dialogLookReader } from "./dialogLook";
   import ScrollArea from "./scroll-area.svelte";
 
   type FadeParams = Parameters<typeof fade>[1];
@@ -72,12 +73,19 @@
     headerContent,
     footer,
     children,
-    variant = "center",
+    variant: ownVariant,
     motion = "smooth",
     contained = false,
     animateHeight = false,
     cardAttributes = {},
   }: Props = $props();
+
+  // A dialog that names no variant opens where the cabinet's theme says (dialogLook.ts).
+  const readLook = dialogLookReader();
+  const look = $derived(readLook?.());
+  const variant = $derived<DialogVariant>(ownVariant ?? (look?.place || "center"));
+  /** The theme styles the cabinet's windows: the shade under them is its own. */
+  const themed = $derived(!ownVariant && Boolean(look?.styled));
 
   // Default dialogs keep their exact motion; checkout windows choose theirs.
   // Reduced motion leaves only fades for the new variants.
@@ -146,6 +154,16 @@
     if (contained) return;
     handleDialogFocusTrap(event, card, onclose);
   }
+  // A control that goes with its own press (a refused file, an undone step) leaves the
+  // focus to the page: the keys are still for the window that lies on top. A key pressed in
+  // something over the window (a picture, a menu) is not: that is what it was meant for.
+  function handleLostFocus(event: KeyboardEvent) {
+    if (!open || contained || event.target !== document.body) return;
+    // A picture opened from a window is the browser's own dialog, over all of these.
+    if (document.querySelector("dialog[open]")) return;
+    const windows = document.querySelectorAll('.dialog[aria-modal="true"]');
+    if (windows[windows.length - 1] === overlay) handleDialogFocusTrap(event, card, onclose);
+  }
 
   $effect(() => {
     if (!open || !focusOnOpen) return;
@@ -175,6 +193,8 @@
   });
 </script>
 
+<svelte:window onkeydown={handleLostFocus} />
+
 {#if open}
   <Portal disabled={!portal || contained}>
     <div
@@ -189,6 +209,7 @@
           "dialog--contained": contained,
         },
       ]}
+      data-theme-dialog={themed ? "" : undefined}
       role="dialog"
       aria-modal={contained ? undefined : "true"}
       aria-label={title}
@@ -208,6 +229,8 @@
       <section
         bind:this={card}
         class={cn("dialog-card", footer && "dialog-card-with-footer", className)}
+        data-part={variant === "sheet" ? "sheet" : "dialog"}
+        data-part-base={variant === "sheet" ? "sheet" : "dialog"}
         data-dialog-title={headerContent ? title : undefined}
         {...cardAttributes}
         style={[cardAttributes.style, dragOffset ? `translate: 0 ${dragOffset}px` : ""]

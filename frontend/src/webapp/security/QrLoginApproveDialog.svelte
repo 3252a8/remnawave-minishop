@@ -209,7 +209,7 @@
 <style>
   .qr-approve {
     display: grid;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     min-width: 0;
   }
   .qr-approve-wait {
@@ -222,13 +222,13 @@
   }
   .qr-approve-facts {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     margin: 0;
   }
   .qr-approve-facts div {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
   .qr-approve-facts dt {
     color: var(--muted);
@@ -255,6 +255,6 @@
   .qr-approve-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
 </style>

@@ -111,10 +111,10 @@
 <style>
   :global(.dialog-card.trial-captcha-dialog) {
     width: min(100%, 420px);
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     padding: 22px;
     border-radius: 16px;
-    background: var(--panel);
+    background: var(--role-surface-raised, var(--panel));
     background-image: none;
   }
 
@@ -125,7 +125,7 @@
   }
 
   :global(.trial-captcha-dialog .dialog-title-with-icon) {
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     align-items: center;
   }
 
@@ -155,7 +155,7 @@
   .trial-captcha-body {
     display: grid;
     min-width: 0;
-    gap: 16px;
+    gap: var(--role-space-4, 16px);
     padding: 0;
   }
 
@@ -181,7 +181,7 @@
   :global(.trial-captcha-dialog .trial-captcha-refresh) {
     min-height: 36px;
     gap: 6px;
-    padding: 0 4px;
+    padding: 0 var(--role-space-1, 4px);
     background: transparent;
     background-image: none;
     color: var(--muted);
@@ -212,7 +212,7 @@
     place-items: center;
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--role-radius-control, 12px);
     color: var(--muted);
     background: var(--surface-subtle);
   }
@@ -226,7 +226,7 @@
 
   .trial-captcha-field {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     font-size: 13px;
     font-weight: 650;
   }
@@ -236,7 +236,7 @@
     padding: 10px 16px 10px calc(16px + 0.14em);
     border: 2px solid var(--border-strong);
     border-radius: 12px;
-    background: var(--panel-2);
+    background: var(--role-surface-sunken, var(--panel-2));
     color: var(--text);
     font-family: var(--font-mono);
     font-size: 28px;
@@ -341,8 +341,8 @@
 
   @media (max-height: 560px) {
     :global(.dialog-card.trial-captcha-dialog) {
-      gap: 8px;
-      padding: 16px;
+      gap: var(--role-space-2, 8px);
+      padding: var(--role-space-4, 16px);
     }
 
     .trial-captcha-body {

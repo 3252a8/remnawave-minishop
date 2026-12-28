@@ -1,0 +1,99 @@
+/*
+ * The hero of the home screen (layout.home.hero, webapp/home/views/HomeHeroView.svelte): the
+ * box the checkout window gives its stage and its picture, here given by the block, and the
+ * frames of the customer's state. In the sheets of the two views a hero draws with
+ * (HERO_VIEW_SHEETS, lib/theme/hero.ts).
+ */
+
+.home-hero-frame,
+.home-hero-own {
+  --co-edge: 16px;
+  --co-ink-mix: 100%;
+  display: block;
+}
+
+.home-stage {
+  --co-stage-top: 8px;
+  --co-stage-end: 200px;
+  --co-sky: transparent;
+  position: relative;
+  height: 210px;
+}
+
+.home-stage .co-scene {
+  z-index: 0;
+}
+
+.home-poster {
+  --co-picture-end: 210px;
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: 250px;
+}
+
+.home-poster .co-scene {
+  z-index: 0;
+}
+
+.home-hero-frame,
+.home-hero-own {
+  height: 100%;
+  overflow: hidden;
+  /* A view has no roles of the cabinet, as the window has them: the block gives its own. */
+  border-radius: inherit;
+}
+.home-hero-own {
+  background: var(--hero-own, none) center / contain no-repeat;
+}
+/* The theme's picture for the customer's state; the traffic used up wins over the rest. */
+[data-sub="active"] .home-hero-own {
+  background-image: var(--hero-frame-active, var(--hero-own, none));
+}
+[data-sub="expiring"] .home-hero-own {
+  background-image: var(--hero-frame-expiring, var(--hero-own, none));
+}
+[data-sub="inactive"] .home-hero-own {
+  background-image: var(--hero-frame-inactive, var(--hero-own, none));
+}
+[data-sub="trial"] .home-hero-own {
+  background-image: var(--hero-frame-trial, var(--hero-own, none));
+}
+[data-sub="none"] .home-hero-own {
+  background-image: var(--hero-frame-none, var(--hero-own, none));
+}
+[data-traffic="depleted"] .home-hero-own {
+  background-image: var(--hero-frame-depleted, var(--hero-own, none));
+}
+
+/* Ready frames of the tariff's figure and picture: grey without a subscription, a
+   pulse in its last day, dimmed when the traffic is used up. */
+.home-hero-frame {
+  transition:
+    filter 0.4s ease,
+    opacity 0.4s ease;
+}
+:is([data-sub="inactive"], [data-sub="none"]) .home-hero-frame {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+[data-sub="expiring"] .home-hero-frame {
+  animation: home-hero-pulse 1.6s ease-in-out infinite;
+}
+[data-traffic="depleted"] .home-hero-frame {
+  filter: grayscale(0.6) brightness(0.7);
+  opacity: 0.6;
+}
+@keyframes home-hero-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-frame {
+    animation: none;
+  }
+}
+[data-motion="none"] .home-hero-frame {
+  animation: none;
+}

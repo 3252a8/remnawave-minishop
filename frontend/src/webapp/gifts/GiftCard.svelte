@@ -15,7 +15,7 @@
   });
 </script>
 
-<article class="gift-card">
+<article class="gift-card" data-part-base="card">
   <div class="gift-card-heading">
     <div class="gift-icon"><Gift size={24} /></div>
     <div>
@@ -100,13 +100,13 @@
     overflow-wrap: anywhere;
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
-    padding: 16px;
-    background: var(--panel);
+    padding: var(--role-space-4, 16px);
+    background: var(--role-surface-raised, var(--panel));
   }
   .gift-card-heading {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
   .gift-card-heading > div:nth-child(2) {
     min-width: 0;
@@ -115,7 +115,7 @@
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     border-radius: var(--radius-inner);
-    padding: 12px;
+    padding: var(--role-space-3, 12px);
     display: flex;
   }
   strong {
@@ -148,7 +148,7 @@
   .gift-details {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     margin-top: 16px;
     font-size: 12px;
     color: var(--muted);
@@ -173,7 +173,7 @@
   }
   @media (max-width: 480px) {
     .gift-card {
-      padding: 16px;
+      padding: var(--role-space-4, 16px);
     }
     .gift-card-heading {
       flex-wrap: wrap;

@@ -54,7 +54,7 @@
 {/snippet}
 
 {#if (first || referral) && dismissals.isVisible(bannerKey)}
-  <Card compact class="home-login-reward-card trial-card">
+  <Card compact class="home-login-reward-card trial-card" data-part="home.reward">
     <div class="reward-offer">
       <div class="trial-card-head">
         <Gift size={22} aria-hidden="true" />
@@ -128,7 +128,7 @@
     gap: 6px;
   }
   .reward-offer {
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   .reward-benefits {
     display: flex;

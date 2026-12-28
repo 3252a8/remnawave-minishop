@@ -3,9 +3,12 @@
   import { onMount, tick, untrack } from "svelte";
   import { startCheckoutTemplate } from "./webapp/checkout/checkoutTemplate.svelte.js";
   import CheckoutWaiting from "./webapp/checkout/CheckoutWaiting.svelte";
+  import { createShellTheme } from "./webapp/shellTheme.svelte";
+  import ShellThemeSheets from "./webapp/ShellThemeSheets.svelte";
   import { provideBannerMedia } from "./lib/webapp/bannerAppearance";
   import { captureAdvertising } from "./lib/webapp/advertising";
   import { Toaster, toast as sonnerToast } from "svelte-sonner";
+  import { TOAST_OFFSET, toastPositionOf } from "$lib/webapp/toastPlace";
   import { Tooltip } from "$components/ui/primitives.js";
 
   import AppModeContent from "./webapp/AppModeContent.svelte";
@@ -42,7 +45,7 @@
   } from "./lib/webapp/deeplinks";
   import { createDocsDemoRouter } from "./lib/webapp/docsDemoRoutes.js";
   import { restoreCheckoutMergeDestination } from "./lib/webapp/checkoutMergeDestination";
-  import { readThemePreviewDraft, syncThemeGoogleFonts } from "./lib/webapp/themeStyle";
+  import { readThemePreviewDraft } from "./lib/webapp/themeStyle";
   import { computeAppShellView, type AppShellView } from "./lib/webapp/appShellView.js";
   import type { AppActionRuntime } from "./lib/webapp/appActionRuntime.js";
   import { createExternalLinkRuntime } from "./lib/webapp/externalLinkRuntime.js";
@@ -58,8 +61,6 @@
     createShellAppActions,
   } from "./lib/webapp/appFactories";
   import {
-    applyThemeDocumentEffects,
-    applyThemeRootTokens,
     closeDisabledEmailAuthDialogs,
     syncShellBillingSelection,
     syncShellEmailAvatar,
@@ -68,6 +69,9 @@
     normalizeThemePreference,
     THEME_PREFERENCE_DEFAULT,
   } from "./lib/webapp/themePreference.js";
+  import { createBuilderPreview, previewCustomer } from "./lib/webapp/builderPreview.svelte";
+  import { followShopLogo, shopLogo } from "./lib/webapp/shopLogo.svelte";
+  import { watchAppearanceTime } from "./lib/webapp/appearanceSignals.svelte";
   import { startCustomerStartupPrefetch } from "./lib/webapp/startupPrefetch.js";
   import {
     loadThemePreference,
@@ -76,7 +80,6 @@
     saveThemePreference,
   } from "./lib/webapp/themePreferenceStorage.js";
   import {
-    syncTelegramChrome,
     systemColorSchemeFromMedia,
     telegramColorScheme,
     watchMediaColorScheme,
@@ -89,6 +92,7 @@
   import { CSRF_COOKIE_NAME, readCookie } from "./lib/webapp/session.js";
   import { createTelegramRuntime, type TelegramWebApp } from "./lib/webapp/telegramRuntime.js";
   import { resetShellState, shellState } from "./lib/webapp/shellState.svelte";
+  import type { ThemeEffectState } from "./lib/webapp/themeEffectsSdk";
   import {
     FALLBACK_WEBAPP_CONFIG,
     asWebappRecord,
@@ -211,9 +215,16 @@
   );
   const user: UserProfile = $derived(asWebappRecord(data?.user) as UserProfile);
   const isAdmin = $derived(Boolean(user?.is_admin));
-  const themePreviewKey = $derived(mode === "app" && isAdmin ? requestedThemePreviewKey : "");
+  // The theme editor's live preview sends its draft (lib/webapp/builderPreview.svelte.ts).
+  const builderPreview = createBuilderPreview(query.get("preview") === "builder");
+  // The logo set in the admin panel is drawn at once: CFG has the one the page began with.
+  $effect(followShopLogo);
+  const shownCfg = $derived(shopLogo.url ? { ...CFG, logoUrl: shopLogo.url } : CFG);
+  const themePreviewKey = $derived(
+    mode === "app" && isAdmin ? builderPreview.key || requestedThemePreviewKey : ""
+  );
   const themePreviewDraft = $derived(
-    themePreviewKey ? readThemePreviewDraft(themePreviewKey) : null
+    builderPreview.draft || (themePreviewKey ? readThemePreviewDraft(themePreviewKey) : null)
   );
   const publicInstallSubscription: SubscriptionView | null = $derived(
     asWebappRecordOrNull(shellState.publicInstallSubscription) as SubscriptionView | null
@@ -230,7 +241,8 @@
   const themePreference = $derived(shellState.themePreference);
   const systemColorScheme = $derived(shellState.systemColorScheme);
   let themePreferenceTouched = false;
-  let themeStylesheetRevision = $state(0);
+  // What the shell says of the screen and the customer, for the theme's JavaScript.
+  let themeState = $state.raw<ThemeEffectState>({ screen: "", sub: "none", traffic: "ok" });
 
   function setThemePreference(value: string): void {
     const normalized = normalizeThemePreference(value);
@@ -408,7 +420,7 @@
     computeAppShellView({
       authBusy,
       authStatus,
-      cfg: CFG,
+      cfg: shownCfg,
       data,
       emailAvatarUrl,
       fallbackBrandTitle: FALLBACK_BRAND_TITLE,
@@ -428,6 +440,8 @@
       tg,
       themePreviewDraft,
       themePreviewKey,
+      themePreviewVariant: builderPreview.key ? builderPreview.variant : null,
+      previewCustomer: builderPreview.key ? previewCustomer : null,
       themePreference,
       systemColorScheme,
       topupUnlockPercent: TRAFFIC_TOPUP_UNLOCK_PERCENT,
@@ -461,8 +475,8 @@
   const resolvedThemeKey = $derived(shellView.themeView.resolvedThemeKey);
   const previewThemeKey = $derived(shellView.themeView.previewThemeKey);
   const shellStyle = $derived(shellView.themeView.shellStyle);
-  const shellThemeClass = $derived(shellView.themeView.shellThemeClass);
-  const shellThemeCssHref = $derived(shellView.themeView.shellThemeCssHref);
+  const toastPosition = $derived(toastPositionOf(shellView.themeView.shellLookAttributes));
+  const shellTheme = createShellTheme({ view: () => shellView.themeView, telegram: () => tg });
   const toastTheme = $derived(shellView.themeView.toastTheme);
   const appModeViewState = $derived({
     ...shellState,
@@ -484,15 +498,7 @@
     supportStore.setActive(Boolean(mode === "app" && screen === "support" && supportEnabled));
   });
 
-  $effect(() => {
-    // Re-run after a file theme's stylesheet finishes loading so its root CSS
-    // variables are available to body/portal surfaces and Telegram chrome.
-    themeStylesheetRevision;
-    applyThemeRootTokens(shellStyle, shellThemeClass);
-    applyThemeDocumentEffects(effectiveThemeEntry);
-    syncThemeGoogleFonts(effectiveThemeEntry);
-    syncTelegramChrome(tg, effectiveThemeEntry?.tokens as Record<string, unknown> | null);
-  });
+  shellTheme.apply();
 
   // Lets the server render the next first frame in the scheme the customer
   // sees. Admin screens and theme previews do not show the customer's theme.
@@ -693,6 +699,9 @@
     syncLoadedRoute,
   });
 
+  // The day and the plugins' events of the theme's effects, kept current in a long session.
+  onMount(() => watchAppearanceTime());
+
   onMount(() => {
     if (isPreviewBoard) return;
     if (isAppLaunchRoute) return;
@@ -831,24 +840,22 @@
 
 <svelte:head>
   <title>{brandTitle}</title>
-  {#if shellThemeCssHref}
-    <link
-      rel="stylesheet"
-      href={shellThemeCssHref}
-      data-theme-css={resolvedThemeKey}
-      onload={() => (themeStylesheetRevision += 1)}
-    />
-  {/if}
+  <ShellThemeSheets
+    view={shellView.themeView}
+    theme={shellTheme}
+    version={String(CFG.lookStyleSheetsVersion || "")}
+  />
 </svelte:head>
 
 <Tooltip.Provider>
   <Toaster
-    position="bottom-right"
+    position={toastPosition}
     theme={toastTheme}
     duration={2400}
     visibleToasts={3}
     gap={10}
-    offset="16px"
+    offset={TOAST_OFFSET}
+    mobileOffset={TOAST_OFFSET}
     style={shellStyle}
     toastOptions={{ class: "app-toast", unstyled: true }}
   />
@@ -864,10 +871,19 @@
       viewState={appModeViewState}
       controls={{ ...appFactories, t, termUnitLabel, setThemePreference }}
       bind:adminMountTarget={shellState.adminMountTarget}
+      bind:themeState
       bind:languageMenuOpen={shellState.languageMenuOpen}
       bind:screen={shellState.screen}
     />
     <CheckoutWaiting label={t("wa_loading")} />
+    {#if builderPreview.checkout}
+      {#await import("./webapp/checkout/CheckoutPreviewOverlay.svelte") then overlay}
+        <overlay.default
+          checkout={builderPreview.checkout}
+          tone={shellView.themeView.shellToneClass}
+        />
+      {/await}
+    {/if}
   {/if}
 </Tooltip.Provider>
 
@@ -893,4 +909,5 @@
     language: currentLang,
     reducedMotion: false,
   }}
+  state={themeState}
 />

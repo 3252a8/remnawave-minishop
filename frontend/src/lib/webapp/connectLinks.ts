@@ -22,6 +22,17 @@ export function canUseSubscriptionInstallGuides({
   return Boolean(enabled && subscription?.active);
 }
 
+/** Whether the customer has a guide or a link to connect one more device with. */
+export function canConnectDevice(
+  settings: WebappRecord | null | undefined,
+  subscription: WebappRecord | null | undefined
+): boolean {
+  return (
+    canUseSubscriptionInstallGuides({ settings, subscription }) ||
+    Boolean(subscription?.active && connectLinkFromSubscription(subscription))
+  );
+}
+
 export function trialConnectLink(
   trialActivationResult: WebappRecord | null | undefined,
   subscription: WebappRecord | null | undefined

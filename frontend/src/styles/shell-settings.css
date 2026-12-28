@@ -1,0 +1,81 @@
+/*
+ * Shell settings of a theme built from settings (frontend/src/lib/theme/looks.ts):
+ * density, motion. The shell carries them as attributes (data-density,
+ * data-motion) only for such a theme; every other theme gets none and looks as
+ * it did. The values are roles (--space-*, --motion-*), declared by the core in
+ * base.css; the block stays in the cascade layer core.looks, above the core's
+ * own styles (frontend/scripts/vite-core-css-layers.mjs keeps it there).
+ *
+ */
+@layer core.looks {
+  [data-density="compact"] {
+    --space-1: 3px;
+    --space-2: 6px;
+    --space-3: 9px;
+    --space-4: 12px;
+    --space-5: 15px;
+    --space-6: 18px;
+  }
+
+  [data-density="relaxed"] {
+    --space-1: 5px;
+    --space-2: 10px;
+    --space-3: 15px;
+    --space-4: 20px;
+    --space-5: 25px;
+    --space-6: 30px;
+  }
+
+  /* --motion-scale shortens the cabinet's own animations (webapp.css) in step. */
+  [data-motion="subtle"] {
+    --motion-scale: 0.6;
+    --motion-base: 100ms;
+    --motion-slow: 130ms;
+  }
+
+  [data-motion="none"] {
+    --motion-scale: 0;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+
+  /* The core's rules read the roles as --role-* (lib/theme/roles.ts): the editor's
+     settings give them here, a theme's own sheet comes with them. The checkout window
+     has a density and a motion of its own. */
+  :is([data-density="compact"], [data-density="relaxed"]):not(.checkout) {
+    --role-space-1: var(--space-1);
+    --role-space-2: var(--space-2);
+    --role-space-3: var(--space-3);
+    --role-space-4: var(--space-4);
+    --role-space-5: var(--space-5);
+    --role-space-6: var(--space-6);
+  }
+  [data-radius="roles"]:not(.checkout) {
+    --role-radius-card: var(--radius-card);
+    --role-radius-tile: var(--radius-tile);
+    --role-radius-control: var(--radius-control);
+    --role-radius-pill: var(--radius-pill);
+    /* The small boxes in a card (its icon, a chip, a tab) are a little sharper than a field. */
+    --radius-inner: max(0px, calc(var(--radius-control) - 2px));
+  }
+  :is([data-motion="subtle"], [data-motion="none"]):not(.checkout) {
+    --role-motion-base: var(--motion-base);
+    --role-motion-slow: var(--motion-slow);
+  }
+
+  /* A look sheet the shell needs is still loading (frontend/src/webapp/shellTheme.svelte.ts). */
+  [data-look-pending] .app-shell {
+    visibility: hidden;
+  }
+
+  [data-motion="none"] *,
+  [data-motion="none"] *::before,
+  [data-motion="none"] *::after {
+    transition-duration: 0s;
+    transition-delay: 0s;
+    animation-duration: 0s;
+    animation-delay: 0s;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+  }
+}

@@ -10,6 +10,7 @@
  *                                   a built-in with fields replaced (JSON), for
  *                                   screenshots of option combinations
  */
+import { withWindowStyle, type CheckoutSpecialStyle } from "$lib/checkout/specialStyle";
 import ru from "../../../../../locales/ru.json";
 import en from "../../../../../locales/en.json";
 import {
@@ -116,12 +117,15 @@ export function applyCheckoutLayoutDemo(
       // looks of the demo tariffs.
       const own = patch.tariffs as CheckoutLayout["tariffs"] | undefined;
       const bare = own && !Object.keys(own).length;
-      layout = {
+      const merged = {
         ...base,
         ...patch,
         tariffs: bare ? {} : looksOver((base as Partial<CheckoutLayout>).tariffs, own),
         key: String(patch.key || "demo"),
-      };
+      } as CheckoutLayout;
+      // As the server reads a draft: its own special style wins, without one the style
+      // comes from the fields it sets over the base.
+      layout = withWindowStyle(merged, patch as { special_style?: CheckoutSpecialStyle });
     } catch {
       layout = null;
     }

@@ -1,0 +1,49 @@
+/*
+ * Looks and settings of a theme built from settings (frontend/src/lib/theme/looks.ts)
+ * that the core draws in its own bundle: the type, the density and the list of devices
+ * (the style by parameters: theme-style.css, the background: theme-background.css, the
+ * menu: theme-nav.css).
+ * Every rule is gated by its attribute on the shell (or on the document element);
+ * the default value of a setting has no rules, so a theme without settings and the
+ * inherited looks (win95, ascii: their themes' style.css in core.base) look as they did.
+ * The layer core.looks lies above the core's own styles and below the themes'.
+ */
+@layer core.looks {
+  /* Type: the interface (--font-ui) and the headings and names (--font-display). */
+  [data-font-ui="mono"] {
+    --font-ui: var(--font-country-flags), var(--font-mono);
+  }
+  [data-font-ui="serif"] {
+    --font-ui: var(--font-country-flags), Georgia, "Times New Roman", serif;
+  }
+  [data-font-ui="retro"] {
+    --font-ui: var(--font-country-flags), Tahoma, Verdana, sans-serif;
+  }
+  [data-font-ui]:not([data-font-ui="system"]) .app-shell {
+    font-family: var(--font-ui);
+  }
+  [data-font-display="serif"] {
+    --font-display: Georgia, "Times New Roman", serif;
+  }
+  [data-font-display="grotesque"] {
+    --font-display: "Arial Narrow", "Roboto Condensed", "Segoe UI", sans-serif;
+  }
+  :is([data-font-display="serif"], [data-font-display="grotesque"]) :is(h1, h2, h3) {
+    font-family: var(--font-display);
+  }
+  [data-font-display="grotesque"] :is(h1, h2, h3) {
+    font-stretch: condensed;
+    letter-spacing: -0.01em;
+  }
+
+  /* Density: the gaps between the blocks of a screen (roles --space-*). */
+  :is([data-density="compact"], [data-density="relaxed"]) .content {
+    gap: var(--space-3);
+  }
+  :is([data-density="compact"], [data-density="relaxed"]) .home-bottom {
+    --home-block-gap: calc(var(--space-2) + var(--space-1) / 2);
+  }
+  :is([data-density="compact"], [data-density="relaxed"]) .devices-list {
+    gap: var(--space-2);
+  }
+}

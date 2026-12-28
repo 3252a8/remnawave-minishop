@@ -2,6 +2,8 @@
   import { untrack, type Snippet } from "svelte";
   import type { UserExtensionPlugin, UserExtensionView } from "$lib/webapp/extensionHost";
   import { cleanBox, type SlotBox } from "$lib/webapp/extensionSlotMemory";
+  import { markPluginCards, pluginPart } from "$lib/webapp/pluginParts";
+  import { THEME_LAYER } from "$lib/webapp/themeEffectsSdk";
   import type { UserCompositionContext } from "./compositionContext";
   import UserPluginHost from "./UserPluginHost.svelte";
 
@@ -59,7 +61,9 @@
   });
 
   function isVisible(node: Node) {
-    if (node instanceof Element) return !node.hasAttribute("hidden");
+    // A layer of the theme over the block (themeEffectsSdk.ts) is not its content.
+    if (node instanceof Element)
+      return node.localName !== THEME_LAYER && !node.hasAttribute("hidden");
     return node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim());
   }
 
@@ -78,8 +82,10 @@
     let drawn = false;
     const update = () => {
       const hasContent = Array.from(section.childNodes).some((node) => {
-        if (node instanceof HTMLElement && node.classList.contains("plugin-host"))
+        if (node instanceof HTMLElement && node.classList.contains("plugin-host")) {
+          markPluginCards(node);
           return !node.hidden && Array.from(node.childNodes).some(isVisible);
+        }
         return isVisible(node);
       });
       empty = !hasContent;
@@ -113,9 +119,15 @@
   }
 </script>
 
-{#if composition.client}
+{#if !plugin.entry}
+  <!-- The demo's editor has no plugins to run: a block with the name stands for one. -->
+  <section class="extension-content" data-part={pluginPart(plugin.id, view.view)}>
+    <article class="card" data-part-base="card">{view.label}</article>
+  </section>
+{:else if composition.client}
   <section
     class="extension-content"
+    data-part={pluginPart(plugin.id, view.view)}
     hidden={empty && !reserved}
     data-reserved={reserved ? "" : undefined}
     aria-busy={reserved ? "true" : undefined}

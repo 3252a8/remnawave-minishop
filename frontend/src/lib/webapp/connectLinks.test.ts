@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   activationConnectLink,
+  canConnectDevice,
   canUseSubscriptionInstallGuides,
   connectLinkFromSubscription,
   trialConnectLink,
@@ -43,6 +44,15 @@ describe("connect link helpers", () => {
         subscription: { active: false },
       })
     ).toBe(false);
+  });
+
+  it("connects a device by the guide or by a link of an active subscription", () => {
+    const guides = { subscription_guides_enabled: true };
+    const link = { active: true, config_link: "https://example.test/config" };
+    expect(canConnectDevice(guides, { active: true })).toBe(true);
+    expect(canConnectDevice({}, link)).toBe(true);
+    expect(canConnectDevice({}, { active: true })).toBe(false);
+    expect(canConnectDevice(guides, { ...link, active: false })).toBe(false);
   });
 
   it("uses trial links before subscription fallback for trial actions", () => {

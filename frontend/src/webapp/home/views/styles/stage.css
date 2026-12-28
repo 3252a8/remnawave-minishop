@@ -1,0 +1,269 @@
+/* The stage: the figure stands on the card and rises over its top edge. The room above the
+   card is the card's own, so nothing beside or over it is ever under the figure; blocks that
+   touch each other have none, and the figure stays inside. */
+.home-sub-card {
+  overflow: visible;
+}
+
+.home-sub-card:not(.is-joined) {
+  margin-top: 28px;
+}
+
+.home-sub-view {
+  align-content: stretch;
+  padding: 0;
+}
+
+.home-figure-stage {
+  border-radius: inherit;
+  --fig: 200px;
+  --rise: 30px;
+  --light: var(--home-light, var(--accent));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  min-height: 196px;
+  padding: var(--sub-pad);
+}
+
+.home-figure-stage.is-inside {
+  --rise: -10px;
+}
+
+/* The light of the figure on the surface of the card, in the colour of its glass. */
+.home-figure-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      circle at calc(100% - var(--fig) * 0.55) 42%,
+      color-mix(in srgb, var(--light) 32%, transparent),
+      transparent calc(var(--fig) * 0.95)
+    ),
+    linear-gradient(200deg, color-mix(in srgb, var(--light) 12%, transparent), transparent 60%);
+}
+
+.theme-light .home-figure-light {
+  opacity: 0.7;
+}
+
+:is([data-look-surface="win95"], [data-look-surface="ascii"]) .home-figure-light {
+  display: none;
+}
+
+.home-figure-stage.is-off {
+  --light: var(--muted);
+}
+
+.home-figure-stage.is-off .home-figure-light {
+  opacity: 0.4;
+}
+
+.home-figure-object {
+  --figure-shadow: auto 8% -4% 18%;
+  --figure-shadow-height: 14%;
+  --figure-shadow-ink: 62%;
+  --figure-shadow-ink-light: 42%;
+  inset-inline-end: 12px;
+}
+
+.home-figure-stage.is-off .home-figure-object {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+/* The light that comes through the glass, in the shadow it stands on. */
+.home-figure-object::after {
+  position: absolute;
+  inset: auto 24% -0.5% 32%;
+  height: 6%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--light) 60%, white),
+    transparent
+  );
+  content: "";
+  filter: blur(5px);
+  opacity: 0.6;
+}
+
+.home-figure-stage.is-off .home-figure-object::after {
+  content: none;
+}
+
+/* An uploaded picture or a flat one, as the stage of the purchase draws it. */
+.home-figure-object .is-of-set .co-art {
+  position: absolute;
+  inset: 34% auto auto 50%;
+  width: 118%;
+  aspect-ratio: 390 / 620;
+  transform: translate(-50%, -34%);
+}
+
+.home-figure-words {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  max-width: calc(100% - var(--fig) + 30px);
+}
+
+.home-figure-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 7px;
+}
+
+.home-figure-term b {
+  font-family: var(--font-display, inherit);
+  font-size: 38px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.home-figure-term span {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home-figure-headline {
+  max-width: 100%;
+  font-family: var(--font-display, inherit);
+  font-size: 22px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+
+.home-figure-words .home-name {
+  margin-top: 17px;
+}
+
+/* On the light of the figure the grey of the card is too pale. */
+.home-figure-words {
+  --sub-quiet: color-mix(in srgb, var(--text) 78%, var(--muted));
+}
+
+.home-figure-words .home-note,
+.home-figure-words .fact-list svg {
+  color: var(--sub-quiet);
+}
+
+.home-figure-words .fact-list > :is(.is-warn, .is-bad) svg {
+  color: inherit;
+}
+
+.home-figure-words .home-act {
+  margin-top: var(--sub-apart);
+  /* Under the figure there is place for its words in one line. */
+  width: max-content;
+  max-width: calc(100cqi - 2 * var(--sub-pad));
+}
+
+.home-figure-stage > .home-sub-renew {
+  position: relative;
+}
+
+@container (min-width: 440px) {
+  .home-figure-stage {
+    --fig: 226px;
+    min-height: 220px;
+  }
+
+  .home-figure-object {
+    inset-inline-end: 24px;
+  }
+
+  .home-figure-words {
+    max-width: min(300px, calc(100% - var(--fig) - 24px));
+  }
+
+  .home-figure-term b {
+    font-size: 54px;
+  }
+
+  .home-figure-term span {
+    font-size: 21px;
+  }
+
+  .home-figure-headline {
+    font-size: 32px;
+  }
+
+  .home-figure-words .home-name {
+    font-size: 20px;
+  }
+}
+
+/* A narrow card: the words under the figure. */
+@container (max-width: 339.98px) {
+  .home-figure-stage {
+    --fig: 164px;
+    min-height: 0;
+    padding-top: calc(var(--fig) - var(--rise) + 14px);
+  }
+
+  .home-figure-object {
+    inset-inline-end: 10px;
+  }
+
+  .home-figure-words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sub-apart) 20px;
+    max-width: none;
+  }
+
+  .home-figure-words > :is(.home-given, .home-act) {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+
+  .home-figure-words .home-name {
+    margin-top: 0;
+  }
+
+  .home-figure-words > :is(.home-given, .home-act) {
+    margin-top: 0;
+  }
+
+  .home-figure-term b {
+    font-size: 30px;
+  }
+}
+
+/* Beside the tariff the number has its unit under it: in a row they would read as one. */
+@container (min-width: 200px) and (max-width: 339.98px) {
+  .home-figure-term {
+    display: grid;
+    gap: 4px;
+  }
+
+  .home-figure-term span {
+    font-size: 15px;
+    line-height: 1.1;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-figure-stage {
+    --fig: 140px;
+  }
+
+  .home-figure-object {
+    inset-inline-end: calc(50% - var(--fig) / 2);
+  }
+
+  .home-figure-words {
+    justify-items: stretch;
+  }
+
+  .home-figure-headline {
+    font-size: 19px;
+  }
+}

@@ -1,0 +1,134 @@
+/* The scale of the term: a ruler from the start of the paid period to its end. */
+.home-scale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.home-scale-head .home-note {
+  margin-top: 3px;
+}
+
+.home-scale-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sub-apart) 12px;
+}
+
+.home-scale-head > div {
+  min-width: 0;
+}
+
+.home-scale-date {
+  display: block;
+  font-family: var(--font-display, inherit);
+  font-size: 27px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+
+.home-scale-date span {
+  color: var(--muted);
+  font-size: 0.72em;
+  font-weight: 600;
+}
+
+.home-ticks {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 34px;
+}
+
+.home-ticks i {
+  width: 3px;
+  height: 20px;
+  border-radius: min(2px, var(--role-radius-pill, 2px));
+  background: var(--accent-readable, var(--accent));
+}
+
+.home-ticks.is-warn i {
+  background: var(--sub-warn);
+}
+
+.home-ticks i[data-tick="past"] {
+  height: 11px;
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+
+.home-ticks i[data-tick="now"] {
+  height: 34px;
+  background: var(--text);
+}
+
+.home-marks {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  min-height: 17px;
+  margin-top: -10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.home-marks b {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  translate: calc(var(--at) * -100%);
+}
+
+.home-marks .is-end {
+  margin-inline-start: auto;
+}
+
+/* The action the state asks for: beside the date where both fit, else a row of its own. */
+@container (max-width: 439.98px) {
+  .home-scale-head:has(> .is-main) {
+    flex-wrap: wrap;
+  }
+
+  .home-scale-head:has(> .is-main) > div {
+    flex: 1000 0 auto;
+    max-width: 100%;
+  }
+
+  .home-scale-head > .is-main {
+    flex: 1 0 auto;
+  }
+}
+
+@container (max-width: 299.98px) {
+  .home-scale-date {
+    font-size: 23px;
+  }
+
+  .home-ticks i {
+    width: 2px;
+  }
+
+  .home-marks > span:not(.is-end) {
+    visibility: hidden;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-scale-date {
+    font-size: 20px;
+  }
+
+  .home-scale-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Every other tick: they would stand as a grey band. */
+  .home-ticks i[data-tick]:nth-child(even):not([data-tick="now"]) {
+    display: none;
+  }
+}

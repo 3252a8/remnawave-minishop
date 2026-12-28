@@ -66,6 +66,8 @@
   <a
     class={cn(buttonVariants({ variant, size }), controlSizeClass(controlSize), className)}
     data-control-size={controlSize}
+    data-part="button"
+    data-part-base="button"
     {href}
     onclick={forwardClick}
     {...rest}
@@ -76,6 +78,9 @@
   <button
     class={cn(buttonVariants({ variant, size }), controlSizeClass(controlSize), className)}
     data-control-size={controlSize}
+    data-part="button"
+    data-part-base="button"
+    data-state={disabled ? "disabled" : undefined}
     {type}
     {disabled}
     onclick={forwardClick}

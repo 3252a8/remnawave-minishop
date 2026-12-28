@@ -11,7 +11,7 @@ button:disabled {
   min-height: 46px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-control, var(--radius));
   background: var(--panel-2);
   color: var(--text);
   font: inherit;
@@ -23,11 +23,11 @@ button:disabled {
   cursor: pointer;
   box-shadow: none;
   transition:
-    transform 0.16s ease,
-    border-color 0.16s ease,
-    background 0.16s ease,
-    box-shadow 0.16s ease,
-    color 0.16s ease;
+    transform var(--role-motion-base, 0.16s) ease,
+    border-color var(--role-motion-base, 0.16s) ease,
+    background var(--role-motion-base, 0.16s) ease,
+    box-shadow var(--role-motion-base, 0.16s) ease,
+    color var(--role-motion-base, 0.16s) ease;
 }
 
 .btn:active:not(:disabled) {
@@ -135,15 +135,15 @@ button:disabled {
   min-height: 46px;
   padding: 8px 16px;
   border: 1px solid var(--control-border, var(--border));
-  border-radius: var(--radius);
-  background: var(--panel-2);
+  border-radius: var(--role-radius-control, var(--radius));
+  background: var(--role-surface-sunken, var(--panel-2));
   color: var(--text);
   font: inherit;
   font-size: 14px;
   line-height: 1.5;
   transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    border-color var(--role-motion-base, 0.16s) ease,
+    box-shadow var(--role-motion-base, 0.16s) ease;
 }
 
 .input:focus {

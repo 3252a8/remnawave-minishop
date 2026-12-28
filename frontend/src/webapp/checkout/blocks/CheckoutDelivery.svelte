@@ -2,10 +2,10 @@
   import { Link2, Mail } from "$components/ui/icons.js";
   import Checkbox from "$components/ui/checkbox.svelte";
   import Input from "$components/ui/input.svelte";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
-  import CheckoutStrip from "./CheckoutStrip.svelte";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
+  import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
   import CheckoutPaymentNote from "./CheckoutPaymentNote.svelte";
 
   // How a gift reaches its receiver: by the link the buyer gets, or by a letter
