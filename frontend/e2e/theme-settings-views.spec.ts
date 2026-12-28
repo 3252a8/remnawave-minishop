@@ -341,6 +341,28 @@ test("a press while a change is being saved changes nothing", async ({ page }) =
   await expect(bot).toHaveAttribute("aria-checked", before[1]);
 });
 
+// Windows 95 opens in the light scheme, ASCII in the dark one; the device says the opposite.
+for (const [theme, opens, other, shown, next] of [
+  ["windows95", "light", "dark", "Светлый", "Тёмный"],
+  ["ascii", "dark", "light", "Тёмный", "Светлый"],
+] as const) {
+  test(`without a choice the cabinet opens as the theme does: ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: other });
+    const address = `/demo/runtime/settings?mock=${theme}&lang=ru`;
+    const mode = page.locator(".theme-select-trigger");
+    await page.goto(address);
+    await expect(page.locator(`.app-shell.theme-variant-${opens}`)).toBeVisible();
+    await expect(mode).toContainText(shown);
+    await mode.click();
+    await page.getByRole("option", { name: next }).click();
+    await expect(page.locator(`.app-shell.theme-variant-${other}`)).toBeVisible();
+    await expect(mode).toContainText(next);
+    // The choice is the customer's: it is there the next time.
+    await page.goto(address);
+    await expect(page.locator(`.app-shell.theme-variant-${other}`)).toBeVisible();
+  });
+}
+
 test("the mode and the language are radio groups with names and arrows", async ({ page }) => {
   await open(page, PHONE, "settings_demo=ways&lang=ru");
   for (const id of ["panel", "pass"]) {

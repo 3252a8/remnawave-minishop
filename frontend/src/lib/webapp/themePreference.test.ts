@@ -8,6 +8,7 @@ import {
   themeOptions,
   themeSwitcherAvailable,
   THEME_PREFERENCE_AUTO,
+  THEME_PREFERENCE_DEFAULT,
 } from "./themePreference.js";
 
 const STOCK_CATALOG = {
@@ -88,8 +89,13 @@ describe("themeOptions", () => {
 
 describe("activeThemeOption", () => {
   it("normalizes the stored mode for the select", () => {
-    expect(activeThemeOption("LIGHT")).toBe("light");
-    expect(activeThemeOption("ascii")).toBe("auto");
+    expect(activeThemeOption("LIGHT", "dark")).toBe("light");
+    expect(activeThemeOption("ascii", "dark")).toBe("auto");
+  });
+
+  it("shows the scheme on screen until the user chooses", () => {
+    expect(activeThemeOption(THEME_PREFERENCE_DEFAULT, "light")).toBe("light");
+    expect(activeThemeOption(THEME_PREFERENCE_DEFAULT, "dark")).toBe("dark");
   });
 });
 
@@ -122,6 +128,17 @@ describe("resolveThemePreference", () => {
         systemScheme: "dark",
       })
     ).toEqual({ key: "windows95", variant: "dark" });
+  });
+
+  it("leaves the administrator's active variant untouched until the user chooses", () => {
+    for (const systemScheme of ["dark", "light", ""])
+      expect(
+        resolveThemePreference({
+          catalog: STOCK_CATALOG,
+          preference: THEME_PREFERENCE_DEFAULT,
+          systemScheme,
+        })
+      ).toEqual({ key: "", variant: "" });
   });
 
   it("leaves the administrator's active variant untouched without a client signal", () => {

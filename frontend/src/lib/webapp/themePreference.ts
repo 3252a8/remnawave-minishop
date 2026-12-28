@@ -12,7 +12,8 @@ import {
 export const THEME_PREFERENCE_AUTO = "auto";
 export const THEME_PREFERENCE_LIGHT = "light";
 export const THEME_PREFERENCE_DARK = "dark";
-export const THEME_PREFERENCE_DEFAULT = THEME_PREFERENCE_DARK;
+/** Nothing chosen yet: the theme is drawn in the scheme the administrator opens it in. */
+export const THEME_PREFERENCE_DEFAULT = "";
 // A new key deliberately ignores values from the abandoned theme-family picker.
 export const THEME_PREFERENCE_STORAGE_KEY = "rw_webapp_theme_mode_v1";
 
@@ -34,6 +35,10 @@ function clientColorScheme(value: unknown): ColorScheme | "" {
     .trim()
     .toLowerCase();
   return raw === THEME_PREFERENCE_LIGHT || raw === THEME_PREFERENCE_DARK ? raw : "";
+}
+
+function hasThemePreference(value: unknown): boolean {
+  return String(value ?? "").trim() !== "";
 }
 
 /** Only the three supported mode values may ever reach storage or the UI. */
@@ -74,15 +79,17 @@ export function themeOptions(
   ];
 }
 
-export function activeThemeOption(preference: unknown): ThemePreference {
-  return normalizeThemePreference(preference);
+/** The mode the control shows: the chosen one, or the scheme on screen while there is none. */
+export function activeThemeOption(preference: unknown, shownScheme: ColorScheme): ThemePreference {
+  return hasThemePreference(preference) ? normalizeThemePreference(preference) : shownScheme;
 }
 
 /**
  * Resolve a mode within catalog.default_theme. The key never comes from user
  * input, so changing Auto/Light/Dark cannot switch to Windows 95, ASCII, or any
- * other catalog theme. Auto follows Telegram/browser when a signal is present;
- * without one, the administrator's active_variant stays untouched.
+ * other catalog theme. Without a choice of the user's the administrator's
+ * active_variant stays untouched. Auto follows Telegram/browser when a signal is present;
+ * without one, active_variant stays too.
  */
 export function resolveThemePreference({
   catalog,
@@ -93,7 +100,8 @@ export function resolveThemePreference({
   preference: unknown;
   systemScheme: unknown;
 }): ResolvedThemePreference {
-  if (!themeSwitcherAvailable(catalog)) return { key: "", variant: "" };
+  if (!hasThemePreference(preference) || !themeSwitcherAvailable(catalog))
+    return { key: "", variant: "" };
 
   const mode = normalizeThemePreference(preference);
   const scheme = mode === THEME_PREFERENCE_AUTO ? clientColorScheme(systemScheme) : mode;
