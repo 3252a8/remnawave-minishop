@@ -119,6 +119,45 @@ def test_an_untouched_shop_keeps_its_themes(tmp_path: Path) -> None:
     assert _move(tmp_path) is None
 
 
+@pytest.mark.parametrize(
+    "preferences",
+    [
+        {"active_variant": "light"},
+        {"use_in_admin": False},
+        {"active_variant": "light", "use_in_admin": False},
+    ],
+)
+def test_library_switches_stay_on_the_builtin_theme(
+    tmp_path: Path, preferences: dict[str, Any]
+) -> None:
+    _edit(tmp_path, "dark", lambda theme: theme.update(preferences))
+    before = _shown(tmp_path)
+    result = _move(tmp_path)
+    assert result is not None and not result.moved and result.active is None
+    assert not read_registry(tmp_path).entries
+    assert _shown(tmp_path) == before
+
+
+@pytest.mark.parametrize("custom_bg", [False, True])
+def test_an_old_stock_palette_only_moves_with_real_edits(tmp_path: Path, custom_bg: bool) -> None:
+    def old_theme(theme: dict[str, Any]) -> None:
+        theme["assets_version"] = 3
+        theme["tokens"]["dim"] = theme["variants"]["dark"]["dim"] = "#68736f"
+        if custom_bg:
+            theme["variants"]["dark"]["bg"] = "#101820"
+
+    _edit(tmp_path, "dark", old_theme)
+    _, before = _shown(tmp_path)
+    result = _move(tmp_path)
+    assert result is not None
+    if custom_bg:
+        assert result.active == result.moved["dark"]
+        assert _shown(tmp_path, result.active) == (result.active, before)
+    else:
+        assert not result.moved and not read_registry(tmp_path).entries
+        assert _shown(tmp_path) == ("dark", before)
+
+
 def _gear_of_dark(theme: dict[str, Any]) -> None:
     """Every field of the old gear of the default theme, as it wrote them: the colours,
     the shape, the logo and the home screen into the scheme being edited (the dark one),

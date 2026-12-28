@@ -10,6 +10,7 @@
   import { CHECKOUT_EDITOR_SETTING_KEYS } from "$lib/admin/checkoutStoreSettings.svelte";
   import {
     clearSettingsSearchTarget,
+    focusSettingsBlock,
     focusSettingsSearchTarget,
     settingsSearchTargetKey,
   } from "$lib/admin/settingsSearchTarget";
@@ -154,7 +155,7 @@
     if (id === "appearance-settings") generalOpen = true;
     await tick();
     const group = document.getElementById(id);
-    group?.focus({ preventScroll: true });
+    if (group) focusSettingsBlock(group);
     group?.scrollIntoView({ block: "start" });
   }
   let editingSection = $state<ThemeSection>("about");
@@ -393,7 +394,6 @@
     data-settings-anchor="settings-field:WEBAPP_DEFAULT_THEME"
     class="library-section"
     id="appearance-themes"
-    tabindex="-1"
   >
     <BuilderLibraryToolbar
       size="sm"
@@ -543,8 +543,8 @@
             </div>
           {/if}
           {#snippet actions()}
-            <div class="theme-card-actions">
-              <div class="theme-card-main">
+            <div class="theme-card-actions cb-card-actions">
+              <div class="cb-card-main">
                 <AdminButton
                   size="icon"
                   onclick={(event) => onpreview(event, theme.entry)}
@@ -565,7 +565,10 @@
                       {},
                       "Selected"
                     )}{:else}{at("appearance_demo_activate", {}, "Activate")}{/if}</AdminButton
-                >{#if editable(theme.key) || copyable(theme.key)}<AdminButton
+                >
+              </div>
+              <div class="cb-card-tools">
+                {#if editable(theme.key) || copyable(theme.key)}<AdminButton
                     size="sm"
                     class="theme-card-tool"
                     data-theme-tune
@@ -592,43 +595,43 @@
                       >{at("theme_look_open")}</span
                     ></AdminButton
                   >{/if}
-              </div>
-              <AppearanceThemeMenu
-                {at}
-                title={theme.title}
-                themeKey={theme.key}
-                source={theme.source}
-                installation={theme.installation}
-                imported={theme.imported}
-                active={active === theme.key}
-                useInAdmin={theme.entry.use_in_admin !== false}
-                schemes={Object.keys(theme.entry.variants || {})}
-                scheme={String(
-                  theme.entry.active_variant || theme.entry.tokens?.color_scheme || "dark"
-                )}
-                {blocked}
-                oncapture={() => oncapture(theme.entry)}
-                onexport={() => {
-                  newKey = theme.key;
-                  includeOverrides = true;
-                  exportTheme = theme;
-                }}
-                onupdate={() =>
-                  openImport(
-                    theme.installation?.source?.url,
-                    theme.installation?.source?.ref,
-                    theme.installation?.source?.subdir
+                <AppearanceThemeMenu
+                  {at}
+                  title={theme.title}
+                  themeKey={theme.key}
+                  source={theme.source}
+                  installation={theme.installation}
+                  imported={theme.imported}
+                  active={active === theme.key}
+                  useInAdmin={theme.entry.use_in_admin !== false}
+                  schemes={Object.keys(theme.entry.variants || {})}
+                  scheme={String(
+                    theme.entry.active_variant || theme.entry.tokens?.color_scheme || "dark"
                   )}
-                onmigrate={migratable(theme) && library.writable
-                  ? () => (migrateKey = theme.key)
-                  : undefined}
-                onresetlook={theme.installation?.has_hidden_look && library.writable
-                  ? () => (lookReset = theme)
-                  : undefined}
-                onremove={() => {
-                  removal = theme;
-                }}
-              />
+                  {blocked}
+                  oncapture={() => oncapture(theme.entry)}
+                  onexport={() => {
+                    newKey = theme.key;
+                    includeOverrides = true;
+                    exportTheme = theme;
+                  }}
+                  onupdate={() =>
+                    openImport(
+                      theme.installation?.source?.url,
+                      theme.installation?.source?.ref,
+                      theme.installation?.source?.subdir
+                    )}
+                  onmigrate={migratable(theme) && library.writable
+                    ? () => (migrateKey = theme.key)
+                    : undefined}
+                  onresetlook={theme.installation?.has_hidden_look && library.writable
+                    ? () => (lookReset = theme)
+                    : undefined}
+                  onremove={() => {
+                    removal = theme;
+                  }}
+                />
+              </div>
             </div>
           {/snippet}
         </BuilderLibraryCard>
@@ -857,7 +860,7 @@
       )}
     </p>
     <div class="appearance-settings-footer">
-      {#each catalog.filter( (theme) => ["dark", "ascii", "windows95"].includes(theme.key) ) as theme}<AdminButton
+      {#each catalog.filter( (theme) => ["dark", "ascii", "windows95"].includes(theme.key) ) as theme (theme.key)}<AdminButton
           onclick={() => {
             newKey = theme.key;
             includeOverrides = true;

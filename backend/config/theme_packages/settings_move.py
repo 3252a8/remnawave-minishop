@@ -536,6 +536,22 @@ def move_shop_settings(
         return result
 
 
+def _has_custom_design(stored: WebappTheme, core: WebappTheme, accent: str) -> bool:
+    # Both switches still live on the built-in card. Compare the designs with
+    # the same opening scheme, since it also supplies the other scheme's defaults.
+    baseline = core.model_copy(
+        update={"active_variant": stored.active_variant, "use_in_admin": stored.use_in_admin}
+    )
+    actual = rendered(stored, accent)
+    expected = rendered(baseline, accent)
+    # Up through v3.8.5 the stock dark palette used a different secondary text
+    # colour. Asset refreshes kept that palette even as assets_version advanced.
+    # Only adjust the comparison, never the saved colours or a real edit.
+    if stored.key == "dark" and actual["tokens"].get("dark", {}).get("dim") == "#68736f":
+        expected["tokens"]["dark"]["dim"] = "#68736f"
+    return actual != expected
+
+
 def _move(
     root: Path, shop: ShopLook, name_for: NameFor, make_key: MakeKey, again: bool
 ) -> MoveResult:
@@ -559,7 +575,7 @@ def _move(
         # The active built-in as the cabinet shows it (the old light theme is the dark
         # one in its light scheme).
         current = active if is_active and active is not None else stored
-        edited = rendered(stored, shop.primary_accent) != rendered(core, shop.primary_accent)
+        edited = _has_custom_design(stored, core, shop.primary_accent)
         # A theme the shop tuned and left for another keeps its view for its return too.
         wants = _wants(current, shop) if is_active or edited else _Wants()
         if not edited and not wants:

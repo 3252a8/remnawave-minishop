@@ -1,6 +1,6 @@
 <script lang="ts">
   import { AdminButton } from "$components/patterns/admin/index.js";
-  import { Copy, Download, Eye, Trash2 } from "$components/ui/icons.js";
+  import { Copy, Download, Eye, Sliders, Trash2 } from "$components/ui/icons.js";
   import type { CheckoutLayoutItem } from "$lib/admin/checkoutLayoutsApi";
   import type { Translate } from "$lib/webapp/types";
   import BuilderCardMenu from "../../../builder/BuilderCardMenu.svelte";
@@ -98,7 +98,7 @@
             size="sm"
             data-tune
             aria-label={at("checkout_layout_tune_named", { name })}
-            onclick={ontune}>{at("checkout_layout_tune")}</AdminButton
+            onclick={ontune}><Sliders size={14} />{at("checkout_layout_tune")}</AdminButton
           >
           <BuilderCardMenu label={moreLabel} title={at("checkout_layout_more")}>
             {#snippet children(close)}
@@ -150,28 +150,6 @@
   }
   .cb-card-state.is-broken {
     color: var(--danger-text, var(--danger));
-  }
-  /* Two groups that wrap as wholes: on a very narrow card the tools move to
-     their own line instead of being pushed past the card edge. */
-  .cb-card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 6px;
-    min-width: 0;
-    margin-top: auto;
-    padding-top: 8px;
-  }
-  .cb-card-main,
-  .cb-card-tools {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .cb-card-tools {
-    margin-left: auto;
   }
   .cb-card-selected {
     padding: 0 6px;

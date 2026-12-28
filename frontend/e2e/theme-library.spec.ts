@@ -51,6 +51,15 @@ for (const viewport of [
     await expect(library).not.toContainText("Ваш магазин, ваш стиль");
     await expect(library).not.toContainText("Выберите тему, добавьте свою");
     await expect(library.locator(".library-theme-card")).toHaveCount(3);
+    const grid = library.locator(".theme-library-grid");
+    const gap = await grid.evaluate((node) => {
+      const [first, second] = [...node.children].map((card) => card.getBoundingClientRect());
+      return second.top > first.bottom
+        ? { x: 16, y: (first.height + second.top - first.top) / 2 }
+        : { x: (first.width + second.left - first.left) / 2, y: 16 };
+    });
+    await grid.click({ position: gap });
+    await expect(library.locator("#appearance-themes")).not.toBeFocused();
     expect(
       await library.locator(".library-theme-card").evaluateAll((cards) =>
         cards.every((card) => {
@@ -240,7 +249,7 @@ for (const width of [1024, 1440]) {
 }
 
 for (const lang of ["ru", "en"])
-  test(`a card's buttons stand in one row with whole labels at every width (${lang})`, async ({
+  test(`a card keeps both groups of buttons and whole labels at every width (${lang})`, async ({
     page,
   }) => {
     await page.goto(`/demo/runtime/admin/appearance?lang=${lang}`);
@@ -268,7 +277,12 @@ for (const lang of ["ru", "en"])
             return buttons
               .filter(
                 (node) =>
-                  Math.abs(middle(node) - middle(buttons[0])) > 1 ||
+                  // On narrow cards the tools can wrap together, never individually.
+                  Math.abs(middle(node) - middle(node.parentElement!.querySelector("button")!)) >
+                    1 ||
+                  (row.clientWidth >= 350 && Math.abs(middle(node) - middle(buttons[0])) > 1) ||
+                  (node.hasAttribute("data-theme-tune") &&
+                    (!node.innerText.trim() || !node.querySelector("svg"))) ||
                   node.scrollWidth > node.clientWidth + 1 ||
                   node.getBoundingClientRect().right > edge ||
                   // An icon alone still says what it does.
@@ -279,6 +293,7 @@ for (const lang of ["ru", "en"])
         );
       await expect.poll(wrong, `${width}`).toEqual([]);
       await expect(page.locator(".theme-card-primary").first()).toHaveText(/\S/);
+      await expect(page.locator("[data-theme-tune] .theme-card-tool-label").first()).toBeVisible();
     }
   });
 

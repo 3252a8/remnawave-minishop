@@ -40,10 +40,17 @@ test.describe("the theme editor", () => {
     await create(page, "dark");
     const accent = await token(page, "--accent");
     await section(page, "colors");
-    await option(page, "palette", "ocean").click();
+    const ocean = option(page, "palette", "ocean");
+    await ocean.scrollIntoViewIfNeeded();
+    const position = () => ocean.evaluate((node) => Math.round(node.getBoundingClientRect().top));
+    const before = await position();
+    await ocean.click();
     await expect(differs(page)).toHaveCount(1);
+    await expect(differs(page)).toBeInViewport();
+    expect(await position()).toBe(before);
     await option(page, "palette", "own").click();
     await expect(differs(page)).toHaveCount(0);
+    expect(await position()).toBe(before);
     await expect.poll(() => token(page, "--accent")).toBe(accent);
     // The colours only one palette names do not stay under the next one.
     await option(page, "palette", "paper").click();

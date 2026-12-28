@@ -167,48 +167,6 @@
   gap: 6px;
   margin: -7px 0 12px;
 }
-/* One row at every width: the preview is an icon, «Activate» keeps its label, the
-   editor's button shows its label only where the row has room for it. */
-.appearance-library .theme-card-actions {
-  container: theme-actions / inline-size;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin-top: auto;
-}
-.appearance-library .theme-card-main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.appearance-library .theme-card-actions > :last-child,
-.appearance-library .theme-card-main > .admin-btn {
-  flex: none;
-  white-space: nowrap;
-}
-@container theme-actions (width < 300px) {
-  .appearance-library .theme-card-tool:not([data-theme-look-open]) {
-    width: auto;
-    aspect-ratio: 1;
-    padding-inline: 0;
-  }
-  .appearance-library .theme-card-tool:not([data-theme-look-open]) .theme-card-tool-label {
-    display: none;
-  }
-}
-@container theme-actions (width < 400px) {
-  .appearance-library .theme-card-tool[data-theme-look-open] {
-    width: auto;
-    aspect-ratio: 1;
-    padding-inline: 0;
-  }
-  .appearance-library .theme-card-tool[data-theme-look-open] .theme-card-tool-label {
-    display: none;
-  }
-}
 .appearance-library .theme-add-card {
   grid-column: 1 / -1;
   min-height: 170px;
@@ -502,9 +460,6 @@
   .appearance-library .theme-add-card {
     grid-column: 1 / -1;
     min-height: 225px;
-  }
-  .appearance-library .theme-card-main > .theme-card-primary {
-    flex: 1;
   }
   .appearance-editor-trigger {
     padding: 13px;

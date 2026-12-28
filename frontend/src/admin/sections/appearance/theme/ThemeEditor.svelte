@@ -356,7 +356,7 @@
     });
   }
   // «Reset», «Take from a theme…» and a computer's own list switched off replace the owner's
-  // work with one press: the line under the section's name says it and gives it back.
+  // work with one press: the bar below the settings offers to undo it.
   let undo = $state.raw<{
     before: ThemeBuilder;
     after: ThemeBuilder;
@@ -376,6 +376,7 @@
   /** The theme's own CSS is no part of the settings, yet a difference as they are. */
   const differsNow = (id: ThemeSection) =>
     sectionDiffers(builder, id, baseLooks) || (id === "css" && css.trim() !== "");
+  const sectionChanged = $derived(differsNow(section));
   /**
    * Steps that would drop work for good are asked first: the theme's own CSS (it cannot be
    * put together again from the settings), the draft, and the changes a rollback leaves out.
@@ -670,33 +671,6 @@
           {at("theme_builder_builtin_note", { name: baseName })}
         </p>
       {/if}
-      {#if fromDraft && dirty}
-        <p class="cb-change" data-from-draft>
-          <span>{at("theme_builder_draft_opened")}</span>
-          <button type="button" data-draft-drop onclick={() => (asking = "draft")}
-            ><Undo2 size={15} aria-hidden="true" />{at("theme_builder_draft_drop")}</button
-          >
-        </p>
-      {/if}
-      {#if undoable}
-        <p class="cb-change" data-section-undo>
-          <span role="status">{undoable.words}</span>
-          <button type="button" onclick={() => change(undoable.before)}
-            ><Undo2 size={15} aria-hidden="true" />{at("theme_builder_screen_preset_undo")}</button
-          >
-        </p>
-      {/if}
-      {#if differsNow(section)}
-        <p class="cb-change" data-differs>
-          <span><i class="cb-dot" aria-hidden="true"></i>{at("theme_builder_section_differs")}</span
-          >
-          <button type="button" data-restore onclick={restoreSection}
-            ><Undo2 size={15} aria-hidden="true" />{at("theme_builder_section_restore", {
-              name: baseName,
-            })}</button
-          >
-        </p>
-      {/if}
       {#if section === "about"}
         <ThemeAboutStep
           {at}
@@ -793,6 +767,40 @@
         />
       {/if}
     </div>
+    {#if (fromDraft && dirty) || undoable || sectionChanged}
+      <div class="theme-editor-changes">
+        {#if fromDraft && dirty}
+          <p class="cb-change" data-from-draft>
+            <span>{at("theme_builder_draft_opened")}</span>
+            <button type="button" data-draft-drop onclick={() => (asking = "draft")}
+              ><Undo2 size={15} aria-hidden="true" />{at("theme_builder_draft_drop")}</button
+            >
+          </p>
+        {/if}
+        {#if undoable}
+          <p class="cb-change" data-section-undo>
+            <span role="status">{undoable.words}</span>
+            <button type="button" onclick={() => change(undoable.before)}
+              ><Undo2 size={15} aria-hidden="true" />{at(
+                "theme_builder_screen_preset_undo"
+              )}</button
+            >
+          </p>
+        {/if}
+        {#if sectionChanged}
+          <p class="cb-change" data-differs>
+            <span
+              ><i class="cb-dot" aria-hidden="true"></i>{at("theme_builder_section_differs")}</span
+            >
+            <button type="button" data-restore onclick={restoreSection}
+              ><Undo2 size={15} aria-hidden="true" />{at("theme_builder_section_restore", {
+                name: baseName,
+              })}</button
+            >
+          </p>
+        {/if}
+      </div>
+    {/if}
   {/snippet}
 </BuilderShell>
 
@@ -888,6 +896,24 @@
 </Dialog>
 
 <style>
+  .theme-editor-changes {
+    grid-row: 3;
+    min-width: 0;
+    max-height: 30dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--cb-edge) var(--content-safe-area-bottom, 0px);
+    border-top: 1px solid var(--admin-border);
+  }
+  .theme-editor-changes .cb-change {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .theme-editor-changes button {
+    min-width: 0;
+    text-align: start;
+  }
+
   .theme-take-thumb {
     display: flex;
     align-items: flex-end;

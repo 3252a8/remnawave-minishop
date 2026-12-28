@@ -73,6 +73,7 @@
   let confirmLeave = $state(false);
   /** Back was pressed while a request ran: it is answered at once and done after it. */
   let leaving = $state(false);
+  const stateLabel = $derived(leaving ? at("builder_leaving") : status);
 
   $effect(() => {
     if (!dirty) return;
@@ -123,9 +124,8 @@
         onclick={requestClose}><ArrowLeft size={18} /></AdminButton
       >
       <div class="cb-editor-title">
-        <h2>{title}</h2>
-        <span class="cb-editor-state" role="status">{leaving ? at("builder_leaving") : status}</span
-        >
+        <h2 {title}>{title}</h2>
+        <span class="cb-editor-state" role="status" title={stateLabel}>{stateLabel}</span>
       </div>
       <div class="cb-editor-actions">
         {#if !beside}

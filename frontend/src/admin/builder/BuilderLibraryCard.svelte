@@ -137,6 +137,39 @@
   .builder-card[data-size="sm"] .builder-card-body {
     gap: 0;
   }
+  /* Keep the same actions together in both libraries, even on a narrow phone. */
+  .builder-card-body > :global(.cb-card-actions) {
+    container: card-actions / inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 6px;
+    min-width: 0;
+    margin-top: auto;
+  }
+  .builder-card[data-size="md"] :global(.cb-card-actions) {
+    padding-top: 8px;
+  }
+  .builder-card-body :global(.cb-card-main),
+  .builder-card-body :global(.cb-card-tools) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .builder-card-body :global(.cb-card-tools) {
+    margin-inline-start: auto;
+  }
+  @container card-actions (width < 310px) {
+    .builder-card-body :global(.cb-card-main),
+    .builder-card-body :global(.cb-card-tools) {
+      gap: 3px;
+    }
+    .builder-card-body :global(.cb-card-actions .admin-btn-sm) {
+      padding-inline: 4px;
+      gap: 4px;
+    }
+  }
   .builder-card-title h4 {
     margin: 0;
     font-size: 14px;

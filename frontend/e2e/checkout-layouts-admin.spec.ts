@@ -240,6 +240,9 @@ test("card actions fit every card width and keep the rest in a menu", async ({ p
     await page.goto(url);
     const cards = page.locator("[data-checkout-layouts] .cb-card");
     await expect(cards).toHaveCount(7);
+    const tune = cards.first().locator("[data-tune]");
+    await expect(tune).toHaveText("Настроить");
+    await expect(tune.locator("svg")).toBeVisible();
     const clipped = await cards.evaluateAll((items) =>
       items
         .filter((card) => {

@@ -22,6 +22,15 @@ export function settingAnchor(key: string, root: ParentNode = document): HTMLEle
   );
 }
 
+/** Only explicit navigation needs to focus a section. Keep its gaps inert afterwards. */
+export function focusSettingsBlock(row: HTMLElement): void {
+  if (!row.matches("[tabindex], input, button, textarea, select, a[href]")) {
+    row.tabIndex = -1;
+    row.addEventListener("blur", () => row.removeAttribute("tabindex"), { once: true });
+  }
+  row.focus({ preventScroll: true });
+}
+
 export function focusSettingsSearchTarget(key: string): boolean {
   const row =
     settingAnchor(key) ??
@@ -30,8 +39,7 @@ export function focusSettingsSearchTarget(key: string): boolean {
     );
   if (!row) return false;
   row.classList.add("is-search-highlighted");
-  if (!row.matches("input, button, textarea, select")) row.tabIndex = -1;
-  row.focus({ preventScroll: true });
+  focusSettingsBlock(row);
   // A block taller than the screen (the library of themes) is shown from its heading.
   row.scrollIntoView({ block: row.offsetHeight > window.innerHeight ? "start" : "center" });
   return true;
