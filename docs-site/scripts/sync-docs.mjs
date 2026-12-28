@@ -41,7 +41,9 @@ const descriptions = {
   'features/server-status.md': 'Статус серверов в Mini App через внешнюю страницу, Uptime Kuma или xray-checker.',
   'features/login-methods.md': 'Email-код, email/пароль, Telegram, Google, Яндекс и passkey: настройка, связывание аккаунтов и безопасность.',
   'features/telegram-optional.md': 'Автономный браузерный режим с email, ролями администратора и отдельной идентичностью аккаунта.',
-  'features/webapp-themes.md': 'Кастомные темы, CSS-токены, ассеты и пайплайн создания темы.',
+  'features/webapp-themes.md': 'Как выбрать, установить, настроить и обновить тему кабинета и вернуть прежний вид.',
+  'features/theme-editor.md': 'Как сделать свою тему без кода: цвета, фон, меню, экраны, предпросмотр и история версий.',
+  'features/theme-reference.md': 'Поля theme.json, все токены, CSS темы, селекторы окон покупки и ручная установка.',
   'features/theme-authoring.md': 'Шесть шагов от редактора до публикации: параметры, свой CSS, проверка, установка.',
   'features/checkout-layouts.md': 'Как выбрать шаблон покупки, изменить экраны, проверить их в предпросмотре и вернуть классический вид.',
   'features/advertising/index.md': 'Обзор рекламы и быстрый старт в dev.',
@@ -212,6 +214,21 @@ function relatedLinksFor(sourceRelativePath) {
       ['Безопасность', '/configuration/security/'],
       ['Справочник переменных .env', '/configuration/env-vars/#smtp-и-вход-по-email'],
       ['Веб-приложение', '/features/web-app/'],
+    ],
+    'features/webapp-themes.md': [
+      ['Редактор тем', '/features/theme-editor/'],
+      ['Оформление покупки', '/features/checkout-layouts/'],
+      ['Как сделать тему', '/features/theme-authoring/'],
+    ],
+    'features/theme-editor.md': [
+      ['Темы и внешний вид', '/features/webapp-themes/'],
+      ['Оформление покупки', '/features/checkout-layouts/'],
+      ['Как сделать тему', '/features/theme-authoring/'],
+    ],
+    'features/checkout-layouts.md': [
+      ['Редактор тем', '/features/theme-editor/'],
+      ['Настройка тарифов', '/features/tariffs/'],
+      ['Платежи', '/features/payments/'],
     ],
     'features/admin-panel.md': [
       ['Бэкапы', '/features/backups/'],
