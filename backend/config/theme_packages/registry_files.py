@@ -256,6 +256,9 @@ def moved_themes(root: Path) -> dict[str, str]:
     return {str(key): str(value) for key, value in moved.items()} if isinstance(moved, dict) else {}
 
 
-def mark_settings_moved(root: Path, version: int, moved: dict[str, str] | None = None) -> None:
-    mark = {"version": version, "moved": {**moved_themes(root), **(moved or {})}}
+def mark_settings_moved(
+    root: Path, version: int, moved: dict[str, str] | None = None, *, replace: bool = False
+) -> None:
+    previous = {} if replace else moved_themes(root)
+    mark = {"version": version, "moved": {**previous, **(moved or {})}}
     atomic_bytes(confined(root, MOVED_MARK), json.dumps(mark).encode())

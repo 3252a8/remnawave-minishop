@@ -20,6 +20,7 @@ from config.theme_packages.registry_files import (
     MAX_REGISTRY,
     MOVED_MARK,
     mark_settings_moved,
+    moved_themes,
     registry_bytes,
     settings_moved,
 )
@@ -161,19 +162,22 @@ def test_a_stop_between_the_two_files_loses_nothing(shop: Path, written: bool) -
 def test_a_backup_has_both_files_and_the_mark(shop: Path, tmp_path: Path, moved: int) -> None:
     copy, other = tmp_path / "copy", tmp_path / "other"
     state = _editor_takes_over(shop)
+    mapping = {"dark": "mine"} if moved else {}
     if moved:
-        mark_settings_moved(shop, moved)
+        mark_settings_moved(shop, moved, mapping)
     for folder in (copy, other):
         folder.mkdir()
-    mark_settings_moved(other, 1)
+    mark_settings_moved(other, 1, {"dark": "other", "ascii": "stale"})
     shutil.rmtree(shop / "_packages", ignore_errors=True)
     snapshot_themes(shop, copy)
+    assert moved_themes(copy) == mapping
     assert _older_core_reads(copy).preferences["dark"].tokens.accent == "#ff0000"
     restore_themes(copy, other)
     restored = read_registry(other)
     assert set(restored.entries) == set(state.entries) and not set(restored.entries) & BUILTINS
     assert _older_core_reads(other).preferences["dark"].tokens.accent == "#ff0000"
     assert settings_moved(other) == moved
+    assert moved_themes(other) == mapping
     assert (other / MOVED_MARK).is_file() == bool(moved)
 
 

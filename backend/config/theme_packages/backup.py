@@ -15,12 +15,22 @@ from .registry import read_registry, write_registry
 from .registry_files import (
     MOVED_MARK,
     mark_settings_moved,
+    moved_themes,
     registry_bytes,
     settings_moved,
     write_state,
 )
 
 BACKUP_PREFIX = "config/themes/"
+
+
+def _copy_settings_move(source: Path, target: Path) -> None:
+    """The admin theme belongs to the source catalogue, never the previous shop."""
+    if version := settings_moved(source):
+        mark_settings_moved(target, version, moved_themes(source), replace=True)
+    else:
+        # A backup made before the move is migrated at the next start.
+        confined(target, MOVED_MARK).unlink(missing_ok=True)
 
 
 def snapshot_themes(source: Path, target: Path) -> bool:
@@ -57,8 +67,7 @@ def snapshot_themes(source: Path, target: Path) -> bool:
                 shutil.copy2(path, destination)
         state.retired.clear()
         write_state(target, state, older_from=source)
-        if moved := settings_moved(source):
-            mark_settings_moved(target, moved)
+        _copy_settings_move(source, target)
     return True
 
 
@@ -128,8 +137,4 @@ def restore_themes(prepared: Path, target: Path) -> None:
         incoming.completed.clear()
         incoming.effects.clear()
         write_registry(target, incoming, older_from=prepared)
-        # A copy made before the move of the settings is moved at the next start.
-        if moved := settings_moved(prepared):
-            mark_settings_moved(target, moved)
-        else:
-            confined(target, MOVED_MARK).unlink(missing_ok=True)
+        _copy_settings_move(prepared, target)
