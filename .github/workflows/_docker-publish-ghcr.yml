@@ -47,6 +47,9 @@ jobs:
             frontend/package-lock.json
             docs-site/package-lock.json
 
+      - name: Install pinned npm
+        run: sh scripts/setup_npm.sh
+
       - name: Check npm lockfiles
         run: npm run check:lockfiles
 

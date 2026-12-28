@@ -1,6 +1,6 @@
 {
   "private": true,
-  "packageManager": "npm@11.21.3",
+  "packageManager": "npm@12.2.3",
   "engines": {
     "node": ">=26"
   },

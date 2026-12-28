@@ -37,6 +37,9 @@ npm run check
 npm run check:quick
 ```
 
+В комплекте с Node.js 26 может идти npm 11. В окружении проекта установите закреплённую
+версию командой `npm install --global npm@12.2.3` и проверьте её через `npm --version`.
+
 Для проверки зависимостей перед коммитом установите Git-хуки командой `pre-commit install`.
 Хук `dependency-security` запускается при изменении манифестов зависимостей, lock-файлов,
 рецептов сборки образов и конфигурации сканирования. Нужны Node, Git, `tar`, Linux-движок
@@ -100,7 +103,7 @@ npm run test:env:refresh # обновить ОС/зависимости явно
 npm run test:env:gc     # освободить старые удерживающие контейнеры
 ```
 
-`check:local` требует Node 26, uv и Python 3.12 (uv может скачать Python).
+`check:local` требует Node 26, npm 12.2.3, uv и Python 3.12 (uv может скачать Python).
 Native Python и frontend node_modules хранятся вне checkout в
 `%LOCALAPPDATA%/minishop/test-envs` либо `$XDG_CACHE_HOME/minishop/test-envs`
 (по умолчанию `~/.cache/minishop/test-envs`); `MINISHOP_TEST_CACHE_DIR` меняет
@@ -149,7 +152,7 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 | demo settings manifest | `python scripts/export_settings_manifest.py` (+ prettier) | `tests/contracts/test_settings_manifest_demo_sync.py` |
 | `docs/remnawave-minishop.webp`, `docs/minishop-tour.webp`, `docs-site/public/tour/*.webp` | `npm run generate:readme-screenshot` | оба README, статичный кадр при отключённой анимации и переключение сцен на главной документации. После генерации обнови копию через `npm run sync:docs` |
 | `backend/requirements.txt` | `python -m piptools compile --resolver=backtracking --no-emit-index-url --no-emit-trusted-host -o backend/requirements.txt backend/requirements.in` (Python 3.12) | CI install + `pip-audit` |
-| `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
+| `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npm install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
 
 `@expressive-code/core` использует `postcss-nested@7`, поэтому отдельный override
 для `postcss-selector-parser` больше не нужен. При обновлении lockfile проверяй,
@@ -534,7 +537,7 @@ HEAD ветки GitLab. Для конкретного deployment ID из отв�
 не должны иметь флаг protected, иначе job не получит их. Не передавайте токен
 сборкам, artifact или журналам. GitHub secrets и variables для документации
 больше не используются. Файлы `.node-version` в корне и `docs-site/` также выбирают
-Node.js 26 для локальной разработки.
+Node.js 26 и npm 12.2.3 для локальной разработки.
 
 После временного сбоя повторите неудавшийся GitLab job публикации. Он использует
 готовый artifact того же pipeline и проверяет SHA заново. Если artifact истёк,

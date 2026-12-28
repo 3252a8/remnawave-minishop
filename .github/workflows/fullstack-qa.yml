@@ -42,6 +42,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install pinned npm
+        run: sh scripts/setup_npm.sh
 
       - name: Install backend deps + pytest
         run: pip install -r backend/requirements.txt "pytest>=9.1.1,<10"
@@ -128,6 +132,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install pinned npm
+        run: sh scripts/setup_npm.sh
 
       - name: Install backend deps + pytest
         run: pip install -r backend/requirements.txt "pytest>=9.1.1,<10"
