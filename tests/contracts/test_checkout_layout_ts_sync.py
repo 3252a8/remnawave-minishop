@@ -8,16 +8,14 @@ contract the windows are written against.
 
 from __future__ import annotations
 
+import hashlib
 import json
-import re
 from pathlib import Path
 from typing import get_args
 
+from bot.app.web.webapp.assets_static import CHECKOUT_SCREEN_FILENAMES
 from bot.services.checkout_layout_schema import (
     CHECKOUT_BLOCK_VIEWS,
-    CHECKOUT_FIGURES,
-    CHECKOUT_OBJECTS,
-    CHECKOUT_PICTURES,
     CHECKOUT_SCENARIO_BLOCKS,
     CHECKOUT_SCREEN_ONLY_VIEWS,
     CHECKOUT_SCREEN_OWN_BLOCKS,
@@ -38,47 +36,20 @@ from bot.services.checkout_layout_schema import (
     CheckoutWindow,
     TariffCardFact,
 )
+from config.checkout_art import (
+    CHECKOUT_FIGURES,
+    CHECKOUT_OBJECTS,
+    CHECKOUT_PICTURES,
+)
+from tests.support.ts_literals import TsLiterals
 
 _LAYOUT_TS = Path(__file__).resolve().parents[2] / "frontend/src/lib/checkout/layout.ts"
 _PICTURES_DIR = _LAYOUT_TS.parents[3] / "public/checkout-art"
-_ENTRY = re.compile(r"(\w+):\s*\[([^\]]*)\]")
-_NESTED_ENTRY = re.compile(r"(\w+):\s*\{([^{}]*)\}")
-_STRING = re.compile(r'"([a-z_0-9]+)"')
-
-
-def _source() -> str:
-    return _LAYOUT_TS.read_text(encoding="utf-8")
-
-
-def _body(name: str) -> str:
-    """The literal after `const NAME... =`: the type before it may hold braces too."""
-
-    source = _source()
-    start = source.index("= {\n", source.index(f"export const {name}"))
-    return source[start : source.index("\n}", start)]
-
-
-def _lists(body: str) -> dict[str, tuple[str, ...]]:
-    return {key: tuple(_STRING.findall(values)) for key, values in _ENTRY.findall(body)}
-
-
-def _object(name: str) -> dict[str, tuple[str, ...]]:
-    """A `const NAME... = { key: ["a", "b"], ... }` literal of string lists."""
-
-    return _lists(_body(name))
-
-
-def _nested(name: str) -> dict[str, dict[str, tuple[str, ...]]]:
-    """A `const NAME... = { key: { name: ["a"], ... }, ... }` literal."""
-
-    return {key: _lists(values) for key, values in _NESTED_ENTRY.findall(_body(name))}
-
-
-def _array(name: str) -> tuple[str, ...]:
-    source = _source()
-    start = source.index("= [", source.index(f"export const {name}"))
-    values = source[start : source.index("]", start)]
-    return tuple(_STRING.findall(re.sub(r"//.*", "", values)))
+_ART_DIR = _LAYOUT_TS.parents[1] / "appearance/art"
+_TS = TsLiterals(_LAYOUT_TS)
+# The names a theme may use too stand apart: the start of the Mini App reads only them.
+_ART_NAMES = TsLiterals(_LAYOUT_TS.with_name("artNames.ts"))
+_object, _nested, _array = _TS.object, _TS.nested, _TS.array
 
 
 def test_scenario_blocks_match_the_frontend() -> None:
@@ -131,9 +102,9 @@ def test_surfaces_fonts_and_pictures_match_the_frontend() -> None:
     assert _array("CHECKOUT_TITLE_FONTS") == get_args(CheckoutTitleFont)
     assert _array("CHECKOUT_LEADS") == get_args(CheckoutLead)
     assert _array("CHECKOUT_TILES") == get_args(CheckoutTiles)
-    assert _array("CHECKOUT_PICTURES") == CHECKOUT_PICTURES
-    assert _array("CHECKOUT_FIGURES") == CHECKOUT_FIGURES
-    assert _array("CHECKOUT_OBJECTS") == CHECKOUT_OBJECTS
+    assert _ART_NAMES.array("CHECKOUT_PICTURES") == CHECKOUT_PICTURES
+    assert _ART_NAMES.array("CHECKOUT_FIGURES") == CHECKOUT_FIGURES
+    assert _ART_NAMES.array("CHECKOUT_OBJECTS") == CHECKOUT_OBJECTS
 
 
 def test_every_picture_of_the_set_is_drawn_and_light() -> None:
@@ -143,6 +114,23 @@ def test_every_picture_of_the_set_is_drawn_and_light() -> None:
     sizes = {name: (_PICTURES_DIR / name).stat().st_size for name in files}
     assert max(sizes.values()) <= 25 * 1024
     assert sum(sizes.values()) <= 600 * 1024
+
+
+def test_every_picture_is_drawn_for_a_whole_screen_too() -> None:
+    sizes = {path.name: path.stat().st_size for path in (_PICTURES_DIR / "screen").iterdir()}
+    assert set(sizes) == CHECKOUT_SCREEN_FILENAMES
+    assert max(sizes.values()) <= 40 * 1024
+    assert sum(sizes.values()) <= 700 * 1024
+    # Browsers keep a file for a year by its version: a new drawing needs a new one.
+    versions = json.loads((_ART_DIR / "pictureScreens.generated.json").read_text(encoding="utf-8"))
+    assert {
+        f"{name}-{tone}.webp": version
+        for name, tones in versions.items()
+        for tone, version in tones.items()
+    } == {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+        for path in (_PICTURES_DIR / "screen").iterdir()
+    }
 
 
 def test_every_glass_object_is_drawn_and_light() -> None:
@@ -160,12 +148,19 @@ def test_every_glass_object_is_drawn_and_light() -> None:
             expected.add(f"{base}-small.webp")
             for tone in ("light", "dark"):
                 expected.add(f"{base}-{tone}.mp4")
+                expected.add(f"{base}-{tone}-large.webp")
                 places = ("", *states.get(name, ()))
                 expected.update(f"{base}-{tone}{state}.webp" for state in places)
     assert set(files) == expected
-    catalog = json.loads((_LAYOUT_TS.parent / "glass.generated.json").read_text("utf-8"))
+    catalog = json.loads((_ART_DIR / "glass.generated.json").read_text("utf-8"))
     assert set(catalog) == {*CHECKOUT_FIGURES, *CHECKOUT_OBJECTS}
-    stills = sum(size for name, size in files.items() if name.endswith(".webp"))
+    # Only a place the usual still is too small for asks for a large one, and for one of them.
+    large = {name: size for name, size in files.items() if name.endswith("-large.webp")}
+    assert max(large.values()) <= 200 * 1024
+    assert sum(large.values()) <= 9 * 1024 * 1024
+    stills = sum(
+        size for name, size in files.items() if name.endswith(".webp") and name not in large
+    )
     clips = sum(size for name, size in files.items() if name.endswith(".mp4"))
     assert stills <= 4 * 1024 * 1024
     assert clips <= 16 * 1024 * 1024

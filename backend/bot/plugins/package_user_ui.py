@@ -8,13 +8,40 @@ from bot.services.device_detection import DeviceType
 from .package_ui_composition import USER_SECTIONS, validate_placement
 
 _ID = re.compile(r"[a-z][a-z0-9-]{1,63}\Z")
+_EVENT_ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\Z")
+APPEARANCE_EVENTS_LIMIT = 16
+
+
+def validate_appearance_events(value: Any) -> None:
+    """Events a plugin signals to the cabinet's look (``host.appearance.signal``).
+
+    A theme's effect may run while one goes on (``when: event:<plugin>.<id>``); the
+    theme editor lists them by their label.
+    """
+    if not isinstance(value, list) or len(value) > APPEARANCE_EVENTS_LIMIT:
+        raise ValueError("invalid_appearance_events")
+    seen: set[str] = set()
+    for event in value:
+        if (
+            not isinstance(event, dict)
+            or set(event) - {"id", "label", "i18nKey"}
+            or not isinstance(event.get("id"), str)
+            or not _EVENT_ID.fullmatch(event["id"])
+            or event["id"] in seen
+            or not isinstance(event.get("label"), str)
+            or not 1 <= len(event["label"]) <= 200
+            or not isinstance(event.get("i18nKey", ""), str)
+        ):
+            raise ValueError("invalid_appearance_events")
+        seen.add(event["id"])
 
 
 def validate_user_frontend(value: Any, files: dict[str, Any]) -> None:
     if not isinstance(value, dict):
         raise ValueError("invalid_user_frontend")
-    if set(value) - {"entry", "styles", "assets", "pages", "slots"}:
+    if set(value) - {"entry", "styles", "assets", "pages", "slots", "appearance_events"}:
         raise ValueError("invalid_user_frontend")
+    validate_appearance_events(value.get("appearance_events", []))
     if not isinstance(value.get("entry"), str):
         raise ValueError("invalid_user_frontend")
     for key in ("styles", "assets", "pages", "slots"):

@@ -1,10 +1,17 @@
 import { builtinCheckoutLayout, BUILTIN_CHECKOUT_LAYOUT_KEYS } from "$lib/checkout/builtins";
 import { CHECKOUT_SCENARIOS, type CheckoutLayout, type TariffCardFact } from "$lib/checkout/layout";
-import { automaticPicture } from "$lib/checkout/pictures";
+import { automaticPicture } from "$lib/appearance/art/pictures";
 import type { CheckoutPreviewPlan } from "$lib/checkout/previewTariffs";
 import { describe, expect, it } from "vitest";
 
-import { editBlocks, editSettings, editShared, openTemplate, resetTab } from "./checkoutEdits";
+import {
+  dropScreenStyle,
+  editBlocks,
+  editSettings,
+  editShared,
+  openTemplate,
+  resetTab,
+} from "./checkoutEdits";
 import { setTariffAppearance } from "./checkoutLayoutEditor";
 import { cardFacts, updateBlock } from "./checkoutLayoutEditorBlocks";
 import { changedTabs, screenBlocks } from "./checkoutScreens";
@@ -130,12 +137,14 @@ describe("new pictures and words of tariffs", () => {
 
 describe("what the window is made of", () => {
   it("differs and goes back to purchase with the rest of the look", () => {
-    for (const surface of [{ lead: "print" }, { tiles: "plain" }] as const) {
-      const before = open("prism");
-      const edited = editSettings(before, "renewal", { surface });
-      expect(changedTabs(before.layout, "renewal").look).toBe(false);
-      expect(changedTabs(edited.layout, "renewal").look).toBe(true);
-      expect(resetTab(edited, "renewal", "look").layout).toEqual(before.layout);
-    }
+    // The prism's renewal has a light of its own: first it repeats purchase.
+    const before = resetTab(open("prism"), "renewal", "look");
+    const edited = editSettings(before, "renewal", { surface: { lead: "print" } });
+    expect(changedTabs(before.layout, "renewal").look).toBe(false);
+    expect(changedTabs(edited.layout, "renewal").look).toBe(true);
+    expect(resetTab(edited, "renewal", "look").layout).toEqual(before.layout);
+    // Its tiles on one screen are a look of schema 1: dropped, not reset with a tab.
+    const tiled = editSettings(before, "renewal", { surface: { tiles: "plain" } });
+    expect(dropScreenStyle(tiled, "renewal").layout).toEqual(before.layout);
   });
 });

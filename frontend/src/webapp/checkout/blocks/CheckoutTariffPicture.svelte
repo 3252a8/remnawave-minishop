@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { builtinPictureName, isBuiltinPicture } from "$lib/checkout/pictures.js";
-  import { createCheckoutTone } from "../checkoutTone.svelte.js";
-  import CheckoutArt from "./CheckoutArt.svelte";
+  import { builtinPictureName, isBuiltinPicture } from "$lib/appearance/art/pictures.js";
+  import { createCheckoutTone } from "../../parts/checkoutTone.svelte.js";
+  import CheckoutArt from "../../parts/CheckoutArt.svelte";
   import CheckoutEmblem from "./CheckoutEmblem.svelte";
 
   // A tariff's picture in the box of its parent: the box keeps its size while

@@ -1,0 +1,105 @@
+{
+  "about": "Where the purchase window takes its look from (specialStyle.ts).",
+  "cases": [
+    {
+      "name": "nothing chosen: the core",
+      "special": { "enabled": false },
+      "screen": null,
+      "theme": null,
+      "expect": {
+        "corners": "theme",
+        "edges": "cards",
+        "palette": "theme",
+        "tiles": "plain",
+        "title_font": "theme",
+        "density": "regular"
+      }
+    },
+    {
+      "name": "the theme: lines, glass tiles, serif, compact",
+      "special": { "enabled": false },
+      "screen": null,
+      "theme": {
+        "surface": "lines",
+        "tiles": "glass",
+        "density": "compact",
+        "font_display": "serif",
+        "motion": "none"
+      },
+      "expect": {
+        "corners": "theme",
+        "edges": "lines",
+        "palette": "theme",
+        "tiles": "glass",
+        "title_font": "serif",
+        "density": "compact"
+      }
+    },
+    {
+      "name": "the theme's other surfaces keep the window's cards",
+      "special": { "enabled": false },
+      "screen": null,
+      "theme": { "surface": "win95", "density": "regular" },
+      "expect": {
+        "corners": "theme",
+        "edges": "cards",
+        "palette": "theme",
+        "tiles": "plain",
+        "title_font": "theme",
+        "density": "regular"
+      }
+    },
+    {
+      "name": "the special style wins over the theme",
+      "special": {
+        "enabled": true,
+        "surface": "cards",
+        "radius": 0,
+        "title_font": "grotesque",
+        "palette": "paper"
+      },
+      "screen": null,
+      "theme": { "surface": "lines", "tiles": "glass", "font_display": "serif" },
+      "expect": {
+        "corners": "square",
+        "edges": "cards",
+        "palette": "paper",
+        "tiles": "glass",
+        "title_font": "grotesque",
+        "density": "regular"
+      }
+    },
+    {
+      "name": "a special style that is off is the theme's",
+      "special": { "enabled": false, "surface": "lines", "palette": "studio" },
+      "screen": null,
+      "theme": { "tiles": "glass" },
+      "expect": {
+        "corners": "theme",
+        "edges": "cards",
+        "palette": "theme",
+        "tiles": "glass",
+        "title_font": "theme",
+        "density": "regular"
+      }
+    },
+    {
+      "name": "a screen's own look of schema 1 wins over all",
+      "special": { "enabled": true, "palette": "paper", "density": "relaxed" },
+      "screen": {
+        "surface": { "palette": "studio", "corners": "square" },
+        "title_font": "serif",
+        "density": "compact"
+      },
+      "theme": { "density": "regular", "font_display": "grotesque" },
+      "expect": {
+        "corners": "square",
+        "edges": "cards",
+        "palette": "studio",
+        "tiles": "plain",
+        "title_font": "serif",
+        "density": "compact"
+      }
+    }
+  ]
+}

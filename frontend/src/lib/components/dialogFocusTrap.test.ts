@@ -2,13 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 
 import { dialogControls, handleDialogFocusTrap } from "./dialogFocusTrap.js";
 
-type Control = { name: string; tabIndex: number; focus: () => void };
+type Control = {
+  name: string;
+  tabIndex: number;
+  focus: () => void;
+  getClientRects: () => object[];
+};
 
 function dialog(...tabs: number[]) {
   const controls: Control[] = tabs.map((tabIndex, index) => ({
     name: `c${index}`,
     tabIndex,
     focus: vi.fn(),
+    getClientRects: () => [{}],
   }));
   const node = {
     querySelectorAll: () => controls,

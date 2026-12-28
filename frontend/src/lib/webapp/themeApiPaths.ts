@@ -39,3 +39,8 @@ export function buildThemePreviewUploadPath(key: string) {
     `/admin/themes/library/${encodeURIComponent(key)}/preview`
   );
 }
+export function buildThemeCompatPath(key: string) {
+  return builtApiPath<"/api/admin/themes/library/{key}/compat">(
+    `/admin/themes/library/${encodeURIComponent(key)}/compat`
+  );
+}

@@ -1,0 +1,24 @@
+/*
+ * A theme of the first contract, as an owner's copy of a built-in theme could be:
+ * it selects internal classes, two of them gone with the theme editor and two the core
+ * did not have before it either, and overrides the core with !important. The demo's compatibility report and its tests use it
+ * (scripts/export_theme_compat_demo.py, frontend/e2e/theme-compat.spec.ts).
+ */
+.theme-key-retro .card {
+  border: 2px solid #000000 !important;
+  border-radius: 0 !important;
+}
+
+.theme-key-retro .bottom-nav button.active {
+  color: #000080;
+}
+
+.theme-key-retro .support-new-ticket-icon,
+.theme-key-retro .install-feature-star {
+  color: #000080;
+}
+
+.theme-key-retro .addon-expanded,
+.theme-key-retro .addon-animation {
+  background: #ffffff;
+}

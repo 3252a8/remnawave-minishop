@@ -1,0 +1,127 @@
+/* The line: one low row; a long action goes under it. */
+.home-sub-view {
+  padding-block: 12px;
+}
+
+.home-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sub-apart) 12px;
+}
+
+/* What is left of the paid period; whole where the shop does not know the period. */
+.home-dial {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  clip-path: circle(50%);
+  background: conic-gradient(
+    var(--dial, var(--accent-readable, var(--accent))) calc(var(--share) * 1turn),
+    var(--sub-track) 0
+  );
+  mask: radial-gradient(closest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4px));
+}
+
+.home-dial.is-warn {
+  --dial: var(--sub-warn);
+}
+
+.home-line-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.home-line .home-name {
+  font-size: 16px;
+}
+
+.home-line-term {
+  flex: none;
+  line-height: 1.1;
+  text-align: end;
+}
+
+.home-line-term b {
+  font-size: 19px;
+}
+
+.home-line-term span {
+  margin-inline-start: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.home-line-term.is-warn span {
+  color: inherit;
+}
+
+.home-line:has(> .home-act.is-main) {
+  flex-wrap: wrap;
+}
+
+@container (min-width: 200px) and (max-width: 439.98px) {
+  .home-line:has(> .home-act.is-main) > .home-line-text {
+    flex: 1 1 112px;
+  }
+
+  .home-line > .home-act.is-main {
+    flex: 1 0 100%;
+  }
+}
+
+@container (max-width: 299.98px) {
+  .home-line {
+    column-gap: 10px;
+  }
+}
+
+@container (min-width: 200px) and (max-width: 299.98px) {
+  .home-line-term span {
+    display: block;
+    margin: 2px 0 0;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-line {
+    flex-wrap: wrap;
+  }
+
+  .home-line > .home-line-text {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  .home-line > .home-line-term {
+    flex: 1;
+    text-align: start;
+  }
+
+  .home-line > .home-act:not(.is-main) {
+    gap: 0;
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .home-line > .home-act.is-main {
+    flex: 1 0 100%;
+  }
+
+  .home-line .home-name {
+    font-size: 15px;
+  }
+}
+
+/* Half of a small phone: the name has the whole row, the dial goes to the number. */
+@container (max-width: 139.98px) {
+  .home-line > .home-line-text {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .home-line .home-dial {
+    width: 24px;
+    height: 24px;
+  }
+}

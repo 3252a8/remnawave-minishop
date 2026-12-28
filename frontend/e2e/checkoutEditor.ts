@@ -27,7 +27,7 @@ export async function openStep(editor: Locator, step: string) {
 export const stepState = (editor: Locator, step: string) =>
   editor.locator(`.cb-rail-item[data-step="${step}"] [data-step-state]`);
 
-export type Tab = "Окно" | "Порядок" | "Оформление" | "Поведение";
+export type Tab = "Окно" | "Порядок" | "Фон и постановка" | "Поведение";
 
 export const tabOf = (editor: Locator, name: Tab) =>
   editor.getByRole("tab").filter({ hasText: new RegExp(`^${name}`) });
@@ -124,13 +124,31 @@ export async function saveEditor(editor: Locator) {
 export async function storeDemo(page: Page) {
   const editor = await editTemplate(page, "Моя витрина");
   await openStep(editor, "first_purchase");
-  await slide(editor, "Плотность", "Просторно");
+  // Other tests change it to «Huge»: the stored one is another size.
+  await slide(editor, "Размер заголовка", "Мелкий");
   await saveEditor(editor);
+}
+
+/**
+ * Gives the window a difference of its special style (`surface`, `radius`, `title_font`,
+ * `tiles`, `density`, `palette`) by the name of the value, in the step «Special style».
+ */
+export async function setStyle(editor: Locator, field: string, value: string) {
+  await openStep(editor, "style");
+  const special = editor.getByRole("button", { name: /^Особый стиль Несколько/ });
+  if ((await special.getAttribute("aria-pressed")) !== "true") await special.click();
+  const add = editor.locator(`[data-add="${field}"]`);
+  if (await add.count()) await add.click();
+  const choice = editor
+    .locator(`[data-style="${field}"]`)
+    .getByRole("button", { name: value, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
 }
 
 /** Opens one part of the window in "Look" and returns it. */
 export async function openPart(editor: Locator, block: string): Promise<Locator> {
-  await openTab(editor, "Оформление");
+  await openTab(editor, "Фон и постановка");
   const part = editor.locator(`.cb-part[data-block="${block}"]`);
   const head = part.locator(".cb-part-head");
   if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
@@ -234,4 +252,45 @@ export async function answer(page: Page, call: string, reply: Answer) {
     },
     [call, reply] as const
   );
+}
+
+/** The media library's window (`MediaLibraryDialog.svelte`), wherever it was opened from. */
+export const mediaWindow = (page: Page) => page.locator(".media-dialog");
+export type MediaTab = "uploaded" | "pictures" | "figures" | "objects";
+
+/** Opens the media library of the first place in `scope`. */
+export async function openMedia(scope: Locator, tab?: MediaTab): Promise<Locator> {
+  await scope.locator("[data-media-open]").first().click();
+  const window = mediaWindow(scope.page());
+  await expect(window).toBeVisible();
+  if (tab) await window.locator(`[data-media-tab="${tab}"]`).click();
+  return window;
+}
+
+/** The uploaded pictures of the open window (the shop's logo is not one of them). */
+export const mediaUploaded = (page: Page) =>
+  mediaWindow(page).locator('[data-picture-group="uploaded"] .cb-picture-choice[data-uploaded]');
+
+/** Chooses a card of the open window and puts it into the place. */
+export async function chooseMedia(page: Page, card: Locator | string, tab?: MediaTab) {
+  const window = mediaWindow(page);
+  if (tab) await window.locator(`[data-media-tab="${tab}"]`).click();
+  const target =
+    typeof card === "string" ? window.locator(`.cb-picture-choice[data-picture="${card}"]`) : card;
+  await target.click();
+  await window.locator("[data-media-choose]").click();
+  await expect(window).toHaveCount(0);
+}
+
+/** Puts what stands without a picture («Automatic», «As the tariff's»…) into the place. */
+export async function chooseStanding(page: Page, value: string) {
+  const window = mediaWindow(page);
+  await window.locator(`.media-foot [data-picture="${value}"]`).click();
+  await expect(window).toHaveCount(0);
+}
+
+/** Closes the open window without choosing. */
+export async function closeMedia(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(mediaWindow(page)).toHaveCount(0);
 }

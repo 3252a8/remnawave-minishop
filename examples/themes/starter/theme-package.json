@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0",
+  "description": {
+    "ru": "Заготовка своей темы: параметры, раскладка главной, немного CSS и свой шрифт",
+    "en": "A theme to start from: settings, a home layout, a little CSS and its own font"
+  },
+  "author": {
+    "name": "Minishop contributors"
+  },
+  "license": "MIT",
+  "compatibility": {
+    "theme_api": 2
+  }
+}

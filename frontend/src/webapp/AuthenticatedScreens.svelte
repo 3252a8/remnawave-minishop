@@ -1,5 +1,11 @@
 <script lang="ts">
+  import { canConnectDevice } from "$lib/webapp/connectLinks.js";
+  import type { ThemeHomeLayout } from "$lib/webapp/homeLayout";
+  import { supportChatInline, type ThemeScreenLayout } from "$lib/webapp/screenLayout";
+  import type { ThemeNav } from "$lib/webapp/navItems";
+  import type { HomeSubscriptionView } from "$lib/theme/looks";
   import { onMount, untrack } from "svelte";
+  import { innerWidth } from "svelte/reactivity/window";
   import { getActionsStore, getSupportHelpStore } from "$lib/webapp/context";
   import { supportHelpActions } from "$lib/webapp/supportHelpActions.js";
   import { qrLoginSiteLabel } from "$lib/webapp/qrLogin.js";
@@ -11,7 +17,7 @@
   import type { ServerStatusStore } from "../lib/webapp/stores/serverStatusStore.svelte.js";
   import type { ApiClient } from "../lib/webapp/publicApi.js";
 
-  import { lazyScreen, type LazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
+  import { lazyScreen, whenIdle, type LazyScreen } from "../lib/webapp/lazyScreen.svelte.js";
   import { createScreenHold } from "../lib/webapp/screenHold.svelte.js";
   import { visibleMenuButtons } from "../lib/webapp/menuButtons.js";
   import { installTargetSearch } from "$lib/webapp/installTargets.js";
@@ -24,7 +30,8 @@
     openOAuthCabinetInBrowser,
   } from "$lib/webapp/externalOAuthBrowser";
   import { passkeyRegistrationBlockReason, registerPasskey } from "$lib/webapp/passkeys";
-  import { rewardTerms, type LoginMethodReward } from "$lib/webapp/rewardPresentation";
+  import { createLoginRewardReceipt } from "$lib/webapp/loginRewardReceipt.svelte.js";
+  import { rewardTerms } from "$lib/webapp/rewardPresentation";
   import RewardReceiptDialog from "$components/patterns/webapp/RewardReceiptDialog.svelte";
   import Button from "$components/ui/button.svelte";
   import Dialog from "$components/ui/dialog.svelte";
@@ -32,6 +39,7 @@
     DEFAULT_HOME_ELEMENT_VISIBILITY,
     type HomeElementVisibility,
     type ReferralBonusListMode,
+    type ThemeEntry,
   } from "../lib/webapp/themeStyle.js";
 
   import UserExtensions from "./extensions/UserExtensions.svelte";
@@ -42,6 +50,7 @@
   import SettingsScreen from "./screens/SettingsScreen.svelte";
   import NotificationSettingsScreen from "./screens/NotificationSettingsScreen.svelte";
   import BalanceTopupDialog from "./payment-dialogs/BalanceTopupDialog.svelte";
+  import { followTariffLight } from "$lib/webapp/tariffLight.svelte";
   import type {
     AppSettings,
     BalanceView,
@@ -158,6 +167,14 @@
     referralBonusListMode?: ReferralBonusListMode;
     referralBonusListCollapsible?: boolean;
     homeElementVisibility?: HomeElementVisibility;
+    homeLayout?: ThemeHomeLayout | null;
+    /** The order of «Bonuses» and of «Settings» a theme gives. */
+    screenLayout?: ThemeScreenLayout | null;
+    theme?: ThemeEntry | null;
+    primaryColor?: string;
+    themeNav?: ThemeNav | null;
+    homeSubscriptionView?: HomeSubscriptionView | "";
+    tariffOrder?: readonly string[];
     saveRewardChoice?: (choice: "days" | "balance") => Promise<boolean>;
     referralOneBonusPerReferee?: boolean;
     referralProgramEnabled?: boolean;
@@ -167,7 +184,6 @@
     screen?: string;
     serverStatusInternal?: boolean;
     serverStatusShowOnHome?: boolean;
-    compactHomeEnabled?: boolean;
     serverStatusUrl?: string;
     statusStore: ServerStatusStore;
     setLanguageMenuOpen: BooleanAction;
@@ -293,6 +309,13 @@
     referralBonusListMode = "plain",
     referralBonusListCollapsible = true,
     homeElementVisibility = DEFAULT_HOME_ELEMENT_VISIBILITY,
+    homeLayout = null,
+    screenLayout = null,
+    theme = null,
+    primaryColor = undefined,
+    themeNav = null,
+    homeSubscriptionView = "",
+    tariffOrder = [],
     saveRewardChoice,
     referralOneBonusPerReferee = false,
     referralProgramEnabled = true,
@@ -302,7 +325,6 @@
     screen = "home",
     serverStatusInternal = false,
     serverStatusShowOnHome = false,
-    compactHomeEnabled = false,
     serverStatusUrl = "",
     statusStore,
     setLanguageMenuOpen,
@@ -372,9 +394,13 @@
     security: securityScreen,
     surveys: surveyScreen,
   };
-  // An opened ticket is a view of its own because it has its own chunk.
+  // An opened ticket is a view of its own because it has its own chunk; a theme that
+  // shows the conversation as a block keeps the list and draws the ticket in it.
+  const chatInline = $derived(
+    supportChatInline(screenLayout?.support ?? null, (innerWidth.current ?? 0) >= 1024)
+  );
   const view = $derived(
-    screen === "support" && supportStore.openedTicketId ? "support-ticket" : screen
+    screen === "support" && supportStore.openedTicketId && !chatInline ? "support-ticket" : screen
   );
   // The previous screen stays up while the chunk of the next one is on its way:
   // dropping it first left an empty content area on every first visit.
@@ -413,23 +439,19 @@
   });
   $effect(() => hold.dispose);
 
-  // Warm the chunks of the bottom navigation sections once the first screen is
-  // up, so a first visit renders the section instead of a loading placeholder.
-  // Support stays on demand: its rich text editor is the reason screens are lazy.
-  onMount(() => {
-    const warm = () => {
+  // The chunks of the bottom navigation warm up behind the first screen, so a first visit has
+  // no loading placeholder. Support stays on demand: its rich text editor is why screens are lazy.
+  onMount(() =>
+    whenIdle(() => {
       inviteScreen.load();
       installGuideScreen.load();
       if (devicesEnabled) devicesScreen.load();
-    };
-    if (typeof window.requestIdleCallback === "function") {
-      const idle = window.requestIdleCallback(warm, { timeout: 4000 });
-      return () => window.cancelIdleCallback(idle);
-    }
-    const timer = window.setTimeout(warm, 2000);
-    return () => window.clearTimeout(timer);
-  });
+    })
+  );
 
+  const authProviders = $derived(
+    (appSettings.auth_providers || appSettings.authProviders || []) as string[]
+  );
   const programEntryPlacement = $derived(
     resolveProgramEntryPlacement({
       partnerProgramEnabled: partnerEnabled,
@@ -452,42 +474,7 @@
   let balanceTopupOpen = $state(false);
   let loginMethodBusy = $state(false);
   let loginMethodStatus = $state("");
-  let openedLoginReward = $state<LoginMethodReward | null>(null);
-  const rewardAttemptKey = $derived(
-    user.account_id || user.id ? `minishop:link-reward:${user.account_id || user.id}` : ""
-  );
-
-  function rememberLoginReward(method: string) {
-    if (
-      !rewardAttemptKey ||
-      !user.login_method_rewards?.some(
-        (reward) => reward.method === method && reward.status === "available"
-      )
-    )
-      return;
-    try {
-      sessionStorage.setItem(rewardAttemptKey, method);
-    } catch {
-      // Receipts remain available in Security when browser storage is unavailable.
-    }
-  }
-
-  $effect(() => {
-    const rewards = user.login_method_rewards;
-    if (!rewardAttemptKey || !rewards?.length) return;
-    try {
-      const method = sessionStorage.getItem(rewardAttemptKey);
-      const receipt = rewards.find(
-        (reward) => reward.method === method && reward.status !== "available"
-      );
-      if (receipt) {
-        sessionStorage.removeItem(rewardAttemptKey);
-        openedLoginReward = receipt;
-      }
-    } catch {
-      // Receipts remain available in Security when browser storage is unavailable.
-    }
-  });
+  const loginReward = createLoginRewardReceipt(() => user);
 
   function loginMethodNeedsBrowser(method: string): boolean {
     return method === "passkey"
@@ -502,7 +489,7 @@
       openOAuthCabinetInBrowser(withRoutePrefix("/settings/security", routePrefix));
       return;
     }
-    rememberLoginReward(method);
+    loginReward.remember(method);
     if (method === "telegram") {
       await accountStore.linkTelegramFromSettings();
     } else if (method === "email") {
@@ -527,7 +514,7 @@
   }
 
   function claimReferralWelcome() {
-    rememberLoginReward("telegram");
+    loginReward.remember("telegram");
     linkTelegramAndClaimReferralWelcome();
   }
 
@@ -600,17 +587,30 @@
       }
     }
   }
+  /** How far the theme puts the blocks of the screen shown now from its sides. */
+  const sidePad = $derived.by(() => {
+    if (shownScreen === "home") return homeLayout?.spacing.pad;
+    const name = shownScreen === "invite" ? "bonuses" : shownScreen;
+    return screenLayout?.[name as keyof ThemeScreenLayout]?.spacing.pad;
+  });
   let extensionNavigation = $state<UserNavigationItem[]>([]);
+  // The background «Light of the tariff» takes the colour of the customer's tariff.
+  followTariffLight(
+    () => String(subscription?.tariff_key || ""),
+    () => Boolean(user?.id)
+  );
   let extensionParent = $state("");
   let extensionSections = $state<string[]>([]);
 </script>
 
 <WebAppShell
+  nav={themeNav}
   {extensionNavigation}
   screen={shownScreen}
   activeTab={extensionParent || activeTab}
   {brandTitle}
   {brand}
+  {sidePad}
   {devicesEnabled}
   supportEnabled={supportEnabled || extensionSections.includes("support")}
   {supportUnreadCount}
@@ -655,6 +655,8 @@
     {:else if shownView === "home"}
       {#key user?.id}
         <HomeScreen
+          {devicesData}
+          {loadDevices}
           api={apiClient?.api}
           account={String(user?.id ?? "")}
           language={currentLang}
@@ -701,8 +703,10 @@
           goStatus={() => goStatus("home")}
           {openExternalLink}
           {serverStatusShowOnHome}
-          {compactHomeEnabled}
           {homeElementVisibility}
+          {homeLayout}
+          {homeSubscriptionView}
+          {tariffOrder}
           {statusStore}
           {primaryPayActionLabel}
           {t}
@@ -751,6 +755,9 @@
         {referralBonusDetails}
         {referralBonusListMode}
         {referralBonusListCollapsible}
+        bonusesLayout={screenLayout?.bonuses ?? null}
+        {telegramMiniAppContext}
+        {brandTitle}
         {referralOneBonusPerReferee}
         {saveRewardChoice}
         {referralWelcomeBonusDays}
@@ -778,6 +785,8 @@
       {const Screen = $derived(devicesScreen.component)}
       <Screen
         account={String(user?.id ?? "")}
+        devicesLayout={screenLayout?.devices ?? null}
+        language={currentLang}
         {devicesBusy}
         devicesData={devicesData || undefined}
         {devicesIsError}
@@ -786,6 +795,7 @@
         {devicesStatus}
         {subscription}
         {loadDevices}
+        openConnect={canConnectDevice(appSettings, subscription) ? openInstallOrConnect : null}
         openDeviceDisconnectDialog={devicesStore.openDeviceDisconnectDialog}
         openDeviceRenameDialog={devicesStore.openDeviceRenameDialog}
         {openDeviceTopupModal}
@@ -808,6 +818,11 @@
       {const Screen = $derived(supportScreen.component)}
       <Screen
         composer={ticketComposer}
+        supportLayout={screenLayout?.support ?? null}
+        {brand}
+        userAvatarUrl={profileAvatarUrl}
+        userAvatarFallbackUrl={profileAvatarFallbackUrl}
+        userInitials={telegramProfileName ? telegramProfileName.slice(0, 2).toUpperCase() : "U"}
         maxSubjectLength={appSettings?.support_ticket_max_subject_length || 160}
         locale={currentLang}
         maxBodyLength={appSettings?.support_ticket_max_body_length || 4000}
@@ -834,9 +849,15 @@
     {:else if shownView === "settings"}
       <SettingsScreen
         {api}
-        qrLoginEnabled={(
-          (appSettings.auth_providers || appSettings.authProviders || []) as string[]
-        ).includes("qr")}
+        settingsLayout={screenLayout?.settings ?? null}
+        {user}
+        {authProviders}
+        {loginMethodLink}
+        {theme}
+        {primaryColor}
+        {subscription}
+        {currentTariffName}
+        qrLoginEnabled={authProviders.includes("qr")}
         qrLoginSite={qrLoginSiteLabel(appSettings.public_url)}
         {routePrefix}
         {currentLang}
@@ -905,13 +926,13 @@
       {const Screen = $derived(securityScreen.component)}
       <Screen
         {api}
-        authProviders={(appSettings.auth_providers || appSettings.authProviders || []) as string[]}
+        {authProviders}
         {currentLang}
         {emailAuthEnabled}
         emailChangeEnabled={Boolean(appSettings.email_address_change_enabled ?? true)}
         {goSettings}
         {loginMethodLink}
-        onrewardreceipt={(reward) => (openedLoginReward = reward)}
+        onrewardreceipt={loginReward.open}
         {openSetPasswordDialog}
         {subscriptionReissueBusy}
         subscriptionReissueVisible={subscriptionReissueEnabled && Boolean(subscription?.active)}
@@ -952,15 +973,15 @@
       <Button class="wide" onclick={() => (surveyClosedOpen = false)}>{t("wa_ok")}</Button>
     </Dialog>
   {/if}
-  {#if openedLoginReward && openedLoginReward.status !== "available"}
+  {#if loginReward.opened && loginReward.opened.status !== "available"}
     <RewardReceiptDialog
       title={t("wa_login_reward_receipt_title", {
-        method: authProviderName(openedLoginReward.method, t),
+        method: authProviderName(loginReward.opened.method, t),
       })}
-      status={openedLoginReward.status}
-      rewards={rewardTerms(openedLoginReward, t, currentLang)}
+      status={loginReward.opened.status}
+      rewards={rewardTerms(loginReward.opened, t, currentLang)}
       {t}
-      onclose={() => (openedLoginReward = null)}
+      onclose={() => loginReward.open(null)}
     />
   {/if}
   {#if balance.enabled}

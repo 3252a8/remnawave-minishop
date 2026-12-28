@@ -1,7 +1,8 @@
 <script lang="ts">
   import { getContext, onDestroy, type Snippet } from "svelte";
   import { innerWidth } from "svelte/reactivity/window";
-  import { composeUi, matchesDeviceType } from "$lib/extensions/composition";
+  import { composeUi, matchesDeviceType, slotsOf } from "$lib/extensions/composition";
+  import { isPluginBlock } from "$lib/theme/pluginBlocks";
   import {
     MAX_EXTENSION_RESERVE_MS,
     rememberSlots,
@@ -9,30 +10,71 @@
     type RememberedSlot,
     type SlotBox,
   } from "$lib/webapp/extensionSlotMemory";
+  import { isBlockHidden } from "$lib/webapp/pluginBlocks.svelte";
+  import { pluginPart } from "$lib/webapp/pluginParts";
   import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
   import UserExtensionSlot from "./UserExtensionSlot.svelte";
 
   let {
     target,
+    standsFor = "",
     context = {},
     children,
-  }: { target: string; context?: Record<string, unknown>; children?: Snippet } = $props();
+  }: {
+    target: string;
+    /** The point this one is instead of in this view of the screen: what plugins put beside
+        it stays, a replacement of the block does not. */
+    standsFor?: string;
+    context?: Record<string, unknown>;
+    children?: Snippet;
+  } = $props();
   const composition = getContext<UserCompositionContext | undefined>(USER_COMPOSITION);
-  const content = $derived(
-    composeUi(
-      (composition?.plugins || []).flatMap((plugin) =>
-        (plugin.views || [])
-          .filter(
-            (view) =>
-              view.target !== "page" &&
-              matchesDeviceType(view, context) &&
-              !(view.target === "user.security.content" && view.placement === "replace")
-          )
-          .map((view) => ({ ...view, id: `${plugin.id}:${view.id}`, plugin, view }))
-      ),
-      target
-    )
-  );
+  const items = $derived.by(() => {
+    const slots = slotsOf(composition?.plugins || []).filter(
+      (item) =>
+        matchesDeviceType(item, context) &&
+        !(item.target === "user.security.content" && item.placement === "replace")
+    );
+    if (!standsFor) return slots;
+    // A plugin that has a view for this point too is drawn here once, by that view.
+    const here = new Set(
+      slots.filter((item) => item.target === target).map((item) => item.plugin.id)
+    );
+    return slots.map((item) =>
+      item.target === standsFor && item.placement !== "replace" && !here.has(item.plugin.id)
+        ? { ...item, target }
+        : item
+    );
+  });
+  const partOf = (item: { plugin: { id: string }; view: { view: string } }) =>
+    pluginPart(item.plugin.id, item.view.view);
+  // `target` is a point of the Core, or a block of a plugin in the theme's list: drawn
+  // there once, by its view whose own point is on the screen now.
+  const moved = $derived(isPluginBlock(target));
+  const present = (name: string) =>
+    [...(composition?.points ?? [])].some((point) => point.target === name);
+  const content = $derived.by(() => {
+    const placed = (item: (typeof items)[number]) => item.placement !== "replace";
+    if (!moved)
+      return composeUi(
+        items.filter((item) => !placed(item) || !composition?.arranged.has(partOf(item))),
+        target
+      );
+    const own = items.find(
+      (item) => placed(item) && partOf(item) === target && present(item.target)
+    );
+    return composeUi(own ? [{ ...own, target, placement: "after" }] : [], target);
+  });
+  $effect.pre(() => {
+    if (moved || !composition) return;
+    const { points } = composition;
+    // Its own mark: a theme changed at once draws the new point before the old one goes.
+    const here = [target, standsFor].filter(Boolean).map((name) => ({ target: name }));
+    for (const point of here) points.add(point);
+    return () => {
+      for (const point of here) points.delete(point);
+    };
+  });
 
   // Blocks of a screen-level point keep their place across starts
   // (extensionSlotMemory.ts). Points repeated per item, such as device cards,
@@ -40,7 +82,17 @@
   const account = $derived(Object.keys(context).length ? "" : composition?.account || "");
   const width = $derived(innerWidth.current ?? 0);
   const scope = $derived(JSON.stringify([account, target, width]));
-  const remembered = $derived(rememberedSlots(account, target, width));
+  // No place for a block the theme hides or moves: it is known before the plugin list.
+  const remembered = $derived(
+    rememberedSlots(account, target, width).filter(
+      ({ id, view = "" }) =>
+        moved ||
+        !(
+          isBlockHidden(id.split(":")[0], { target, view }) ||
+          composition?.arranged.has(pluginPart(id.split(":")[0], view))
+        )
+    )
+  );
   const reserveUntil = performance.now() + MAX_EXTENSION_RESERVE_MS;
   let reserving = $state(true);
   // Until the plugin list arrives the point shows the remembered places; Core
@@ -84,7 +136,7 @@
       for (const item of items) {
         // A block that has not settled yet keeps what it had last time.
         const box = boxes.has(item.id) ? boxes.get(item.id) : reserveFor(item.id);
-        if (box) slots.push({ id: item.id, after, ...box });
+        if (box) slots.push({ id: item.id, after, ...box, view: item.view.view });
       }
     }
     rememberSlots(account, target, width, slots);

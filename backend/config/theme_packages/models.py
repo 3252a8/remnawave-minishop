@@ -17,7 +17,14 @@ from pydantic import (
 
 from config.webapp_themes_models import WebappTheme
 
-THEME_API = 1
+from .compat_models import CompatSummary
+from .migrate_report import MigrationReport
+
+# The newest theme contract the core serves (contract/theme-contract.json of this
+# package). A package that declares none is of the first one: its CSS predates the contract.
+THEME_API = 2
+LEGACY_THEME_API = 1
+SUPPORTED_THEME_APIS = frozenset({1, 2})
 MAX_ARCHIVE = 20 * 1024 * 1024
 MAX_EXPANDED = 100 * 1024 * 1024
 MAX_FILE = 10 * 1024 * 1024
@@ -36,6 +43,8 @@ class PackageError(ValueError):
         self.code = code
         self.detail = detail or code
         self.status = status
+        # The line of a sheet the refusal is about, where it is known (``css.walk``).
+        self.line = 0
         super().__init__(code + (": " + detail if detail else ""))
 
 
@@ -48,7 +57,7 @@ class Author(StrictModel):
 
 
 class Compatibility(StrictModel):
-    theme_api: int = Field(default=THEME_API, ge=1)
+    theme_api: int = Field(default=LEGACY_THEME_API, ge=1)
 
 
 class ThemeEffectsManifest(StrictModel):
@@ -57,8 +66,9 @@ class ThemeEffectsManifest(StrictModel):
     entry: str = Field(min_length=1, max_length=180)
     styles: list[str] = Field(default_factory=list, max_length=8)
     assets: list[str] = Field(default_factory=list, max_length=32)
-    targets: list[Literal["shell.background", "home.header.surface", "home.card.surface"]] = Field(
-        min_length=1, max_length=3
+    # Surfaces and parts of the contract; ``validate_effects`` knows which.
+    targets: list[Annotated[str, Field(min_length=1, max_length=140)]] = Field(
+        min_length=1, max_length=16
     )
     description: dict[str, str] = Field(default_factory=dict, max_length=12)
 
@@ -123,12 +133,20 @@ class Collection(StrictModel):
 
 
 class ThemeSource(StrictModel):
-    kind: Literal["archive", "github", "gitlab"] = "archive"
+    # builder: made in the theme editor (builder_revisions.py).
+    kind: Literal["archive", "github", "gitlab", "builder"] = "archive"
     label: str = Field(default="", max_length=500)
     url: str = Field(default="", max_length=500)
     ref: str = Field(default="", max_length=200)
     commit: str = Field(default="", max_length=64)
     subdir: str = Field(default="", max_length=180)
+    # A copy made in the editor: the installed theme it was taken from (the original
+    # stays as it was and keeps its updates).
+    copied_from: str = Field(default="", max_length=64)
+    # A theme of the older format moved into the editor: the installed theme it came from.
+    migrated_from: str = Field(default="", max_length=64)
+    # What the move gave and what stayed (migrate.py), for the editor's list.
+    migration: MigrationReport | None = None
 
 
 class Candidate(StrictModel):
@@ -143,6 +161,7 @@ class Candidate(StrictModel):
     error: str = ""
     detail: str = ""
     warnings: list[str] = Field(default_factory=list)
+    compat: CompatSummary | None = None
 
 
 class InstalledVersion(StrictModel):
@@ -266,6 +285,12 @@ class ThemeInstallation(StrictModel):
     effects_digest: str = ""
     effects_enabled: bool = False
     effects_policy: int = 1
+    compat: CompatSummary | None = None
+    # The package has the editor's settings (builder.json): «Customize» makes a copy.
+    has_builder: bool = False
+    # The owner's own colours, fonts or sizes lie over a theme with builder.json (it had none
+    # when they were set): nothing edits them, the card offers to drop them.
+    has_hidden_look: bool = False
 
 
 class PreviewUploadOut(StrictModel):

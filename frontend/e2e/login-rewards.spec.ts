@@ -43,8 +43,20 @@ test("the home banner offers one method and Security shows rewards and receipts"
   const badge = method.locator('[data-slot="badge"]');
   await expect(badge).toHaveClass(/admin-cn-badge-success/);
   const label = method.getByText("Привязать аккаунт", { exact: true });
-  const labelBox = await label.boundingBox();
-  const badgeBox = await badge.boundingBox();
+  // Both at once: the screen may still be settling under them.
+  const [labelBox, badgeBox] = await Promise.all([
+    label.elementHandle(),
+    badge.elementHandle(),
+  ]).then((nodes) =>
+    page.evaluate(
+      (items) =>
+        items.map((node) => {
+          const { x, y } = node!.getBoundingClientRect();
+          return { x, y };
+        }),
+      nodes
+    )
+  );
   expect(badgeBox?.x).toBeGreaterThan(labelBox?.x ?? 0);
   expect(Math.abs((badgeBox?.y ?? 0) - (labelBox?.y ?? 0))).toBeLessThan(8);
   await expect(page.locator("main.security-screen > :last-child")).toContainText(

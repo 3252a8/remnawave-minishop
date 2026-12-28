@@ -146,9 +146,6 @@ export async function importCheckoutLayout(
   return { item: itemFromApi(result.item), missingPictures: result.missing_pictures };
 }
 
-export const CHECKOUT_ASSET_ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml";
-export const CHECKOUT_ASSET_MAX_BYTES = 300 * 1024;
-
 export async function uploadCheckoutLayoutAsset(
   api: AdminApi,
   file: File

@@ -4,7 +4,10 @@
   import {
     normalizeThemeImportFailure,
     themeImportRecommendations,
+    themeImportWarning,
   } from "$lib/admin/themeImportReport";
+  import { atPlural } from "$lib/admin/plural";
+  import { themeCompatLabel } from "$lib/admin/themeCompat";
   import {
     AdminBadge,
     AdminButton,
@@ -88,6 +91,10 @@
           : ("install" as const),
       }))
   );
+  /** «Keep my settings» is about edits over a package: a theme of the editor is its settings. */
+  const replacesOwn = (key?: string | null) =>
+    conflict === "update" &&
+    library.installations.some((item) => item.key === key && item.source?.kind === "builder");
   const sourceLabels = $derived({
     archive: at("appearance_demo_archive", {}, "ZIP archive"),
     repository: at("appearance_demo_repository", {}, "Git repository"),
@@ -116,7 +123,8 @@
       error = "";
       revision = initialRef;
       subdir = initialSubdir;
-      conflict = "skip";
+      // «Check for updates» came for the version of a theme that is installed already.
+      conflict = initialRepository ? "update" : "skip";
       adoption = false;
     }
   });
@@ -160,8 +168,10 @@
   }
   async function close() {
     closePreview();
-    await library.cancel();
+    // The server learns of it behind the closed window: a slow one would hold it open.
+    const left = library.cancel();
     onclose();
+    await left;
   }
   function candidateTitle(theme: (typeof candidates)[number], index: number): string {
     return (
@@ -173,7 +183,10 @@
       String(index)
     );
   }
+  /** The picture asked for last: a slow answer is not another theme's, nor a closed window's. */
+  let asked = 0;
   function clearPreviewUrl() {
+    asked++;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = "";
   }
@@ -182,14 +195,17 @@
     previewKey = theme.key || "";
     previewTitle = candidateTitle(theme, index);
     previewOpen = true;
-    previewLoading = Boolean(theme.metadata?.preview);
-    if (!previewLoading) return;
+    previewLoading = Boolean(theme.metadata?.preview && operation);
+    if (!previewLoading || !operation) return;
+    const mine = asked;
     try {
-      if (operation) previewUrl = await library.preview(previewKey, "dark", operation.id);
+      const url = await library.preview(previewKey, "dark", operation.id);
+      if (mine === asked) previewUrl = url;
+      else URL.revokeObjectURL(url);
     } catch (cause) {
-      error = library.message(cause);
+      if (mine === asked) error = library.message(cause);
     } finally {
-      previewLoading = false;
+      if (mine === asked) previewLoading = false;
     }
   }
   function closePreview() {
@@ -286,9 +302,11 @@
                   theme.key ||
                   theme.path}</strong
               ><small
-                >{theme.metadata?.version || at("appearance_unversioned", {}, "Unversioned")} · {theme.files ||
-                  0}
-                {at("appearance_files", {}, "files")}</small
+                >{theme.metadata?.version || at("appearance_unversioned", {}, "Unversioned")} · {atPlural(
+                  at,
+                  "appearance_files",
+                  theme.files || 0
+                )}</small
               >
               {#if candidateFailure}<small role="status">{library.message(candidateFailure)}</small>
                 {#if candidateFailure.detail}<small class="candidate-error-detail"
@@ -297,12 +315,17 @@
                 <small class="candidate-error-help"
                   >{themeImportRecommendations(candidateFailure.code, at)[0]}</small
                 >{/if}
-              {#if theme.warnings?.length}<small
-                  >{at(
-                    "appearance_legacy_package",
-                    {},
-                    "No package metadata. Ask the author to add a version and license."
-                  )}</small
+              {#each theme.error ? [] : theme.warnings || [] as code (code)}<small
+                  data-import-warning={code}
+                  >{themeImportWarning(code, theme.detail || "", at)}</small
+                >{/each}
+              {#if !theme.error && replacesOwn(theme.key)}<small
+                  data-import-warning="editor_settings"
+                  >{at("appearance_import_own_settings")}</small
+                >{/if}
+              {#if !theme.error && theme.compat?.level === "broken"}<small
+                  data-import-compat={theme.compat.level}
+                  >{themeCompatLabel(at, theme.compat)}. {at("appearance_import_compat")}</small
                 >{/if}
             </span>
             <AdminBadge
@@ -456,7 +479,8 @@
 
 <style>
   .candidate-effects {
-    grid-column: 1 / -1;
+    /* A line of its own under the theme: beside it the name had no room. */
+    flex: 1 0 100%;
     display: grid;
     gap: 0.75rem;
   }
@@ -520,6 +544,7 @@
   }
   .import-candidate {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 14px;
@@ -529,7 +554,8 @@
     border-top: 1px solid var(--admin-border);
   }
   .candidate-name {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     font-size: 13px;
   }
   .import-note {

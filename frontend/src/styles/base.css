@@ -128,6 +128,45 @@
   font-family: var(--font-ui);
 }
 
+/* Variable roles of the theme contract (lib/theme/roles.ts), with the values the
+   Mini App has today. Declared again on the shell, where the theme tokens are, so
+   a role built from a token follows the theme. --font-ui, --font-mono,
+   --radius-card and --radius-control are declared above. */
+:root,
+.app-shell {
+  --surface-raised: var(--panel);
+  --surface-sunken: var(--panel-2);
+  --surface-ground: var(--bg);
+  --radius-tile: var(--radius-control);
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --motion-base: 160ms;
+  --motion-slow: 220ms;
+}
+
+/* A tariff's colour is set on the element of that tariff; elsewhere it stays
+   unset and every reader falls back to its own colour. The type of headings is
+   unset too: a heading takes the type around it, whatever a theme gave its screen. */
+:root {
+  --font-display: initial;
+  --tariff-accent: initial;
+  --tariff-contrast: initial;
+}
+
+/* The core reads a role as `var(--role-<name>, <what it read before the roles>)`.
+   --role-* is there only for a theme of contract 2: its sheet comes with them
+   (ROLES_RULE of lib/theme/roles.ts). A theme of the older format may use a role's name for
+   itself, and may change --panel or --radius on a single element: neither concerns
+   the other. */
+:where(h1, h2, h3) {
+  font-family: var(--role-font-display, inherit);
+}
+
 /* Some Telegram iOS fullscreen builds report a zero content inset even though
    their floating header still overlays the WebView. Runtime state keeps this
    fallback scoped to fullscreen; the home artwork intentionally ignores it. */
@@ -160,6 +199,25 @@
   background: color-mix(in srgb, var(--accent) 50%, #000000);
   border-color: color-mix(in srgb, var(--accent) 42%, #000000);
   color: #ffffff;
+}
+
+/* The admin's windows over the page lie outside the shell with its `.theme-light`; the
+   scheme is on the root. As light as `.theme-light` itself, a theme's own look stays. */
+:where(.theme-variant-light .admin-dialog) .btn.btn-primary,
+:where(.theme-variant-light .admin-dialog) .admin-btn.admin-btn-primary:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 50%, #000000);
+  border-color: color-mix(in srgb, var(--accent) 42%, #000000);
+  color: #ffffff;
+}
+
+:where(.theme-variant-light .admin-dialog) .btn.btn-primary:hover:not(:disabled),
+:where(.theme-variant-light .admin-dialog) .admin-btn.admin-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 52%, #000000);
+}
+
+/* The text over the accent a theme of the editor names (`builderCompile.ts`). */
+.theme-light .btn-primary {
+  color: var(--theme-button-text, #ffffff);
 }
 
 .theme-light .btn-primary:hover:not(:disabled),
@@ -195,15 +253,15 @@
 }
 
 .theme-light.app-shell {
-  background: var(--bg) !important;
+  background: var(--role-surface-ground, var(--bg)) !important;
 }
 
 .theme-light .phone-screen {
-  background: var(--bg);
+  background: var(--role-surface-ground, var(--bg));
 }
 
 .theme-light .settings-row {
-  background: var(--panel);
+  background: var(--role-surface-raised, var(--panel));
   box-shadow: none;
 }
 
@@ -224,7 +282,7 @@
 .theme-light .trial-activation-card,
 .theme-light .activation-success-dialog {
   border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
-  background: var(--panel);
+  background: var(--role-surface-raised, var(--panel));
   box-shadow: none;
 }
 
@@ -256,14 +314,14 @@
 .theme-light .install-step,
 .theme-light .install-subscription-card,
 .theme-light .install-qr-wrap {
-  background: var(--panel);
+  background: var(--role-surface-raised, var(--panel));
   border-color: rgba(15, 23, 42, 0.12);
   box-shadow: none;
 }
 
 .theme-light .install-app-button.active {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 8%, var(--role-surface-raised, var(--panel)));
   box-shadow: none;
 }
 
@@ -275,19 +333,19 @@
 }
 
 body:has(.theme-light) .install-platform-content {
-  background: var(--panel);
+  background: var(--role-surface-raised, var(--panel));
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12);
 }
 
 body:has(.theme-light) .install-platform-item[data-highlighted],
 body:has(.theme-light) .install-platform-item[data-selected] {
-  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 9%, var(--role-surface-raised, var(--panel)));
 }
 
 .theme-light .install-step-icon,
 .theme-light .install-subscription-header-icon {
-  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 8%, var(--role-surface-raised, var(--panel)));
   color: color-mix(in srgb, var(--accent) 55%, #000000);
 }
 
@@ -381,7 +439,7 @@ html {
 }
 
 body {
-  background: var(--bg);
+  background: var(--role-surface-ground, var(--bg));
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   letter-spacing: 0;
@@ -425,7 +483,7 @@ input {
   --home-logo-width-effective: var(--home-logo-width-mobile, var(--home-logo-scale-effective));
   --home-logo-scale-effective: var(--home-logo-scale-mobile, var(--home-logo-scale, 1));
   min-height: 100dvh;
-  background: var(--bg) !important;
+  background: var(--role-surface-ground, var(--bg)) !important;
   color: var(--text);
   font-family: var(--font-ui);
 }

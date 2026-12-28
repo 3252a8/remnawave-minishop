@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { Dialog } from "$components/ui/index.js";
   import type { CheckoutBlockType, CheckoutLayout, CheckoutScenario } from "$lib/checkout/layout";
   import { resolveCheckoutScenario } from "$lib/checkout/resolve";
   import { sameScreen } from "$lib/admin/checkoutScreens";
   import type { CheckoutLayoutItem } from "$lib/admin/checkoutLayoutsApi";
   import type { Translate } from "$lib/webapp/types";
   import CheckoutLayoutThumb from "./CheckoutLayoutThumb.svelte";
-  import CheckoutOptionCards from "./CheckoutOptionCards.svelte";
+  import BuilderTakeDialog from "../../../builder/BuilderTakeDialog.svelte";
   import { blockViewLabel, layoutName, type CheckoutLabels } from "./checkoutLabels";
 
   // Whose design a screen takes: the same screen of any other template. One tap takes
@@ -72,26 +71,19 @@
   }
 </script>
 
-<Dialog
+<BuilderTakeDialog
   {open}
-  portal
-  class="admin-dialog cb-take-dialog"
   title={at("checkout_layout_take")}
   description={at("checkout_layout_take_hint", { screen: labels.scenarios[screen].label })}
+  label={at("checkout_layout_source_label")}
   closeLabel={at("close")}
+  {items}
+  {current}
+  ontake={take}
   {onclose}
 >
-  <CheckoutOptionCards
-    kind="source"
-    label={at("checkout_layout_source_label")}
-    labelHidden
-    value={current}
-    {items}
-    onchange={take}
-  >
-    {#snippet drawing(option)}
-      {const item = $derived(templates.find((entry) => entry.key === option.value))}
-      {#if item}<CheckoutLayoutThumb layout={item.layout} scenario={screen} />{/if}
-    {/snippet}
-  </CheckoutOptionCards>
-</Dialog>
+  {#snippet thumb(option)}
+    {const item = $derived(templates.find((entry) => entry.key === option.value))}
+    {#if item}<CheckoutLayoutThumb layout={item.layout} scenario={screen} />{/if}
+  {/snippet}
+</BuilderTakeDialog>

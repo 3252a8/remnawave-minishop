@@ -150,6 +150,8 @@ npm run test:e2e     # Playwright docs-demo smoke: webapp+админка, окн
 | `docs/architecture/remnawave-api-compatibility.md` | `PYTHONPATH=backend python -m bot.services.panel_api_catalog` | `tests/contracts/test_remnawave_api_contract.py` |
 | `frontend/src/lib/api/openapi.generated.ts` | `npm --prefix frontend run generate:api-types` | CI `git diff --exit-code` |
 | demo settings manifest | `python scripts/export_settings_manifest.py` (+ prettier) | `tests/contracts/test_settings_manifest_demo_sync.py` |
+| `backend/config/theme_packages/contract/theme-contract.json` | `npm --prefix frontend run generate:theme-contract` (из реестра `frontend/src/lib/theme/parts.ts`) | `frontend/src/lib/theme/contract.test.ts`, `frontend/e2e/theme-contract.spec.ts` |
+| `backend/config/theme_packages/contract/theme-legacy-classes.json` | при выпуске версии — `npm run release:theme-classes` (вместе с `theme-core-classes.json`); внешняя тема — `python scripts/export_theme_legacy_classes.py --external <имя>=<zip>`; вручную правятся только `aliases` и `removed` | `tests/contracts/test_theme_legacy_classes.py` |
 | `docs/remnawave-minishop.webp`, `docs/minishop-tour.webp`, `docs-site/public/tour/*.webp` | `npm run generate:readme-screenshot` | оба README, статичный кадр при отключённой анимации и переключение сцен на главной документации. После генерации обнови копию через `npm run sync:docs` |
 | `backend/requirements.txt` | `python -m piptools compile --resolver=backtracking --no-emit-index-url --no-emit-trusted-host -o backend/requirements.txt backend/requirements.in` (Python 3.12) | CI install + `pip-audit` |
 | `frontend/package-lock.json`, `docs-site/package-lock.json` | `cd <каталог> && npm install --package-lock-only --ignore-scripts --no-audit --no-fund` | `npm run check:lockfiles`, pre-commit, CI до Docker matrix |
@@ -498,6 +500,9 @@ UI-примитив. Например, для провайдера нужен `P
   выпуска в UTC из Release API, не дата тега, коммита или зеркалирования. При различии дат
   для зеркал используй исходный `released_at` GitLab. Секции релизов идут от новых к старым;
   опубликованную историю меняй только для проверенных фактических исправлений.
+- После переноса пунктов в раздел новой версии выполни `npm run release:theme-classes`: список классов
+  ядра и заморозка обновятся, а список получит номер этой версии из `CHANGELOG.md`. Между
+  выпусками их обновлять не нужно.
 - Одно связное изменение на коммит; для рефакторов предпочитай move-only диффы для ревью.
 - После любого изменения контракта регенерируй затронутые артефакты (раздел 1) в том же изменении.
 - Compatibility facades (`admin_api`, `subscription_webapp`, `subscription_service`) are compatibility-only layers.

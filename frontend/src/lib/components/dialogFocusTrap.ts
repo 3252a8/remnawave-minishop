@@ -1,4 +1,5 @@
 import { tick } from "svelte";
+import { isDrawn } from "$lib/visible";
 
 const FOCUSABLE_SELECTOR =
   "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
@@ -52,8 +53,8 @@ export function handleDialogFocusTrap(
   }
   if (event.key !== "Tab") return;
   // A part of the dialog may be hidden for a while: focus cannot go there.
-  const focusable = dialogControls(dialog).filter(
-    (node) => node.checkVisibility?.({ visibilityProperty: true }) ?? true
+  const focusable = dialogControls(dialog).filter((node) =>
+    isDrawn(node, { visibilityProperty: true })
   );
   if (!focusable.length) return;
   const first = focusable[0];

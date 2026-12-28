@@ -1,0 +1,366 @@
+{
+  "dark": {
+    "summary": {
+      "level": "contract2",
+      "theme_api": 1,
+      "counts": {
+        "contract": 0,
+        "protected": 0,
+        "unprotected": 0,
+        "missing": 0,
+        "absent": 0,
+        "other": 0
+      },
+      "warnings": 0,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [],
+    "items": [],
+    "others": [],
+    "warnings": [],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  },
+  "windows95": {
+    "summary": {
+      "level": "contract2",
+      "theme_api": 2,
+      "counts": {
+        "contract": 0,
+        "protected": 0,
+        "unprotected": 0,
+        "missing": 0,
+        "absent": 0,
+        "other": 0
+      },
+      "warnings": 0,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [],
+    "items": [],
+    "others": [],
+    "warnings": [],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  },
+  "ascii": {
+    "summary": {
+      "level": "contract2",
+      "theme_api": 2,
+      "counts": {
+        "contract": 0,
+        "protected": 0,
+        "unprotected": 0,
+        "missing": 0,
+        "absent": 0,
+        "other": 0
+      },
+      "warnings": 0,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [],
+    "items": [],
+    "others": [],
+    "warnings": [],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  },
+  "ocean": {
+    "summary": {
+      "level": "legacy-ok",
+      "theme_api": 1,
+      "counts": {
+        "contract": 1,
+        "protected": 1,
+        "unprotected": 0,
+        "missing": 0,
+        "absent": 0,
+        "other": 0
+      },
+      "warnings": 0,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [
+      {
+        "path": "theme.css",
+        "kind": "css",
+        "selectors": 2
+      }
+    ],
+    "items": [
+      {
+        "name": ".card",
+        "verdict": "protected",
+        "rules": 1,
+        "selectors": ["html.theme-key-ocean .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".theme-key-ocean",
+        "verdict": "contract",
+        "rules": 2,
+        "selectors": ["html.theme-key-ocean .app-shell", "html.theme-key-ocean .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".app-shell",
+        "verdict": "contract",
+        "rules": 1,
+        "selectors": ["html.theme-key-ocean .app-shell"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      }
+    ],
+    "others": [],
+    "warnings": [],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  },
+  "paper": {
+    "summary": {
+      "level": "legacy-ok",
+      "theme_api": 1,
+      "counts": {
+        "contract": 1,
+        "protected": 1,
+        "unprotected": 0,
+        "missing": 0,
+        "absent": 0,
+        "other": 0
+      },
+      "warnings": 0,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [
+      {
+        "path": "theme.css",
+        "kind": "css",
+        "selectors": 2
+      }
+    ],
+    "items": [
+      {
+        "name": ".card",
+        "verdict": "protected",
+        "rules": 1,
+        "selectors": ["html.theme-key-paper .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".theme-key-paper",
+        "verdict": "contract",
+        "rules": 2,
+        "selectors": ["html.theme-key-paper .app-shell", "html.theme-key-paper .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".app-shell",
+        "verdict": "contract",
+        "rules": 1,
+        "selectors": ["html.theme-key-paper .app-shell"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      }
+    ],
+    "others": [],
+    "warnings": [],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  },
+  "tilt": {
+    "summary": {
+      "level": "legacy-ok",
+      "theme_api": 1,
+      "counts": {
+        "contract": 0,
+        "protected": 1,
+        "unprotected": 0,
+        "missing": 0,
+        "absent": 0,
+        "other": 0
+      },
+      "warnings": 0,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [
+      {
+        "path": "effects/main.js",
+        "kind": "js",
+        "selectors": 0
+      },
+      {
+        "path": "theme.css",
+        "kind": "css",
+        "selectors": 1
+      }
+    ],
+    "items": [
+      {
+        "name": ".card",
+        "verdict": "protected",
+        "rules": 1,
+        "selectors": ["html.theme-key-tilt .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".theme-key-tilt",
+        "verdict": "contract",
+        "rules": 1,
+        "selectors": ["html.theme-key-tilt .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      }
+    ],
+    "others": [],
+    "warnings": [
+      {
+        "kind": "node_moves",
+        "count": 1,
+        "samples": ["effects/main.js:1"]
+      }
+    ],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  },
+  "retro": {
+    "summary": {
+      "level": "broken",
+      "theme_api": 1,
+      "counts": {
+        "contract": 0,
+        "protected": 2,
+        "unprotected": 0,
+        "missing": 2,
+        "absent": 2,
+        "other": 0
+      },
+      "warnings": 1,
+      "core": "28ab86c2a49169d1",
+      "core_version": "demo",
+      "classes_version": "v3.9.1+dev"
+    },
+    "files": [
+      {
+        "path": "style.css",
+        "kind": "css",
+        "selectors": 6
+      }
+    ],
+    "items": [
+      {
+        "name": ".install-feature-star",
+        "verdict": "absent",
+        "rules": 1,
+        "selectors": [".theme-key-retro .install-feature-star"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".support-new-ticket-icon",
+        "verdict": "absent",
+        "rules": 1,
+        "selectors": [".theme-key-retro .support-new-ticket-icon"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".addon-animation",
+        "verdict": "missing",
+        "rules": 1,
+        "selectors": [".theme-key-retro .addon-animation"],
+        "replacement": "",
+        "since": "v3.9.1",
+        "reason": ""
+      },
+      {
+        "name": ".addon-expanded",
+        "verdict": "missing",
+        "rules": 1,
+        "selectors": [".theme-key-retro .addon-expanded"],
+        "replacement": "",
+        "since": "v3.9.1",
+        "reason": ""
+      },
+      {
+        "name": ".active",
+        "verdict": "protected",
+        "rules": 1,
+        "selectors": [".theme-key-retro .bottom-nav button.active"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".bottom-nav",
+        "verdict": "protected",
+        "rules": 1,
+        "selectors": [".theme-key-retro .bottom-nav button.active"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".card",
+        "verdict": "protected",
+        "rules": 1,
+        "selectors": [".theme-key-retro .card"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      },
+      {
+        "name": ".theme-key-retro",
+        "verdict": "contract",
+        "rules": 6,
+        "selectors": [".theme-key-retro .card", ".theme-key-retro .bottom-nav button.active"],
+        "replacement": "",
+        "since": "",
+        "reason": ""
+      }
+    ],
+    "others": [],
+    "warnings": [
+      {
+        "kind": "important",
+        "count": 2,
+        "samples": ["style.css:8 .theme-key-retro .card", "style.css:9 .theme-key-retro .card"]
+      }
+    ],
+    "queries": 0,
+    "truncated": false,
+    "partial": false
+  }
+}

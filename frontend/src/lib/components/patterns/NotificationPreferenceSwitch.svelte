@@ -4,21 +4,25 @@
   let {
     checked,
     disabled = false,
+    busy = false,
     ariaLabel,
     onCheckedChange,
   }: {
     checked: boolean;
     disabled?: boolean;
+    /** A change is being saved: said to a screen reader, the switch keeps the focus. */
+    busy?: boolean;
     ariaLabel: string;
     onCheckedChange: (checked: boolean) => void;
   } = $props();
 </script>
 
+<!-- The value is the owner's alone: a press the owner does not take leaves the switch as it is. -->
 <Switch.Root
-  {checked}
+  bind:checked={() => checked, onCheckedChange}
   {disabled}
   aria-label={ariaLabel}
-  {onCheckedChange}
+  aria-busy={busy || undefined}
   class="notification-preferences__switch"
 >
   <Switch.Thumb class="notification-preferences__thumb" />
@@ -60,6 +64,13 @@
 
   :global(.notification-preferences__thumb[data-state="checked"]) {
     transform: translateX(18px);
+  }
+
+  /* On an accent close to white the white knob was not seen: there it is dark. */
+  @supports (color: oklch(from red l c h)) {
+    :global(.notification-preferences__thumb:where([data-state="checked"])) {
+      background: oklch(from var(--accent) clamp(0.25, (0.9 - l) * 1000, 1) 0 0);
+    }
   }
 
   :global(.notification-preferences__switch:focus-visible) {

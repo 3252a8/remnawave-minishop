@@ -53,7 +53,7 @@
     place-items: center;
     width: min(100%, 280px);
     aspect-ratio: 1;
-    padding: 12px;
+    padding: var(--role-space-3, 12px);
     border-radius: var(--radius-card);
     background: #ffffff;
   }

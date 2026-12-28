@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatMoney } from "$lib/webapp/formatters.js";
   import type { Translate } from "$lib/webapp/types.js";
-  import CheckoutLead from "./CheckoutLead.svelte";
+  import CheckoutLead from "../../parts/CheckoutLead.svelte";
   import CheckoutMoney from "./CheckoutMoney.svelte";
 
   // The sum of a top-up in poster print, and what the balance becomes with it.

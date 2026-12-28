@@ -1,0 +1,61 @@
+/*
+ * A figure on a card (parts/GlassFigure.svelte): on the stage of «Subscription» and of
+ * «Devices», in «Bonuses». The view gives its side (`--fig`), how far it rises over the top
+ * edge of the card (`--rise`; the card keeps the room for it) and the place of its shadow.
+ */
+@layer core.looks {
+  .glass-figure {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
+    pointer-events: none;
+  }
+  .glass-figure.is-standing {
+    position: absolute;
+    top: calc(-1 * var(--rise, 0px));
+    width: var(--fig);
+  }
+  /* The object fills the box, whatever clear margins its file has. */
+  .glass-figure > :is(img, .glass-figure-own) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100% / var(--glass-side, 1));
+    max-width: none;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+  }
+  .glass-figure > img {
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .glass-figure > img.is-loaded {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .glass-figure > img {
+      transition: none;
+    }
+  }
+  /* The shadow it stands on. */
+  .glass-figure.has-shadow::before {
+    position: absolute;
+    inset: var(--figure-shadow, auto 10% -4% 16%);
+    height: var(--figure-shadow-height, 13%);
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(0 0 0 / var(--figure-shadow-ink, 60%)),
+      transparent
+    );
+    content: "";
+    filter: blur(5px);
+  }
+  .theme-light .glass-figure.has-shadow::before {
+    background: radial-gradient(
+      closest-side,
+      rgb(29 42 51 / var(--figure-shadow-ink-light, 40%)),
+      transparent
+    );
+  }
+}

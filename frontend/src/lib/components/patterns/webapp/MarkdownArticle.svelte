@@ -67,7 +67,7 @@
     margin-top: 0.38em;
   }
   .information-markdown :global(a) {
-    color: var(--accent);
+    color: var(--accent-readable, var(--accent));
     text-underline-offset: 2px;
   }
   .information-markdown :global(blockquote) {
@@ -78,15 +78,15 @@
   .information-markdown :global(code) {
     padding: 0.15em 0.35em;
     border-radius: 5px;
-    background: var(--panel-2);
+    background: var(--role-surface-sunken, var(--panel-2));
     font-size: 0.9em;
   }
   .information-markdown :global(pre) {
     overflow-x: auto;
     margin: 0 0 1.15em;
-    padding: 16px;
+    padding: var(--role-space-4, 16px);
     border-radius: var(--radius-inner);
-    background: var(--panel-2);
+    background: var(--role-surface-sunken, var(--panel-2));
   }
   .information-markdown :global(pre code) {
     padding: 0;

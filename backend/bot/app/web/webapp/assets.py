@@ -7,6 +7,7 @@ import re
 import secrets
 import subprocess
 import time
+from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
 
@@ -72,6 +73,12 @@ from .assets_branding import (
     webapp_logo_route,
     webapp_uploaded_logo_route,
 )
+from .assets_looks import (
+    initial_looks_head_markup,
+    look_style_sheets_version,
+    theme_home_views,
+    with_initial_look_attributes,
+)
 from .assets_static import (
     _ASSET_NAME_CACHE,
     APP_DEEPLINK_I18N_FALLBACKS,
@@ -93,6 +100,7 @@ from .assets_static import (
     _set_cached_asset_name,
     _stable_asset_name_with_version,
     _strip_marked_block,
+    _webapp_startup_chunk_names,
     admin_css_asset_route,
     admin_js_asset_route,
     admin_js_chunk_asset_route,
@@ -265,9 +273,14 @@ def _webapp_shell_preload_markup(
     *,
     admin_js_asset_name: str = "",
     admin_css_asset_name: str = "",
+    home_views: Iterable[str] = (),
 ) -> str:
     js_href = "/" + quote(str(js_asset_name or "").lstrip("/"), safe="/.-_")
     lines = [f'<link rel="modulepreload" href="{js_href}">']
+    lines.extend(
+        f'<link rel="modulepreload" href="/{name}">'
+        for name in _webapp_startup_chunk_names(js_asset_name, home_views)
+    )
     if admin_js_asset_name and admin_css_asset_name:
         admin_js_href = "/" + quote(admin_js_asset_name.lstrip("/"), safe="/.-_?=")
         admin_css_href = "/" + quote(admin_css_asset_name.lstrip("/"), safe="/.-_?=")
@@ -549,7 +562,6 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
             "title": webapp_settings.title,
             "primaryColor": webapp_settings.primary_color,
             "userThemeModeEnabled": bool(webapp_settings.user_theme_mode_enabled),
-            "compactHomeEnabled": bool(webapp_settings.compact_home_enabled),
             "adminThemeEffectsEnabled": bool(webapp_settings.admin_theme_effects_enabled),
             # Keep cached clients from exposing the retired switch.
             "userThemeEffectsToggleEnabled": False,
@@ -560,7 +572,6 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
             "checkoutAddonEditorExpandedByDefault": bool(
                 webapp_settings.checkout_addon_editor_expanded_by_default
             ),
-            "referralBonusListCollapsible": bool(webapp_settings.referral_bonus_list_collapsible),
             "themesCatalog": themes_payload,
             "themesDir": settings.WEBAPP_THEMES_DIR,
             "themePreviewKey": preview_key,
@@ -570,6 +581,7 @@ def _build_webapp_bootstrap_payload(request: web.Request) -> dict[str, Any]:
             "apiBase": "/api",
             "adminJsAsset": f"/{_resolve_webapp_admin_js_asset_name()}",
             "adminCssAsset": f"/{_resolve_webapp_admin_css_asset_name()}",
+            "lookStyleSheetsVersion": look_style_sheets_version(),
             "telegramLoginBotUsername": get_bot_username(request),
             "telegramLoginBotId": _resolve_telegram_bot_id(settings.BOT_TOKEN) or 0,
             "telegramOAuthClientId": _resolve_telegram_oauth_client_id(settings) or 0,
@@ -752,12 +764,23 @@ async def index_route(request: web.Request) -> web.Response:
         str(getattr(request, "match_info", {}).get("share_token") or ""),
         admin_js_asset_name=str(config["adminJsAsset"]) if is_admin_route else "",
         admin_css_asset_name=str(config["adminCssAsset"]) if is_admin_route else "",
+        home_views=() if is_admin_route else theme_home_views(initial_theme),
     )
     if preload_markup:
         html = html.replace("</head>", f"{preload_markup}\n</head>", 1)
-    initial_theme_markup = _initial_theme_head_markup(request, initial_theme, primary_color)
+    # One insertion for the first frame: the theme's sheet and tokens and, for a theme
+    # built from settings, its look sheets; its look attributes go on <html>.
+    initial_theme_markup = "\n".join(
+        part
+        for part in (
+            _initial_theme_head_markup(request, initial_theme, primary_color),
+            initial_looks_head_markup(initial_theme),
+        )
+        if part
+    )
     if initial_theme_markup:
         html = html.replace("</head>", f"{initial_theme_markup}\n</head>", 1)
+    html = with_initial_look_attributes(html, initial_theme)
     html = _apply_webapp_head_metadata(html, _webapp_page_title(settings), cached["favicon_url"])
     i18n_payload = bootstrap["i18n"]
     nonce = request.get("csp_nonce", "")

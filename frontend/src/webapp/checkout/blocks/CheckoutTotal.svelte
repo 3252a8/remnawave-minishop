@@ -1,7 +1,7 @@
 <script lang="ts">
   import { AnimatedPrice } from "$components/patterns/webapp/index.js";
   import type { PlanView, Translate } from "$lib/webapp/types.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
 
   // The line of a wide window that says what is charged. It knows every price
   // the pay button of the other windows shows: partly paid from a balance, with

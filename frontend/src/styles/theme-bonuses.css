@@ -1,0 +1,1341 @@
+/*
+ * The views of «Bonuses» a theme chooses (layout.bonuses): the friends as a benefit, a road
+ * or an invitation (webapp/bonuses), the gifts as a box or a line (webapp/gifts), the promo
+ * code as a line or a ticket (CodeView, in «Settings» too). The cards are the theme's:
+ * material, border, corners, shadow and padding; the widths of the views are their own.
+ *
+ * A card speaks in groups (`data-group`): what is promised, the action, what came of it, the
+ * terms. The rhythm is that of the subscription's views (home-views.css): the lines of one
+ * group are 3 to 8 px apart, two groups `--bonus-gap`, or a thin line parts them;
+ * e2e/theme-bonuses.spec.ts measures it.
+ */
+
+/* What the views share. */
+@layer core.looks {
+  .bonus-sheet {
+    --bonus-gap: 15px;
+    --bonus-near: 5px;
+    --bonus-line: color-mix(in srgb, var(--text) 14%, transparent);
+    --bonus-good: var(--success-text, var(--success, var(--accent)));
+    --bonus-bad: var(--danger-text, var(--danger));
+    --bonus-warn: var(--warning-text, var(--warning));
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bonus-gap);
+    min-width: 0;
+    color: var(--text);
+  }
+  /* The card decides by its own width. */
+  .card:has(> .bonus-sheet) {
+    container-type: inline-size;
+  }
+  .theme-light .bonus-sheet {
+    --bonus-warn: color-mix(in srgb, var(--warning-text, var(--warning)) 72%, var(--text));
+    --bonus-bad: color-mix(in srgb, var(--danger-text, var(--danger)) 84%, var(--text));
+  }
+  .bonus-sheet p {
+    margin: 0;
+  }
+  /* A gift taken, on the core's card: its green reads on a tinted card and on glass too. */
+  [data-material] .gift-status.activated {
+    color: var(--success-text, var(--success));
+  }
+  .theme-light[data-material] .gift-status.activated {
+    color: color-mix(in srgb, var(--success) 62%, var(--text));
+  }
+  .bonus-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bonus-near);
+    min-width: 0;
+  }
+  .bonus-title {
+    margin: 0;
+    font-family: var(--font-display, inherit);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+  }
+  .bonus-note {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .bonus-sheet .is-good {
+    color: var(--bonus-good);
+  }
+  .bonus-sheet .is-warn {
+    color: var(--bonus-warn);
+  }
+  .bonus-sheet .is-bad {
+    color: var(--bonus-bad);
+  }
+  .bonus-link,
+  .referral-terms-open,
+  .referral-terms-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-readable, var(--accent));
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+  }
+  :is(.bonus-link, .referral-terms-open, .referral-terms-choice, .gift-line-words):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  :is(.bonus-link, .referral-terms-open, .referral-terms-choice) > svg {
+    flex: none;
+  }
+  /* The main action takes the row, the copy and the code stand beside it. */
+  .link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .link-actions > .btn {
+    flex: none;
+    min-height: 44px;
+  }
+  .link-actions > .btn:first-child {
+    flex: 1 0 auto;
+    min-width: min(100%, 132px);
+    max-width: 100%;
+  }
+  .link-actions > .btn-square {
+    width: 44px;
+    padding: 0;
+  }
+  .link-actions svg {
+    flex: none;
+  }
+  /* No room for three in a row: the copy and the code share the next one. */
+  @container (max-width: 259.98px) {
+    .link-actions > .btn:first-child {
+      flex-basis: 100%;
+    }
+    .link-actions > .btn-square {
+      flex: 1 1 44px;
+    }
+  }
+  .link-choice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  /* The figure on a card rises into the room the card keeps for it (glass-figure.css). */
+  .card:is(.referral-offer, .gift-box) {
+    --rise: calc(46px + var(--card-pad, 14px));
+    overflow: visible;
+  }
+  .card:is(.referral-offer, .gift-box):not(.is-joined) {
+    margin-top: 34px;
+  }
+  .card:is(.referral-offer, .gift-box).is-joined {
+    --rise: var(--card-pad, 14px);
+  }
+}
+
+/* The terms: the last group, under a line. */
+@layer core.looks {
+  .referral-terms {
+    padding-top: 10px;
+    border-top: 1px solid var(--bonus-line);
+  }
+  .referral-terms-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 20px;
+  }
+  .referral-terms-open > svg {
+    transition: rotate 0.18s ease;
+  }
+  .referral-terms-open[aria-expanded="true"] > svg {
+    rotate: 180deg;
+  }
+  .referral-terms-title {
+    font-size: 14px;
+  }
+  .referral-terms-choice {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .referral-terms-choice:hover {
+    color: var(--text);
+  }
+  .referral-terms-list {
+    display: grid;
+    gap: 10px;
+    padding-top: 10px;
+  }
+  .referral-terms-list .referral-bonus-row {
+    gap: 4px;
+  }
+  /* «As a list» is lines without boxes in Windows 95 too. */
+  [data-look-surface="win95"] .referral-tariff-dropdown.is-list,
+  [data-look-surface="win95"] .is-list .referral-bonus-row-nested {
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  [data-look-surface="win95"] .is-list .referral-bonus-row-nested {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* «The benefit». */
+@layer core.looks {
+  .bonus-sheet[data-view="offer"] {
+    --fig: 104px;
+  }
+  .referral-offer-figure {
+    inset-inline-end: -8px;
+  }
+  .referral-offer-promise {
+    position: relative;
+  }
+  .referral-offer-lead {
+    padding-inline-end: 96px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .referral-offer-figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 11px;
+  }
+  .referral-offer-figures b {
+    font-family: var(--font-display, inherit);
+    font-size: clamp(34px, 14.5cqi, 54px);
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+  /* A sum in thousands: smaller, and with its words clear of the figure. */
+  .referral-offer-figures.is-long {
+    padding-inline-end: calc(var(--fig) - 6px);
+  }
+  .referral-offer-figures.is-long b {
+    font-size: clamp(26px, 10cqi, 44px);
+  }
+  .referral-offer-figures b.is-cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .referral-offer-upto,
+  .referral-offer-unit {
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.2;
+  }
+  .referral-offer-upto {
+    white-space: nowrap;
+  }
+  .referral-offer-rest {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .referral-friend {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .referral-friend > svg {
+    flex: none;
+    color: var(--accent-readable, var(--accent));
+  }
+  @container (min-width: 420px) {
+    .bonus-sheet[data-view="offer"] {
+      --fig: 128px;
+    }
+    .referral-offer-figure {
+      inset-inline-end: 4px;
+    }
+    /* A wide font of the theme takes the words to the next line, not under the figure. */
+    .referral-offer-figures {
+      padding-inline-end: calc(var(--fig) - 20px);
+    }
+    .referral-offer-figures:not(.is-long) b {
+      font-size: 56px;
+    }
+    .referral-offer-unit {
+      font-size: 18px;
+    }
+  }
+  @container (min-width: 580px) {
+    .bonus-sheet[data-view="offer"] {
+      --fig: clamp(164px, 24cqi, 196px);
+    }
+  }
+  /* A whole row of a computer: the promise beside the action. */
+  @container (min-width: 860px) {
+    .bonus-sheet[data-view="offer"] {
+      --fig: 150px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+      column-gap: 40px;
+    }
+    .bonus-sheet[data-view="offer"] > :is([data-group="promise"], [data-group="friend"]) {
+      grid-column: 1;
+    }
+    .bonus-sheet[data-view="offer"] > .link-actions {
+      grid-area: 1 / 2 / span 2;
+      align-self: end;
+    }
+    .referral-offer-figure {
+      inset-inline-end: 380px;
+    }
+    .referral-offer-figures:not(.is-long) b {
+      font-size: 68px;
+    }
+  }
+  /* Blocks that touch leave the figure no room over the card: the words keep clear of it. */
+  .is-joined > .bonus-sheet[data-view="offer"] {
+    --fig: 88px;
+  }
+  .is-joined .referral-offer-promise {
+    padding-inline-end: calc(var(--fig) - 4px);
+  }
+  .is-joined :is(.referral-offer-lead, .referral-offer-figures) {
+    padding-inline-end: 0;
+  }
+  .bonus-sheet[data-view="offer"] > :is([data-group="result"], [data-group="terms"]) {
+    grid-column: 1 / -1;
+  }
+  @container (min-width: 860px) {
+    /* A single fact is short: the action stands beside it as well. */
+    .bonus-sheet[data-view="offer"]:has(> [data-group="result"] li:only-child) {
+      > [data-group="result"] {
+        grid-column: 1;
+      }
+      > .link-actions {
+        grid-row-end: span 3;
+      }
+    }
+  }
+  @container (max-width: 279.98px) {
+    .bonus-sheet[data-view="offer"] {
+      --fig: 88px;
+    }
+    .referral-offer-lead {
+      padding-inline-end: 72px;
+    }
+  }
+}
+
+/* «The road of friends». */
+@layer core.looks {
+  .referral-road-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 16px;
+  }
+  .referral-road-stops {
+    --node: 38px;
+    --road-off: color-mix(in srgb, var(--text) 16%, transparent);
+    --road-on: var(--theme-progress, var(--accent-readable, var(--accent)));
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .referral-road-stop {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--node) minmax(0, 1fr) auto;
+    column-gap: 14px;
+    align-items: start;
+    padding-bottom: 24px;
+  }
+  .referral-road-stop:last-child {
+    padding-bottom: 0;
+  }
+  /* The road between two stops: dashes, filled as far as somebody has gone. */
+  .referral-road-stop:not(:last-child)::before {
+    position: absolute;
+    top: calc(var(--node) + 5px);
+    bottom: 5px;
+    inset-inline-start: calc(var(--node) / 2 - 3px);
+    width: 6px;
+    background: repeating-linear-gradient(180deg, var(--road-off) 0 9px, transparent 9px 14px);
+    content: "";
+  }
+  .referral-road-stop.is-done:not(:last-child)::before {
+    background: repeating-linear-gradient(180deg, var(--road-on) 0 9px, transparent 9px 14px);
+  }
+  .referral-road-node {
+    display: grid;
+    place-items: center;
+    width: var(--node);
+    height: var(--node);
+    border: 2px solid var(--road-off);
+    border-radius: var(--role-radius-pill, 50%);
+    color: var(--muted);
+  }
+  .is-next > .referral-road-node {
+    border-color: var(--road-on);
+    color: var(--accent-readable, var(--accent));
+  }
+  .is-done > .referral-road-node {
+    border-color: transparent;
+    background: var(--road-on);
+    /* ASCII colours its icons itself: here they lie on that very colour. */
+    --icon-ink: var(--panel);
+    color: var(--panel);
+  }
+  .referral-road-words {
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    min-height: var(--node);
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .referral-road-words > strong {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .referral-road-words > span:not(.is-mine) {
+    color: var(--muted);
+  }
+  .referral-road-words > .is-mine {
+    font-weight: 650;
+  }
+  .referral-road-count {
+    align-self: start;
+    min-width: 1.4em;
+    font-family: var(--font-display, inherit);
+    font-size: 26px;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--node);
+    text-align: end;
+  }
+  .referral-road-more {
+    grid-column: 2 / -1;
+    margin-top: 8px;
+    min-width: 0;
+  }
+  .referral-road-got {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    padding-top: 15px;
+    border-top: 1px solid var(--bonus-line);
+  }
+  /* Two thirds of a computer's row: the buttons on the line of their stop. */
+  @container (min-width: 460px) and (max-width: 859.98px) {
+    .referral-road-stop:has(> .referral-road-more) {
+      grid-template-columns: var(--node) minmax(0, 1fr) minmax(0, 270px);
+    }
+    .referral-road-stop:not(:last-child) {
+      padding-bottom: 16px;
+    }
+    .referral-road-more {
+      grid-column: 3;
+      margin: 0;
+    }
+  }
+  @container (min-width: 860px) {
+    .referral-road-stops {
+      grid-template-columns: minmax(262px, 1.1fr) 0.85fr 1.35fr;
+    }
+    .referral-road-stop {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: start;
+      padding: 0 32px 0 0;
+      row-gap: 12px;
+    }
+    .referral-road-stop:last-child {
+      padding: 0;
+    }
+    .referral-road-stop:not(:last-child)::before {
+      inset: calc(var(--node) / 2 - 3px) 6px auto calc(var(--node) + 6px);
+      width: auto;
+      height: 6px;
+      background: repeating-linear-gradient(90deg, var(--road-off) 0 12px, transparent 12px 17px);
+    }
+    .referral-road-stop.is-done:not(:last-child)::before {
+      background: repeating-linear-gradient(90deg, var(--road-on) 0 12px, transparent 12px 17px);
+    }
+    .referral-road-node {
+      grid-column: 1 / -1;
+    }
+    .referral-road-words {
+      align-content: start;
+      min-height: 0;
+    }
+    .referral-road-count {
+      line-height: 1;
+    }
+    .referral-road-more {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+  }
+  @container (max-width: 279.98px) {
+    .referral-road-stops {
+      --node: 32px;
+    }
+    .referral-road-stop {
+      column-gap: 11px;
+    }
+    .referral-road-count {
+      font-size: 21px;
+    }
+  }
+  @container (max-width: 319.98px) {
+    .referral-road-more .link-actions > .btn:first-child {
+      flex-basis: 100%;
+    }
+    .referral-road-more .link-actions > .btn-square {
+      flex: 1 1 44px;
+    }
+  }
+}
+
+/* «The invitation»: a letter that stands out of its envelope. */
+@layer core.looks {
+  .referral-invite-set {
+    --flap: 32px;
+    --sheet: color-mix(in srgb, var(--text) 13%, var(--role-surface-raised, var(--panel)));
+    --sheet-ink: var(--text);
+    --sheet-soft: color-mix(in srgb, var(--text) 78%, var(--sheet));
+    position: relative;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  /* By day a letter is white paper; by night it is of the theme, the code alone is white. */
+  .theme-light .referral-invite-set {
+    --sheet: #fff;
+    --sheet-ink: #10151b;
+    --sheet-soft: #4b5662;
+  }
+  .card.referral-letter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 124px;
+    gap: 18px;
+    align-items: center;
+    margin: 0 14px;
+    padding: 18px 16px calc(var(--flap) + 16px) 20px;
+    border-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    background: linear-gradient(
+      var(--sheet) calc(100% - 44px),
+      color-mix(in srgb, #000 14%, var(--sheet))
+    );
+    color: var(--sheet-ink);
+  }
+  .card.referral-letter:not(:has(> .referral-invite-qr)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Its lower edge is in the envelope, whatever the borders of the theme. */
+  [data-border-width] .referral-invite-set > .card.referral-letter {
+    border-bottom-width: 0;
+  }
+  .referral-letter-words {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .referral-letter-from {
+    color: var(--sheet-soft);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .referral-letter-title {
+    font-family: var(--font-display, inherit);
+    font-size: 21px;
+    line-height: 1.16;
+  }
+  .referral-letter-more {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .referral-invite-qr .link-qr-tile {
+    width: 100%;
+    padding: 4px;
+    border-radius: min(8px, var(--radius-card));
+  }
+  /* The front of the envelope: the card without its top edge, cut to the point of the flap. */
+  .card.referral-envelope {
+    margin-top: calc(-1 * var(--flap));
+    padding-top: calc(var(--flap) + 14px);
+    border-top-color: transparent;
+    clip-path: polygon(0 0, 50% var(--flap), 100% 0, 100% 100%, 0 100%);
+  }
+  .card.referral-envelope::before {
+    content: none;
+  }
+  .referral-envelope-flap {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: var(--flap);
+    overflow: visible;
+  }
+  .referral-envelope-flap > path {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 38%, transparent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .referral-letter-mine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .referral-letter-mine > strong {
+    font-size: 18px;
+  }
+  @container (min-width: 680px) {
+    .card.referral-letter {
+      grid-template-columns: minmax(0, 1fr) 148px;
+      margin-inline: 40px;
+      padding: 18px 20px calc(var(--flap) + 16px) 26px;
+    }
+    .referral-letter-title {
+      font-size: 30px;
+    }
+    .referral-letter-more {
+      font-size: 16px;
+    }
+    .card.referral-envelope {
+      padding-top: calc(var(--flap) + 6px);
+    }
+    .bonus-sheet[data-view="invite"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+      column-gap: 40px;
+      align-items: end;
+    }
+  }
+  .bonus-sheet[data-view="invite"] > :is([data-group="result"], [data-group="terms"]) {
+    grid-column: 1 / -1;
+  }
+  @container (min-width: 680px) {
+    .bonus-sheet[data-view="invite"]:has(> [data-group="result"] li:only-child) {
+      > [data-group="result"] {
+        grid-column: 1;
+      }
+      > .link-actions {
+        grid-area: 1 / 2 / span 2;
+      }
+    }
+  }
+  @container (max-width: 329.98px) {
+    .card.referral-letter {
+      grid-template-columns: minmax(0, 1fr) 100px;
+      gap: 12px;
+      margin-inline: 10px;
+      padding: 14px 12px calc(var(--flap) + 14px) 14px;
+    }
+    .referral-letter-title {
+      font-size: 18px;
+    }
+  }
+}
+
+/* «The box»: a gift as a thing. */
+@layer core.looks {
+  .gift-object.is-off {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+  /* The picture is one: cut along the lower edge of its lid it is a box and a lid. */
+  .gift-object-box {
+    clip-path: polygon(
+      0 38%,
+      32.5% 47.2%,
+      58% 55.3%,
+      61.5% 55.6%,
+      79.3% 43.3%,
+      100% 30%,
+      100% 100%,
+      0 100%
+    );
+  }
+  .gift-object > .gift-object-lid {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 30%,
+      79.3% 43.3%,
+      61.5% 55.6%,
+      58% 55.3%,
+      32.5% 47.2%,
+      0 38%
+    );
+    rotate: -19deg;
+    scale: 0.94;
+    translate: -63% -62%;
+  }
+  /* The inside, seen when the lid is off: its light comes from the bottom. */
+  .gift-object.is-open::before {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--glass-light, var(--accent)) 45%, transparent),
+      color-mix(in srgb, var(--glass-light, var(--accent)) 70%, white)
+    );
+    clip-path: polygon(
+      8% 39%,
+      43% 29.5%,
+      91% 34.5%,
+      79.3% 43.3%,
+      61.5% 55.6%,
+      58% 55.3%,
+      32.5% 47.2%
+    );
+    content: "";
+    opacity: 0.5;
+  }
+  .bonus-sheet[data-view="box"] {
+    --fig: 140px;
+  }
+  :where(.is-joined) > .bonus-sheet[data-view="box"] {
+    --fig: 116px;
+  }
+  .gift-box-figure {
+    margin-top: 12px;
+    inset-inline-end: -4px;
+  }
+  .gift-box-words {
+    align-content: center;
+    justify-items: start;
+    /* As low as the box beside them: what follows has the whole width. */
+    min-height: calc(var(--fig) + 8px - var(--rise));
+    padding-inline-end: 140px;
+  }
+  .gift-box-words > .ui-skeleton-line {
+    justify-self: stretch;
+  }
+  .gift-box-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .gift-box-state > svg {
+    flex: none;
+  }
+  .gift-box-name {
+    max-width: 100%;
+    font-family: var(--font-display, inherit);
+    font-size: 24px;
+    line-height: 1.14;
+    overflow-wrap: break-word;
+  }
+  .gift-box-name.is-long {
+    font-size: 18px;
+  }
+  .gift-box-term {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .gift-box-mail {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .gift-box-mail > svg {
+    flex: none;
+    height: 1.4em;
+    color: var(--muted);
+  }
+  .gift-box-mail > span > span {
+    display: block;
+    color: var(--muted);
+    overflow-wrap: break-word;
+  }
+  .gift-box-mail.is-bad :is(svg, span > span) {
+    color: inherit;
+  }
+  .gift-box-others {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--bonus-line);
+    list-style: none;
+  }
+  .gift-box-others > li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 0;
+  }
+  .gift-box-others > li + li {
+    border-top: 1px solid var(--bonus-line);
+  }
+  .gift-box-others > li:last-child {
+    padding-bottom: 0;
+  }
+  .gift-box-others .gift-object {
+    flex: none;
+    width: 38px;
+    margin-inline-start: 4px;
+  }
+  .gift-box-others li > span:last-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+  }
+  .gift-box-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 20px;
+    padding-top: 10px;
+    border-top: 1px solid var(--bonus-line);
+  }
+  .gift-box-gift,
+  .gift-box-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bonus-gap);
+    min-width: 0;
+  }
+  .gift-box-side {
+    display: contents;
+  }
+  .gift-box-side:not(:has(> *)) {
+    display: none;
+  }
+  /* Two thirds of a computer's row: who it is for with what to do next beside it. */
+  @container (min-width: 460px) {
+    .bonus-sheet[data-view="box"] {
+      --fig: 168px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 32px;
+      align-items: start;
+    }
+    .gift-box-figure {
+      margin-top: 0;
+      inset-inline-end: 6px;
+    }
+    .gift-box-main {
+      align-content: center;
+      min-height: calc(var(--fig) - var(--rise) - 4px);
+      padding-inline-end: 184px;
+    }
+    .gift-box-words {
+      min-height: 0;
+      padding: 0;
+    }
+    .gift-box-gift {
+      grid-column: 1 / -1;
+    }
+    .gift-box-to {
+      grid-column: 1;
+    }
+    .gift-box-side {
+      display: grid;
+      grid-column: 1 / -1;
+      gap: var(--bonus-gap);
+    }
+    .gift-box-to ~ .gift-box-side {
+      grid-column: 2;
+    }
+    .gift-box .bonus-sheet:not(.has-other, .has-others) .gift-box-foot {
+      justify-content: end;
+      padding: 0;
+      border: 0;
+    }
+    .gift-box-side > .gift-box-others {
+      border: 0;
+    }
+    .gift-box-side > .gift-box-others > li:first-child {
+      padding-top: 0;
+    }
+    /* Several more are a column of their own under the box. */
+    .gift-box .has-others {
+      grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+      column-gap: 20px;
+      grid-template-rows: auto 1fr;
+    }
+    .gift-box .has-others > .gift-box-gift {
+      grid-column: 1;
+    }
+    .gift-box .has-others .gift-box-main {
+      min-height: 0;
+      padding: 0;
+    }
+    .gift-box .has-others > .gift-box-side {
+      grid-area: 1 / 2 / span 2;
+      margin-top: calc(var(--fig) - var(--rise) + var(--bonus-gap));
+    }
+  }
+  /* A whole row of a computer: the box on the left, the gift, and the others beside it. */
+  @container (min-width: 720px) {
+    .bonus-sheet[data-view="box"] {
+      --fig: 188px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+      column-gap: 36px;
+      padding-inline-start: calc(var(--fig) + 18px);
+    }
+    .gift-box-figure {
+      inset-inline: -4px auto;
+    }
+    .gift-box-name {
+      font-size: 30px;
+    }
+    .gift-box-name.is-long {
+      font-size: 22px;
+    }
+    .gift-box .gift-box-main {
+      min-height: 0;
+      padding: 0;
+    }
+    /* One gift: what to do and who it is for on the right, the card as low as the box. */
+    .gift-box .bonus-sheet:not(.has-other, .has-others) {
+      .gift-box-gift {
+        display: contents;
+      }
+      .gift-box-main {
+        grid-area: 1 / 1 / span 3;
+        align-self: center;
+        min-height: calc(var(--fig) - var(--rise));
+      }
+      .link-actions {
+        grid-area: 1 / 2;
+      }
+      .gift-box-to {
+        grid-area: 2 / 2;
+      }
+      .gift-box-side {
+        grid-area: 3 / 2;
+      }
+      .gift-box-foot {
+        justify-content: start;
+      }
+      &:not(:has(.gift-box-to)) .link-actions,
+      &:not(:has(.gift-box-to, .link-actions)) .gift-box-side {
+        grid-row: 1 / span 3;
+        align-self: center;
+      }
+    }
+    /* More of them: who it is for goes under the box, the others are the column. */
+    .gift-box .bonus-sheet:is(.has-other, .has-others) {
+      --fig: clamp(172px, 24cqi, 212px);
+      grid-template-columns: minmax(0, 1fr) minmax(0, clamp(216px, 29cqi, 256px));
+      grid-template-rows: auto;
+      column-gap: 36px;
+
+      > .gift-box-gift {
+        grid-area: 1 / 1;
+      }
+      > .gift-box-to {
+        grid-area: 1 / 1;
+        width: calc(var(--fig) - 6px);
+        margin-top: calc(var(--fig) - var(--rise) + 10px);
+        margin-inline-start: calc(-1 * var(--fig) - 18px);
+      }
+      > .gift-box-side {
+        grid-area: 1 / 2;
+        margin-top: 0;
+      }
+    }
+    .gift-box .bonus-sheet.has-other {
+      --fig: 180px;
+    }
+  }
+  @container (max-width: 279.98px) {
+    .bonus-sheet[data-view="box"] {
+      --fig: 108px;
+    }
+    .gift-box-words {
+      padding-inline-end: 100px;
+    }
+    .gift-box-name {
+      font-size: 20px;
+    }
+  }
+  /* Half a phone: the words under the box. */
+  @container (max-width: 199.98px) {
+    .bonus-sheet[data-view="box"] {
+      padding-top: calc(var(--fig) + 30px - var(--rise));
+    }
+    .gift-box-figure {
+      inset-inline: 0 auto;
+    }
+    .gift-box-words {
+      min-height: 0;
+      padding: 0;
+    }
+  }
+}
+
+/* The gifts in one line. */
+@layer core.looks {
+  .bonus-sheet[data-view="line"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+  .bonus-sheet[data-view="line"] > .gift-object {
+    flex: none;
+    width: 44px;
+  }
+  .gift-line-words {
+    display: grid;
+    flex: 1 1 128px;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.25;
+    text-align: start;
+    overflow-wrap: break-word;
+    cursor: pointer;
+  }
+  .gift-line-words > .bonus-note {
+    line-height: 1.3;
+  }
+  .bonus-sheet[data-view="line"] > .btn {
+    flex: 0 1 auto;
+    min-height: 44px;
+  }
+  /* The next step in the shop's colour, but not another main button of the screen. */
+  .bonus-sheet .btn.is-soft {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--role-surface-raised, var(--panel)));
+    color: var(--accent-readable, var(--accent));
+  }
+  @container (max-width: 279.98px) {
+    .bonus-sheet[data-view="line"] > .btn {
+      flex: 1 0 100%;
+    }
+  }
+  @container (max-width: 199.98px) {
+    .gift-line-words {
+      flex-basis: 80px;
+    }
+    /* Half a phone: the button keeps to its card in any font. */
+    .bonus-sheet[data-view="line"] > .btn {
+      gap: 6px;
+      max-width: 100%;
+      min-width: 0;
+      padding-inline: 6px;
+      font-size: 13px;
+    }
+  }
+}
+
+/* The promo code: a line and a ticket. */
+@layer core.looks {
+  .card.code-line {
+    padding: 6px;
+  }
+  .bonus-sheet[data-view="code"] {
+    gap: 0;
+  }
+  .code-line-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline-start: 10px;
+  }
+  .code-line-icon {
+    display: grid;
+    flex: none;
+    color: var(--accent-readable, var(--accent));
+  }
+  .code-line-row > .input.code-field {
+    flex: 1 1 96px;
+    width: auto;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    padding-inline: 8px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    font-size: 16px;
+  }
+  .code-line-row > .btn:not(.code-clear) {
+    flex: 0 1 auto;
+    min-height: 44px;
+  }
+  .btn.code-clear {
+    flex: none;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+  .code-line-done {
+    flex: 1 1 96px;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+  }
+  .code-note {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .code-line .code-note {
+    padding: 8px 12px 8px 44px;
+  }
+  .card.code-line.is-refused {
+    border-color: var(--danger);
+  }
+  @container (max-width: 239.98px) {
+    .code-line-row {
+      padding-inline-start: 6px;
+    }
+    .code-line-row > .btn:not(.code-clear) {
+      flex: 1 0 100%;
+      min-width: 0;
+      margin-inline-start: -6px;
+      padding-inline: 6px;
+      font-size: 13px;
+    }
+    .code-line .code-note {
+      padding-inline: 8px;
+    }
+  }
+
+  /* The ticket is cut by ticketShape.ts, as the one of the subscription. */
+  /* The shadow of a cut card is drawn beside it: it keeps its place when a block above grows. */
+  .screen-cell:has(.code-ticket) {
+    position: relative;
+  }
+  .card.code-ticket {
+    padding: 0;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  .code-ticket-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 104px;
+    color: var(--text);
+  }
+  .code-ticket-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px 18px;
+  }
+  .code-ticket-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 2px dotted color-mix(in srgb, var(--text) 34%, transparent);
+  }
+  .code-ticket-body:has([aria-invalid]) .code-ticket-field {
+    border-color: var(--danger);
+  }
+  .code-ticket-field > .input.code-field {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font-size: 17px;
+  }
+  /* A narrow field ends its hint with an ellipsis: the name of the field stands over it. */
+  .code-field:placeholder-shown {
+    text-overflow: ellipsis;
+  }
+  .is-filled .code-ticket-field > .input.code-field {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .code-ticket .code-note.is-bad {
+    color: var(--danger-text, var(--danger));
+  }
+  .code-ticket .code-note.is-good {
+    color: var(--success-text, var(--success, var(--accent)));
+  }
+  .code-ticket-stub {
+    display: grid;
+    border-inline-start: 2px dashed color-mix(in srgb, var(--text) 26%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .code-ticket-stub > .btn {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    min-width: 124px;
+    height: 100%;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 0;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .code-ticket-stub > .btn.btn-ghost {
+    background: transparent;
+    color: var(--accent-readable, var(--accent));
+  }
+  .code-ticket-done {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    min-width: 124px;
+    padding: 10px 14px;
+    color: var(--success-text, var(--success, var(--accent)));
+    font-size: 14px;
+    font-weight: 600;
+  }
+  /* An accepted ticket: the stub is torn off and lies apart, the notches on both parts. */
+  .code-torn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 112px;
+    min-height: 104px;
+    padding-inline-end: 12px;
+    container-type: inline-size;
+  }
+  .code-torn > .card {
+    display: grid;
+    align-content: center;
+    gap: 8px;
+    margin: 0;
+  }
+  .code-torn > .code-torn-body {
+    justify-items: start;
+    padding: 16px 18px;
+    border-inline-end: 2px dashed color-mix(in srgb, var(--text) 26%, transparent);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    mask:
+      radial-gradient(circle 9px at 100% 0, transparent 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at 100% 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  }
+  .code-torn-body > p {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+  .code-torn > .code-torn-stub {
+    justify-items: center;
+    padding: 10px 8px;
+    border-inline-start: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    background: color-mix(
+      in srgb,
+      var(--success, var(--accent)) 14%,
+      var(--role-surface-raised, var(--panel))
+    );
+    color: var(--success-text, var(--success, var(--accent)));
+    font-size: 13px;
+    font-weight: 700;
+    mask:
+      radial-gradient(circle 9px at 0 0, transparent 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at 0 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+    rotate: 4deg;
+    transform-origin: 0 100%;
+    translate: 7px 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .code-torn > .code-torn-stub {
+      animation: code-tear 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+    }
+    @keyframes code-tear {
+      from {
+        rotate: 0deg;
+        translate: 0 0;
+      }
+    }
+  }
+  @container (max-width: 299.98px) {
+    :is(.code-ticket-stub > .btn, .code-ticket-done) {
+      min-width: 100px;
+      padding: 8px;
+      font-size: 13px;
+    }
+  }
+  /* A narrow ticket tears its stub off below. */
+  @container (max-width: 239.98px) {
+    .code-ticket-sheet {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .code-ticket-field > .input.code-field {
+      font-size: 14px;
+    }
+    .code-ticket-stub {
+      border-inline-start: 0;
+      border-top: 2px dashed color-mix(in srgb, var(--text) 26%, transparent);
+    }
+    :is(.code-ticket-stub > .btn, .code-ticket-done) {
+      grid-auto-flow: column;
+      align-items: center;
+      min-height: 48px;
+    }
+  }
+  /* The frames of these themes are drawn: no notches, no turn. */
+  :is([data-look-surface="win95"], [data-look-surface="ascii"]) .code-torn > .card {
+    mask: none;
+    rotate: none;
+    translate: none;
+  }
+  :is([data-look-surface="win95"], [data-look-surface="ascii"]) .code-torn {
+    gap: 6px;
+    padding: 0;
+  }
+}

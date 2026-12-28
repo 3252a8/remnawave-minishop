@@ -25,10 +25,11 @@ a {
 /* One vertical rhythm for every cabinet screen; screens do not set their own. */
 .content {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   /* backwards, not both: a transform left after the animation turns the section
      into the containing block of every position: fixed descendant (plugin dialogs). */
-  animation: section-enter 0.22s ease-out backwards;
+  animation: section-enter var(--role-motion-slow, calc(0.22s * var(--motion-scale, 1))) ease-out
+    backwards;
 }
 
 .content.with-nav {
@@ -51,7 +52,7 @@ a {
   width: 100%;
   min-height: 48px;
   box-sizing: border-box;
-  padding: 0 16px;
+  padding: 0 var(--role-space-4, 16px);
   color: var(--text);
   text-decoration: none;
 }
@@ -84,7 +85,7 @@ a {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   min-height: 48px;
 }
 
@@ -207,8 +208,8 @@ a {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  border-radius: var(--role-radius-card, var(--radius));
+  background: var(--role-surface-raised, var(--panel));
   box-shadow: none;
   padding: 14px;
 }
@@ -223,7 +224,7 @@ a {
 }
 
 .status-card {
-  padding: 16px;
+  padding: var(--role-space-4, 16px);
 }
 
 /* Not having a subscription is a neutral state, not an error: no red frame,
@@ -245,7 +246,7 @@ a {
 
 .status-card-warning {
   border-color: var(--warning-border);
-  background: color-mix(in srgb, var(--warning) 8%, var(--panel));
+  background: color-mix(in srgb, var(--warning) 8%, var(--role-surface-raised, var(--panel)));
   box-shadow: none;
 }
 
@@ -304,6 +305,32 @@ a {
   padding: 0 12px;
   flex: 0 0 auto;
   white-space: nowrap;
+}
+
+/* Under a theme's view of the subscription (home/HomeSubscriptionView): the change
+   of tariff across the card, and the bar of the term in the core's card. */
+.home-sub-controls {
+  display: flex;
+  margin-top: 12px;
+}
+
+.home-sub-controls .status-tariff-action {
+  flex: 1 1 auto;
+  margin-left: 0;
+}
+
+.home-sub-controls-card .home-sub-controls {
+  margin-top: 0;
+}
+
+.home-sub-controls-card .auto-renew-row:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.co-term-bar.is-left {
+  margin-top: 12px;
 }
 
 .auto-renew-row {
@@ -365,21 +392,21 @@ a {
     white-space: nowrap;
   }
 
+  /* The tariff and the end on one line while they fit; the end goes under the tariff
+     when they do not, and a long tariff takes a second line instead of an ellipsis. */
   .sub-status-details {
     display: flex;
+    flex-wrap: wrap;
     min-width: 0;
-    gap: 4px;
+    gap: 0 var(--role-space-1, 4px);
     align-items: baseline;
-    overflow: hidden;
   }
 
   .sub-status-details p {
     min-width: 0;
     margin-top: 3px;
-    overflow: hidden;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .sub-status-details-with-tariff .current-tariff-line {
@@ -403,7 +430,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .traffic-top span,
@@ -432,7 +459,7 @@ a {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   min-width: 0;
   line-height: 1.15;
 }
@@ -492,7 +519,7 @@ a {
 .promo-heading {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .traffic-meta {
@@ -518,7 +545,7 @@ a {
 
 .traffic-card-depleted {
   border-color: var(--danger-border);
-  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+  background: color-mix(in srgb, var(--danger) 8%, var(--role-surface-raised, var(--panel)));
 }
 
 .traffic-card-depleted .traffic-top span,
@@ -591,7 +618,7 @@ a {
   margin: -4px -7px 0;
   padding: 4px 7px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--role-radius-pill, 999px);
   color: inherit;
   background: transparent;
   cursor: pointer;
@@ -600,8 +627,8 @@ a {
   text-align: left;
   -webkit-tap-highlight-color: transparent;
   transition:
-    background 0.16s ease,
-    color 0.16s ease;
+    background var(--role-motion-base, 0.16s) ease,
+    color var(--role-motion-base, 0.16s) ease;
 }
 
 .premium-server-dropdown-inline .premium-server-trigger {
@@ -615,7 +642,7 @@ a {
 .premium-server-summary {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .premium-summary-trigger {
@@ -665,8 +692,8 @@ a {
   color: var(--muted);
   background: color-mix(in srgb, var(--muted) 10%, transparent);
   transition:
-    color 0.16s ease,
-    background 0.16s ease,
+    color var(--role-motion-base, 0.16s) ease,
+    background var(--role-motion-base, 0.16s) ease,
     transform 0.18s ease;
 }
 
@@ -721,7 +748,7 @@ a {
 .premium-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .premium-detail-grid span {
@@ -756,9 +783,9 @@ a {
 
 .premium-server-list span {
   max-width: 100%;
-  padding: 4px 8px;
+  padding: var(--role-space-1, 4px) var(--role-space-2, 8px);
   border: 1px solid var(--surface-subtle-border);
-  border-radius: 999px;
+  border-radius: var(--role-radius-pill, 999px);
   color: var(--text);
   font-size: 11px;
   white-space: normal;
@@ -788,13 +815,13 @@ a {
 
 .trial-card {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   padding: 14px;
 }
 
 .trial-offer-card {
   border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
-  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 7%, var(--role-surface-raised, var(--panel)));
 }
 
 .trial-card-head {
@@ -835,7 +862,7 @@ a {
 .trial-card-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .trial-card-facts span {
@@ -945,12 +972,12 @@ a {
 
 .devices-list {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .device-card {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .device-icon {
@@ -959,7 +986,7 @@ a {
   height: 38px;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--radius));
   background: color-mix(in srgb, var(--accent) 9%, var(--surface-muted));
   color: var(--accent);
 }
@@ -1045,21 +1072,27 @@ a {
 .period-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .period-grid-two-columns {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* The rows and tiles of a window follow the theme's tiles; a window with roles of its own
+   (`.checkout`) reads the corners the theme gives them by name. */
 .period-card,
 .method-card,
 .settings-row {
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-muted);
   color: var(--text);
   box-shadow: none;
+}
+
+.settings-row {
+  border-radius: var(--role-radius-tile, var(--radius));
 }
 
 .rail-settings-subnav {
@@ -1089,7 +1122,7 @@ a {
 
 .security-card {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   padding: 14px;
 }
 
@@ -1101,12 +1134,12 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .security-card-head > div {
   display: grid;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
 }
 
 .security-methods,
@@ -1114,7 +1147,7 @@ a {
 .security-email-addresses,
 .security-email-change {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .settings-list.security-methods,
@@ -1166,7 +1199,7 @@ a {
 .security-passkey-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--role-space-1, 4px) var(--role-space-3, 12px);
 }
 
 .settings-row .security-passkey-meta small {
@@ -1347,7 +1380,7 @@ a {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-muted);
   color: var(--text);
   font: inherit;
@@ -1661,7 +1694,7 @@ a {
 
 .payment-method-picker {
   display: grid;
-  gap: 5px;
+  gap: 6px;
 }
 
 .payment-method-select-provider-icon {
@@ -1789,7 +1822,7 @@ a {
 
 .option-list {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .option-row,
@@ -1801,7 +1834,7 @@ a {
   justify-content: space-between;
   gap: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-muted);
   color: var(--text);
   padding: 12px;
@@ -1907,7 +1940,7 @@ a {
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-muted);
 }
 
@@ -1923,7 +1956,7 @@ a {
   gap: 6px;
   padding: 11px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-muted);
   box-shadow: none;
 }
@@ -1966,7 +1999,7 @@ a {
   gap: 11px;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 46%, var(--border));
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: color-mix(in srgb, var(--accent) 6%, var(--surface-muted));
   box-shadow: none;
 }
@@ -2067,7 +2100,7 @@ a {
   align-items: flex-start;
   padding: 11px 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: color-mix(in srgb, var(--accent) 8%, var(--surface-muted));
   box-shadow: none;
   cursor: pointer;
@@ -2226,7 +2259,7 @@ a {
   justify-content: space-between;
   gap: 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-muted);
   color: var(--text);
   padding: 12px;
@@ -2270,7 +2303,7 @@ a {
 
 .confirm-summary-card {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .confirm-summary-card p {
@@ -2331,16 +2364,16 @@ a {
 
 .payment-method-tooltip[data-state="delayed-open"],
 .payment-method-tooltip[data-state="instant-open"] {
-  animation: tooltip-in 0.16s ease-out both;
+  animation: tooltip-in calc(0.16s * var(--motion-scale, 1)) ease-out both;
 }
 
 .payment-method-tooltip[data-state="closed"] {
-  animation: tooltip-out 0.12s ease-in both;
+  animation: tooltip-out calc(0.12s * var(--motion-scale, 1)) ease-in both;
 }
 
 .settings-list {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .settings-list.settings-list--language-open .settings-row:not(.settings-row-language) {
@@ -2366,12 +2399,25 @@ a {
 .email-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   align-items: center;
 }
 
-.promo-apply-row {
-  grid-template-columns: minmax(0, 1fr) minmax(94px, auto);
+/* The code and its button side by side while the code keeps room for its words; under
+   it, across the card, when it does not (capitals, the narrow column of the menu at the
+   side). Its share of the growth keeps the button as wide as its words in one line. */
+.copy-row.promo-apply-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.promo-apply-row > .promo-code-input-wrap {
+  flex: 99999 1 11rem;
+}
+
+.promo-apply-row > :not(.promo-code-input-wrap) {
+  flex: 1 0 auto;
+  min-width: 94px;
 }
 
 .promo-apply-row .promo-status-chip {
@@ -2396,7 +2442,7 @@ a {
 
 .promo-code-input-wrap .input.promo-code-input.is-applied {
   border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
-  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 8%, var(--role-surface-raised, var(--panel)));
   color: var(--text);
   font-weight: 700;
 }
@@ -2444,11 +2490,11 @@ a {
 
 .field-error-tooltip[data-state="delayed-open"],
 .field-error-tooltip[data-state="instant-open"] {
-  animation: tooltip-in 0.16s ease-out both;
+  animation: tooltip-in calc(0.16s * var(--motion-scale, 1)) ease-out both;
 }
 
 .field-error-tooltip[data-state="closed"] {
-  animation: tooltip-out 0.12s ease-in both;
+  animation: tooltip-out calc(0.12s * var(--motion-scale, 1)) ease-in both;
 }
 
 @keyframes tooltip-in {
@@ -2479,10 +2525,10 @@ a {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--panel-2) 86%, transparent);
+  border-radius: var(--role-radius-control, var(--radius));
+  background: color-mix(in srgb, var(--role-surface-sunken, var(--panel-2)) 86%, transparent);
   color: var(--text);
-  padding: 12px;
+  padding: var(--role-space-3, 12px);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2495,11 +2541,11 @@ a {
 .referral-link-list,
 .referral-link-item {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .referral-link-list {
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .referral-link-label {
@@ -2522,9 +2568,12 @@ a {
 }
 
 .referral-program-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--screen-gap, var(--role-space-3, 12px));
   transition:
-    filter 160ms ease,
-    opacity 160ms ease;
+    filter var(--role-motion-base, 160ms) ease,
+    opacity var(--role-motion-base, 160ms) ease;
 }
 
 .referral-program-shell.is-disabled .referral-program-content {
@@ -2546,8 +2595,8 @@ a {
   gap: 11px;
   padding: 15px 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
-  border-radius: calc(var(--radius) + 2px);
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border-radius: calc(var(--role-radius-card, var(--radius)) + 2px);
+  background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 94%, transparent);
   box-shadow:
     0 18px 45px color-mix(in srgb, #000 34%, transparent),
     inset 0 1px 0 color-mix(in srgb, #fff 7%, transparent);
@@ -2592,21 +2641,23 @@ a {
   font-size: 12px;
 }
 
+/* The tiles of the last row share it: four and two leave no hole after the second. */
 .referral-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--role-space-2, 8px);
   margin: 0;
 }
 
 .referral-stat {
   display: grid;
+  flex: 1 1 min(100%, 135px);
   grid-template-rows: 1fr auto;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
   min-width: 0;
   padding: 10px 11px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--radius));
   background: var(--surface-sheen-soft);
 }
 
@@ -2627,7 +2678,7 @@ a {
 
 .referral-bonus-list {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .referral-bonus-intro {
@@ -2640,7 +2691,7 @@ a {
   display: grid;
   gap: 3px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--radius));
   background: var(--surface-sheen-soft);
   padding: 10px 11px;
 }
@@ -2659,7 +2710,7 @@ a {
   display: grid;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--theme-radius-tile, var(--radius)));
   background: var(--surface-sheen-soft);
 }
 
@@ -2683,13 +2734,13 @@ a {
 .referral-bonus-summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   align-items: center;
   width: 100%;
   min-width: 0;
   padding: 10px 11px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-tile, var(--radius));
   color: var(--muted);
   background: transparent;
   cursor: pointer;
@@ -2744,9 +2795,9 @@ a {
   color: var(--muted);
   background: color-mix(in srgb, var(--muted) 10%, transparent);
   transition:
-    color 0.16s ease,
-    background 0.16s ease,
-    transform 0.22s ease;
+    color var(--role-motion-base, 0.16s) ease,
+    background var(--role-motion-base, 0.16s) ease,
+    transform var(--role-motion-slow, 0.22s) ease;
 }
 
 .referral-bonus-summary:hover .referral-bonus-chev,
@@ -2766,10 +2817,10 @@ a {
 
 .referral-bonus-detail > .referral-bonus-detail-inner {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   min-height: 0;
   overflow: hidden;
-  padding: 0 8px 8px;
+  padding: 0 var(--role-space-2, 8px) var(--role-space-2, 8px);
 }
 
 .referral-tariff-details {
@@ -2780,10 +2831,10 @@ a {
   transform: translateY(-2px);
   transform-origin: top;
   transition:
-    grid-template-rows 0.22s ease,
-    padding 0.22s ease,
+    grid-template-rows var(--role-motion-slow, 0.22s) ease,
+    padding var(--role-motion-slow, 0.22s) ease,
     opacity 0.18s ease,
-    transform 0.22s ease;
+    transform var(--role-motion-slow, 0.22s) ease;
 }
 
 .referral-tariff-details > div {
@@ -2796,21 +2847,46 @@ a {
   gap: 8px;
 }
 
-.referral-tariff-dropdown[open] .referral-tariff-details {
+/* «As a list» (theme token referral_bonus_list: list): a heading for each tariff and its
+   terms as lines under it, no boxes and nothing to open. */
+.referral-tariff-dropdown.is-list {
+  border: 0;
+  background: none;
+}
+.referral-tariff-dropdown.is-list > .referral-tariff-summary {
+  padding: 4px 0;
+  cursor: default;
+}
+.referral-tariff-dropdown[open] .referral-tariff-details,
+.referral-tariff-dropdown.is-list .referral-tariff-details {
   grid-template-rows: 1fr;
   padding: 0 8px 8px;
   opacity: 1;
   transform: translateY(0);
 }
 
+.referral-tariff-dropdown.is-list .referral-tariff-details {
+  padding: 0;
+}
+.referral-tariff-dropdown.is-list .referral-tariff-detail-list {
+  gap: 0;
+}
+.referral-tariff-dropdown.is-list .referral-bonus-row-nested {
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+
 .referral-bonus-row-nested {
-  background: var(--panel-2);
+  background: var(--role-surface-sunken, var(--panel-2));
 }
 
 .settings-profile {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .settings-avatar {
@@ -2858,7 +2934,7 @@ a {
 
 .settings-links-block {
   display: grid;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 /* Settings rows of one block share a single inset card with dividers instead of
@@ -2868,8 +2944,8 @@ a {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
+  border-radius: var(--role-radius-card, var(--radius));
+  background: var(--role-surface-raised, var(--panel));
 }
 
 .settings-group > .settings-divider {
@@ -2957,6 +3033,7 @@ a {
 .settings-row.settings-row-admin {
   min-height: 54px;
   border-color: var(--warning-border);
+  border-radius: var(--role-radius-card, var(--radius));
   background: color-mix(in srgb, var(--warning) 9%, var(--panel));
   cursor: pointer;
   transition:
@@ -3002,7 +3079,7 @@ a {
 
 .settings-row-linked-with-action {
   grid-template-columns: 28px minmax(0, 1fr);
-  row-gap: 8px;
+  row-gap: var(--role-space-2, 8px);
 }
 
 .settings-inline-action {
@@ -3091,13 +3168,14 @@ a {
   min-width: 170px;
   max-width: min(210px, calc(100vw - 28px));
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-card, var(--radius));
   background: var(--panel-3);
   box-shadow: var(--shadow-popover);
   overflow: hidden;
   box-sizing: border-box;
   transform-origin: top right;
-  animation: dropdown-enter 0.16s ease-out both;
+  animation: dropdown-enter var(--role-motion-base, calc(0.16s * var(--motion-scale, 1))) ease-out
+    both;
 }
 
 .language-select-viewport {
@@ -3109,7 +3187,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   min-height: 36px;
   border-radius: var(--radius-inner);
   padding: 7px 9px;
@@ -3210,12 +3288,12 @@ a {
   height: 38px;
   place-items: center;
   border-radius: var(--radius-inner);
-  background: color-mix(in srgb, var(--info) 16%, var(--panel-2));
+  background: color-mix(in srgb, var(--info) 16%, var(--role-surface-sunken, var(--panel-2)));
   color: var(--info-text);
 }
 
 .telegram-notifications-card.is-blocked .telegram-notifications-icon {
-  background: color-mix(in srgb, var(--warning) 16%, var(--panel-2));
+  background: color-mix(in srgb, var(--warning) 16%, var(--role-surface-sunken, var(--panel-2)));
   color: var(--warning-text);
 }
 
@@ -3241,7 +3319,7 @@ a {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   align-items: center;
 }
 
@@ -3301,7 +3379,7 @@ a {
   overflow: hidden;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-card, var(--radius));
   /* The nav floats over scrolling content; an opaque base keeps it legible
      without a per-frame backdrop blur. */
   background: linear-gradient(var(--nav-bg), var(--nav-bg)), var(--bg);
@@ -3328,7 +3406,7 @@ a {
 
 @media (max-width: 767px) {
   .bottom-nav.bottom-nav-scroll {
-    grid-template-columns: repeat(var(--bottom-nav-visible-items), minmax(52px, 1fr));
+    grid-template-columns: repeat(var(--bottom-nav-visible-items), minmax(28px, 1fr));
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
@@ -3366,7 +3444,7 @@ a {
 
 .bottom-nav button.active {
   color: var(--accent);
-  border-radius: max(0px, calc(var(--radius) - 3px));
+  border-radius: max(0px, calc(var(--role-radius-control, var(--radius)) - 3px));
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
@@ -3430,7 +3508,8 @@ a {
   grid-template-rows: minmax(var(--home-brand-min-height), 1fr) auto;
   gap: 18px;
   padding-bottom: var(--bottom-nav-clearance);
-  animation: section-enter 0.24s ease-out backwards;
+  animation: section-enter
+    calc(var(--role-motion-slow, calc(0.22s * var(--motion-scale, 1))) * 12 / 11) ease-out backwards;
 }
 
 @media (max-width: 1023px) {
@@ -3506,7 +3585,7 @@ a {
     --home-status-inset: 10px;
   }
 }
-.home-bottom > section.status-card {
+:is(.home-bottom, .home-cell) > section.status-card {
   padding-inline-start: var(--home-status-inset);
 }
 
@@ -3517,7 +3596,7 @@ a {
 
 .auth-card-wrap {
   display: grid;
-  gap: 24px;
+  gap: var(--role-space-6, 24px);
 }
 
 .login-brand {
@@ -3552,7 +3631,7 @@ a {
   display: grid;
   align-content: start;
   overflow: hidden;
-  transition: height 0.22s ease;
+  transition: height var(--role-motion-slow, calc(0.22s * var(--motion-scale, 1))) ease;
   will-change: height;
 }
 
@@ -3599,7 +3678,7 @@ a {
   display: grid;
   gap: 10px;
   min-width: 0;
-  animation: auth-mode-enter 0.18s ease-out both;
+  animation: auth-mode-enter calc(0.18s * var(--motion-scale, 1)) ease-out both;
 }
 
 .auth-mode-panel-password {
@@ -3615,7 +3694,7 @@ a {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
 }
 
 .auth-provider-stack .btn.wide {
@@ -3658,7 +3737,7 @@ a {
 
 .auth-email-stack {
   display: grid;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
 }
 
 .auth-pane .field-label,
@@ -3752,7 +3831,7 @@ a {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px;
+  gap: var(--role-space-1, 4px);
 }
 
 .auth-legal a {
@@ -3830,7 +3909,7 @@ a {
 .otp-wrap {
   display: grid;
   align-content: center;
-  gap: 20px;
+  gap: var(--role-space-5, 20px);
   min-height: calc(100dvh - 120px);
 }
 
@@ -3862,7 +3941,7 @@ a {
   aspect-ratio: 1;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--accent) 74%, var(--border));
-  border-radius: var(--radius);
+  border-radius: var(--role-radius-control, var(--radius));
   background: var(--surface-muted);
   font-size: 25px;
   font-weight: 700;
@@ -3876,7 +3955,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -3912,10 +3991,10 @@ a {
   max-width: min(420px, calc(100vw - 32px));
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  border-radius: var(--role-radius-card, var(--radius));
+  background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 96%, transparent);
   box-shadow: var(--shadow-popover);
   color: var(--text);
   padding: 12px 14px;
@@ -3942,7 +4021,8 @@ a {
 
 .motion-height-stage.motion-height-locked {
   overflow: hidden;
-  transition: height var(--motion-stage-duration, 360ms) cubic-bezier(0.22, 0.72, 0.2, 1);
+  transition: height calc(var(--motion-stage-duration, 360ms) * var(--motion-scale, 1))
+    cubic-bezier(0.22, 0.72, 0.2, 1);
   will-change: height;
 }
 
@@ -3951,15 +4031,16 @@ a {
 }
 
 .motion-enter-card {
-  animation: motion-card-enter var(--motion-enter-duration, 340ms) cubic-bezier(0.22, 0.72, 0.2, 1)
-    backwards;
+  animation: motion-card-enter calc(var(--motion-enter-duration, 340ms) * var(--motion-scale, 1))
+    cubic-bezier(0.22, 0.72, 0.2, 1) backwards;
   animation-delay: var(--motion-delay, 0ms);
   transform-origin: var(--motion-origin, center top);
   will-change: opacity, transform;
 }
 
 .motion-fade-up {
-  animation: motion-fade-up var(--motion-enter-duration, 160ms) ease-out both;
+  animation: motion-fade-up var(--motion-enter-duration, var(--role-motion-base, 160ms)) ease-out
+    both;
 }
 
 .motion-scale-in {
@@ -4078,7 +4159,7 @@ a {
   width: 430px;
   min-height: 318px;
   align-content: start;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: var(--radius-card);
@@ -4111,7 +4192,7 @@ a {
 }
 
 .preview-phone .card {
-  padding: 12px;
+  padding: var(--role-space-3, 12px);
 }
 
 .preview-phone .status-card {
@@ -4164,7 +4245,7 @@ a {
 .preview-phone .home-layout {
   height: auto;
   min-height: 300px;
-  gap: 12px;
+  gap: var(--role-space-3, 12px);
   padding-bottom: 58px;
 }
 
@@ -4182,13 +4263,13 @@ a {
   bottom: 18px;
   display: grid;
   width: 178px;
-  gap: 8px;
+  gap: var(--role-space-2, 8px);
   justify-items: center;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
   background: rgba(20, 29, 35, 0.94);
   box-shadow: 0 18px 52px rgba(0, 0, 0, 0.46);
-  padding: 16px;
+  padding: var(--role-space-4, 16px);
   text-align: center;
 }
 
@@ -4229,10 +4310,6 @@ a {
   .copy-row,
   .email-row {
     grid-template-columns: 1fr;
-  }
-
-  .copy-row.promo-apply-row {
-    grid-template-columns: minmax(0, 1fr) minmax(94px, auto);
   }
 
   .promo-apply-row .promo-status-chip {
@@ -4307,7 +4384,7 @@ a {
 
 @media (min-width: 1024px) {
   body {
-    background: var(--bg);
+    background: var(--role-surface-ground, var(--bg));
   }
 
   .app-shell {
@@ -4467,7 +4544,7 @@ a {
     height: 100dvh !important;
     transform: none !important;
     display: grid !important;
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     grid-template-rows: none !important;
     grid-auto-flow: row !important;
     grid-auto-rows: auto !important;
@@ -4486,12 +4563,12 @@ a {
   }
 
   .bottom-nav-devices {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .bottom-nav button {
     display: grid !important;
-    grid-template-columns: 22px 1fr !important;
+    grid-template-columns: var(--nav-icon-column, 22px) minmax(0, 1fr) !important;
     grid-template-rows: auto !important;
     height: auto !important;
     align-items: center !important;
@@ -4582,7 +4659,7 @@ a {
   }
 
   .settings-profile {
-    padding: 12px;
+    padding: var(--role-space-3, 12px);
   }
 
   .settings-links-block {
@@ -4660,16 +4737,16 @@ a {
 
   .devices-list {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
 
   .device-card {
     align-content: start;
     gap: 14px;
-    padding: 16px;
+    padding: var(--role-space-4, 16px);
     transition:
-      border-color 0.16s ease,
-      background 0.16s ease;
+      border-color var(--role-motion-base, 0.16s) ease,
+      background var(--role-motion-base, 0.16s) ease;
   }
 
   .device-card:hover {
@@ -4678,7 +4755,7 @@ a {
 
   .device-card .device-card-head {
     grid-template-columns: 46px minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
 
   .device-card:has(.device-disconnect-button) .device-card-head,
@@ -4697,6 +4774,12 @@ a {
     height: 38px;
     min-height: 38px;
     padding: 0;
+  }
+
+  /* In one line with the core's icon (46px) and the rename button; the sheet of a theme may
+     have an icon of its own height, its place stays where the sheet expects it. */
+  .app-shell:not([class*="theme-css-"]) .device-card .device-disconnect-button {
+    top: 18px;
   }
 
   .device-card .device-placeholder-action {

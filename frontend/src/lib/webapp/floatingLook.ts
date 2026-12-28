@@ -1,3 +1,5 @@
+import { READ_ROLES, roleReader } from "../theme/roles";
+
 /**
  * Lists, tips and explanations open over a purchase window, not in it, so the colours,
  * corners and print of its template do not reach them. They take them from the window they
@@ -23,6 +25,8 @@ const TAKEN = [
   "--radius-inner",
   "--co-selected",
 ] as const;
+/** A window has its own colours and corners: over it the core's rules read those. */
+const ROLES = READ_ROLES.map((name) => `${roleReader(name)}: initial`);
 
 export type FloatingLook = { style?: string; "data-checkout-look"?: "" };
 
@@ -35,7 +39,7 @@ export function floatingLook(opener: Element | null | undefined): FloatingLook {
     return value ? [`${name}: ${value}`] : [];
   });
   return {
-    style: [...taken, `font-family: ${look.fontFamily}`].join("; "),
+    style: [...taken, ...ROLES, `font-family: ${look.fontFamily}`].join("; "),
     "data-checkout-look": "",
   };
 }

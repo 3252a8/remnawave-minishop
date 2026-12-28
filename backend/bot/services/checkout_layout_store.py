@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from time import monotonic
 from typing import Any
 
 from sqlalchemy import select, update
@@ -14,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
+from bot.services.builder_common.active_cache import ActiveCache
 from bot.services.checkout_layout_builtins import BUILTIN_LAYOUTS, CLASSIC_KEY
 from bot.services.checkout_layout_pictures import missing_pictures, without_pictures
 from bot.services.checkout_layout_reading import StoredLayout, read_stored_layout
@@ -114,6 +112,9 @@ async def save_record(
     record.based_on = draft.based_on
     record.layout = stored
     record.updated_at = now
+    # Saved by the shop, the template is the shop's own: the next version of the theme that
+    # brought it would write over the change. The installer of themes sets the mark itself.
+    record.origin = None
     await session.flush()
     return record
 
@@ -127,23 +128,15 @@ async def delete_record(session: AsyncSession, key: str) -> bool:
     return True
 
 
-@dataclass
-class _ActiveLayoutCache:
-    refresh_at: float = 0.0
-    payload: dict[str, Any] | None = None
-    generation: int = 0
-
-
-_ACTIVE = _ActiveLayoutCache()
-_REFRESH_LOCK = asyncio.Lock()
+_ACTIVE = ActiveCache(
+    "checkout layout", ttl=_CACHE_TTL_SECONDS, retry_after_failure=_RETRY_AFTER_FAILURE_SECONDS
+)
 
 
 def invalidate_active_layout_cache() -> None:
     """Drop the cached active layout; every write to layouts or the active key calls this."""
 
-    _ACTIVE.refresh_at = 0.0
-    _ACTIVE.payload = None
-    _ACTIVE.generation += 1
+    _ACTIVE.invalidate()
 
 
 def cached_active_layout() -> dict[str, Any] | None:
@@ -161,16 +154,7 @@ def active_layout_payload(layout: CheckoutLayout | None) -> dict[str, Any] | Non
 async def load_active_layout(session_factory: sessionmaker) -> dict[str, Any] | None:
     """Local writes invalidate immediately. Other processes refresh on the next cache miss."""
 
-    if monotonic() >= _ACTIVE.refresh_at:
-        async with _REFRESH_LOCK:
-            if monotonic() >= _ACTIVE.refresh_at:
-                await _refresh_active_layout(session_factory)
-    return cached_active_layout()
-
-
-async def _refresh_active_layout(session_factory: sessionmaker) -> None:
-    generation = _ACTIVE.generation
-    try:
+    async def fetch() -> dict[str, Any] | None:
         async with session_factory() as session:
             key = await get_active_key(session)
             layout = await layout_by_key(session, key) if key else None
@@ -179,12 +163,6 @@ async def _refresh_active_layout(session_factory: sessionmaker) -> None:
                 # A picture this store does not have (an imported template, a deletion while
                 # it was saved) gives its place to the automatic one, not to a broken image.
                 payload = without_pictures(payload, await missing_pictures(session, layout))
-    except Exception as exc:
-        logger.warning("Could not load the active checkout layout (%s)", type(exc).__name__)
-        if generation == _ACTIVE.generation:
-            _ACTIVE.payload = None
-            _ACTIVE.refresh_at = monotonic() + _RETRY_AFTER_FAILURE_SECONDS
-        return
-    if generation == _ACTIVE.generation:
-        _ACTIVE.payload = payload
-        _ACTIVE.refresh_at = monotonic() + _CACHE_TTL_SECONDS
+            return payload
+
+    return await _ACTIVE.load(fetch)

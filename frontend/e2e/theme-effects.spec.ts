@@ -40,6 +40,11 @@ async function installViewerFixture(
     themeKey: "dark",
     digest: "b".repeat(64),
     failMount: false,
+    /** `watchState` of the running effect: absent unless a test sets it. */
+    watchState: undefined as boolean | undefined,
+    failUpdateOn: "",
+    /** Parts the effect lays a layer over, besides the header's surface. */
+    layers: [] as string[],
     failCheck: false,
     leaseSeconds: 60,
     hasEffect: true,
@@ -81,7 +86,24 @@ async function installViewerFixture(
             document.documentElement.dataset.themeViewerEffect = 'mounted';
             document.documentElement.dataset.themeViewerMounts = String(Number(document.documentElement.dataset.themeViewerMounts || 0) + 1);
             document.documentElement.dataset.themeViewerDigest = ${JSON.stringify(state.digest)};
-            return instance;
+            const drawLayers = () => {
+              for (const name of ${JSON.stringify(state.layers)})
+                for (const layer of host.targets(name))
+                  if (!layer.firstChild) layer.append(document.createElement('i'));
+            };
+            drawLayers();
+            host.watchTargets(drawLayers);
+            const seen = (next) => { document.documentElement.dataset.themeViewerScreens =
+              (document.documentElement.dataset.themeViewerScreens || '') + ' ' + next.screen; };
+            return {
+              ...instance,
+              update(next) {
+                if (next.screen === ${JSON.stringify(state.failUpdateOn)}) throw new Error('Fixture update failed');
+                seen(next);
+                return instance.update(next);
+              },
+              ...(${JSON.stringify(state.watchState ?? null)} === null ? {} : { watchState: ${String(state.watchState)} }),
+            };
           }`,
       });
     }
@@ -154,7 +176,7 @@ async function installViewerFixture(
                 runtime: "trusted-dom",
                 entry: "main.js",
                 description: {},
-                targets: ["home.header.surface"],
+                targets: ["home.header.surface", ...state.layers],
               },
             }
           : null,
@@ -306,6 +328,71 @@ test("a return restarts the confirmed effect at once and a failed check keeps it
   await expect(html).toHaveAttribute("data-theme-viewer-mounts", "2");
   await expect.poll(() => state.requests).toBeGreaterThan(checks);
   expect(await sameDocument(page)).toBe(true);
+});
+
+test("a change of the screen updates only an effect that asked for it", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  const html = page.locator("html");
+  const settings = () =>
+    page.locator(".bottom-nav").getByRole("button", { name: ru.wa_nav_settings }).click();
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-screens", " home");
+  await settings();
+  await expect(html).toHaveAttribute("data-screen", "settings");
+  await expect(html).toHaveAttribute("data-theme-viewer-screens", " home");
+  state.watchState = true;
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-screens", " home");
+  await settings();
+  await expect(html).toHaveAttribute("data-theme-viewer-screens", " home settings");
+});
+
+test("a failure on a change of the screen turns the effect off without a reload", async ({
+  page,
+}) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  state.watchState = true;
+  state.failUpdateOn = "settings";
+  const html = page.locator("html");
+  await page.goto("/demo/runtime/home");
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await markDocument(page);
+  await page.locator(".bottom-nav").getByRole("button", { name: ru.wa_nav_settings }).click();
+  await expect(html).toHaveAttribute("data-screen", "settings");
+  // The next check of the permission does not bring it back, nor resets the page.
+  const checks = state.requests;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => state.requests).toBeGreaterThan(checks);
+  await page.locator(".bottom-nav").getByRole("button", { name: ru.wa_nav_home }).click();
+  await expect(html).toHaveAttribute("data-screen", "home");
+  await expect(html).toHaveAttribute("data-theme-viewer-mounts", "1");
+  await expect(page.locator('[data-theme-effect-target="home.header.surface"] > *')).toHaveCount(0);
+  expect(await sameDocument(page)).toBe(true);
+});
+
+test("a layer over a part follows the screens and lets the clicks through", async ({ page }) => {
+  const state = await installViewerFixture(page, { isAdmin: false, enabled: false });
+  state.layers = ["nav", "settings.profile"];
+  await page.goto("/demo/runtime/home");
+  const layer = (name: string) => page.locator(`[data-part="${name}"] > theme-layer`);
+  await expect(layer("nav").locator("i")).toHaveCount(1);
+  await expect(layer("nav")).toHaveAttribute("aria-hidden", "true");
+  // As large as the part, over it, and the click still reaches the menu.
+  const [over, under] = await Promise.all([
+    layer("nav").boundingBox(),
+    page.locator('[data-part="nav"]').boundingBox(),
+  ]);
+  expect(Math.abs(over!.width - under!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(over!.height - under!.height)).toBeLessThanOrEqual(2);
+  await page.locator(".bottom-nav").getByRole("button", { name: ru.wa_nav_settings }).click();
+  // The new screen brings its part; the layer comes with it.
+  await expect(layer("settings.profile").locator("i")).toHaveCount(1);
+  // The Core draws a part anew: the layer comes back once.
+  await layer("settings.profile").evaluate((node) => node.remove());
+  await expect(layer("settings.profile").locator("i")).toHaveCount(1);
+  // Turned off, the effect leaves nothing on the parts.
+  await setHidden(page, true);
+  await expect(page.locator("theme-layer, [data-theme-layered]")).toHaveCount(0);
 });
 
 test("the lease counts time in the Mini App, not in the background", async ({ page }) => {
@@ -581,21 +668,28 @@ test("runtime disposes listeners, RAF, nodes, styles and late mounts", async ({ 
 for (const width of [1280, 390]) {
   test(`administrator theme effects setting persists at ${width}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
-    await page.locator(".appearance-preferences-trigger").click();
-    const toggle = page.getByRole("switch", {
-      name: "JavaScript темы для администраторов",
-      exact: true,
-    });
-    const save = page
-      .locator(".appearance-action-bar")
-      .getByRole("button", { name: "Сохранить", exact: true });
+    const group = page.locator("#appearance-settings");
+    const open = async () => {
+      await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
+      await group.locator("button[aria-expanded]").click();
+      return group.getByRole("switch", {
+        name: "JavaScript темы для администраторов",
+        exact: true,
+      });
+    };
+    const save = group.getByRole("button", { name: "Сохранить", exact: true });
+    /** The demo wrote the value: the page may be left. */
+    const saved = (on: boolean) =>
+      expect
+        .poll(() => page.evaluate(() => sessionStorage.getItem("minishop-demo-settings-changes")))
+        .toContain(`"WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",{"value":${on}`);
+    let toggle = await open();
     await expect(toggle).not.toBeChecked();
     await toggle.click();
     await save.click();
-    await expect(page.locator(".appearance-unsaved-note")).toBeHidden();
-    await page.reload();
-    await page.locator(".appearance-preferences-trigger").click();
+    await expect(save).toBeDisabled();
+    await saved(true);
+    toggle = await open();
     await expect(toggle).toBeChecked();
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle).toBeInViewport();
@@ -605,9 +699,9 @@ for (const width of [1280, 390]) {
     });
     await toggle.click();
     await save.click();
-    await expect(page.locator(".appearance-unsaved-note")).toBeHidden();
-    await page.reload();
-    await page.locator(".appearance-preferences-trigger").click();
+    await expect(save).toBeDisabled();
+    await saved(false);
+    toggle = await open();
     await expect(toggle).not.toBeChecked();
   });
 

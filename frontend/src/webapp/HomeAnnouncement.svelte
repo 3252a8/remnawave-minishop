@@ -42,6 +42,7 @@
     "announcement",
     { "subscription-aligned": alignWithSubscription, "with-action": !!action },
   ]}
+  data-part="home.banner"
   data-tone={tone}
   style:--banner-accent={accent}
 >
@@ -72,11 +73,11 @@
     display: grid;
     grid-template-columns: var(--announcement-icon-column, auto) minmax(0, 1fr);
     align-items: start;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     padding: 14px 16px;
     border: 1px solid color-mix(in srgb, var(--mark) 30%, var(--border));
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--mark) 13%, var(--panel));
+    border-radius: var(--role-radius-card, var(--radius));
+    background: color-mix(in srgb, var(--mark) 13%, var(--role-surface-raised, var(--panel)));
     color: var(--text);
   }
   .subscription-aligned {

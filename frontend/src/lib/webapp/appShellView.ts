@@ -5,6 +5,8 @@ import { computeLanguageView } from "./languageView.js";
 import type { MeResponse } from "./publicApi.js";
 import { computeTelegramLoginView } from "./telegramLoginView.js";
 import { computeThemeView } from "./themeView.js";
+import { previewCustomerData, type PreviewCustomerState } from "./previewCustomer.js";
+import { stateThresholds } from "./shellStates.js";
 import { THEME_PREFERENCE_DEFAULT } from "./themePreference.js";
 
 type Translate = (key: string) => string;
@@ -34,6 +36,10 @@ export type AppShellViewInput = {
   tg: { initData?: string } | null;
   themePreviewDraft: AppShellViewData | null;
   themePreviewKey: string;
+  /** The scheme the theme editor's preview shows. */
+  themePreviewVariant?: string | null;
+  /** The customer the theme editor's preview draws instead of the data's own. */
+  previewCustomer?: { state: PreviewCustomerState; at: number } | null;
   topupUnlockPercent: number;
   themePreference?: string;
   systemColorScheme?: string;
@@ -70,30 +76,19 @@ export function computeAppShellView({
   tg,
   themePreviewDraft,
   themePreviewKey,
+  themePreviewVariant = null,
+  previewCustomer = null,
   topupUnlockPercent,
   themePreference = THEME_PREFERENCE_DEFAULT,
   systemColorScheme = "",
   t,
 }: AppShellViewInput) {
   const telegramMiniAppContext = hasTelegramLaunchParams();
-  const appDataView = computeAppDataView({
-    cfg,
-    data,
-    fallbackBrandTitle,
-    mockData,
-    telegramMiniAppContext,
-  });
   const user = (data?.user || {}) as AppShellUser;
-  const billingView = computeBillingView({
-    appSettings: appDataView.appSettings,
-    plans: appDataView.plans,
-    selectedTariffKey,
-    subscription: appDataView.subscription,
-    topupUnlockPercent,
-  });
   const themeView = computeThemeView({
     themePreviewDraft,
     themePreviewKey,
+    themePreviewVariant,
     data,
     user,
     screen,
@@ -102,6 +97,30 @@ export function computeAppShellView({
     themePreference,
     systemColorScheme,
     userThemeModeEnabled: (cfg as AppShellConfig).userThemeModeEnabled !== false,
+  });
+  // The editor's preview draws the customer it asks for: every view below follows from
+  // these data, the shell's state attributes too. The theme's threshold of «ending».
+  const shownData = previewCustomer
+    ? previewCustomerData(
+        data,
+        previewCustomer.state,
+        previewCustomer.at,
+        stateThresholds(themeView.shellLookAttributes).expiringMs
+      )
+    : data;
+  const appDataView = computeAppDataView({
+    cfg,
+    data: shownData,
+    fallbackBrandTitle,
+    mockData,
+    telegramMiniAppContext,
+  });
+  const billingView = computeBillingView({
+    appSettings: appDataView.appSettings,
+    plans: appDataView.plans,
+    selectedTariffKey,
+    subscription: appDataView.subscription,
+    topupUnlockPercent,
   });
   const isAdmin = Boolean(user?.is_admin);
   const cfgLanguage = String((cfg as AppShellConfig).language || "");

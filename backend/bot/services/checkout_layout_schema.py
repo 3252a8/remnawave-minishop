@@ -7,7 +7,6 @@ the client's fail-open fallbacks are only a safety net for older clients.
 
 from __future__ import annotations
 
-import re
 from typing import Annotated, Literal, NamedTuple, Self
 
 from pydantic import (
@@ -20,7 +19,17 @@ from pydantic import (
     model_validator,
 )
 
-CHECKOUT_LAYOUT_SCHEMA_VERSION = 1
+from bot.services.checkout_special_style import CheckoutSpecialStyle, special_style_of
+from config.checkout_art import (
+    BUILTIN_PICTURES,
+    CHECKOUT_LAYOUT_ASSET_URL,
+    CHECKOUT_PICTURE_PREFIX,
+    TariffPicture,
+    known_picture,
+)
+
+# 2: the window's look is `special_style` (checkout_special_style.py); 1 is still read.
+CHECKOUT_LAYOUT_SCHEMA_VERSION = 2
 
 CheckoutWindow = Literal["sheet", "center", "page"]
 # `wide`: two columns, choices and payment side by side; `split`: what is bought over its
@@ -185,83 +194,6 @@ SCENARIO_REQUIRED_BLOCKS: dict[str, tuple[str, ...]] = {
     "gift": ("header", "tariffs", "periods", "delivery", "methods", "summary"),
 }
 REPEATABLE_BLOCKS = frozenset({"text", "divider"})
-CHECKOUT_LAYOUT_ASSET_PATH = "/api/checkout-layouts/assets"
-# Plain groups: the pattern goes to the published API, and JavaScript has no `(?P<name>`.
-CHECKOUT_LAYOUT_ASSET_URL = re.compile(
-    r"/api/checkout-layouts/assets/([0-9a-f]{64})\.(png|jpg|webp|svg)"
-)
-# The pictures of the set, drawn by `frontend/scripts/checkout-art` and served by the Mini
-# App itself; a template keeps one as `builtin:<name>`. Their order is the one tariffs
-# without a picture take them in (CHECKOUT_PICTURES in layout.ts).
-CHECKOUT_PICTURES: tuple[str, ...] = (
-    "sphere",
-    "wave",
-    "ribbon",
-    "horizon",
-    "eclipse",
-    "sun",
-    "swirl",
-    "petals",
-    "smoke",
-    "fold",
-    "orbits",
-    "blocks",
-)
-# Glass figures (in the order tariffs on a stage take them) and the objects of whole
-# screens, drawn by `frontend/scripts/checkout-glass`; named the same way.
-CHECKOUT_FIGURES: tuple[str, ...] = (
-    "crystal",
-    "spark",
-    "globe",
-    "cube",
-    "crown",
-    "shield",
-    "planet",
-    "rocket",
-    "cloud",
-    "heart",
-    "star",
-    "atom",
-    "leaf",
-    "prism",
-    "bolt",
-    "infinity",
-    "lock",
-    "flame",
-    "gamepad",
-    "cup",
-    "server",
-    "play",
-    "key",
-    "tunnel",
-    "check",
-    "people",
-    "home",
-    "hourglass",
-    "nodes",
-    "pin",
-    "plane",
-    "mask",
-    "power",
-    "music",
-    "eye",
-    "hex",
-    "arrows",
-    "router",
-    "chip",
-    "signal1",
-    "signal2",
-    "signal3",
-    "signal",
-    "bars1",
-    "bars2",
-    "bars3",
-    "bars4",
-    "bars",
-)
-CHECKOUT_OBJECTS: tuple[str, ...] = ("ring", "phones", "coin", "gift")
-BUILTIN_PICTURES: tuple[str, ...] = (*CHECKOUT_PICTURES, *CHECKOUT_FIGURES, *CHECKOUT_OBJECTS)
-CHECKOUT_PICTURE_PREFIX = "builtin:"
 LAYOUT_KEY_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,39}$"
 MAX_BLOCKS = 30
 MAX_TARIFFS = 60
@@ -289,20 +221,8 @@ Corner = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, m
 AccentColor = Annotated[str, StringConstraints(to_lower=True, pattern=r"^#[0-9a-fA-F]{6}$")]
 
 
-def known_picture(value: object) -> object:
-    """Drop a picture name this version does not have: the tariff's automatic one is shown."""
-
-    if isinstance(value, str) and value.startswith(CHECKOUT_PICTURE_PREFIX):
-        return value if value.removeprefix(CHECKOUT_PICTURE_PREFIX) in BUILTIN_PICTURES else None
-    return value
-
-
 _BUILTIN_PICTURE = rf"{CHECKOUT_PICTURE_PREFIX}(?:{'|'.join(BUILTIN_PICTURES)})"
-_PICTURE = rf"^(?:{CHECKOUT_LAYOUT_ASSET_URL.pattern}|{_BUILTIN_PICTURE})$"
 _SCREEN_PICTURE = rf"^(?:tariff|{CHECKOUT_LAYOUT_ASSET_URL.pattern}|{_BUILTIN_PICTURE})$"
-TariffPicture = Annotated[
-    Annotated[str, StringConstraints(pattern=_PICTURE)] | None, BeforeValidator(known_picture)
-]
 ScreenPicture = Annotated[
     Annotated[str, StringConstraints(pattern=_SCREEN_PICTURE)] | None,
     BeforeValidator(known_picture),
@@ -434,7 +354,7 @@ class CheckoutScenarioOverride(_Strict):
 class CheckoutLayout(_Strict):
     """A complete template, as served to the Mini App and the admin editor."""
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 2
     key: LayoutKey
     name: LocalizedName
     based_on: LayoutKey | None = None
@@ -458,12 +378,22 @@ class CheckoutLayout(_Strict):
     tariffs: Annotated[dict[TariffKey, CheckoutTariffAppearance], Field(max_length=MAX_TARIFFS)]
     blocks: list[CheckoutBlock] = Field(min_length=1, max_length=MAX_BLOCKS)
     scenarios: dict[CheckoutScenario, CheckoutScenarioOverride]
+    # The window's own look over the theme's; kept in step with the fields of schema 1.
+    special_style: CheckoutSpecialStyle = Field(default_factory=CheckoutSpecialStyle)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _special_style_of_schema_1(cls, data: object) -> object:
+        """A template of schema 1 gets the block its fields say (on, with what differs)."""
+        if isinstance(data, dict) and data.get("special_style") is None:
+            return {**data, "special_style": special_style_of(data)}
+        return data
 
 
 class CheckoutLayoutDraft(_Strict):
     """A template as written or imported; missing fields come from `based_on`."""
 
-    schema_version: Literal[1] | None = None
+    schema_version: Literal[1, 2] | None = None
     key: LayoutKey | None = None
     name: LocalizedName | None = None
     based_on: LayoutKey | None = None
@@ -484,3 +414,4 @@ class CheckoutLayoutDraft(_Strict):
     ) = None
     blocks: list[CheckoutBlock] | None = Field(default=None, min_length=1, max_length=MAX_BLOCKS)
     scenarios: dict[CheckoutScenario, CheckoutScenarioOverride] | None = None
+    special_style: CheckoutSpecialStyle | None = None

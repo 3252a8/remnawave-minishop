@@ -23,6 +23,7 @@ from bot.services.core_update_changes import (
     update_changes,
 )
 from bot.services.core_update_publications import build_publication, publication_time
+from bot.services.core_update_themes import ThemeUpdateWarning, update_theme_warnings
 from bot.services.core_updates import (
     TAG_PATTERN,
     Release,
@@ -37,6 +38,7 @@ from bot.utils.app_version import resolve_app_version, resolve_build_provenance
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
+from .theme_library import catalog_for, root_for
 
 
 class CoreUpdateBody(HttpBodyModel):
@@ -81,7 +83,7 @@ register_contract(
     RouteContract(
         request_model=CoreUpdateBody,
         response_schema=ok_envelope_for(UpdateChanges, key="changes"),
-        models=(UpdateChanges, UpdateCommit, UpdateEntry),
+        models=(UpdateChanges, UpdateCommit, UpdateEntry, ThemeUpdateWarning),
     ),
 )
 register_contract("admin_core_preference_route", _contract(CoreUpdatePreference))
@@ -166,6 +168,11 @@ async def admin_core_changes_route(request: web.Request) -> web.Response:
     changes = await update_changes(base, release.revision)
     if changes is None:
         return _error(503, "core_update_changes_unavailable")
+    if changes.status == "ahead":
+        themes = await update_theme_warnings(
+            root_for(request), catalog_for(request), release.revision
+        )
+        changes = changes.model_copy(update={"themes": themes})
     return _ok({"changes": changes.model_dump(mode="json")})
 
 

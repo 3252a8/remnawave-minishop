@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Input, Textarea } from "$components/ui/index.js";
   import type { LocalizedText } from "$lib/checkout/layout";
-  import { localizedValue, setLocalizedValue } from "$lib/admin/checkoutLayoutEditor";
+  import { localizedValue, setLocalizedValue } from "$lib/builder/draft";
   import type { Translate } from "$lib/webapp/types";
 
   // The same words in both languages of the shop, side by side: nobody has to

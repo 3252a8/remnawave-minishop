@@ -1268,15 +1268,13 @@ test("compact renewal keeps its state and balance top-up action through toggles"
   await page.addInitScript(() => {
     sessionStorage.setItem(
       "minishop-demo-settings-changes",
-      JSON.stringify([
-        ["WEBAPP_COMPACT_HOME_ENABLED", { value: true, deleted: false }],
-        ["USER_BALANCE_ENABLED", { value: true, deleted: false }],
-      ])
+      JSON.stringify([["USER_BALANCE_ENABLED", { value: true, deleted: false }]])
     );
   });
   for (const width of [320, 360, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${APP_URL}?path=/home&mock=auto-renew`);
+    // The compact view is the theme's.
+    await page.goto(`${APP_URL}?path=/home&mock=auto-renew-compact`);
     const card = page.locator(".home-compact-summary");
     const renewal = card.getByRole("button", { name: "Автопродление включено", exact: true });
     await expect(renewal).toHaveAttribute("aria-pressed", "true");
@@ -1399,31 +1397,6 @@ test("the referral list starts collapsed and can be reopened independently of ta
   await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(0);
   await trigger.press("Enter");
   await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
-});
-
-test("disabling the appearance setting keeps the referral list visible even in a collapsing theme", async ({
-  page,
-}) => {
-  await page.setViewportSize(MOBILE_VIEWPORT);
-  await page.goto("/demo/runtime/admin/appearance?theme_preview=dark&lang=ru");
-  await page.locator(".appearance-preferences-trigger").click();
-  const toggle = page.getByRole("switch", { name: "Сворачивать список реферальных бонусов" });
-  await expect(toggle).toBeChecked();
-  await toggle.click();
-  await page
-    .locator(".appearance-action-bar")
-    .getByRole("button", { name: "Сохранить", exact: true })
-    .click();
-  await expect(page.locator(".appearance-unsaved-note")).toBeHidden();
-  await page.reload();
-  await page.locator(".appearance-preferences-trigger").click();
-  await expect(toggle).not.toBeChecked();
-
-  await page.goto("/demo/runtime/invite?theme_preview=ascii");
-  await expect(page.locator(".referral-tariff-dropdown")).toHaveCount(2);
-  await expect(page.locator(".referral-bonus-disclosure")).toHaveCount(0);
-  await page.locator(".referral-tariff-summary").first().click();
-  await expect(page.locator(".referral-bonus-row-nested").first()).toBeVisible();
 });
 
 test("Telegram fullscreen fallback protects webapp actions and admin chrome", async ({ page }) => {
@@ -3051,15 +3024,14 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
   const defaultCard = appearanceStage.locator('.library-theme-card[data-theme-key="dark"]');
   await defaultCard.getByRole("button", { name: "Активировать", exact: true }).click();
   await expect(defaultCard).toHaveClass(/active/);
-  await defaultCard.locator(".theme-card-actions button").last().click();
-  const appearanceSettingsDialog = page.locator(".appearance-settings-dialog");
-  await expect(appearanceSettingsDialog.locator(".default-theme-editor")).toBeVisible();
-  await assertFormFieldsNamed(page, "admin-appearance:default-editor");
-  await appearanceSettingsDialog.locator(".dialog-head button").click();
-  await expect(appearanceSettingsDialog).toBeHidden();
-  await appearanceStage.locator(".appearance-preferences-trigger").click();
-  await expect(appearanceStage.locator(".appearance-logo-grid").first()).toBeVisible();
-  await assertFormFieldsNamed(page, "admin-appearance:brand-editor");
+  // Stage G: a card has «Customize» and «⋮», no gear and no «Appearance settings».
+  await expect(defaultCard.locator("[data-theme-tune]")).toBeVisible();
+  await defaultCard.getByRole("button", { name: /^Ещё о теме/ }).click();
+  const themeMenu = page.locator(".cb-card-menu");
+  await expect(themeMenu.getByRole("button", { name: "Скачать", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(themeMenu).toBeHidden();
+  await expect(appearanceStage.locator(".appearance-preferences-trigger")).toHaveCount(0);
 
   setPhase("admin-translations:panels");
   const translationsStage = await openAdminSection(page, "translations");

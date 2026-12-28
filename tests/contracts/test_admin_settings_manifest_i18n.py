@@ -331,34 +331,29 @@ def test_telegram_bot_menu_toggle_is_general_admin_setting():
 
 
 def test_user_theme_mode_toggle_is_an_appearance_setting():
+    # The shop's behaviour that belongs to no theme: «Appearance → Settings and logo».
     field = _manifest_by_key()["WEBAPP_USER_THEME_MODE_ENABLED"]
 
     assert field["type"] == "bool"
-    assert field["section"] == "appearance"
-    assert field["section_order"] == 2
+    assert (field["section"], field["subsection"]) == ("appearance", None)
     for language in ("ru", "en"):
         messages = _locale(language)
         assert field["i18n_label_key"] in messages
         assert field["i18n_description_key"] in messages
 
 
-def test_compact_home_toggle_is_an_appearance_setting():
-    field = _manifest_by_key()["WEBAPP_COMPACT_HOME_ENABLED"]
-
-    assert field["type"] == "bool"
-    assert field["section"] == "appearance"
-    assert field["section_order"] == 2
-    for language in ("ru", "en"):
-        messages = _locale(language)
-        assert field["i18n_label_key"] in messages
-        assert field["i18n_description_key"] in messages
+def test_compact_home_left_the_settings_for_the_themes():
+    # Stage G: the view of the subscription is the theme's (home_view); the stored
+    # value is read once at start by the move into themes.
+    assert "WEBAPP_COMPACT_HOME_ENABLED" not in _manifest_by_key()
+    assert "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE" not in _manifest_by_key()
 
 
 def test_admin_theme_effects_toggle_is_a_localized_appearance_setting():
     field = _manifest_by_key()["WEBAPP_ADMIN_THEME_EFFECTS_ENABLED"]
 
     assert field["type"] == "bool"
-    assert field["section"] == "appearance"
+    assert (field["section"], field["subsection"]) == ("appearance", None)
     assert field["optional"] is False
     for language in ("ru", "en"):
         messages = _locale(language)
@@ -371,6 +366,7 @@ def test_compact_login_toggles_are_localized():
     global_field = manifest["WEBAPP_COMPACT_LOGIN_ENABLED"]
     assert global_field["type"] == "bool"
     assert global_field["section"] == "appearance"
+    assert global_field["subsection"] is None
     for provider in ("telegram", "email", "google", "yandex", "discord", "passkey"):
         field = manifest[f"{provider.upper()}_LOGIN_WIDE_BUTTON"]
         assert field["type"] == "bool"
@@ -386,17 +382,16 @@ def test_compact_login_toggles_are_localized():
         assert global_field["i18n_description_key"] in messages
 
 
-def test_webapp_behavior_toggles_are_appearance_settings():
+def test_webapp_behavior_toggles_have_their_places():
     manifest = _manifest_by_key()
-    for key in (
-        "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
-        "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
-        "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
+    for key, place in (
+        # Saved by the checkout template editor.
+        ("WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", ("appearance", None)),
+        ("WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", ("appearance", None)),
     ):
         field = manifest[key]
         assert field["type"] == "bool"
-        assert field["section"] == "appearance"
-        assert field["section_order"] == 2
+        assert (field["section"], field["subsection"]) == place
         for language in ("ru", "en"):
             messages = _locale(language)
             assert field["i18n_label_key"] in messages

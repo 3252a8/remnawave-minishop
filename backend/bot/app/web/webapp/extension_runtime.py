@@ -21,6 +21,7 @@ from bot.plugins.packages import (
     read_state,
 )
 from bot.plugins.shipped import release_directory
+from config.theme_packages.css import THEME_CSS_LAYERS_QUERY, layered_asset
 from db.dal import user_dal
 
 from .assets_theme import _request_etag_matches
@@ -96,7 +97,10 @@ async def extension_runtime_route(request: web.Request) -> web.Response:
                                 id=owner,
                                 digest=installation["digest"],
                                 entry=prefix + frontend["entry"],
-                                styles=[prefix + item for item in frontend.get("styles", [])],
+                                styles=[
+                                    f"{prefix}{item}?{THEME_CSS_LAYERS_QUERY}"
+                                    for item in frontend.get("styles", [])
+                                ],
                                 views=sorted(views, key=lambda item: (item.order, item.id)),
                             )
                         )
@@ -135,17 +139,22 @@ async def extension_asset_route(request: web.Request) -> web.Response:
             raise web.HTTPNotFound()
         if hashlib.sha256(data).hexdigest() != expected:
             raise web.HTTPServiceUnavailable()
+        # A style sheet is served in the core's cascade layer (core.base); its
+        # tag differs from the one of the copy cached before the layers.
+        styled = relative.lower().endswith(".css")
         headers = {
             # The browser keeps its copy but asks this route before every use,
             # so the checks above (enabled plugin, current version, listed file)
             # still decide each time; an unchanged file is not sent again.
             "Cache-Control": "private, no-cache",
-            "ETag": f'"{expected}"',
+            "ETag": f'"{expected}-layered"' if styled else f'"{expected}"',
             "Vary": "Authorization, Cookie",
             "X-Content-Type-Options": "nosniff",
         }
         if _request_etag_matches(request, headers["ETag"]):
             return web.Response(status=304, headers=headers)
+        if styled:
+            data = await asyncio.to_thread(layered_asset, data)
         content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
         return web.Response(body=data, content_type=content_type, headers=headers)
 

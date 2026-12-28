@@ -40,6 +40,39 @@ describe("computeThemeView", () => {
     expect(style()).not.toContain("--accent:");
     expect(style({ tokens: { accent: "#345678" } })).toContain("--accent:#345678");
     expect(style({ use_primary_accent: true })).toContain("--accent:#00fe7a");
+    // The looks of Windows 95 and ASCII bring the accent as a stylesheet does.
+    const look = { css_file: undefined, looks: { surface: "win95" } };
+    expect(style(look)).not.toContain("--accent:");
+    expect(style({ ...look, use_primary_accent: true })).toContain("--accent:#00fe7a");
+    expect(style({ css_file: undefined })).toContain("--accent:#00fe7a");
+  });
+
+  it("gives the other scheme no admin colour of one scheme", () => {
+    const dark = {
+      color_scheme: "dark",
+      panel: "#111820",
+      admin_surface: "#3a1050",
+      admin_chart_fill: "#ff9d00",
+    };
+    const theme = {
+      key: "own",
+      active_variant: "dark",
+      // The server sends the tokens with the values of the scheme the theme opens in.
+      tokens: dark,
+      variants: { dark, light: { color_scheme: "light", panel: "#ffffff" } },
+    };
+    const style = (themePreference: string) =>
+      computeThemeView({
+        ...BASE,
+        screen: "admin",
+        themePreference,
+        cfgThemesCatalog: { default_theme: "own", themes: [theme] },
+      } as Parameters<typeof computeThemeView>[0]).shellStyle;
+    expect(style("dark")).toContain("--admin-surface:#3a1050");
+    expect(style("light")).toContain("--admin-surface:#ffffff");
+    // The first frame came with the dark one's: the chart is told to forget it.
+    expect(style("dark")).toContain("--admin-chart-fill:#ff9d00");
+    expect(style("light")).toContain("--admin-chart-fill:initial");
   });
 
   it("uses the catalog default theme on app screens", () => {
@@ -88,6 +121,18 @@ describe("computeThemeView", () => {
     expect(view.shellToneClass).toBe("theme-light");
     expect(view.shellThemeClass).toContain("theme-variant-light");
     expect(view.toastTheme).toBe("light");
+  });
+
+  it("shows the admin in the theme the shop's colours of the default one became", () => {
+    const own = { ...CATALOG.themes[1], key: "dark-own", tokens: { bg: "#101820" }, variants: {} };
+    const catalog = { ...CATALOG, themes: [...CATALOG.themes, own], admin_theme: "dark-own" };
+    const admin = { ...BASE, screen: "admin", cfgThemesCatalog: catalog };
+    expect(computeThemeView(admin).effectiveThemeEntry?.key).toBe("dark-own");
+    // Deleted since: the core's.
+    const gone = { ...CATALOG, admin_theme: "dark-own" };
+    expect(computeThemeView({ ...admin, cfgThemesCatalog: gone }).effectiveThemeEntry?.key).toBe(
+      "dark"
+    );
   });
 
   it("keeps the active custom theme outside admin", () => {
@@ -163,6 +208,19 @@ describe("computeThemeView", () => {
       expect(view).toEqual(computeThemeView({ ...BASE, data }));
     }
   );
+
+  it("draws the theme of the editor's preview in the scheme being edited", () => {
+    const view = computeThemeView({
+      ...BASE,
+      themePreviewKey: "dark",
+      themePreviewVariant: "light",
+      data: { user: { is_admin: true } },
+      user: { is_admin: true },
+    });
+    expect(view.effectiveThemeEntry?.key).toBe("dark");
+    expect(view.effectiveThemeEntry?.active_variant).toBe("light");
+    expect(view.shellToneClass).toBe("theme-light");
+  });
 
   it("keeps the legacy light preview link for authenticated administrators", () => {
     const view = computeThemeView({

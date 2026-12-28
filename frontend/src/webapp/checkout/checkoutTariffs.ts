@@ -3,8 +3,10 @@
  * shows. Prices come from the plans the server sent; nothing is recalculated
  * beyond the informational "from N per month" (or per gigabyte) captions.
  */
+import { mergedTariffLook } from "$lib/checkout/tariffAppearance.svelte";
 import type { CheckoutTariffAppearance, TariffCardFact } from "$lib/checkout/layout.js";
 import { isTrafficPlan, localizedText, periodMonths } from "$lib/checkout/resolve.js";
+import { accentInk, luminance } from "$lib/theme/ink";
 import { checkoutUnitPrice } from "$lib/webapp/checkoutUnitPrice.js";
 import { formatMoney, formatTrafficGb } from "$lib/webapp/formatters.js";
 import { unitPluralBucket } from "$lib/webapp/plurals.js";
@@ -15,6 +17,10 @@ import {
   type TariffLimitFact,
 } from "$lib/webapp/tariffs.js";
 import type { PlanView, TariffView, Translate } from "$lib/webapp/types.js";
+
+// Text colour on a tariff's accent (the pay button, the selected switch): the theme's own
+// `--accent-contrast` only fits the theme's accent.
+export { accentInk };
 
 /** How often a traffic limit starts over; empty when it never does or the store does not say. */
 type LimitPeriod = "month" | "week" | "day" | "";
@@ -37,6 +43,8 @@ export type CheckoutTariffOption = {
   fromSuffix: string;
   plansCount: number;
   image: string;
+  /** The tariff's glass figure (`builtin:<name>`): a stage takes it over the picture. */
+  figure: string;
   accent: string;
   label: string;
   corner: string;
@@ -176,7 +184,7 @@ export function buildTariffOptions(
 ): CheckoutTariffOption[] {
   return tariffs.map((tariff) => {
     const own = plansOfTariff(plans, tariff.key);
-    const look = appearance[tariff.key] || {};
+    const look = mergedTariffLook(tariff.appearance, appearance[tariff.key]);
     return {
       key: tariff.key,
       title: tariff.title,
@@ -184,7 +192,8 @@ export function buildTariffOptions(
       facts: tariffCardFacts(tariff, t),
       ...tariffFromPrice(own, method, t),
       plansCount: own.length,
-      image: look.image || "",
+      image: look.image || look.figure || "",
+      figure: look.figure || "",
       accent: look.accent || "",
       label: localizedText(look.label, lang),
       corner: look.corner || "",
@@ -288,17 +297,6 @@ export function periodShortLabel(plan: PlanView, t: Translate, lang = "ru"): str
   return String(plan?.subtitle || plan?.title || "");
 }
 
-/** How light a #rrggbb colour is, 0 to 1 (WCAG relative luminance), or null for anything else. */
-function luminance(hex: string): number | null {
-  const match = /^#([0-9a-f]{6})$/i.exec(String(hex || "").trim());
-  if (!match) return null;
-  const channel = (offset: number) => {
-    const value = parseInt(match[1].slice(offset, offset + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
-}
-
 /**
  * Where a tariff's accent is readable as text just as it is: a light one on
  * dark themes, a dark one on light themes. Anywhere else the styles mix it with
@@ -321,16 +319,4 @@ export function visibleAccent(hex: string, tone: "light" | "dark"): string {
   if (tone === "dark" && value < 0.03) return "#8f9aa3";
   if (tone === "light" && value > 0.82) return "#6b7680";
   return hex;
-}
-
-/**
- * Text colour on a tariff's accent (the pay button, the selected switch):
- * dark ink on light accents, white on dark ones. The theme's own
- * `--accent-contrast` only fits the theme's accent.
- */
-export function accentInk(hex: string): string {
-  const value = luminance(hex);
-  if (value === null) return "";
-  // The ink with the higher contrast ratio against the accent.
-  return (value + 0.05) / 0.05 >= 1.05 / (value + 0.05) ? "#03100a" : "#ffffff";
 }

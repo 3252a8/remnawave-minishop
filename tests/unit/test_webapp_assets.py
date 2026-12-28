@@ -491,9 +491,11 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         card_source = (root / "frontend/src/webapp/ServerStatusCard.svelte").read_text(
             encoding="utf-8"
         )
-        home_source = (root / "frontend/src/webapp/screens/HomeScreen.svelte").read_text(
+        # The home screen is made of blocks (webapp/home); homeLayout.ts orders them.
+        home_source = (root / "frontend/src/webapp/home/HomeServerStatusBlock.svelte").read_text(
             encoding="utf-8"
         )
+        layout_source = (root / "frontend/src/lib/webapp/homeLayout.ts").read_text(encoding="utf-8")
         settings_source = (root / "frontend/src/webapp/screens/SettingsScreen.svelte").read_text(
             encoding="utf-8"
         )
@@ -503,9 +505,17 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(home_source.count("<ServerStatusCard"), 1)
         self.assertIn("{#if serverStatusShowOnHome}", home_source)
-        status_card_index = home_source.index("<ServerStatusCard")
-        self.assertGreater(status_card_index, home_source.index('class="premium-progress"'))
-        self.assertLess(status_card_index, home_source.index('<div class="action-stack">'))
+        # By default the status stands after the traffic and before the main buttons.
+        self.assertIn(
+            'return ["logo", "sections", "hero", "banners", ...middle, '
+            '"server_status", "actions"];',
+            layout_source,
+        )
+        self.assertIn(
+            "const STATUS_GROUP: readonly HomeBlock[] = "
+            '["subscription", "traffic", "premium_traffic", "trial"];',
+            layout_source,
+        )
         self.assertIn("{#if status?.enabled}", card_source)
         self.assertIn("settings-row-status", settings_source)
         self.assertIn('t("wa_server_status_title", {}, "Server status")', settings_source)
@@ -630,12 +640,12 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(payload["config"]["serverStatusShowOnHome"])
         self.assertEqual(payload["config"]["apiBase"], "/api")
         self.assertTrue(payload["config"]["userThemeModeEnabled"])
-        self.assertTrue(payload["config"]["compactHomeEnabled"])
+        self.assertNotIn("compactHomeEnabled", payload["config"])
         self.assertTrue(payload["config"]["adminThemeEffectsEnabled"])
         self.assertFalse(payload["config"]["userThemeEffectsToggleEnabled"])
         self.assertFalse(payload["config"]["checkoutAddonValueAnimationEnabled"])
         self.assertTrue(payload["config"]["checkoutAddonEditorExpandedByDefault"])
-        self.assertFalse(payload["config"]["referralBonusListCollapsible"])
+        self.assertNotIn("referralBonusListCollapsible", payload["config"])
         self.assertEqual(
             request.app["webapp_settings_cache"]["data"]["server_status_url"],
             "https://status.example.com",
@@ -781,6 +791,33 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('crossorigin="use-credentials"', markup)
         self.assertNotIn("/api/subscription-guides/public/", install_markup)
 
+    def test_webapp_shell_preloads_what_the_first_screen_imports(self):
+        main = "subscription_webapp.min.abcdef12.js"
+        startup = "subscription_webapp.startup.aB-_1234.js"
+        view = "subscription_webapp.HomeStageView.cDeF5678.js"
+        part = "subscription_webapp.homeFacts.gHiJ9012.js"
+        files = {
+            main: f'import{{a as b}}from"./{startup}";import("./{view}");',
+            startup: "export{a};",
+            view: f'import{{b}}from"./{startup}";import"./{part}";',
+            part: "export{};",
+        }
+        stale = {"subscription_webapp.HomeStageView.0ldBuild.js": "export{};"}
+        self.addCleanup(assets_static._CHUNK_IMPORTS_CACHE.clear)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name, source in {**files, **stale}.items():
+                (Path(tmpdir) / name).write_text(source, encoding="utf-8")
+            with patch.object(assets_static, "ASSET_DIR", Path(tmpdir)):
+                plain = webapp_assets._webapp_shell_preload_markup(main)
+                staged = webapp_assets._webapp_shell_preload_markup(main, home_views=["stage"])
+
+        # A screen opened later stays out until the theme draws the home screen with it.
+        self.assertEqual(plain.count("modulepreload"), 2)
+        self.assertIn(f'<link rel="modulepreload" href="/{startup}">', plain)
+        self.assertEqual(staged.count("modulepreload"), 4)
+        for name in files:
+            self.assertIn(f'<link rel="modulepreload" href="/{name}">', staged)
+
     def test_webapp_shell_preloads_admin_assets_only_when_requested(self):
         default_markup = webapp_assets._webapp_shell_preload_markup(
             "subscription_webapp.min.abcdef12.js"
@@ -818,9 +855,13 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
 
     def test_home_screen_hides_unlimited_traffic_limit_cards(self):
         root = Path(__file__).resolve().parents[2]
-        home_source = (root / "frontend/src/webapp/screens/HomeScreen.svelte").read_text(
+        # The home screen derives its flags in HomeView and draws the traffic in its block.
+        home_source = (root / "frontend/src/lib/webapp/homeView.svelte.ts").read_text(
             encoding="utf-8"
         )
+        traffic_block_source = (
+            root / "frontend/src/webapp/home/HomeTrafficBlock.svelte"
+        ).read_text(encoding="utf-8")
         billing_view_source = (root / "frontend/src/lib/webapp/billingView.ts").read_text(
             encoding="utf-8"
         )
@@ -832,16 +873,19 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("export function premiumTrafficLimitVisible", traffic_source)
         self.assertIn("!sub?.premium_unlimited_override", traffic_source)
         self.assertIn("sub?.premium_traffic_limited === true", traffic_source)
-        self.assertIn("const showRegularTraffic", home_source)
+        self.assertIn("showRegularTraffic = $derived(", home_source)
         self.assertIn(
-            "subscription.active && regularTrafficLimitVisible(subscription)", home_source
+            "this.subscription.active && regularTrafficLimitVisible(this.subscription)",
+            home_source,
         )
-        self.assertIn("{#if showRegularTraffic}", home_source)
-        self.assertIn("const showPremiumTraffic", home_source)
-        self.assertIn("premiumTrafficAvailable(subscription)", home_source)
-        self.assertIn("premiumTrafficLimitVisible(subscription)", home_source)
-        self.assertIn("{#if showPremiumTraffic}", home_source)
-        self.assertNotIn("wa_premium_unlimited", home_source)
+        self.assertIn("{:else if home.showRegularTraffic}", traffic_block_source)
+        self.assertIn("showPremiumTraffic = $derived.by(", home_source)
+        self.assertIn(
+            "sub.active && !regularTrafficDepleted(sub) && premiumTrafficLimitVisible(sub)",
+            home_source,
+        )
+        self.assertIn("{:else if home.showPremiumTraffic}", traffic_block_source)
+        self.assertNotIn("wa_premium_unlimited", traffic_block_source)
         self.assertIn("regularTrafficLimitVisible(subscription)", billing_view_source)
         self.assertIn("premiumTrafficLimitVisible(subscription)", billing_view_source)
 
@@ -1145,8 +1189,8 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("--home-logo-scale-mobile", base_css)
         self.assertIn("--home-logo-scale-desktop", base_css)
 
-    def test_builtin_css_themes_cover_admin_range_and_sortable_controls(self):
-        theme_root = Path("backend/bot/app/web/themes")
+    def test_builtin_looks_cover_admin_range_and_sortable_controls(self):
+        themes_root = Path("backend/bot/app/web/themes")
         required_selectors = (
             "ui-range-input",
             "ui-range-input__thumb",
@@ -1156,12 +1200,12 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
             "ui-sortable-item.is-drop-target::before",
         )
 
-        for key in ("ascii", "windows95"):
-            css = (theme_root / key / "style.css").read_text(encoding="utf-8")
+        for theme in ("ascii", "windows95"):
+            css = (themes_root / theme / "style.css").read_text(encoding="utf-8")
             for selector in required_selectors:
-                self.assertIn(selector, css, f"{key} theme must style {selector}")
+                self.assertIn(selector, css, f"{theme} theme must style {selector}")
 
-        windows95_css = (theme_root / "windows95" / "style.css").read_text(encoding="utf-8")
+        windows95_css = (themes_root / "windows95" / "style.css").read_text(encoding="utf-8")
         self.assertIn("lucide-grip-vertical", windows95_css)
 
     def test_prune_unused_appearance_assets_keeps_only_referenced_logo_and_favicons(self):
@@ -1738,6 +1782,22 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(web.HTTPNotFound):
                 await assets_static.checkout_art_asset_route(request(bad_name))
 
+        # The forms of the background «shapes», named by the drawings of the settings.
+        screen = await assets_static.checkout_screen_asset_route(request("wave-dark.webp"))
+        self.assertEqual(screen.content_type, "image/webp")
+        self.assertNotEqual(screen.body, response.body)
+        for bad_name in ("grain.webp", "missing-dark.webp", "../wave-dark.webp"):
+            with self.assertRaises(web.HTTPNotFound):
+                await assets_static.checkout_screen_asset_route(request(bad_name))
+
+        shape = await assets_static.background_shape_asset_route(request("ribbons-light.webp"))
+        self.assertEqual(shape.body[:4], b"RIFF")
+        garland = await assets_static.background_shape_asset_route(request("garland-odd.webp"))
+        self.assertEqual(garland.body[:4], b"RIFF")
+        for bad_name in ("soft-dark.webp", "rings.webp", "../grain.webp"):
+            with self.assertRaises(web.HTTPNotFound):
+                await assets_static.background_shape_asset_route(request(bad_name))
+
     async def test_checkout_glass_route_serves_stills_and_clips_of_the_set(self):
         def request(filename: str) -> SimpleNamespace:
             return SimpleNamespace(
@@ -1949,12 +2009,15 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(response.headers["Content-Encoding"], "gzip")
             self.assertEqual(response.headers["Vary"], "Accept-Encoding")
+            # A theme placed on the server predates the contract: it is served
+            # in the core's layer, core.base.
             self.assertEqual(
                 gzip.decompress(response.body).decode("utf-8"),
-                ".theme-key-custom { --bg: red; }\n",
+                "@layer core.reset, core.base, core.looks, plugins, theme.style, theme.custom;\n"
+                "@layer core.base {\n.theme-key-custom { --bg: red; }\n}\n",
             )
 
-    async def test_theme_css_asset_route_serves_default_theme_asset_from_theme_folder(self):
+    async def test_theme_asset_route_serves_default_theme_asset_from_theme_folder(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             request = SimpleNamespace(
                 app={
@@ -1963,15 +2026,17 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
                         WEBAPP_THEMES_DIR=tmpdir,
                     )
                 },
-                match_info={"path": "windows95/style.css"},
+                match_info={"path": "windows95/icons/save.png"},
+                query={},
+                headers={},
             )
 
-            response = await subscription_webapp.theme_css_asset_route(request)
+            response = await subscription_webapp.theme_asset_route(request)
 
-            self.assertEqual(response.content_type, "text/css")
-            self.assertIn(".theme-key-windows95", response.text)
+            self.assertEqual(response.content_type, "image/png")
             self.assertTrue((Path(tmpdir) / "windows95" / "theme.json").exists())
-            self.assertTrue((Path(tmpdir) / "windows95" / "style.css").exists())
+            self.assertTrue((Path(tmpdir) / "windows95" / "builder.json").exists())
+            self.assertFalse((Path(tmpdir) / "windows95" / "style.css").exists())
 
     async def test_theme_css_asset_route_rejects_path_traversal(self):
         with tempfile.TemporaryDirectory() as tmpdir:

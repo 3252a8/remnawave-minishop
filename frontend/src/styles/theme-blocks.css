@@ -1,0 +1,844 @@
+/*
+ * What stands inside the blocks a theme arranges (theme-composition.css has their grid):
+ * the subscription, the figures and the devices of the home screen, the gifts and the
+ * codes of «Bonuses», the profile and the groups of «Settings». A block fits its own
+ * width, not the screen's: a third of a computer's row is narrower than a phone, a whole
+ * one is three phones wide. So the cards are containers, and what a narrow one shows in
+ * a column a wide one shows side by side.
+ */
+/* The subscription narrower than a phone's row (half or a third of a computer's): its
+   card decides by its own width, as the phone's rules do by the screen's. */
+@layer core.looks {
+  .home-cell[data-block="subscription"] > .card {
+    container-type: inline-size;
+  }
+  @container (max-width: 399.98px) {
+    .home-cell[data-block="subscription"] .sub-status {
+      display: grid;
+      grid-template-columns: var(--home-status-icon-column) minmax(0, 1fr);
+      gap: var(--role-space-3, 12px) var(--home-status-gap, 10px);
+    }
+    .home-cell[data-block="subscription"] .sub-status .status-tariff-action {
+      grid-column: 1 / -1;
+      justify-content: center;
+      width: 100%;
+      margin-left: 0;
+    }
+    .home-cell[data-block="subscription"] .compact-traffic-label {
+      flex-wrap: wrap;
+      gap: 0 6px;
+    }
+  }
+  @container (max-width: 279.98px) {
+    .home-cell[data-block="subscription"] .compact-auto-renew-action {
+      gap: 5px;
+      padding-inline: 5px;
+    }
+  }
+  .home-cell[data-block="subscription"] .compact-traffic-item > .progress {
+    margin-top: 6px;
+  }
+  @container (max-width: 219.98px) {
+    .home-cell[data-block="subscription"] .sub-status {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .home-cell[data-block="subscription"] .sub-status h2 {
+      white-space: normal;
+    }
+    .home-cell[data-block="subscription"] .status-tariff-action {
+      height: auto;
+      padding-inline: 8px;
+      white-space: normal;
+    }
+    /* The word and the switch on one line, what it does under both. */
+    .home-cell[data-block="subscription"] .auto-renew-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--role-space-2, 8px);
+    }
+    .home-cell[data-block="subscription"] .auto-renew-row > svg {
+      display: none;
+    }
+    .home-cell[data-block="subscription"] .auto-renew-copy {
+      display: contents;
+    }
+    .home-cell[data-block="subscription"] .auto-renew-copy strong {
+      font-size: 13px;
+    }
+    .home-cell[data-block="subscription"] .auto-renew-copy small {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .home-cell[data-block="subscription"] .home-balance-summary > svg {
+      display: none;
+    }
+    .home-cell[data-block="subscription"] .home-balance-summary > span {
+      display: grid;
+      gap: 2px;
+    }
+    .home-cell[data-block="subscription"] .home-balance-summary strong {
+      font-size: 15px;
+    }
+    .home-cell[data-block="subscription"] .compact-finance-actions {
+      grid-template-columns: minmax(0, 1fr);
+      flex-basis: 100%;
+    }
+    .home-cell[data-block="subscription"] .compact-traffic-label > span {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+  }
+  .home-cell[data-block="server_status"]:is([data-width="2"], [data-width="3"])
+    .server-status-card-copy
+    small {
+    white-space: normal;
+  }
+}
+
+/* The figures of the home blocks: the traffic as a ring or the figure left, the
+   devices, the balance. Only a theme's arrangement draws them. */
+@layer core.looks {
+  .home-hero {
+    border-radius: var(--role-radius-card, var(--radius));
+  }
+  .home-figure-card {
+    display: grid;
+    align-content: center;
+    container-type: inline-size;
+  }
+  /* Names side by side start on one line. */
+  .home-figure-card:is(:has(> .home-meter-card), [data-part="home.balance"]) {
+    align-content: start;
+  }
+  /* Cards side by side are of one height; with the block of a plugin over it a card keeps
+     its own. The buttons and the hero have theirs. */
+  .home-cell:is([data-fill], [data-phone-fill]):not(
+      [data-block="logo"],
+      [data-block="hero"],
+      [data-block="actions"],
+      :has(> :not([hidden], .home-ticket-shade) ~ :not([hidden]))
+    ) {
+    align-content: stretch;
+  }
+  .home-sections {
+    grid-auto-rows: 1fr;
+  }
+  .home-figure {
+    display: flex;
+    align-items: center;
+    gap: var(--role-space-3, 12px);
+  }
+  .home-figure > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
+  }
+  /* A card of the traffic as high as its neighbour keeps its lines together. */
+  .home-cell:is([data-block="traffic"], [data-block="premium_traffic"]) > .traffic-card-compact {
+    align-content: center;
+  }
+  /* The other end of a wide card: what the figure is a part of, or what a tap does. A
+     card of half a phone has the figure alone. */
+  .home-figure > .home-figure-side {
+    display: none;
+  }
+  @container (min-width: 250px) {
+    .home-figure > .home-figure-side {
+      display: grid;
+      flex: none;
+      max-width: 60%;
+      margin-inline-start: auto;
+      text-align: end;
+    }
+  }
+  /* It looks like a button: the type and the capitals of the buttons are its too. */
+  [data-font-button] .home-figure-action {
+    font-family: var(--font-button);
+  }
+  [data-button-caps="caps"] .home-figure-action {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  /* What the tap does, beside the amount; a narrow card has it under the amount. */
+  .home-figure > .home-figure-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    border-radius: var(--radius-button, var(--role-radius-control, var(--radius-inner)));
+    color: var(--accent-readable, var(--accent));
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @container (max-width: 289.98px) {
+    .home-figure:has(> .home-figure-action) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-self: start;
+      justify-items: start;
+      gap: 10px;
+    }
+    .home-figure > .home-figure-action {
+      box-sizing: border-box;
+      max-width: 100%;
+      margin-inline-start: 0;
+    }
+    /* Large icons of a theme give way to the word. */
+    .home-figure-action > svg {
+      min-width: 14px;
+    }
+  }
+  /* Half a small phone. */
+  @container (max-width: 129.98px) {
+    .home-figure > .home-figure-action {
+      gap: 4px;
+      padding-inline: 6px;
+      font-size: 12px;
+    }
+  }
+  .home-figure .home-figure-side strong {
+    font-size: 14px;
+  }
+  .home-figure small {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .home-figure strong[data-fit] {
+    white-space: nowrap;
+  }
+  .home-figure strong {
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  .home-mini-ring {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    /* The thickness and the look of the bars (style.progress), on a ring. */
+    --ring-line: var(--theme-progress-height, 6px);
+    background: conic-gradient(
+      var(--theme-progress, var(--accent)) var(--share),
+      color-mix(in srgb, var(--text) 12%, transparent) 0
+    );
+    mask: radial-gradient(
+      closest-side,
+      transparent calc(100% - var(--ring-line) - 0.5px),
+      #000 calc(100% - var(--ring-line) + 0.5px)
+    );
+  }
+  [data-progress="glow"] .home-mini-ring {
+    background: conic-gradient(
+      var(--theme-progress, var(--accent)),
+      color-mix(in srgb, var(--theme-progress, var(--accent)) 55%, white) var(--share),
+      color-mix(in srgb, var(--text) 12%, transparent) 0
+    );
+  }
+  :is([data-progress="segments"], [data-progress="dashes"], [data-progress="blocks"])
+    .home-mini-ring {
+    --ring-step: 45deg;
+    mask:
+      radial-gradient(
+        closest-side,
+        transparent calc(100% - var(--ring-line) - 0.5px),
+        #000 calc(100% - var(--ring-line) + 0.5px)
+      ),
+      repeating-conic-gradient(
+        #000 0 calc(var(--ring-step) - 9deg),
+        transparent calc(var(--ring-step) - 9deg) var(--ring-step)
+      );
+    mask-composite: intersect;
+  }
+  [data-progress="dashes"] .home-mini-ring {
+    --ring-step: 20deg;
+  }
+  [data-progress="blocks"] .home-mini-ring {
+    --ring-step: 30deg;
+  }
+  /* A meter of a theme's arrangement — the traffic, the devices: the figure large, what it is
+     a part of, the bar, and the line that says what the bar cannot (HomeMeterCard). */
+  .home-meter-card {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .home-meter-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .traffic-card-depleted .home-meter-title,
+  .traffic-card-depleted .home-meter-value strong {
+    color: var(--danger-text, var(--danger));
+  }
+  .home-meter-value {
+    line-height: 1.1;
+  }
+  .home-meter-value strong {
+    font-family: var(--font-display, inherit);
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .home-meter-value span {
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .home-meter-note {
+    display: block;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  /* Over the tap of the whole card; a finger has more than the icon. */
+  .home-meter-more {
+    position: relative;
+    z-index: 7;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin: -7px -6px -7px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .home-meter-more:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .home-meter-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding-top: 8px;
+    font-size: 13px;
+  }
+  /* The places over the whole card, each a small seat: taken or free — not a second bar. */
+  .home-slots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .home-slots > span {
+    flex: 1 0 14px;
+    box-sizing: border-box;
+    height: 22px;
+    border: 1px dashed color-mix(in srgb, var(--text) 32%, transparent);
+    border-radius: min(6px, var(--role-radius-pill, 6px));
+  }
+  .home-slots > span.is-on {
+    border: 0;
+    background: var(--accent);
+  }
+  .home-slots[data-state="reached"] > span.is-on {
+    background: var(--warning);
+  }
+  /* The seats take the look of the bars (style.progress) too. */
+  [data-progress-height] .home-slots > span {
+    height: calc(var(--theme-progress-height) + 14px);
+  }
+  :is([data-progress="glow"], [data-progress="solid"]) .home-slots > span {
+    border-radius: 999px;
+  }
+  [data-progress="glow"] .home-slots > span.is-on {
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  :is([data-progress="segments"], [data-progress="dashes"], [data-progress="blocks"])
+    .home-slots
+    > span {
+    border-radius: 0;
+  }
+  [data-progress="dashes"] .home-slots > span.is-on {
+    mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 10px);
+  }
+  [data-progress="blocks"] .home-slots > span.is-on {
+    mask: repeating-linear-gradient(0deg, #000 0 6px, transparent 6px 8px);
+  }
+}
+
+/* The conversation as a block of «Support» (layout.support). */
+@layer core.looks {
+  /* The conversation as a block of a theme: in its field of one line a hint that takes two
+     would be cut in the middle. The hint's box has no height (RichTextEditor.svelte), so
+     only its width is clipped. */
+  .screen-cell[data-block="chat"]
+    .ticket-composer
+    .rt-surface
+    .ProseMirror
+    p.is-editor-empty:first-child::before {
+    width: 100%;
+    overflow-x: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* «Settings» in the core's views where a theme arranges them (layout.settings); its own views
+   are theme-settings.css. */
+@layer core.looks {
+  /* A list on a wide card in two columns: half as high, and the rows are read across.
+     The lines between the rows are drawn at their right and under them, whatever the
+     count of the columns; the card hides those that fall on its own edge. */
+  .screen-cell[data-variant="list"] > .settings-group {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(45%, calc((760px - 100%) * 999))), 1fr)
+    );
+    overflow: hidden;
+  }
+  .screen-cell[data-variant="list"] > .settings-group > .settings-row {
+    grid-column: auto;
+    border-top: 0;
+    box-shadow:
+      1px 0 0 var(--border),
+      0 1px 0 var(--border);
+  }
+
+  /* The profile: who it is, then the tariff — at the other end of a wide card, under the
+     name on a narrow one. */
+  .screen-cell .settings-profile {
+    container-type: inline-size;
+  }
+  .settings-profile-tariff,
+  .settings-profile-plan {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .settings-profile-tariff {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+  .settings-profile-tariff + .settings-profile-balance {
+    margin-left: 0;
+  }
+  .settings-profile-plan strong {
+    font-size: 14px;
+  }
+  .settings-profile-plan small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  @container (max-width: 439.98px) {
+    .screen-cell[data-variant="card"] .settings-profile-tariff {
+      display: none;
+    }
+  }
+}
+
+/* Half a phone (data-phone-width 3): what a block narrower than 220 px says one thing under
+   another. A cell is a container of its own only here; the blocks of a number decide by the
+   attribute, as on a computer. The blocks of plugins have a section of their own below. */
+@layer core.looks {
+  @media (max-width: 1023.98px) {
+    :is(
+        .screen-cell,
+        .home-cell:is(
+          [data-block="subscription"],
+          [data-block="banners"],
+          [data-block="trial"],
+          [data-block="server_status"]
+        )
+      )[data-phone-width="3"]:not([data-block^="plugin."]) {
+      container: half-phone / inline-size;
+    }
+    .home-cell[data-phone-width="3"]:is([data-block="traffic"], [data-block="premium_traffic"])
+      .traffic-summary-row {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 3px;
+    }
+    .home-cell[data-phone-width="3"]:is([data-block="traffic"], [data-block="premium_traffic"])
+      :is(.traffic-summary-left, .traffic-summary-left span) {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+    }
+    .home-cell[data-phone-width="3"]:is([data-block="traffic"], [data-block="premium_traffic"])
+      .traffic-summary-right {
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+  }
+  /* A gift in a third of a computer's row, and in half of a small one's: as in half a phone. */
+  @media (min-width: 1024px) {
+    .screen-cell[data-width="2"] .gift-card-heading {
+      flex-wrap: wrap;
+    }
+    .screen-cell[data-width="2"] .gift-card-heading > div:nth-child(2) {
+      flex: 1 0 100%;
+      order: 1;
+    }
+  }
+  @media (min-width: 1024px) and (max-width: 1279.98px) {
+    .screen-cell[data-width="3"] .gift-card-heading {
+      flex-wrap: wrap;
+    }
+    .screen-cell[data-width="3"] .gift-card-heading > div:nth-child(2) {
+      flex: 1 0 100%;
+      order: 1;
+    }
+  }
+  /* A third of the home's column on a computer is as narrow. */
+  @media (min-width: 1024px) {
+    .home-cell[data-width="2"]:is(
+        [data-block="banners"],
+        [data-block="trial"],
+        [data-block="server_status"]
+      ) {
+      container: half-phone / inline-size;
+    }
+  }
+  @container half-phone (max-width: 219.98px) {
+    /* The words of a button on two lines at most, inside it. */
+    :is(
+      .btn.wide,
+      .btn.status-tariff-action,
+      .screen-heading.stack-actions > .screen-heading-actions > .btn,
+      .promo-apply-row > .btn,
+      .compact-summary-head-actions > .btn-sm,
+      .telegram-notifications-actions > .btn
+    ) {
+      gap: 6px;
+      min-width: 0;
+      height: auto;
+      min-height: 40px;
+      padding: 8px;
+      font-size: 13px;
+      line-height: 1.2;
+      white-space: normal;
+    }
+    :is(.screen-heading-actions, .promo-apply-row) > .btn > svg,
+    .btn:is(.wide, .status-tariff-action) > svg {
+      flex: none;
+    }
+    /* An icon over its title: beside it a word of ten letters breaks. */
+    .announcement {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding: 12px;
+    }
+    .announcement :is(.copy > strong, .copy > p) {
+      font-size: 13px;
+    }
+    .announcement.with-action > .copy,
+    .telegram-notifications-card.is-dismissible > .telegram-notifications-copy {
+      padding-inline-end: 0;
+    }
+    .telegram-notifications-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sub-status-details-with-tariff .subscription-end-line {
+      flex: 0 1 auto;
+      white-space: normal;
+    }
+    .trial-card {
+      padding: 12px;
+    }
+    .trial-card-head {
+      flex-direction: column;
+      gap: 8px;
+    }
+    .trial-card-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .server-status-card-action {
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px;
+    }
+    .server-status-card-action > svg {
+      margin-inline-start: auto;
+    }
+    .server-status-card-copy {
+      flex: 1 0 100%;
+      order: 1;
+    }
+    .server-status-card-copy small {
+      white-space: normal;
+    }
+    .card {
+      padding: 12px;
+    }
+    .screen-heading,
+    .screen-heading.has-actions,
+    .screen-heading.has-actions.stack-actions {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+    }
+    .screen-heading-copy {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .screen-heading-copy :is(h1, h2) {
+      font-size: 16px;
+      overflow-wrap: break-word;
+    }
+    .screen-heading-actions {
+      grid-row: 1;
+      grid-column: 2;
+      justify-self: end;
+    }
+    .screen-heading.stack-actions > .screen-heading-actions {
+      grid-row: 3;
+      grid-column: 1 / -1;
+      justify-self: stretch;
+    }
+    .card .promo-heading.promo-heading {
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 13px;
+      letter-spacing: 0;
+    }
+    .promo-apply-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .screen-cell[data-variant] .card:has(.promo-apply-row) {
+      --ticket-notch: 6px;
+      padding-inline: 12px;
+    }
+    .gift-card {
+      padding: 10px;
+    }
+    /* What it is under its icon and the state: between them a word had no room. */
+    .gift-card-heading {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .gift-card-heading > div:nth-child(2) {
+      flex: 1 0 100%;
+      order: 1;
+    }
+    .gift-card-heading > .gift-icon {
+      padding: 8px;
+    }
+    .gift-status {
+      padding-inline: 6px;
+      white-space: normal;
+    }
+    /* The copy button by its icon: the word stays for a screen reader. */
+    .copy-link-field.copy-link-field[data-qr] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .copy-link-field > .btn {
+      gap: 0;
+      width: auto;
+      padding: 0;
+      font-size: 0;
+    }
+    /* Who it is under the picture, then the balance across the card. */
+    .screen-cell[data-variant="card"] .settings-profile {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      padding: 12px;
+    }
+    .screen-cell[data-variant="card"] .settings-profile-meta strong {
+      font-size: 15px;
+    }
+    .screen-cell[data-variant="card"] .settings-profile-balance {
+      justify-content: center;
+      margin-inline-start: 0;
+    }
+    .settings-row-admin {
+      grid-template-columns: 20px minmax(0, 1fr);
+    }
+    .settings-row-admin > svg:last-child {
+      display: none;
+    }
+    .settings-row-admin small {
+      white-space: normal;
+    }
+  }
+  /* Half a phone of 320 px: a word and its switch take a line each. */
+  @container half-phone (max-width: 159.98px) {
+    .screen-heading-copy :is(h1, h2) {
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+    .screen-heading.stack-actions > .screen-heading-actions > .btn {
+      padding-inline: 4px;
+      font-size: 12px;
+      letter-spacing: 0;
+    }
+    .home-cell .auto-renew-row .auto-renew-copy strong {
+      grid-column: 1 / -1;
+    }
+    .home-cell .auto-renew-row .auto-renew-copy small {
+      grid-column: 1;
+    }
+    .gift-status > svg {
+      display: none;
+    }
+    .home-cell .compact-auto-renew-action {
+      font-size: 11px;
+    }
+  }
+}
+
+/* A narrow block of a plugin, or what it puts in a narrow block of the core: half of a phone, a
+   third or half of a row on a computer. The
+   plugin sees the width of the screen, not of its cell, so the core gives its words their
+   room; a cell of a full row stays as the plugin drew it. By the attributes, with no container:
+   one would hold the plugin's own windows inside the cell. */
+@layer core.looks {
+  @media (max-width: 1023.98px) {
+    /* Words whole: one breaks only where a line of its own is too short for it. */
+    :is(.home-cell, .screen-cell)[data-phone-width="3"] > .extension-content {
+      min-width: 0;
+      overflow-x: clip;
+      overflow-clip-margin: 4px;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"] .plugin-host * {
+      overflow-wrap: break-word;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"]
+      .plugin-host
+      :is(h1, h2, h3, h4, strong, b, p, small) {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      -webkit-line-clamp: none;
+    }
+    /* A mark beside the title goes to the next line whole. */
+    :is(.home-cell, .screen-cell)[data-phone-width="3"]
+      .plugin-host
+      :is(h1, h2, h3, h4, strong, b)
+      > span {
+      display: inline-block;
+    }
+    /* An icon beside its words leaves them no room: it stands over them, with the arrow at
+       the end of its line. Of a plugin only the shape is known: a row with a titled part. */
+    :is(.home-cell, .screen-cell)[data-phone-width="3"]
+      .plugin-host
+      :has(> * > :is(h1, h2, h3, h4, strong, b)):not(:has(> :is(h1, h2, h3, h4, strong, b))) {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-auto-flow: row dense;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"]
+      .plugin-host
+      :not(:first-child):has(> :is(h1, h2, h3, h4, strong, b)) {
+      grid-column: 1 / -1;
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"]
+      .plugin-host
+      :has(> :is(h1, h2, h3, h4, strong, b))
+      + :last-child:not(button, a) {
+      justify-self: end;
+      margin-inline-start: auto;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"] .plugin-host .card {
+      padding: 12px;
+    }
+    /* A button beside the words goes under them, as wide as they are. */
+    :is(.home-cell, .screen-cell)[data-phone-width="3"]
+      .plugin-host
+      :has(> :is(h1, h2, h3, h4, strong, b))
+      + :is(button, a) {
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"] .plugin-host .btn {
+      flex-shrink: 1;
+      gap: 6px;
+      min-width: 0;
+      height: auto;
+      min-height: 40px;
+      padding: 8px;
+      line-height: 1.2;
+      white-space: normal;
+    }
+    :is(.home-cell, .screen-cell)[data-phone-width="3"] .plugin-host .btn > svg {
+      flex: none;
+    }
+  }
+  @media (min-width: 1024px) {
+    /* Words whole: one breaks only where a line of its own is too short for it. */
+    :is(.home-cell, .screen-cell):is([data-width="2"], [data-width="3"]) > .extension-content {
+      min-width: 0;
+      overflow-x: clip;
+      overflow-clip-margin: 4px;
+    }
+    :is(.home-cell, .screen-cell):is([data-width="2"], [data-width="3"]) .plugin-host * {
+      overflow-wrap: break-word;
+    }
+    :is(.home-cell, .screen-cell):is([data-width="2"], [data-width="3"])
+      .plugin-host
+      :is(h1, h2, h3, h4, strong, b, p, small) {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+      -webkit-line-clamp: none;
+    }
+    /* A mark beside the title goes to the next line whole. */
+    :is(.home-cell, .screen-cell):is([data-width="2"], [data-width="3"])
+      .plugin-host
+      :is(h1, h2, h3, h4, strong, b)
+      > span {
+      display: inline-block;
+    }
+    /* An icon beside its words leaves them no room: it stands over them, with the arrow at
+       the end of its line. Of a plugin only the shape is known: a row with a titled part. */
+    .home-cell[data-width="2"]
+      .plugin-host
+      :has(> * > :is(h1, h2, h3, h4, strong, b)):not(:has(> :is(h1, h2, h3, h4, strong, b))) {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-auto-flow: row dense;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .home-cell[data-width="2"]
+      .plugin-host
+      :not(:first-child):has(> :is(h1, h2, h3, h4, strong, b)) {
+      grid-column: 1 / -1;
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    .home-cell[data-width="2"]
+      .plugin-host
+      :has(> :is(h1, h2, h3, h4, strong, b))
+      + :last-child:not(button, a) {
+      justify-self: end;
+      margin-inline-start: auto;
+    }
+    .home-cell[data-width="2"] .plugin-host .card {
+      padding: 12px;
+    }
+    /* A button beside the words goes under them, as wide as they are. */
+    :is(.home-cell, .screen-cell)[data-width="2"]
+      .plugin-host
+      :has(> :is(h1, h2, h3, h4, strong, b))
+      + :is(button, a) {
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+    :is(.home-cell, .screen-cell)[data-width="2"] .plugin-host .btn {
+      flex-shrink: 1;
+      gap: 6px;
+      min-width: 0;
+      height: auto;
+      min-height: 40px;
+      padding: 8px;
+      line-height: 1.2;
+      white-space: normal;
+    }
+    :is(.home-cell, .screen-cell)[data-width="2"] .plugin-host .btn > svg {
+      flex: none;
+    }
+  }
+}

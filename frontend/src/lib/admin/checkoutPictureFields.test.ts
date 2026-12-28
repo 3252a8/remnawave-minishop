@@ -1,6 +1,6 @@
 import { builtinCheckoutLayout } from "$lib/checkout/builtins";
 import type { CheckoutLayout } from "$lib/checkout/layout";
-import { automaticPicture } from "$lib/checkout/pictures";
+import { automaticPicture } from "$lib/appearance/art/pictures";
 import { describe, expect, it } from "vitest";
 
 import { uploadedPictures, withoutPictures } from "./checkoutPictureFields";

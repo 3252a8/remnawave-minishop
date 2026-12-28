@@ -590,7 +590,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px 8px;
+    gap: var(--role-space-1, 4px) var(--role-space-2, 8px);
   }
   @media (min-width: 720px) {
     .settings-row .security-method-details {

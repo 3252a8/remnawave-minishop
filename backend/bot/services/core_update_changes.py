@@ -10,6 +10,7 @@ import aiohttp
 from pydantic import BaseModel
 
 from bot.middlewares.i18n import get_i18n_instance
+from bot.services.core_update_themes import ThemeUpdateWarning
 from bot.utils.ttl_cache import AsyncTTLCache
 
 _PROJECT = "3252a8/remnawave-minishop"
@@ -50,6 +51,8 @@ class UpdateChanges(BaseModel):
     entries: list[UpdateEntry] | None
     commits: list[UpdateCommit]
     total: int
+    # Installed themes the target breaks; filled per shop, never cached here.
+    themes: list[ThemeUpdateWarning] = []
 
 
 def _entries(markdown: str) -> list[UpdateEntry]:

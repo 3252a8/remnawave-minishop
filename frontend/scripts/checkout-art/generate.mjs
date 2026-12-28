@@ -25,7 +25,14 @@ import { contactSheet } from "./sheet.mjs";
 
 const frontendRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const outputDir = path.join(frontendRoot, "public", "checkout-art");
-const catalogPath = path.join(frontendRoot, "src", "lib", "checkout", "pictures.generated.json");
+const catalogPath = path.join(
+  frontendRoot,
+  "src",
+  "lib",
+  "appearance",
+  "art",
+  "pictures.generated.json"
+);
 
 /** Pixels per unit: blurred shapes need no more, hard edges do. */
 const SCALE = { soft: 1, sharp: 1.8 };

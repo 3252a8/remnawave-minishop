@@ -1,0 +1,35 @@
+{
+  "about": "How the purchase window moves and answers: smoothness, haptics and rolling numbers are the theme's when it sets them, otherwise the template's as saved. See specialStyle.ts.",
+  "cases": [
+    {
+      "name": "no theme: the template's",
+      "template": { "motion": "subtle", "haptics": "off", "animate_values": false },
+      "theme": null,
+      "expect": { "motion": "subtle", "haptics": "off", "animate_values": false }
+    },
+    {
+      "name": "a theme without them: the template's",
+      "template": { "motion": "smooth", "haptics": "light", "animate_values": true },
+      "theme": { "surface": "lines", "density": "compact" },
+      "expect": { "motion": "smooth", "haptics": "light", "animate_values": true }
+    },
+    {
+      "name": "a theme that sets them: the theme's",
+      "template": { "motion": "smooth", "haptics": "off", "animate_values": true },
+      "theme": { "motion": "none", "haptics": "heavy", "animate_values": "off" },
+      "expect": { "motion": "none", "haptics": "heavy", "animate_values": false }
+    },
+    {
+      "name": "a theme that sets some: the theme's, the rest the template's",
+      "template": { "motion": "subtle", "haptics": "medium", "animate_values": false },
+      "theme": { "haptics": "off", "animate_values": "on" },
+      "expect": { "motion": "subtle", "haptics": "off", "animate_values": true }
+    },
+    {
+      "name": "values this version does not know: the template's",
+      "template": { "motion": "smooth", "haptics": "light", "animate_values": true },
+      "theme": { "motion": "wild", "haptics": "loud", "animate_values": "maybe" },
+      "expect": { "motion": "smooth", "haptics": "light", "animate_values": true }
+    }
+  ]
+}

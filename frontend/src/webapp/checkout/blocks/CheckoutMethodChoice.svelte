@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
   import { ChevronRight, LockKeyhole } from "$components/ui/icons.js";
   import PaymentMethodIcon from "$components/patterns/webapp/PaymentMethodIcon.svelte";
   import { paymentMethodDisabledReason } from "$lib/webapp/paymentMethodReason.js";
   import type { PaymentMethod, StringAction, Translate } from "$lib/webapp/types.js";
   import { lockedForGood, MAX_BIG_TILES, methodsInReach } from "../methodTiles.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import { revealInCheckout } from "../revealInCheckout.js";
   import { tileSpans } from "../tileSpans.js";
-  import CheckoutStrip from "./CheckoutStrip.svelte";
+  import CheckoutStrip from "../../parts/CheckoutStrip.svelte";
   import { withoutRepeats } from "../uniqueKeys.js";
 
   let {

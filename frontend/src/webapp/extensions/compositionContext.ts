@@ -16,4 +16,8 @@ export interface UserCompositionContext {
   readonly loading: boolean;
   /** True when the current plugin list was confirmed by the server. */
   readonly confirmed: boolean;
+  /** The blocks the theme's list draws on this screen: their points leave them out. */
+  readonly arranged: ReadonlySet<string>;
+  /** The points on the screen now: a block the theme moved shows while its own point would. */
+  readonly points: Set<{ readonly target: string }>;
 }

@@ -17,6 +17,7 @@
     AdminSelect,
   } from "$components/patterns/admin/index.js";
   import { getAdminApi } from "$lib/admin/context";
+  import { layerInjectedStyle } from "$lib/theme/layers";
   import { buildAdminUserRelationshipsPath, unwrap } from "$lib/webapp/publicApi";
   import type { AdminUser, TranslateFn } from "$lib/admin/stores/usersStoreState";
   import type { GetResponse } from "$lib/webapp/publicApiContracts";
@@ -331,6 +332,8 @@
         ],
         layout: { name: "preset" },
       });
+      // Cytoscape adds a style of its own; it joins the core's layer.
+      layerInjectedStyle(document.getElementById("__________cytoscape_stylesheet"));
       viewport = createRelationshipViewport(cy, nodeLayer, cardWidth, cardHeight, (cards) => {
         positioned = cards;
       });

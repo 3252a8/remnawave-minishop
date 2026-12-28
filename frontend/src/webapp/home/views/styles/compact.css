@@ -1,0 +1,152 @@
+/* All in one card: the tariff, the meters and the balance on one surface. */
+.home-all {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.home-all-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sub-apart) 14px;
+}
+
+.home-all-name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.home-all .home-name {
+  font-size: 20px;
+}
+
+.home-all-term {
+  flex: none;
+  line-height: 1.1;
+  text-align: end;
+}
+
+.home-all-term b {
+  font-family: var(--font-display, inherit);
+  font-size: 26px;
+}
+
+.home-all-term span {
+  margin-inline-start: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.home-all-term.is-warn span {
+  color: inherit;
+}
+
+.home-all-meters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 28px;
+}
+
+.home-all-meters .home-meter {
+  font-size: 14px;
+}
+
+.home-all-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.home-all-money {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-all-balance {
+  flex: 1 1 0;
+  line-height: 1.2;
+}
+
+.home-all-balance b {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.home-all-topup {
+  flex: none;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+@container (min-width: 440px) {
+  .home-all-meters:has(> :nth-child(2)) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The action the state asks for takes a row of its own. */
+@container (max-width: 439.98px) {
+  .home-all-head.has-term:has(> .home-act.is-main) {
+    flex-wrap: wrap;
+  }
+
+  .home-all-head.has-term > .home-act.is-main {
+    flex: 1 0 100%;
+  }
+}
+
+@container (max-width: 299.98px) {
+  .home-all-head:has(> .home-act.is-main) {
+    flex-wrap: wrap;
+  }
+
+  .home-all-head > .home-act.is-main {
+    flex: 1 0 100%;
+  }
+
+  .home-all-foot > .home-act {
+    flex: 1 0 100%;
+  }
+}
+
+@container (min-width: 200px) and (max-width: 299.98px) {
+  .home-all-term span {
+    display: block;
+    margin: 2px 0 0;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-all-head {
+    flex-wrap: wrap;
+  }
+
+  .home-all-name {
+    flex: 1 1 100%;
+  }
+
+  .home-all .home-name {
+    font-size: 16px;
+  }
+
+  .home-all-term {
+    flex: 1;
+    text-align: start;
+  }
+
+  .home-all-head > .home-act:not(.is-main) {
+    gap: 0;
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+}

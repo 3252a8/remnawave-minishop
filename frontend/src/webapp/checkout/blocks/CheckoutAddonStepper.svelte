@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
   import { Minus, Plus } from "$components/ui/icons.js";
   import { formatMoney, formatTrafficGb } from "$lib/webapp/formatters.js";
   import { isStarsPaymentMethod, type CheckoutAddonOption } from "$lib/webapp/tariffs.js";

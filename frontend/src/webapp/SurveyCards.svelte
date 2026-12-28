@@ -188,11 +188,11 @@
 <style>
   .survey-answers {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   .long-action {
     display: flex;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -217,7 +217,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 4px 8px;
+    gap: var(--role-space-1, 4px) var(--role-space-2, 8px);
   }
   .survey-result p {
     margin: 0;

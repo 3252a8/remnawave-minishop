@@ -4,6 +4,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import {
   BACK,
   card,
+  closeMedia,
+  mediaWindow,
+  openMedia,
   changeSettings,
   changeStored,
   drawn,
@@ -62,7 +65,7 @@ test("a copied built-in template is edited, previewed, saved and activated", asy
   );
   // The list of screens picks the screen the preview shows; the tab stays.
   await openStep(editor, "tariff_change");
-  await expect(tabOf(editor, "Оформление")).toHaveAttribute("data-state", "active");
+  await expect(tabOf(editor, "Фон и постановка")).toHaveAttribute("data-state", "active");
   await expect(preview.locator(".checkout-layout-preview")).toHaveAttribute(
     "data-scenario",
     "tariff_change"
@@ -94,7 +97,7 @@ test("unsaved changes ask before leaving and built-ins open read-only", async ({
   const library = page.locator("[data-checkout-layouts]");
   const editor = await editTemplate(page, "Моя витрина");
   await openStep(editor, "first_purchase");
-  await slide(editor, "Плотность", "Плотно");
+  await slide(editor, "Размер заголовка", "Огромный");
   await editor.getByRole("button", { name: BACK }).click();
   const confirm = page.getByRole("dialog", { name: "Выйти без сохранения?" });
   await confirm.getByRole("button", { name: "Остаться" }).click();
@@ -339,7 +342,8 @@ test("the editor keeps keyboard focus and its header in place", async ({ page })
     mimeType: "image/svg+xml",
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'),
   });
-  await expect(editor.locator('[data-tariff="standard"] img')).toHaveCount(1);
+  await expect(editor.locator('[data-tariff="standard"] .cb-look-head img')).toHaveCount(1);
+  await expect(editor.locator('[data-tariff="standard"] [data-media-place] img')).toHaveCount(1);
   expect(await editor.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThan(2);
   await expect(editor.getByRole("button", { name: BACK })).toBeInViewport();
 
@@ -360,7 +364,7 @@ test("a rejected save points at the failed tariff", async ({ page }) => {
   });
   const editor = await editTemplate(page, "Моя витрина");
   await openStep(editor, "first_purchase");
-  await slide(editor, "Плотность", "Плотно");
+  await slide(editor, "Размер заголовка", "Огромный");
   await saveButton(editor).click();
   const alert = editor.locator(".cb-editor-alert");
   await expect(alert).toHaveText(
@@ -403,6 +407,49 @@ test("the preview stays beside the settings on a tablet", async ({ page }) => {
   await expect(tabOf(editor, "Окно")).toBeInViewport();
   await expect(editor.locator(".cb-preview-devices")).toBeInViewport();
   expect((await editor.locator(".cb-editor-aside").boundingBox())?.y).toBe(aside?.y);
+});
+
+test("what was clicked stays in place while the columns change longer than usual", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(url);
+  // A busy renderer: the columns take their new widths long after the half second
+  // the editor waits at least.
+  await page.addStyleTag({
+    content: `.cb-editor, .dialog-card.admin-dialog.cb-editor-dialog {
+      transition-duration: 1600ms !important;
+    }`,
+  });
+  const editor = await editTemplate(page, "Призма");
+  await openStep(editor, "renewal");
+  const pane = editor.locator(".cb-editor");
+  const settings = editor.locator(".cb-editor-main");
+  const choice = editor.getByRole("button", { name: "По центру", exact: true });
+  await choice.scrollIntoViewIfNeeded();
+  const before = (await choice.boundingBox())!.y;
+  const wide = (await settings.boundingBox())!.width;
+  await choice.click();
+  await expect(pane).toHaveAttribute("data-preview", "wide");
+  // The settings narrow all the way, and only then the place is measured.
+  await expect
+    .poll(async () => (await settings.boundingBox())!.width, { timeout: 5_000 })
+    .toBeLessThan(wide - 100);
+  await expect
+    .poll(
+      async () => {
+        const first = (await settings.boundingBox())!.width;
+        await page.waitForTimeout(150);
+        return first - (await settings.boundingBox())!.width;
+      },
+      { timeout: 5_000 }
+    )
+    .toBe(0);
+  await page.waitForTimeout(100);
+  expect(Math.abs((await choice.boundingBox())!.y - before)).toBeLessThan(4);
+  await expect(choice).toBeInViewport();
+  expect(errors).toEqual([]);
 });
 
 test("a computer in the preview is large enough to read, and shows the real window", async ({
@@ -640,7 +687,7 @@ test("every screen has the same four tabs and only what acts on it", async ({ pa
     await expect(editor.getByRole("tab")).toHaveText([
       /^Окно/,
       /^Порядок/,
-      /^Оформление/,
+      /^Фон и постановка/,
       /^Поведение/,
     ]);
     // No screen waits for a switch: everything on it can be changed at once.
@@ -675,6 +722,7 @@ test("renewal's own price size leaves purchase as it is", async ({ page }) => {
 
   // Nothing is switched off: the slider starts at purchase's value and simply moves.
   await openStep(editor, "renewal");
+  await openTab(editor, "Окно");
   await expect(size).toHaveAttribute("aria-valuetext", "Крупный");
   await slide(editor, "Размер цен", "Мелкий");
   await expect.poll(fontSize).toBe("22px");
@@ -733,7 +781,7 @@ test("a window of its own stays when purchase changes, and goes back in one tap"
   const undo = editor.getByRole("button", { name: "Отменить" });
   await expect(undo).toBeFocused();
   // The other tabs were left alone.
-  await expect(tabOf(editor, "Оформление").locator("[data-changed]")).toHaveCount(1);
+  await expect(tabOf(editor, "Фон и постановка").locator("[data-changed]")).toHaveCount(1);
   await undo.click();
   await expect(preview).toHaveAttribute("data-window", "page");
   await expect(tabOf(editor, "Окно")).toBeFocused();
@@ -890,11 +938,11 @@ test("order and look differ and go back to purchase separately", async ({ page }
   await editor.getByRole("button", { name: "Опустить «Промокод»" }).click();
   expect(await dots()).toEqual(["Порядок"]);
   await setView(editor, "periods", "cards");
-  expect(await dots()).toEqual(["Порядок", "Оформление"]);
+  expect(await dots()).toEqual(["Порядок", "Фон и постановка"]);
 
   await openTab(editor, "Порядок");
   await editor.locator("[data-restore]").click();
-  expect(await dots()).toEqual(["Оформление"]);
+  expect(await dots()).toEqual(["Фон и постановка"]);
   const periods = await openPart(editor, "periods");
   await expect(card(periods, "cards")).toHaveAttribute("aria-pressed", "true");
   // Purchase's other looks still come through.
@@ -910,49 +958,28 @@ test("order and look differ and go back to purchase separately", async ({ page }
   expect(errors).toEqual([]);
 });
 
-test("vibration is set per screen and the phone answers with it", async ({ page }) => {
+test("vibration is the theme's, a template's own stored one still answers", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(url);
+  await storeDemo(page);
+  type Layout = {
+    haptics?: string;
+    scenarios: Record<string, Record<string, unknown> | undefined>;
+  };
+  await changeStored(page, (layout: Layout) => {
+    layout.haptics = "off";
+    layout.scenarios.gift = { ...layout.scenarios.gift, haptics: "medium" };
+  });
   const editor = await editTemplate(page, "Моя витрина");
   const preview = editor.locator(".cb-preview");
-  await page.evaluate(() => {
-    const taps: string[] = [];
-    Object.assign(window, {
-      taps,
-      Telegram: {
-        WebApp: { HapticFeedback: { impactOccurred: (style: string) => taps.push(style) } },
-      },
-    });
-  });
-  const taps = () => page.evaluate(() => (window as unknown as { taps: string[] }).taps);
-
   await openStep(editor, "first_purchase");
   await openTab(editor, "Поведение");
-  await expect(editor.getByText("На телефонах в Telegram")).toBeVisible();
-  await slide(editor, "Вибрация", "Нет");
+  // The template editor no longer sets it: the theme does.
+  await expect(slider(editor, "Вибрация")).toHaveCount(0);
+  await expect(editor.locator('[data-section="theme-motion"]')).toBeVisible();
   await expect(preview).toHaveAttribute("data-haptics", "off");
-  await slide(editor, "Вибрация", "Сильная");
-  await expect.poll(taps).toEqual(["heavy"]);
-  await slide(editor, "Вибрация", "Нет");
-
   await openStep(editor, "gift");
-  await expect(preview).toHaveAttribute("data-haptics", "off");
-  await slide(editor, "Вибрация", "Заметная");
   await expect(preview).toHaveAttribute("data-haptics", "medium");
-  await openStep(editor, "renewal");
-  await expect(preview).toHaveAttribute("data-haptics", "off");
-
-  await saveEditor(editor);
-  const saved = await storedLayout(page, "my-showcase");
-  expect(saved?.haptics).toBe("off");
-  expect(saved?.scenarios.gift?.haptics).toBe("medium");
-  expect(saved?.scenarios.renewal).toBeUndefined();
-
-  // Going back drops exactly this tab: the gift keeps its own look.
-  await openStep(editor, "gift");
-  await editor.locator("[data-restore]").click();
-  await expect(preview).toHaveAttribute("data-haptics", "off");
-  await expect(stepState(editor, "gift")).toHaveText("Есть отличия");
   expect(errors).toEqual([]);
 });
 
@@ -974,11 +1001,11 @@ test("a rejected field opens its screen, tab and block", async ({ page }) => {
   });
   let editor = await editTemplate(page, "Моя витрина");
   await openStep(editor, "first_purchase");
-  await slide(editor, "Плотность", "Плотно");
+  await slide(editor, "Размер заголовка", "Огромный");
   await saveButton(editor).click();
   const alert = editor.locator(".cb-editor-alert");
   await expect(alert).toHaveText(
-    "Шаблон не прошёл проверку: экран «Продление», вкладка «Оформление», поле scenarios.renewal.blocks.1.view"
+    "Шаблон не прошёл проверку: экран «Продление», вкладка «Фон и постановка», поле scenarios.renewal.blocks.1.view"
   );
   const renewal = editor.locator('.cb-rail-item[data-step="renewal"]');
   await expect(renewal).toHaveAttribute("aria-current", "page");
@@ -1005,10 +1032,10 @@ test("a rejected field opens its screen, tab and block", async ({ page }) => {
   });
   editor = await editTemplate(page, "Моя витрина");
   await openStep(editor, "gift");
-  await slide(editor, "Плотность", "Плотно");
+  await slide(editor, "Размер заголовка", "Огромный");
   await saveButton(editor).click();
   await expect(alert).toHaveText(
-    "Шаблон не прошёл проверку: экран «Покупка», вкладка «Оформление», поле blocks.1.view"
+    "Шаблон не прошёл проверку: экран «Покупка», вкладка «Фон и постановка», поле blocks.1.view"
   );
   await expect(part).toHaveClass(/has-error/);
   await expect(part.locator(".cb-part-body")).toBeInViewport();
@@ -1088,7 +1115,7 @@ test("a screen takes its design from any other template", async ({ page }) => {
   // The showcase has add-on cards of its own; without them the screen repeats purchase.
   await expect(line).toHaveText("Есть отличия");
   await expect(addons).toHaveAttribute("data-view", "cards");
-  await openTab(editor, "Оформление");
+  await openTab(editor, "Фон и постановка");
   await editor.locator("[data-restore]").click();
   await expect(line).toHaveText("Как в «Покупке»");
   await expect(preview).toHaveAttribute("data-window", "sheet");
@@ -1213,14 +1240,6 @@ test("the description is edited in any template's editor, its block leads there"
 
 test("the editor saves and drops only its own store settings", async ({ page }) => {
   await page.goto(url);
-  await page.locator(".appearance-preferences-trigger").click();
-  const compactHome = page.getByRole("switch", { name: "Компактная главная ЛК" });
-  const initial = await compactHome.getAttribute("aria-checked");
-  const changed = initial === "true" ? "false" : "true";
-  await compactHome.click();
-  const unsaved = page.locator(".appearance-unsaved-note");
-  await expect(unsaved).toBeVisible();
-
   const editor = await editTemplate(page, "Моя витрина");
   const text = editor.getByRole("textbox", { name: "Описание подписки (RU)" });
   await text.fill("Черновик");
@@ -1236,12 +1255,7 @@ test("the editor saves and drops only its own store settings", async ({ page }) 
   await text.fill("Готово");
   await saveEditor(editor);
   await editor.getByRole("button", { name: "Назад к оформлению покупки" }).click();
-  // The page's own change is neither saved nor lost.
-  await expect(unsaved).toBeVisible();
-  await expect(compactHome).toHaveAttribute("aria-checked", changed);
   await page.reload();
-  await page.locator(".appearance-preferences-trigger").click();
-  await expect(compactHome).toHaveAttribute("aria-checked", String(initial));
   await editTemplate(page, "Моя витрина");
   await expect(text).toHaveValue("Готово");
 });
@@ -1275,12 +1289,8 @@ test("classic keeps its store settings and saves the rest as the shop's own", as
   const errors = watchErrors(page);
   await page.goto(url);
   const library = page.locator("[data-checkout-layouts]");
-  // They are not among the general appearance settings.
-  await page.locator(".appearance-preferences-trigger").click();
-  await expect(
-    page.getByRole("switch", { name: "JavaScript темы для администраторов" })
-  ).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Плавная смена цифр" })).toHaveCount(0);
+  // «Appearance» has no settings of its own besides the editors.
+  await expect(page.locator(".appearance-preferences-trigger")).toHaveCount(0);
 
   const editor = await editTemplate(page, "Классический");
   const shop = editor.locator('[data-section="classic"]');
@@ -1376,11 +1386,19 @@ test("classic keeps its store settings and saves the rest as the shop's own", as
   expect(errors).toEqual([]);
 });
 
-test("rolling digits are every template's own choice, screen by screen", async ({ page }) => {
+test("rolling digits are a template's stored choice until the theme says", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(url);
+  await storeDemo(page);
+  type Layout = {
+    animate_values?: boolean;
+    scenarios: Record<string, Record<string, unknown> | undefined>;
+  };
+  await changeStored(page, (layout: Layout) => {
+    layout.animate_values = false;
+    layout.scenarios.renewal = { ...layout.scenarios.renewal, animate_values: true };
+  });
   const editor = await editTemplate(page, "Моя витрина");
-  const digits = editor.getByRole("switch", { name: "Плавная смена цифр" });
   const rolling = () =>
     editor
       .locator(".checkout-layout-preview number-flow-svelte")
@@ -1388,41 +1406,10 @@ test("rolling digits are every template's own choice, screen by screen", async (
       .evaluate((node) => (node as unknown as { animated: boolean }).animated);
   await openStep(editor, "first_purchase");
   await openTab(editor, "Поведение");
-  await expect(digits).toBeChecked();
-  expect(await rolling()).toBe(true);
-
-  // Without animation nothing rolls; the choice comes back with the animation.
-  await slide(editor, "Анимации", "Нет");
-  await expect(digits).toHaveCount(0);
-  expect(await rolling()).toBe(false);
-  await slide(editor, "Анимации", "Сдержанные");
-  await expect(digits).toBeChecked();
-  await digits.click();
-  expect(await rolling()).toBe(false);
-
-  // Renewal keeps its own answer.
+  await expect(editor.getByRole("switch", { name: "Плавная смена цифр" })).toHaveCount(0);
+  await expect.poll(rolling).toBe(false);
   await openStep(editor, "renewal");
-  await expect(digits).not.toBeChecked();
-  await digits.click();
-  expect(await rolling()).toBe(true);
-  for (const screen of ["tariff_change", "addon", "balance_topup", "gift"]) {
-    await openStep(editor, screen);
-    await expect(digits).toHaveCount(1);
-  }
-  // Without the new limit a tariff change and an add-on purchase only swap their prices.
-  await openStep(editor, "tariff_change");
-  await setView(editor, "compare", "table");
-  await openTab(editor, "Поведение");
-  await expect(digits).toHaveCount(0);
-  await openStep(editor, "addon");
-  await openPart(editor, "addons");
-  await editor.getByRole("switch", { name: "Показывать, что получится" }).click();
-  await openTab(editor, "Поведение");
-  await expect(digits).toHaveCount(0);
-  await saveEditor(editor);
-  const saved = await storedLayout(page, "my-showcase");
-  expect([saved?.motion, saved?.animate_values]).toEqual(["subtle", false]);
-  expect(saved?.scenarios.renewal).toEqual({ animate_values: true });
+  await expect.poll(rolling).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -1616,8 +1603,10 @@ test("the window is lit and split in two columns only where that works", async (
   const light = segment(editor, "Фон окна", "Свет");
 
   await openStep(editor, "first_purchase");
+  await openTab(editor, "Фон и постановка");
   await expect(light).toHaveAttribute("aria-pressed", "true");
   await expect(preview).toHaveAttribute("data-backdrop", "tariff");
+  await openTab(editor, "Окно");
   await expect(wideHint).toHaveCount(0);
   await expect(names).toHaveText([
     "Шторка",
@@ -1634,13 +1623,16 @@ test("the window is lit and split in two columns only where that works", async (
 
   // A top-up has no second column and no tariff to take the colour from.
   await openStep(editor, "balance_topup");
+  await openTab(editor, "Окно");
   await expect(names).toHaveText(["Шторка", "По центру", "Во весь экран", "Рисунок и заказ"]);
   await expect(card(desktop, "center")).toHaveAttribute("aria-pressed", "true");
   await expect(preview).toHaveAttribute("data-window", "center");
+  await openTab(editor, "Фон и постановка");
   await expect(editor.getByText("В цвет темы: тарифа на этом экране нет")).toBeVisible();
 
   // A gift without the light; the others keep repeating purchase.
   await openStep(editor, "gift");
+  await openTab(editor, "Фон и постановка");
   await segment(editor, "Фон окна", "Нет").click();
   await expect(preview).toHaveAttribute("data-backdrop", "none");
   await openStep(editor, "renewal");
@@ -1652,8 +1644,9 @@ test("the window is lit and split in two columns only where that works", async (
   expect(saved?.scenarios.gift?.backdrop).toBe("none");
   expect(saved?.scenarios.renewal).toBeUndefined();
 
-  // Back to purchase in one step, light included.
+  // Back to purchase in one step: the light is the tab of the background.
   await openStep(editor, "gift");
+  await openTab(editor, "Фон и постановка");
   await editor.locator("[data-restore]").click();
   await expect(preview).toHaveAttribute("data-backdrop", "tariff");
   await expect(preview).toHaveAttribute("data-window", "wide");
@@ -1792,6 +1785,7 @@ test("a compact copy takes the showcase's pieces and keeps them through a file",
   let editor = await copyTemplate(page, "Компактный");
   await openStep(editor, "first_purchase");
   // The mix of the mockup: light, the best value period large, the total in a bar.
+  await openTab(editor, "Фон и постановка");
   await segment(editor, "Фон окна", "Свет").click();
   await setView(editor, "summary", "bar");
   await setView(editor, "periods", "featured");
@@ -1929,12 +1923,9 @@ for (const [template, width] of [
         return [...new Set(found)];
       });
     expect(await problems(), "template").toEqual([]);
-    await editor
-      .locator(".cb-look")
-      .first()
-      .getByRole("button", { name: /^Выбрать из набора/ })
-      .click();
-    await expect(editor.locator(".cb-picture-choice").first()).toBeVisible();
+    await openMedia(editor.locator(".cb-look").first(), "pictures");
+    await expect(mediaWindow(page).locator(".cb-picture-choice").first()).toBeVisible();
+    await closeMedia(page);
     expect(await problems(), "the set of pictures").toEqual([]);
     for (const [step, block] of [
       ["first_purchase", "tariffs"],

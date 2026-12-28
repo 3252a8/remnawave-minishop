@@ -28,9 +28,16 @@ from pathlib import Path
 import pytest
 
 
+@pytest.fixture(scope="session")
+def _shop_themes(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The default folder of themes: not the ``data/themes`` of the developer's own shop."""
+    return Path(tmp_path_factory.mktemp("themes"))
+
+
 @pytest.fixture(autouse=True)
-def _default_required_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+def _default_required_settings(monkeypatch: pytest.MonkeyPatch, _shop_themes: Path) -> None:
     defaults = {
+        "WEBAPP_THEMES_DIR": str(_shop_themes),
         "POSTGRES_USER": "app_user",
         "POSTGRES_PASSWORD": "app_password",
         "BOT_TOKEN": "1234567890:AA_secret_bot_token_value",

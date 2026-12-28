@@ -98,7 +98,7 @@
       </div>
     {/if}
 
-    <Card compact class="status-overview status-tone-{status.status}">
+    <Card compact data-part="status.overview" class="status-overview status-tone-{status.status}">
       <div class="status-overview-icon"><Activity size={22} /></div>
       <div class="status-overview-line">
         <h2>{t(`wa_server_status_state_${status.status}`, {}, status.status)}</h2>
@@ -116,7 +116,7 @@
       <section class="status-section">
         <h2>{t("wa_server_status_incidents", {}, "Incidents")}</h2>
         {#each status.incidents as incident}
-          <Card class="status-incident">
+          <Card data-part="status.incident" class="status-incident">
             <div>
               <strong>{incident.title}</strong><span
                 >{t(`wa_server_status_state_${incident.status}`, {}, incident.status)}</span
@@ -133,7 +133,7 @@
       {#each status.groups as group}
         <section class="status-section">
           <h2>{group.name}</h2>
-          <Card class="status-group">
+          <Card data-part="status.group" class="status-group">
             {#each group.items as item}
               <div class="status-item">
                 <AttentionDot position="inline" class="status-dot status-item-{item.status}" />
@@ -305,7 +305,7 @@
   .status-stale {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     padding: 10px 12px;
     border-radius: var(--radius-inner);
     color: #9a6700;
@@ -314,7 +314,7 @@
   }
   .status-section {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   .status-section > h2 {
     padding-left: 3px;
@@ -409,7 +409,7 @@
     display: grid;
     place-items: center;
     align-content: center;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     text-align: center;
   }
   :global(.status-error.card) {
@@ -419,7 +419,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     padding: 2px;
   }
   :global(.status-spinning) {
@@ -437,7 +437,7 @@
   }
   @media (max-width: 390px) {
     .status-layout {
-      gap: 12px;
+      gap: var(--role-space-3, 12px);
     }
     .status-footer {
       align-items: stretch;

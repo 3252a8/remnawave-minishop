@@ -1,0 +1,158 @@
+/* The rings: the term outside, the traffic inside, in the look of the theme's bars. */
+.home-ring {
+  --ring: 132px;
+  --sub-term: var(--accent-readable, var(--accent));
+  --sub-traffic: color-mix(in srgb, var(--accent-readable, var(--accent)) 46%, var(--text));
+  display: grid;
+  grid-template-columns: var(--ring) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sub-apart) 18px;
+}
+
+.home-rings {
+  position: relative;
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  width: var(--ring);
+  aspect-ratio: 1;
+}
+
+.home-arc {
+  --line: clamp(6px, var(--theme-progress-height, 8px), 10px);
+  position: absolute;
+  inset: 0;
+  clip-path: circle(50%);
+  background: conic-gradient(var(--arc) calc(var(--share) * 1turn), var(--sub-track) 0);
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - var(--line) - 0.5px),
+    #000 calc(100% - var(--line))
+  );
+}
+
+.home-arc.is-term {
+  --arc: var(--sub-term);
+}
+
+.home-arc.is-traffic {
+  --arc: var(--sub-traffic);
+}
+
+.home-arc.is-warn {
+  --arc: var(--sub-warn);
+}
+
+.home-arc.is-traffic:not(.is-alone) {
+  inset: calc(var(--line) + 4px);
+}
+
+:is([data-progress="segments"], [data-progress="dashes"], [data-progress="blocks"]) .home-arc {
+  --step: 12deg;
+  mask:
+    radial-gradient(
+      closest-side,
+      transparent calc(100% - var(--line) - 0.5px),
+      #000 calc(100% - var(--line))
+    ),
+    repeating-conic-gradient(
+      #000 0 calc(var(--step) - 2.6deg),
+      transparent calc(var(--step) - 2.6deg) var(--step)
+    );
+  mask-composite: intersect;
+}
+
+[data-progress="dashes"] .home-arc {
+  --step: 8deg;
+}
+
+.home-ring-term {
+  display: grid;
+  justify-items: center;
+  line-height: 1.05;
+}
+
+.home-ring-term b {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(
+    18px,
+    calc(var(--ring) * 0.55 / (var(--letters) * var(--sub-digit, 0.62))),
+    calc(var(--ring) * 0.28)
+  );
+  letter-spacing: -0.02em;
+}
+
+.home-ring-term span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.home-ring-term.is-warn span {
+  color: inherit;
+}
+
+.home-ring-text {
+  align-self: end;
+  min-width: 0;
+}
+
+.home-ring > .home-act {
+  align-self: start;
+}
+
+.home-ring:not(:has(> .home-act)) .home-ring-text {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+@container (min-width: 440px) {
+  .home-ring {
+    grid-template-columns: var(--ring) minmax(0, 1fr) auto;
+    column-gap: 22px;
+  }
+
+  .home-ring > .home-ring-text {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+
+  .home-ring > .home-act {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+
+  .home-ring .home-name {
+    font-size: 20px;
+  }
+}
+
+@container (max-width: 299.98px) {
+  .home-ring {
+    --ring: 98px;
+    column-gap: 14px;
+  }
+
+  .home-ring > .home-rings,
+  .home-ring > .home-ring-text {
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .home-ring > .home-act {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+
+@container (max-width: 199.98px) {
+  .home-ring {
+    --ring: min(116px, 100cqi);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .home-ring > .home-ring-text {
+    grid-row: 2;
+    justify-self: stretch;
+  }
+}

@@ -10,7 +10,12 @@ import {
 } from "../../webapp/themeApiPaths";
 import type { ApiClient } from "../../webapp/publicApi";
 import { adminErrorMessage } from "../errors";
-import { normalizeThemeImportFailure, type ThemeImportFailure } from "../themeImportReport.js";
+import { changedElsewhere } from "../themeBuilderApi";
+import {
+  normalizeThemeImportFailure,
+  refusedThemeFiles,
+  type ThemeImportFailure,
+} from "../themeImportReport.js";
 
 export type ThemeInstallation = components["schemas"]["ThemeInstallation"];
 export type ThemeImport = components["schemas"]["ImportRecord"];
@@ -30,6 +35,8 @@ export function createThemeLibraryStore(options: {
   let writable = $state(true);
   let busy = $state(false);
   let error = $state("");
+  /** Why the library itself could not be read; goes with the next reading. */
+  let unread = $state("");
   let failure = $state<ThemeImportFailure | null>(null);
   let operation = $state<ThemeImport | null>(null);
   let idempotencyKey = "";
@@ -43,17 +50,25 @@ export function createThemeLibraryStore(options: {
     );
   }
   async function load() {
-    const result = await api("/admin/themes/library");
-    if (!result?.ok) {
-      error = message(result);
+    try {
+      const result = await api("/admin/themes/library");
+      if (!result?.ok) throw result;
+      installations = result.installations || [];
+      generation = result.generation;
+      writable = result.writable;
+      unread = "";
+    } catch (cause) {
+      unread = message(cause);
+    }
+  }
+  /** Reads the library again; what could not be read is said on the page, not thrown. */
+  async function refresh() {
+    try {
+      await onChanged();
+    } catch (cause) {
+      unread = message(cause);
       return;
     }
-    installations = result.installations || [];
-    generation = result.generation;
-    writable = result.writable;
-  }
-  async function refresh() {
-    await onChanged();
     await load();
   }
   async function run(action: () => Promise<void>) {
@@ -68,6 +83,8 @@ export function createThemeLibraryStore(options: {
         failure = normalizeThemeImportFailure(cause);
         error = message(cause);
         flash(error);
+        // Another tab changed the library: it is read again, so the same step can be repeated.
+        if (changedElsewhere(cause)) await refresh();
       }
     } finally {
       busy = false;
@@ -123,16 +140,13 @@ export function createThemeLibraryStore(options: {
   }
   async function cancel() {
     pollController?.abort();
-    if (operation && operation.state !== "installed") {
-      const result = await api(buildThemeImportPath(operation.id), { method: "DELETE" });
-      if (!result?.ok) {
-        error = message(result);
-        return;
-      }
-    }
+    const left = operation;
     operation = null;
     error = "";
     failure = null;
+    // The window closes without an answer too: the server drops an import nobody finished.
+    if (left && left.state !== "installed")
+      await api(buildThemeImportPath(left.id), { method: "DELETE" }).catch(() => undefined);
   }
   async function install(choices: components["schemas"]["InstallChoice"][]) {
     let success = false;
@@ -149,12 +163,25 @@ export function createThemeLibraryStore(options: {
       if (!result?.ok) throw result;
       operation = { ...operation, state: "installed", installed: result.keys };
       await refresh();
+      const refused = refusedThemeFiles(result);
       flash(
-        at(
-          "appearance_demo_installed_notice",
-          { count: result.keys?.length || 0 },
-          "Themes installed: {count}."
-        )
+        refused.count
+          ? refused.templates
+            ? at(
+                "theme_templates_refused_notice",
+                { files: refused.templates },
+                "The theme is installed, but some of its purchase templates were not taken. {files}"
+              )
+            : at(
+                "theme_files_refused_notice",
+                { count: refused.count },
+                "The theme is installed; the media library did not take {count} of its pictures, so they are missing."
+              )
+          : at(
+              "appearance_demo_installed_notice",
+              { count: result.keys?.length || 0 },
+              "Themes installed: {count}."
+            )
       );
       success = true;
     });
@@ -162,17 +189,31 @@ export function createThemeLibraryStore(options: {
   }
   async function mutate(key: string, action: "remove" | "rollback") {
     let success = false;
+    const send = () =>
+      action === "remove"
+        ? api(buildThemeLibraryItemPath(key), {
+            method: "DELETE",
+            body: JSON.stringify({ expected_generation: generation }),
+          })
+        : api(buildThemeRollbackPath(key), {
+            method: "POST",
+            body: JSON.stringify({ expected_generation: generation }),
+          });
+    /** The version of the theme the owner decided about. */
+    const version = () => {
+      const item = installations.find((entry) => entry.key === key);
+      return `${item?.digest} ${item?.metadata?.version}`;
+    };
     await run(async () => {
-      const result =
-        action === "remove"
-          ? await api(buildThemeLibraryItemPath(key), {
-              method: "DELETE",
-              body: JSON.stringify({ expected_generation: generation }),
-            })
-          : await api(buildThemeRollbackPath(key), {
-              method: "POST",
-              body: JSON.stringify({ expected_generation: generation }),
-            });
+      const seen = version();
+      let result = await send();
+      if (!result?.ok && changedElsewhere(result)) {
+        // The library changed, not this theme (a new picture of its card, another theme made
+        // active): the step is what the owner meant, and goes again.
+        await refresh();
+        if (version() !== seen) throw result;
+        result = await send();
+      }
       if (!result?.ok) throw result;
       await refresh();
       success = true;
@@ -194,7 +235,11 @@ export function createThemeLibraryStore(options: {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = newKey ? newKey + ".zip" : "minishop-themes.zip";
+      const only = keys.length === 1 ? newKey || keys[0] : "";
+      const version = installations.find((item) => item.key === keys[0])?.version;
+      anchor.download = only
+        ? [only, version].filter(Boolean).join("-") + ".zip"
+        : "minishop-themes.zip";
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
     });
@@ -233,7 +278,9 @@ export function createThemeLibraryStore(options: {
     if (!result?.ok) throw result;
     const previewUrl = result.preview_url;
     if (typeof previewUrl !== "string") throw { error: "theme_preview_invalid" };
-    await load();
+    // The picture made a new state of the library: the catalogue is read with it, or the next
+    // step (making the theme active) would be sent against the old state and refused.
+    await refresh();
     return previewUrl;
   }
   return {
@@ -250,7 +297,7 @@ export function createThemeLibraryStore(options: {
       return busy;
     },
     get error() {
-      return error;
+      return error || unread;
     },
     get failure() {
       return failure;

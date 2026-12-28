@@ -28,6 +28,8 @@ class CheckoutLayoutRecord(Base):
     name: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     based_on: Mapped[str | None] = mapped_column(String(40))
     layout: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # NULL: made in this shop; `theme:<key>/<file>`: installed from that file of a theme.
+    origin: Mapped[str | None] = mapped_column(String(80), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

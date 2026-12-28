@@ -512,6 +512,28 @@ def test_legacy_kuma_slug_override_is_applied_but_not_admin_editable() -> None:
     assert svc.get_field_by_key("SERVER_STATUS_KUMA_SLUG") is None
 
 
+@pytest.mark.parametrize(
+    "key", ["WEBAPP_COMPACT_HOME_ENABLED", "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE"]
+)
+@pytest.mark.parametrize(("stored", "expected"), [("true", True), ("false", False), ("0", False)])
+def test_settings_moved_into_themes_left_the_manifest_but_reach_the_move(
+    key: str, stored: str, expected: bool
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        BOT_TOKEN="token",
+        POSTGRES_USER="app_user",
+        POSTGRES_PASSWORD="app_password",
+        **{key: not expected},
+    )
+
+    applied, skipped = svc._apply_overrides(settings, {key: stored})
+
+    assert applied == [key] and skipped == []
+    assert getattr(settings, key) is expected
+    assert svc.get_field_by_key(key) is None
+
+
 def test_google_oidc_admin_overrides_apply_without_a_restart(_memory_overrides) -> None:
     settings = Settings(
         _env_file=None,

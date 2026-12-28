@@ -1,0 +1,61 @@
+/*
+ * The picture of a block (lib/theme/blockPicture.ts) on its card, under the content. The card
+ * gets the files and their places as variables (webapp/blockPictureView.ts) once they are
+ * drawn; the layer is the card's own ::before (or ::after, where Windows 95 has a
+ * caption in the first: data-picture-layer), cut by its radius: it moves nothing, takes no
+ * tap, and lies over the card's surface — glass too — and under the tint of its outline. What
+ * is under the words is quiet already: in a figure itself, its light behind it; over a flat
+ * picture as a veil, and in the mask of its band.
+ */
+@layer core.looks {
+  [data-block-picture] {
+    position: relative;
+    isolation: isolate;
+  }
+  [data-block-picture]:not([data-picture-layer])::before,
+  [data-block-picture][data-picture-layer]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    /* A caption of Windows 95 left empty is this layer too: none of its box stays. */
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border: 0;
+    border-radius: inherit;
+    opacity: var(--block-picture-strength);
+    pointer-events: none;
+    animation: block-picture-in 0.4s ease backwards;
+  }
+  [data-block-picture="figure"]:not([data-picture-layer])::before,
+  [data-block-picture="figure"][data-picture-layer]::after {
+    background:
+      var(--block-picture) var(--block-picture-place) no-repeat,
+      var(--block-picture-over) var(--block-picture-over-place) no-repeat;
+  }
+  [data-block-picture="flat"]:not([data-picture-layer])::before,
+  [data-block-picture="flat"][data-picture-layer]::after {
+    background:
+      var(--block-picture-over) var(--block-picture-over-place) no-repeat,
+      var(--block-picture) var(--block-picture-place) no-repeat;
+    -webkit-mask: var(--block-picture-mask) var(--block-picture-over-place) no-repeat;
+    mask: var(--block-picture-mask) var(--block-picture-over-place) no-repeat;
+  }
+  /* A poster is a picture already: the chosen one stands over its scene, under its words. */
+  [data-block-picture] > .home-print-picture {
+    z-index: -2;
+  }
+  @keyframes block-picture-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-block-picture]:not([data-picture-layer])::before,
+    [data-block-picture][data-picture-layer]::after {
+      animation: none;
+    }
+  }
+}

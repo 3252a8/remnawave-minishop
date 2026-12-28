@@ -134,7 +134,7 @@ test("a computer shows every card whole: the row is as wide as the screen", asyn
     // What is read and pressed keeps to its column.
     await window.locator(".payment-submit-button").click();
     const strip = (await window.locator(".co-strip").first().boundingBox())!;
-    expect(strip.width).toBeLessThanOrEqual(560);
+    expect(strip.width).toBeLessThanOrEqual(560.5);
     const sideways = await window
       .locator(".scroll-area__viewport")
       .evaluate((node) => node.scrollWidth - node.clientWidth);

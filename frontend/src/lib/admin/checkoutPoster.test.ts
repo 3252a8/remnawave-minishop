@@ -12,12 +12,13 @@ import {
   offersSwitcher,
   pictureChoices,
 } from "./checkoutLayoutEditorBlocks";
-import { openTemplate, resetTab, takeScreenFrom } from "./checkoutEdits";
+import { dropScreenStyle, openTemplate, resetTab, takeScreenFrom } from "./checkoutEdits";
 import { orderContext, orderPlan } from "./checkoutOrder";
 import {
   offersObjectMotion,
   changedTabs,
   errorPlace,
+  hasLegacyScreenStyle,
   offersPriceSize,
   patchScreen,
   sameScreen,
@@ -27,13 +28,16 @@ const builtin = (key: string): CheckoutLayout => builtinCheckoutLayout(key)!;
 
 describe("the picture and the surface of a screen", () => {
   it("are kept on it only while they differ from purchase", () => {
+    // Lines on one screen are a look of its own from schema 1: drawn, not edited.
     const lined = patchScreen(builtin("compact"), "gift", { surface: { edges: "lines" } });
     expect(lined.scenarios.gift).toEqual({ surface: { edges: "lines" } });
-    expect(changedTabs(lined, "gift")).toMatchObject({ look: true, window: false });
-    expect(resolveCheckoutScenario(lined, "gift").surface.palette).toBe("theme");
+    expect(changedTabs(lined, "gift")).toMatchObject({ look: false, window: false });
+    expect(hasLegacyScreenStyle(lined, "gift")).toBe(true);
+    expect(resolveCheckoutScenario(lined, "gift", null).surface.edges).toBe("lines");
+    expect(resolveCheckoutScenario(lined, "gift", null).surface.palette).toBe("theme");
     const back = patchScreen(lined, "gift", { surface: { edges: "cards" } });
     expect(back.scenarios.gift).toBeUndefined();
-    expect(resetTab(openTemplate(lined), "gift", "look").layout.scenarios.gift).toBeUndefined();
+    expect(dropScreenStyle(openTemplate(lined), "gift").layout.scenarios.gift).toBeUndefined();
   });
 
   it("follow purchase where they were the same", () => {
@@ -47,10 +51,10 @@ describe("the picture and the surface of a screen", () => {
 
   it("count as a difference of the window only while a picture is drawn", () => {
     const poster = builtin("poster");
-    expect(changedTabs(poster, "renewal").window).toBe(true);
+    expect(changedTabs(poster, "renewal").look).toBe(true);
     const plain = patchScreen(poster, "first_purchase", { backdrop: "none" });
     expect(changedTabs(plain, "renewal").window).toBe(false);
-    const reset = resetTab(openTemplate(poster), "renewal", "window").layout;
+    const reset = resetTab(openTemplate(poster), "renewal", "look").layout;
     expect(resolveCheckoutScenario(reset, "renewal").picture).toBe("tariff");
   });
 
@@ -58,12 +62,15 @@ describe("the picture and the surface of a screen", () => {
     const compact = openTemplate(builtin("compact"));
     const taken = takeScreenFrom(compact, "balance_topup", builtin("poster")).layout;
     expect(sameScreen(taken, "balance_topup", builtin("poster"))).toBe(true);
+    // The poster's style stays the poster's: the screen takes the compact's own.
+    expect(resolveCheckoutScenario(taken, "balance_topup", null).surface.palette).toBe("theme");
     expect(resolveCheckoutScenario(taken, "balance_topup").picture).toBe("builtin:sun");
     expect(resolveCheckoutScenario(taken, "gift").backdrop).toBe("none");
   });
 
   it("have a place in the editor for a refused value", () => {
-    expect(errorPlace("scenarios.gift.picture")).toMatchObject({ step: "gift", tab: "window" });
+    expect(errorPlace("scenarios.gift.picture")).toMatchObject({ step: "gift", tab: "look" });
+    expect(errorPlace("special_style.palette")).toMatchObject({ step: "style", tab: null });
     expect(errorPlace("surface.edges")).toMatchObject({ step: "first_purchase", tab: "look" });
   });
 });

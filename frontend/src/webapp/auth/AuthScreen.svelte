@@ -250,7 +250,7 @@
           {t("wa_maintenance_description")}
         </StatusMessage>
       {/if}
-      <section class="card auth-card" style:height={authCardHeight}>
+      <section class="card auth-card" data-part-base="card" style:height={authCardHeight}>
         {#key passwordModeActive}
           <div
             class={`auth-mode-panel${passwordModeActive ? " auth-mode-panel-password" : ""}`}

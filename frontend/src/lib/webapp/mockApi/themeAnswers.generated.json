@@ -1,0 +1,433 @@
+{
+  "builtin": {
+    "builder": {
+      "based_on": "ascii",
+      "schema_version": 1,
+      "theme_api": 2
+    },
+    "builtin": "boolean",
+    "custom_css": "string",
+    "digest": "string",
+    "draft": "null",
+    "generation": "number",
+    "key": "string",
+    "migrated_css": "string",
+    "migrated_from": "string",
+    "migration": "null",
+    "ok": "boolean",
+    "package_description": {},
+    "revisions": []
+  },
+  "created": {
+    "generation": "number",
+    "keys": ["string"],
+    "ok": "boolean"
+  },
+  "draft": {
+    "builder": {
+      "based_on": "dark",
+      "name": "Night",
+      "schema_version": 1,
+      "style": {
+        "spacing": {
+          "inner": 3
+        }
+      },
+      "theme_api": 2
+    },
+    "custom_css": "string",
+    "migrated_css": "string",
+    "ok": "boolean",
+    "saved_at": "number"
+  },
+  "imported": {
+    "ok": "boolean",
+    "operation": {
+      "actor": "number",
+      "candidates": [
+        {
+          "compat": {
+            "classes_version": "string",
+            "core": "string",
+            "core_version": "string",
+            "counts": {
+              "absent": "number",
+              "contract": "number",
+              "missing": "number",
+              "other": "number",
+              "protected": "number",
+              "unprotected": "number"
+            },
+            "level": "string",
+            "theme_api": "number",
+            "warnings": "number"
+          },
+          "detail": "string",
+          "digest": "string",
+          "effects_digest": "string",
+          "error": "string",
+          "files": "number",
+          "key": "string",
+          "metadata": "object",
+          "path": "string",
+          "size": "number",
+          "theme": "object",
+          "warnings": []
+        }
+      ],
+      "created_at": "number",
+      "detail": "string",
+      "error": "string",
+      "generation": "number",
+      "id": "string",
+      "installed": [],
+      "source": {
+        "commit": "string",
+        "copied_from": "string",
+        "kind": "string",
+        "label": "string",
+        "migrated_from": "string",
+        "migration": "null",
+        "ref": "string",
+        "subdir": "string",
+        "url": "string"
+      },
+      "state": "string"
+    }
+  },
+  "installed": {
+    "generation": "number",
+    "keys": ["string"],
+    "ok": "boolean",
+    "refused_files": []
+  },
+  "library": {
+    "generation": "number",
+    "max_archive_bytes": "number",
+    "ok": "boolean",
+    "reason": "string",
+    "writable": "boolean"
+  },
+  "library: ascii": {
+    "can_rollback": "boolean",
+    "compat": {
+      "classes_version": "string",
+      "core": "string",
+      "core_version": "string",
+      "counts": {
+        "absent": "number",
+        "contract": "number",
+        "missing": "number",
+        "other": "number",
+        "protected": "number",
+        "unprotected": "number"
+      },
+      "level": "string",
+      "theme_api": "number",
+      "warnings": "number"
+    },
+    "digest": "string",
+    "effects_digest": "string",
+    "effects_enabled": "boolean",
+    "effects_policy": "number",
+    "has_builder": "boolean",
+    "has_hidden_look": "boolean",
+    "key": "string",
+    "managed": "boolean",
+    "metadata": "null",
+    "modified": "boolean",
+    "preview_url": "string",
+    "protected": "boolean",
+    "source": "null",
+    "version": "string"
+  },
+  "library: aurora": {
+    "can_rollback": "boolean",
+    "compat": {
+      "classes_version": "string",
+      "core": "string",
+      "core_version": "string",
+      "counts": {
+        "absent": "number",
+        "contract": "number",
+        "missing": "number",
+        "other": "number",
+        "protected": "number",
+        "unprotected": "number"
+      },
+      "level": "string",
+      "theme_api": "number",
+      "warnings": "number"
+    },
+    "digest": "string",
+    "effects_digest": "string",
+    "effects_enabled": "boolean",
+    "effects_policy": "number",
+    "has_builder": "boolean",
+    "has_hidden_look": "boolean",
+    "key": "string",
+    "managed": "boolean",
+    "metadata": "object",
+    "modified": "boolean",
+    "preview_url": "string",
+    "protected": "boolean",
+    "source": {
+      "commit": "string",
+      "copied_from": "string",
+      "kind": "string",
+      "label": "string",
+      "migrated_from": "string",
+      "migration": "null",
+      "ref": "string",
+      "subdir": "string",
+      "url": "string"
+    },
+    "version": "string"
+  },
+  "library: dark": {
+    "can_rollback": "boolean",
+    "compat": {
+      "classes_version": "string",
+      "core": "string",
+      "core_version": "string",
+      "counts": {
+        "absent": "number",
+        "contract": "number",
+        "missing": "number",
+        "other": "number",
+        "protected": "number",
+        "unprotected": "number"
+      },
+      "level": "string",
+      "theme_api": "number",
+      "warnings": "number"
+    },
+    "digest": "string",
+    "effects_digest": "string",
+    "effects_enabled": "boolean",
+    "effects_policy": "number",
+    "has_builder": "boolean",
+    "has_hidden_look": "boolean",
+    "key": "string",
+    "managed": "boolean",
+    "metadata": "null",
+    "modified": "boolean",
+    "preview_url": "string",
+    "protected": "boolean",
+    "source": "null",
+    "version": "string"
+  },
+  "library: night": {
+    "can_rollback": "boolean",
+    "compat": {
+      "classes_version": "string",
+      "core": "string",
+      "core_version": "string",
+      "counts": {
+        "absent": "number",
+        "contract": "number",
+        "missing": "number",
+        "other": "number",
+        "protected": "number",
+        "unprotected": "number"
+      },
+      "level": "string",
+      "theme_api": "number",
+      "warnings": "number"
+    },
+    "digest": "string",
+    "effects_digest": "string",
+    "effects_enabled": "boolean",
+    "effects_policy": "number",
+    "has_builder": "boolean",
+    "has_hidden_look": "boolean",
+    "key": "string",
+    "managed": "boolean",
+    "metadata": "object",
+    "modified": "boolean",
+    "preview_url": "string",
+    "protected": "boolean",
+    "source": {
+      "commit": "string",
+      "copied_from": "string",
+      "kind": "string",
+      "label": "string",
+      "migrated_from": "string",
+      "migration": "null",
+      "ref": "string",
+      "subdir": "string",
+      "url": "string"
+    },
+    "version": "string"
+  },
+  "library: windows95": {
+    "can_rollback": "boolean",
+    "compat": {
+      "classes_version": "string",
+      "core": "string",
+      "core_version": "string",
+      "counts": {
+        "absent": "number",
+        "contract": "number",
+        "missing": "number",
+        "other": "number",
+        "protected": "number",
+        "unprotected": "number"
+      },
+      "level": "string",
+      "theme_api": "number",
+      "warnings": "number"
+    },
+    "digest": "string",
+    "effects_digest": "string",
+    "effects_enabled": "boolean",
+    "effects_policy": "number",
+    "has_builder": "boolean",
+    "has_hidden_look": "boolean",
+    "key": "string",
+    "managed": "boolean",
+    "metadata": "null",
+    "modified": "boolean",
+    "preview_url": "string",
+    "protected": "boolean",
+    "source": "null",
+    "version": "string"
+  },
+  "opened": {
+    "builder": {
+      "based_on": "dark",
+      "name": "Night",
+      "schema_version": 1,
+      "theme_api": 2
+    },
+    "builtin": "boolean",
+    "custom_css": "string",
+    "digest": "string",
+    "draft": "null",
+    "generation": "number",
+    "key": "string",
+    "migrated_css": "string",
+    "migrated_from": "string",
+    "migration": "null",
+    "ok": "boolean",
+    "package_description": {},
+    "revisions": [
+      {
+        "digest": "string",
+        "saved_at": "number",
+        "version": "string"
+      }
+    ]
+  },
+  "opened again": {
+    "builder": {
+      "based_on": "dark",
+      "custom_css": true,
+      "name": "Night",
+      "schema_version": 1,
+      "style": {
+        "spacing": {
+          "inner": 3
+        }
+      },
+      "theme_api": 2
+    },
+    "builtin": "boolean",
+    "custom_css": "string",
+    "digest": "string",
+    "draft": "null",
+    "generation": "number",
+    "key": "string",
+    "migrated_css": "string",
+    "migrated_from": "string",
+    "migration": "null",
+    "ok": "boolean",
+    "package_description": {},
+    "revisions": [
+      {
+        "digest": "string",
+        "saved_at": "number",
+        "version": "string"
+      }
+    ]
+  },
+  "opened with a draft": {
+    "builder": {
+      "based_on": "dark",
+      "name": "Night",
+      "schema_version": 1,
+      "theme_api": 2
+    },
+    "builtin": "boolean",
+    "custom_css": "string",
+    "digest": "string",
+    "draft": {
+      "builder": {
+        "based_on": "dark",
+        "name": "Night",
+        "schema_version": 1,
+        "style": {
+          "spacing": {
+            "inner": 3
+          }
+        },
+        "theme_api": 2
+      },
+      "custom_css": "string",
+      "migrated_css": "string",
+      "saved_at": "number"
+    },
+    "generation": "number",
+    "key": "string",
+    "migrated_css": "string",
+    "migrated_from": "string",
+    "migration": "null",
+    "ok": "boolean",
+    "package_description": {},
+    "revisions": [
+      {
+        "digest": "string",
+        "saved_at": "number",
+        "version": "string"
+      }
+    ]
+  },
+  "report": {
+    "files": [],
+    "items": [],
+    "ok": "boolean",
+    "others": [],
+    "partial": "boolean",
+    "queries": "number",
+    "summary": {
+      "classes_version": "string",
+      "core": "string",
+      "core_version": "string",
+      "counts": {
+        "absent": "number",
+        "contract": "number",
+        "missing": "number",
+        "other": "number",
+        "protected": "number",
+        "unprotected": "number"
+      },
+      "level": "string",
+      "theme_api": "number",
+      "warnings": "number"
+    },
+    "truncated": "boolean",
+    "warnings": []
+  },
+  "saved": {
+    "generation": "number",
+    "keys": ["string"],
+    "ok": "boolean"
+  },
+  "themes": {
+    "catalog": "object",
+    "exists": "boolean",
+    "generation": "number",
+    "ok": "boolean",
+    "themes_dir": "string"
+  }
+}

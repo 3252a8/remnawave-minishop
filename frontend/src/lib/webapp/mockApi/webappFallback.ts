@@ -1,5 +1,8 @@
+import { demoThemePlugins } from "./themePlugin";
 import { demoPurchaseDescription } from "./settings";
 import { demoReferralBalances } from "./referralBalances";
+import { referralDemo } from "./referralDemo";
+import { settingsDemo, settingsSaveFails } from "./settingsDemo";
 import { homeBannersResponse } from "./homeBanners";
 import { restoreDemoSurveyBalance, surveyMock } from "./surveys";
 import { DEVICE_NAME_MAX_LENGTH, normalizeDeviceName } from "../deviceNames";
@@ -134,6 +137,7 @@ export function webappFallbackResponse(
   }
 
   if (cleanPath === "/account/notification-preferences" && method === "POST") {
+    if (settingsSaveFails()) return { ok: false, error: "demo" };
     DEV_MOCK.data.user.notification_preferences = jsonBody(options);
     return {
       ok: true,
@@ -206,6 +210,8 @@ export function webappFallbackResponse(
       peer_typing: false,
     };
   }
+  if (cleanPath === "/api/extensions/runtime")
+    return { ok: true, generation: 0, plugins: demoThemePlugins(window.location.search) };
   if (cleanPath === "/support/unread") return { ok: true, unread: 1 };
   if (cleanPath === "/subscription/auto-renew" && method === "POST") {
     const body = jsonBody(options);
@@ -249,52 +255,57 @@ export function webappFallbackResponse(
     // /me exposes id; user_id belongs to admin rows and must not mask consumers of the wrong field.
     const { user_id: legacyUserId, ...user } = DEV_MOCK.data.user;
     const surveyWallet = restoreDemoSurveyBalance();
-    return clone({
-      ...DEV_MOCK.data,
-      ...(surveyWallet ? { balance: surveyWallet } : {}),
-      ...(["1", "expired"].includes(params.get("grace_demo") || "")
-        ? {
-            subscription: {
-              ...DEV_MOCK.data.subscription,
-              active: false,
-              status: "EXPIRED",
-              end_date: "2026-05-27T09:00:00Z",
-              end_date_text: "27.05.2026",
-              grace_until: params.get("grace_demo") === "1" ? "2026-05-30T09:00:00Z" : null,
-              grace_banner_appearance: String(
-                demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
-              ),
-              days_left: 0,
-            },
-          }
-        : {}),
-      referral: demoReferralBalances(
-        issueReviewReferral(DEV_MOCK.data.referral, currentLang),
-        DEV_MOCK.data.settings.user_balance_enabled ? currentDemoBalance().currency : null
-      ),
-      user: {
-        ...user,
-        id: user.id ?? legacyUserId,
-        login_method_rewards: demoLoginRewards(Boolean(user.telegram_linked)),
-        ...(demoLoginRewardEmailUnlinked()
+    return clone(
+      settingsDemo({
+        ...DEV_MOCK.data,
+        ...(surveyWallet ? { balance: surveyWallet } : {}),
+        ...(["1", "expired"].includes(params.get("grace_demo") || "")
           ? {
-              email: null,
-              email_verified: false,
-              email_addresses: [],
-              notification_email: null,
+              subscription: {
+                ...DEV_MOCK.data.subscription,
+                active: false,
+                status: "EXPIRED",
+                end_date: "2026-05-27T09:00:00Z",
+                end_date_text: "27.05.2026",
+                grace_until: params.get("grace_demo") === "1" ? "2026-05-30T09:00:00Z" : null,
+                grace_banner_appearance: String(
+                  demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
+                ),
+                days_left: 0,
+              },
             }
           : {}),
-        ...(botRole === "user" || botRole === "admin" || botRole === "owner"
-          ? { is_admin: botRole !== "user", is_owner: botRole === "owner" }
-          : {}),
-      },
-      settings: {
-        ...DEV_MOCK.data.settings,
-        ...(params.get("merge_demo") === "provider-only" ? { email_auth_enabled: false } : {}),
-        gifts_enabled:
-          DEV_MOCK.config.giftsEnabled !== false && !["disabled", "disabled-empty"].includes(demo),
-      },
-    });
+        referral: referralDemo(
+          demoReferralBalances(
+            issueReviewReferral(DEV_MOCK.data.referral, currentLang),
+            DEV_MOCK.data.settings.user_balance_enabled ? currentDemoBalance().currency : null
+          )
+        ),
+        user: {
+          ...user,
+          id: user.id ?? legacyUserId,
+          login_method_rewards: demoLoginRewards(Boolean(user.telegram_linked)),
+          ...(demoLoginRewardEmailUnlinked()
+            ? {
+                email: null,
+                email_verified: false,
+                email_addresses: [],
+                notification_email: null,
+              }
+            : {}),
+          ...(botRole === "user" || botRole === "admin" || botRole === "owner"
+            ? { is_admin: botRole !== "user", is_owner: botRole === "owner" }
+            : {}),
+        },
+        settings: {
+          ...DEV_MOCK.data.settings,
+          ...(params.get("merge_demo") === "provider-only" ? { email_auth_enabled: false } : {}),
+          gifts_enabled:
+            DEV_MOCK.config.giftsEnabled !== false &&
+            !["disabled", "disabled-empty"].includes(demo),
+        },
+      })
+    );
   }
   if (cleanPath === "/balance" && method === "GET")
     return clone(restoreDemoSurveyBalance() ?? currentDemoBalance());

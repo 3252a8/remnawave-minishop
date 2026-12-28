@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Attachment } from "svelte/attachments";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import Skeleton from "$components/ui/skeleton.svelte";
@@ -23,6 +24,7 @@
     query = $bindable(""),
     language,
     t,
+    measure,
     ontopic,
     onarticle,
   }: {
@@ -31,6 +33,8 @@
     query?: string;
     language: string;
     t: Translate;
+    /** For a block of a theme's arrangement: the width it has decides on its view. */
+    measure?: Attachment<HTMLElement>;
     ontopic: (topic: HelpTopic) => void;
     onarticle: (article: HelpArticle) => void;
   } = $props();
@@ -38,7 +42,7 @@
   const searching = $derived(query.trim().length >= HELP_QUERY_MIN_LENGTH);
 </script>
 
-<Card class="support-help-card" aria-busy={!help}>
+<Card data-part="support.help" class="support-help-card" aria-busy={!help} {@attach measure}>
   <h2>{t("wa_help_title")}</h2>
   {#if !help}
     <div class="help-loading" role="status" aria-label={t("wa_loading")}>
@@ -61,6 +65,7 @@
           <Button
             variant="secondary"
             class="help-topic"
+            data-part="support.topic"
             data-help-topic={topic.id}
             onclick={() => ontopic(topic)}
           >
@@ -85,6 +90,7 @@
     display: grid;
     gap: 12px;
     min-width: 0;
+    container: support-help / inline-size;
   }
   h2,
   h3 {
@@ -120,10 +126,11 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
+    min-width: 0;
     height: auto;
     min-height: 88px;
-    padding: 12px;
+    padding: var(--role-space-3, 12px);
     text-align: left;
     white-space: normal;
   }
@@ -143,6 +150,16 @@
     color: var(--muted);
     font-size: 12px;
     font-weight: 400;
+  }
+  /* A third of the row on a small computer: a tile of 90 px would break its words. */
+  @container support-help (max-width: 239.98px) {
+    .help-topics {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .help-topics > :global(.help-topic) {
+      flex-direction: row;
+      min-height: 0;
+    }
   }
   @keyframes help-appear {
     from {

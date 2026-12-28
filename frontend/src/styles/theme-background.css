@@ -1,0 +1,962 @@
+/*
+ * The background of a theme built from settings (style.background of builder.json,
+ * frontend/src/lib/theme/background.ts): a pattern, a light, the stage, the light of
+ * the customer's tariff or a picture, drawn on a layer of its own under the content.
+ * The shell paints its colour with !important (core.base), so the background is the
+ * shell's ::before over that colour; the shell becomes the stacking context it lies
+ * in. Every rule is gated by data-look-background; `plain` has none. The numbers are
+ * the theme's tokens --bg-size|step|alpha|dim, the pictures --bg-media-*; each kind
+ * clamps them to where it reads well under the cards in both schemes (the editor's
+ * KIND_RANGES, lib/admin/themeBackgroundEditor.ts), so an older value draws as the
+ * nearest bound.
+ */
+@property --tariff-light {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@layer core.looks {
+  :is(
+      [data-look-background="dots"],
+      [data-look-background="grid"],
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"],
+      [data-look-background="media"],
+      [data-look-background="shapes"]
+    )
+    .app-shell {
+    isolation: isolate;
+  }
+  :is(
+      [data-look-background="dots"],
+      [data-look-background="grid"],
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"],
+      [data-look-background="media"],
+      [data-look-background="shapes"]
+    )
+    .app-shell::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-repeat: repeat;
+  }
+  /* The light scheme paints the screen itself (base.css): the shell's colour is the
+     same, so the screen lets the shell's layer through. */
+  :is(
+      [data-look-background="dots"],
+      [data-look-background="grid"],
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"],
+      [data-look-background="media"],
+      [data-look-background="shapes"]
+    )
+    .app-shell.theme-light
+    .phone-screen {
+    background: transparent;
+  }
+
+  /* Windows 95 has a wallpaper on the home screen: a background the theme chose, a plain one
+     too, takes its place. */
+  [data-look-background][data-look-surface="win95"] .home-screen {
+    background: none;
+  }
+
+  /* A raster of dots: 1-3 px, 10-32 px apart, 6-30 %; a dot no larger than a sixth of
+     the step, so dense dots stay dots and do not turn the page grey. */
+  [data-look-background="dots"] .app-shell::before {
+    --bg-gap: clamp(10px, var(--bg-step, 14px), 32px);
+    --bg-dot: clamp(1px, var(--bg-size, 1px), min(3px, var(--bg-gap) / 6));
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--text) clamp(6%, var(--bg-alpha, 18%), 30%), transparent)
+        var(--bg-dot),
+      transparent calc(var(--bg-dot) + 0.6px)
+    );
+    background-size: var(--bg-gap) var(--bg-gap);
+  }
+
+  /* A grid of lines: 1-2 px, 16-48 px apart, 6-20 %; a line of 2 px from a step of 24. */
+  [data-look-background="grid"] .app-shell::before {
+    --bg-gap: clamp(16px, var(--bg-step, 24px), 48px);
+    --bg-width: clamp(1px, var(--bg-size, 1px), min(2px, var(--bg-gap) / 12));
+    --bg-line: color-mix(in srgb, var(--text) clamp(6%, var(--bg-alpha, 16%), 20%), transparent);
+    background-image:
+      linear-gradient(var(--bg-line) var(--bg-width), transparent var(--bg-width)),
+      linear-gradient(90deg, var(--bg-line) var(--bg-width), transparent var(--bg-width));
+    background-size: var(--bg-gap) var(--bg-gap);
+  }
+
+  /* The lights — of the accent, the stage, the tariff — drawn as the purchase windows
+     draw theirs: a few wide glows, each going out slowly at both ends in five steps (no
+     edge of a circle is seen), under a fine grain that breaks the steps of a gradient on a
+     dark screen. --bg-s is the strength; each kind clamps it to where it reads. */
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell {
+    --bg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E");
+  }
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell.theme-light {
+    --bg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E");
+  }
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell::before {
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+    background-size:
+      180px 180px,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      100% 100%;
+  }
+
+  /* The light of the accent, an aura: three glows of the accent and of its cooler kin,
+     from the top, the middle or two corners. */
+  [data-look-background="light"] .app-shell::before {
+    --bg-s: clamp(12%, var(--bg-alpha, 34%), 60%);
+    --a0: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 1), transparent);
+    --a1: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.78), transparent);
+    --a2: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.5), transparent);
+    --a3: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.24), transparent);
+    --a4: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.08), transparent);
+    --b0: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent) 60%, var(--info, #4aa3ff)) calc(var(--bg-s) * 0.8 * 1),
+      transparent
+    );
+    --b1: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent) 60%, var(--info, #4aa3ff)) calc(var(--bg-s) * 0.8 * 0.78),
+      transparent
+    );
+    --b2: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent) 60%, var(--info, #4aa3ff)) calc(var(--bg-s) * 0.8 * 0.5),
+      transparent
+    );
+    --b3: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent) 60%, var(--info, #4aa3ff)) calc(var(--bg-s) * 0.8 * 0.24),
+      transparent
+    );
+    --b4: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent) 60%, var(--info, #4aa3ff)) calc(var(--bg-s) * 0.8 * 0.08),
+      transparent
+    );
+    --c0: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.45 * 1), transparent);
+    --c1: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.45 * 0.78), transparent);
+    --c2: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.45 * 0.5), transparent);
+    --c3: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.45 * 0.24), transparent);
+    --c4: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.45 * 0.08), transparent);
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 75% 42% at 22% -4%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 65% 38% at 88% 4%,
+        var(--b0),
+        var(--b1) 18%,
+        var(--b2) 36%,
+        var(--b3) 56%,
+        var(--b4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 90% 30% at 50% 104%,
+        var(--c0),
+        var(--c1) 18%,
+        var(--c2) 36%,
+        var(--c3) 56%,
+        var(--c4) 76%,
+        transparent
+      );
+  }
+  [data-look-background="light"][data-bg-place="center"] .app-shell::before {
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 70% 38% at 35% 42%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 60% 34% at 70% 58%,
+        var(--b0),
+        var(--b1) 18%,
+        var(--b2) 36%,
+        var(--b3) 56%,
+        var(--b4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 90% 28% at 50% 104%,
+        var(--c0),
+        var(--c1) 18%,
+        var(--c2) 36%,
+        var(--c3) 56%,
+        var(--c4) 76%,
+        transparent
+      );
+  }
+  [data-look-background="light"][data-bg-place="corners"] .app-shell::before {
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 80% 44% at 0% 0%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 80% 44% at 100% 100%,
+        var(--b0),
+        var(--b1) 18%,
+        var(--b2) 36%,
+        var(--b3) 56%,
+        var(--b4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 60% 30% at 100% 0%,
+        var(--c0),
+        var(--c1) 18%,
+        var(--c2) 36%,
+        var(--c3) 56%,
+        var(--c4) 76%,
+        transparent
+      );
+  }
+
+  /* The stage, a studio as in «Showcase»: a sky darker at the top, a soft spot lit by
+     the accent's kin and the accent's light on the floor; in the light scheme the spot is
+     of the accent over a sky a little darker than the page. */
+  [data-look-background="scene"] .app-shell::before {
+    --bg-s: clamp(20%, var(--bg-alpha, 32%), 60%);
+    --bg-lit: color-mix(in srgb, var(--accent) 35%, var(--text));
+    --a0: color-mix(in srgb, var(--bg-lit) calc(var(--bg-s) * 0.85 * 1), transparent);
+    --a1: color-mix(in srgb, var(--bg-lit) calc(var(--bg-s) * 0.85 * 0.78), transparent);
+    --a2: color-mix(in srgb, var(--bg-lit) calc(var(--bg-s) * 0.85 * 0.5), transparent);
+    --a3: color-mix(in srgb, var(--bg-lit) calc(var(--bg-s) * 0.85 * 0.24), transparent);
+    --a4: color-mix(in srgb, var(--bg-lit) calc(var(--bg-s) * 0.85 * 0.08), transparent);
+    --f0: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 1), transparent);
+    --f1: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.78), transparent);
+    --f2: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.5), transparent);
+    --f3: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.24), transparent);
+    --f4: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.08), transparent);
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 72% 42% at 50% 12%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 95% 24% at 50% 102%,
+        var(--f0),
+        var(--f1) 18%,
+        var(--f2) 36%,
+        var(--f3) 56%,
+        var(--f4) 76%,
+        transparent
+      ),
+      linear-gradient(180deg, color-mix(in srgb, #000 48%, var(--bg)), var(--bg) 66%);
+  }
+  [data-look-background="scene"] .app-shell.theme-light::before {
+    --a0: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 1), transparent);
+    --a1: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.78), transparent);
+    --a2: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.5), transparent);
+    --a3: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.24), transparent);
+    --a4: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.9 * 0.08), transparent);
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 72% 42% at 50% 12%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 95% 24% at 50% 102%,
+        var(--f0),
+        var(--f1) 18%,
+        var(--f2) 36%,
+        var(--f3) 56%,
+        var(--f4) 76%,
+        transparent
+      ),
+      linear-gradient(180deg, color-mix(in srgb, var(--text) 11%, var(--bg)), var(--bg) 66%);
+  }
+
+  /* The light of the customer's tariff, a halo: a near glow of its colour and a wide one
+     around it (its colour from «Tariffs»; the accent until then). */
+  [data-look-background="tariff"] .app-shell::before {
+    --bg-s: clamp(12%, var(--bg-alpha, 38%), 60%);
+    --a0: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 1), transparent);
+    --a1: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.78), transparent);
+    --a2: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.5), transparent);
+    --a3: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.24), transparent);
+    --a4: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.08), transparent);
+    --b0: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.45 * 1), transparent);
+    --b1: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.45 * 0.78), transparent);
+    --b2: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.45 * 0.5), transparent);
+    --b3: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.45 * 0.24), transparent);
+    --b4: color-mix(in srgb, var(--tariff-light) calc(var(--bg-s) * 0.45 * 0.08), transparent);
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 80% 40% at 50% 8%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 130% 70% at 50% 0%,
+        var(--b0),
+        var(--b1) 18%,
+        var(--b2) 36%,
+        var(--b3) 56%,
+        var(--b4) 76%,
+        transparent
+      );
+    transition: --tariff-light var(--motion-slow, 0.4s) ease;
+  }
+  /* The drawings of a light (data-bg-design; the soft one above is the core's own). Each
+     comes after the places, so a drawing wins over a place stored beside it. */
+
+  /* The light of the accent, rays: three beams fanning from above over a glow. */
+  [data-look-background="light"][data-bg-design="rays"] .app-shell::before {
+    --bg-ray: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.35), transparent);
+    background-image:
+      var(--bg-grain),
+      conic-gradient(
+        from 150deg at 50% -18%,
+        transparent 0deg,
+        var(--bg-ray) 10deg,
+        transparent 18deg 24deg,
+        var(--bg-ray) 30deg,
+        transparent 40deg 46deg,
+        var(--bg-ray) 52deg,
+        transparent 60deg
+      ),
+      radial-gradient(
+        ellipse 85% 45% at 50% -8%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      );
+  }
+  /* The light of the accent, a horizon: a rim of light at the top, a glow at the bottom. */
+  [data-look-background="light"][data-bg-design="horizon"] .app-shell::before {
+    --h0: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.7 * 1), transparent);
+    --h1: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.7 * 0.78), transparent);
+    --h2: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.7 * 0.5), transparent);
+    --h3: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.7 * 0.24), transparent);
+    --h4: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.7 * 0.08), transparent);
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 120% 26% at 50% -6%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 110% 34% at 50% 108%,
+        var(--h0),
+        var(--h1) 18%,
+        var(--h2) 36%,
+        var(--h3) 56%,
+        var(--h4) 76%,
+        transparent
+      );
+  }
+
+  /* The light of the tariff, two lights: its colour from one side, the accent's from the
+     other. */
+  [data-look-background="tariff"][data-bg-design="duo"] .app-shell::before {
+    --b0: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.55 * 1), transparent);
+    --b1: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.55 * 0.78), transparent);
+    --b2: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.55 * 0.5), transparent);
+    --b3: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.55 * 0.24), transparent);
+    --b4: color-mix(in srgb, var(--accent) calc(var(--bg-s) * 0.55 * 0.08), transparent);
+    background-image:
+      var(--bg-grain),
+      radial-gradient(
+        ellipse 80% 42% at 25% 0%,
+        var(--a0),
+        var(--a1) 18%,
+        var(--a2) 36%,
+        var(--a3) 56%,
+        var(--a4) 76%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse 70% 36% at 85% 12%,
+        var(--b0),
+        var(--b1) 18%,
+        var(--b2) 36%,
+        var(--b3) 56%,
+        var(--b4) 76%,
+        transparent
+      );
+  }
+
+  /* A light that moves (data-bg-motion, its pace --bg-speed 1-5): the layer is drawn once
+     and only its transform or opacity changes, on the compositor — no repaint of the
+     page, no blur per frame. It stands still without motion (the theme's «No motion»,
+     prefers-reduced-motion). The layer reaches past the screen so its edge is never
+     seen while it moves. */
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    ):is(
+      [data-bg-motion="shimmer"],
+      [data-bg-motion="drift"],
+      [data-bg-motion="spin"],
+      [data-bg-motion="breathe"]
+    )
+    .app-shell::before {
+    --bg-pace: calc(3 / var(--bg-speed, 3));
+    inset: -18%;
+    will-change: transform, opacity;
+  }
+  /* A slow drift to and fro. */
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )[data-bg-motion="drift"]
+    .app-shell::before {
+    animation: bg-drift calc(26s * var(--bg-pace)) ease-in-out infinite alternate;
+  }
+  /* A breath: the strength rises and falls, the glow swells a little with it. */
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )[data-bg-motion="breathe"]
+    .app-shell::before {
+    animation: bg-breathe calc(9s * var(--bg-pace)) ease-in-out infinite alternate;
+  }
+  /* A turn: a square layer wider than the screen's diagonal turns round its middle. */
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )[data-bg-motion="spin"]
+    .app-shell::before {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: 160vmax;
+    height: 160vmax;
+    animation: bg-spin calc(120s * var(--bg-pace)) linear infinite;
+  }
+  /* A shimmer: a second layer of the light in a cooler colour and elsewhere, its
+     opacity alone going to and fro over the first. */
+  :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )[data-bg-motion="shimmer"]
+    .app-shell::after {
+    --bg-pace: calc(3 / var(--bg-speed, 3));
+    --bg-shimmer: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--accent) 45%, var(--info, #4aa3ff))
+        calc(clamp(12%, var(--bg-alpha, 34%), 60%) * 0.8),
+      transparent
+    );
+    content: "";
+    position: fixed;
+    inset: -18%;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(
+        ellipse 70% 40% at 70% 6%,
+        var(--bg-shimmer),
+        color-mix(in srgb, var(--bg-shimmer) 50%, transparent) 36%,
+        transparent 76%
+      ),
+      radial-gradient(
+        ellipse 60% 34% at 20% 30%,
+        color-mix(in srgb, var(--bg-shimmer) 60%, transparent),
+        transparent 72%
+      );
+    background-repeat: no-repeat;
+    opacity: 0;
+    will-change: opacity;
+    animation: bg-shimmer calc(7s * var(--bg-pace)) ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* As specific as the rules of the motions, so it wins over them. */
+    :is(
+        [data-look-background="light"],
+        [data-look-background="scene"],
+        [data-look-background="tariff"]
+      )[data-bg-motion]
+      .app-shell::before {
+      animation: none;
+    }
+    :is(
+        [data-look-background="light"],
+        [data-look-background="scene"],
+        [data-look-background="tariff"]
+      )
+      .app-shell::after {
+      content: none;
+    }
+  }
+  [data-motion="none"]:is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell::before,
+  [data-motion="none"]
+    :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell::before {
+    animation: none;
+  }
+  [data-motion="none"]:is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell::after,
+  [data-motion="none"]
+    :is(
+      [data-look-background="light"],
+      [data-look-background="scene"],
+      [data-look-background="tariff"]
+    )
+    .app-shell::after {
+    content: none;
+  }
+
+  /* The tariff's colour lib/webapp/tariffLight.svelte.ts puts on <html>; the accent until
+     the Mini App knows the tariff. Registered, the light turns to a new colour smoothly. */
+  [data-look-background="tariff"] .app-shell {
+    --tariff-light: var(--tariff-colour, var(--accent));
+  }
+
+  /* The column of the menu on a computer over a background: a surface that lets it
+     through, as the island does — a part of the panel and a blur behind it, so its words
+     read on a picture too. Under a light that moves the blur would be drawn anew every
+     frame: the column is a little more solid instead. */
+  @media (min-width: 1024px) {
+    :is(
+        [data-look-background="dots"],
+        [data-look-background="grid"],
+        [data-look-background="light"],
+        [data-look-background="scene"],
+        [data-look-background="tariff"],
+        [data-look-background="media"],
+        [data-look-background="shapes"]
+      )
+      .app-shell:not([data-nav-desktop="topbar"], [data-nav-desktop="launcher"])
+      .bottom-nav {
+      --rail-bg: color-mix(in srgb, var(--panel) 66%, transparent);
+      backdrop-filter: blur(16px) saturate(1.15);
+    }
+    :is(
+        [data-look-background="light"],
+        [data-look-background="scene"],
+        [data-look-background="tariff"]
+      )[data-bg-motion]:not([data-bg-motion="none"])
+      .app-shell:not([data-nav-desktop="topbar"], [data-nav-desktop="launcher"])
+      .bottom-nav {
+      --rail-bg: color-mix(in srgb, var(--panel) 86%, transparent);
+      backdrop-filter: none;
+    }
+  }
+
+  /* A picture of the media library, one for each scheme and for a phone; a shade of the
+     page's colour over it. */
+  [data-look-background="media"] .app-shell::before {
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent),
+        color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent)
+      ),
+      var(--bg-media-dark, none);
+    background-position: center;
+    /* Over the whole screen; a glass figure names its own size, for it would be cut
+       (builtinBackgroundMedia, lib/appearance/art/themeArtLazy.ts). */
+    --bg-cover: var(--bg-media-dark-size, cover);
+    background-size: var(--bg-cover);
+    background-repeat: no-repeat;
+  }
+  [data-look-background="media"] .app-shell.theme-light::before {
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent),
+        color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent)
+      ),
+      var(--bg-media-light, var(--bg-media-dark, none));
+    --bg-cover: var(--bg-media-light-size, cover);
+  }
+  @media (max-width: 1023.98px) {
+    [data-look-background="media"] .app-shell::before {
+      background-image:
+        linear-gradient(
+          color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent),
+          color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent)
+        ),
+        var(--bg-media-phone, var(--bg-media-dark, none));
+      --bg-cover: var(--bg-media-phone-size, cover);
+    }
+    [data-look-background="media"] .app-shell.theme-light::before {
+      background-image:
+        linear-gradient(
+          color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent),
+          color-mix(in srgb, var(--bg) var(--bg-dim, 0%), transparent)
+        ),
+        var(--bg-media-phone, var(--bg-media-light, var(--bg-media-dark, none)));
+      --bg-cover: var(--bg-media-phone-size, cover);
+    }
+  }
+  [data-look-background="media"][data-bg-fit="contain"] .app-shell::before {
+    background-size: contain;
+  }
+  /* Tiles of an exact width; the shade over them is one colour and may repeat too. */
+  [data-look-background="media"][data-bg-fit="tile"] .app-shell::before {
+    background-position: 0 0;
+    background-size: var(--bg-tile, 96px) auto;
+    background-repeat: repeat;
+  }
+  /* A pixel drawing stays sharp at any size. */
+  [data-look-background="media"][data-bg-pixels="crisp"] .app-shell::before {
+    image-rendering: pixelated;
+  }
+  [data-look-background="media"][data-bg-position="top"] .app-shell::before {
+    background-position: top center;
+  }
+  [data-look-background="media"][data-bg-position="bottom"] .app-shell::before {
+    background-position: bottom center;
+  }
+
+  /* Shapes, made for glass to blur: rendered forms (public/checkout-art/shapes, drawn by
+     scripts/background-shapes) in a neutral grey with their light and shadow. The gradient
+     of the theme's two colours lies under the render and takes its light by hard-light; the
+     render's own outline cuts both out. The first colour is of the accent's hue, the second
+     its neighbour on the way to magenta (orange: crimson, green: blue, blue: violet); a theme
+     may give its own (--bg-from, --bg-to). Every accent gets one lightness, so a dark or a
+     pale one gives the same clean colours. */
+  [data-look-background="shapes"] .app-shell {
+    --shapes-next: color-mix(in oklch, var(--accent), #c04dff);
+    --shapes-from: var(--bg-from, var(--accent));
+    --shapes-to: var(--bg-to, var(--shapes-next));
+    --shapes-glow: 26%;
+    --shapes-image: url("/checkout-art/shapes/spheres-dark.webp?v=1");
+    --shapes-size: min(138vw, 82dvh);
+    --shapes-x: 58vw;
+    --shapes-y: 60dvh;
+    --shapes-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 .07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  [data-look-background="shapes"] .app-shell.theme-light {
+    --shapes-glow: 30%;
+    --shapes-image: url("/checkout-art/shapes/spheres-light.webp?v=1");
+  }
+  @supports (color: oklch(from red l c h)) {
+    [data-look-background="shapes"] .app-shell {
+      --shapes-from: var(--bg-from, oklch(from var(--accent) 0.72 0.17 h));
+      --shapes-to: var(--bg-to, oklch(from var(--shapes-next) 0.55 0.22 h));
+    }
+    [data-look-background="shapes"] .app-shell.theme-light {
+      --shapes-from: var(--bg-from, oklch(from var(--accent) 0.74 0.18 h));
+      --shapes-to: var(--bg-to, oklch(from var(--shapes-next) 0.6 0.22 h));
+    }
+  }
+  [data-look-background="shapes"][data-bg-design="rings"] .app-shell {
+    --shapes-image: url("/checkout-art/shapes/rings-dark.webp?v=1");
+  }
+  [data-look-background="shapes"][data-bg-design="rings"] .app-shell.theme-light {
+    --shapes-image: url("/checkout-art/shapes/rings-light.webp?v=1");
+  }
+  /* The ribbons run through the whole screen: their cut ends stay out of sight. */
+  [data-look-background="shapes"][data-bg-design="ribbons"] .app-shell {
+    --shapes-image: url("/checkout-art/shapes/ribbons-dark.webp?v=1");
+    --shapes-size: max(122vw, 92dvh);
+    --shapes-x: 50vw;
+    --shapes-y: 62dvh;
+  }
+  [data-look-background="shapes"][data-bg-design="ribbons"] .app-shell.theme-light {
+    --shapes-image: url("/checkout-art/shapes/ribbons-light.webp?v=1");
+  }
+  /* On a computer the forms stand lower and to the side: the logo over the column is clear. */
+  @media (min-width: 1024px) {
+    [data-look-background="shapes"] .app-shell {
+      --shapes-size: 84dvh;
+      --shapes-x: 70vw;
+      --shapes-y: 71dvh;
+    }
+    [data-look-background="shapes"][data-bg-design="ribbons"] .app-shell {
+      --shapes-size: max(122vw, 92dvh);
+      --shapes-x: 50vw;
+      --shapes-y: max(100dvh, 64vw);
+    }
+  }
+  [data-look-background="shapes"] .app-shell::before {
+    inset: auto;
+    top: calc(var(--shapes-y) - var(--shapes-size) / 2);
+    left: calc(var(--shapes-x) - var(--shapes-size) / 2);
+    width: var(--shapes-size);
+    height: var(--shapes-size);
+    --shapes-strength: clamp(33%, calc(var(--bg-alpha, 60%) / 0.6), 100%);
+    opacity: var(--shapes-strength);
+    background:
+      var(--shapes-grain),
+      var(--shapes-image) center / 100% 100% no-repeat,
+      linear-gradient(150deg, var(--shapes-from) 15%, var(--shapes-to) 85%);
+    background-blend-mode: overlay, hard-light;
+    mask: var(--shapes-image) center / 100% 100% no-repeat;
+  }
+  /* Their light on the page: two wide glows that go out slowly, under a fine grain that
+     keeps the steps of so slow a gradient out of sight. */
+  [data-look-background="shapes"] .app-shell::after {
+    --g1: color-mix(in srgb, var(--shapes-from) var(--shapes-glow), transparent);
+    --g2: color-mix(in srgb, var(--shapes-to) var(--shapes-glow), transparent);
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      var(--shapes-grain),
+      radial-gradient(
+        ellipse max(80vw, 56dvh) 42dvh at calc(var(--shapes-x) - 18vw) calc(var(--shapes-y) - 6dvh),
+        var(--g1),
+        color-mix(in srgb, var(--g1) 62%, transparent) 30%,
+        color-mix(in srgb, var(--g1) 24%, transparent) 62%,
+        transparent
+      ),
+      radial-gradient(
+        ellipse max(90vw, 64dvh) 46dvh at calc(var(--shapes-x) + 16vw) calc(var(--shapes-y) + 26dvh),
+        var(--g2),
+        color-mix(in srgb, var(--g2) 62%, transparent) 30%,
+        color-mix(in srgb, var(--g2) 24%, transparent) 62%,
+        transparent
+      );
+  }
+  [data-look-background="shapes"][data-bg-grain="medium"] .app-shell {
+    --shapes-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 .15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  [data-look-background="shapes"][data-bg-grain="strong"] .app-shell {
+    --shapes-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 .3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  [data-look-background="shapes"][data-bg-grain="none"] .app-shell {
+    --shapes-grain: linear-gradient(transparent, transparent);
+  }
+
+  /* Shapes that move (data-bg-motion `drift` or `breathe`, their pace --bg-speed, as the
+     lights): the form alone, by its transform and opacity; its wide glow stays, so one layer
+     is composed anew and not two. A motion made for a light (`shimmer`, `spin`) is no motion
+     here. The rules apply only where motion is wanted, so without it the shapes are exactly
+     the resting ones. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-look-background="shapes"]:is([data-bg-motion="drift"], [data-bg-motion="breathe"]):not(
+        [data-motion="none"],
+        [data-motion="none"] *
+      )
+      .app-shell::before {
+      --bg-pace: calc(3 / var(--bg-speed, 3));
+      will-change: transform, opacity;
+      animation: bg-shapes-drift calc(9s * var(--bg-pace)) ease-in-out infinite alternate;
+    }
+    [data-look-background="shapes"][data-bg-motion="breathe"]:not(
+        [data-motion="none"],
+        [data-motion="none"] *
+      )
+      .app-shell::before {
+      animation-name: bg-shapes-breathe;
+    }
+    [data-look-background="shapes"][data-bg-design="ribbons"][data-bg-motion="drift"]:not(
+        [data-motion="none"],
+        [data-motion="none"] *
+      )
+      .app-shell::before {
+      animation-name: bg-ribbons-drift;
+    }
+    @media (min-width: 1024px) {
+      /* The column of the menu, as over a moving light. Glass keeps its blur: its cards blur
+         the moving shapes anyway, and a solid column among them would be of another make. */
+      [data-look-background="shapes"]:is([data-bg-motion="drift"], [data-bg-motion="breathe"]):not(
+          [data-motion="none"],
+          [data-motion="none"] *,
+          [data-material="glass"],
+          [data-material="crystal"]
+        )
+        .app-shell:not([data-nav-desktop="topbar"], [data-nav-desktop="launcher"])
+        .bottom-nav {
+        --rail-bg: color-mix(in srgb, var(--panel) 86%, transparent);
+        backdrop-filter: none;
+      }
+    }
+  }
+
+  /* The words under the form of the sign-in, and those of the start («Loading», «could not
+     open» with its button), lie on the page itself, with no card under them:
+     over a drawn page they have a ground of its colour. */
+  :is(
+      [data-look-background="scene"],
+      [data-look-background="media"],
+      [data-look-background="shapes"]
+    )
+    :is(.auth-legal, .loader > div:not(.brand-mark)) {
+    justify-self: center;
+    padding: 8px 14px;
+    border-radius: var(--role-radius-control, var(--radius-control));
+    background: color-mix(in srgb, var(--role-surface-ground, var(--bg)) 84%, transparent);
+  }
+  /* The shop's name is as large as a heading and of the accent's colour, as the shapes are:
+     where it crosses one, a halo of the page's colour parts them. */
+  :is([data-look-background="media"], [data-look-background="shapes"]):not(
+      [data-look-surface="win95"]
+    )
+    .login-brand
+    h1 {
+    text-shadow:
+      0 0 3px var(--bg),
+      0 0 10px var(--bg),
+      0 0 22px var(--bg);
+  }
+  /* So have the words between the cards: the heading of a page without a card, the pages of a
+     list, the captions of the servers' state. */
+  :is(
+      [data-look-background="scene"],
+      [data-look-background="media"],
+      [data-look-background="shapes"]
+    )
+    :is(
+      .status-section > h2,
+      .status-footer small,
+      .status-topbar > div,
+      .install-topbar > div > h1,
+      .payment-history-list .admin-pagination
+    ) {
+    justify-self: start;
+    margin-inline: 0;
+    padding: 3px 8px;
+    border-radius: var(--role-radius-pill, var(--radius-inner));
+    background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 84%, transparent);
+  }
+}
+
+@keyframes bg-drift {
+  from {
+    transform: translate3d(-6%, -3%, 0);
+  }
+  to {
+    transform: translate3d(6%, 4%, 0);
+  }
+}
+@keyframes bg-breathe {
+  from {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes bg-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0turn);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+/* Solid forms float: a short way and a small turn. */
+@keyframes bg-shapes-drift {
+  from {
+    transform: translate3d(-3%, -2.5%, 0) rotate(-4deg);
+  }
+  to {
+    transform: translate3d(3%, 3%, 0) rotate(5deg);
+  }
+}
+@keyframes bg-ribbons-drift {
+  from {
+    transform: translate3d(-1.5%, -1.5%, 0) rotate(-2deg);
+  }
+  to {
+    transform: translate3d(1.5%, 2%, 0) rotate(2.5deg);
+  }
+}
+/* From the resting size up, so no edge comes in; up to the strength the theme gives. */
+@keyframes bg-shapes-breathe {
+  from {
+    opacity: calc(var(--shapes-strength) * 0.88);
+    transform: scale(1);
+  }
+  to {
+    opacity: var(--shapes-strength);
+    transform: scale(1.04);
+  }
+}
+@keyframes bg-shimmer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

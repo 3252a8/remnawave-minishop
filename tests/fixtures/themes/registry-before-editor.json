@@ -1,0 +1,161 @@
+{
+  "schema_version": 2,
+  "generation": 2,
+  "entries": {
+    "ocean": {
+      "digest": "9da8a2be7aa56fda9dd80eec0e45adb3797d24b71b7631e05363768e0049ef50",
+      "metadata": {
+        "schema_version": 2,
+        "version": "1.0.0",
+        "description": {},
+        "author": null,
+        "license": "",
+        "homepage": "",
+        "preview": "",
+        "compatibility": {
+          "theme_api": 1
+        },
+        "effects": {
+          "api_version": 1,
+          "runtime": "trusted-dom",
+          "entry": "effects/main.js",
+          "styles": [],
+          "assets": [],
+          "targets": [
+            "home.header.surface"
+          ],
+          "description": {}
+        }
+      },
+      "source": {
+        "kind": "archive",
+        "label": "sample.zip",
+        "url": "",
+        "ref": "",
+        "commit": "",
+        "subdir": ""
+      },
+      "installed_at": 1.0,
+      "original": {
+        "key": "ocean",
+        "names": {
+          "en": "Ocean"
+        },
+        "enabled": true,
+        "default": true,
+        "use_primary_accent": true,
+        "use_in_admin": true,
+        "css_file": "theme.css",
+        "css_variables": {},
+        "css_variables_by_variant": {},
+        "assets_version": 1,
+        "active_variant": null,
+        "variants": {},
+        "variant_alias_for": null,
+        "hidden": false,
+        "tokens": {
+          "color_scheme": "dark",
+          "style_preset": null,
+          "accent": null,
+          "bg": "#112233",
+          "panel": null,
+          "panel_2": null,
+          "panel_3": null,
+          "border": null,
+          "border_strong": null,
+          "text": null,
+          "muted": null,
+          "dim": null,
+          "separator": null,
+          "referral_bonus_list": null,
+          "home_subscription_period_visibility": null,
+          "home_tariff_name_visibility": null,
+          "home_subscription_end_visibility": null,
+          "home_regular_traffic_visibility": null,
+          "home_premium_traffic_visibility": null,
+          "home_change_tariff_visibility": null,
+          "home_balance_visibility": null,
+          "home_auto_renew_visibility": null,
+          "danger": null,
+          "danger_text": null,
+          "danger_soft": null,
+          "danger_border": null,
+          "success": null,
+          "success_text": null,
+          "success_soft": null,
+          "success_border": null,
+          "warning": null,
+          "warning_text": null,
+          "warning_soft": null,
+          "warning_border": null,
+          "info": null,
+          "info_text": null,
+          "info_soft": null,
+          "info_border": null,
+          "blue": null,
+          "radius": null,
+          "accent_contrast": null,
+          "surface_sheen": null,
+          "surface_sheen_soft": null,
+          "surface_hover": null,
+          "surface_muted": null,
+          "surface_subtle": null,
+          "surface_subtle_border": null,
+          "overlay_scrim": null,
+          "nav_bg": null,
+          "rail_bg": null,
+          "shadow_soft": null,
+          "shadow_strong": null,
+          "shadow_popover": null,
+          "inset_highlight": null,
+          "font_sans": null,
+          "font_logo": null,
+          "font_mono": null,
+          "transparency": null,
+          "home_logo_scale": null,
+          "home_logo_scale_desktop": null,
+          "home_logo_scale_mobile": null,
+          "home_logo_width_desktop": null,
+          "home_logo_width_mobile": null,
+          "admin_bg": null,
+          "admin_surface": null,
+          "admin_surface_2": null,
+          "admin_elev": null,
+          "admin_border": null,
+          "admin_border_strong": null,
+          "admin_text": null,
+          "admin_muted": null,
+          "admin_dim": null,
+          "admin_chart_stroke": null,
+          "admin_chart_fill": null
+        }
+      },
+      "effects_digest": "2b0733b7726a3b977fcd8240c8f444b5096536822ce86a37837d5ab2647eaf62",
+      "overrides": {
+        "default": false,
+        "enabled": true
+      },
+      "history": [],
+      "adopted_digest": "",
+      "preview_override": ""
+    }
+  },
+  "preferences": {},
+  "preference_bases": {},
+  "removed": [],
+  "retired": {},
+  "completed": {},
+  "effects": {
+    "ocean": {
+      "enabled": true,
+      "grants": [
+        {
+          "fingerprint": "f8e88b809ec99b322adaa172abf8c5b3092859b0b5a73fb6ec12cde593911a57",
+          "actor": 7,
+          "accepted_at": 1.0,
+          "policy_version": 1
+        }
+      ]
+    }
+  }
+}

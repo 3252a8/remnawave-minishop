@@ -32,10 +32,11 @@ class SettingsTests(unittest.TestCase):
             ).webapp_settings.user_theme_mode_enabled
         )
 
-    def test_compact_home_defaults_off_and_can_be_enabled(self):
-        self.assertFalse(self._settings().webapp_settings.compact_home_enabled)
+    def test_compact_home_is_the_theme_s_not_the_web_app_s(self):
+        # Stage G moved it into themes (home_view); the setting is read only by the move.
+        self.assertFalse(hasattr(self._settings().webapp_settings, "compact_home_enabled"))
         self.assertTrue(
-            self._settings(WEBAPP_COMPACT_HOME_ENABLED=True).webapp_settings.compact_home_enabled
+            self._settings(WEBAPP_COMPACT_HOME_ENABLED=True).WEBAPP_COMPACT_HOME_ENABLED
         )
 
     def test_admin_theme_effects_default_off_and_can_be_enabled(self):
@@ -65,10 +66,11 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(configured.webapp_settings.compact_login_enabled)
         self.assertEqual(configured.webapp_wide_auth_providers, ["telegram", "passkey"])
 
-    def test_referral_bonus_list_is_collapsible_unless_disabled(self):
-        self.assertTrue(self._settings().webapp_settings.referral_bonus_list_collapsible)
-        configured = self._settings(WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE=False)
-        self.assertFalse(configured.webapp_settings.referral_bonus_list_collapsible)
+    def test_the_referral_bonus_list_is_the_theme_s(self):
+        # Stage G: «Bonuses» of the theme (referral_bonus_fold); read once by the move.
+        settings = self._settings()
+        self.assertFalse(hasattr(settings.webapp_settings, "referral_bonus_list_collapsible"))
+        self.assertTrue(settings.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE)
 
     def test_checkout_addon_ux_defaults_and_overrides(self):
         defaults = self._settings().webapp_settings

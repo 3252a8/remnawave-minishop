@@ -104,6 +104,22 @@ const appDialogs = [
   ["app.settings.language-menu", "/settings", [{ click: ".language-select-trigger" }]],
 ];
 
+// The purchase window of every built-in checkout template, and the tariff change
+// of the two that draw it their own way.
+const CHECKOUT_TEMPLATES = ["classic", "steps", "compact", "showcase", "poster", "prism"];
+const checkoutWindows = [
+  ...CHECKOUT_TEMPLATES.map((key) => [
+    `app.checkout.${key}.purchase`,
+    `/home?mock=checkout-tariffs&checkout_layout=${key}`,
+    '[data-webapp-action="open-payment"]',
+  ]),
+  ...["showcase", "prism"].map((key) => [
+    `app.checkout.${key}.change`,
+    `/home?mock=checkout-tariffs-renewal&checkout_layout=${key}`,
+    '[data-webapp-action="open-tariff-change"]',
+  ]),
+];
+
 const userCheckbox =
   'tr[data-user-id] [role="checkbox"], .admin-users-mobile-list [role="checkbox"]';
 const selectTwoUsers = [{ click: userCheckbox }, { click: userCheckbox, nth: 1 }];
@@ -259,6 +275,103 @@ const adminDialogs = [
   ],
 ];
 
+// The checkout template editor: its frame, a screen's settings, the preview on both
+// devices and the dialogs it opens. The editor scrolls inside, so the viewport is the shot.
+const openTemplateEditor = { click: '[data-layout-key="prism"] [data-tune]' };
+const templateEditorScreens = [
+  ["admin.appearance.template-editor", [openTemplateEditor], ["desktop", "mobile"]],
+  [
+    "admin.appearance.template-editor-look",
+    [
+      openTemplateEditor,
+      { click: '.cb-rail-item[data-step="renewal"]' },
+      { click: ".cb-tabs-trigger", nth: 2 },
+    ],
+    ["desktop", "mobile"],
+  ],
+  [
+    "admin.appearance.template-editor-desktop",
+    [
+      openTemplateEditor,
+      { click: ".cb-editor-aside .cb-preview-devices button", nth: 1 },
+      { wait: 600 },
+    ],
+    ["desktop"],
+  ],
+  [
+    "admin.appearance.template-editor-preview",
+    [openTemplateEditor, { click: "[data-open-preview]" }],
+    ["mobile"],
+  ],
+  [
+    "admin.appearance.template-editor-preview-desktop",
+    [
+      openTemplateEditor,
+      { click: "[data-open-preview]" },
+      { click: ".cb-preview-over .cb-preview-devices button", nth: 1 },
+      { wait: 600 },
+    ],
+    ["mobile"],
+  ],
+  [
+    "admin.appearance.template-take",
+    [openTemplateEditor, { click: '.cb-rail-item[data-step="renewal"]' }, { click: "[data-take]" }],
+    ["desktop", "mobile"],
+  ],
+  [
+    "admin.appearance.template-preview",
+    [{ click: '[data-layout-key="prism"] .cb-card-main button' }],
+    ["desktop", "mobile"],
+  ],
+];
+
+// The theme editor: every section on both devices, the computer in the
+// preview, the preview over the settings on a phone and the dialog that creates a theme.
+// The preview is the real Mini App in a frame: it needs a moment to draw the draft.
+const openThemeEditor = { click: 'button[aria-label="Настроить «По умолчанию»"]' };
+const themeEditorSections = [
+  "about",
+  "colors",
+  "type",
+  "shape",
+  "surface",
+  "buttons",
+  "progress",
+  "icons",
+  "motion",
+  "backdrop",
+  "home",
+  "nav",
+  "devices",
+  "bonuses",
+  "support",
+  "settings",
+  "css",
+  "compat",
+];
+const themeEditorScreens = [
+  ...themeEditorSections.map((section) => [
+    `admin.appearance.theme-editor-${section}`,
+    [openThemeEditor, { click: `.cb-rail-item[data-step="${section}"]` }, { wait: 1500 }],
+    ["desktop", "mobile"],
+  ]),
+  [
+    "admin.appearance.theme-editor-desktop",
+    [
+      openThemeEditor,
+      { click: ".cb-editor-aside .cb-preview-devices button", nth: 1 },
+      { wait: 1800 },
+    ],
+    ["desktop"],
+  ],
+  [
+    "admin.appearance.theme-editor-preview",
+    [openThemeEditor, { click: "[data-open-preview]" }, { wait: 1500 }],
+    ["mobile"],
+  ],
+  ["admin.appearance.theme-create", [{ click: "[data-theme-create]" }], ["desktop", "mobile"]],
+];
+
 const adminMobileOnly = [
   ["admin.nav-drawer", "/admin/stats", [{ click: ".admin-mobile-toggle" }]],
   ["admin.logs.end", "/admin/logs", [{ scrollTo: ".admin-main .admin-pagination" }]],
@@ -303,6 +416,9 @@ export function staticScreens(adminSections) {
   const screens = [];
   for (const [id, url, extra] of appScreens) screens.push({ id, url, ...extra });
   for (const [id, url, steps] of appDialogs) screens.push({ id, url, steps, fullPage: false });
+  for (const [id, url, opener] of checkoutWindows) {
+    screens.push({ id, url, steps: [{ click: opener }, { wait: 800 }], fullPage: false });
+  }
   for (const section of adminSections) {
     screens.push({
       id: `admin.${section}`,
@@ -312,6 +428,9 @@ export function staticScreens(adminSections) {
   }
   for (const [id, url, extra] of adminScreens) screens.push({ id, url, ...extra });
   for (const [id, url, steps] of adminDialogs) screens.push({ id, url, steps });
+  for (const [id, steps, viewports] of [...templateEditorScreens, ...themeEditorScreens]) {
+    screens.push({ id, url: "/admin/appearance", steps, viewports, fullPage: false });
+  }
   for (const [id, url, steps] of adminMobileOnly) {
     screens.push({ id, url, steps, viewports: ["mobile"], fullPage: false });
   }

@@ -13,7 +13,11 @@
  * default of that field: a template can never break a payment.
  */
 
-export const CHECKOUT_LAYOUT_SCHEMA_VERSION = 1;
+import { CHECKOUT_FIGURES, CHECKOUT_OBJECTS, CHECKOUT_PICTURES } from "./artNames.js";
+import type { CheckoutSpecialStyle } from "./specialStyle.js";
+
+/** 2: the window's look is `special_style` (specialStyle.ts); 1 is still read. */
+export const CHECKOUT_LAYOUT_SCHEMA_VERSION = 2;
 
 /** The window kinds a phone can show; a desktop has one more. */
 export const CHECKOUT_WINDOWS = ["sheet", "center", "page"] as const;
@@ -27,82 +31,7 @@ export const CHECKOUT_DESKTOP_WINDOWS = ["sheet", "center", "page", "wide", "spl
  * picture, or a lit stage with an object on it (`picture` says which one).
  */
 export const CHECKOUT_BACKDROPS = ["none", "tariff", "picture", "object"] as const;
-/**
- * The pictures every template can use, drawn by `scripts/checkout-art`. A template
- * keeps one as `builtin:<name>`. A tariff without a picture takes them in this
- * order, so that neighbours differ.
- */
-export const CHECKOUT_PICTURES = [
-  "sphere",
-  "wave",
-  "ribbon",
-  "horizon",
-  "eclipse",
-  "sun",
-  "swirl",
-  "petals",
-  "smoke",
-  "fold",
-  "orbits",
-  "blocks",
-] as const;
-/**
- * The glass figures every template can use, drawn by `scripts/checkout-glass` and
- * kept as `builtin:<name>` too. On a stage a tariff without a picture takes them in
- * this order, so that neighbours differ in shape and colour.
- */
-export const CHECKOUT_FIGURES = [
-  "crystal",
-  "spark",
-  "globe",
-  "cube",
-  "crown",
-  "shield",
-  "planet",
-  "rocket",
-  "cloud",
-  "heart",
-  "star",
-  "atom",
-  "leaf",
-  "prism",
-  "bolt",
-  "infinity",
-  "lock",
-  "flame",
-  "gamepad",
-  "cup",
-  "server",
-  "play",
-  "key",
-  "tunnel",
-  "check",
-  "people",
-  "home",
-  "hourglass",
-  "nodes",
-  "pin",
-  "plane",
-  "mask",
-  "power",
-  "music",
-  "eye",
-  "hex",
-  "arrows",
-  "router",
-  "chip",
-  "signal1",
-  "signal2",
-  "signal3",
-  "signal",
-  "bars1",
-  "bars2",
-  "bars3",
-  "bars4",
-  "bars",
-] as const;
-/** The glass objects of whole screens; no tariff takes one by itself. */
-export const CHECKOUT_OBJECTS = ["ring", "phones", "coin", "gift"] as const;
+export { CHECKOUT_FIGURES, CHECKOUT_OBJECTS, CHECKOUT_PICTURES };
 /** Corners of the window's parts: as the theme rounds them, or square. */
 export const CHECKOUT_CORNERS = ["theme", "square"] as const;
 /** What holds the rows together: filled cards, or thin lines between them. */
@@ -462,6 +391,8 @@ export type CheckoutLayout = {
   tariffs: Record<string, CheckoutTariffAppearance>;
   blocks: CheckoutBlock[];
   scenarios: Partial<Record<CheckoutScenario, CheckoutScenarioOverride>>;
+  /** The window's own look over the theme's; the server keeps it in step with the fields above. */
+  special_style: CheckoutSpecialStyle;
 };
 
 /** Block order of the built-in templates; the backend owns the full built-ins. */
@@ -506,5 +437,6 @@ export function defaultCheckoutLayout(): CheckoutLayout {
     tariffs: {},
     blocks: DEFAULT_CHECKOUT_BLOCKS.map((block) => ({ ...block })),
     scenarios: {},
+    special_style: { enabled: false },
   };
 }

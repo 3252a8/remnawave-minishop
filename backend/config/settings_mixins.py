@@ -103,7 +103,6 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
             primary_color=self.WEBAPP_PRIMARY_COLOR,
             user_theme_mode_enabled=self.WEBAPP_USER_THEME_MODE_ENABLED,
             admin_theme_effects_enabled=self.WEBAPP_ADMIN_THEME_EFFECTS_ENABLED,
-            compact_home_enabled=self.WEBAPP_COMPACT_HOME_ENABLED,
             compact_login_enabled=self.WEBAPP_COMPACT_LOGIN_ENABLED,
             checkout_addon_value_animation_enabled=(
                 self.WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED
@@ -111,7 +110,6 @@ class SettingsComputedMixin(_SettingsComputedMixinBase):
             checkout_addon_editor_expanded_by_default=(
                 self.WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT
             ),
-            referral_bonus_list_collapsible=self.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE,
             logo_url=self.WEBAPP_LOGO_URL,
             favicon_use_custom=self.WEBAPP_FAVICON_USE_CUSTOM,
             favicon_url=self.WEBAPP_FAVICON_URL,

@@ -11,8 +11,8 @@
   import CheckoutPaymentFallback from "./CheckoutPaymentFallback.svelte";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
   import type { PaymentMethodView, PlanView, StringAction, Translate } from "$lib/webapp/types.js";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
-  import { checkoutFrame } from "../checkout/checkoutFrame.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
+  import { checkoutFrame } from "../parts/checkoutFrame.js";
   import { withoutRepeats } from "../checkout/uniqueKeys.js";
   import { checkoutWindows } from "../checkout/checkoutTemplate.svelte.js";
 

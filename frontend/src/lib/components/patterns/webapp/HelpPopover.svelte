@@ -61,7 +61,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 4px;
+    padding: var(--role-space-1, 4px);
     border: 0;
     border-radius: var(--radius-inner);
     color: var(--muted);
@@ -78,7 +78,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
     color: var(--text);
-    background: var(--panel);
+    background: var(--role-surface-raised, var(--panel));
     box-shadow: var(--shadow-soft);
     font-size: 13px;
     line-height: 1.5;

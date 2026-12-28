@@ -1,4 +1,20 @@
 <script lang="ts">
+  import BackgroundFigures from "./BackgroundFigures.svelte";
+  import FallLayers from "./FallLayers.svelte";
+  import { dialogLookOf, setDialogLook } from "$components/ui/dialogLook";
+  import PreviewSampleDialog from "./PreviewSampleDialog.svelte";
+  import PreviewSampleToast from "./PreviewSampleToast.svelte";
+  import { shellStateAttributes, stateThresholds } from "$lib/webapp/shellStates";
+  import { setHiddenPluginBlocks, setListedPluginBlocks } from "$lib/webapp/pluginBlocks.svelte";
+  import type { ThemeEffectState } from "$lib/webapp/themeEffectsSdk";
+  import {
+    THEME_SHELL_STATES,
+    type SubscriptionState,
+    type TrafficState,
+  } from "$lib/theme/shellStates";
+  import { previewCustomer, previewDialog, previewing } from "$lib/webapp/builderPreview.svelte";
+  import { previewDevicesData } from "$lib/webapp/previewCustomer";
+  import { setShopTariffLooks } from "$lib/checkout/tariffAppearance.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { Button } from "$components/ui/index.js";
   import type { AppActionRuntime } from "../lib/webapp/appActionRuntime.js";
@@ -21,6 +37,7 @@
     themeOptions as buildThemeOptions,
     themeSwitcherAvailable,
   } from "$lib/webapp/themePreference.js";
+  import { findThemeEntry } from "$lib/webapp/themeStyle.js";
 
   import AuthenticatedScreens from "./AuthenticatedScreens.svelte";
   import ScreenLoading from "./screens/ScreenLoading.svelte";
@@ -109,6 +126,8 @@
     adminMountTarget?: HTMLElement | null;
     languageMenuOpen?: boolean;
     screen?: string;
+    /** The screen and the customer's state, for the theme's JavaScript. */
+    themeState?: ThemeEffectState;
   };
 
   let {
@@ -121,6 +140,7 @@
     adminMountTarget = $bindable(null),
     languageMenuOpen = $bindable(false),
     screen = $bindable("home"),
+    themeState = $bindable(),
   }: Props = $props();
 
   const accountStore = $derived(stores.accountStore);
@@ -168,6 +188,18 @@
   const languageView = $derived(shellView.languageView);
   const telegramLoginView = $derived(shellView.telegramLoginView);
   const themeView = $derived(shellView.themeView);
+  // Before the blocks are drawn: a hidden one must not start its module and requests.
+  $effect.pre(() => {
+    setHiddenPluginBlocks(themeView.hiddenPlugins);
+    const { devices, bonuses, support, settings } = themeView.screenLayout;
+    setListedPluginBlocks({
+      home: themeView.homeLayout,
+      devices,
+      invite: bonuses,
+      support,
+      settings,
+    });
+  });
 
   const authStatus = $derived(authState.authStatus);
   const authIsError = $derived(authState.authIsError);
@@ -180,7 +212,8 @@
   const authResendCooldown = $derived(authState.authResendCooldown);
   const pendingEmail = $derived(authState.pendingEmail);
 
-  const devicesData = $derived(devicesStore.devicesData);
+  // The editor's preview: the devices of the customer it draws (none once ended).
+  const devicesData = $derived(previewDevicesData(devicesStore.devicesData, previewCustomer.state));
   const devicesLoaded = $derived(devicesStore.devicesLoaded);
   const devicesBusy = $derived(devicesStore.devicesBusy);
   const devicesStatus = $derived(devicesStore.devicesStatus);
@@ -214,7 +247,6 @@
   const profileTelegramId = $derived(accountView.profileTelegramId);
   const serverStatusInternal = $derived(cfg.serverStatusInternal === true);
   const serverStatusShowOnHome = $derived(cfg.serverStatusShowOnHome === true);
-  const compactHomeEnabled = $derived(cfg.compactHomeEnabled === true);
   const checkoutAddonValueAnimationEnabled = $derived(
     cfg.checkoutAddonValueAnimationEnabled !== false
   );
@@ -249,6 +281,36 @@
   const referralProgramEnabled = $derived(appDataView.referralProgramEnabled);
   const referralWelcomeBonusDays = $derived(appDataView.referralWelcomeBonusDays);
   const subscription = $derived(appDataView.subscription);
+  // The state of the customer and the screen, for themes (lib/theme/shellStates.ts): on
+  // the shell and on <html>, where windows and sheets are drawn outside the shell.
+  let stateNow = $state(Date.now());
+  $effect(() => {
+    const timer = setInterval(() => (stateNow = Date.now()), 60_000);
+    return () => clearInterval(timer);
+  });
+  const stateAttributes = $derived({
+    ...shellStateAttributes(
+      subscription,
+      String(screen || ""),
+      stateNow,
+      // The theme's own thresholds (style.progress.thresholds), when it set them.
+      stateThresholds(themeView.shellLookAttributes)
+    ),
+  });
+  $effect(() => {
+    const root = document.documentElement;
+    const shown = stateAttributes;
+    // The same for the theme's JavaScript (lib/webapp/themeEffectsSdk.ts).
+    themeState = {
+      screen: shown[THEME_SHELL_STATES.screen.attribute] ?? "",
+      sub: shown[THEME_SHELL_STATES.sub.attribute] as SubscriptionState,
+      traffic: shown[THEME_SHELL_STATES.traffic.attribute] as TrafficState,
+    };
+    for (const [name, value] of Object.entries(shown)) root.setAttribute(name, value);
+    return () => {
+      for (const name of Object.keys(shown)) root.removeAttribute(name);
+    };
+  });
   const subscriptionPurchaseDescription = $derived(appDataView.subscriptionPurchaseDescription);
   const subscriptionPurchaseNotice = $derived(appDataView.subscriptionPurchaseNotice);
   const supportEnabled = $derived(appDataView.supportEnabled);
@@ -266,6 +328,17 @@
   const selectedTariffPlans = $derived(billingView.selectedTariffPlans);
   const singleTariffMode = $derived(billingView.singleTariffMode);
   const tariffCatalog = $derived(billingView.tariffCatalog);
+  const tariffKeys = $derived(tariffCatalog.map((tariff) => tariff.key));
+  // The home screen draws the subscription's tariff as it looks in the tariffs.
+  $effect(() =>
+    setShopTariffLooks(
+      Object.fromEntries(
+        tariffCatalog.flatMap((tariff) =>
+          tariff.appearance ? [[tariff.key, tariff.appearance]] : []
+        )
+      )
+    )
+  );
   const tariffMode = $derived(billingView.tariffMode);
   const trafficMode = $derived(billingView.trafficMode);
   const canReturnToTariffList = $derived(
@@ -291,9 +364,16 @@
   const telegramMiniAppContext = $derived(shellView.telegramMiniAppContext);
   const shellStyle = $derived(themeView.shellStyle);
   const shellThemeClass = $derived(themeView.shellThemeClass);
+  const shellLookAttributes = $derived(themeView.shellLookAttributes);
+  // The windows of the cabinet open where the theme says (dialogLook.ts).
+  setDialogLook(() => dialogLookOf(shellLookAttributes));
   const themePreference = $derived(activeThemeOption(viewState.themePreference));
   const themeSwitcherVisible = $derived(
     themeView.userThemeModeEnabled && themeSwitcherAvailable(themeView.themesCatalog)
+  );
+  /** The theme with both of its schemes: the entry that is drawn has one of them laid over it. */
+  const themeInCatalog = $derived(
+    findThemeEntry(themeView.themesCatalog, String(themeView.effectiveThemeEntry?.key || ""))
   );
   const themeOptions = $derived(
     buildThemeOptions(
@@ -372,7 +452,19 @@
   const toggleAutoRenew = $derived(appActions.toggleAutoRenew);
 </script>
 
-<div class="app-shell {shellToneClass} {shellThemeClass}" style={shellStyle}>
+<div
+  class="app-shell {shellToneClass} {shellThemeClass}"
+  data-part="shell"
+  {...shellLookAttributes}
+  {...stateAttributes}
+  style={shellStyle}
+>
+  <BackgroundFigures
+    figures={themeView.shellFigures}
+    tone={themeView.toastTheme}
+    lang={currentLang}
+  />
+  <FallLayers falls={themeView.shellEffects} />
   {#if mode !== "maintenance"}
     <GiftFeature
       api={stores.api}
@@ -653,8 +745,15 @@
       {themeSwitcherVisible}
       {setThemePreference}
       referralBonusListMode={themeView.referralBonusListMode}
-      referralBonusListCollapsible={cfg.referralBonusListCollapsible !== false}
+      referralBonusListCollapsible={themeView.referralBonusFolded}
       homeElementVisibility={themeView.homeElementVisibility}
+      homeLayout={themeView.homeLayout}
+      screenLayout={themeView.screenLayout}
+      theme={themeInCatalog}
+      primaryColor={cfg.primaryColor ?? undefined}
+      themeNav={themeView.nav}
+      homeSubscriptionView={themeView.homeSubscriptionView}
+      tariffOrder={tariffKeys}
       {currentTariffName}
       {devicesBusy}
       {devicesData}
@@ -735,7 +834,6 @@
       {screen}
       {serverStatusInternal}
       {serverStatusShowOnHome}
-      {compactHomeEnabled}
       {serverStatusUrl}
       statusStore={serverStatusStore}
       {setLanguageMenuOpen}
@@ -766,6 +864,8 @@
     />
 
     <TrialCaptchaDialog store={actionsStore.trialCaptcha} {t} />
+    {#if previewDialog.open}<PreviewSampleDialog {t} />{/if}
+    {#if previewing.on}<PreviewSampleToast {t} />{/if}
     <AuthenticatedDialogs
       api={stores.api}
       {balance}

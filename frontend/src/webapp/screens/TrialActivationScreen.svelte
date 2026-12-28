@@ -283,11 +283,11 @@
     align-content: center;
     gap: 18px;
     padding-bottom: 86px;
-    animation: section-enter 0.22s ease-out backwards;
+    animation: section-enter var(--role-motion-slow, 0.22s) ease-out backwards;
   }
 
   .trial-activation-brand {
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
 
   .trial-activation-brand h1 {
@@ -298,7 +298,7 @@
     display: grid;
     justify-items: center;
     gap: 14px;
-    background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+    background: color-mix(in srgb, var(--accent) 6%, var(--role-surface-raised, var(--panel)));
     padding: 20px 16px 18px;
     text-align: center;
   }
@@ -311,13 +311,13 @@
     border: 1px solid var(--surface-subtle-border);
     border-radius: 50%;
     color: var(--muted);
-    background: color-mix(in srgb, var(--panel) 70%, transparent);
+    background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 70%, transparent);
   }
 
   .trial-activation-icon.is-success {
     border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+    background: color-mix(in srgb, var(--accent) 13%, var(--role-surface-raised, var(--panel)));
   }
 
   :global(.trial-activation-icon-loading svg) {
@@ -326,7 +326,7 @@
 
   .trial-activation-copy {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     width: 100%;
   }
 
@@ -350,7 +350,7 @@
 
   .trial-activation-facts {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     width: 100%;
     margin: 8px 0 0;
   }
@@ -359,7 +359,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     min-width: 0;
     padding: 9px 10px;
     border: 1px solid var(--surface-subtle-border);

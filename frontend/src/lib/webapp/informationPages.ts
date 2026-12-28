@@ -35,6 +35,7 @@ const RESERVED_PAGE_ROOTS = new Set([
   "webapp-favicon",
   "webapp-default-logo.webp",
   "webapp-logo",
+  "webapp-looks",
   "webapp-theme-assets",
   "webapp-theme-css",
   "webapp-uploaded-logo",

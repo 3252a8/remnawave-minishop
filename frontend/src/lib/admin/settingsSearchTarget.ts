@@ -32,6 +32,7 @@ export function focusSettingsSearchTarget(key: string): boolean {
   row.classList.add("is-search-highlighted");
   if (!row.matches("input, button, textarea, select")) row.tabIndex = -1;
   row.focus({ preventScroll: true });
-  row.scrollIntoView({ block: "center" });
+  // A block taller than the screen (the library of themes) is shown from its heading.
+  row.scrollIntoView({ block: row.offsetHeight > window.innerHeight ? "start" : "center" });
   return true;
 }

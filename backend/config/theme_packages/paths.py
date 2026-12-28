@@ -83,12 +83,16 @@ def atomic_bytes(path: Path, content: bytes) -> None:
 
 
 @contextlib.contextmanager
-def registry_lock(root: Path) -> Iterator[None]:
-    """One lock for all threads/processes sharing the same persistent volume."""
+def registry_lock(root: Path, name: str = "lock") -> Iterator[None]:
+    """One lock for all threads/processes sharing the same persistent volume.
+
+    ``name`` picks another lock of the same volume: one held over several steps that
+    each take the registry's own (the move of the shop's settings into themes).
+    """
     root.mkdir(parents=True, exist_ok=True)
     state_dir = confined(root, "_registry")
     state_dir.mkdir(exist_ok=True)
-    with _LOCK, (state_dir / "lock").open("a+b") as stream:
+    with _LOCK, (state_dir / name).open("a+b") as stream:
         stream.seek(0)
         if not stream.read(1):
             stream.write(b"\0")
@@ -124,8 +128,8 @@ def registry_lock(root: Path) -> Iterator[None]:
                 fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
-def read_json(path: Path) -> object:
-    if path.stat().st_size > 1024 * 1024:
+def read_json(path: Path, limit: int = 1024 * 1024) -> object:
+    if path.stat().st_size > limit:
         raise PackageError("manifest_too_large", path.name)
     try:
         return json.loads(path.read_text(encoding="utf-8"))

@@ -35,7 +35,8 @@ import {
   type CheckoutSurface,
   type CheckoutTypography,
 } from "$lib/checkout/layout";
-import { isBuiltinPicture } from "$lib/checkout/pictures";
+import { isBuiltinPicture } from "$lib/appearance/art/pictures";
+import { withWindowStyle } from "$lib/checkout/specialStyle";
 
 /** A template as written: what it leaves out comes from its base. */
 export type CheckoutLayoutDraft = Partial<
@@ -249,8 +250,18 @@ const TARIFF_FIELDS: Fields = {
   label: localized(40),
   corner: text({ min: 1, max: 2 }),
 };
+/** The window's own look over the theme's (`checkout_special_style.py`). */
+const SPECIAL_STYLE_FIELDS: Fields = {
+  enabled: flag,
+  surface: oneOf(["cards", "lines"]),
+  radius: oneOf([0]),
+  title_font: oneOf(["serif", "grotesque"]),
+  tiles: oneOf(CHECKOUT_TILES),
+  density: oneOf(CHECKOUT_DENSITIES),
+  palette: oneOf(["paper", "studio"]),
+};
 const DRAFT_FIELDS: Fields = {
-  schema_version: oneOf([CHECKOUT_LAYOUT_SCHEMA_VERSION]),
+  schema_version: oneOf([1, CHECKOUT_LAYOUT_SCHEMA_VERSION]),
   key: LAYOUT_KEY,
   name: localized(60),
   based_on: LAYOUT_KEY,
@@ -258,6 +269,7 @@ const DRAFT_FIELDS: Fields = {
   tariffs: dictionary(TARIFF_KEY, record(TARIFF_FIELDS), 60),
   blocks,
   scenarios: dictionary(oneOf(CHECKOUT_SCENARIOS), record(SCREEN_FIELDS)),
+  special_style: record(SPECIAL_STYLE_FIELDS),
 };
 
 /** The field names by the server's model, for the test that compares them with its contract. */
@@ -269,6 +281,7 @@ export const DRAFT_MODELS: Record<string, readonly string[]> = {
   CheckoutScenarioOverride: Object.keys(SCREEN_FIELDS),
   CheckoutTariffAppearance: Object.keys(TARIFF_FIELDS),
   CheckoutLayoutDraft: Object.keys(DRAFT_FIELDS),
+  CheckoutSpecialStyle: Object.keys(SPECIAL_STYLE_FIELDS),
 };
 
 /** Reads the `layout` of a request body; throws `DraftError` at the first field refused. */
@@ -303,12 +316,14 @@ export function mergeCheckoutDraft(
   draft: CheckoutLayoutDraft
 ): CheckoutLayout {
   const whole = WHOLE_LAYOUT_FIELDS.every((field) => draft[field] !== undefined);
-  return {
+  const merged = {
     ...base,
     ...draft,
     backdrop: draft.backdrop ?? (whole ? "none" : base.backdrop || "none"),
     window: { ...base.window, ...draft.window },
     surface: { ...base.surface, ...draft.surface },
     typography: { ...base.typography, ...draft.typography },
+    schema_version: CHECKOUT_LAYOUT_SCHEMA_VERSION,
   };
+  return withWindowStyle(merged, draft);
 }

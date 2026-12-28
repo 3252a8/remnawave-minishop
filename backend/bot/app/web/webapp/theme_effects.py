@@ -15,8 +15,10 @@ from aiohttp import web
 from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.route_contracts import BINARY_RESPONSE_SCHEMA, ok_envelope_for, register_contract
 from bot.services.account_roles import is_admin
+from config.theme_packages.css import layered_asset
 from config.theme_packages.effects_runtime import active_effect, effect_asset
 from config.theme_packages.models import PackageError, ThemeEffectsOut
+from config.theme_packages.registry import css_layer
 from db.dal import user_dal
 
 from .assets_theme import _request_etag_matches
@@ -103,12 +105,19 @@ async def theme_effect_asset_route(request: web.Request) -> web.Response:
             request.match_info["digest"],
             request.match_info["path"],
         )
+        # A style sheet of the effect is served in the cascade layer of its
+        # theme (core.base, or theme.custom for theme_api 2).
+        styled = content_type == "text/css"
+        if styled:
+            layer = await asyncio.to_thread(css_layer, root, effect.digest)
+            body = await asyncio.to_thread(layered_asset, body, layer)
     except (PackageError, OSError, ValueError):
         raise web.HTTPNotFound() from None
     # active_effect has just checked the package against its digest, so the
     # digest and the path name the content. The browser asks this route before
     # every use, and consent, revocation and the emergency switch still apply.
-    version = f"{effect.digest}/{request.match_info['path']}".encode()
+    layered = "/layered" if styled else ""
+    version = f"{effect.digest}/{request.match_info['path']}{layered}".encode()
     headers = {
         "Cache-Control": "private, no-cache",
         "ETag": f'"{hashlib.sha256(version).hexdigest()}"',

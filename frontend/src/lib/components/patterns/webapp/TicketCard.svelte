@@ -34,6 +34,7 @@
 </script>
 
 <button
+  data-part="support.ticket"
   class="ticket-card"
   type="button"
   data-status={ticket?.status}

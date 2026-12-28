@@ -1,3 +1,4 @@
+import { DEMO_THEME_PLUGIN } from "./themePlugin";
 import { fallbackAudienceStats } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { surveyMock } from "./surveys";
@@ -13,6 +14,7 @@ import type { AdminDemoFixtures } from "./adminFixtures";
 import { demoProviderCurrencySupport } from "./providers";
 import { persistDemoSettings } from "./settings";
 import { withCurrentLocaleTranslations } from "./translations";
+import { demoFontUpload } from "./themeFonts";
 
 /**
  * Static admin fallback responses for demo routes that the generated dataset
@@ -26,6 +28,7 @@ export function adminFallbackResponse(
   fixtures: AdminDemoFixtures
 ): unknown {
   if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
+  if (cleanPath === "/admin/appearance/fonts") return demoFontUpload(options);
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;
   const survey = surveyMock(path, options);
@@ -376,9 +379,6 @@ export function adminFallbackResponse(
       if (Object.prototype.hasOwnProperty.call(updates, "WEBAPP_USER_THEME_MODE_ENABLED")) {
         DEV_MOCK.config.userThemeModeEnabled = Boolean(updates.WEBAPP_USER_THEME_MODE_ENABLED);
       }
-      if (Object.prototype.hasOwnProperty.call(updates, "WEBAPP_COMPACT_HOME_ENABLED")) {
-        DEV_MOCK.config.compactHomeEnabled = Boolean(updates.WEBAPP_COMPACT_HOME_ENABLED);
-      }
       if (Object.prototype.hasOwnProperty.call(updates, "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED")) {
         DEV_MOCK.config.adminThemeEffectsEnabled = Boolean(
           updates.WEBAPP_ADMIN_THEME_EFFECTS_ENABLED
@@ -415,11 +415,6 @@ export function adminFallbackResponse(
       ) {
         DEV_MOCK.config.checkoutAddonEditorExpandedByDefault = Boolean(
           updates.WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT
-        );
-      }
-      if (Object.prototype.hasOwnProperty.call(updates, "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE")) {
-        DEV_MOCK.config.referralBonusListCollapsible = Boolean(
-          updates.WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE
         );
       }
       if (Object.prototype.hasOwnProperty.call(updates, "SERVER_STATUS_SHOW_ON_HOME")) {
@@ -642,13 +637,6 @@ export function adminFallbackResponse(
               value: Boolean(DEV_MOCK.config.userThemeModeEnabled),
             },
             {
-              key: "WEBAPP_COMPACT_HOME_ENABLED",
-              type: "bool",
-              section: "appearance",
-              label: "Compact Home screen",
-              value: Boolean(DEV_MOCK.config.compactHomeEnabled),
-            },
-            {
               key: "WEBAPP_COMPACT_LOGIN_ENABLED",
               type: "bool",
               section: "appearance",
@@ -668,13 +656,6 @@ export function adminFallbackResponse(
               section: "appearance",
               label: "Expand tariff parameters by default",
               value: Boolean(DEV_MOCK.config.checkoutAddonEditorExpandedByDefault),
-            },
-            {
-              key: "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
-              type: "bool",
-              section: "appearance",
-              label: "Collapse referral bonuses",
-              value: DEV_MOCK.config.referralBonusListCollapsible ?? true,
             },
             {
               key: "WEBAPP_LOGO_URL",
@@ -983,7 +964,8 @@ export function adminFallbackResponse(
     return {
       ok: true,
       generation: 0,
-      installations: {},
+      // The theme editor of the demo has a plugin to arrange; «Plugins» stay empty.
+      installations: path.includes("for=theme") ? DEMO_THEME_PLUGIN : {},
       operations: [],
       bundled: [],
       observations: {},

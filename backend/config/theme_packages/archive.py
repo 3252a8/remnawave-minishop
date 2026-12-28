@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import lzma
 import stat
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -14,6 +16,8 @@ from pydantic import ValidationError
 
 from config.webapp_themes_models import WebappTheme
 
+from .builder import BUILDER_THEME_API, read_builder, settings_problem
+from .builder_entry import STYLE_FILE, overridden_settings, theme_entry
 from .css import validate_css, validate_token
 from .effects import validate_effects
 from .models import (
@@ -23,6 +27,7 @@ from .models import (
     MAX_FILE,
     MAX_FILES,
     MAX_THEMES,
+    SUPPORTED_THEME_APIS,
     Candidate,
     Collection,
     PackageError,
@@ -50,7 +55,18 @@ RESOURCE_SUFFIXES = {
     ".txt",
 }
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico"}
-IGNORED = {".git", ".github", ".gitlab", "node_modules", "__MACOSX", "__pycache__", ".DS_Store"}
+# Left out of a package wherever they are: a repository or an archiver put them there.
+IGNORED = {
+    ".git",
+    ".gitattributes",
+    ".gitignore",
+    ".github",
+    ".gitlab",
+    "node_modules",
+    "__MACOSX",
+    "__pycache__",
+    ".DS_Store",
+}
 
 
 def allowed_file(path: Path) -> bool:
@@ -107,7 +123,13 @@ def extract_archive(body: bytes, destination: Path) -> None:
                         ):
                             raise PackageError("archive_limit", name)
                         output.write(chunk)
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as exc:
+    except PackageError:
+        raise
+    except (
+        *(zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError),
+        # The data of a damaged file: the decoders have errors of their own.
+        *(zlib.error, lzma.LZMAError, ValueError),
+    ) as exc:
         raise PackageError("invalid_archive") from exc
 
 
@@ -160,6 +182,23 @@ def inspect_theme(folder: Path, relative: str) -> Candidate:
 
         key = TypeAdapter(ThemeKey).validate_python(raw_key)
         candidate.key = key
+        try:
+            builder = read_builder(folder)
+        except (ValidationError, ValueError) as exc:
+            raise PackageError("invalid_theme_settings", settings_problem(exc)) from exc
+        if builder is not None:
+            # Settings (builder.json) compile into the entry; the theme is of theme_api 2.
+            declared_sheet = data.get("css_file")
+            if hidden := overridden_settings(data, builder):
+                candidate.warnings.append("settings_overridden")
+                candidate.detail = ", ".join(hidden)[:300]
+            data = theme_entry(data, builder)
+            if (
+                builder.custom_css
+                and not declared_sheet
+                and not confined(folder, STYLE_FILE).is_file()
+            ):
+                raise PackageError("custom_css_without_file", STYLE_FILE)
         theme = WebappTheme.model_validate(data)
         if theme.variant_alias_for or theme.hidden:
             raise PackageError("theme_alias_not_allowed", key)
@@ -171,9 +210,11 @@ def inspect_theme(folder: Path, relative: str) -> Candidate:
             if metadata_file.exists()
             else PackageMetadata()
         )
+        if builder is not None and metadata.compatibility.theme_api < BUILDER_THEME_API:
+            metadata.compatibility.theme_api = BUILDER_THEME_API
         candidate.metadata = metadata
         candidate.effects_digest = validate_effects(folder, metadata)
-        if metadata.compatibility.theme_api != 1:
+        if metadata.compatibility.theme_api not in SUPPORTED_THEME_APIS:
             raise PackageError("incompatible_theme_api", key)
         if not metadata_file.exists():
             candidate.warnings.append("legacy_package")
@@ -208,10 +249,12 @@ def inspect_theme(folder: Path, relative: str) -> Candidate:
                     raise PackageError("invalid_image", path.name) from exc
             elif path.suffix.lower() == ".svg":
                 validate_svg(path, path.relative_to(folder).as_posix())
-        if theme.css_file:
-            css_path = confined(folder, theme.css_file)
+        for sheet in (theme.css_file, theme.base_css_file):
+            if not sheet:
+                continue
+            css_path = confined(folder, sheet)
             if css_path.suffix.lower() != ".css" or not css_path.is_file():
-                raise PackageError("missing_css_file", theme.css_file)
+                raise PackageError("missing_css_file", sheet)
         if metadata.preview:
             preview = confined(folder, metadata.preview)
             if not preview.is_file() or preview.suffix.lower() not in IMAGE_SUFFIXES:
@@ -226,7 +269,11 @@ def inspect_theme(folder: Path, relative: str) -> Candidate:
         candidate.files = len(files)
     except PackageError as exc:
         candidate.error, candidate.detail = exc.code, exc.detail
-    except (ValidationError, ValueError, UnicodeError, OSError) as exc:
+    except OSError as exc:
+        # Its text names the folder of the server.
+        detail = f"{Path(str(exc.filename or 'theme.json')).name}: {exc.strerror}"
+        candidate.error, candidate.detail = "invalid_theme_manifest", detail
+    except ValueError as exc:
         candidate.error, candidate.detail = "invalid_theme_manifest", str(exc)[:500]
     return candidate
 

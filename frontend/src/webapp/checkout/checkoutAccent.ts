@@ -5,7 +5,7 @@
  * theme's accent is left.
  */
 import type { TariffCardFact } from "$lib/checkout/layout.js";
-import { pictureAccent, type CheckoutTone } from "$lib/checkout/pictures.js";
+import { pictureAccent, type CheckoutTone } from "$lib/appearance/art/pictures.js";
 import type { ResolvedCheckout } from "$lib/checkout/resolve.js";
 import { visibleAccent, type CheckoutTariffOption } from "./checkoutTariffs.js";
 

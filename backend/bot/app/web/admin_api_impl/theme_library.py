@@ -10,9 +10,9 @@ from pathlib import Path
 
 from aiohttp import web
 from aiohttp.multipart import BodyPartReader
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from bot.app.web.context import get_settings
+from bot.app.web.context import get_session_factory, get_settings
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import (
     BINARY_RESPONSE_SCHEMA,
@@ -21,6 +21,12 @@ from bot.app.web.route_contracts import (
     register_contract,
 )
 from bot.app.web.webapp.cache_helpers import refresh_webapp_runtime_after_settings_change
+from bot.services.checkout_layout_store import invalidate_active_layout_cache
+from bot.services.checkout_layout_theme import install_theme_layouts
+from bot.services.checkout_theme_files import TEMPLATES_FOLDER
+from bot.utils.app_version import resolve_app_version
+from config.theme_packages.compat_models import CompatReport
+from config.theme_packages.compat_store import annotate_library, theme_report
 from config.theme_packages.models import (
     MAX_ARCHIVE,
     EffectsRequest,
@@ -46,13 +52,20 @@ from config.theme_packages.operations import (
     remove_theme,
     rollback_theme,
 )
+from config.theme_packages.owner_look import (
+    ThemeLookOut,
+    ThemeLookRequest,
+    read_look,
+    save_look,
+)
 from config.theme_packages.preview_storage import MAX_PREVIEW_BYTES, save_preview
 from config.theme_packages.providers import fetch_repository, repository_parts
-from config.theme_packages.registry import library
+from config.theme_packages.registry import library, read_registry
 from config.webapp_themes_config import WebappThemesConfig, resolved_webapp_themes_catalog
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
+from .theme_files import InstallOut, RefusedThemeFile, files_for_export, install_theme_files
 
 logger = logging.getLogger(__name__)
 _JOBS = web.AppKey("theme_import_jobs", set[asyncio.Task[None]])
@@ -70,6 +83,10 @@ def package_route(handler: Handler) -> Handler:
         except OSError:
             logger.exception("Theme library storage operation failed")
             return _error(503, "theme_storage_unavailable")
+        except ValidationError:
+            # A theme on the server this version cannot read (a folder changed by hand).
+            logger.exception("Theme settings could not be read")
+            return _error(409, "invalid_theme_settings")
 
     return guarded
 
@@ -87,10 +104,25 @@ def catalog_for(request: web.Request) -> WebappThemesConfig:
     )
 
 
+def _library_with_compat(root: Path, catalog: WebappThemesConfig) -> LibraryOut:
+    return annotate_library(root, library(root, catalog), core_version=resolve_app_version())
+
+
 @package_route
 async def admin_theme_library_route(request: web.Request) -> web.Response:
-    result = await asyncio.to_thread(library, root_for(request), catalog_for(request))
+    result = await asyncio.to_thread(_library_with_compat, root_for(request), catalog_for(request))
     return _ok(result.model_dump(mode="json"))
+
+
+@package_route
+async def admin_theme_compat_route(request: web.Request) -> web.Response:
+    key = request.match_info["key"]
+    if not any(theme.key == key for theme in catalog_for(request).themes):
+        raise PackageError("theme_not_found", key, 404)
+    report = await asyncio.to_thread(
+        theme_report, root_for(request), key, core_version=resolve_app_version()
+    )
+    return _ok(report.model_dump(mode="json"))
 
 
 async def read_archive(request: web.Request) -> tuple[bytes, str]:
@@ -200,7 +232,44 @@ async def admin_theme_install_route(request: web.Request) -> web.Response:
         _require_admin_user_id(request),
         body,
     )
-    return await refreshed(request, result)
+    refused = await install_checkout_layouts(request, result.keys)
+    refused += await install_theme_files(request, root_for(request), result.keys)
+    await refresh_webapp_runtime_after_settings_change(request, updates={}, deletes=[])
+    out = InstallOut(**result.model_dump(), refused_files=refused)
+    return _ok(out.model_dump(mode="json"))
+
+
+async def install_checkout_layouts(request: web.Request, keys: list[str]) -> list[RefusedThemeFile]:
+    """The checkout templates the installed themes bring go to the checkout library.
+
+    A template that cannot be read is left out and named in the answer; the theme stays
+    installed either way.
+    """
+
+    root = root_for(request)
+    entries = (await asyncio.to_thread(read_registry, root)).entries
+    folders = [
+        (key, root / "_packages" / entries[key].digest)
+        for key in keys
+        if key in entries and (root / "_packages" / entries[key].digest / "checkout").is_dir()
+    ]
+    refused: list[RefusedThemeFile] = []
+    if not folders:
+        return refused
+    try:
+        async with get_session_factory(request)() as session:
+            for key, folder in folders:
+                for file, reason in (await install_theme_layouts(session, key, folder)).refused:
+                    refused.append(RefusedThemeFile(key=key, file=file, reason=reason))
+            await session.commit()
+    except Exception:
+        logger.exception("Failed to install the checkout templates of themes %s", keys)
+        return [
+            RefusedThemeFile(key=key, file=f"{TEMPLATES_FOLDER}/", reason="not saved, see the log")
+            for key, _folder in folders
+        ]
+    invalidate_active_layout_cache()
+    return refused
 
 
 @package_route
@@ -236,7 +305,9 @@ async def admin_theme_rollback_route(request: web.Request) -> web.Response:
 @package_route
 async def admin_theme_export_route(request: web.Request) -> web.Response:
     body = await parse_body_or_400(request, ExportRequest)
-    archive = await asyncio.to_thread(export_themes, root_for(request), body)
+    root = root_for(request)
+    extra = await files_for_export(request, root, list(body.keys))
+    archive = await asyncio.to_thread(export_themes, root, body, extra)
     return web.Response(
         body=archive,
         content_type="application/zip",
@@ -249,6 +320,8 @@ async def admin_theme_export_route(request: web.Request) -> web.Response:
 
 
 async def read_preview(request: web.Request) -> bytes:
+    if request.content_type != "multipart/form-data":
+        raise PackageError("preview_file_required")
     if request.content_length and request.content_length > MAX_PREVIEW_BYTES + 65536:
         raise PackageError("preview_too_large", status=413)
     reader = await request.multipart()
@@ -270,9 +343,14 @@ async def admin_theme_preview_upload_route(request: web.Request) -> web.Response
     key = request.match_info["key"]
     if not any(theme.key == key for theme in catalog_for(request).themes):
         raise PackageError("theme_not_found", key, 404)
-    url, _generation = await asyncio.to_thread(
-        save_preview, root_for(request), key, await read_preview(request)
-    )
+    try:
+        content = await read_preview(request)
+    except PackageError:
+        raise
+    except ValueError as exc:
+        # The body is not what its header says.
+        raise PackageError("preview_file_required") from exc
+    url, _generation = await asyncio.to_thread(save_preview, root_for(request), key, content)
     return _ok(PreviewUploadOut(preview_url=url).model_dump(mode="json"))
 
 
@@ -332,6 +410,19 @@ async def cleanup_jobs(app: web.Application) -> None:
 
 
 @package_route
+async def admin_theme_look_route(request: web.Request) -> web.Response:
+    look = await asyncio.to_thread(read_look, root_for(request), request.match_info["key"])
+    return _ok(look.model_dump(mode="json"))
+
+
+@package_route
+async def admin_theme_look_save_route(request: web.Request) -> web.Response:
+    body = await parse_body_or_400(request, ThemeLookRequest)
+    result = await asyncio.to_thread(save_look, root_for(request), request.match_info["key"], body)
+    return await refreshed(request, result)
+
+
+@package_route
 async def admin_theme_effects_route(request: web.Request) -> web.Response:
     from config.theme_packages.effects_runtime import change_effects
 
@@ -385,6 +476,9 @@ def setup_theme_library(router: web.UrlDispatcher) -> None:
     )
     router.add_put("/api/admin/themes/library/{key}/effects", admin_theme_effects_route)
     router.add_get("/api/admin/themes/library", admin_theme_library_route)
+    router.add_get("/api/admin/themes/library/{key}/look", admin_theme_look_route)
+    router.add_put("/api/admin/themes/library/{key}/look", admin_theme_look_save_route)
+    router.add_get("/api/admin/themes/library/{key}/compat", admin_theme_compat_route)
     router.add_post("/api/admin/themes/imports", admin_theme_import_route)
     router.add_get("/api/admin/themes/imports/{operation_id}", admin_theme_import_status_route)
     router.add_delete("/api/admin/themes/imports/{operation_id}", admin_theme_import_cancel_route)
@@ -419,6 +513,7 @@ def contract(
 
 
 contract(admin_theme_library_route, LibraryOut)
+contract(admin_theme_compat_route, CompatReport)
 register_contract(
     "admin_theme_import_effects_preview_route",
     RouteContract(response_schema={"type": "string"}, response_content_type="text/html"),
@@ -431,9 +526,11 @@ register_contract(
     ),
 )
 contract(admin_theme_effects_route, MutationOut, EffectsRequest)
+contract(admin_theme_look_route, ThemeLookOut)
+contract(admin_theme_look_save_route, MutationOut, ThemeLookRequest)
 contract(admin_theme_import_status_route, ImportOut)
 contract(admin_theme_import_cancel_route, ImportOut)
-contract(admin_theme_install_route, MutationOut, InstallRequest)
+contract(admin_theme_install_route, InstallOut, InstallRequest)
 contract(admin_theme_remove_route, MutationOut, MutationRequest)
 contract(admin_theme_rollback_route, MutationOut, MutationRequest)
 register_contract(

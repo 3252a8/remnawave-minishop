@@ -111,7 +111,7 @@
 <style>
   .qr-image-actions {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     width: 100%;
     min-width: 0;
   }
@@ -119,7 +119,7 @@
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
   }
   .is-icon-column {
     width: auto;

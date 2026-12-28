@@ -1,7 +1,9 @@
 import type { components } from "$lib/api/openapi.generated";
 import { buildSupportTicketsPath, builtApiPath, unwrap, type ApiClient } from "./publicApi";
+import { signalAppearance } from "./appearanceSignals.svelte";
 import { withRoutePrefix } from "./routes";
 import { APP_SECTION_PATHS } from "./constants";
+import { THEME_CSS_LAYERS_QUERY } from "../theme/layers";
 
 export type UserExtensionPlugin = components["schemas"]["ExtensionPluginOut"];
 export type UserExtensionView = components["schemas"]["ExtensionViewOut"];
@@ -9,7 +11,12 @@ export function extensionPackageFilesMatch(plugin: UserExtensionPlugin): boolean
   if (!/^[a-z][a-z0-9-]{1,63}$/.test(plugin.id) || !/^[a-f0-9]{64}$/.test(plugin.digest))
     return false;
   const prefix = "/api/extensions/assets/" + plugin.id + "/" + plugin.digest + "/";
-  return [plugin.entry, ...(plugin.styles ?? [])].every((path) => {
+  // The server asks for the sheets in the Core's cascade layer; no other query is taken.
+  const layers = `?${THEME_CSS_LAYERS_QUERY}`;
+  const styles = (plugin.styles ?? []).map((path) =>
+    path.endsWith(layers) ? path.slice(0, -layers.length) : path
+  );
+  return [plugin.entry, ...styles].every((path) => {
     if (!path.startsWith(prefix) || /[\\?#]/.test(path) || /%2f|%5c/i.test(path)) return false;
     try {
       return decodeURIComponent(path.slice(prefix.length))
@@ -63,7 +70,16 @@ export function createExtensionHost(
     t,
     notify: (message: string) => ui?.notify(message),
     confirm: (message: string) => ui?.confirm(message) ?? Promise.resolve(false),
-    appearance: Object.freeze({ version: 1, rootClass: "plugin-host" }),
+    appearance: Object.freeze({
+      version: 1,
+      rootClass: "plugin-host",
+      /**
+       * The plugin's event goes on (`{ until, shape }`) or ended (`null`): a theme's
+       * effect may run while it does (`when: event:<plugin>.<name>`).
+       */
+      signal: (name: string, detail: { until?: string | number; shape?: string } | null) =>
+        signalAppearance(owner, name, detail),
+    }),
     back: () => window.history.back(),
     async request(path: string, options: RequestInit = {}) {
       const result = await client.apiUnchecked(extensionRequestPath(owner, path), options);

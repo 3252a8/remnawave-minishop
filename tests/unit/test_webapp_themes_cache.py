@@ -114,3 +114,18 @@ def test_theme_under_linked_directory_remains_current(
     _write_theme(target, "Nova")
     assert _catalog(root).theme_by_key("neon").names["en"] == "Nova"
     assert len(resolutions) == 3
+
+
+def test_a_draft_of_the_editor_leaves_the_catalog_as_it_is(
+    tmp_path: Path, resolutions: list[Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(webapp_themes_cache, "_SETTLE_NS", -(10**18))
+    _write_theme(tmp_path, "Neon")
+    _catalog(tmp_path)
+    _catalog(tmp_path)
+    before = len(resolutions)
+    for name in ("_drafts", "_imports", "_compat"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "neon.json").write_text("{}", encoding="utf-8")
+        _catalog(tmp_path)
+    assert len(resolutions) == before

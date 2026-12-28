@@ -16,7 +16,11 @@ from sqlalchemy.orm import Session
 from bot.app.web import checkout_layouts as routes
 from bot.app.web.webapp import assets as webapp_assets
 from bot.services import checkout_layout_store as store
+from bot.services.appearance_picture_uses import ThemeUse
+from bot.services.builder_common import active_cache
 from config.settings import Settings
+from config.tariffs_config import TariffsConfig
+from config.theme_packages.models import PackageError
 from db.activity_models import MessageLog
 from db.checkout_layout_models import (
     CheckoutLayoutAsset,
@@ -62,6 +66,8 @@ class _RouteTestCase(IsolatedAsyncioTestCase):
                     PAYMENT_METHODS_DISPLAY_MODE="dropdown",
                     WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT=False,
                     WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED=True,
+                    tariffs_config=None,
+                    WEBAPP_THEMES_DIR="/nonexistent-themes",
                 ),
             ),
         )
@@ -545,7 +551,9 @@ class CheckoutLayoutRouteTests(_RouteTestCase):
         assert mine["layout"]["tariffs"] == looks and mine["layout"]["density"] == "compact"
         assert {item["state"] for item in listing["layouts"][:-1]} == {"ok"}
 
-        edited = {**mine["layout"], "density": "relaxed"}
+        # The editor changes the window's style in its block; the old fields follow it.
+        special = {**mine["layout"]["special_style"], "density": "relaxed"}
+        edited = {**mine["layout"], "special_style": special}
         response = await routes.admin_checkout_layout_save_route(
             _request({"layout": edited}, key="mine")
         )
@@ -735,6 +743,73 @@ class CheckoutLayoutRouteTests(_RouteTestCase):
         assert logged.event_type == "admin_delete_checkout_picture_webapp"
         assert logged.user_id == 1 and "templates=mine,later" in (logged.content or "")
 
+    async def test_a_picture_a_tariff_shows_is_not_deleted(self) -> None:
+        url = await self._picture("a")
+        sold = {"monthly_gb": 100, "prices_rub": {"1": 150}, "enabled_periods": [1]}
+        tariffs = TariffsConfig.model_validate(
+            {
+                "default_tariff": "pro",
+                "tariffs": [
+                    {
+                        "key": "pro",
+                        "billing_model": "period",
+                        **sold,
+                        "appearance": {"picture": url},
+                    },
+                    {"key": "lite", "billing_model": "period", **sold},
+                ],
+            }
+        )
+        settings = SimpleNamespace(tariffs_config=tariffs, WEBAPP_THEMES_DIR="/nonexistent")
+        with patch.object(routes, "get_settings", return_value=settings):
+            refusal = await self._delete(url, "anything")
+            listed = await _call(routes.admin_checkout_pictures_route)
+        assert refusal["error"] == "checkout_picture_blocked"
+        assert refusal["tariffs"] == [{"key": "pro", "name": {}}]
+        assert refusal["themes"] == []
+        assert listed["pictures"][0]["tariffs"] == [{"key": "pro", "name": {}}]
+        assert url in await self._listed()
+
+    async def test_a_picture_a_theme_or_its_draft_shows_is_not_deleted(self) -> None:
+        url = await self._picture("a")
+        names = {"ru": "Ночь"}
+        uses = {
+            "a" * 64: [
+                ThemeUse("night", names, "current"),
+                ThemeUse("day", {}, "draft"),
+                ThemeUse("old", {}, "revision"),
+            ]
+        }
+        with patch.object(routes, "theme_uses", return_value=uses):
+            refusal = await self._delete(url, "anything")
+            listed = await _call(routes.admin_checkout_pictures_route)
+        assert refusal["error"] == "checkout_picture_blocked"
+        assert refusal["themes"] == [
+            {"key": "night", "name": names, "place": "current"},
+            {"key": "day", "name": {}, "place": "draft"},
+        ]
+        assert [use["place"] for use in listed["pictures"][0]["themes"]] == [
+            "current",
+            "draft",
+            "revision",
+        ]
+        assert url in await self._listed()
+
+    async def test_a_picture_stays_while_the_themes_cannot_be_read(self) -> None:
+        url = await self._picture("a")
+        broken = PackageError("registry_invalid", status=500)
+        with patch.object(routes, "theme_uses", side_effect=broken):
+            refusal = await self._delete(url)
+        assert refusal["error"] == "checkout_picture_themes_unknown"
+        assert url in await self._listed()
+
+    async def test_an_older_revision_does_not_keep_a_picture(self) -> None:
+        url = await self._picture("a")
+        uses = {"a" * 64: [ThemeUse("old", {}, "revision")]}
+        with patch.object(routes, "theme_uses", return_value=uses):
+            assert (await self._delete(url)) == {"ok": True}
+        assert url not in await self._listed()
+
     async def test_the_customer_never_gets_a_picture_the_store_lost(self) -> None:
         url = await self._picture("a")
         absent = f"/api/checkout-layouts/assets/{'c' * 64}.webp"
@@ -812,7 +887,7 @@ class CheckoutLayoutRouteTests(_RouteTestCase):
         assert (layout.key, layout.flow, layout.based_on) == ("old", "steps", "steps")
 
     async def test_refresh_picks_up_another_process_selection_once_per_interval(self) -> None:
-        with patch.object(store, "monotonic", return_value=100.0) as clock:
+        with patch.object(active_cache, "monotonic", return_value=100.0) as clock:
             assert await store.load_active_layout(self.factory) is None
             # A different process committed its selection without invalidating this cache.
             async with self.factory() as session:

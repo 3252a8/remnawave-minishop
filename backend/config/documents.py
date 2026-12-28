@@ -67,6 +67,7 @@ DOCUMENT_RESERVED_ROOTS = frozenset(
         "unsubscribe",
         "webapp-favicon",
         "webapp-logo",
+        "webapp-looks",
         "webapp-theme-assets",
         "webapp-theme-css",
         "webapp-uploaded-logo",

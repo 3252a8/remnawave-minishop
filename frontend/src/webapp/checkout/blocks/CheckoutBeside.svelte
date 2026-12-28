@@ -2,7 +2,7 @@
   import { ChevronLeft, ChevronRight } from "$components/ui/icons.js";
   import type { Translate } from "$lib/webapp/types.js";
   import type { CheckoutTariffOption } from "../checkoutTariffs.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
 
   // The way to the tariffs on both sides of the chosen one: their names under the
   // figures that look out from the edges of the stage. The others are there too, for

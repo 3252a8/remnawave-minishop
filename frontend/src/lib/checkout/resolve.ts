@@ -53,7 +53,17 @@ import {
   type LocalizedText,
   type TariffCardFact,
 } from "./layout.js";
-import { isBuiltinPicture } from "./pictures.js";
+import { isBuiltinPicture } from "$lib/appearance/art/pictures.js";
+import {
+  normalizeSpecialStyle,
+  resolveWindowHaptics,
+  resolveWindowMotion,
+  resolveWindowValueAnimation,
+  resolveWindowStyle,
+  specialStyleOf,
+  type CheckoutThemeStyle,
+} from "./specialStyle.js";
+import { checkoutWindowTheme } from "./windowTheme.svelte.js";
 import { normalizeLanguageCode } from "$lib/webapp/constants.js";
 import { billingDurationDays } from "$lib/webapp/subscriptionPeriods.js";
 
@@ -316,7 +326,7 @@ export function normalizeCheckoutLayout(raw: unknown): CheckoutLayout | null {
     }
   }
   const blocks = normalizeBlockList(raw.blocks);
-  return {
+  const layout: Omit<CheckoutLayout, "special_style"> = {
     schema_version: base.schema_version,
     key: typeof raw.key === "string" && raw.key.trim() ? raw.key.trim() : base.key,
     name: localized(raw.name, MAX_LABEL) || {},
@@ -359,6 +369,11 @@ export function normalizeCheckoutLayout(raw: unknown): CheckoutLayout | null {
     tariffs,
     blocks: blocks && blocks.length ? blocks : base.blocks,
     scenarios,
+  };
+  // A template of schema 1 gets the block its fields say (on, with what differs).
+  return {
+    ...layout,
+    special_style: normalizeSpecialStyle(raw.special_style) ?? specialStyleOf(layout),
   };
 }
 
@@ -483,9 +498,21 @@ const SINGLE_BLOCKS: ReadonlySet<CheckoutBlockType> = new Set([
 /** The window, flow and ordered blocks one scenario renders. */
 export function resolveCheckoutScenario(
   layout: CheckoutLayout,
-  scenario: CheckoutScenario
+  scenario: CheckoutScenario,
+  /** What the shop's theme says about the window; the app's own by default. */
+  theme: CheckoutThemeStyle | null = checkoutWindowTheme()
 ): ResolvedCheckout {
   const override = layout.scenarios?.[scenario] || {};
+  // The window's look: a screen's own look of schema 1, the special style, the theme.
+  const style = resolveWindowStyle({
+    special: layout.special_style ?? specialStyleOf(layout),
+    screen: {
+      surface: override.surface,
+      title_font: override.typography?.title_font,
+      density: override.density,
+    },
+    theme,
+  });
   const required = requiredBlocksFor(scenario);
   // A screen draws only the blocks it can show (see CHECKOUT_SCENARIO_BLOCKS).
   const allowed = CHECKOUT_SCENARIO_BLOCKS[scenario];
@@ -518,15 +545,25 @@ export function resolveCheckoutScenario(
     },
     backdrop: override.backdrop || layout.backdrop || "none",
     picture: override.picture || layout.picture || "tariff",
-    surface: { ...layout.surface, ...override.surface },
+    surface: {
+      ...layout.surface,
+      ...override.surface,
+      corners: style.corners,
+      edges: style.edges,
+      palette: style.palette,
+      tiles: style.tiles,
+    },
     flow: flows.includes(flow) ? flow : flows[0],
     skip_single_choice: override.skip_single_choice ?? layout.skip_single_choice,
     preselect: override.preselect || layout.preselect,
-    motion: override.motion || layout.motion,
-    animate_values: override.animate_values ?? layout.animate_values,
-    density: override.density || layout.density,
-    haptics: override.haptics || layout.haptics,
-    typography: { ...layout.typography, ...override.typography },
+    motion: resolveWindowMotion(override.motion || layout.motion, theme),
+    animate_values: resolveWindowValueAnimation(
+      override.animate_values ?? layout.animate_values,
+      theme
+    ),
+    density: style.density,
+    haptics: resolveWindowHaptics(override.haptics || layout.haptics, theme),
+    typography: { ...layout.typography, ...override.typography, title_font: style.title_font },
     blocks: blocks.map((block, index) => {
       const views = checkoutBlockViews(block.type, scenario);
       return {

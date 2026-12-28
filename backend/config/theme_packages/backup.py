@@ -10,8 +10,15 @@ from pathlib import Path
 
 from .archive import content_digest, inspect_theme
 from .models import PackageError
-from .paths import atomic_bytes, atomic_model, confined, registry_lock
+from .paths import atomic_bytes, confined, registry_lock
 from .registry import read_registry, write_registry
+from .registry_files import (
+    MOVED_MARK,
+    mark_settings_moved,
+    registry_bytes,
+    settings_moved,
+    write_state,
+)
 
 BACKUP_PREFIX = "config/themes/"
 
@@ -31,7 +38,9 @@ def snapshot_themes(source: Path, target: Path) -> bool:
         for path in source.rglob("*"):
             relative = path.relative_to(source)
             if (
-                relative.parts[0] in {"_imports", "_restore", "_registry", *state.removed}
+                # Compatibility reports are recomputed from the packages.
+                relative.parts[0]
+                in {"_imports", "_restore", "_registry", "_compat", *state.removed}
                 or (
                     relative.parts[0] == "_packages"
                     and len(relative.parts) > 1
@@ -47,7 +56,9 @@ def snapshot_themes(source: Path, target: Path) -> bool:
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, destination)
         state.retired.clear()
-        atomic_model(confined(target, "_registry/current.json"), state)
+        write_state(target, state, older_from=source)
+        if moved := settings_moved(source):
+            mark_settings_moved(target, moved)
     return True
 
 
@@ -96,7 +107,10 @@ def restore_themes(prepared: Path, target: Path) -> None:
                 continue
             if path.is_dir():
                 shutil.copytree(path, previous / path.name)
-        atomic_bytes(previous / "registry.json", current.model_dump_json().encode())
+        atomic_bytes(previous / "registry.json", registry_bytes(current))
+        # A restore the power cut short left a half of a file beside a theme's own ones.
+        for path in confined(target, "_packages").rglob(".*.tmp"):
+            path.unlink(missing_ok=True)
         for path in prepared.rglob("*"):
             relative = path.relative_to(prepared)
             if relative.parts[0] == "_registry" or not path.is_file():
@@ -113,4 +127,9 @@ def restore_themes(prepared: Path, target: Path) -> None:
         incoming.generation = max(current.generation, incoming.generation)
         incoming.completed.clear()
         incoming.effects.clear()
-        write_registry(target, incoming)
+        write_registry(target, incoming, older_from=prepared)
+        # A copy made before the move of the settings is moved at the next start.
+        if moved := settings_moved(prepared):
+            mark_settings_moved(target, moved)
+        else:
+            confined(target, MOVED_MARK).unlink(missing_ok=True)

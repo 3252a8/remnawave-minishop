@@ -10,7 +10,7 @@
   import Dialog from "$components/ui/dialog.svelte";
   import QrImageActions from "./QrImageActions.svelte";
   import type { Translate } from "$lib/webapp/types.js";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
 
   type Props = {
     open?: boolean;
@@ -22,6 +22,8 @@
     alt: string;
     closeLabel: string;
     onclose?: () => void;
+    /** Over the code: which of the links it is of, where the screen names one of several. */
+    choice?: Snippet;
     t: Translate;
   };
 
@@ -34,6 +36,7 @@
     alt,
     closeLabel,
     onclose = () => {},
+    choice,
     t,
   }: Props = $props();
   $effect(() => {
@@ -49,6 +52,7 @@
 
 <Dialog {open} {title} {description} {closeLabel} {onclose} class="link-qr-dialog" portal>
   <div class="link-qr">
+    {@render choice?.()}
     <QrCodeTile value={open ? link : ""} {alt} />
     {#if caption}<strong class="link-qr-caption">{caption}</strong>{/if}
     <p class="link-qr-value">{link}</p>

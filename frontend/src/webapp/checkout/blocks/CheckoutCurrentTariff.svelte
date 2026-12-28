@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { termBarShare, type CheckoutTerm } from "$lib/checkout/endDate.js";
+  import type { CheckoutTerm } from "$lib/checkout/endDate.js";
+  import { termBarShare } from "../../parts/termBar.js";
   import type { TariffCardFact } from "$lib/checkout/layout.js";
   import type { Translate } from "$lib/webapp/types.js";
   import { accentTone, tariffFactLine, type CheckoutTariffOption } from "../checkoutTariffs.js";
-  import { longestWord } from "../leadPrint.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
-  import { limitCells, type PlateCell } from "../plateCells.js";
+  import { longestWord } from "../../parts/leadPrint.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
+  import type { PlateCell } from "../../parts/plate.js";
+  import { limitCells } from "../plateCells.js";
   import CheckoutFigures from "./CheckoutFigures.svelte";
-  import CheckoutLead from "./CheckoutLead.svelte";
+  import CheckoutLead from "../../parts/CheckoutLead.svelte";
   import CheckoutTariffPicture from "./CheckoutTariffPicture.svelte";
 
   // The tariff a customer renews: its limits with the add-ons chosen now, and

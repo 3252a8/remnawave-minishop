@@ -3,7 +3,7 @@
   import Button from "$components/ui/button.svelte";
   import { priceLabel } from "$lib/webapp/tariffs.js";
   import type { TariffChangeAction, Translate } from "$lib/webapp/types.js";
-  import { checkoutFrame } from "../checkoutFrame.js";
+  import { checkoutFrame } from "../../parts/checkoutFrame.js";
   import { priceMethod } from "../checkoutTariffs.js";
   import CheckoutTotal from "./CheckoutTotal.svelte";
 

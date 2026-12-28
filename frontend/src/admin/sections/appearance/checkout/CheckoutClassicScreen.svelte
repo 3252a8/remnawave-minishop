@@ -2,8 +2,8 @@
   import { CLASSIC_METHOD_VIEWS } from "$lib/admin/checkoutLayoutEditor";
   import type { CheckoutStoreSettings } from "$lib/admin/checkoutStoreSettings.svelte";
   import type { Translate } from "$lib/webapp/types";
-  import CheckoutSegmented from "./CheckoutSegmented.svelte";
-  import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
+  import BuilderSegmented from "../../../builder/BuilderSegmented.svelte";
+  import BuilderSettingRow from "../../../builder/BuilderSettingRow.svelte";
   import type { CheckoutLabels } from "./checkoutLabels";
 
   // What classic's own markup can change, under the names the other templates use
@@ -36,8 +36,8 @@
     <p class="cb-note">{at("checkout_layout_classic_screen_note_base")}</p>
   </div>
   <div class="cb-rows">
-    <CheckoutSettingRow settingKey={store.keys.methods} label={labels.blocks.methods}>
-      <CheckoutSegmented
+    <BuilderSettingRow settingKey={store.keys.methods} label={labels.blocks.methods}>
+      <BuilderSegmented
         label={labels.blocks.methods}
         labelHidden
         value={store.methodsMode === "buttons" ? "grid" : "select"}
@@ -45,8 +45,8 @@
         disabled={locked}
         onchange={(view) => store.setMethodsMode(CLASSIC_METHOD_VIEWS[view as MethodView])}
       />
-    </CheckoutSettingRow>
-    <CheckoutSettingRow
+    </BuilderSettingRow>
+    <BuilderSettingRow
       settingKey={store.keys.sliders}
       label={at("checkout_layout_addons_expanded")}
       hint={at("checkout_layout_addons_expanded_hint")}
@@ -54,7 +54,7 @@
       disabled={locked}
       onchange={(value) => store.setAddonsExpanded(value)}
     />
-    <CheckoutSettingRow
+    <BuilderSettingRow
       settingKey={store.keys.animation}
       label={at("checkout_layout_animate_values")}
       hint={at("checkout_layout_animate_values_hint")}

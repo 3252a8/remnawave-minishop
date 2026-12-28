@@ -62,8 +62,8 @@
     max-width: 13rem;
     padding: 6px 8px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--panel);
+    border-radius: var(--role-radius-tile, var(--radius));
+    background: var(--role-surface-raised, var(--panel));
     color: var(--text);
   }
 </style>

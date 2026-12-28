@@ -1,12 +1,7 @@
 import { createThemeLibraryStore, type ThemeLibraryStore } from "./themeLibraryStore.svelte";
-import type {
-  LogoMode,
-  ThemeCatalog,
-  ThemeEntry,
-  ThemeVariant,
-  TokenMap,
-} from "../appearanceOptions.js";
+import type { ThemeCatalog, ThemeEntry, ThemeVariant, TokenMap } from "../appearanceOptions.js";
 import { adminErrorMessage } from "../errors.js";
+import { changedElsewhere } from "../themeBuilderApi";
 import {
   buildAdminAppearanceFaviconPath,
   buildAdminAppearanceLogoPath,
@@ -19,7 +14,6 @@ export type ThemesState = {
   generation: number;
   themesCatalog: ThemeCatalog;
   savedThemesCatalog: ThemeCatalog;
-  themesDirty: boolean;
   themesDir: string;
   themesLoading: boolean;
   themesSaving: boolean;
@@ -34,7 +28,6 @@ type ThemesStoreOptions = {
   at: TranslateFn;
 };
 type SaveThemesOptions = { silent?: boolean };
-type TokenOptions = { raw?: boolean; variant?: string | null };
 type LogoUploadResult = { logoUrl: string; faviconUrl: string; persisted?: boolean };
 type FaviconUploadResult = { faviconUrl: string; persisted?: boolean };
 export type ThemesStore = ThemesState & {
@@ -42,25 +35,7 @@ export type ThemesStore = ThemesState & {
   loadThemes: () => Promise<void>;
   saveThemes: (options?: SaveThemesOptions) => Promise<boolean>;
   setCurrentTheme: (key: string) => void;
-  setDefaultThemeVariant: (variant: string) => void;
   setThemeVariant: (key: string, variant: string) => void;
-  setThemeAccent: (key: string, accent: unknown) => void;
-  setThemeToken: (key: string, tokenKey: string, value: unknown, options?: TokenOptions) => void;
-  resetThemeToken: (key: string, tokenKey: string, options?: TokenOptions) => void;
-  applyThemePreset: (key: string, variant: string, tokens: unknown) => void;
-  setThemeHomeLogoScale: (
-    key: string,
-    mode: LogoMode,
-    scale: unknown,
-    variant?: string | null
-  ) => void;
-  resolveThemeHomeLogoScale: (
-    theme: ThemeEntry | null | undefined,
-    mode?: LogoMode,
-    variant?: string | null
-  ) => number;
-  resolveThemeTokens: (theme: ThemeEntry | null | undefined, variant?: string | null) => TokenMap;
-  togglePrimaryAccent: (key: string, enabled: boolean) => void;
   toggleAdminUse: (key: string, enabled: boolean) => void;
   uploadLogoFile: (file: File | null) => Promise<LogoUploadResult | null>;
   uploadLogoUrl: (url: string) => Promise<LogoUploadResult | null>;
@@ -68,20 +43,12 @@ export type ThemesStore = ThemesState & {
   uploadFaviconUrl: (url: string) => Promise<FaviconUploadResult | null>;
 };
 
-function asTokenMap(value: unknown): TokenMap {
-  return value && typeof value === "object" ? { ...(value as TokenMap) } : {};
-}
-
 function cloneCatalog(catalog: unknown): ThemeCatalog {
   return JSON.parse(
     JSON.stringify(snapshotForPayload(catalog || { default_theme: "dark", themes: [] }))
   );
 }
 
-const HOME_LOGO_SCALE_TOKEN = {
-  desktop: "home_logo_scale_desktop",
-  mobile: "home_logo_scale_mobile",
-} as const;
 const HOME_LOGO_SCALE_STEP = 5;
 const DEFAULT_THEME_KEY = "dark";
 const THEME_VARIANTS = new Set(["dark", "light"]);
@@ -113,36 +80,6 @@ function normalizeThemeVariant(variant: unknown): ThemeVariant {
     .trim()
     .toLowerCase();
   return THEME_VARIANTS.has(value) ? (value as ThemeVariant) : "dark";
-}
-
-function resolveThemeTokens(
-  theme: ThemeEntry | null | undefined,
-  variant: string | null = null
-): TokenMap {
-  const base = asTokenMap(theme?.tokens);
-  const activeVariant = normalizeThemeVariant(
-    variant || theme?.active_variant || base.color_scheme
-  );
-  const variantTokens =
-    theme?.variants?.[activeVariant] && typeof theme.variants[activeVariant] === "object"
-      ? asTokenMap(theme.variants[activeVariant])
-      : {};
-  return { ...base, ...variantTokens };
-}
-
-function resolveThemeHomeLogoScale(
-  theme: ThemeEntry | null | undefined,
-  mode: LogoMode = "desktop",
-  variant: string | null = null
-): number {
-  const tokens = resolveThemeTokens(theme, variant);
-  const modeKey = HOME_LOGO_SCALE_TOKEN[mode] || HOME_LOGO_SCALE_TOKEN.desktop;
-  return normalizeHomeLogoScale(tokens[modeKey] ?? tokens.home_logo_scale ?? 100);
-}
-
-function normalizeTokenValue(value: unknown): string | null {
-  const text = String(value ?? "").trim();
-  return text || null;
 }
 
 function normalizeLogoScaleTokens(tokens: unknown): TokenMap {
@@ -191,69 +128,8 @@ function normalizeThemeCatalog(catalog: unknown): ThemeCatalog {
   return nextCatalog;
 }
 
-function catalogFingerprint(catalog: unknown): string {
-  return JSON.stringify(normalizeThemeCatalog(catalog));
-}
-
 function withCatalogState(state: ThemesStore, nextCatalog: ThemeCatalog): ThemesStore {
-  const themesCatalog = normalizeThemeCatalog(snapshotForPayload(nextCatalog));
-  const savedThemesCatalog = normalizeThemeCatalog(snapshotForPayload(state.savedThemesCatalog));
-  return {
-    ...state,
-    themesCatalog,
-    themesDirty: catalogFingerprint(themesCatalog) !== catalogFingerprint(savedThemesCatalog),
-  };
-}
-
-function setTokenOnTheme(
-  theme: ThemeEntry,
-  tokenKey: string,
-  value: unknown,
-  options: TokenOptions = {}
-): ThemeEntry {
-  const variant = options.variant ? normalizeThemeVariant(options.variant) : "";
-  const nextValue = options.raw === true ? value : normalizeTokenValue(value);
-  if (variant) {
-    return {
-      ...theme,
-      variants: {
-        ...(theme.variants || {}),
-        [variant]: {
-          ...asTokenMap((theme.variants || {})[variant]),
-          [tokenKey]: nextValue,
-        },
-      },
-    };
-  }
-  return {
-    ...theme,
-    tokens: {
-      ...asTokenMap(theme.tokens),
-      [tokenKey]: nextValue,
-    },
-  };
-}
-
-function resetTokenOnTheme(
-  theme: ThemeEntry,
-  tokenKey: string,
-  options: TokenOptions = {}
-): ThemeEntry {
-  const variant = options.variant ? normalizeThemeVariant(options.variant) : "";
-  if (variant) {
-    const nextVariant = { ...asTokenMap((theme.variants || {})[variant]) };
-    delete nextVariant[tokenKey];
-    return {
-      ...theme,
-      variants: {
-        ...(theme.variants || {}),
-        [variant]: nextVariant,
-      },
-    };
-  }
-  const nextTokens = { ...asTokenMap(theme.tokens) };
-  delete nextTokens[tokenKey];
-  return { ...theme, tokens: nextTokens };
+  return { ...state, themesCatalog: normalizeThemeCatalog(snapshotForPayload(nextCatalog)) };
 }
 
 function updateThemeInCatalog(
@@ -285,23 +161,13 @@ export function createThemesStore({
     }),
     themesCatalog: { default_theme: "dark", themes: [] },
     savedThemesCatalog: { default_theme: "dark", themes: [] },
-    themesDirty: false,
     themesDir: "",
     themesLoading: false,
     themesSaving: false,
     loadThemes,
     saveThemes,
     setCurrentTheme,
-    setDefaultThemeVariant,
     setThemeVariant,
-    setThemeAccent,
-    setThemeToken,
-    resetThemeToken,
-    applyThemePreset,
-    setThemeHomeLogoScale,
-    resolveThemeHomeLogoScale,
-    resolveThemeTokens,
-    togglePrimaryAccent,
     toggleAdminUse,
     uploadLogoFile,
     uploadLogoUrl,
@@ -326,7 +192,6 @@ export function createThemesStore({
           generation: data.generation || 0,
           themesCatalog: catalog,
           savedThemesCatalog: cloneCatalog(catalog),
-          themesDirty: false,
           themesDir: String(data.themes_dir || ""),
         }));
       } else {
@@ -358,7 +223,6 @@ export function createThemesStore({
           generation: data.generation || 0,
           themesCatalog: savedCatalog,
           savedThemesCatalog: cloneCatalog(savedCatalog),
-          themesDirty: false,
           themesDir: String(data.themes_dir || s.themesDir),
         }));
         state.library.syncGeneration(data.generation || 0);
@@ -366,125 +230,98 @@ export function createThemesStore({
         if (typeof onThemesSaved === "function") await onThemesSaved();
         return true;
       }
-      flash(adminErrorMessage(data, at, at("themes_save_failed", {}, "Failed to save themes")));
+      await saveRefused(data);
+      return false;
+    } catch (cause) {
+      await saveRefused(cause);
       return false;
     } finally {
       updateState((s) => ({ ...s, themesSaving: false }));
     }
   }
 
-  async function uploadLogoFile(file: File | null): Promise<LogoUploadResult | null> {
-    if (!file) return null;
+  /** The step did not happen: the next one must not carry it along to the server. */
+  async function saveRefused(cause: unknown): Promise<void> {
+    updateState((s) => ({
+      ...s,
+      themesCatalog: cloneCatalog(s.savedThemesCatalog),
+    }));
+    flash(adminErrorMessage(cause, at, at("themes_save_failed", {}, "Failed to save themes")));
+    if (changedElsewhere(cause)) await state.library.refresh();
+  }
+
+  type LogoAnswer = Awaited<ReturnType<typeof sendLogo>>;
+  type FaviconAnswer = Awaited<ReturnType<typeof sendFavicon>>;
+  const sendLogo = (body: FormData | string) =>
+    api(buildAdminAppearanceLogoPath(), { method: "POST", body });
+  const sendFavicon = (body: FormData | string) =>
+    api(buildAdminAppearanceFaviconPath(), { method: "POST", body });
+  const fileBody = (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return body;
+  };
+
+  /** An upload of the logo or the icon: a refusal or a lost connection is said, not thrown. */
+  async function uploaded<Answer extends { ok?: boolean }, Result>(
+    send: () => Promise<Answer>,
+    words: { done: string; failed: string },
+    read: (answer: Answer & { ok: true }) => Result
+  ): Promise<Result | null> {
     updateState((s) => ({ ...s, themesSaving: true }));
     try {
-      const body = new FormData();
-      body.append("file", file);
-      const data = await api(buildAdminAppearanceLogoPath(), {
-        method: "POST",
-        body,
-      });
-      if (data?.ok) {
-        flash(at("appearance_logo_uploaded_pending", {}, "Logo uploaded and applied."));
-        return {
-          logoUrl: String(data.logo_url || ""),
-          faviconUrl: String(data.favicon_url || ""),
-          persisted: data.persisted,
-        };
-      }
-      flash(
-        adminErrorMessage(
-          data,
-          at,
-          at("appearance_logo_upload_failed", {}, "Failed to upload logo")
-        )
-      );
+      const data = await send();
+      if (!data?.ok) throw data;
+      flash(words.done);
+      return read(data as Answer & { ok: true });
+    } catch (cause) {
+      flash(adminErrorMessage(cause, at, words.failed));
       return null;
     } finally {
       updateState((s) => ({ ...s, themesSaving: false }));
     }
   }
 
+  function uploadLogo(body: FormData | string): Promise<LogoUploadResult | null> {
+    return uploaded(
+      () => sendLogo(body),
+      {
+        done: at("appearance_logo_uploaded_pending", {}, "Logo uploaded and applied."),
+        failed: at("appearance_logo_upload_failed", {}, "Failed to upload logo"),
+      },
+      (data: LogoAnswer & { ok: true }) => ({
+        logoUrl: String(data.logo_url || ""),
+        faviconUrl: String(data.favicon_url || ""),
+        persisted: data.persisted,
+      })
+    );
+  }
+  function uploadFavicon(body: FormData | string): Promise<FaviconUploadResult | null> {
+    return uploaded(
+      () => sendFavicon(body),
+      {
+        done: at("appearance_favicon_uploaded_pending", {}, "Favicon uploaded and applied."),
+        failed: at("appearance_favicon_upload_failed", {}, "Failed to upload favicon"),
+      },
+      (data: FaviconAnswer & { ok: true }) => ({
+        faviconUrl: String(data.favicon_url || ""),
+        persisted: data.persisted,
+      })
+    );
+  }
+  async function uploadLogoFile(file: File | null): Promise<LogoUploadResult | null> {
+    return file ? uploadLogo(fileBody(file)) : null;
+  }
   async function uploadLogoUrl(url: string): Promise<LogoUploadResult | null> {
     const sourceUrl = String(url || "").trim();
-    if (!sourceUrl) return null;
-    updateState((s) => ({ ...s, themesSaving: true }));
-    try {
-      const data = await api(buildAdminAppearanceLogoPath(), {
-        method: "POST",
-        body: JSON.stringify({ url: sourceUrl }),
-      });
-      if (data?.ok) {
-        flash(at("appearance_logo_uploaded_pending", {}, "Logo uploaded and applied."));
-        return {
-          logoUrl: String(data.logo_url || ""),
-          faviconUrl: String(data.favicon_url || ""),
-          persisted: data.persisted,
-        };
-      }
-      flash(
-        adminErrorMessage(
-          data,
-          at,
-          at("appearance_logo_upload_failed", {}, "Failed to upload logo")
-        )
-      );
-      return null;
-    } finally {
-      updateState((s) => ({ ...s, themesSaving: false }));
-    }
+    return sourceUrl ? uploadLogo(JSON.stringify({ url: sourceUrl })) : null;
   }
-
   async function uploadFaviconFile(file: File | null): Promise<FaviconUploadResult | null> {
-    if (!file) return null;
-    updateState((s) => ({ ...s, themesSaving: true }));
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const data = await api(buildAdminAppearanceFaviconPath(), {
-        method: "POST",
-        body,
-      });
-      if (data?.ok) {
-        flash(at("appearance_favicon_uploaded_pending", {}, "Favicon uploaded and applied."));
-        return { faviconUrl: String(data.favicon_url || ""), persisted: data.persisted };
-      }
-      flash(
-        adminErrorMessage(
-          data,
-          at,
-          at("appearance_favicon_upload_failed", {}, "Failed to upload favicon")
-        )
-      );
-      return null;
-    } finally {
-      updateState((s) => ({ ...s, themesSaving: false }));
-    }
+    return file ? uploadFavicon(fileBody(file)) : null;
   }
-
   async function uploadFaviconUrl(url: string): Promise<FaviconUploadResult | null> {
     const sourceUrl = String(url || "").trim();
-    if (!sourceUrl) return null;
-    updateState((s) => ({ ...s, themesSaving: true }));
-    try {
-      const data = await api(buildAdminAppearanceFaviconPath(), {
-        method: "POST",
-        body: JSON.stringify({ url: sourceUrl }),
-      });
-      if (data?.ok) {
-        flash(at("appearance_favicon_uploaded_pending", {}, "Favicon uploaded and applied."));
-        return { faviconUrl: String(data.favicon_url || ""), persisted: data.persisted };
-      }
-      flash(
-        adminErrorMessage(
-          data,
-          at,
-          at("appearance_favicon_upload_failed", {}, "Failed to upload favicon")
-        )
-      );
-      return null;
-    } finally {
-      updateState((s) => ({ ...s, themesSaving: false }));
-    }
+    return sourceUrl ? uploadFavicon(JSON.stringify({ url: sourceUrl })) : null;
   }
 
   function setCurrentTheme(key: string): void {
@@ -496,22 +333,6 @@ export function createThemesStore({
           ...theme,
           default: theme.key === key,
         })),
-      })
-    );
-  }
-
-  function setDefaultThemeVariant(variant: string): void {
-    const nextVariant = normalizeThemeVariant(variant);
-    updateState((s) =>
-      withCatalogState(s, {
-        ...s.themesCatalog,
-        default_theme: DEFAULT_THEME_KEY,
-        themes: (s.themesCatalog.themes || []).map((theme) => {
-          if (theme.key === DEFAULT_THEME_KEY) {
-            return { ...theme, default: true, active_variant: nextVariant };
-          }
-          return { ...theme, default: false };
-        }),
       })
     );
   }
@@ -529,17 +350,6 @@ export function createThemesStore({
     );
   }
 
-  function togglePrimaryAccent(key: string, enabled: boolean): void {
-    updateState((s) =>
-      withCatalogState(s, {
-        ...s.themesCatalog,
-        themes: (s.themesCatalog.themes || []).map((theme) =>
-          theme.key === key ? { ...theme, use_primary_accent: Boolean(enabled) } : theme
-        ),
-      })
-    );
-  }
-
   function toggleAdminUse(key: string, enabled: boolean): void {
     updateState((s) =>
       withCatalogState(s, {
@@ -547,96 +357,6 @@ export function createThemesStore({
         themes: (s.themesCatalog.themes || []).map((theme) =>
           theme.key === key ? { ...theme, use_in_admin: Boolean(enabled) } : theme
         ),
-      })
-    );
-  }
-
-  function setThemeAccent(key: string, accent: unknown): void {
-    setThemeToken(key, "accent", accent);
-  }
-
-  function setThemeToken(
-    key: string,
-    tokenKey: string,
-    value: unknown,
-    options: TokenOptions = {}
-  ): void {
-    updateState((s) =>
-      withCatalogState(
-        s,
-        updateThemeInCatalog(s.themesCatalog, key, (theme) =>
-          setTokenOnTheme(theme, tokenKey, value, options)
-        )
-      )
-    );
-  }
-
-  function resetThemeToken(key: string, tokenKey: string, options: TokenOptions = {}): void {
-    updateState((s) =>
-      withCatalogState(
-        s,
-        updateThemeInCatalog(s.themesCatalog, key, (theme) =>
-          resetTokenOnTheme(theme, tokenKey, options)
-        )
-      )
-    );
-  }
-
-  function applyThemePreset(key: string, variant: string, tokens: unknown): void {
-    const normalizedVariant = normalizeThemeVariant(variant);
-    const nextTokens = asTokenMap(tokens);
-    updateState((s) =>
-      withCatalogState(
-        s,
-        updateThemeInCatalog(s.themesCatalog, key, (theme) => ({
-          ...theme,
-          active_variant: normalizedVariant,
-          variants: {
-            ...(theme.variants || {}),
-            [normalizedVariant]: {
-              ...asTokenMap((theme.variants || {})[normalizedVariant]),
-              ...nextTokens,
-            },
-          },
-        }))
-      )
-    );
-  }
-
-  function setThemeHomeLogoScale(
-    key: string,
-    mode: LogoMode,
-    scale: unknown,
-    variant: string | null = null
-  ): void {
-    const normalizedMode = mode === "mobile" ? "mobile" : "desktop";
-    const nextScale = normalizeHomeLogoScale(scale);
-    updateState((s) =>
-      withCatalogState(s, {
-        ...s.themesCatalog,
-        themes: (s.themesCatalog.themes || []).map((theme) => {
-          if (theme.key !== key) return theme;
-          const tokenVariant = variant || theme.active_variant || null;
-          const desktopScale =
-            normalizedMode === "desktop"
-              ? nextScale
-              : resolveThemeHomeLogoScale(theme, "desktop", tokenVariant);
-          const mobileScale =
-            normalizedMode === "mobile"
-              ? nextScale
-              : resolveThemeHomeLogoScale(theme, "mobile", tokenVariant);
-          return {
-            ...setTokenOnTheme(
-              setTokenOnTheme(theme, "home_logo_scale_desktop", desktopScale, {
-                raw: true,
-                variant: tokenVariant,
-              }),
-              "home_logo_scale_mobile",
-              mobileScale,
-              { raw: true, variant: tokenVariant }
-            ),
-          };
-        }),
       })
     );
   }

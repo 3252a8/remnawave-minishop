@@ -3,6 +3,7 @@ import hashlib
 import html
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -13,9 +14,19 @@ from bot.app.web.context import (
     get_settings,
 )
 from config.settings import Settings
-from config.theme_packages.css import relocate_css
+from config.theme_packages.builder_art import builtin_name
+from config.theme_packages.css import (
+    CUSTOM_LAYER,
+    LEGACY_LAYER,
+    THEME_CSS_LAYERS_QUERY,
+    layered_css,
+    relocate_css,
+    roles_rule,
+    wrap_in_layer,
+)
 from config.theme_packages.models import PackageError
-from config.theme_packages.registry import asset_path
+from config.theme_packages.registry import asset_path, css_layer
+from config.webapp_theme_ink import BUILT_IN_THEMES, shop_accent_ink
 from config.webapp_themes_config import (
     default_webapp_theme_asset_file,
     default_webapp_theme_css_files,
@@ -26,6 +37,7 @@ from config.webapp_themes_config import (
     resolve_webapp_theme_selection,
     webapp_theme_in_color_scheme,
 )
+from config.webapp_themes_style import font_faces, icon_declarations
 
 from .asset_paths import WEBAPP_FAVICON_PATH
 from .assets_static import _gzip_body_cached, _request_accepts_encoding
@@ -38,6 +50,9 @@ from .constants import (
 _TEXT_FILE_CACHE: dict[tuple[str, bool], tuple[int, int, str]] = {}
 _BINARY_FILE_CACHE: dict[str, tuple[int, int, bytes]] = {}
 _GZIP_BODY_CACHE: dict[str, bytes] = {}
+# Served theme style sheets (relocated and wrapped in their cascade layer) by
+# file, change time, size and layer: parsing a large sheet takes a while.
+_THEME_CSS_CACHE: dict[tuple[str, int, int, str], str] = {}
 _ASSET_NAME_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
 _I18N_PAYLOAD_CACHE: dict[tuple[int, str, tuple[tuple[str, int, int], ...]], dict[str, Any]] = {}
 _ASSET_NAME_CACHE_TTL_SECONDS = 30.0
@@ -67,12 +82,26 @@ def _load_theme_css_asset(theme_dir: str, rel_path: Path) -> tuple[str, str]:
         stat = path.stat()
         if stat.st_size > WEBAPP_THEME_CSS_MAX_BYTES:
             raise web.HTTPNotFound(text="theme_css_too_large")
-        text = path.read_text(encoding="utf-8")
-        _path, key, digest, resource = asset_path(Path(theme_dir), rel_path)
-        if digest:
-            text = relocate_css(text, key, digest, resource)
+        root = Path(theme_dir).expanduser().resolve()
+        _path, key, digest, resource = asset_path(root, rel_path)
+        # The sheet is served in its cascade layer (core.base, or theme.custom
+        # for theme_api 2); the kind keeps copies cached before the layers apart.
+        layer = css_layer(root, digest, resource)
+        cache_key = (f"{path}|{key}|{digest}|{resource}", stat.st_mtime_ns, stat.st_size, layer)
+        cached = _THEME_CSS_CACHE.get(cache_key)
+        if cached is None:
+            text = path.read_text(encoding="utf-8")
+            if digest:
+                text = relocate_css(text, key, digest, resource)
+            if layer == CUSTOM_LAYER:
+                text = f"{roles_rule()}\n{text}"
+            cached = wrap_in_layer(text, layer)
+            if len(_THEME_CSS_CACHE) >= 32:
+                _THEME_CSS_CACHE.clear()
+            _THEME_CSS_CACHE[cache_key] = cached
+        text = cached
         etag = _theme_asset_etag(
-            "theme-css",
+            "theme-css-layered",
             rel_path,
             stat_mtime_ns=stat.st_mtime_ns,
             size=stat.st_size,
@@ -82,8 +111,9 @@ def _load_theme_css_asset(theme_dir: str, rel_path: Path) -> tuple[str, str]:
         text = defaults.get(rel_path.as_posix())
         if text is None:
             raise web.HTTPNotFound(text="theme_css_not_found") from None
+        text = wrap_in_layer(text, LEGACY_LAYER)
         etag = _theme_asset_etag(
-            "theme-css",
+            "theme-css-layered",
             rel_path,
             body=text.encode("utf-8"),
         )
@@ -369,6 +399,13 @@ _INITIAL_THEME_TOKEN_CSS_MAP = {
     "admin_chart_fill": "--admin-chart-fill",
 }
 
+
+def theme_css_names(tokens: Iterable[str]) -> list[str]:
+    """The variables tokens are written as on the shell."""
+    names = _INITIAL_THEME_TOKEN_CSS_MAP
+    return [names[token] for token in tokens if token in names]
+
+
 _INITIAL_THEME_LOGO_SCALE_TOKENS = {
     "home_logo_width_mobile",
     "home_logo_width_desktop",
@@ -384,8 +421,8 @@ _INITIAL_THEME_STRING_TOKENS = {"separator"}
 _CONTROL_CHARACTER_PATTERN = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def _theme_css_href_for_html(theme: Any) -> str:
-    css_file = str(getattr(theme, "css_file", "") or "").strip()
+def _theme_css_href_for_html(theme: Any, field: str = "css_file") -> str:
+    css_file = str(getattr(theme, field, "") or "").strip()
     key = str(getattr(theme, "key", "") or "").strip()
     if not css_file or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key):
         return ""
@@ -399,9 +436,12 @@ def _theme_css_href_for_html(theme: Any) -> str:
         version = int(getattr(theme, "assets_version", 0) or 0)
     except (TypeError, ValueError):
         version = 0
-    if href and version > 0:
-        href = f"{href}?v={quote(str(version), safe='')}"
-    return href
+    if not href:
+        return ""
+    # Same address as themeCssHref() in the Mini App (themeStyle.ts).
+    if version > 0:
+        return f"{href}?v={quote(str(version), safe='')}&{THEME_CSS_LAYERS_QUERY}"
+    return f"{href}?{THEME_CSS_LAYERS_QUERY}"
 
 
 def _initial_theme_for_request(
@@ -458,12 +498,38 @@ def _initial_theme_declarations(tokens: dict[str, Any]) -> list[str]:
     return declarations
 
 
+def _shop_accent_ink(theme: Any, tokens: dict[str, Any], primary_color: str) -> list[str]:
+    """The text over the shop's main colour in a theme built from settings, as ``shopInk()``
+    of ``themeStyle.ts`` gives it: not in the built-in themes or the ones without settings
+    (a shop's «Compact home» is a mark on them). The owner's own choice of that text stays."""
+    looks = getattr(theme, "looks", None)
+    own = looks.model_dump(exclude_none=True) if looks is not None else {}
+    if getattr(theme, "use_primary_accent", True) is False:
+        return []
+    if getattr(theme, "key", "") in BUILT_IN_THEMES:
+        return []
+    if not set(own) - {"home_view"}:
+        return []
+    if tokens.get("--theme-button-text"):
+        return []
+    ink = shop_accent_ink(tokens.get("accent") or primary_color, tokens.get("accent_contrast"))
+    return [f"--accent-contrast:{ink}"] if ink else []
+
+
 def _initial_theme_head_markup(request: web.Request, theme: Any, primary_color: str) -> str:
     if theme is None:
         return ""
 
     tokens = _initial_theme_tokens(theme, primary_color)
-    declarations = _initial_theme_declarations(tokens)
+    if not tokens.get("accent") and primary_color and not _sheet_gives_accent(theme):
+        # A scheme without an accent of its own has the shop's (themeEntryToInlineStyle).
+        tokens = {**tokens, "accent": primary_color}
+    declarations = (
+        _initial_theme_declarations(tokens)
+        + _shop_accent_ink(theme, tokens, primary_color)
+        + background_media_declarations(theme)
+        + icon_declarations(getattr(theme, "icon_files", None))
+    )
 
     scheme = "light" if tokens.get("color_scheme") == "light" else "dark"
     bg = str(tokens.get("bg") or "").strip()
@@ -472,27 +538,56 @@ def _initial_theme_head_markup(request: web.Request, theme: Any, primary_color: 
         css_rules.append(f"body{{background-color:{bg};}}")
     if declarations:
         css_rules.append(f".app-shell,.app-boot-fallback{{{';'.join(declarations)}}}")
+    # The theme's own fonts by role, declared before the first frame needs them.
+    css_rules.append(font_faces(getattr(theme, "font_files", None)))
 
     nonce = html.escape(str(request.get("csp_nonce", "")), quote=True)
     style_tag = (
         f'<style id="webapp-initial-theme" nonce="{nonce}">'
-        + _inline_style_text("".join(css_rules))
+        + _inline_style_text(layered_css("".join(css_rules)))
         + "</style>"
     )
-    href = _theme_css_href_for_html(theme)
-    if not href:
-        return style_tag
-    stylesheet = (
+    # The theme's sheet, and the one a theme of the older format brought (core.base).
+    links = [
         f'<link rel="stylesheet" href="{html.escape(href, quote=True)}" '
         f'data-initial-theme-css="{html.escape(str(theme.key), quote=True)}">'
-    )
-    return stylesheet + "\n" + style_tag
+        for href in (
+            _theme_css_href_for_html(theme, "base_css_file"),
+            _theme_css_href_for_html(theme),
+        )
+        if href
+    ]
+    return "\n".join([*links, style_tag])
+
+
+def background_media_declarations(theme: Any) -> list[str]:
+    """The background's pictures of the media library (``--bg-media-*``) for the first frame."""
+    media = getattr(theme, "background_media", None)
+    if media is None:
+        return []
+    # The model admits only addresses of the media library and built-in names: nothing to
+    # escape. A built-in picture's file depends on the scheme's tone and its version, which
+    # the Mini App knows (`themeArtView.ts`): it sets that one itself.
+    return [
+        f'--bg-media-{name}:url("{value}")'
+        for name in ("dark", "light", "phone")
+        if (value := getattr(media, name, None)) and not builtin_name(value)
+    ]
 
 
 def _inline_style_text(css: str) -> str:
     # HTML consumes a closing style tag even inside a CSS quoted string/comment.
     # CSS escapes keep the token's meaning without exposing literal HTML delimiters.
     return css.replace("<", "\\3c ").replace(">", "\\3e ")
+
+
+def _sheet_gives_accent(theme: Any) -> bool:
+    """A theme that opted out of the shop's colour and has a sheet with its own accent: its
+    CSS, or the look of Windows 95 or ASCII. As ``themeStyle.ts`` decides in the Mini App."""
+    if getattr(theme, "use_primary_accent", True) is not False:
+        return False
+    surface = getattr(getattr(theme, "looks", None), "surface", None)
+    return bool(getattr(theme, "css_file", None)) or surface in {"win95", "ascii"}
 
 
 def _app_deeplink_theme_head_markup(
@@ -502,7 +597,12 @@ def _app_deeplink_theme_head_markup(
     primary_color: str,
 ) -> str:
     tokens = _initial_theme_tokens(theme, primary_color)
-    declarations = _initial_theme_declarations(tokens)
+    declarations = (
+        _initial_theme_declarations(tokens)
+        + _shop_accent_ink(theme, tokens, primary_color)
+        + background_media_declarations(theme)
+        + icon_declarations(getattr(theme, "icon_files", None))
+    )
     try:
         accent = effective_webapp_theme_accent(
             catalog,
@@ -511,7 +611,11 @@ def _app_deeplink_theme_head_markup(
         )
     except Exception:
         accent = str(primary_color or "#00fe7a").strip() or "#00fe7a"
-    if accent and not any(item.startswith("--accent:") for item in declarations):
+    if (
+        accent
+        and not _sheet_gives_accent(theme)
+        and not any(item.startswith("--accent:") for item in declarations)
+    ):
         declarations.insert(0, f"--accent:{accent}")
     if not declarations:
         return ""
@@ -520,7 +624,12 @@ def _app_deeplink_theme_head_markup(
     nonce = html.escape(str(request.get("csp_nonce", "")), quote=True)
     return (
         f'<style id="webapp-initial-theme" nonce="{nonce}">'
-        + _inline_style_text(f"html{{color-scheme:{scheme};}}:root{{{';'.join(declarations)}}}")
+        + _inline_style_text(
+            layered_css(
+                f"html{{color-scheme:{scheme};}}:root{{{';'.join(declarations)}}}"
+                + font_faces(getattr(theme, "font_files", None))
+            )
+        )
         + "</style>"
     )
 

@@ -10,6 +10,7 @@
   } from "$components/patterns/admin/index.js";
   import { X } from "$components/ui/icons.js";
   import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
+  import TariffAppearanceFields from "./TariffAppearanceFields.svelte";
   import { generateTariffAccessCode, normalizeUuidList } from "$lib/admin/tariffDraft";
   import { buildCheckoutMiniAppUrl, buildCheckoutUrl } from "$lib/webapp/deeplinks.js";
   import type { PanelSquad, TariffDraft, TariffsCatalog } from "$lib/admin/stores/tariffsStore";
@@ -351,6 +352,14 @@
         oninput={draftInputHandler(tariffsStore, "descriptionEn")}
       />
     </AdminSettingCard>
+  </AdminSettingsGroup>
+
+  <AdminSettingsGroup title={at("tariff_group_look")} description={at("tariff_group_look_hint")}>
+    <TariffAppearanceFields
+      {at}
+      value={tariffDraft.appearance}
+      onchange={(value) => tariffsStore.updateDraftField("appearance", value)}
+    />
   </AdminSettingsGroup>
 
   <AdminSettingsGroup

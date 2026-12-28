@@ -1,5 +1,13 @@
 /** Maps JSON theme token keys to CSS custom properties used by the Mini App shell. */
 
+import { THEME_CSS_LAYERS_QUERY } from "../theme/layers";
+import { backgroundMediaStyle } from "$lib/theme/background";
+import { DEMO_SHEET_PREFIX, demoThemeSheetHref } from "./demoThemeSheets";
+import { THEME_FONTS, type ThemeFontId } from "$lib/theme/styleSettings";
+import { themeFontFaces, themeIconStyle } from "$lib/theme/style";
+import { shopAccentInk } from "$lib/theme/ink";
+import { themeStyleChoice } from "$lib/theme/looks";
+
 type ThemeTokens = Record<string, unknown>;
 
 export interface ThemeEntry extends Record<string, unknown> {
@@ -8,6 +16,8 @@ export interface ThemeEntry extends Record<string, unknown> {
   variants?: Record<string, ThemeTokens | null> | null;
   active_variant?: string | null;
   css_file?: string | null;
+  /** The sheet a theme of the older format brought into the editor, served in core.base. */
+  base_css_file?: string | null;
   names?: Record<string, string> | null;
   assets_version?: unknown;
 }
@@ -129,7 +139,8 @@ const THEME_VARIANTS = new Set(["dark", "light"]);
 const GOOGLE_FONT_LINK_ID = "webapp-theme-google-fonts";
 
 /** How the Mini App renders the referral bonus list. */
-export type ReferralBonusListMode = "plain" | "collapsed" | "expanded";
+/** plain and collapsed leave the tariffs closed; expanded opens them; list shows all at once. */
+export type ReferralBonusListMode = "plain" | "collapsed" | "expanded" | "list";
 
 /** Generic visibility policy shared by configurable Home screen elements. */
 export type ThemeElementVisibilityMode = "auto" | "hidden" | "visible";
@@ -158,7 +169,7 @@ export const DEFAULT_HOME_ELEMENT_VISIBILITY: HomeElementVisibility = Object.fre
   autoRenew: "auto",
 });
 
-const REFERRAL_BONUS_LIST_MODES = new Set<string>(["plain", "collapsed", "expanded"]);
+const REFERRAL_BONUS_LIST_MODES = new Set<string>(["plain", "collapsed", "expanded", "list"]);
 const SYSTEM_FONT_FAMILIES = new Set([
   "-apple-system",
   "blinkmacsystemfont",
@@ -186,6 +197,11 @@ export const THEME_PREVIEW_TTL_MS = 10 * 60 * 1000;
  * The theme can expand individual tariff details. The appearance setting
  * controls the disclosure around the entire list independently.
  */
+/** «Bonuses»: the list of tariffs folded under the row of conditions, as the core does. */
+export function themeReferralBonusFolded(tokens: ThemeTokens | null | undefined): boolean {
+  return asRecord(tokens).referral_bonus_fold !== "open";
+}
+
 export function themeReferralBonusListMode(
   tokens: ThemeTokens | null | undefined
 ): ReferralBonusListMode {
@@ -311,9 +327,22 @@ export function resolveThemeEntryTokens(
     normalizeThemeVariant(theme?.active_variant) ||
     normalizeThemeVariant(base.color_scheme);
   const variants = asRecord(theme?.variants);
-  const variantTokens =
-    activeVariant && isRecord(variants[activeVariant]) ? variants[activeVariant] : {};
-  return { ...base, ...variantTokens };
+  const own = variants[activeVariant];
+  if (!activeVariant || !isRecord(own)) return { ...base };
+  // The tokens come with the values of the scheme the theme opens in. A colour of the admin
+  // set for that scheme alone is not the other's: the cabinet's colour of its own is.
+  const others = Object.keys(variants).filter((name) => name !== activeVariant);
+  const kept = Object.entries(base).flatMap(([name, value]) => {
+    const foreign =
+      name.startsWith("admin_") &&
+      !(name in own) &&
+      others.some((other) => asRecord(variants[other])[name] === value);
+    if (!foreign) return [[name, value]];
+    // The chart has no colour of the cabinet to take: it goes back to its own, over the value
+    // the first frame has set.
+    return name in ADMIN_TOKEN_FALLBACKS ? [] : [[name, "initial"]];
+  });
+  return { ...Object.fromEntries(kept), ...own };
 }
 
 export function materializeThemeEntry(
@@ -334,13 +363,50 @@ export function materializeThemeEntry(
   };
 }
 
+/**
+ * What a scheme of a theme drawn from settings leaves to the whole theme, said in it, as
+ * `theme_scheme_tokens` of the server says it: below a scheme lies over the tokens of the one
+ * the theme opens in. The server's answer has it already and comes out as it is; the theme
+ * the editor previews comes from its settings (`builderThemeEntry`).
+ */
+function withSchemeTokens(theme: ThemeEntry): ThemeEntry {
+  const whole = asRecord(theme.tokens);
+  const variants = asRecord(theme.variants);
+  const opens =
+    normalizeThemeVariant(theme.active_variant) || normalizeThemeVariant(whole.color_scheme);
+  const first = variants[opens];
+  if (!isRecord(first)) return theme;
+  const settings =
+    Object.keys(asRecord(theme.looks)).some((name) => name !== "home_view") ||
+    Object.values(variants).some((own) =>
+      ["--theme-accent", "--theme-button-text"].some((name) => name in asRecord(own))
+    );
+  if (!settings) return theme;
+  const named = Object.fromEntries(
+    Object.keys(first).flatMap((name) => {
+      if (name in whole) return whole[name] === first[name] ? [] : [[name, whole[name]]];
+      // The admin's colours are left out below, for the cabinet's.
+      return name.startsWith("admin_") ? [] : [[name, null]];
+    })
+  );
+  return {
+    ...theme,
+    variants: Object.fromEntries(
+      Object.entries(variants).map(([name, own]) => [
+        name,
+        name === opens ? own : { ...named, ...asRecord(own) },
+      ])
+    ) as ThemeEntry["variants"],
+  };
+}
+
 export function materializeThemesCatalog(catalog: unknown): ThemesCatalog {
   const source = asRecord(catalog);
   return {
     ...source,
     default_theme: String(source.default_theme || "dark"),
     themes: asThemeEntries(source.themes)
-      .map((theme) => materializeThemeEntry(theme))
+      .map((theme) => materializeThemeEntry(withSchemeTokens(theme)))
       .filter((theme): theme is ThemeEntry => Boolean(theme)),
   };
 }
@@ -396,11 +462,30 @@ export function themeRootClass(theme: ThemeEntry | null | undefined): string {
   return [
     themeKeyClass(theme?.key),
     themeVariantClass(theme),
-    themeCssClass(theme?.css_file),
+    // Also the sheet a theme of the older format brought into the editor.
+    themeCssClass(theme?.css_file || theme?.base_css_file),
     themePresetClass(theme?.tokens),
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** The themes the core comes with. */
+const BUILT_IN_THEMES = new Set(["dark", "light", "windows95", "ascii"]);
+
+/**
+ * The text over the shop's main colour in a theme built from settings, whose fills are of
+ * the accent itself. The built-in themes and the ones without settings (a shop's «Compact
+ * home» is a mark on them) keep the core's own, whatever colour the shop has.
+ */
+function shopInk(theme: ThemeEntry | null | undefined, primary: string | undefined): string {
+  if (theme?.use_primary_accent === false || BUILT_IN_THEMES.has(theme?.key ?? "")) return "";
+  if (!Object.keys(asRecord(theme?.looks)).some((name) => name !== "home_view")) return "";
+  const tokens = asRecord(theme?.tokens);
+  // The owner chose the text over the accent: it stays.
+  if (tokens["--theme-button-text"]) return "";
+  const ink = shopAccentInk(tokens.accent || primary, tokens.accent_contrast);
+  return ink && `--accent-contrast:${ink}`;
 }
 
 export function themeEntryToInlineStyle(
@@ -408,11 +493,21 @@ export function themeEntryToInlineStyle(
   primaryFallback: string | undefined = "#00fe7a"
 ): string {
   const materialized = materializeThemeEntry(theme);
-  // A file theme can supply a different accent per variant in its stylesheet.
-  // Never shadow it with the shop's fallback when the author opted out.
-  return themeTokensToInlineStyle(materialized?.tokens, primaryFallback, {
-    fallbackAccent: !materialized?.css_file || materialized.use_primary_accent !== false,
+  // A file theme can supply a different accent per variant in its stylesheet, and so do
+  // the looks of Windows 95 and ASCII. Never shadow it with the shop's fallback when the
+  // author opted out.
+  const ownSheet =
+    materialized?.css_file ||
+    ["win95", "ascii"].includes(String((materialized?.looks as ThemeTokens | null)?.surface));
+  const style = themeTokensToInlineStyle(materialized?.tokens, primaryFallback, {
+    fallbackAccent: !ownSheet || materialized?.use_primary_accent !== false,
   });
+  const ink = shopInk(materialized, primaryFallback);
+  // The background's pictures of the media library: as the first frame sets them.
+  const media = backgroundMediaStyle(theme);
+  // The masks of the menu's own icons (style.icons.set).
+  const icons = themeIconStyle(theme);
+  return [style, ink, media, icons].filter(Boolean).join(";");
 }
 
 function stripQuotes(value: unknown): string {
@@ -451,9 +546,25 @@ export function googleFontFamiliesFromTokens(tokens: ThemeTokens | null | undefi
   return Array.from(new Set(families));
 }
 
+/** The Google families of the fonts a theme chose by roles (`styleSettings.ts` THEME_FONTS). */
+export function themeRoleFontFamilies(theme: unknown): string[] {
+  const choice: Record<string, string> = themeStyleChoice(theme);
+  const out: string[] = [];
+  for (const role of ["font_ui", "font_display", "font_button", "font_menu"]) {
+    const id = choice[role];
+    if (id && Object.hasOwn(THEME_FONTS, id)) out.push(THEME_FONTS[id as ThemeFontId].google);
+  }
+  return out;
+}
+
 export function googleFontsHrefForTheme(theme: ThemeEntry | null | undefined): string {
   const materialized = materializeThemeEntry(theme);
-  const families = googleFontFamiliesFromTokens(materialized?.tokens);
+  const families = [
+    ...new Set([
+      ...googleFontFamiliesFromTokens(materialized?.tokens),
+      ...themeRoleFontFamilies(materialized),
+    ]),
+  ];
   if (!families.length) return "";
   const query = families
     .map((family) => {
@@ -468,6 +579,25 @@ export function googleFontsHrefForTheme(theme: ThemeEntry | null | undefined): s
     })
     .join("&");
   return `https://fonts.googleapis.com/css2?${query}&display=swap`;
+}
+
+const FONT_FACES_STYLE_ID = "webapp-theme-font-files";
+
+/** The `@font-face` of the theme's own fonts by role, kept in one `<style>` of the head. */
+export function syncThemeFontFiles(theme: ThemeEntry | null | undefined): void {
+  if (typeof document === "undefined") return;
+  const css = themeFontFaces(theme);
+  let style = document.getElementById(FONT_FACES_STYLE_ID);
+  if (!css) {
+    style?.remove();
+    return;
+  }
+  if (!style) {
+    style = document.createElement("style");
+    style.id = FONT_FACES_STYLE_ID;
+    document.head.appendChild(style);
+  }
+  if (style.textContent !== css) style.textContent = css;
 }
 
 export function syncThemeGoogleFonts(theme: ThemeEntry | null | undefined): void {
@@ -540,8 +670,26 @@ function themeAssetsVersion(theme: ThemeEntry | null | undefined): string {
   return Number.isFinite(version) && version > 0 ? String(Math.floor(version)) : "";
 }
 
-export function themeCssHref(theme: ThemeEntry | null | undefined): string {
-  const cssFile = String(theme?.css_file || "").trim();
+/**
+ * The address of the sheet a theme of the older format brought into the editor
+ * (`base_css_file`, `migrated.css`): the server serves it in core.base, under the
+ * editor's parameters.
+ */
+export function themeBaseCssHref(theme: ThemeEntry | null | undefined): string {
+  const kept = String((theme as { base_css_url?: unknown } | null | undefined)?.base_css_url || "");
+  if (kept.startsWith(DEMO_SHEET_PREFIX)) return demoThemeSheetHref(kept);
+  return theme?.base_css_file ? themeCssHref(theme, "base_css_file") : "";
+}
+
+export function themeCssHref(
+  theme: ThemeEntry | null | undefined,
+  field: "css_file" | "base_css_file" = "css_file"
+): string {
+  // The demo keeps an installed package's sheet in its own storage (demoThemeSheets.ts);
+  // the server never gives such a name.
+  const kept = String((theme as { css_url?: unknown } | null | undefined)?.css_url || "");
+  if (field === "css_file" && kept.startsWith(DEMO_SHEET_PREFIX)) return demoThemeSheetHref(kept);
+  const cssFile = String(theme?.[field] || "").trim();
   if (!cssFile) return "";
   if (/^(?:https?:)?\/\//i.test(cssFile) || cssFile.startsWith("data:")) return "";
   const version = themeAssetsVersion(theme);
@@ -561,7 +709,11 @@ export function themeCssHref(theme: ThemeEntry | null | undefined): string {
   const encoded = encodeThemeCssPath(themedPath);
   if (!encoded) return "";
   const href = `/webapp-theme-css/${encoded}`;
-  return version ? `${href}?v=${encodeURIComponent(version)}` : href;
+  // The server serves the sheet in its cascade layer; the marker keeps copies
+  // cached before that apart. Same address as the server's first frame.
+  return version
+    ? `${href}?v=${encodeURIComponent(version)}&${THEME_CSS_LAYERS_QUERY}`
+    : `${href}?${THEME_CSS_LAYERS_QUERY}`;
 }
 
 export function localizedThemeName(theme: ThemeEntry | null | undefined, lang = "en"): string {

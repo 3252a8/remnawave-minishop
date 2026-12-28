@@ -8,8 +8,10 @@ import {
   BACK,
   card,
   changeStored,
+  chooseMedia,
   copyTemplate,
   editTemplate,
+  openMedia,
   openPart,
   SET_PICTURE,
   openStep,
@@ -350,7 +352,7 @@ test("a long name leaves room for the word that says it is a copy", async ({ pag
   await expect(named(editor)).toHaveValue(/^Очень длинное название .+… — копия$/);
   expect((await named(editor).inputValue()).length).toBeLessThanOrEqual(60);
   await openStep(editor, "first_purchase");
-  await slide(editor, "Плотность", "Плотно");
+  await slide(editor, "Размер заголовка", "Огромный");
   await saveEditor(editor);
 });
 
@@ -381,7 +383,7 @@ test("a template of a newer version asks before a save, a broken one is only del
   await editor.getByRole("button", { name: "Взять из шаблона" }).click();
   await expect(page.locator('.cb-take-dialog [data-value="broken"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await slide(editor, "Плотность", "Плотно");
+  await slide(editor, "Размер заголовка", "Огромный");
   await saveButton(editor).click();
   const ask = page.getByRole("dialog", { name: "Сохранить поверх новой версии?" });
   await ask.getByRole("button", { name: "Отмена" }).click();
@@ -390,7 +392,7 @@ test("a template of a newer version asks before a save, a broken one is only del
   await ask.getByRole("button", { name: "Сохранить" }).click();
   await expect(state(editor)).toHaveText("Сохранено");
   // Once: the saved template is whole for this version.
-  await slide(editor, "Плотность", "Обычно");
+  await slide(editor, "Размер заголовка", "Мелкий");
   await saveEditor(editor);
   await expect(stepState(editor, "gift")).toHaveText("Есть отличия");
   await editor.getByRole("button", { name: BACK }).click();
@@ -414,7 +416,7 @@ test("pictures of the set are light in a light admin, in the preview and in the 
   const editor = await copyTemplate(page, "Афиша");
   /** The files of the set in a part of the editor: `<name>-light.webp` or `-dark`. */
   const files = (part: string) =>
-    editor
+    page
       .locator(part)
       .evaluate((root) =>
         [root, ...root.querySelectorAll("*")]
@@ -422,11 +424,8 @@ test("pictures of the set are light in a light admin, in the preview and in the 
           .flatMap((value) => value.match(/checkout-art\/[a-z]+-(light|dark)/g) || [])
       );
   await expect.poll(() => files(".cb-preview").then((names) => names.length)).toBeGreaterThan(0);
-  await editor
-    .locator('[data-tariff="standard"]')
-    .getByRole("button", { name: /Выбрать из набора/ })
-    .click();
-  for (const part of [".cb-preview", ".cb-picture-groups"]) {
+  await openMedia(editor.locator('[data-tariff="standard"]'), "pictures");
+  for (const part of [".cb-preview", ".media-dialog"]) {
     const names = await files(part);
     expect(names.length, part).toBeGreaterThan(0);
     expect(
@@ -455,14 +454,16 @@ test("a picture this shop does not have is named at its tariff and screen", asyn
   await expect(plus.locator(".cb-tariff-thumb img").last()).toHaveAttribute("src", SET_PICTURE);
   await expect(editor.locator('[data-tariff="premium"]')).not.toContainText("Картинки нет");
   await plus.locator(".cb-look-head").click();
-  await expect(plus).toContainText("Загрузите свою или выберите из набора");
+  await expect(plus).toContainText("Загрузите свою или выберите в медиатеке");
   await plus.locator('input[type="file"]').setInputFiles(PICTURE);
   await expect(plus).not.toContainText("Картинки нет");
 
   await openStep(editor, "first_purchase");
-  const note = editor.locator('[data-section="window"] [data-picture-missing]');
+  await openTab(editor, "Фон и постановка");
+  const note = editor.locator('[data-section="staging"] [data-picture-missing]');
   await expect(note).toContainText("Картинки нет в этом магазине");
-  await editor.locator('.cb-pictures [data-picture^="builtin:"]').first().click();
+  await openMedia(editor.locator('[data-section="staging"]'), "pictures");
+  await chooseMedia(page, "builtin:sphere");
   await expect(note).toHaveCount(0);
 });
 

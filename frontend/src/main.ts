@@ -9,6 +9,7 @@ import {
   documentSlugFromLocation,
   informationPagePathFromLocation,
 } from "./lib/webapp/informationPages";
+import { lookStyleSheetHref } from "./lib/theme/looks";
 import { computeThemeView } from "./lib/webapp/themeView";
 import "./styles.css";
 
@@ -145,6 +146,11 @@ if (target) {
           shellThemeClass: theme.shellThemeClass,
           shellToneClass: theme.shellToneClass,
           themeCssHref: theme.shellThemeCssHref || "",
+          shellLookAttributes: theme.shellLookAttributes,
+          themeEntry: theme.effectiveThemeEntry,
+          lookStyleSheetHrefs: theme.shellLookStyleSheets.map((name) =>
+            lookStyleSheetHref(name, String(config.lookStyleSheetsVersion || ""))
+          ),
           t: i18n.t,
         },
       });

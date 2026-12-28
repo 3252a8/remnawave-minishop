@@ -41,6 +41,7 @@ _RESERVED_ROOT_SEGMENTS = frozenset(
         "webapp-default-logo.webp",
         "webapp-favicon",
         "webapp-logo",
+        "webapp-looks",
         "webapp-theme-assets",
         "webapp-theme-css",
         "webapp-uploaded-logo",

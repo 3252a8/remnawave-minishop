@@ -5,7 +5,7 @@
  * decides when to load it and keeps what is read here.
  */
 import { CHECKOUT_TITLE_FONTS, type CheckoutLayout, type CheckoutTitleFont } from "./layout.js";
-import { CHECKOUT_GRAIN_URL, pictureUrl, type CheckoutTone } from "./pictures.js";
+import { CHECKOUT_GRAIN_URL, pictureUrl, type CheckoutTone } from "$lib/appearance/art/pictures.js";
 import { isClassicCheckoutLayout, normalizeCheckoutLayout } from "./resolve.js";
 
 type ConfigWithCheckoutLayout = { checkoutLayout?: unknown };

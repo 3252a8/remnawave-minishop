@@ -28,7 +28,7 @@ import {
   type ResolvedCheckout,
   type ResolvedCheckoutBlock,
 } from "$lib/checkout/resolve";
-import { sameValue } from "./checkoutLayoutEditor";
+import { sameValue } from "$lib/builder/draft";
 import {
   blockKeys,
   blockView,

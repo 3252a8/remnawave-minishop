@@ -1,0 +1,11 @@
+{
+  "key": "retro",
+  "names": {
+    "ru": "Ретро",
+    "en": "Retro"
+  },
+  "css_file": "style.css",
+  "tokens": {
+    "color_scheme": "light"
+  }
+}

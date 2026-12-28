@@ -367,7 +367,7 @@
       </div>
     {/if}
     {#if error}<p class="gift-error" role="alert">{t(`wa_${error}`)}</p>{/if}
-    {#if !giftState.pending && !giftState.receiptId}<GiftEntry {t} full />{/if}
+    {#if !giftState.pending && !giftState.receiptId}<GiftEntry {t} />{/if}
   {/if}
 </Dialog>
 
@@ -478,7 +478,7 @@
     align-items: center;
     padding: 18px;
     border-radius: var(--radius-card);
-    background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+    background: color-mix(in srgb, var(--accent) 10%, var(--role-surface-raised, var(--panel)));
     color: var(--accent);
   }
   .gift-guest p {
@@ -491,7 +491,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
   .gift-ready-title {
     font-size: 20px;
@@ -499,7 +499,7 @@
     margin: 0;
   }
   .gift-payment-pending {
-    gap: 16px;
+    gap: var(--role-space-4, 16px);
   }
   .gift-pending-actions {
     display: grid;

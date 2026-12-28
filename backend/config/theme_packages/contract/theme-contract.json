@@ -1,0 +1,2941 @@
+{
+  "$comment": "Generated from frontend/src/lib/theme/{parts,layers,roles,looks,shellStates,blockAttributes}.ts by `npm --prefix frontend run generate:theme-contract`. Do not edit.",
+  "theme_api": 2,
+  "attributes": {
+    "part": "data-part",
+    "state": "data-state",
+    "part_base": "data-part-base"
+  },
+  "states": [
+    "active",
+    "current",
+    "done",
+    "locked",
+    "disabled",
+    "open"
+  ],
+  "groups": [
+    "shell",
+    "nav",
+    "screen",
+    "home",
+    "devices",
+    "install",
+    "invite",
+    "support",
+    "settings",
+    "status",
+    "payments",
+    "primitive",
+    "checkout"
+  ],
+  "primitives": [
+    "card",
+    "button",
+    "chip",
+    "field",
+    "plate",
+    "dialog",
+    "sheet"
+  ],
+  "rules": {
+    "add": "free",
+    "rename": "the old name stays a synonym for at least two minor releases; CHANGELOG.md, For theme authors",
+    "remove": "only with a new theme_api"
+  },
+  "parts": [
+    {
+      "name": "shell",
+      "group": "shell",
+      "summary": "The root of the Mini App; theme key and variant classes sit here.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "shell.screen",
+      "group": "shell",
+      "summary": "The frame of a cabinet screen, with the menu inside.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "shell.header",
+      "group": "shell",
+      "summary": "The brand row above inner screens (logo and shop name).",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav",
+      "group": "nav",
+      "summary": "The main menu in the theme's format: a bar, an island, tabs, a column, a sheet, a fan, a switch, a bar on top or tiles.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav.item",
+      "group": "nav",
+      "summary": "A menu entry; the open screen's entry is current.",
+      "states": [
+        "current"
+      ],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav.toggle",
+      "group": "nav",
+      "summary": "The button that opens the menu: the sheet's at the bottom, the round one.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav.sheet",
+      "group": "nav",
+      "summary": "The open menu over the screen: the sheet, the round button's fan.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav.brand",
+      "group": "nav",
+      "summary": "The logo and shop name inside the bar on top of a computer.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav.tile",
+      "group": "nav",
+      "summary": "A section as a tile on the home screen, when the theme has no menu.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "nav.back",
+      "group": "nav",
+      "summary": "The way back to the home screen's tiles, when the theme has no menu.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "screen.header",
+      "group": "screen",
+      "summary": "The heading of a cabinet screen: icon tile, title, subtitle and actions.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "screen.back",
+      "group": "screen",
+      "summary": "The way back from a sub-screen.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "button"
+    },
+    {
+      "name": "home.logo",
+      "group": "home",
+      "summary": "The logo and shop name on the home screen.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "home.devices",
+      "group": "home",
+      "summary": "The devices of the subscription: a bar of the places taken or the places themselves.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.hero",
+      "group": "home",
+      "summary": "The hero under the sections: the tariff's glass figure, its picture or the theme's own.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "home.banner",
+      "group": "home",
+      "summary": "A banner: announcements, maintenance, grace period, surveys.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "home.notifications",
+      "group": "home",
+      "summary": "The offer to turn on notifications in Telegram.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.balance",
+      "group": "home",
+      "summary": "The balance card.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.summary",
+      "group": "home",
+      "summary": "The compact home: subscription, traffic and balance in one card.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.subscription",
+      "group": "home",
+      "summary": "The active subscription: status, tariff, end date, change and auto-renewal.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.traffic",
+      "group": "home",
+      "summary": "Used traffic of the subscription.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.premium-traffic",
+      "group": "home",
+      "summary": "Used premium traffic.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.trial",
+      "group": "home",
+      "summary": "The trial offer.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.reward",
+      "group": "home",
+      "summary": "A reward for signing in or for an invitation.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.status",
+      "group": "home",
+      "summary": "The server status card.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "home.actions",
+      "group": "home",
+      "summary": "The main buttons under the cards: connect, pay, renew.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "devices.summary",
+      "group": "devices",
+      "summary": "Device limit and the way to add places.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "devices.card",
+      "group": "devices",
+      "summary": "A connected device.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "install.picker",
+      "group": "install",
+      "summary": "The choice of platform and app.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "install.step",
+      "group": "install",
+      "summary": "A step of the instruction.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "install.subscription",
+      "group": "install",
+      "summary": "The subscription link with QR code and copy.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "invite.bonus",
+      "group": "invite",
+      "summary": "A card of the referral program.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "invite.letter",
+      "group": "invite",
+      "summary": "The letter to a friend over the card of the referral program.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "support.overview",
+      "group": "support",
+      "summary": "The support card with new ticket.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "support.list",
+      "group": "support",
+      "summary": "The list of the user's tickets.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "support.ticket",
+      "group": "support",
+      "summary": "A ticket in the list.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "support.chat",
+      "group": "support",
+      "summary": "The opened ticket as a block of the screen (a theme's arrangement).",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "support.help",
+      "group": "support",
+      "summary": "The help: its search and topics, on a computer with the opened article beside.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "support.topic",
+      "group": "support",
+      "summary": "A topic of the help as a tile; it follows the settings of tiles.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "button"
+    },
+    {
+      "name": "support.article",
+      "group": "support",
+      "summary": "An article of the help: its text, its button and the ways to answer.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "settings.profile",
+      "group": "settings",
+      "summary": "The profile card in settings.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "settings.group",
+      "group": "settings",
+      "summary": "A group of rows in settings: one card with dividers.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "status.overview",
+      "group": "status",
+      "summary": "The overall status of the servers.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "status.group",
+      "group": "status",
+      "summary": "A group of servers.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "status.incident",
+      "group": "status",
+      "summary": "An incident or maintenance notice.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "payments.heading",
+      "group": "payments",
+      "summary": "The heading card of the payment history.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": "card"
+    },
+    {
+      "name": "card",
+      "group": "primitive",
+      "summary": "A card: a raised surface that holds a block.",
+      "states": [
+        "active"
+      ],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "button",
+      "group": "primitive",
+      "summary": "A button or a link that looks like one.",
+      "states": [
+        "disabled"
+      ],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "tile",
+      "group": "primitive",
+      "summary": "A selectable tile: payment method, period, package.",
+      "states": [
+        "active",
+        "locked",
+        "disabled"
+      ],
+      "own_states": [],
+      "synonyms": [
+        ".co-tile"
+      ],
+      "base": null
+    },
+    {
+      "name": "chip",
+      "group": "primitive",
+      "summary": "A small label: status, reward, discount.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-pill"
+      ],
+      "base": null
+    },
+    {
+      "name": "strip.cell",
+      "group": "primitive",
+      "summary": "A cell of a strip of choices: period, package, sum, method.",
+      "states": [
+        "active"
+      ],
+      "own_states": [],
+      "synonyms": [
+        ".co-strip-cell"
+      ],
+      "base": null
+    },
+    {
+      "name": "segmented",
+      "group": "primitive",
+      "summary": "A switch of a few options or tabs.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-segmented"
+      ],
+      "base": null
+    },
+    {
+      "name": "progress",
+      "group": "primitive",
+      "summary": "A progress bar or a bar of steps.",
+      "states": [],
+      "own_states": [
+        "available",
+        "reached",
+        "unlimited",
+        "pending"
+      ],
+      "synonyms": [
+        ".co-progress"
+      ],
+      "base": null
+    },
+    {
+      "name": "plate",
+      "group": "primitive",
+      "summary": "A floating hint with a notch: chart readouts and tour hints.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "dialog",
+      "group": "primitive",
+      "summary": "A window in the middle or over the whole screen.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "sheet",
+      "group": "primitive",
+      "summary": "A window that slides up from the bottom.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "field",
+      "group": "primitive",
+      "summary": "A text or number field.",
+      "states": [
+        "disabled"
+      ],
+      "own_states": [],
+      "synonyms": [],
+      "base": null
+    },
+    {
+      "name": "list.row",
+      "group": "primitive",
+      "summary": "A row of a list: a setting, an option, a link.",
+      "states": [
+        "active"
+      ],
+      "own_states": [],
+      "synonyms": [
+        ".co-option",
+        ".co-row-button"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.window",
+      "group": "checkout",
+      "summary": "A checkout window built from a template.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".checkout[data-window]"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.backdrop",
+      "group": "checkout",
+      "summary": "The light of the tariff behind the window.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-backdrop"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.stage",
+      "group": "checkout",
+      "summary": "The stage with the tariff's object.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-stage"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.plate",
+      "group": "checkout",
+      "summary": "The plate with the tariff name and large figures.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-plate"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.plate-cell",
+      "group": "checkout",
+      "summary": "A cell of the plate: caption and value.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-plate-cell"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.poster",
+      "group": "checkout",
+      "summary": "The poster of a tariff.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-poster"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.period",
+      "group": "checkout",
+      "summary": "A period card.",
+      "states": [
+        "active"
+      ],
+      "own_states": [],
+      "synonyms": [
+        ".co-period-card"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.tariff",
+      "group": "checkout",
+      "summary": "A tariff card.",
+      "states": [
+        "active"
+      ],
+      "own_states": [],
+      "synonyms": [
+        ".co-tariff-card"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.picture",
+      "group": "checkout",
+      "summary": "The picture of a tariff.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-picture"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.figures",
+      "group": "checkout",
+      "summary": "The limits of a tariff in large figures.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-figures"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.current",
+      "group": "checkout",
+      "summary": "The current tariff when renewing.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-current"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.term-bar",
+      "group": "checkout",
+      "summary": "The bar of the term under the dates.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-term-bar"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.pair",
+      "group": "checkout",
+      "summary": "The current and the new tariff when changing.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-pair-card"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.compare",
+      "group": "checkout",
+      "summary": "The comparison of tariffs when changing.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-compare-table"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.place",
+      "group": "checkout",
+      "summary": "A device place above the packages of extra devices.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-place"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.sum",
+      "group": "checkout",
+      "summary": "The large sum of a top-up.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-sum-field"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.group",
+      "group": "checkout",
+      "summary": "A group of rows.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-group"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.disclosure",
+      "group": "checkout",
+      "summary": "A row that opens.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-disclosure"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.recap",
+      "group": "checkout",
+      "summary": "The summary of the choice at the payment step.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-recap"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.order",
+      "group": "checkout",
+      "summary": "The order column of a wide window.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-order"
+      ],
+      "base": null
+    },
+    {
+      "name": "checkout.total",
+      "group": "checkout",
+      "summary": "The total line.",
+      "states": [],
+      "own_states": [],
+      "synonyms": [
+        ".co-total"
+      ],
+      "base": null
+    }
+  ],
+  "effect_parts": [
+    "shell",
+    "shell.screen",
+    "shell.header",
+    "nav",
+    "nav.sheet",
+    "nav.tile",
+    "home.devices",
+    "home.notifications",
+    "home.balance",
+    "home.summary",
+    "home.subscription",
+    "home.traffic",
+    "home.premium-traffic",
+    "home.trial",
+    "home.reward",
+    "home.status",
+    "devices.summary",
+    "devices.card",
+    "install.picker",
+    "install.step",
+    "install.subscription",
+    "invite.bonus",
+    "invite.letter",
+    "support.overview",
+    "support.list",
+    "support.help",
+    "settings.profile",
+    "settings.group",
+    "status.overview",
+    "status.group",
+    "status.incident",
+    "payments.heading"
+  ],
+  "layers": [
+    {
+      "name": "core.reset",
+      "summary": "Reserved for the core's resets; empty today."
+    },
+    {
+      "name": "core.base",
+      "summary": "Everything that existed before the layers: the core's styles, themes of theme_api 1, plugin style sheets and styles injected by libraries. Specificity and order decide inside it, as before."
+    },
+    {
+      "name": "core.looks",
+      "summary": "Looks the core draws by data-look-* attributes of the shell; empty today."
+    },
+    {
+      "name": "plugins",
+      "summary": "Reserved for plugin style sheets of a later plugin contract; empty today."
+    },
+    {
+      "name": "theme.style",
+      "summary": "Reserved for the style a theme builds from its settings; empty today."
+    },
+    {
+      "name": "theme.custom",
+      "summary": "The style sheets of themes of theme_api 2, served by the core in this layer."
+    }
+  ],
+  "variable_groups": [
+    "surface",
+    "radius",
+    "font",
+    "space",
+    "motion",
+    "tariff"
+  ],
+  "variables": [
+    {
+      "name": "--surface-raised",
+      "group": "surface",
+      "summary": "Cards and panels that stand above the page.",
+      "default": "var(--panel)",
+      "synonyms": [
+        "--co-surface"
+      ]
+    },
+    {
+      "name": "--surface-sunken",
+      "group": "surface",
+      "summary": "Wells: fields, segmented controls, requests and rows inside a surface.",
+      "default": "var(--panel-2)",
+      "synonyms": [
+        "--co-sunken"
+      ]
+    },
+    {
+      "name": "--surface-ground",
+      "group": "surface",
+      "summary": "What lies under the cards: the page, or the panel of a window.",
+      "default": "var(--bg)",
+      "synonyms": [
+        "--co-ground"
+      ]
+    },
+    {
+      "name": "--radius-card",
+      "group": "radius",
+      "summary": "Corners of cards and dialogs.",
+      "default": "var(--radius)",
+      "synonyms": []
+    },
+    {
+      "name": "--radius-tile",
+      "group": "radius",
+      "summary": "Corners of tiles and rows inside a card.",
+      "default": "var(--radius-control)",
+      "synonyms": [
+        "--co-radius-tile"
+      ]
+    },
+    {
+      "name": "--radius-control",
+      "group": "radius",
+      "summary": "Corners of buttons and fields.",
+      "default": "var(--radius)",
+      "synonyms": []
+    },
+    {
+      "name": "--radius-pill",
+      "group": "radius",
+      "summary": "Fully rounded ends: chips, badges and pills.",
+      "default": "999px",
+      "synonyms": []
+    },
+    {
+      "name": "--font-ui",
+      "group": "font",
+      "summary": "Interface text. Composed with the country-flag face; themes set --font-sans.",
+      "default": "var(--font-country-flags), var(--font-sans)",
+      "synonyms": []
+    },
+    {
+      "name": "--font-display",
+      "group": "font",
+      "summary": "Headings (h1-h3). Unset: a heading takes the type around it.",
+      "default": "initial",
+      "synonyms": []
+    },
+    {
+      "name": "--font-mono",
+      "group": "font",
+      "summary": "Identifiers, codes and keys.",
+      "default": "\"JetBrains Mono\", \"Fira Code\", ui-monospace, \"Cascadia Mono\", \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace",
+      "synonyms": []
+    },
+    {
+      "name": "--space-1",
+      "group": "space",
+      "summary": "The smallest gap.",
+      "default": "4px",
+      "synonyms": []
+    },
+    {
+      "name": "--space-2",
+      "group": "space",
+      "summary": "Gap between related items.",
+      "default": "8px",
+      "synonyms": []
+    },
+    {
+      "name": "--space-3",
+      "group": "space",
+      "summary": "Gap inside a card.",
+      "default": "12px",
+      "synonyms": []
+    },
+    {
+      "name": "--space-4",
+      "group": "space",
+      "summary": "Padding of a card.",
+      "default": "16px",
+      "synonyms": []
+    },
+    {
+      "name": "--space-5",
+      "group": "space",
+      "summary": "Gap between blocks.",
+      "default": "20px",
+      "synonyms": []
+    },
+    {
+      "name": "--space-6",
+      "group": "space",
+      "summary": "Gap between sections.",
+      "default": "24px",
+      "synonyms": []
+    },
+    {
+      "name": "--motion-base",
+      "group": "motion",
+      "summary": "Ordinary transitions: hover, press, lists that open. The checkout window sets its own speed.",
+      "default": "160ms",
+      "synonyms": [
+        "--co-speed"
+      ]
+    },
+    {
+      "name": "--motion-slow",
+      "group": "motion",
+      "summary": "Large movements: a screen that comes in, a part that unfolds.",
+      "default": "220ms",
+      "synonyms": []
+    },
+    {
+      "name": "--tariff-accent",
+      "group": "tariff",
+      "summary": "A tariff's own colour, set by the core on the element of that tariff. Unset elsewhere: each reader falls back to its own colour.",
+      "default": "initial",
+      "synonyms": []
+    },
+    {
+      "name": "--tariff-contrast",
+      "group": "tariff",
+      "summary": "Ink on the tariff's colour. Unset unless a theme sets it.",
+      "default": "initial",
+      "synonyms": []
+    }
+  ],
+  "roles_rule": ":root, .app-shell { --role-surface-raised: var(--surface-raised); --role-surface-sunken: var(--surface-sunken); --role-surface-ground: var(--surface-ground); --role-radius-card: var(--radius-card); --role-radius-tile: var(--radius-tile); --role-radius-control: var(--radius-control); --role-radius-pill: var(--radius-pill); --role-font-display: var(--font-display); --role-space-1: var(--space-1); --role-space-2: var(--space-2); --role-space-3: var(--space-3); --role-space-4: var(--space-4); --role-space-5: var(--space-5); --role-space-6: var(--space-6); --role-motion-base: var(--motion-base); --role-motion-slow: var(--motion-slow); }",
+  "looks": [
+    {
+      "name": "surface",
+      "attribute": "data-look-surface",
+      "summary": "Cards, panels, windows and the page under them.",
+      "default": "plain",
+      "values": [
+        {
+          "name": "plain",
+          "summary": "The core's own surfaces."
+        },
+        {
+          "name": "win95",
+          "summary": "Raised grey panels, title bars and bevels of Windows 95, with its pixel icons."
+        },
+        {
+          "name": "ascii",
+          "summary": "A text terminal: monospaced type, frames drawn with characters, a raster page."
+        }
+      ]
+    },
+    {
+      "name": "background",
+      "attribute": "data-look-background",
+      "summary": "What lies behind the cabinet's screens (lib/theme/background.ts).",
+      "default": "plain",
+      "values": [
+        {
+          "name": "plain",
+          "summary": "The core's own colour of the page."
+        },
+        {
+          "name": "dots",
+          "summary": "A raster of dots: their size, step and strength."
+        },
+        {
+          "name": "grid",
+          "summary": "A grid of lines: their width, step and strength."
+        },
+        {
+          "name": "light",
+          "summary": "The light of the accent colour from the top, the middle or the corners."
+        },
+        {
+          "name": "scene",
+          "summary": "The lit stage of the purchase windows: a spot from above, the floor's light."
+        },
+        {
+          "name": "tariff",
+          "summary": "The light of the colour of the customer's tariff."
+        },
+        {
+          "name": "media",
+          "summary": "A picture of the shop's media library, one for each scheme and for a phone."
+        },
+        {
+          "name": "shapes",
+          "summary": "Rendered shapes in two colours, made for glass to blur."
+        }
+      ]
+    }
+  ],
+  "shell_settings": [
+    {
+      "name": "density",
+      "attribute": "data-density",
+      "summary": "Gaps and paddings: the space roles --space-1…6.",
+      "default": "regular",
+      "values": [
+        {
+          "name": "compact",
+          "summary": "Smaller gaps and paddings."
+        },
+        {
+          "name": "regular",
+          "summary": "The core's own spacing."
+        },
+        {
+          "name": "relaxed",
+          "summary": "Larger gaps and paddings."
+        }
+      ]
+    },
+    {
+      "name": "motion",
+      "attribute": "data-motion",
+      "summary": "Transitions and animations: the motion roles --motion-base, -slow.",
+      "default": "smooth",
+      "values": [
+        {
+          "name": "smooth",
+          "summary": "The core's own transitions."
+        },
+        {
+          "name": "subtle",
+          "summary": "Shorter transitions."
+        },
+        {
+          "name": "none",
+          "summary": "No transitions and no animations."
+        }
+      ]
+    },
+    {
+      "name": "font_ui",
+      "attribute": "data-font-ui",
+      "summary": "The type of the interface: the role --font-ui.",
+      "default": "system",
+      "values": [
+        {
+          "name": "system",
+          "summary": "The core's own type (or the theme's font_sans)."
+        },
+        {
+          "name": "mono",
+          "summary": "Monospaced type."
+        },
+        {
+          "name": "serif",
+          "summary": "Type with serifs."
+        },
+        {
+          "name": "retro",
+          "summary": "Tahoma, as in old desktop systems."
+        },
+        {
+          "name": "inter",
+          "summary": "Inter."
+        },
+        {
+          "name": "onest",
+          "summary": "Onest."
+        },
+        {
+          "name": "manrope",
+          "summary": "Manrope."
+        },
+        {
+          "name": "nunito",
+          "summary": "Nunito, rounded."
+        },
+        {
+          "name": "unbounded",
+          "summary": "Unbounded, wide."
+        },
+        {
+          "name": "plex",
+          "summary": "IBM Plex Mono."
+        },
+        {
+          "name": "file",
+          "summary": "The theme's own font, a file of the media library (font_files of the entry)."
+        }
+      ]
+    },
+    {
+      "name": "font_display",
+      "attribute": "data-font-display",
+      "summary": "Headings and names (of tariffs, screens): the role --font-display.",
+      "default": "theme",
+      "values": [
+        {
+          "name": "theme",
+          "summary": "As the interface."
+        },
+        {
+          "name": "serif",
+          "summary": "Type with serifs."
+        },
+        {
+          "name": "grotesque",
+          "summary": "A dense grotesque."
+        },
+        {
+          "name": "mono",
+          "summary": "Monospaced type."
+        },
+        {
+          "name": "inter",
+          "summary": "Inter."
+        },
+        {
+          "name": "onest",
+          "summary": "Onest."
+        },
+        {
+          "name": "manrope",
+          "summary": "Manrope."
+        },
+        {
+          "name": "nunito",
+          "summary": "Nunito, rounded."
+        },
+        {
+          "name": "unbounded",
+          "summary": "Unbounded, wide."
+        },
+        {
+          "name": "plex",
+          "summary": "IBM Plex Mono."
+        },
+        {
+          "name": "file",
+          "summary": "The theme's own font, a file of the media library (font_files of the entry)."
+        }
+      ]
+    },
+    {
+      "name": "nav",
+      "attribute": "data-nav",
+      "summary": "The menu of the cabinet on a phone (lib/theme/nav.ts draws each format).",
+      "default": "island",
+      "values": [
+        {
+          "name": "bar",
+          "summary": "A bar from side to side, without corners, flush with the edge it stands at."
+        },
+        {
+          "name": "island",
+          "summary": "The core's own bar floating over the content, clear of the edge."
+        },
+        {
+          "name": "seg",
+          "summary": "The items as icons in a narrow capsule."
+        },
+        {
+          "name": "sheet",
+          "summary": "A button at the bottom names the open section and raises the others in a sheet."
+        },
+        {
+          "name": "fab",
+          "summary": "A round button opens the items in a fan."
+        },
+        {
+          "name": "launcher",
+          "summary": "No menu: the sections are tiles on the home screen, a button in the header goes back."
+        }
+      ]
+    },
+    {
+      "name": "home_view",
+      "attribute": "data-home-view",
+      "summary": "The subscription block of the home screen. Without it the shop's «Compact home» decides between the card and the compact view.",
+      "default": "card",
+      "values": [
+        {
+          "name": "card",
+          "summary": "The core's own card: status, tariff and date apart."
+        },
+        {
+          "name": "compact",
+          "summary": "Subscription, traffic and balance in one card."
+        },
+        {
+          "name": "line",
+          "summary": "One low row: the tariff, its end, what is left of the term."
+        },
+        {
+          "name": "ticket",
+          "summary": "A pass: the tariff and a stub to tear off with the term."
+        },
+        {
+          "name": "ring",
+          "summary": "What is left of the term and of the traffic, as rings."
+        },
+        {
+          "name": "plate",
+          "summary": "One number over the whole card: what is left of the term."
+        },
+        {
+          "name": "stage",
+          "summary": "The tariff's glass figure standing on the card."
+        },
+        {
+          "name": "poster",
+          "summary": "The tariff's picture with its name, large."
+        },
+        {
+          "name": "scale",
+          "summary": "The end date over a scale of the paid period."
+        }
+      ]
+    },
+    {
+      "name": "haptics",
+      "attribute": "data-haptics",
+      "summary": "How a phone answers a touch in the purchase windows. Without it each template keeps its own.",
+      "default": "light",
+      "values": [
+        {
+          "name": "off",
+          "summary": "No haptics."
+        },
+        {
+          "name": "light",
+          "summary": "A light tap."
+        },
+        {
+          "name": "medium",
+          "summary": "A medium tap."
+        },
+        {
+          "name": "heavy",
+          "summary": "A strong tap."
+        }
+      ]
+    },
+    {
+      "name": "animate_values",
+      "attribute": "data-animate-values",
+      "summary": "Prices and limits roll to a new value in the purchase windows. Without it each template keeps its own.",
+      "default": "on",
+      "values": [
+        {
+          "name": "on",
+          "summary": "Numbers roll to the new value."
+        },
+        {
+          "name": "off",
+          "summary": "Numbers change at once."
+        }
+      ]
+    },
+    {
+      "name": "nav_place",
+      "attribute": "data-nav-place",
+      "summary": "The edge the menu stands at: the bar, the island and the capsule. Without it the bar and the island stand at the bottom, the capsule on top.",
+      "default": "bottom",
+      "values": [
+        {
+          "name": "bottom",
+          "summary": "At the bottom edge, over the safe area."
+        },
+        {
+          "name": "top",
+          "summary": "On top, under the header of Telegram."
+        }
+      ]
+    },
+    {
+      "name": "nav_pos",
+      "attribute": "data-nav-pos",
+      "summary": "How the island is aligned (the menu `island`).",
+      "default": "stretch",
+      "values": [
+        {
+          "name": "stretch",
+          "summary": "The core's own: across the width, with the screen's margins."
+        },
+        {
+          "name": "center",
+          "summary": "A narrow island in the middle."
+        },
+        {
+          "name": "left",
+          "summary": "A narrow island at the left edge."
+        },
+        {
+          "name": "right",
+          "summary": "A narrow island at the right edge."
+        }
+      ]
+    },
+    {
+      "name": "nav_active",
+      "attribute": "data-nav-active",
+      "summary": "How the current item of the menu is marked.",
+      "default": "tint",
+      "values": [
+        {
+          "name": "tint",
+          "summary": "The core's own: the accent colour over a light wash of it."
+        },
+        {
+          "name": "pill",
+          "summary": "Filled with the accent colour, the text over it in contrast."
+        },
+        {
+          "name": "line",
+          "summary": "A line of the accent colour at the edge of the item, no fill; a ring around a round item of the fan."
+        }
+      ]
+    },
+    {
+      "name": "nav_labels",
+      "attribute": "data-nav-labels",
+      "summary": "The labels of the menu's items (on a computer, of the bar on top).",
+      "default": "auto",
+      "values": [
+        {
+          "name": "auto",
+          "summary": "The core's own: under every icon while they fit, icons only when the items are many; the capsule shows icons only, the bar on top of a computer the names."
+        },
+        {
+          "name": "always",
+          "summary": "Under every icon, also where the core leaves them out: the names grow smaller to fit, and on a phone with no room even then only the current item keeps its name."
+        },
+        {
+          "name": "active",
+          "summary": "Only at the current item."
+        },
+        {
+          "name": "none",
+          "summary": "Icons only; the label stays for screen readers."
+        }
+      ]
+    },
+    {
+      "name": "nav_height",
+      "attribute": "data-nav-height",
+      "summary": "The height of the menu on a phone.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 64 px."
+        },
+        {
+          "name": "own",
+          "summary": "The height the theme gives: --bottom-nav-height."
+        }
+      ]
+    },
+    {
+      "name": "nav_icon",
+      "attribute": "data-nav-icon",
+      "summary": "The size of the menu's icons.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 21 px."
+        },
+        {
+          "name": "own",
+          "summary": "The size the theme gives: --nav-icon."
+        }
+      ]
+    },
+    {
+      "name": "nav_desktop",
+      "attribute": "data-nav-desktop",
+      "summary": "The menu of the cabinet on a computer.",
+      "default": "column",
+      "values": [
+        {
+          "name": "column",
+          "summary": "The core's own column at the left edge."
+        },
+        {
+          "name": "topbar",
+          "summary": "A bar floating on top, in the middle, with the logo in it."
+        },
+        {
+          "name": "launcher",
+          "summary": "No menu: the sections are tiles on the home screen, a button in the header goes back."
+        }
+      ]
+    },
+    {
+      "name": "dialog_place",
+      "attribute": "data-dialog-place",
+      "summary": "Where the windows of the cabinet open.",
+      "default": "center",
+      "values": [
+        {
+          "name": "center",
+          "summary": "The core's own: a card in the middle of the screen."
+        },
+        {
+          "name": "sheet",
+          "summary": "A sheet rising from the bottom edge."
+        },
+        {
+          "name": "page",
+          "summary": "The whole screen."
+        }
+      ]
+    },
+    {
+      "name": "dialog_dim",
+      "attribute": "data-dialog-dim",
+      "summary": "How dark the screen grows under a window of the cabinet.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 56 %."
+        },
+        {
+          "name": "own",
+          "summary": "The shade the theme gives: --theme-dialog-dim."
+        }
+      ]
+    },
+    {
+      "name": "dialog_blur",
+      "attribute": "data-dialog-blur",
+      "summary": "How much the screen under a window of the cabinet is blurred.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: none."
+        },
+        {
+          "name": "own",
+          "summary": "The blur the theme gives: --theme-dialog-blur."
+        }
+      ]
+    },
+    {
+      "name": "toast_place",
+      "attribute": "data-toast-place",
+      "summary": "Where the short notices of the cabinet appear. On a phone they take its width: only the edge shows there.",
+      "default": "bottom-right",
+      "values": [
+        {
+          "name": "bottom-right",
+          "summary": "The core's own: at the bottom, on the right."
+        },
+        {
+          "name": "bottom-center",
+          "summary": "At the bottom, in the middle."
+        },
+        {
+          "name": "bottom-left",
+          "summary": "At the bottom, on the left."
+        },
+        {
+          "name": "top-left",
+          "summary": "On top, on the left."
+        },
+        {
+          "name": "top-center",
+          "summary": "On top, in the middle."
+        },
+        {
+          "name": "top-right",
+          "summary": "On top, on the right."
+        }
+      ]
+    },
+    {
+      "name": "bg_place",
+      "attribute": "data-bg-place",
+      "summary": "Where the light of the accent comes from (background `light`).",
+      "default": "top",
+      "values": [
+        {
+          "name": "top",
+          "summary": "The core's own: from the top."
+        },
+        {
+          "name": "center",
+          "summary": "From the middle of the screen."
+        },
+        {
+          "name": "corners",
+          "summary": "From two corners."
+        }
+      ]
+    },
+    {
+      "name": "bg_fit",
+      "attribute": "data-bg-fit",
+      "summary": "How the picture of the background fills the screen (background `media`).",
+      "default": "cover",
+      "values": [
+        {
+          "name": "cover",
+          "summary": "The core's own: the whole screen, cut at the edges."
+        },
+        {
+          "name": "contain",
+          "summary": "The whole picture, the colour of the page around it."
+        },
+        {
+          "name": "tile",
+          "summary": "Tiles from the top left, --bg-tile wide."
+        }
+      ]
+    },
+    {
+      "name": "bg_position",
+      "attribute": "data-bg-position",
+      "summary": "Which part of the picture stays in sight (background `media`).",
+      "default": "center",
+      "values": [
+        {
+          "name": "center",
+          "summary": "The core's own: the middle."
+        },
+        {
+          "name": "top",
+          "summary": "The top."
+        },
+        {
+          "name": "bottom",
+          "summary": "The bottom."
+        }
+      ]
+    },
+    {
+      "name": "bg_motion",
+      "attribute": "data-bg-motion",
+      "summary": "How a light (`light`, `scene`, `tariff`) or the `shapes` move; the pace is --bg-speed. The shapes take `drift` and `breathe`.",
+      "default": "none",
+      "values": [
+        {
+          "name": "none",
+          "summary": "The core's own: it stands still."
+        },
+        {
+          "name": "shimmer",
+          "summary": "Two layers of the light shimmer into each other (lights only)."
+        },
+        {
+          "name": "drift",
+          "summary": "The light drifts slowly to and fro; the shapes float and turn a little."
+        },
+        {
+          "name": "spin",
+          "summary": "The light turns slowly round (lights only)."
+        },
+        {
+          "name": "breathe",
+          "summary": "The light or the shapes breathe: the strength rises and falls, the size a little too."
+        }
+      ]
+    },
+    {
+      "name": "bg_design",
+      "attribute": "data-bg-design",
+      "summary": "The drawing of a background (`light`, `tariff`, `shapes`; each has its own set).",
+      "default": "soft",
+      "values": [
+        {
+          "name": "soft",
+          "summary": "The core's own: an aura (`light`), a halo (`tariff`)."
+        },
+        {
+          "name": "rays",
+          "summary": "Rays from above (`light`)."
+        },
+        {
+          "name": "horizon",
+          "summary": "A rim of light at the top and a glow at the bottom (`light`)."
+        },
+        {
+          "name": "duo",
+          "summary": "The tariff's colour and the accent, from two sides (`tariff`)."
+        },
+        {
+          "name": "spheres",
+          "summary": "The core's own of `shapes`: two spheres."
+        },
+        {
+          "name": "rings",
+          "summary": "Two linked rings (`shapes`)."
+        },
+        {
+          "name": "ribbons",
+          "summary": "Flowing ribbons across the screen (`shapes`)."
+        },
+        {
+          "name": "figures",
+          "summary": "Up to three glass figures of the media library (`shapes`)."
+        }
+      ]
+    },
+    {
+      "name": "bg_grain",
+      "attribute": "data-bg-grain",
+      "summary": "The fine grain over the background `shapes`.",
+      "default": "fine",
+      "values": [
+        {
+          "name": "fine",
+          "summary": "The core's own: a fine grain."
+        },
+        {
+          "name": "medium",
+          "summary": "A grain that shows."
+        },
+        {
+          "name": "strong",
+          "summary": "A coarse film grain."
+        },
+        {
+          "name": "none",
+          "summary": "A clean background."
+        }
+      ]
+    },
+    {
+      "name": "bg_tint",
+      "attribute": "data-bg-tint",
+      "summary": "The colour of the glass figures of the background (`shapes`, drawing `figures`).",
+      "default": "theme",
+      "values": [
+        {
+          "name": "theme",
+          "summary": "The core's own: the two colours of the shapes."
+        },
+        {
+          "name": "own",
+          "summary": "The colours of the figures' own glass."
+        }
+      ]
+    },
+    {
+      "name": "bg_pixels",
+      "attribute": "data-bg-pixels",
+      "summary": "How a picture of the background is scaled (background `media`).",
+      "default": "smooth",
+      "values": [
+        {
+          "name": "smooth",
+          "summary": "The core's own: smoothed."
+        },
+        {
+          "name": "crisp",
+          "summary": "Pixel by pixel: the picture of a pixel drawing stays sharp."
+        }
+      ]
+    },
+    {
+      "name": "radius",
+      "attribute": "data-radius",
+      "summary": "Corners by roles: cards, fields, tiles and pills take the tokens --radius-card, -control, -tile, -pill.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own corners (the --radius token, if any)."
+        },
+        {
+          "name": "roles",
+          "summary": "The theme gives the corners of each role."
+        }
+      ]
+    },
+    {
+      "name": "material",
+      "attribute": "data-material",
+      "summary": "The material of cards, windows and the menu.",
+      "default": "solid",
+      "values": [
+        {
+          "name": "solid",
+          "summary": "The core's own solid surfaces."
+        },
+        {
+          "name": "glass",
+          "summary": "Frosted glass: a sheen and a thin bright rim over a strongly blurred page."
+        },
+        {
+          "name": "crystal",
+          "summary": "Thick clear glass: a bevelled, iridescent edge over a lightly blurred page."
+        },
+        {
+          "name": "tint",
+          "summary": "Surfaces tinted with the accent colour."
+        },
+        {
+          "name": "outline",
+          "summary": "No fill: an outline of the accent colour."
+        }
+      ]
+    },
+    {
+      "name": "border_width",
+      "attribute": "data-border-width",
+      "summary": "The width of the borders of cards, fields and buttons.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 1 px."
+        },
+        {
+          "name": "own",
+          "summary": "The width the theme gives: --theme-border-width."
+        }
+      ]
+    },
+    {
+      "name": "border_color",
+      "attribute": "data-border-color",
+      "summary": "The colour of those borders.",
+      "default": "border",
+      "values": [
+        {
+          "name": "border",
+          "summary": "The core's own: the colour of borders."
+        },
+        {
+          "name": "text",
+          "summary": "The colour of the text."
+        },
+        {
+          "name": "accent",
+          "summary": "The accent colour."
+        }
+      ]
+    },
+    {
+      "name": "border_style",
+      "attribute": "data-border-style",
+      "summary": "How the border of the cards is drawn, in the same width and colour.",
+      "default": "line",
+      "values": [
+        {
+          "name": "line",
+          "summary": "The core's own: a line around."
+        },
+        {
+          "name": "corners",
+          "summary": "Brackets at the four corners."
+        }
+      ]
+    },
+    {
+      "name": "shadow",
+      "attribute": "data-shadow",
+      "summary": "The shadow of cards and tiles: the token --theme-shadow (style.ts).",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own shadows."
+        },
+        {
+          "name": "own",
+          "summary": "The shadow the theme gives by offset, blur, density and colour."
+        }
+      ]
+    },
+    {
+      "name": "button_fill",
+      "attribute": "data-button-fill",
+      "summary": "How the main buttons are filled.",
+      "default": "gradient",
+      "values": [
+        {
+          "name": "gradient",
+          "summary": "The core's own: a gradient of the accent colour."
+        },
+        {
+          "name": "flat",
+          "summary": "A flat fill of the accent colour."
+        },
+        {
+          "name": "soft",
+          "summary": "A light tint of the accent colour, the text in the accent."
+        },
+        {
+          "name": "outline",
+          "summary": "An outline of the accent colour, no fill."
+        },
+        {
+          "name": "raised",
+          "summary": "A key: a flat fill over a darker lower edge, pressed in by a finger."
+        }
+      ]
+    },
+    {
+      "name": "button_shadow",
+      "attribute": "data-button-shadow",
+      "summary": "The shadow of buttons: none by default; a button with one keeps it inside its container.",
+      "default": "none",
+      "values": [
+        {
+          "name": "none",
+          "summary": "The core's own: no shadow."
+        },
+        {
+          "name": "card",
+          "summary": "The shadow of the cards (--theme-shadow)."
+        },
+        {
+          "name": "own",
+          "summary": "A shadow of their own (--theme-button-shadow)."
+        }
+      ]
+    },
+    {
+      "name": "button_height",
+      "attribute": "data-button-height",
+      "summary": "The height of buttons.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 46 px."
+        },
+        {
+          "name": "own",
+          "summary": "The height the theme gives: --theme-button-height."
+        }
+      ]
+    },
+    {
+      "name": "button_caps",
+      "attribute": "data-button-caps",
+      "summary": "The labels of buttons.",
+      "default": "written",
+      "values": [
+        {
+          "name": "written",
+          "summary": "The core's own: as written."
+        },
+        {
+          "name": "caps",
+          "summary": "In capitals, spaced out."
+        }
+      ]
+    },
+    {
+      "name": "button_shape",
+      "attribute": "data-button-shape",
+      "summary": "The corners of buttons.",
+      "default": "rounded",
+      "values": [
+        {
+          "name": "rounded",
+          "summary": "Rounded by the role --radius-button (style.shape.radius.button)."
+        }
+      ]
+    },
+    {
+      "name": "progress",
+      "attribute": "data-progress",
+      "summary": "The bars of traffic and devices.",
+      "default": "glow",
+      "values": [
+        {
+          "name": "solid",
+          "summary": "A flat bar of one colour, no glow."
+        },
+        {
+          "name": "glow",
+          "summary": "The core's own: a gradient of the accent colour that glows."
+        },
+        {
+          "name": "segments",
+          "summary": "Separate segments."
+        },
+        {
+          "name": "dashes",
+          "summary": "A dashed bar."
+        },
+        {
+          "name": "blocks",
+          "summary": "Square blocks, as a text terminal draws them."
+        }
+      ]
+    },
+    {
+      "name": "progress_height",
+      "attribute": "data-progress-height",
+      "summary": "The thickness of those bars.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 8 px."
+        },
+        {
+          "name": "own",
+          "summary": "The thickness the theme gives: --theme-progress-height."
+        }
+      ]
+    },
+    {
+      "name": "traffic_low",
+      "attribute": "data-traffic-low",
+      "summary": "The share of the traffic used from which the shell's state is «low» (data-traffic).",
+      "default": "80",
+      "values": [
+        {
+          "name": "50",
+          "summary": "50 %."
+        },
+        {
+          "name": "55",
+          "summary": "55 %."
+        },
+        {
+          "name": "60",
+          "summary": "60 %."
+        },
+        {
+          "name": "65",
+          "summary": "65 %."
+        },
+        {
+          "name": "70",
+          "summary": "70 %."
+        },
+        {
+          "name": "75",
+          "summary": "75 %."
+        },
+        {
+          "name": "80",
+          "summary": "80 %."
+        },
+        {
+          "name": "85",
+          "summary": "85 %."
+        },
+        {
+          "name": "90",
+          "summary": "90 %."
+        },
+        {
+          "name": "95",
+          "summary": "95 %."
+        }
+      ]
+    },
+    {
+      "name": "sub_expiring",
+      "attribute": "data-sub-expiring",
+      "summary": "Hours before the end from which the subscription's state is «expiring» (data-sub).",
+      "default": "24",
+      "values": [
+        {
+          "name": "6",
+          "summary": "6 h."
+        },
+        {
+          "name": "12",
+          "summary": "12 h."
+        },
+        {
+          "name": "24",
+          "summary": "24 h."
+        },
+        {
+          "name": "48",
+          "summary": "48 h."
+        },
+        {
+          "name": "72",
+          "summary": "72 h."
+        },
+        {
+          "name": "168",
+          "summary": "168 h."
+        }
+      ]
+    },
+    {
+      "name": "icon_stroke",
+      "attribute": "data-icon-stroke",
+      "summary": "The width of the lines of the icons.",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 2."
+        },
+        {
+          "name": "own",
+          "summary": "The width the theme gives: --theme-icon-stroke."
+        }
+      ]
+    },
+    {
+      "name": "icon_set",
+      "attribute": "data-icon-set",
+      "summary": "Icons of the menu's items of the theme's own: pictures of the media library as masks (--icon-<item>).",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own icons."
+        },
+        {
+          "name": "own",
+          "summary": "The theme's pictures where it gives one, the core's elsewhere."
+        }
+      ]
+    },
+    {
+      "name": "icon_size",
+      "attribute": "data-icon-size",
+      "summary": "The size of the icons of buttons, rows and cards (the menu's: nav_icon).",
+      "default": "core",
+      "values": [
+        {
+          "name": "core",
+          "summary": "The core's own: 18 px."
+        },
+        {
+          "name": "own",
+          "summary": "The size the theme gives: --theme-icon-size."
+        }
+      ]
+    },
+    {
+      "name": "heading_caps",
+      "attribute": "data-heading-caps",
+      "summary": "Headings of screens and sections.",
+      "default": "written",
+      "values": [
+        {
+          "name": "written",
+          "summary": "The core's own: as written."
+        },
+        {
+          "name": "caps",
+          "summary": "In capitals, spaced out."
+        }
+      ]
+    },
+    {
+      "name": "font_button",
+      "attribute": "data-font-button",
+      "summary": "The type of buttons.",
+      "default": "ui",
+      "values": [
+        {
+          "name": "ui",
+          "summary": "As the interface."
+        },
+        {
+          "name": "mono",
+          "summary": "Monospaced type."
+        },
+        {
+          "name": "serif",
+          "summary": "Type with serifs."
+        },
+        {
+          "name": "inter",
+          "summary": "Inter."
+        },
+        {
+          "name": "onest",
+          "summary": "Onest."
+        },
+        {
+          "name": "manrope",
+          "summary": "Manrope."
+        },
+        {
+          "name": "nunito",
+          "summary": "Nunito, rounded."
+        },
+        {
+          "name": "unbounded",
+          "summary": "Unbounded, wide."
+        },
+        {
+          "name": "plex",
+          "summary": "IBM Plex Mono."
+        },
+        {
+          "name": "file",
+          "summary": "The theme's own font, a file of the media library (font_files of the entry)."
+        }
+      ]
+    },
+    {
+      "name": "font_menu",
+      "attribute": "data-font-menu",
+      "summary": "The type of the menu.",
+      "default": "ui",
+      "values": [
+        {
+          "name": "ui",
+          "summary": "As the interface."
+        },
+        {
+          "name": "mono",
+          "summary": "Monospaced type."
+        },
+        {
+          "name": "serif",
+          "summary": "Type with serifs."
+        },
+        {
+          "name": "inter",
+          "summary": "Inter."
+        },
+        {
+          "name": "onest",
+          "summary": "Onest."
+        },
+        {
+          "name": "manrope",
+          "summary": "Manrope."
+        },
+        {
+          "name": "nunito",
+          "summary": "Nunito, rounded."
+        },
+        {
+          "name": "unbounded",
+          "summary": "Unbounded, wide."
+        },
+        {
+          "name": "plex",
+          "summary": "IBM Plex Mono."
+        },
+        {
+          "name": "file",
+          "summary": "The theme's own font, a file of the media library (font_files of the entry)."
+        }
+      ]
+    }
+  ],
+  "shell_states": [
+    {
+      "name": "sub",
+      "attribute": "data-sub",
+      "summary": "The customer's subscription.",
+      "values": [
+        {
+          "name": "active",
+          "summary": "Paid and running."
+        },
+        {
+          "name": "expiring",
+          "summary": "Running, ends in less than 24 hours."
+        },
+        {
+          "name": "inactive",
+          "summary": "Was there and has ended."
+        },
+        {
+          "name": "trial",
+          "summary": "A trial is running."
+        },
+        {
+          "name": "none",
+          "summary": "Never had one, or the visitor has not signed in."
+        }
+      ]
+    },
+    {
+      "name": "traffic",
+      "attribute": "data-traffic",
+      "summary": "The traffic of the subscription's limit.",
+      "values": [
+        {
+          "name": "ok",
+          "summary": "Below 80% of the limit, or no limit."
+        },
+        {
+          "name": "low",
+          "summary": "80% of the limit or more."
+        },
+        {
+          "name": "depleted",
+          "summary": "The limit is used up."
+        }
+      ]
+    },
+    {
+      "name": "screen",
+      "attribute": "data-screen",
+      "summary": "The screen of the cabinet that is open.",
+      "values": [
+        {
+          "name": "home",
+          "summary": "Home."
+        },
+        {
+          "name": "devices",
+          "summary": "Devices."
+        },
+        {
+          "name": "invite",
+          "summary": "Bonuses: friends, gifts and codes."
+        },
+        {
+          "name": "support",
+          "summary": "Support."
+        },
+        {
+          "name": "settings",
+          "summary": "Settings."
+        },
+        {
+          "name": "install",
+          "summary": "Installation of the app."
+        },
+        {
+          "name": "notifications",
+          "summary": "Notifications."
+        },
+        {
+          "name": "security",
+          "summary": "Security of the account."
+        },
+        {
+          "name": "payment-history",
+          "summary": "Payment history."
+        },
+        {
+          "name": "partner",
+          "summary": "The partner's cabinet."
+        },
+        {
+          "name": "status",
+          "summary": "The state of the servers."
+        },
+        {
+          "name": "surveys",
+          "summary": "Surveys."
+        },
+        {
+          "name": "trial",
+          "summary": "The trial offer."
+        },
+        {
+          "name": "admin",
+          "summary": "The admin panel."
+        }
+      ]
+    }
+  ],
+  "block_attributes": [
+    {
+      "attribute": "data-block",
+      "summary": "The block of a cell; a plugin's is plugin.<plugin>.<view>. Also in the purchase.",
+      "on": [
+        "home-cell",
+        "screen-cell"
+      ],
+      "values": [
+        "account",
+        "actions",
+        "addons",
+        "amount",
+        "balance",
+        "banners",
+        "chat",
+        "codes",
+        "compare",
+        "delivery",
+        "description",
+        "devices",
+        "divider",
+        "general",
+        "gifts",
+        "header",
+        "help",
+        "hero",
+        "limits",
+        "list",
+        "logo",
+        "look",
+        "menu",
+        "methods",
+        "offers",
+        "periods",
+        "premium_traffic",
+        "profile",
+        "promo",
+        "referrals",
+        "sections",
+        "server_status",
+        "start",
+        "strategy",
+        "subscription",
+        "summary",
+        "tariffs",
+        "text",
+        "topup",
+        "traffic",
+        "trial"
+      ]
+    },
+    {
+      "attribute": "data-width",
+      "summary": "The columns of six a cell takes.",
+      "on": [
+        "home-cell",
+        "screen-cell"
+      ],
+      "values": [
+        "2",
+        "3",
+        "4",
+        "6"
+      ]
+    },
+    {
+      "attribute": "data-phone-width",
+      "summary": "The same on a phone, under 1024 px.",
+      "on": [
+        "home-cell",
+        "screen-cell"
+      ],
+      "values": [
+        "3",
+        "6"
+      ]
+    },
+    {
+      "attribute": "data-phone-fill",
+      "summary": "The cell shares the place of an empty neighbour of its row on a phone.",
+      "on": [
+        "home-cell",
+        "screen-cell"
+      ],
+      "values": [
+        ""
+      ]
+    },
+    {
+      "attribute": "data-variant",
+      "summary": "The variant of the block in a cell.",
+      "on": [
+        "home-cell",
+        "screen-cell"
+      ],
+      "values": [
+        "bar",
+        "big",
+        "box",
+        "card",
+        "cards",
+        "center",
+        "channels",
+        "chips",
+        "compact",
+        "focus",
+        "foot",
+        "glass",
+        "invite",
+        "left",
+        "line",
+        "list",
+        "num",
+        "number",
+        "offer",
+        "own",
+        "panel",
+        "pass",
+        "picture",
+        "plate",
+        "poster",
+        "ring",
+        "road",
+        "scale",
+        "scenes",
+        "seats",
+        "shelf",
+        "showcase",
+        "slots",
+        "stage",
+        "statuses",
+        "switches",
+        "ticket",
+        "values"
+      ]
+    },
+    {
+      "attribute": "data-fill",
+      "summary": "The cell shares the place of an empty neighbour of its row.",
+      "on": [
+        "home-cell",
+        "screen-cell"
+      ],
+      "values": [
+        ""
+      ]
+    },
+    {
+      "attribute": "data-align",
+      "summary": "Where the blocks of a composed screen stand.",
+      "on": [
+        "home-bottom",
+        "screen-grid"
+      ],
+      "values": [
+        "start",
+        "center",
+        "end"
+      ]
+    },
+    {
+      "attribute": "data-screen",
+      "summary": "The composed screen, by the name the editor gives it.",
+      "on": [
+        "screen-grid"
+      ],
+      "values": [
+        "devices",
+        "bonuses",
+        "settings",
+        "support"
+      ]
+    },
+    {
+      "attribute": "data-layout",
+      "summary": "The layout of the group of buttons.",
+      "on": [
+        "action-stack"
+      ],
+      "values": [
+        "stack",
+        "pair",
+        "main_pair",
+        "icons",
+        "tiles"
+      ]
+    },
+    {
+      "attribute": "data-outline",
+      "summary": "The cell's card has an outline of the theme.",
+      "on": [],
+      "values": [
+        ""
+      ]
+    },
+    {
+      "attribute": "data-outline-tint",
+      "summary": "The outline tints the card.",
+      "on": [],
+      "values": [
+        ""
+      ]
+    },
+    {
+      "attribute": "data-block-picture",
+      "summary": "The card has a picture: a glass figure or a flat one.",
+      "on": [],
+      "values": [
+        "figure",
+        "flat"
+      ]
+    },
+    {
+      "attribute": "data-care",
+      "summary": "What the customer's subscription is now, on a view of the home screen.",
+      "on": [
+        "home-sub-view"
+      ],
+      "values": [
+        "calm",
+        "trial",
+        "expiring",
+        "depleted",
+        "ended",
+        "none"
+      ]
+    },
+    {
+      "attribute": "data-home-action",
+      "summary": "The action such a view offers: the quiet change of tariff, or what has to be done.",
+      "on": [
+        "home-act"
+      ],
+      "values": [
+        "change",
+        "renew",
+        "choose",
+        "topup"
+      ]
+    },
+    {
+      "attribute": "data-status-form",
+      "summary": "The form of the status of the places on «Devices».",
+      "on": [],
+      "values": [
+        "text",
+        "badge",
+        "strip",
+        "dot",
+        "none"
+      ]
+    },
+    {
+      "attribute": "data-fresh",
+      "summary": "How long ago a drawn device fetched the subscription; `ghost`: a free place.",
+      "on": [
+        "device-drawing"
+      ],
+      "values": [
+        "day",
+        "week",
+        "old",
+        "unknown",
+        "ghost"
+      ]
+    },
+    {
+      "attribute": "data-window",
+      "summary": "The kind of the purchase window.",
+      "on": [
+        "checkout"
+      ],
+      "values": [
+        "sheet",
+        "center",
+        "page",
+        "wide",
+        "split"
+      ]
+    },
+    {
+      "attribute": "data-fall",
+      "summary": "The shape a layer of falling shapes draws.",
+      "on": [
+        "effect-fall-layer"
+      ],
+      "values": [
+        "snow",
+        "heart",
+        "star",
+        "gift",
+        "bolt",
+        "garland",
+        "event"
+      ]
+    },
+    {
+      "attribute": "data-fall-amount",
+      "summary": "How many shapes fall.",
+      "on": [],
+      "values": [
+        "few",
+        "many"
+      ]
+    },
+    {
+      "attribute": "data-fall-layer",
+      "summary": "Whether they fall behind or over the content.",
+      "on": [],
+      "values": [
+        "behind",
+        "over"
+      ]
+    },
+    {
+      "attribute": "data-fall-index",
+      "summary": "The number of the layer, from 0.",
+      "on": [],
+      "values": []
+    },
+    {
+      "attribute": "data-effect-fall",
+      "summary": "The shape of the first effect, on the shell.",
+      "on": [],
+      "values": [
+        "snow",
+        "heart",
+        "star",
+        "gift",
+        "bolt",
+        "garland",
+        "event"
+      ]
+    },
+    {
+      "attribute": "data-effect-fall-amount",
+      "summary": "Its amount.",
+      "on": [],
+      "values": [
+        "few",
+        "many"
+      ]
+    },
+    {
+      "attribute": "data-effect-fall-layer",
+      "summary": "Its layer.",
+      "on": [],
+      "values": [
+        "behind",
+        "over"
+      ]
+    },
+    {
+      "attribute": "data-look-pending",
+      "summary": "On <html> while the sheets of the theme's looks load.",
+      "on": [],
+      "values": [
+        ""
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "name": "app-shell",
+      "summary": "The shell: the place for a theme's variables."
+    },
+    {
+      "name": "home-cell",
+      "summary": "A cell of the home screen arranged by a theme."
+    },
+    {
+      "name": "fact-list",
+      "summary": "Facts of different kinds, each with its icon."
+    },
+    {
+      "name": "home-sub-card",
+      "summary": "The card of a view of the subscription but the core's own."
+    },
+    {
+      "name": "screen-grid",
+      "summary": "The blocks of another screen arranged by a theme."
+    },
+    {
+      "name": "screen-cell",
+      "summary": "A cell of such a screen."
+    },
+    {
+      "name": "effect-fall-layer",
+      "summary": "A layer of falling shapes."
+    },
+    {
+      "name": "bg-figures",
+      "summary": "The glass figures behind the screens."
+    }
+  ],
+  "icons": [
+    "Activity",
+    "AppWindow",
+    "ArrowDown",
+    "ArrowDownUp",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "BadgeCheck",
+    "Ban",
+    "Bitcoin",
+    "Blocks",
+    "CalendarDays",
+    "Check",
+    "CheckCheck",
+    "CheckCircle2",
+    "ChevronDown",
+    "ChevronLeft",
+    "ChevronRight",
+    "ChevronUp",
+    "ChevronsUpDown",
+    "Circle",
+    "CircleQuestionMark",
+    "CircleX",
+    "Clock",
+    "Code",
+    "Coins",
+    "Copy",
+    "Cpu",
+    "CreditCard",
+    "CreditCardCheck",
+    "Crown",
+    "Database",
+    "DollarSign",
+    "Download",
+    "Ellipsis",
+    "ExternalLink",
+    "Eye",
+    "EyeOff",
+    "FileText",
+    "Fingerprint",
+    "Flame",
+    "GalleryHorizontal",
+    "Gauge",
+    "Gem",
+    "Gift",
+    "Globe2",
+    "GripVertical",
+    "Handshake",
+    "History",
+    "Home",
+    "ImageOff",
+    "Images",
+    "Info",
+    "Key",
+    "Landmark",
+    "Languages",
+    "Laptop",
+    "LayoutDashboard",
+    "LifeBuoy",
+    "Link2",
+    "Lock",
+    "LockKeyhole",
+    "LogOut",
+    "Mail",
+    "Map",
+    "Maximize2",
+    "Megaphone",
+    "Menu",
+    "Merge",
+    "MessageSquare",
+    "MessageSquarePlus",
+    "Minimize2",
+    "Minus",
+    "Monitor",
+    "Moon",
+    "MousePointerClick",
+    "MoveHorizontal",
+    "MoveVertical",
+    "Paintbrush",
+    "Palette",
+    "Paperclip",
+    "Pencil",
+    "Pin",
+    "Plug",
+    "Plus",
+    "QrCode",
+    "Radio",
+    "Receipt",
+    "RectangleEllipsis",
+    "RefreshCw",
+    "Repeat2",
+    "RotateCcw",
+    "Router",
+    "SatelliteDish",
+    "Save",
+    "Scale",
+    "ScanQrCode",
+    "Search",
+    "Send",
+    "Server",
+    "Settings",
+    "Share2",
+    "Shield",
+    "ShieldCheck",
+    "ShieldX",
+    "ShoppingCart",
+    "Sliders",
+    "Smartphone",
+    "Snowflake",
+    "Sparkles",
+    "Star",
+    "Sun",
+    "SunMoon",
+    "Tablet",
+    "Tag",
+    "TelegramOutline",
+    "TextAlignStart",
+    "Ticket",
+    "Trash2",
+    "TrendingDown",
+    "TrendingUp",
+    "TriangleAlert",
+    "Tv",
+    "Type",
+    "Undo2",
+    "Upload",
+    "User",
+    "UserMinus",
+    "UserPlus",
+    "UserRound",
+    "Users",
+    "UsersRound",
+    "Wallet",
+    "WalletCards",
+    "X",
+    "Zap"
+  ],
+  "look_style_sheets": [
+    "win95",
+    "ascii",
+    "home-line",
+    "home-ticket",
+    "home-ring",
+    "home-plate",
+    "home-stage",
+    "home-poster",
+    "home-scale",
+    "home-compact",
+    "effect-fall"
+  ],
+  "inherited_looks": {
+    "layer": "core.base",
+    "values": [
+      "win95",
+      "ascii"
+    ]
+  }
+}

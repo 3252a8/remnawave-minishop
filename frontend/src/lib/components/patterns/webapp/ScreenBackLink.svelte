@@ -23,6 +23,7 @@
   variant="secondary"
   size="icon"
   class={cn("screen-back-link", railItem && "is-rail-item", className)}
+  data-part="screen.back"
   aria-label={label}
   title={label}
   {onclick}

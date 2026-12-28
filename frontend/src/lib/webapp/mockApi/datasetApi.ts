@@ -56,6 +56,7 @@ import {
   withDemoAvatars,
   withDemoReferralSummary,
 } from "./users";
+import { demoFontUpload } from "./themeFonts";
 
 const demoInformationPages = new Map<string, string>();
 let demoBirthdayCampaign: Record<string, unknown> = { enabled: false, valid_days: 7, effects: {} };
@@ -80,6 +81,7 @@ export function demoApiResponse(
   } = context;
   const method = String(options.method || "GET").toUpperCase();
   if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
+  if (cleanPath === "/admin/appearance/fonts") return demoFontUpload(options);
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;
   const params = queryParams(path);

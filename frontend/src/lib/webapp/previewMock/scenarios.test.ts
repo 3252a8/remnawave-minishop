@@ -3,11 +3,22 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEV_MOCK } from "./devMock.js";
 import { applyDemoDataset, applyPreviewMock } from "./scenarios.js";
 
+/** The view of the subscription of the active theme of the demo. */
+function homeView(): unknown {
+  const catalog = DEV_MOCK.config.themesCatalog;
+  return catalog.themes.find((theme) => theme.key === catalog.default_theme)?.looks?.home_view;
+}
+
 describe("preview mock scenarios", () => {
   beforeEach(() => {
     DEV_MOCK.data.settings.user_balance_enabled = false;
     DEV_MOCK.data.balance.enabled = false;
-    DEV_MOCK.config.compactHomeEnabled = false;
+    for (const catalog of [DEV_MOCK.config.themesCatalog, DEV_MOCK.data.themes_catalog]) {
+      catalog.themes = catalog.themes.map((theme) => {
+        const { home_view: _view, ...looks } = theme.looks || {};
+        return { ...theme, looks };
+      });
+    }
     DEV_MOCK.config.serverStatusInternal = false;
     DEV_MOCK.config.serverStatusShowOnHome = false;
     DEV_MOCK.config.authProviders = ["telegram", "email"];
@@ -25,7 +36,7 @@ describe("preview mock scenarios", () => {
         expect.objectContaining({ id: "user", amount_minor: 0, amount: "0.00" }),
       ])
     );
-    expect(DEV_MOCK.config.compactHomeEnabled).toBe(false);
+    expect(homeView()).toBeUndefined();
     expect(DEV_MOCK.config.serverStatusInternal).toBe(false);
     expect(DEV_MOCK.config.serverStatusShowOnHome).toBe(false);
   });
@@ -47,13 +58,13 @@ describe("preview mock scenarios", () => {
     expect(DEV_MOCK.data.balance.enabled).toBe(true);
     expect(DEV_MOCK.data.balance.amount_minor).toBe(128_450);
     expect(DEV_MOCK.data.balance.amount).toBe("1284.50");
-    expect(DEV_MOCK.config.compactHomeEnabled).toBe(false);
+    expect(homeView()).toBeUndefined();
   });
 
   it("enables compact home only in the dedicated preset", () => {
     applyPreviewMock("compact");
 
-    expect(DEV_MOCK.config.compactHomeEnabled).toBe(true);
+    expect(homeView()).toBe("compact");
     expect(DEV_MOCK.data.settings.user_balance_enabled).toBe(false);
     expect(DEV_MOCK.data.balance.enabled).toBe(false);
     expect(DEV_MOCK.config.serverStatusShowOnHome).toBe(false);
@@ -64,7 +75,7 @@ describe("preview mock scenarios", () => {
 
     expect(DEV_MOCK.config.serverStatusInternal).toBe(true);
     expect(DEV_MOCK.config.serverStatusShowOnHome).toBe(true);
-    expect(DEV_MOCK.config.compactHomeEnabled).toBe(false);
+    expect(homeView()).toBeUndefined();
     expect(DEV_MOCK.data.settings.user_balance_enabled).toBe(false);
     expect(DEV_MOCK.data.balance.enabled).toBe(false);
   });

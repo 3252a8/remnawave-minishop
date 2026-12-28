@@ -1,29 +1,33 @@
 <script lang="ts">
+  import { localizedThemeName } from "$lib/webapp/themeStyle";
   import { onMount, tick } from "svelte";
   import {
-    AdminBadge,
     AdminButton,
     AdminEmptyState,
     AdminField,
-    AdminListToolbar,
     AdminSelect,
   } from "$components/patterns/admin/index.js";
   import { Dialog, FileInput, Input } from "$components/ui/index.js";
   import { FileText, Plus, Sliders, Trash2, Upload } from "$components/ui/icons.js";
-  import { getAdminApi, getSettingsStore, getTariffsStore } from "$lib/admin/context";
+  import {
+    getAdminApi,
+    getSettingsStore,
+    getTariffsStore,
+    getThemesStore,
+  } from "$lib/admin/context";
   import { fmtDateShort } from "$lib/admin/format.js";
   import { tariffDisplayName, tariffGbLimit } from "$lib/admin/tariffDisplay";
   import type { CheckoutLayout, CheckoutScenario, LocalizedText } from "$lib/checkout/layout";
   import {
     CHECKOUT_NAME_LIMIT,
-    copiedName,
     findBlock,
     nameIn,
     oneName,
-    layoutExportText,
     layoutFileName,
     parseLayoutFile,
   } from "$lib/admin/checkoutLayoutEditor";
+  import { copiedName } from "$lib/builder/draft";
+  import { downloadJsonFile } from "$lib/builder/files";
   import { BASE_SCREEN } from "$lib/admin/checkoutScreens";
   import { blockView } from "$lib/admin/checkoutLayoutEditorBlocks";
   import {
@@ -38,6 +42,7 @@
   } from "$lib/admin/checkoutLayoutsApi";
   import type { Translate } from "$lib/webapp/types";
   import type { CheckoutPreviewTariffs } from "$lib/checkout/previewTariffs";
+  import BuilderLibraryToolbar from "../../../builder/BuilderLibraryToolbar.svelte";
   import CheckoutLayoutCard from "./CheckoutLayoutCard.svelte";
   import {
     changesClassicLayout,
@@ -45,7 +50,7 @@
     CLASSIC_KEYS,
     createCheckoutStoreSettings,
   } from "$lib/admin/checkoutStoreSettings.svelte";
-  import { takeCheckoutEditorRequest } from "$lib/admin/checkoutEditorRequest";
+  import { takeEditorRequest } from "$lib/builder/request";
   import {
     settingsSearchTargetKey,
     clearSettingsSearchTarget,
@@ -84,6 +89,7 @@
   const api = getAdminApi();
   const tariffsStore = getTariffsStore();
   const settingsStore = getSettingsStore();
+  const themesStore = getThemesStore();
   const store = createCheckoutStoreSettings(settingsStore, (payload) => onSettingsSaved(payload));
   // `at` keeps its identity when the admin language changes; the language is
   // the signal that the option names must be read again.
@@ -160,7 +166,7 @@
   function openRequested() {
     if (!library || loadFailed) return;
     const key = settingsSearchTargetKey();
-    const requested = takeCheckoutEditorRequest();
+    const requested = takeEditorRequest("checkout");
     const setting = CHECKOUT_EDITOR_SETTING_KEYS.includes(key) ? key : "";
     if (!requested && !setting) return;
     const target = CLASSIC_KEYS.includes(setting) ? "classic" : effectiveActive;
@@ -198,6 +204,16 @@
       : parts.join(" · ");
   }
   function source(item: CheckoutLayoutItem): string {
+    // A theme brought it: `theme:<key>/<file>`, of a long key its first 33 characters.
+    const brought = item.origin?.startsWith("theme:") ? item.origin.slice(6).split("/")[0] : "";
+    if (brought) {
+      const theme = themesStore.savedThemesCatalog.themes.find(
+        (entry) => entry.key.slice(0, 33) === brought
+      );
+      return at("checkout_layout_source_theme", {
+        theme: (theme && localizedThemeName(theme, currentLang)) || brought,
+      });
+    }
     if (item.builtin)
       return item.key === "classic"
         ? at("checkout_layout_source_default")
@@ -279,7 +295,11 @@
       : [...list, item];
   }
   function copyName(item: CheckoutLayoutItem): LocalizedText {
-    const name = copiedName(title(item), (base) => at("checkout_layout_copy_name", { name: base }));
+    const name = copiedName(
+      title(item),
+      (base) => at("checkout_layout_copy_name", { name: base }),
+      CHECKOUT_NAME_LIMIT
+    );
     return oneName(name, currentLang);
   }
   function copy(item: CheckoutLayoutItem, name: LocalizedText = copyName(item)) {
@@ -319,13 +339,7 @@
     if (!removeFailure) void focusLibrary();
   }
   function download(layout: CheckoutLayout) {
-    const blob = new Blob([layoutExportText(layout)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = layoutFileName(layout);
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    downloadJsonFile(layout, layoutFileName(layout));
   }
   async function importFile(event: Event) {
     const field = event.currentTarget;
@@ -371,11 +385,13 @@
   data-checkout-layouts
   bind:this={library}
 >
-  <div class="cb-library-title">
-    <h3 id="cb-library-title">{at("checkout_layout_library_title")}</h3>
-    {#if items}<AdminBadge>{items.length}</AdminBadge>{/if}
-  </div>
-  <AdminListToolbar>
+  <BuilderLibraryToolbar
+    size="md"
+    class="cb-library-title"
+    title={at("checkout_layout_library_title")}
+    titleId="cb-library-title"
+    count={items?.length}
+  >
     {#snippet actions()}
       <AdminButton
         size="sm"
@@ -399,7 +415,7 @@
         ><FileText size={14} />{at("checkout_layout_guide")}</AdminButton
       >
     {/snippet}
-  </AdminListToolbar>
+  </BuilderLibraryToolbar>
   {#if status}<p class="cb-library-status" role="status">{status}</p>{/if}
   {#if failure}<p class="cb-library-error" role="alert">{failure}</p>{/if}
   {#if loadFailed}
@@ -459,6 +475,8 @@
   {tariffsFailed}
   onretry={() => void loadTariffs()}
   onpictures={() => void load()}
+  themes={themesStore.savedThemesCatalog}
+  onmovelooks={(looks) => tariffsStore.setTariffAppearances(looks)}
   {previewTariffs}
   onclose={() => {
     const key = editing?.key;
@@ -635,17 +653,6 @@
     min-width: 0;
     padding-top: 8px;
     color: var(--admin-text);
-  }
-  .cb-library-title {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .cb-library-title h3 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 700;
   }
   .cb-library-status,
   .cb-library-error {

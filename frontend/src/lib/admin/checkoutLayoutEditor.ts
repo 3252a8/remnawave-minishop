@@ -12,59 +12,12 @@ import type {
   CheckoutTariffAppearance,
   LocalizedText,
 } from "$lib/checkout/layout";
+import { readJsonFile } from "$lib/builder/files";
 import { withoutEmpty } from "./checkoutLayoutEditorBlocks";
 
 export const CHECKOUT_TEXT_LIMIT = 500;
 export const CHECKOUT_LABEL_LIMIT = 40;
 export const CHECKOUT_NAME_LIMIT = 60;
-
-/** A plain deep copy. */
-export function cloneLayout<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function sortedValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortedValue);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .filter((key) => (value as Record<string, unknown>)[key] !== undefined)
-        .map((key) => [key, sortedValue((value as Record<string, unknown>)[key])])
-    );
-  }
-  return value;
-}
-
-export function sameValue(left: unknown, right: unknown): boolean {
-  return JSON.stringify(sortedValue(left)) === JSON.stringify(sortedValue(right));
-}
-
-/** A key-order independent fingerprint, for unsaved-changes tracking. */
-export function layoutSignature(layout: CheckoutLayout | null | undefined): string {
-  return layout ? JSON.stringify(sortedValue(layout)) : "";
-}
-
-export function isLayoutDirty(draft: CheckoutLayout | null, savedSignature: string): boolean {
-  return Boolean(draft) && layoutSignature(draft) !== savedSignature;
-}
-
-/**
- * The name of a copy: the words around the name stay, the name is cut so that the whole
- * fits the limit. The server counts whole characters, as this does.
- */
-export function copiedName(name: string, wrap: (name: string) => string): string {
-  const whole = wrap(name);
-  const extra = [...whole].length - CHECKOUT_NAME_LIMIT;
-  if (extra <= 0) return whole;
-  const letters = [...name];
-  return wrap(
-    `${letters
-      .slice(0, Math.max(0, letters.length - extra - 1))
-      .join("")
-      .trim()}…`
-  );
-}
 
 export function findBlock(
   layout: CheckoutLayout,
@@ -100,24 +53,6 @@ export function withClassicSettings(
       return settings.addonsExpanded ? { ...closed, expanded: true } : closed;
     }),
   };
-}
-
-export function localizedValue(text: LocalizedText | undefined, language: string): string {
-  return text?.[language] || "";
-}
-
-/** Sets one language; an empty value removes it, an empty map becomes undefined. */
-export function setLocalizedValue(
-  text: LocalizedText | undefined,
-  language: string,
-  value: string,
-  limit: number
-): LocalizedText | undefined {
-  const next: LocalizedText = { ...(text || {}) };
-  const clean = value.slice(0, limit);
-  if (clean.trim()) next[language] = clean;
-  else delete next[language];
-  return Object.keys(next).length ? next : undefined;
 }
 
 /**
@@ -206,12 +141,9 @@ export type ImportedLayout = { layout: Record<string, unknown> } | { error: stri
 
 /** Reads an exported JSON file; the server validates the shape on import. */
 export function parseLayoutFile(text: string): ImportedLayout {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return { error: "checkout_layout_import_not_json" };
-  }
+  const file = readJsonFile(text);
+  if ("error" in file) return { error: "checkout_layout_import_not_json" };
+  const { value } = file;
   const candidate =
     value && typeof value === "object" && "layout" in value
       ? (value as { layout: unknown }).layout
@@ -222,10 +154,6 @@ export function parseLayoutFile(text: string): ImportedLayout {
   if (!Array.isArray(record.blocks) && !record.based_on)
     return { error: "checkout_layout_import_not_layout" };
   return { layout: record };
-}
-
-export function layoutExportText(layout: CheckoutLayout): string {
-  return JSON.stringify(layout, null, 2) + "\n";
 }
 
 export function layoutFileName(layout: Pick<CheckoutLayout, "key">): string {

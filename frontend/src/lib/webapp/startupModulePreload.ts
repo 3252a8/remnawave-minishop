@@ -8,18 +8,12 @@
 // `preload as=style` only fetch: nothing runs before the host imports the
 // module after its usual checks, and the import then takes the fetched copy.
 
+import { screenOfPoint } from "$lib/extensions/composition";
 import { extensionPackageFilesMatch, type UserExtensionPlugin } from "./extensionHost";
 import { canRunThemeEffects } from "./themeEffectsRecovery";
 import { validEffectDescriptor, type ThemeEffectDescriptor } from "./themeEffectsRuntime";
 
 export type StartupFiles = { modules: string[]; styles: string[] };
-
-// Targets of older plugins that UserExtensions maps onto a screen.
-const LEGACY_TARGETS: Record<string, string[]> = {
-  home: ["user.subscription.actions"],
-  settings: ["user.profile.actions"],
-  install: ["user.install.blocks"],
-};
 
 /** The modules and stylesheets of plugins with a view on `screen`. */
 export function screenPluginFiles(
@@ -29,14 +23,9 @@ export function screenPluginFiles(
   const modules = new Set<string>();
   const styles = new Set<string>();
   for (const plugin of plugins) {
-    const onScreen = (plugin.views || []).some((view) => {
-      const target = String(view.target || "");
-      return (
-        target.startsWith(`user.${screen}.`) ||
-        (LEGACY_TARGETS[screen] || []).includes(target) ||
-        view.parent === screen
-      );
-    });
+    const onScreen = (plugin.views || []).some(
+      (view) => screenOfPoint(String(view.target || "")) === screen || view.parent === screen
+    );
     if (!onScreen || !extensionPackageFilesMatch(plugin)) continue;
     modules.add(plugin.entry);
     for (const path of plugin.styles || []) styles.add(path);

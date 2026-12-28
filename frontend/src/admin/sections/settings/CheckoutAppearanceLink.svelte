@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowRight } from "$components/ui/icons.js";
   import { AdminButton, AdminSettingCard } from "$components/patterns/admin/index.js";
-  import { requestCheckoutEditor } from "$lib/admin/checkoutEditorRequest";
+  import { requestEditor } from "$lib/builder/request";
   import type { Translate } from "$lib/webapp/types";
 
   // The description and the payment method display moved into the checkout
@@ -10,7 +10,7 @@
     $props();
 
   function open() {
-    requestCheckoutEditor();
+    requestEditor("checkout");
     onNavigateSection("appearance");
   }
 </script>

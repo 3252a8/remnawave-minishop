@@ -17,12 +17,13 @@
   } = $props();
 </script>
 
-<ul class="help-rows">
+<ul class="help-rows" data-part="card" data-part-base="card">
   {#each articles as article (article.slug)}
     <li>
       <button
         type="button"
         class="help-row"
+        data-part="list.row"
         data-help-article={article.slug}
         onclick={() => onopen(article)}
       >

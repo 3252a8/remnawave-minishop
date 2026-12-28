@@ -211,7 +211,7 @@
   @media (max-width: 390px) {
     .ticket-composer-row {
       grid-template-columns: 44px minmax(0, 1fr) 44px;
-      gap: 4px;
+      gap: var(--role-space-2, 8px);
     }
 
     .ticket-composer-row :global(.message-image-icon-trigger) {
@@ -236,7 +236,7 @@
       max-height: clamp(48px, calc(var(--support-content-height, 100dvh) * 0.25), 160px);
       border: 1px solid var(--control-border, var(--border));
       border-radius: var(--radius-card);
-      background: var(--panel-2);
+      background: var(--role-surface-sunken, var(--panel-2));
       padding-inline: 12px;
       overscroll-behavior: contain;
     }

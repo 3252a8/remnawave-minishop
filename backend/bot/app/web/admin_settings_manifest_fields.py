@@ -284,14 +284,6 @@ SETTINGS_MANIFEST: list[SettingField] = [
         optional=False,
     ),
     SettingField(
-        "WEBAPP_COMPACT_HOME_ENABLED",
-        "bool",
-        "appearance",
-        "Compact Home screen",
-        "Combine subscription status, traffic usage, and balance into one compact summary card.",
-        optional=False,
-    ),
-    SettingField(
         "WEBAPP_COMPACT_LOGIN_ENABLED",
         "bool",
         "appearance",
@@ -321,15 +313,6 @@ SETTINGS_MANIFEST: list[SettingField] = [
         "appearance",
         "Expand tariff parameters by default",
         "Open the tariff parameter editor when checkout is shown.",
-        optional=False,
-    ),
-    SettingField(
-        "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE",
-        "bool",
-        "appearance",
-        "Collapse referral bonuses",
-        "In Bonuses, hide the plan list until the user expands it. "
-        "Turn this off to always show the list.",
         optional=False,
     ),
     SettingField(

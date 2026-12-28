@@ -15,6 +15,7 @@ import {
   Scale,
   Send,
   ShoppingCart,
+  Palette,
   Sliders,
   TextAlignStart,
   Ticket,
@@ -47,6 +48,7 @@ export const BLOCK_ICONS: Record<CheckoutBlockType, typeof Plus> = {
 
 export const STEP_ICONS: Record<CheckoutEditorStep, typeof Plus> = {
   template: Sliders,
+  style: Palette,
   first_purchase: ShoppingCart,
   renewal: RefreshCw,
   tariff_change: Repeat2,

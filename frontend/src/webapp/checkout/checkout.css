@@ -24,16 +24,41 @@
   /* Every price of the window follows the price size, not only the big total. */
   --co-price-scale: 1;
   --co-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --co-speed: 380ms;
-  --co-surface: color-mix(in srgb, var(--panel-3, var(--panel)) 70%, var(--panel));
-  --co-sunken: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  /* Roles of the theme contract (lib/theme/roles.ts) take the window's values
+     here and in every rule below that changes them; the --co-* names read the
+     roles, so a theme may set either. */
+  --motion-base: 380ms;
+  --co-speed: var(--motion-base);
+  --surface-raised: color-mix(in srgb, var(--panel-3, var(--panel)) 70%, var(--panel));
+  --co-surface: var(--surface-raised);
+  --surface-sunken: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  --co-sunken: var(--surface-sunken);
   /* What is chosen, in every view of every block, and the ink on a fill of it. */
   --co-selected: var(--accent);
   --co-selected-ink: var(--accent-contrast);
   /* Corners follow the theme's controls and stop growing at the mockup's size;
      a square theme stays square. */
-  --co-radius-card: min(30px, calc(var(--radius-control) * 3.75));
-  --co-radius-tile: min(18px, calc(var(--radius-control) * 2.25));
+  /* A theme's own corners of cards and tiles (style.shape.radius) win over the derived ones. */
+  --co-radius-card: var(--theme-radius-card, min(30px, calc(var(--radius-control) * 3.75)));
+  --radius-tile: var(--theme-radius-tile, min(18px, calc(var(--radius-control) * 2.25)));
+  --co-radius-tile: var(--radius-tile);
+  /* The core's pieces in the window (buttons, fields) follow its own colours and corners,
+     not the roles a theme gave the cabinet. */
+  --role-surface-raised: initial;
+  --role-surface-sunken: initial;
+  --role-surface-ground: initial;
+  --role-radius-card: initial;
+  --role-radius-tile: initial;
+  --role-radius-control: initial;
+  --role-radius-pill: initial;
+  --role-space-1: initial;
+  --role-space-2: initial;
+  --role-space-3: initial;
+  --role-space-4: initial;
+  --role-space-5: initial;
+  --role-space-6: initial;
+  --role-motion-base: initial;
+  --role-motion-slow: initial;
   gap: var(--co-gap);
 }
 
@@ -85,11 +110,13 @@
 }
 
 .checkout[data-motion="subtle"] {
-  --co-speed: 220ms;
+  --motion-base: 220ms;
+  --co-speed: var(--motion-base);
 }
 
 .checkout[data-motion="none"] {
-  --co-speed: 0ms;
+  --motion-base: 0ms;
+  --co-speed: var(--motion-base);
 }
 
 /* A tariff's own colour leads the selection, the switch and the pay button.
@@ -135,6 +162,8 @@
   --co-selected: var(--co-accent);
   --co-selected-ink: var(--co-accent-contrast);
   --accent: var(--co-accent);
+  /* Glass draws its main buttons with the accent kept here (theme-style.css). */
+  --accent-own: var(--co-accent);
   --accent-contrast: var(--co-accent-contrast);
   --co-accent-ink: color-mix(in srgb, var(--co-accent) var(--co-ink-mix), var(--text));
 }
@@ -1396,7 +1425,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .checkout {
-    --co-speed: 0ms;
+    --motion-base: 0ms;
+    --co-speed: var(--motion-base);
   }
 }
 

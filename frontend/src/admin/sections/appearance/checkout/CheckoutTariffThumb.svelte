@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
-  import CheckoutPictureThumb from "./CheckoutPictureThumb.svelte";
+  import BuilderPictureThumb from "../../../builder/BuilderPictureThumb.svelte";
 
   // A tariff as the customer meets it: its picture, or the first letter of its name.
   let { look }: { look: TariffLook } = $props();
 </script>
 
 <span class="cb-tariff-thumb" style:--cb-thumb-accent={look.accent || null}>
-  {#if look.picture}<CheckoutPictureThumb picture={look.picture} />{:else}<b aria-hidden="true"
+  {#if look.picture}<BuilderPictureThumb picture={look.picture} />{:else}<b aria-hidden="true"
       >{[...look.name][0]}</b
     >{/if}
 </span>

@@ -339,7 +339,7 @@
   .account-merge-loading,
   .account-merge-result {
     display: grid;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
 
   .account-merge-body {

@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "theme_api": 2,
+  "based_on": "dark",
+  "name": "Заготовка",
+  "custom_css": true,
+  "style": {
+    "variants": {
+      "dark": {
+        "tokens": {
+          "bg": "#14110f",
+          "panel": "#201b18",
+          "panel_2": "#1a1613",
+          "panel_3": "#2c2520",
+          "nav_bg": "#1a1613",
+          "accent": "#f0a35e",
+          "accent_contrast": "#1c120a"
+        }
+      },
+      "light": {
+        "tokens": {
+          "bg": "#f7f1e8",
+          "panel": "#fffaf2",
+          "panel_2": "#f0e7da",
+          "panel_3": "#e7dbca",
+          "nav_bg": "#fffaf2",
+          "accent": "#a14f12",
+          "accent_contrast": "#ffffff"
+        }
+      }
+    },
+    "shape": {
+      "radius": {
+        "card": 20,
+        "button": 12
+      }
+    }
+  },
+  "screens": {
+    "cabinet": {
+      "home": {
+        "blocks": [
+          { "type": "logo", "variant": "left" },
+          { "type": "banners" },
+          { "type": "subscription", "variant": "ring" },
+          { "type": "actions" },
+          { "type": "traffic", "width": 3 },
+          { "type": "devices", "width": 3 },
+          { "type": "premium_traffic" }
+        ],
+        "buttons": { "layout": "main_pair" }
+      },
+      "nav": {
+        "phone": { "format": "bar", "active": "line" }
+      }
+    }
+  }
+}

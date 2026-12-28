@@ -19,12 +19,13 @@ import {
   withClassicSettings,
   type ClassicSettings,
 } from "$lib/admin/checkoutLayoutEditor";
-import { CHECKOUT_ASSET_MAX_BYTES } from "$lib/admin/checkoutLayoutsApi";
+import { PICTURE_MAX_BYTES } from "$lib/appearance/media/limits";
 import { uploadedPictures, withoutPictures } from "$lib/admin/checkoutPictureFields";
 import { BUILTIN_CHECKOUT_LAYOUT_KEYS, builtinCheckoutLayout } from "$lib/checkout/builtins";
 import ru from "../../../../../locales/ru.json";
 import en from "../../../../../locales/en.json";
 import { DEV_MOCK } from "../previewMock/devMock";
+import { demoTariffs } from "./state";
 import { jsonBody } from "../demoMockRuntime";
 import {
   DraftError,
@@ -47,6 +48,8 @@ type Item = {
   updated_at: string | null;
   layout: CheckoutLayout;
   state?: "ok" | "partial" | "broken";
+  /** `theme:<key>/<file>` for a template a theme brought. */
+  origin?: string | null;
 };
 type Stored = { active_key: string | null; items: Item[] };
 
@@ -118,6 +121,7 @@ function builtinItem(layout: CheckoutLayout): Item {
     key: layout.key,
     name: layout.name,
     builtin: true,
+    origin: null,
     based_on: null,
     updated_at: null,
     layout: clone(layout),
@@ -252,6 +256,7 @@ function store(
     key,
     name,
     builtin: false,
+    origin: null,
     based_on: basedOn,
     updated_at: new Date().toISOString(),
     layout: { ...clone(layout), key, name, based_on: basedOn },
@@ -285,7 +290,8 @@ function readPictures(): Picture[] {
   }
 }
 
-function dataUrl(file: File): Promise<string> {
+/** An uploaded picture as an address of its own: the demo has nowhere to send it. */
+export function fileDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -297,9 +303,9 @@ function dataUrl(file: File): Promise<string> {
 async function uploadedAsset(options: RequestInit) {
   const file = options.body instanceof FormData ? options.body.get("file") : null;
   if (!(file instanceof File)) return { ok: false, error: "checkout_asset_invalid" };
-  if (file.size > CHECKOUT_ASSET_MAX_BYTES) return { ok: false, error: "checkout_asset_too_large" };
+  if (file.size > PICTURE_MAX_BYTES) return { ok: false, error: "checkout_asset_too_large" };
   try {
-    const url = await dataUrl(file);
+    const url = await fileDataUrl(file);
     const image = new Image();
     image.src = url;
     await image.decode();
@@ -322,6 +328,34 @@ async function uploadedAsset(options: RequestInit) {
   }
 }
 
+type PictureTheme = {
+  key: string;
+  name: Record<string, string>;
+  place: "current" | "draft" | "revision";
+};
+type PictureTariff = { key: string; name: Record<string, string> };
+const themeUses: ((url: string) => PictureTheme[])[] = [];
+
+/** The demo's theme library names its pictures here (`themePackages.ts`), as the server's registry. */
+export function addDemoThemePictureUses(find: (url: string) => PictureTheme[]): void {
+  themeUses.push(find);
+}
+
+function pictureThemes(url: string): PictureTheme[] {
+  return themeUses.flatMap((find) => find(url));
+}
+
+function pictureTariffs(url: string): PictureTariff[] {
+  const tariffs = (demoTariffs().tariffs || []) as {
+    key: string;
+    names?: Record<string, string>;
+    appearance?: { picture?: string };
+  }[];
+  return tariffs
+    .filter((tariff) => tariff.appearance?.picture === url)
+    .map((tariff) => ({ key: tariff.key, name: tariff.names || {} }));
+}
+
 function picturePlaces(url: string, state: Stored) {
   return state.items
     .filter((item) => uploadedPictures(item.layout).has(url))
@@ -333,6 +367,11 @@ function deletedPicture(sha256: string, query: URLSearchParams, state: Stored) {
   const pictures = readPictures();
   const picture = pictures.find((item) => item.sha256 === sha256);
   if (!picture) return { ok: false, error: "checkout_picture_not_found" };
+  // A theme, its draft or a tariff keeps it; an older revision of a theme does not.
+  const themes = pictureThemes(picture.url).filter((use) => use.place !== "revision");
+  const tariffs = pictureTariffs(picture.url);
+  if (themes.length || tariffs.length)
+    return { ok: false, error: "checkout_picture_blocked", themes, tariffs };
   const used = picturePlaces(picture.url, state);
   const confirmed = (query.get("confirmed") || "").split(",");
   if (used.some(({ key }) => !confirmed.includes(key)))
@@ -375,7 +414,12 @@ export function checkoutLayoutsResponse(path: string, options: RequestInit, quer
     const pictures = readPictures();
     return {
       ok: true,
-      pictures: pictures.map((item) => ({ ...item, used_in: picturePlaces(item.url, state) })),
+      pictures: pictures.map((item) => ({
+        ...item,
+        used_in: picturePlaces(item.url, state),
+        themes: pictureThemes(item.url),
+        tariffs: pictureTariffs(item.url),
+      })),
     };
   }
   if (path === `${BASE_PATH}/assets`) return uploadedAsset(options);

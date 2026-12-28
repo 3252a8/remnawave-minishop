@@ -110,6 +110,46 @@ def test_repository_rejects_ambiguous_ref_and_invalid_commit(
     fetch.assert_not_awaited()
 
 
+@pytest.mark.parametrize("missing", [404, 422])
+def test_a_link_to_a_folder_of_a_branch_is_read_answer_by_answer(
+    monkeypatch: pytest.MonkeyPatch, missing: int
+) -> None:
+    """``tree/main/packs``: the longest name is no branch, and that refusal is not the end."""
+
+    def answer(status: int, body: bytes = b"") -> MagicMock:
+        async def chunks(_size: int) -> AsyncIterator[bytes]:
+            yield body
+
+        response = MagicMock(status=status, content_length=len(body))
+        response.content.iter_chunked = chunks
+        context = MagicMock()
+        context.__aenter__ = AsyncMock(return_value=response)
+        context.__aexit__ = AsyncMock(return_value=None)
+        return context
+
+    base = "https://api.github.com/repos/author/themes"
+    answers = {
+        base: answer(200, b'{"default_branch": "main"}'),
+        base + "/commits/main%2Fpacks": answer(missing),
+        base + "/commits/main": answer(200, b'{"sha": "' + COMMIT.encode() + b'"}'),
+        base + "/zipball/" + COMMIT: answer(200, b"archive"),
+    }
+    client = MagicMock(spec=ClientSession)
+    client.__aenter__.return_value = client
+    client.get.side_effect = lambda url, **_: answers.get(url) or answer(404)
+    monkeypatch.setattr(providers, "ClientSession", MagicMock(return_value=client))
+    monkeypatch.setattr(providers, "TCPConnector", MagicMock())
+    monkeypatch.setattr(providers, "PublicResolver", MagicMock())
+    link = RepositoryRequest(url="https://github.com/author/themes/tree/main/packs")
+    body, source = asyncio.run(providers.fetch_repository(link))
+    assert (body, source.ref, source.subdir) == (b"archive", "main", "packs")
+    # The reason of a refusal reaches the owner as it is.
+    with pytest.raises(PackageError, match="repository_not_found"):
+        asyncio.run(
+            providers.fetch_repository(RepositoryRequest(url="https://github.com/author/none"))
+        )
+
+
 @pytest.mark.parametrize(
     "address", ["127.0.0.1", "10.0.0.1", "169.254.169.254", "::1", "224.0.0.1", "::ffff:8.8.8.8"]
 )

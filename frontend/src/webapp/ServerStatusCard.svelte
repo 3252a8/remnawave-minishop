@@ -33,7 +33,7 @@
 </script>
 
 {#if status?.enabled}
-  <Card compact class="server-status-card">
+  <Card compact class="server-status-card" data-part="home.status">
     <button type="button" class="server-status-card-action" onclick={openStatus}>
       <span
         class={[
@@ -77,7 +77,7 @@
     color: inherit;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     padding: 13px 15px;
     text-align: left;
     cursor: pointer;

@@ -1,0 +1,1435 @@
+/*
+ * The style given by parameters (frontend/src/lib/theme/styleSettings.ts): material, borders and shadows, buttons, bars, icons, type by
+ * roles. Every rule is gated by its attribute, which only a theme built from
+ * settings puts on the shell; the corners by roles and the shadow are tokens.
+ *
+ * The block lies in core.looks, above core.base where the whole looks of Win95 and
+ * ASCII lie: a parameter a theme chooses is drawn over them, the core's own value
+ * included (it has rules here too, unlike the looks of theme-looks.css).
+ */
+@layer core.looks {
+  /* Type by roles: the fonts besides the core's stacks (theme-looks.css). */
+  [data-font-ui="inter"] {
+    --font-ui: var(--font-country-flags), "Inter", system-ui, sans-serif;
+  }
+  [data-font-ui="onest"] {
+    --font-ui: var(--font-country-flags), "Onest", system-ui, sans-serif;
+  }
+  [data-font-ui="manrope"] {
+    --font-ui: var(--font-country-flags), "Manrope", system-ui, sans-serif;
+  }
+  [data-font-ui="nunito"] {
+    --font-ui: var(--font-country-flags), "Nunito", system-ui, sans-serif;
+  }
+  [data-font-ui="unbounded"] {
+    --font-ui: var(--font-country-flags), "Unbounded", system-ui, sans-serif;
+  }
+  [data-font-ui="plex"] {
+    --font-ui: var(--font-country-flags), "IBM Plex Mono", ui-monospace, monospace;
+  }
+  [data-font-display="mono"] {
+    --font-display: var(--font-mono, ui-monospace, monospace);
+  }
+  [data-font-display="inter"] {
+    --font-display: "Inter", system-ui, sans-serif;
+  }
+  [data-font-display="onest"] {
+    --font-display: "Onest", system-ui, sans-serif;
+  }
+  [data-font-display="manrope"] {
+    --font-display: "Manrope", system-ui, sans-serif;
+  }
+  [data-font-display="nunito"] {
+    --font-display: "Nunito", system-ui, sans-serif;
+  }
+  [data-font-display="unbounded"] {
+    --font-display: "Unbounded", system-ui, sans-serif;
+  }
+  [data-font-display="plex"] {
+    --font-display: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  [data-font-display]:not(
+      [data-font-display="theme"],
+      [data-font-display="serif"],
+      [data-font-display="grotesque"]
+    )
+    :is(h1, h2, h3) {
+    font-family: var(--font-display);
+  }
+  /* The shop's name over a screen and in the menu of a computer is the one of the home
+     screen, smaller: the type of the names is its type too. */
+  [data-font-display]:not([data-font-display="theme"])
+    :is(.brand-row, .rail-brand, .nav-topbar-brand)
+    strong {
+    font-family: var(--font-display);
+  }
+  [data-font-button="ui"] {
+    --font-button: var(--font-ui);
+  }
+  [data-font-button="mono"] {
+    --font-button: var(--font-mono, ui-monospace, monospace);
+  }
+  [data-font-button="serif"] {
+    --font-button: Georgia, "Times New Roman", serif;
+  }
+  [data-font-button="inter"] {
+    --font-button: "Inter", system-ui, sans-serif;
+  }
+  [data-font-button="onest"] {
+    --font-button: "Onest", system-ui, sans-serif;
+  }
+  [data-font-button="manrope"] {
+    --font-button: "Manrope", system-ui, sans-serif;
+  }
+  [data-font-button="nunito"] {
+    --font-button: "Nunito", system-ui, sans-serif;
+  }
+  [data-font-button="unbounded"] {
+    --font-button: "Unbounded", system-ui, sans-serif;
+  }
+  [data-font-button="plex"] {
+    --font-button: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  [data-font-button] [data-part-base="button"] {
+    font-family: var(--font-button);
+  }
+  [data-font-menu="ui"] {
+    --font-menu: var(--font-ui);
+  }
+  [data-font-menu="mono"] {
+    --font-menu: var(--font-mono, ui-monospace, monospace);
+  }
+  [data-font-menu="serif"] {
+    --font-menu: Georgia, "Times New Roman", serif;
+  }
+  [data-font-menu="inter"] {
+    --font-menu: "Inter", system-ui, sans-serif;
+  }
+  [data-font-menu="onest"] {
+    --font-menu: "Onest", system-ui, sans-serif;
+  }
+  [data-font-menu="manrope"] {
+    --font-menu: "Manrope", system-ui, sans-serif;
+  }
+  [data-font-menu="nunito"] {
+    --font-menu: "Nunito", system-ui, sans-serif;
+  }
+  [data-font-menu="unbounded"] {
+    --font-menu: "Unbounded", system-ui, sans-serif;
+  }
+  [data-font-menu="plex"] {
+    --font-menu: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  /* ASCII gives its buttons a font of their own: the items take the menu's as well. */
+  [data-font-menu] :is([data-part="nav"], [data-part="nav.item"], [data-part="nav.tile"]) {
+    font-family: var(--font-menu);
+  }
+  [data-heading-caps="caps"]
+    :is(.screen-head, [data-part="screen.header"], [data-part-base="card"])
+    :is(h1, h2, h3) {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  [data-heading-caps="written"]
+    :is(.screen-head, [data-part="screen.header"], [data-part-base="card"])
+    :is(h1, h2, h3) {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  /* Capitals and a font of the theme are wider than the core's: on a small phone the state
+     of the subscription and the caption of the traffic take a second line instead of «…». */
+  @media (max-width: 379.98px) {
+    :is([data-font-ui], [data-font-display], [data-heading-caps="caps"]) .sub-status h2 {
+      overflow: visible;
+      white-space: normal;
+    }
+    :is([data-font-ui], [data-font-display], [data-heading-caps="caps"]) .traffic-summary-row {
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
+    :is([data-font-ui], [data-font-display], [data-heading-caps="caps"])
+      :is(.traffic-summary-left, .traffic-summary-left span) {
+      overflow: visible;
+      white-space: normal;
+    }
+  }
+
+  /* The topics of the help are buttons: in a wide font, in capitals or with the room a shadow
+     or a border takes a word of ten letters does not fit half of a small phone's card. */
+  @container support-help (max-width: 289.98px) {
+    :is(
+        [data-font-ui]:not([data-font-ui="system"]),
+        [data-font-button]:not([data-font-button="ui"]),
+        [data-button-shadow="own"],
+        [data-button-shadow="card"],
+        [data-border-width]
+      )
+      .help-topics {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container support-help (max-width: 359.98px) {
+    :is(
+        [data-font-ui="unbounded"],
+        [data-font-button="unbounded"],
+        [data-font-button="plex"],
+        [data-font-button="mono"],
+        [data-button-caps="caps"]
+      )
+      .help-topics {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Material of cards, tiles, windows and the menu. */
+  /* The material of the surfaces. The tiles of the sections («No menu») are a part of the
+     menu, but their row is not a surface: only the tiles are. */
+  [data-material="solid"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"]
+      ),
+      [data-part="nav"]:not(.home-sections)
+    ) {
+    background: var(--role-surface-raised, var(--panel));
+    backdrop-filter: none;
+  }
+  [data-material="tint"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"]
+      ),
+      [data-part="nav"]:where(:not(.home-sections, .nav-sheet-menu, .nav-fab-menu)),
+      [data-part-base="dialog"],
+      [data-part-base="sheet"],
+      .nav-sheet,
+      .nav-head-button,
+      .nav-sheet-toggle
+    ) {
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+    background: color-mix(in srgb, var(--accent) 14%, var(--role-surface-raised, var(--panel)));
+    backdrop-filter: none;
+  }
+  [data-material="outline"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"]
+      ),
+      [data-part="nav"]:where(:not(.home-sections, .nav-sheet-menu, .nav-fab-menu)),
+      [data-part-base="dialog"],
+      [data-part-base="sheet"],
+      .nav-sheet,
+      .nav-head-button,
+      .nav-sheet-toggle
+    ) {
+    border-color: var(--accent);
+    background: transparent;
+    backdrop-filter: none;
+  }
+  /* A notice has the colour of its tone: with «Outline» its fill goes and its line stays. */
+  [data-material="outline"] [data-part="home.banner"] {
+    background: transparent;
+  }
+  [data-material="tint"] [data-part="home.banner"] {
+    background: color-mix(in srgb, var(--accent) 14%, var(--role-surface-raised, var(--panel)));
+  }
+  /* Over a drawn page the cards of «Outline» have a ground of their own colour, as the soft
+     buttons below: the lines and the shapes of a picture ran through the words. */
+  [data-material="outline"]:is(
+      [data-look-background="media"],
+      [data-look-background="shapes"],
+      [data-look-background="dots"],
+      [data-look-background="grid"],
+      [data-look-surface="win95"]
+    )
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"],
+      [data-part="home.banner"]
+    ) {
+    background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 84%, transparent);
+  }
+  /* The views of a theme write in the colours of a card: black on the navy of the captions of
+     Windows 95 by day, white on a light accent of the theme by night. Their card is a grey
+     panel of it, like the others. */
+  [data-look-surface="win95"]
+    .home-bottom
+    :is(
+      .status-card:has(> .home-sub-view),
+      .theme-light .home-compact-summary:not(.theme-key-windows95 *)
+    ) {
+    background: var(--role-surface-raised, var(--panel));
+    color: var(--text);
+  }
+  [data-look-surface="win95"]
+    .home-bottom
+    :is(
+      .status-card:has(> .home-sub-view),
+      .theme-light .home-compact-summary:not(.theme-key-windows95 *)
+    )
+    :is(
+      h2,
+      p,
+      .sub-status,
+      .compact-status-copy,
+      .meta-separator,
+      .compact-traffic-value,
+      .auto-renew-copy,
+      .auto-renew-copy > *
+    ) {
+    color: var(--text);
+  }
+  /* On the grey panels of Windows 95 by day an accent of the theme is made to read, as the
+     core makes it on white. A shop's settings moved from before the editor keep theirs. */
+  .app-shell.theme-light[data-look-surface="win95"][style*="--theme-accent"]:not(
+      [style*="--theme-accent:initial"],
+      [style*="--theme-accent: initial"]
+    )
+    .card-heading-accent {
+    color: var(--accent-readable);
+  }
+  /* ASCII draws in a black and a white of its own: in a theme built on it they are the colours
+     of the text and of the cards, which its settings may change. */
+  .app-shell[data-look-surface="ascii"]:not(.theme-key-ascii) {
+    --ascii-fg: var(--text);
+    --ascii-bg: var(--panel);
+    --ascii-panel-2: var(--panel-2);
+    --ascii-panel-3: var(--panel-3);
+    --ascii-muted: var(--muted);
+    --ascii-dim: var(--dim);
+    --ascii-danger: var(--danger);
+    /* The card of the subscription: the colour of the cards with a breath of the phosphor. */
+    --terminal-surface: color-mix(in srgb, var(--terminal-bright) 7%, var(--panel));
+  }
+  /* Its cards have words and lines of a green of their own: a theme's colour of the text and
+     of the borders takes their place. The base gives the shell its white and black too, so
+     only another value counts; settings moved from before the editor keep the lines. */
+  .app-shell.theme-dark[data-look-surface="ascii"]:not(
+      .theme-key-ascii,
+      [style*="--text:#ffffff"],
+      [style*="--text: #ffffff"]
+    ),
+  .app-shell.theme-light[data-look-surface="ascii"]:not(
+      .theme-key-ascii,
+      [style*="--text:#000000"],
+      [style*="--text: #000000"]
+    ) {
+    --terminal-ink: var(--text);
+  }
+  .app-shell.theme-dark[data-look-surface="ascii"]:not(
+      .theme-key-ascii,
+      [style*="--theme-accent:initial"],
+      [style*="--theme-accent: initial"],
+      [style*="--border:#ffffff"],
+      [style*="--border: #ffffff"]
+    ),
+  .app-shell.theme-light[data-look-surface="ascii"]:not(
+      .theme-key-ascii,
+      [style*="--theme-accent:initial"],
+      [style*="--theme-accent: initial"],
+      [style*="--border:#000000"],
+      [style*="--border: #000000"]
+    ) {
+    --terminal-line: var(--border);
+    /* The shadow of the shop's name stays quieter than the name under bright borders. */
+    --terminal-ghost: color-mix(in srgb, var(--border) 40%, var(--bg));
+  }
+  /* The cards inside the window of Windows 95 by night are half as light as its panels: of
+     their own grey in the theme itself, of the colour a theme gives the cards. */
+  .app-shell.theme-dark[data-look-surface="win95"]:not(.theme-key-windows95) {
+    --win-field: color-mix(in srgb, var(--panel) 50%, #010511);
+  }
+
+  /* Words right on a drawn page, with no card under them: the shop's name, the labels of round
+     buttons. The shapes and the lights are kin of the accent, so the
+     name in it was lost on them: it takes the accent made to read, and all of them a halo of the
+     page. On Windows 95 the name stands on a caption of its own, the
+     buttons in a window. */
+  :is(
+      [data-look-background="media"],
+      [data-look-background="shapes"],
+      [data-look-background="scene"],
+      [data-look-background="light"],
+      [data-look-background="tariff"]
+    )
+    :is(.home-brand h1, .brand-row strong, .action-stack[data-layout="icons"] > .btn):not(
+      [data-look-surface="win95"] *
+    ) {
+    text-shadow:
+      0 0 2px var(--bg),
+      0 0 8px var(--bg),
+      0 0 20px var(--bg);
+  }
+  :is(
+      [data-look-background="media"],
+      [data-look-background="shapes"],
+      [data-look-background="scene"],
+      [data-look-background="light"],
+      [data-look-background="tariff"]
+    ):not([data-look-surface="win95"], [data-look-surface="ascii"])
+    .home-brand
+    h1 {
+    color: var(--accent-readable, color-mix(in srgb, var(--accent) 70%, white));
+  }
+  /* Windows 95 fills the card of the subscription with the blue of its captions and writes on
+     it in white: the material of a theme, or its colour of a subscription that ends soon, paints
+     it as every card, so its text is a card's. */
+  [data-look-surface="win95"][data-material] .home-bottom :is(.status-card, .home-compact-summary) {
+    color: var(--text);
+  }
+  [data-look-surface="win95"]:is([data-material], [data-sub-expiring][data-sub="expiring"])
+    .home-bottom
+    :is(.status-card, .home-compact-summary)
+    :is(
+      .sub-status,
+      .compact-status-copy,
+      .sub-status p,
+      .sub-status-details,
+      .meta-separator,
+      .auto-renew-copy,
+      .auto-renew-copy strong
+    ) {
+    color: var(--text);
+  }
+  [data-look-surface="win95"]:is([data-material], [data-sub-expiring][data-sub="expiring"])
+    .home-bottom
+    :is(.status-card, .home-compact-summary)
+    .auto-renew-copy
+    small {
+    color: var(--muted);
+  }
+  /* What lies over the screen takes the page's own colour: with no fill the words under it
+     would show through. */
+  [data-material="outline"]
+    :is(
+      [data-part="nav"]:where(:not(.home-sections, .nav-sheet-menu, .nav-fab-menu)),
+      [data-part-base="dialog"],
+      [data-part-base="sheet"],
+      .nav-sheet,
+      .nav-head-button,
+      .nav-sheet-toggle
+    ) {
+    background: var(--bg);
+  }
+
+  /* Borders and shadows of cards, fields and buttons. A button of an icon (close, edit,
+     delete, QR: size icon, variant icon or ghost) has neither: it is a mark on its
+     card, not a surface, and a frame or a shadow would stand out of the card. */
+  [data-border-width]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"]
+      ),
+      [data-part-base="button"]:not(.btn-square, .btn-square-sm, .btn-icon, .btn-ghost),
+      [data-part-base="field"],
+      [data-part="home.banner"],
+      [data-part="support.ticket"],
+      .settings-row-admin
+    ) {
+    border-width: var(--theme-border-width);
+    border-style: solid;
+  }
+  /* For what draws a line as the cards do without being one (the tables of the admin). */
+  [data-border-color="text"] {
+    --theme-border-color: var(--text);
+  }
+  [data-border-color="accent"] {
+    --theme-border-color: var(--accent);
+  }
+  [data-border-color="border"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"],
+        [data-part="support.ticket"]
+      ),
+      [data-part-base="field"]
+    ) {
+    border-color: var(--border);
+  }
+  [data-border-color="text"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"],
+        [data-part="support.ticket"]
+      ),
+      [data-part-base="button"]:not(.btn-square, .btn-square-sm, .btn-icon, .btn-ghost),
+      [data-part-base="field"]
+    ) {
+    border-color: var(--text);
+  }
+  [data-border-color="accent"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"],
+        [data-part="support.ticket"]
+      ),
+      [data-part-base="button"]:not(.btn-square, .btn-square-sm, .btn-icon, .btn-ghost),
+      [data-part-base="field"]
+    ) {
+    border-color: var(--accent);
+  }
+  /* A shadow of the dark scheme is lighter: a light colour (text) would draw a thick
+     light rim, and a dark one is felt less there anyway. */
+  .theme-variant-dark {
+    --theme-shadow-strength: 0.6;
+  }
+  [data-shadow="own"]
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"]
+    ) {
+    box-shadow: var(--theme-shadow);
+  }
+  /* The buttons' shadow is a setting of its own (style.buttons.shadow). A button with
+     one keeps the room its offset takes, so the shadow stays inside the container:
+     a margin on the side it falls to and the width less the same. A ghost button and a
+     button of an icon have no surface to cast it: around one the shadow would be a box
+     of its own. */
+  [data-button-shadow="card"] {
+    --button-shadow: var(--theme-shadow, 0 0 transparent);
+    --button-shadow-x: var(--theme-shadow-x, 0px);
+    --button-shadow-y: var(--theme-shadow-y, 0px);
+  }
+  [data-button-shadow="own"] {
+    --button-shadow: var(--theme-button-shadow, 0 0 transparent);
+    --button-shadow-x: var(--theme-button-shadow-x, 0px);
+    --button-shadow-y: var(--theme-button-shadow-y, 0px);
+  }
+  :is([data-button-shadow="card"], [data-button-shadow="own"])
+    [data-part-base="button"]:not(.btn-square, .btn-square-sm, .btn-icon, .btn-ghost) {
+    box-shadow: var(--button-shadow);
+    margin-inline-start: max(0px, calc(-1 * var(--button-shadow-x)));
+    margin-inline-end: max(0px, var(--button-shadow-x));
+    margin-block-end: max(0px, var(--button-shadow-y));
+    max-width: calc(100% - max(var(--button-shadow-x), calc(-1 * var(--button-shadow-x))));
+  }
+
+  /* The main buttons. The gradient goes away from the colour of its words: to white under dark
+     ones, to black under light ones, so they read from end to end. */
+  [data-button-fill="gradient"] .btn-primary {
+    --gradient-to: white;
+  }
+  @supports (color: oklch(from red l c h)) {
+    [data-button-fill="gradient"] .btn-primary {
+      --gradient-to: oklch(from var(--accent-contrast) clamp(0, (0.5 - l) * 1000, 1) 0 0);
+    }
+  }
+  [data-button-fill="gradient"] [data-part-base="button"].btn-primary {
+    border-color: color-mix(in srgb, var(--accent) 72%, var(--gradient-to));
+    background: linear-gradient(
+      135deg,
+      var(--accent),
+      color-mix(in srgb, var(--accent) 76%, var(--gradient-to))
+    );
+    color: var(--accent-contrast);
+  }
+  /* The accent of ASCII is pure white or black: lighter than white there is nothing. */
+  [data-look-surface="ascii"][data-button-fill="gradient"] [data-part-base="button"].btn-primary {
+    background: linear-gradient(
+      135deg,
+      var(--accent),
+      color-mix(in srgb, var(--accent) 76%, var(--accent-contrast))
+    );
+  }
+  [data-button-fill="flat"] [data-part-base="button"].btn-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+  /* The soft and the outlined one let the page through. Over a drawn page, the desktop of
+     Windows 95 or glass they have a ground of the card's colour under them, so the words read
+     wherever a shape is. */
+  :is(
+    [data-look-background]:not([data-look-background="plain"]),
+    [data-look-surface="win95"],
+    [data-material="glass"],
+    [data-material="crystal"]
+  ) {
+    --button-ground: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 84%, transparent);
+  }
+  [data-button-fill="soft"] [data-part-base="button"].btn-primary {
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    background:
+      linear-gradient(
+        color-mix(in srgb, var(--accent) 16%, transparent),
+        color-mix(in srgb, var(--accent) 16%, transparent)
+      ),
+      var(--button-ground, transparent);
+    color: var(--accent-readable, var(--accent));
+  }
+  [data-button-fill="outline"] [data-part-base="button"].btn-primary {
+    border: 1.5px solid var(--accent);
+    background: var(--button-ground, transparent);
+    color: var(--accent-readable, var(--accent));
+  }
+  /* A button of an icon is a square of its own size. */
+  [data-button-height]
+    [data-part-base="button"]:not(.btn-square, .btn-square-sm, .btn-icon, .home-balance-topup) {
+    min-height: var(--theme-button-height);
+  }
+  /* The link, «Copy» and the button of its QR code stand in one row: they are of one height. */
+  [data-button-height] .copy-link-field[data-variant="webapp"] {
+    --copy-field-height: var(--theme-button-height);
+  }
+  [data-button-height] .copy-link-field[data-variant="webapp"] > .btn-square {
+    width: var(--theme-button-height);
+  }
+  [data-button-caps="caps"] [data-part-base="button"] {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  [data-button-caps="written"] [data-part-base="button"] {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  [data-button-shape="rounded"] [data-part-base="button"] {
+    border-radius: var(--radius-button, var(--radius-control));
+  }
+
+  /* Bars of traffic and devices (part progress: a track with a span of the fill). */
+  [data-progress-height] [data-part="progress"] {
+    height: var(--theme-progress-height);
+  }
+  /* The colour of a bar follows its state, as the core's: warning when reached,
+     danger when the traffic is depleted. */
+  [data-progress] [data-part="progress"] {
+    --theme-progress: var(--accent);
+  }
+  [data-progress] [data-part="progress"][data-state="reached"] {
+    --theme-progress: var(--warning);
+  }
+  [data-progress] .traffic-card-depleted [data-part="progress"] {
+    --theme-progress: var(--danger);
+  }
+  /* The shell's state «depleted» (data-traffic, also the editor's preview of it): the
+     bar of the regular traffic is full and in danger, whatever the numbers say, with
+     the core's bar too. */
+  [data-traffic="depleted"] [data-part="home.traffic"] [data-part="progress"] {
+    --theme-progress: var(--danger);
+  }
+  [data-traffic="depleted"] [data-part="home.traffic"] [data-part="progress"] > span {
+    width: 100% !important;
+  }
+  /* Without a look of its own the bar is the core's: drawn as its depleted card's.
+     Windows 95 and ASCII draw their own. */
+  [data-traffic="depleted"]:not(
+      [data-progress],
+      [data-look-surface="win95"],
+      [data-look-surface="ascii"]
+    )
+    [data-part="home.traffic"]
+    [data-part="progress"] {
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+  }
+  [data-traffic="depleted"]:not(
+      [data-progress],
+      [data-look-surface="win95"],
+      [data-look-surface="ascii"]
+    )
+    [data-part="home.traffic"]
+    [data-part="progress"]
+    > span {
+    background: linear-gradient(90deg, var(--danger), color-mix(in srgb, var(--danger) 68%, white));
+    box-shadow: 0 0 18px color-mix(in srgb, var(--danger) 40%, transparent);
+  }
+  /* The thresholds a theme gives (style.progress.thresholds): the bar of the traffic warns
+     from the first, the card of the subscription from the second. Without them the core
+     keeps its own words for both and colours nothing. */
+  [data-traffic-low][data-traffic="low"] [data-part="home.traffic"] [data-part="progress"] {
+    --theme-progress: var(--warning);
+  }
+  [data-traffic-low][data-traffic="low"]:not(
+      [data-progress],
+      [data-look-surface="win95"],
+      [data-look-surface="ascii"]
+    )
+    [data-part="home.traffic"]
+    [data-part="progress"]
+    > span {
+    background: linear-gradient(
+      90deg,
+      var(--warning),
+      color-mix(in srgb, var(--warning) 68%, white)
+    );
+    box-shadow: 0 0 18px color-mix(in srgb, var(--warning) 40%, transparent);
+  }
+  [data-sub-expiring][data-sub="expiring"] [data-part="home.subscription"] {
+    border-color: color-mix(in srgb, var(--warning) 70%, transparent);
+    background: color-mix(in srgb, var(--warning) 16%, var(--role-surface-raised, var(--panel)));
+  }
+  [data-progress="glow"] [data-part="progress"] {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  [data-progress="glow"] [data-part="progress"] > span {
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      var(--theme-progress),
+      color-mix(in srgb, var(--theme-progress) 72%, white)
+    );
+    box-shadow: 0 0 18px color-mix(in srgb, var(--theme-progress) 40%, transparent);
+  }
+  [data-progress="solid"] [data-part="progress"] {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 24%, transparent);
+  }
+  [data-progress="solid"] [data-part="progress"] > span {
+    border-radius: inherit;
+    background: var(--theme-progress);
+    box-shadow: none;
+  }
+  /* Segments, dashes and blocks: a pattern of fixed steps, the same on the track and
+     on the fill, so they line up. */
+  :is([data-progress="segments"], [data-progress="dashes"], [data-progress="blocks"])
+    [data-part="progress"] {
+    --theme-progress-step: 14px;
+    --theme-progress-gap: 3px;
+    border-radius: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--text) 16%, transparent) 0 var(--theme-progress-step),
+      transparent var(--theme-progress-step)
+        calc(var(--theme-progress-step) + var(--theme-progress-gap))
+    );
+  }
+  :is([data-progress="segments"], [data-progress="dashes"], [data-progress="blocks"])
+    [data-part="progress"]
+    > span {
+    border-radius: 0;
+    background: var(--theme-progress);
+    box-shadow: none;
+    mask: repeating-linear-gradient(
+      90deg,
+      #000 0 var(--theme-progress-step),
+      transparent var(--theme-progress-step)
+        calc(var(--theme-progress-step) + var(--theme-progress-gap))
+    );
+  }
+  [data-progress="segments"] [data-part="progress"] {
+    --theme-progress-step: 22px;
+    --theme-progress-gap: 4px;
+  }
+  [data-progress="dashes"] [data-part="progress"] {
+    --theme-progress-step: 6px;
+    --theme-progress-gap: 4px;
+  }
+  [data-progress="blocks"] [data-part="progress"] {
+    --theme-progress-step: var(--theme-progress-height, 8px);
+    --theme-progress-gap: 2px;
+  }
+
+  /* Icons: the width of their lines and the size of those in buttons, rows and cards. */
+  [data-icon-stroke] .app-shell svg.lucide {
+    stroke-width: var(--theme-icon-stroke);
+  }
+  /* Not the marks beside a word: the question by a caption, the glass of a search field. */
+  [data-icon-size]
+    :is([data-part-base="button"], [data-part-base="card"])
+    svg.lucide:not(.premium-server-help-icon, .help-search > *) {
+    width: var(--theme-icon-size);
+    height: var(--theme-icon-size);
+  }
+
+  /* Corners by roles (style.shape.radius as an object): the core's cards, fields,
+     tiles and pills follow --radius itself, so the roles are gated here. Last, so a
+     bar's own corners give way to the pills' role. */
+  [data-radius="roles"] [data-part-base="card"] {
+    border-radius: var(--radius-card);
+  }
+  [data-radius="roles"] :is([data-part="tile"], [data-part="support.topic"]) {
+    border-radius: var(--radius-tile);
+  }
+  [data-radius="roles"] [data-part-base="field"] {
+    border-radius: var(--radius-control);
+  }
+  [data-radius="roles"]
+    :is(
+      [data-part-base="chip"],
+      [data-part="progress"],
+      [data-part="progress"] > span,
+      .gift-status,
+      .admin-payment-purchase,
+      .change-email-step,
+      :is(.co-pill, .co-save, .co-tariff-label, .co-compare-chip):where(
+        .checkout:not([data-corners="square"]) *
+      )
+    ) {
+    border-radius: var(--radius-pill);
+  }
+  /* A switch is round as the core's, square where the fields are. */
+  [data-radius="roles"]
+    :is(
+      .notification-preferences__switch,
+      .notification-preferences__thumb,
+      .balance-recurring-switch,
+      .balance-recurring-thumb
+    ) {
+    border-radius: min(999px, calc(var(--radius-control) * 99));
+  }
+  [data-radius="roles"] .ui-checkbox {
+    border-radius: min(4px, var(--radius-control));
+  }
+
+  /* The theme's own fonts by role (font_files of the entry, @font-face by themeFontFaces). */
+  [data-font-ui="file"] {
+    --font-ui: var(--font-country-flags), "Minishop Theme UI", system-ui, sans-serif;
+  }
+  [data-font-display="file"] {
+    --font-display: "Minishop Theme Display", var(--font-ui);
+  }
+  [data-font-button="file"] {
+    --font-button: "Minishop Theme Buttons", var(--font-ui);
+  }
+  [data-font-menu="file"] {
+    --font-menu: "Minishop Theme Menu", var(--font-ui);
+  }
+
+  /* The theme's own icons of the menu's items (icon_files: --icon-<item>, --icon-<item>-on).
+     The picture is a mask the colour of the item fills; an item without one keeps the
+     core's icon (its mask is whole and its fill clear). */
+  [data-icon-set="own"] [data-nav-item="home"] svg {
+    --theme-icon: var(--icon-home, linear-gradient(#000 0 0));
+    --theme-icon-on: var(--icon-home-on, 0);
+  }
+  [data-icon-set="own"] [data-nav-item="invite"] svg {
+    --theme-icon: var(--icon-invite, linear-gradient(#000 0 0));
+    --theme-icon-on: var(--icon-invite-on, 0);
+  }
+  [data-icon-set="own"] [data-nav-item="partner"] svg {
+    --theme-icon: var(--icon-partner, linear-gradient(#000 0 0));
+    --theme-icon-on: var(--icon-partner-on, 0);
+  }
+  [data-icon-set="own"] [data-nav-item="devices"] svg {
+    --theme-icon: var(--icon-devices, linear-gradient(#000 0 0));
+    --theme-icon-on: var(--icon-devices-on, 0);
+  }
+  [data-icon-set="own"] [data-nav-item="support"] svg {
+    --theme-icon: var(--icon-support, linear-gradient(#000 0 0));
+    --theme-icon-on: var(--icon-support-on, 0);
+  }
+  [data-icon-set="own"] [data-nav-item="settings"] svg {
+    --theme-icon: var(--icon-settings, linear-gradient(#000 0 0));
+    --theme-icon-on: var(--icon-settings-on, 0);
+  }
+  [data-icon-set="own"] [data-nav-item] svg {
+    mask: var(--theme-icon) center / contain no-repeat;
+    background-color: color-mix(
+      in srgb,
+      currentColor calc(var(--theme-icon-on) * 100%),
+      transparent
+    );
+  }
+  [data-icon-set="own"] [data-nav-item] svg > * {
+    opacity: calc(1 - var(--theme-icon-on));
+  }
+
+  /* A screen comes in by its move alone: while an ancestor is see-through its glass has
+     nothing behind it to blur, and the figures of the background stand out as if in front. */
+  @keyframes glass-section-enter {
+    from {
+      transform: translateY(8px);
+    }
+  }
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(.content, .home-layout, .trial-activation-screen) {
+    animation-name: glass-section-enter;
+  }
+
+  /* Glass: frosted («glass») or thick and clear («crystal»). A surface is a sheen and a part
+     of its own colour (--material-fill) over the page blurred under it (--material-blur),
+     with a bright rim drawn inside it: the rim stays under a theme's own border and joins
+     its own shadow. A surface inside another takes a light fill without a second blur, as
+     do the secondary buttons and the fields. Without backdrop-filter the fill is denser, so
+     the text reads on any page. The menu is a surface too ([data-part="nav"]). A notice and
+     some windows lie beside the shell, on the page itself: the values are given to it as well. */
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(body, .app-shell, .app-toast, .checkout-preview-overlay) {
+    --glass-blur: var(--material-blur, 28px);
+    --glass-fill: var(--material-fill, 36%);
+    --glass-tint: var(--role-surface-raised, var(--panel));
+    --glass-body: color-mix(in srgb, var(--glass-tint) var(--glass-fill), transparent);
+    --glass-sheen: linear-gradient(
+      150deg,
+      rgb(255 255 255 / 14%),
+      rgb(255 255 255 / 4%) 38%,
+      rgb(255 255 255 / 0%) 60%,
+      rgb(255 255 255 / 6%)
+    );
+    --glass-line: rgb(255 255 255 / 16%);
+    --glass-rim: inset 0 1px 0 rgb(255 255 255 / 30%), inset 0 -1px 0 rgb(255 255 255 / 6%);
+    --glass-drop: 0 12px 32px -8px rgb(0 0 0 / 45%);
+    --glass-soft: rgb(255 255 255 / 7%);
+    --glass-soft-line: rgb(255 255 255 / 12%);
+    /* The page under the glass is dimmed in the dark scheme and lit in the light one: its
+       colours stay, the text over it reads wherever a shape is. */
+    --glass-light: 0.46;
+    --glass-window: 64%;
+    --glass-colour: 1.4;
+    /* The accent and the grey text as text over the glass: at least as light as it takes to
+       read on any shape (as dark in the light scheme). The buttons keep the accent itself. */
+    --accent-own: var(--accent);
+    --glass-accent: color-mix(in srgb, var(--accent) 55%, white);
+    --glass-muted: color-mix(in srgb, var(--muted) 60%, white);
+  }
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(
+      .app-shell.theme-light,
+      .theme-variant-light :is(body, .app-toast, .checkout-preview-overlay)
+    ) {
+    --glass-fill: var(--material-fill, 38%);
+    --glass-sheen: linear-gradient(
+      150deg,
+      rgb(255 255 255 / 46%),
+      rgb(255 255 255 / 16%) 36%,
+      rgb(255 255 255 / 6%) 64%,
+      rgb(255 255 255 / 26%)
+    );
+    --glass-line: rgb(255 255 255 / 80%);
+    --glass-rim: inset 0 1px 0 #fff, inset 0 -1px 0 rgb(255 255 255 / 40%);
+    --glass-drop: 0 14px 32px -10px rgb(30 40 80 / 26%), 0 1px 3px rgb(30 40 80 / 12%);
+    --glass-soft: rgb(255 255 255 / 42%);
+    --glass-soft-line: rgb(255 255 255 / 75%);
+    --glass-light: 1.1;
+    --glass-window: 82%;
+    --glass-colour: 1.2;
+    --glass-accent: color-mix(in srgb, var(--accent) 34%, black);
+    --glass-muted: color-mix(in srgb, var(--muted) 60%, black);
+  }
+  @supports (color: oklch(from red max(l, 0.5) c h)) {
+    :is([data-material="glass"], [data-material="crystal"])
+      :is(body, .app-shell, .app-toast, .checkout-preview-overlay) {
+      --glass-accent: oklch(from var(--accent) max(l, 0.86) c h);
+      --glass-muted: oklch(from var(--muted) max(l, 0.9) c h);
+    }
+    :is([data-material="glass"], [data-material="crystal"])
+      :is(
+        .app-shell.theme-light,
+        .theme-variant-light :is(body, .app-toast, .checkout-preview-overlay)
+      ) {
+      --glass-accent: oklch(from var(--accent) min(l, 0.31) c h);
+      --glass-muted: oklch(from var(--muted) min(l, 0.25) c h);
+    }
+  }
+  /* The edge of thick glass: a bevel lit from the top left with its dark side at the bottom
+     right, and the colours a thick edge breaks the light into, as hairlines along it. All of
+     it is the shadow inside the surface, so nothing of it lies over the text. */
+  [data-material="crystal"] :is(body, .app-shell, .app-toast, .checkout-preview-overlay) {
+    --glass-blur: var(--material-blur, 8px);
+    --glass-fill: var(--material-fill, 34%);
+    --glass-line: rgb(255 255 255 / 22%);
+    --glass-sheen: linear-gradient(
+      165deg,
+      rgb(255 255 255 / 13%),
+      rgb(255 255 255 / 2%) 26%,
+      rgb(255 255 255 / 0%) 74%,
+      rgb(255 255 255 / 8%)
+    );
+    --glass-rim:
+      inset 1px 1.5px 0.5px rgb(255 255 255 / 62%), inset -1px -1px 0.5px rgb(255 255 255 / 26%),
+      inset 2.5px 0 1px rgb(255 110 195 / 50%), inset -2.5px 0 1px rgb(80 215 255 / 55%),
+      inset 0 -2px 1px rgb(255 200 110 / 34%), inset 0 -6px 8px -6px rgb(0 0 0 / 46%),
+      inset 0 6px 8px -7px rgb(255 255 255 / 30%);
+    --glass-drop: 0 20px 40px -14px rgb(0 0 0 / 60%), 0 2px 6px rgb(0 0 0 / 25%);
+  }
+  [data-material="crystal"]
+    :is(
+      .app-shell.theme-light,
+      .theme-variant-light :is(body, .app-toast, .checkout-preview-overlay)
+    ) {
+    --glass-fill: var(--material-fill, 44%);
+    --glass-line: rgb(255 255 255 / 85%);
+    --glass-sheen: linear-gradient(
+      165deg,
+      rgb(255 255 255 / 42%),
+      rgb(255 255 255 / 10%) 28%,
+      rgb(255 255 255 / 4%) 72%,
+      rgb(255 255 255 / 24%)
+    );
+    --glass-rim:
+      inset 1px 1.5px 0.5px #fff, inset -1px -1px 0.5px rgb(90 100 160 / 26%),
+      inset 2.5px 0 1px rgb(255 90 180 / 34%), inset -2.5px 0 1px rgb(40 170 255 / 45%),
+      inset 0 -2px 1px rgb(255 175 60 / 36%), inset 0 -6px 8px -6px rgb(50 60 130 / 26%),
+      inset 0 6px 8px -7px #fff;
+    --glass-drop: 0 18px 36px -16px rgb(30 40 80 / 32%), 0 2px 6px rgb(30 40 80 / 10%);
+  }
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="home.banner"],
+      [data-part="support.ticket"],
+      [data-part-base="dialog"],
+      [data-part-base="sheet"],
+      [data-part="nav"]:where(:not(.home-sections, .nav-sheet-menu, .nav-fab-menu)),
+      .nav-sheet,
+      .nav-head-button,
+      .nav-sheet-toggle,
+      [data-part="nav.tile"],
+      [data-part="nav.item"]:where(.nav-fab-fan > :not([data-nav-active="pill"] .active)),
+      .settings-row,
+      .app-toast,
+      [data-part-base="button"]:where(
+        :is(.btn-secondary, .btn-outline):not(
+          :is([data-part-base="card"], [data-part-base="dialog"], [data-part-base="sheet"]) *
+        )
+      ),
+      [data-part-base="field"]:where(:not(.ticket-composer *))
+    ) {
+    border-color: var(--glass-line);
+    background: var(--glass-sheen), var(--glass-body);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-colour))
+      brightness(var(--glass-light));
+    box-shadow: var(--glass-rim), var(--theme-shadow, var(--glass-drop));
+    --accent: var(--glass-accent);
+    --accent-readable: var(--glass-accent);
+    --muted: var(--glass-muted);
+    --dim: var(--glass-muted);
+  }
+  :is([data-material="glass"], [data-material="crystal"])
+    :is([data-part-base="button"].btn-primary, [data-part-base="chip"]) {
+    --accent: var(--accent-own);
+  }
+  /* Quiet words of the servers' state are quiet by their opacity: over glass it lets the shape
+     under the card into them. There they have the grey made for glass. */
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(
+      .server-status-card-copy small,
+      .status-topbar p,
+      .status-overview p,
+      .status-message p,
+      .status-incident :is(p, span),
+      .status-item-name small,
+      .status-metrics small,
+      .status-footer small
+    ) {
+    color: var(--glass-muted);
+    opacity: 1;
+  }
+  /* The stub of a ticket is lit as a button is: a tint of the accent darkened it by day. */
+  :is([data-material="glass"], [data-material="crystal"]) .code-ticket-stub {
+    background: var(--glass-soft);
+  }
+  /* So has the state of a request: its colour, nearer to the text. */
+  :is([data-material="glass"], [data-material="crystal"]) .ticket-status-badge--awaiting_user {
+    color: color-mix(in srgb, var(--info-text) 50%, var(--text));
+  }
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(.ticket-status-badge--open, .ticket-status-badge--awaiting_admin) {
+    color: color-mix(in srgb, var(--accent-readable) 50%, var(--text));
+  }
+  /* By day a white field on white glass has no edge of its own: it takes the outline the core
+     gives every control (--control-border). */
+  :is([data-material="glass"], [data-material="crystal"]):not([data-border-color])
+    :is(.theme-light, .theme-variant-light > body > .dialog)
+    [data-part-base="field"]:not([data-palette] *) {
+    border-color: color-mix(in srgb, var(--text) 56%, var(--panel));
+  }
+  /* A box that waits to fade cuts the glass in it off from the page: nothing blurs or dims. */
+  :is([data-material="glass"], [data-material="crystal"]) .motion-enter-card {
+    will-change: auto;
+  }
+  :is([data-material="glass"], [data-material="crystal"]) .auth-mode-panel {
+    animation-fill-mode: backwards;
+  }
+  /* The current item filled with the accent keeps the accent its text was made for. */
+  :is([data-material="glass"], [data-material="crystal"])
+    [data-part="nav.item"].active:where([data-nav-active="pill"] *) {
+    --accent: var(--accent-own);
+  }
+  /* A window and the open menu lie over the darkened page and a notice over any text: denser, so
+     none turns grey or mixes with the words under it. The owner's density holds for them too. */
+  :is([data-material="glass"], [data-material="crystal"])
+    :is([data-part-base="dialog"], [data-part-base="sheet"], .nav-sheet, .app-toast) {
+    --glass-body: color-mix(
+      in srgb,
+      var(--glass-tint) max(var(--glass-fill), var(--glass-window)),
+      transparent
+    );
+  }
+  /* Inside a surface: a light fill, no second blur. */
+  :is([data-material="glass"], [data-material="crystal"])
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part-base="dialog"],
+      [data-part-base="sheet"],
+      .settings-row
+    )
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="support.ticket"],
+      [data-part-base="field"],
+      .settings-row,
+      .btn-secondary,
+      .btn-outline
+    ),
+  :is([data-material="glass"], [data-material="crystal"])
+    .ticket-composer
+    [data-part-base="field"] {
+    border-color: var(--glass-soft-line);
+    background: var(--glass-soft);
+    backdrop-filter: none;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  }
+  /* By day the light fill of a button, a row or a request on a light card has no edge of its
+     own: «Copy» was a bare word. A thin line of the text's colour gives it one. */
+  :is([data-material="glass"], [data-material="crystal"]):not([data-border-color])
+    :is(.theme-light, .theme-variant-light > body > .dialog)
+    :is([data-part-base="card"], [data-part-base="dialog"], [data-part-base="sheet"])
+    :is(.btn-secondary, .btn-outline, .settings-row, [data-part="support.ticket"]) {
+    border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+  /* The rows of «Settings» are the group itself: a fill of their own stood out of its corners. */
+  :is([data-material="glass"], [data-material="crystal"])
+    [data-part="settings.group"]
+    > .settings-row {
+    background: transparent;
+    box-shadow: none;
+  }
+  :is([data-material="glass"], [data-material="crystal"]) [data-part-base="button"].btn-primary {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 45%),
+      0 8px 24px -6px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :is([data-material="glass"], [data-material="crystal"])
+      :is(body, .app-shell, .app-toast, .checkout-preview-overlay) {
+      --glass-fill: 90%;
+    }
+  }
+
+  /* On a phone every payment of the history is a card of its own (PaymentHistoryScreen.svelte). */
+  @media (max-width: 720px) {
+    [data-material="tint"] .payment-history-list tr.ph-row {
+      border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+      background: color-mix(in srgb, var(--accent) 14%, var(--role-surface-raised, var(--panel)));
+      --muted: var(--tint-muted);
+      --dim: var(--tint-dim);
+    }
+    [data-material="outline"] .payment-history-list tr.ph-row {
+      border-color: var(--accent);
+      background: var(--button-ground, transparent);
+    }
+    :is([data-material="glass"], [data-material="crystal"]) .payment-history-list tr.ph-row {
+      border-color: var(--glass-line);
+      background: var(--glass-sheen), var(--glass-body);
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-colour))
+        brightness(var(--glass-light));
+      box-shadow: var(--glass-rim), var(--theme-shadow, var(--glass-drop));
+      --accent: var(--glass-accent);
+      --accent-readable: var(--glass-accent);
+      --muted: var(--glass-muted);
+      --dim: var(--glass-muted);
+    }
+  }
+
+  /* The surfaces of Windows 95 under a material of the theme. Its page is a bright desktop: the
+     windows of «Outline» stand on the grey of its panels. Its white fields give their place to
+     glass, and with them goes the black they were written in. */
+  [data-look-surface="win95"][data-material="outline"]
+    :is(
+      [data-part="nav"]:where(:not(.home-sections, .nav-sheet-menu, .nav-fab-menu)),
+      [data-part-base="dialog"],
+      [data-part-base="sheet"],
+      .nav-sheet,
+      .nav-head-button,
+      .nav-sheet-toggle
+    ) {
+    background: var(--role-surface-raised, var(--panel));
+  }
+  [data-look-surface="win95"]:is([data-material="glass"], [data-material="crystal"])
+    [data-part-base="field"] {
+    color: var(--text);
+  }
+  [data-look-surface="win95"]:is([data-material="glass"], [data-material="crystal"])
+    [data-part-base="field"]::placeholder {
+    color: var(--glass-muted);
+  }
+
+  /* ASCII writes the open tab in the page's colour on a fill of its own: glass keeps that fill,
+     its faint wash left black letters on dark grey. */
+  [data-look-surface="ascii"]:is([data-material="glass"], [data-material="crystal"]):not(
+      [data-nav-active]
+    )
+    .bottom-nav
+    button.active {
+    background: var(--terminal-bright, var(--accent-own, var(--accent)));
+  }
+
+  /* Keys: a flat face over a darker lower edge, the button's own bottom border, so the edge
+     follows its corners and its height stays. A press sinks the face on the edge. After the
+     glass and the shadows: a key keeps its edge under both. The edge of a grey key stays
+     lighter than a dark card, or the key looks cut off at the bottom. */
+  [data-button-fill="raised"] {
+    --key-edge: 5px;
+  }
+  [data-button-fill="raised"]
+    [data-part-base="button"]:is(.btn-primary, .btn-secondary, .btn-outline):not(
+      .btn-square,
+      .btn-square-sm,
+      .btn-icon
+    ) {
+    --key-face: color-mix(in srgb, var(--text) 20%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--key-face) 88%, var(--text));
+    border-bottom: var(--key-edge) solid color-mix(in srgb, var(--key-face) 64%, black);
+    background: var(--key-face);
+    transition:
+      transform 90ms ease-out,
+      border-width 90ms ease-out,
+      filter var(--motion-base, 160ms) ease-out;
+  }
+  [data-button-fill="raised"] [data-part-base="button"].btn-primary:not(.btn-square, .btn-icon) {
+    --key-face: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 82%, white);
+    border-bottom-color: color-mix(in srgb, var(--accent) 58%, black);
+    color: var(--accent-contrast);
+  }
+  [data-button-fill="raised"]
+    :is(.theme-light, .theme-variant-light)
+    [data-part-base="button"]:is(.btn-secondary, .btn-outline):not(.btn-square, .btn-icon) {
+    --key-face: color-mix(in srgb, var(--text) 5%, var(--panel));
+    border-bottom-color: color-mix(in srgb, var(--key-face) 74%, black);
+  }
+  [data-button-fill="raised"]:is([data-material="glass"], [data-material="crystal"])
+    [data-part-base="button"]:is(.btn-secondary, .btn-outline):not(.btn-square, .btn-icon) {
+    border-color: var(--glass-line);
+    border-bottom-color: rgb(0 0 0 / 46%);
+    background: var(--glass-sheen), var(--glass-body);
+  }
+  [data-button-fill="raised"]
+    [data-part-base="button"]:is(.btn-primary, .btn-secondary, .btn-outline):not(
+      .btn-square,
+      .btn-square-sm,
+      .btn-icon
+    ):active:not(:disabled) {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+  [data-button-fill="raised"][data-motion="none"] [data-part-base="button"]:active:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+
+  /* Brackets at the corners instead of the line around, in its width and colour. The colour
+     is given to the surface itself: glass shifts the accent there. A block with an outline of
+     its own ([data-outline], theme-composition.css) keeps that line and has no brackets. */
+  [data-border-style="corners"][data-border-style]
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"],
+      [data-part="support.ticket"],
+      [data-part="home.banner"]
+    ):where(:not([data-outline] > *, [data-outline] > .extension-content *)) {
+    position: relative;
+    /* A card clips at its inner edge: the brackets stand in the place of its border. */
+    border-width: 0;
+    --corner-width: var(--theme-border-width, 2px);
+    --corner-color: color-mix(in srgb, var(--text) 52%, transparent);
+  }
+  [data-border-style="corners"][data-border-color="border"]
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"],
+      [data-part="support.ticket"],
+      [data-part="home.banner"]
+    ) {
+    --corner-color: var(--border-strong);
+  }
+  [data-border-style="corners"][data-border-color="text"]
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"],
+      [data-part="support.ticket"],
+      [data-part="home.banner"]
+    ) {
+    --corner-color: var(--text);
+  }
+  [data-border-style="corners"][data-border-color="accent"]
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"],
+      [data-part="support.ticket"],
+      [data-part="home.banner"]
+    ) {
+    --corner-color: var(--accent);
+  }
+  [data-border-style="corners"][data-border-style]
+    :is(
+      [data-part-base="card"],
+      [data-part="tile"],
+      [data-part="support.topic"],
+      [data-part="nav.tile"],
+      [data-part="support.ticket"],
+      [data-part="home.banner"]
+    ):where(:not([data-outline] > *, [data-outline] > .extension-content *))::after {
+    /* As long as the rounding and a little of each side. Down the side no more than a third
+       of the card, so a low one keeps a gap, but never less than the rounding itself. */
+    --corner: calc(var(--role-radius-card, var(--radius, 8px)) + 10px);
+    --corner-side: max(var(--corner) - 9px, min(var(--corner), 33%));
+    --bit: linear-gradient(#000 0 0);
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    border: var(--corner-width) solid var(--corner-color);
+    border-radius: inherit;
+    mask:
+      var(--bit) 0 0 / var(--corner) var(--corner-side) no-repeat,
+      var(--bit) 100% 0 / var(--corner) var(--corner-side) no-repeat,
+      var(--bit) 0 100% / var(--corner) var(--corner-side) no-repeat,
+      var(--bit) 100% 100% / var(--corner) var(--corner-side) no-repeat;
+  }
+}
+
+/* Words on a tinted surface. */
+@layer core.looks {
+  /* A tint takes some of the contrast of the quiet words: on it they are nearer to the text.
+     The windows of a template with a palette of its own keep its ink. */
+  [data-material="tint"] :is(body, .app-shell, .checkout-preview-overlay) {
+    --tint-muted: color-mix(in srgb, var(--muted) 78%, var(--text));
+    --tint-dim: color-mix(in srgb, var(--dim) 50%, var(--text));
+  }
+  [data-material="tint"]
+    :is(
+      :is(
+        [data-part-base="card"],
+        [data-part="tile"],
+        [data-part="support.topic"],
+        [data-part="nav.tile"]
+      ),
+      [data-part-base="dialog"]:not([data-palette]),
+      [data-part-base="sheet"]:not([data-palette])
+    ) {
+    --muted: var(--tint-muted);
+    --dim: var(--tint-dim);
+  }
+  /* The accent as small print on a chosen row and beside it: by day the accent made to read. */
+  :is([data-material="tint"], [data-material="outline"]):not(
+      [data-look-surface="win95"],
+      [data-look-surface="ascii"]
+    )
+    .theme-light
+    :is(
+      .option-row-meta :is(em, .promo-price-pair),
+      .tariff-action-meta em,
+      .change-email-step,
+      .partner-kicker
+    ) {
+    color: var(--accent-readable, var(--accent));
+  }
+}
+
+/* On a computer the key that disconnects a device is an icon in the corner of its card, beside
+   the pencil: a square of its own size without a shadow, whatever the buttons are. */
+@layer core.looks {
+  @media (min-width: 1024px) {
+    [data-button-height] .device-card .device-disconnect-button.btn {
+      min-height: 38px;
+    }
+    :is([data-button-shadow="card"], [data-button-shadow="own"])
+      .device-card
+      .device-disconnect-button.btn {
+      margin: 0;
+      box-shadow: none;
+    }
+    /* The pencil beside it has no border of the theme either. */
+    :is([data-border-width], [data-border-color]):not([data-button-fill="raised"])
+      .device-card
+      .device-disconnect-button.btn {
+      border-width: revert-layer;
+      border-style: revert-layer;
+      border-color: revert-layer;
+    }
+  }
+}
+
+/* Windows and the partner's screen under a theme's own sizes. The core's rows there were made
+   for a button of 46 px and a short word: a higher button lay over the next row, a wide one
+   left the heading three letters a line. */
+@layer core.looks {
+  [data-button-height] .checkout-promo-action {
+    height: auto;
+  }
+  [data-button-height] .partner-copy-row code {
+    align-content: center;
+  }
+  @media (max-width: 459.98px) {
+    :is(
+        [data-heading-caps="caps"],
+        [data-button-caps="caps"],
+        [data-font-ui],
+        [data-font-display],
+        [data-font-button]
+      )
+      .partner-overview-head.has-actions {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    :is(
+        [data-heading-caps="caps"],
+        [data-button-caps="caps"],
+        [data-font-ui],
+        [data-font-display],
+        [data-font-button]
+      )
+      .partner-overview-head.has-actions
+      > .screen-heading-actions {
+      grid-column: 1 / -1;
+    }
+  }
+  /* A button of an icon alone is as wide as its own icon and line need. */
+  @media (max-width: 350px) {
+    :is([data-icon-size], [data-border-width]) .partner-copy-button.btn {
+      width: auto;
+      padding-inline: 7px;
+    }
+  }
+  /* A window on the whole screen of a computer keeps its content in a column as wide as the
+     window of a phone: a button 1400 px long is no button. */
+  .dialog--page[data-theme-dialog] > .dialog-card {
+    padding-inline: max(20px, var(--content-safe-area-left), calc((100% - 560px) / 2));
+  }
+  /* The check before a trial opens beside the shell, with corners of its own. */
+  [data-radius="roles"] .dialog-card.trial-captcha-dialog {
+    border-radius: var(--radius-card);
+  }
+}

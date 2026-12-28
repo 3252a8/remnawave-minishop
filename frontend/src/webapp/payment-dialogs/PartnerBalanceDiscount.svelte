@@ -8,7 +8,7 @@
   import { Select, Switch } from "$components/ui/primitives.js";
   import { floatingLook, type FloatingLook } from "$lib/webapp/floatingLook.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
-  import { checkoutFrame } from "../checkout/checkoutFrame.js";
+  import { checkoutFrame } from "../parts/checkoutFrame.js";
   import { revealInCheckout } from "../checkout/revealInCheckout.js";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
   import type { Translate } from "$lib/webapp/types.js";

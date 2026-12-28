@@ -1,10 +1,11 @@
 /** Which picture a window shows behind its blocks. */
 import type { CheckoutBackdrop } from "$lib/checkout/layout.js";
-import { automaticPicture } from "$lib/checkout/pictures.js";
+import { automaticPicture } from "$lib/appearance/art/pictures.js";
 import type { ResolvedCheckout } from "$lib/checkout/resolve.js";
 import type { CheckoutTariffOption } from "./checkoutTariffs.js";
 
-type Pictured = Pick<CheckoutTariffOption, "key" | "image">;
+type Pictured = Pick<CheckoutTariffOption, "key" | "image"> &
+  Partial<Pick<CheckoutTariffOption, "figure">>;
 
 /**
  * A tariff's own picture, or one of the set by the tariff's place in the store,
@@ -17,7 +18,8 @@ export function tariffPicture(
   order: readonly string[] = [],
   stage = false
 ): string {
-  if (tariff?.image) return tariff.image;
+  const own = stage ? tariff?.figure || tariff?.image : tariff?.image;
+  if (own) return own;
   const place = tariff ? order.indexOf(tariff.key) : 0;
   return automaticPicture(place < 0 ? order.length : place, stage);
 }
@@ -41,7 +43,7 @@ export function picturedTariffs<T extends Pictured>(
     ...Object.values(layout.scenarios).map((screen) => screen?.backdrop),
   ].find(isPictured);
   return tariffs.map((tariff) =>
-    drawn && !tariff.image
+    drawn && (!tariff.image || (drawn === "object" && tariff.figure))
       ? { ...tariff, image: tariffPicture(tariff, order, drawn === "object") }
       : tariff
   );

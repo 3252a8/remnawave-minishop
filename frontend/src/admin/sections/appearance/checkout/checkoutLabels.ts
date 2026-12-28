@@ -28,23 +28,22 @@ import type {
   CheckoutWindow,
   LocalizedText,
 } from "$lib/checkout/layout";
-import type { GlassName } from "$lib/checkout/glass";
-import { builtinGlassName, builtinPictureName } from "$lib/checkout/pictures";
-import type { CheckoutPictureGroup } from "$lib/admin/checkoutPictureGroups";
+import type { GlassName } from "$lib/appearance/art/glass";
+import { builtinGlassName, builtinPictureName } from "$lib/appearance/art/pictures";
+import type { CheckoutPictureGroup } from "$lib/appearance/art/groups";
 import {
   blockView,
   showsCurrentTariff,
   type OfferedCardFact,
   type TariffPicture,
 } from "$lib/admin/checkoutLayoutEditorBlocks";
-import { localizedValue } from "$lib/admin/checkoutLayoutEditor";
+import { localizedValue } from "$lib/builder/draft";
 import type { UnseenReason } from "$lib/admin/checkoutOrder";
 import type { CheckoutEditorTab } from "$lib/admin/checkoutScreens";
 import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
 import type { CheckoutStepId } from "$lib/checkout/resolve";
 import type { Translate } from "$lib/webapp/types";
 
-export type Option<T extends string = string> = { value: T; label: string; hint?: string };
 /** A tariff of the shop as the editor lists it. */
 export type TariffRow = {
   key: string;
@@ -458,19 +457,12 @@ export function checkoutLabels(at: Translate) {
     facts,
     currentTariffs,
     tariffPictures,
-    uploadedPictures: at("checkout_layout_uploaded"),
-    uploadedPicture: (number: number) => at("checkout_layout_uploaded_named", { number }),
-    deleteUploaded: (name: string) => at("checkout_layout_delete_named", { name }),
     builtins,
     packageList: at("checkout_layout_view_addons_packages"),
   };
 }
 
 export type CheckoutLabels = ReturnType<typeof checkoutLabels>;
-
-export function options<T extends string>(labels: Record<T, string>): Option<T>[] {
-  return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
-}
 
 /** A block view's name on a screen: an add-on purchase lists packages where others have sliders. */
 export function blockViewLabel(

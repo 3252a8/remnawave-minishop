@@ -90,6 +90,7 @@
     >
       <Select.Trigger
         class="payment-method-select-trigger"
+        data-part-base="field"
         aria-label={t("wa_payment_method", {}, "Payment method")}
       >
         <PaymentMethodIcon

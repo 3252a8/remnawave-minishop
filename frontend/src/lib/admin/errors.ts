@@ -27,6 +27,7 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   one_archive_required: "error_theme_archive",
   invalid_theme_manifest: "error_theme_archive",
   invalid_theme_token: "error_theme_archive",
+  invalid_theme_settings: "error_theme_settings",
   invalid_json: "error_theme_archive",
   invalid_collection: "error_theme_archive",
   no_themes_found: "error_theme_archive",

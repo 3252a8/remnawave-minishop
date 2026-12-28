@@ -357,6 +357,7 @@
         >
           <Select.Trigger
             class="install-platform-trigger"
+            data-part-base="field"
             aria-label={t("wa_install_platform", {}, "Platform")}
           >
             <span class="install-platform-trigger-main">
@@ -443,7 +444,7 @@
     >
       {#key selectedPlatformKey}
         {#if hasAppCard}
-          <Card class="install-app-picker" compact>
+          <Card data-part="install.picker" class="install-app-picker" compact>
             {#if recommendedApps.length}
               <section class="install-selector-block" data-install-recommended>
                 <h2 class="install-section-title">
@@ -478,7 +479,7 @@
                 class="install-step-motion motion-enter-card"
                 style={installMotionStyle(stepsDelayOffset + blockIndex)}
               >
-                <Card class="install-step">
+                <Card data-part="install.step" class="install-step">
                   <div
                     class="install-step-icon"
                     style={iconColorStyle(block.svgIconColor)}
@@ -521,7 +522,7 @@
             class="install-subscription-motion motion-enter-card"
             style={installMotionStyle(qrDelayIndex, QR_DELAY_EXTRA_MS)}
           >
-            <Card class="install-subscription-card">
+            <Card data-part="install.subscription" class="install-subscription-card">
               <div class="install-subscription-header">
                 <div class="install-subscription-header-icon" aria-hidden="true">
                   <QrCode size={20} />

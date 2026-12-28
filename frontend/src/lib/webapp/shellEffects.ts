@@ -1,3 +1,4 @@
+import { THEME_SHELL_ATTRIBUTES } from "../theme/looks";
 import {
   reconcileBillingSelection,
   type BillingSelectionInput,
@@ -30,6 +31,8 @@ export function applyThemeDocumentEffects(
 const themeRootProperties = new Set<string>();
 /** Theme classes this module currently owns on the document element. */
 const themeRootClasses = new Set<string>();
+/** Look attributes this module currently owns on the document element. */
+const themeRootAttributes = new Set<string>();
 
 /**
  * Mirrors the shell's theme tokens onto the document element. `.app-shell`
@@ -37,8 +40,14 @@ const themeRootClasses = new Set<string>();
  * what this fixes is everything outside it — the body text colour and surfaces
  * portalled to the body (admin popovers, tooltips), which would otherwise keep
  * resolving tokens from the static dark `:root` palette on a light theme.
+ * The look attributes of a theme built from settings (`data-look-*`,
+ * `data-density`, …) go there too, as the server sets them for the first frame.
  */
-export function applyThemeRootTokens(inlineStyle: string, rootClass = "") {
+export function applyThemeRootTokens(
+  inlineStyle: string,
+  rootClass = "",
+  rootAttributes: Record<string, string> = {}
+) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const applied = new Set<string>();
@@ -69,6 +78,16 @@ export function applyThemeRootTokens(inlineStyle: string, rootClass = "") {
   for (const className of nextClasses) root.classList.add(className);
   themeRootClasses.clear();
   for (const className of nextClasses) themeRootClasses.add(className);
+
+  // The server's first frame may have set attributes this module does not own yet.
+  for (const name of new Set([...themeRootAttributes, ...THEME_SHELL_ATTRIBUTES])) {
+    if (!(name in rootAttributes)) root.removeAttribute(name);
+  }
+  themeRootAttributes.clear();
+  for (const [name, value] of Object.entries(rootAttributes)) {
+    if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+    themeRootAttributes.add(name);
+  }
 }
 
 export function closeDisabledEmailAuthDialogs({

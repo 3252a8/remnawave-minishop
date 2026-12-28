@@ -11,9 +11,9 @@
   } from "$lib/webapp/subscriptionDays.js";
   import { methodSelectable } from "$lib/webapp/tariffs.js";
   import type { PaymentMethodView, PlanView, Translate } from "$lib/webapp/types.js";
-  import { checkoutHaptics } from "$lib/checkout/haptics.js";
+  import { checkoutHaptics } from "$lib/appearance/haptics.js";
   import CheckoutPromoRow from "../CheckoutPromoRow.svelte";
-  import { checkoutFrame } from "../checkout/checkoutFrame.js";
+  import { checkoutFrame } from "../parts/checkoutFrame.js";
   import { checkoutWindows } from "../checkout/checkoutTemplate.svelte.js";
   import { withoutRepeats } from "../checkout/uniqueKeys.js";
   import CheckoutPaymentFallback from "./CheckoutPaymentFallback.svelte";

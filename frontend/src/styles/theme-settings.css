@@ -1,0 +1,1225 @@
+/*
+ * The views of «Settings» a theme chooses (layout.settings, webapp/settings): the profile as
+ * a line or a pass, the account as a panel, as values or as two channels, the language and
+ * the mode as pictures or switches, the shop's buttons in a row or in a showcase, and the
+ * foot. The cards are the theme's: material, border, corners and shadow; the widths of the
+ * views are their own (container queries). Lines of one group stand near each other, groups
+ * of different kinds twice as far apart, as in the views of the subscription.
+ */
+
+/* What the views share. */
+@layer core.looks {
+  .settings-line,
+  .settings-pass,
+  .settings-tile,
+  .settings-values,
+  .settings-channel,
+  .settings-look,
+  .settings-foot {
+    --settings-near: 5px;
+    --settings-apart: 15px;
+    --settings-rule: color-mix(in srgb, var(--text) 13%, transparent);
+    --settings-soft: color-mix(in srgb, var(--text) 7%, transparent);
+    --settings-good: var(--success-text, var(--success, var(--accent)));
+    --settings-warn: var(--warning-text, var(--warning));
+    min-width: 0;
+    color: var(--text);
+  }
+  .theme-light
+    :is(.settings-line, .settings-tile, .settings-values, .settings-channel, .settings-foot) {
+    --settings-warn: color-mix(in srgb, var(--warning-text, var(--warning)) 72%, var(--text));
+  }
+  :is(.settings-tile, .settings-channel) p {
+    margin: 0;
+  }
+  /* On glass by day the quiet words take the colour of the text: over a dark figure behind the
+     card a grey one does not read. A choice stands on a veil of the scheme, not of the text. */
+  .theme-light:is([data-material="glass"], [data-material="crystal"])
+    .card:is(
+      .settings-line,
+      .settings-pass,
+      .settings-tile,
+      .settings-values,
+      .settings-channel,
+      .settings-look,
+      .settings-foot
+    ) {
+    --muted: var(--text);
+  }
+  :is([data-material="glass"], [data-material="crystal"]) .card > * .settings-segments,
+  :is([data-material="glass"], [data-material="crystal"]) .card > .settings-segments {
+    background: color-mix(in srgb, var(--panel) 42%, transparent);
+  }
+  /* A block narrower than its row stands as high as its neighbour. */
+  @media (min-width: 1024px) {
+    .screen-cell:is([data-width="2"], [data-width="3"], [data-width="4"]):has(
+        > :is(.settings-pass, .settings-values, .settings-showcase)
+      ) {
+      align-content: stretch;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .screen-grid[data-screen="settings"]
+      > .screen-cell[data-variant="ticket"]:not([data-width="6"]):has(> .code-ticket) {
+      align-content: stretch;
+    }
+    .screen-grid[data-screen="settings"]
+      > .screen-cell[data-variant="ticket"]
+      > .code-ticket
+      > .code-ticket-sheet {
+      height: 100%;
+    }
+  }
+
+  /* The name of a tile is its button, the whole tile its place. */
+  .settings-open {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .settings-open::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: "";
+  }
+  .settings-open:focus-visible {
+    outline: none;
+  }
+  .settings-open:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  :is(.settings-open, .settings-value-row > strong) > .attention-dot-inline {
+    display: inline-block;
+    margin-inline-start: 7px;
+    vertical-align: middle;
+  }
+  .settings-open:disabled {
+    cursor: default;
+  }
+
+  /* A way to sign in: its mark, or a dashed ring with a plus for one still to link. */
+  .settings-way {
+    position: relative;
+    display: grid;
+    flex: none;
+    width: var(--way);
+    height: var(--way);
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--accent-readable, var(--accent));
+  }
+  .settings-way > svg {
+    display: block;
+  }
+  .settings-way:not([data-linked]) {
+    outline: 1.5px dashed color-mix(in srgb, var(--text) 42%, transparent);
+    outline-offset: -1.5px;
+    background: none;
+    color: var(--text);
+  }
+  /* Its circle is drawn with a margin inside the picture. */
+  .settings-way[data-way="telegram"] {
+    background: none;
+  }
+  .settings-way[data-way="telegram"] > svg {
+    scale: 1.18;
+  }
+  .settings-way[data-way="telegram"]:not([data-linked]) > svg {
+    opacity: 0.45;
+  }
+  .settings-way > i {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: grid;
+    width: clamp(14px, calc(var(--way) * 0.38), 17px);
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent);
+    /* ASCII colours its icons itself: here they lie on that very colour. */
+    --icon-ink: var(--accent-contrast, #001f10);
+    color: var(--icon-ink);
+  }
+  [data-look-surface="ascii"] .settings-scene {
+    --accent: var(--text);
+  }
+  .settings-ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .settings-fact {
+    display: flex;
+    gap: 7px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .settings-fact > svg {
+    flex: none;
+    height: 1.35em;
+  }
+  .settings-fact > span {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .settings-tile--ways > .settings-fact:not(.is-warn) > svg,
+  .settings-fact.is-good > svg {
+    color: var(--settings-good);
+  }
+  .settings-fact.is-warn {
+    color: var(--settings-warn);
+  }
+
+  /* Its amber word over a dark figure behind the glass, by day. */
+  .theme-light:is([data-material="glass"], [data-material="crystal"])
+    .screen-cell:is([data-variant="line"], [data-variant="pass"])
+    > .settings-admin-block
+    > .settings-row-admin
+    strong {
+    color: color-mix(in srgb, var(--warning-text, var(--warning)) 36%, var(--text));
+  }
+  /* The administrator's row under a view of the profile: one low line. */
+  .screen-cell:is([data-variant="line"], [data-variant="pass"]) > .settings-admin-block {
+    gap: 0;
+  }
+  .screen-cell:is([data-variant="line"], [data-variant="pass"])
+    > .settings-admin-block
+    :is(.settings-divider, small) {
+    display: none;
+  }
+  .screen-cell:is([data-variant="line"], [data-variant="pass"])
+    > .settings-admin-block
+    > .settings-row-admin {
+    min-height: 46px;
+  }
+  .screen-cell:is([data-variant="line"], [data-variant="pass"])
+    > .settings-admin-block
+    > .settings-row-admin
+    strong {
+    font-size: 14px;
+    white-space: normal;
+  }
+}
+
+/* The profile (SettingsProfile). */
+@layer core.looks {
+  .settings-balance {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+    border-radius: var(--role-radius-control, var(--radius));
+    background: var(--settings-soft);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  button.settings-balance {
+    cursor: pointer;
+  }
+  .settings-balance > svg {
+    flex: none;
+    color: var(--accent-readable, var(--accent));
+  }
+  /* The balance goes under the name where both do not fit. */
+  .card.settings-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 12px;
+  }
+  .settings-line .settings-avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .settings-line-who {
+    display: grid;
+    flex: 1000 1 136px;
+    gap: 2px;
+    min-width: 0;
+  }
+  .settings-line-who > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-line-who > strong {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .settings-line-who > small {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .settings-line > .settings-balance {
+    flex: 1 0 auto;
+  }
+
+  .card.settings-pass {
+    --slot-width: 64px;
+    --slot-height: 12px;
+    --slot-top: 13px;
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    text-align: center;
+    container-type: inline-size;
+  }
+  .settings-pass-body {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--settings-apart);
+    min-width: 0;
+    padding: 42px 16px 18px;
+  }
+  .settings-pass .settings-avatar {
+    width: 88px;
+    height: 88px;
+    border: 3px solid var(--accent);
+    padding: 3px;
+    background: none;
+  }
+  .settings-pass .settings-avatar > img {
+    border-radius: inherit;
+  }
+  .settings-pass-who {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+  }
+  .settings-pass-name {
+    font-family: var(--font-display, inherit);
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+  }
+  .settings-pass-name.is-cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-pass-who > small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-pass-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 12px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border-top: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+    font-size: 14px;
+    text-align: start;
+  }
+  .settings-pass-strip[data-plan="none"] {
+    border-color: var(--settings-rule);
+    background: var(--settings-soft);
+  }
+  .settings-pass-strip > * {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  /* The slot for the ribbon is cut through the card: what lies behind it shows. The mask goes
+     past the card, so its shadow stays; where a browser keeps it to the card, only that is lost. */
+  .card.settings-pass:not([data-look-surface] *) {
+    mask:
+      url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 12"><rect width="64" height="12" rx="6"/></svg>')
+        50% var(--slot-top) / var(--slot-width) var(--slot-height) no-repeat,
+      linear-gradient(#000 0 0) -80px -80px / calc(100% + 160px) calc(100% + 160px) no-repeat;
+    mask-clip: no-clip;
+    mask-composite: exclude;
+  }
+  .settings-pass-slot {
+    position: absolute;
+    top: var(--slot-top);
+    left: 50%;
+    width: var(--slot-width);
+    height: var(--slot-height);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text) 34%, transparent);
+    translate: -50% 0;
+  }
+  [data-look-surface] .settings-pass-slot {
+    border-radius: 0;
+    background: var(--bg);
+  }
+  @media (min-width: 1024px) {
+    .settings-pass-body {
+      gap: 12px;
+      padding-top: 38px;
+      padding-bottom: 14px;
+    }
+    .settings-pass .settings-avatar {
+      width: 72px;
+      height: 72px;
+    }
+  }
+  @container (max-width: 219.98px) {
+    .settings-pass-body {
+      padding-inline: 10px;
+    }
+    .settings-pass-strip {
+      padding-inline: 12px;
+    }
+    .settings-pass-name {
+      font-size: 20px;
+    }
+  }
+}
+
+/* The account as a panel (SettingsPanel) and the tiles of the shop (SettingsMenu). */
+@layer core.looks {
+  :is(.settings-panel, .settings-showcase) {
+    min-width: 0;
+    container: settings-panel / inline-size;
+  }
+  .settings-panel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--composition-gap);
+  }
+  .card.settings-tile {
+    position: relative;
+    display: grid;
+    align-content: space-between;
+    gap: var(--settings-apart);
+    padding: 13px 14px;
+  }
+  .settings-tile-words {
+    display: grid;
+    gap: var(--settings-near);
+    min-width: 0;
+  }
+  .settings-tile-name,
+  .settings-tile-note {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  .settings-tile-value {
+    font-family: var(--font-display, inherit);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.12;
+    overflow-wrap: break-word;
+  }
+  .settings-tile-value > small {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .settings-tile-value--words {
+    font-size: 19px;
+  }
+  .settings-tile--ways {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .settings-tile--ways > .settings-fact {
+    grid-column: 1 / -1;
+  }
+  .card.settings-tile--notify {
+    align-content: stretch;
+  }
+  .settings-matrix {
+    --mark-place: 24px;
+    --mark-gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(var(--channels), var(--mark-place));
+    align-content: space-between;
+    align-items: center;
+    gap: 12px var(--mark-gap);
+    height: 100%;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .settings-mark {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    justify-self: center;
+    border: 1.5px solid color-mix(in srgb, var(--text) 45%, transparent);
+    border-radius: 50%;
+  }
+  /* The name of the tile beside the marks of the channels; a name too wide for that in the
+     font of the theme stands over them. */
+  .settings-matrix-head {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px var(--mark-gap);
+  }
+  .settings-matrix-channels {
+    display: grid;
+    grid-auto-columns: var(--mark-place);
+    grid-auto-flow: column;
+    gap: var(--mark-gap);
+    justify-items: center;
+    margin-inline-start: auto;
+  }
+  .settings-mark[data-on] {
+    border-color: var(--accent);
+    background: var(--accent);
+    /* ASCII colours its icons itself: here they lie on that very colour. */
+    --icon-ink: var(--accent-contrast, #001f10);
+    color: var(--icon-ink);
+  }
+  /* What only does something: an icon, a word and an arrow. Two of them share a row. */
+  .settings-panel-low {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: var(--composition-gap);
+  }
+  .settings-panel-low:not(:has(> *)) {
+    display: none;
+  }
+  .card.settings-tile--low {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  .settings-tile--low > svg:first-child {
+    color: var(--accent-readable, var(--accent));
+  }
+  .settings-tile--low > svg:last-child {
+    color: var(--muted);
+  }
+  /* Without the notifications the plan takes the row. */
+  .settings-tile--ways + .settings-tile--plan {
+    grid-column: 1 / -1;
+  }
+
+  .settings-showcase,
+  .settings-showcase-grid {
+    height: 100%;
+  }
+  .settings-showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--composition-gap);
+  }
+  .card.settings-shop {
+    align-content: end;
+    min-height: 84px;
+    /* A long name begins under the icon, not over it. */
+    padding: 52px 14px 12px;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .settings-shop:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .settings-shop > .settings-open {
+    max-width: 84%;
+  }
+  .settings-shop-icon {
+    position: absolute;
+    top: -14px;
+    right: -12px;
+    color: var(--accent-readable, var(--accent));
+    opacity: 0.3;
+    rotate: -10deg;
+  }
+  .settings-shop-icon > svg {
+    display: block;
+    width: 64px;
+    height: 64px;
+    stroke-width: 1.5;
+  }
+
+  @container settings-panel (max-width: 339.98px) {
+    .settings-tile--ways {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-tile--low > svg:last-child {
+      display: none;
+    }
+    .settings-tile-value {
+      font-size: 21px;
+    }
+    .settings-matrix {
+      --mark-place: 22px;
+      --mark-gap: 4px;
+    }
+  }
+  /* A third of a row or half a small phone: one under another. */
+  @container settings-panel (max-width: 279.98px) {
+    .settings-panel-grid,
+    .settings-showcase-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-panel-grid > *,
+    .settings-showcase-grid > * {
+      grid-column: 1 / -1;
+    }
+  }
+  /* A whole row: all of them side by side, what only does something as high as the rest. */
+  @container settings-panel (min-width: 760px) {
+    .settings-panel-grid {
+      grid-auto-columns: minmax(0, 1.35fr);
+      grid-auto-flow: column;
+      grid-template-rows: 1fr;
+      grid-template-columns: minmax(0, 2fr);
+    }
+    .settings-panel-grid > * {
+      grid-column: auto;
+    }
+    .settings-panel-low {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-tile--ways {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .card.settings-tile--low:only-child {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: space-between;
+      padding: 14px;
+    }
+    .settings-tile--low:only-child > svg:first-child {
+      width: 28px;
+      height: 28px;
+    }
+    .settings-tile--low > svg:last-child {
+      display: none;
+    }
+    .settings-showcase-grid {
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+    .settings-shop:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+  }
+}
+
+/* The rows with a value at the end (SettingsRows, the switches of SettingsLook). */
+@layer core.looks {
+  .card.settings-values {
+    display: grid;
+    padding: 0;
+    overflow: hidden;
+    container: settings-values / inline-size;
+  }
+  .settings-value-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    text-align: start;
+  }
+  button.settings-value-row {
+    cursor: pointer;
+  }
+  .settings-values > * + * {
+    border-top: 1px solid var(--settings-rule);
+  }
+  .settings-value-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--accent-readable, var(--accent));
+  }
+  .settings-value-row > svg {
+    flex: none;
+    color: var(--muted);
+  }
+  .settings-value-row > strong {
+    flex: 1 1 0;
+    min-width: min-content;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  .settings-value-row > small {
+    display: grid;
+    flex: 0 1 auto;
+    justify-items: end;
+    max-width: 58%;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.35;
+    text-align: end;
+  }
+  .settings-value-row > small.is-warn {
+    color: var(--settings-warn);
+    font-weight: 600;
+  }
+  .settings-value-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  @media (hover: hover) {
+    button.settings-value-row:hover:not(:disabled) {
+      background: var(--surface-hover);
+    }
+  }
+  .settings-values > .settings-row {
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  /* No room for the word and the value in a line: the value goes under the word. */
+  @container settings-values (max-width: 299.98px) {
+    .settings-value-row:has(> :is(small, .settings-ways, .settings-segments)) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 4px;
+    }
+    .settings-value-row > :is(small, .settings-ways, .settings-segments) {
+      grid-row: 2;
+      grid-column: 2;
+      justify-items: start;
+      max-width: none;
+      text-align: start;
+    }
+    .settings-value-row > :is(small, .settings-ways) + svg {
+      grid-row: 1;
+      grid-column: 3;
+    }
+    .settings-value-row > .settings-segments {
+      grid-column: 1 / -1;
+    }
+  }
+  @container settings-values (min-width: 480px) {
+    .settings-value-row {
+      gap: 14px;
+      padding-inline: 18px;
+      font-size: 15px;
+    }
+    .settings-value-row > small {
+      font-size: 14px;
+    }
+    .settings-value-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--settings-soft);
+    }
+  }
+
+  /* A choice of two or three on the screen itself. */
+  .settings-segments {
+    display: flex;
+    gap: 3px;
+    min-width: 0;
+    padding: 3px;
+    border-radius: var(--role-radius-control, var(--radius));
+    background: var(--settings-soft);
+  }
+  .settings-segments > button {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 38px;
+    place-items: center;
+    padding: 4px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--role-radius-control, var(--radius));
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .settings-segments--icons > button {
+    min-width: 44px;
+    padding: 4px 0;
+  }
+  .settings-segments > button[aria-checked="true"] {
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--text);
+  }
+  .settings-segments > button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* Telegram and the email side by side (SettingsChannels). */
+@layer core.looks {
+  .settings-channels {
+    min-width: 0;
+    container: settings-channels / inline-size;
+  }
+  .settings-channels-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--composition-gap);
+  }
+  .settings-channels-rest,
+  .settings-channels-grid[data-columns="1"] > * {
+    grid-column: 1 / -1;
+  }
+  .card.settings-channel {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 10px;
+    padding: 14px;
+  }
+  .card.settings-channel.is-free {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--text) 42%, transparent);
+  }
+  /* Glass draws an edge of its own; the dashes would lie over it. */
+  :is([data-material="glass"], [data-material="crystal"]) .card.settings-channel.is-free {
+    border-style: revert-layer;
+    border-color: revert-layer;
+  }
+  .settings-channel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .settings-channel-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .settings-channel-ok > svg {
+    color: var(--settings-good);
+  }
+  .settings-channel-who {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    min-width: 0;
+  }
+  .settings-channel-who > strong {
+    font-size: 17px;
+    line-height: 1.2;
+  }
+  .settings-channel-who > span,
+  .settings-channel-to {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-channel-who > p:not(.settings-fact) {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .settings-channel-who > .settings-fact {
+    margin-top: 4px;
+  }
+  .settings-channel-switches {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    margin-top: 2px;
+    padding-top: 10px;
+    border-top: 1px solid var(--settings-rule);
+  }
+  .settings-channel-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 38px;
+    font-size: 14px;
+    font-weight: 550;
+    line-height: 1.25;
+  }
+  .settings-channel-switch > span {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .settings-channel-switch > button {
+    flex: none;
+  }
+  .settings-channel > .btn {
+    width: 100%;
+    min-height: 42px;
+  }
+  .settings-channels-error {
+    margin: var(--composition-gap) 0 0;
+    padding: 10px 14px;
+    border: 1px solid var(--danger-border, var(--danger));
+    border-radius: var(--role-radius-card, var(--radius));
+    background: color-mix(in srgb, var(--danger) 14%, var(--role-surface-raised, var(--panel)));
+    color: var(--danger-text, var(--danger));
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .settings-channels-error:empty {
+    display: none;
+  }
+  @container settings-channels (max-width: 279.98px) {
+    .settings-channels-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container settings-channels (min-width: 760px) {
+    .settings-channels-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.35fr);
+    }
+    .settings-channels-grid > * {
+      grid-column: auto;
+    }
+    .settings-channels-grid[data-columns="1"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    }
+    .settings-channels-grid[data-columns="1"] > * {
+      grid-column: auto;
+    }
+    .settings-channels-grid[data-columns="0"] > * {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* The mode as pictures of the cabinet (SettingsLook). */
+@layer core.looks {
+  .card.settings-look {
+    display: grid;
+    align-content: space-between;
+    gap: var(--settings-apart);
+    padding: 14px;
+    container-type: inline-size;
+  }
+  .settings-scenes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .settings-scenes > button {
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--role-radius-tile, var(--radius));
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .settings-scenes > button[aria-checked="true"] {
+    color: var(--text);
+  }
+  .settings-scenes > button:focus-visible {
+    outline: none;
+  }
+  .settings-scene-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1.36;
+    border-radius: var(--role-radius-tile, var(--radius));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+    overflow: hidden;
+  }
+  .settings-scenes > button[aria-checked="true"] > .settings-scene-frame {
+    box-shadow: 0 0 0 2.5px var(--accent);
+  }
+  .settings-scenes > button:focus-visible > .settings-scene-frame {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .settings-scene-frame > b {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    display: grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent);
+    /* ASCII colours its icons itself: here they lie on that very colour. */
+    --icon-ink: var(--accent-contrast, #001f10);
+    color: var(--icon-ink);
+  }
+  .settings-scene {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+  }
+  .settings-scene + .settings-scene {
+    clip-path: polygon(0 0, 66% 0, 34% 100%, 0 100%);
+  }
+  .settings-scene > i {
+    position: absolute;
+    inset: 10% 66% auto 8%;
+    height: 7%;
+    border-radius: 9px;
+    background: var(--text);
+  }
+  .settings-scene > i:nth-child(2) {
+    inset: 25% 8% auto;
+    height: 34%;
+    border-radius: calc(var(--radius) * 0.6);
+    background:
+      radial-gradient(circle closest-side, var(--accent) 92%, transparent) 8% 50% / 18% 46%
+        no-repeat,
+      linear-gradient(var(--text) 0 0) 50% 36% / 38% 13% no-repeat,
+      linear-gradient(color-mix(in srgb, var(--text) 50%, transparent) 0 0) 41% 70% / 26% 11%
+        no-repeat,
+      var(--panel);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .settings-scene > i:nth-child(3) {
+    inset: 68% 8% auto;
+    height: 17%;
+    border-radius: calc(var(--radius) * 0.5);
+    background: var(--accent);
+  }
+  .settings-look > .settings-row {
+    padding-inline: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  @container (min-width: 400px) {
+    .settings-scene-frame {
+      aspect-ratio: 1.6;
+    }
+  }
+}
+
+/* The shop's buttons in a row (SettingsMenu). */
+@layer core.looks {
+  .settings-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .settings-chips > .btn {
+    flex: 1 1 auto;
+    gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 14px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .settings-chips > .btn > span {
+    min-width: 0;
+    overflow-wrap: break-word;
+    /* A name in two lines stays by its icon. */
+    text-align: start;
+  }
+  .settings-chips > .btn > svg {
+    flex: none;
+    color: var(--accent-readable, var(--accent));
+  }
+}
+
+/* The foot (SettingsFoot). */
+@layer core.looks {
+  .card.settings-foot {
+    padding: 0;
+    overflow: hidden;
+    container: settings-foot / inline-size;
+  }
+  /* Side by side while each has room for its longest word in the font of the theme. The line
+     over the first row and the one before the first of a row are cut off. */
+  .settings-foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+  .settings-foot-links > button {
+    display: grid;
+    flex: 1 1 0;
+    align-content: start;
+    justify-items: center;
+    gap: 7px;
+    min-width: min-content;
+    margin: -1px 0 0 -1px;
+    padding: 13px 8px 12px;
+    border: solid var(--settings-rule);
+    border-width: 1px 0 0 1px;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: break-word;
+    cursor: pointer;
+  }
+  .settings-foot-links svg {
+    color: var(--accent-readable, var(--accent));
+  }
+  .settings-foot-end {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+  }
+  .settings-foot-links + .settings-foot-end {
+    border-top: 1px solid var(--settings-rule);
+  }
+  .settings-foot-documents {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 20px;
+    min-width: 0;
+  }
+  .settings-foot-end :is(a, button, [role="status"]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: start;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .settings-foot-end :is(a, button) {
+    cursor: pointer;
+  }
+  .settings-foot-end > .settings-foot-out {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .settings-foot :is(a, button):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .settings-foot-links > button:hover {
+      background: var(--surface-hover);
+    }
+    .settings-foot-end :is(a, button):hover {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+  /* Half a phone: a word a line. */
+  @container settings-foot (max-width: 259.98px) {
+    .settings-foot-links > button {
+      flex-basis: 100%;
+      grid-auto-flow: column;
+      align-items: center;
+      justify-content: start;
+      min-width: 0;
+      text-align: start;
+    }
+    .settings-foot-links span {
+      min-width: 0;
+    }
+    .settings-foot-end {
+      flex-wrap: wrap;
+    }
+  }
+  /* A whole row: the help, the documents and the way out in one line. */
+  @container settings-foot (min-width: 760px) {
+    .settings-foot-sheet {
+      display: grid;
+      grid-template-columns: fit-content(68%) minmax(0, 1fr);
+    }
+    .settings-foot-links {
+      flex-wrap: nowrap;
+    }
+    .settings-foot-links > button {
+      flex-basis: auto;
+      grid-auto-flow: column;
+      align-content: center;
+      align-items: center;
+      padding: 14px 18px;
+      text-align: start;
+    }
+    .settings-foot-end {
+      grid-column: 2;
+      align-items: center;
+      padding-inline: 18px;
+    }
+    .settings-foot-links + .settings-foot-end {
+      border-top: 0;
+      border-inline-start: 1px solid var(--settings-rule);
+    }
+    .settings-foot-end:only-child,
+    .settings-foot-links:only-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

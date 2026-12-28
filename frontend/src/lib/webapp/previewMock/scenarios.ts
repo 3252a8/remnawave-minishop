@@ -9,6 +9,8 @@ import type { PreviewThemesCatalog } from "./types";
 import { applyPaymentProvidersDemo } from "./paymentProviders";
 import { applyCheckoutTariffsDemo } from "./checkoutLayoutDemo.js";
 import { applyTariffLimitsDemo } from "./tariffLimits.js";
+import { applyThemeScreensDemo, withDemoActivity } from "./themeScreensDemo";
+import { INACTIVE_SUBSCRIPTION_FIELDS } from "../previewCustomer";
 
 // The generated dataset is treated as a loose record: scenario code probes
 // optional fields that older snapshots may not carry.
@@ -110,6 +112,14 @@ function applyPaymentPurchasesScenario(): void {
   );
 }
 
+/** The demo's devices with their activity (`themeScreensDemo.ts`). */
+function demoDevices(devices: Record<string, unknown> | undefined) {
+  const list = Array.isArray(devices?.devices)
+    ? (devices.devices as Record<string, unknown>[])
+    : [];
+  return { ...devices, devices: withDemoActivity(list) };
+}
+
 export function applyDemoDataset(): void {
   const storedLanguage = readStoredDemoLanguage();
   const demoUser = withDemoAvatar(
@@ -139,7 +149,7 @@ export function applyDemoDataset(): void {
       ...(DATASET.currentSubscription || DEV_MOCK.data.subscription),
       topup_always_available: true,
     },
-    devices: DATASET.devices || DEV_MOCK.data.devices,
+    devices: demoDevices(DATASET.devices || DEV_MOCK.data.devices),
     plans: DATASET.plans || DEV_MOCK.data.plans,
     payment_methods: DATASET.paymentMethods || DEV_MOCK.data.payment_methods,
     referral: {
@@ -188,25 +198,11 @@ function applyInactiveSubscriptionScenario({ trialAvailable = false } = {}): voi
   DEV_MOCK.data.settings.trial_block_reason = "";
   DEV_MOCK.data.settings.trial_duration_days = 5;
   DEV_MOCK.data.settings.trial_traffic_limit_gb = 10;
+  // The same fields the theme editor's preview gives a customer whose subscription ended.
   DEV_MOCK.data.subscription = {
     ...DEV_MOCK.data.subscription,
-    active: false,
-    status: "INACTIVE",
+    ...INACTIVE_SUBSCRIPTION_FIELDS,
     remaining_text: "Подписка не активна",
-    end_date_text: "",
-    days_left: 0,
-    config_link: null,
-    connect_url: null,
-    panel_short_uuid: "",
-    install_share_token: "",
-    install_share_url: "",
-    traffic_used: "0 B",
-    traffic_limit: "0 GB",
-    traffic_used_bytes: 0,
-    traffic_limit_bytes: 0,
-    premium_used_bytes: 0,
-    premium_limit_bytes: 0,
-    premium_is_limited: false,
   };
   DEV_MOCK.data.settings.my_devices_enabled = true;
   DEV_MOCK.data.devices = {
@@ -266,6 +262,7 @@ export function applyPreviewMock(kind: unknown): void {
     .trim()
     .toLowerCase();
 
+  if (applyThemeScreensDemo(mode)) return;
   if (mode === "tariff-limits" || mode === "tariff-limits-purchase") {
     applyTariffLimitsDemo();
     if (mode === "tariff-limits-purchase") {
@@ -326,6 +323,55 @@ export function applyPreviewMock(kind: unknown): void {
       enabled: true,
       config: INSTALL_GUIDES_CONFIG,
     };
+    return;
+  }
+
+  // Auto renewal on the compact home: the compact view is the active theme's.
+  if (mode === "auto-renew-compact") {
+    applyPreviewMock("auto-renew");
+    applyPreviewMock("compact");
+    return;
+  }
+
+  // Every part of the home subscription at once, for the check of theme settings
+  // (e2e/theme-visible-effects.spec.ts): a tariff with auto renewal, and the balance.
+  if (mode === "theme-home") {
+    applyPreviewMock("auto-renew");
+    DEV_MOCK.data.settings.user_balance_enabled = true;
+    setUserBalanceScenario(true);
+    // The last paid period, for the bar of the term.
+    DEV_MOCK.data.subscription.last_paid_duration_days = 30;
+    return;
+  }
+
+  // The states of the customer a theme's hero has a picture for (visibleEffects.json).
+  if (["theme-ended", "theme-expiring", "theme-trial", "theme-low"].includes(mode)) {
+    applyPreviewMock("theme-home");
+    const sub = DEV_MOCK.data.subscription;
+    if (mode === "theme-low") {
+      sub.traffic_used_bytes = Math.round(Number(sub.traffic_limit_bytes) * 0.85);
+      return;
+    }
+    if (mode === "theme-ended") Object.assign(sub, { active: false, status: "EXPIRED" });
+    else if (mode === "theme-trial") sub.is_trial = true;
+    else sub.end_date = new Date(Date.now() + 10 * 3_600_000).toISOString();
+    return;
+  }
+
+  // The subscriptions the views of the home screen are hardest for: a name of long words, one
+  // without an end or a limit, and a customer who never had one.
+  if (["theme-long", "theme-endless", "theme-none"].includes(mode)) {
+    applyPreviewMock(mode === "theme-none" ? "inactive" : "theme-home");
+    const sub = DEV_MOCK.data.subscription;
+    if (mode === "theme-long") sub.tariff_name = "Семейный безлимитный для всей семьи";
+    else if (mode === "theme-endless")
+      Object.assign(sub, {
+        end_date: "2099-12-31T00:00:00Z",
+        end_date_text: "31.12.2099",
+        traffic_limit_bytes: 0,
+        last_paid_duration_days: 0,
+      });
+    else Object.assign(sub, { status: "", end_date: "", tariff_name: "", tariff_key: "" });
     return;
   }
 
@@ -418,7 +464,14 @@ export function applyPreviewMock(kind: unknown): void {
   }
 
   if (mode === "compact" || mode === "compact-home" || mode === "compact_home") {
-    DEV_MOCK.config.compactHomeEnabled = true;
+    // «Compact home» is the view of the active theme.
+    for (const catalog of [DEV_MOCK.config.themesCatalog, DEV_MOCK.data.themes_catalog]) {
+      catalog.themes = catalog.themes.map((theme) =>
+        theme.key === catalog.default_theme
+          ? { ...theme, looks: { ...theme.looks, home_view: "compact" } }
+          : theme
+      );
+    }
     DEV_MOCK.data.subscription = {
       ...DEV_MOCK.data.subscription,
       traffic_limit_strategy: "MONTH",

@@ -9,8 +9,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.services.checkout_layout_assets import CHECKOUT_ASSET_CONTENT_TYPES
-from bot.services.checkout_layout_schema import CHECKOUT_LAYOUT_ASSET_URL, CheckoutLayout
+from bot.services.appearance_assets import CHECKOUT_ASSET_CONTENT_TYPES
+from bot.services.checkout_layout_schema import (
+    CheckoutLayout,
+)
+from config.checkout_art import (
+    CHECKOUT_LAYOUT_ASSET_URL,
+)
 from db.checkout_layout_models import CheckoutLayoutAsset, CheckoutLayoutRecord
 
 

@@ -49,3 +49,13 @@ export function lazyScreen<Component>(
     },
   };
 }
+
+/** Runs `run` once the browser is idle; the answer takes it back, as an effect does. */
+export function whenIdle(run: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const idle = window.requestIdleCallback(run, { timeout: 4000 });
+    return () => window.cancelIdleCallback(idle);
+  }
+  const timer = window.setTimeout(run, 2000);
+  return () => window.clearTimeout(timer);
+}

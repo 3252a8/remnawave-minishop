@@ -1,16 +1,8 @@
 <script lang="ts">
   import { AdminBadge, AdminButton, AdminEmptyState } from "$components/patterns/admin/index.js";
-  import { ColorInput, FileInput, Input } from "$components/ui/index.js";
-  import {
-    ChevronDown,
-    ImageOff,
-    Images,
-    Palette,
-    RotateCcw,
-    Upload,
-  } from "$components/ui/icons.js";
+  import { ColorInput, Input } from "$components/ui/index.js";
+  import { ChevronDown, Palette, RotateCcw } from "$components/ui/icons.js";
   import type { CheckoutTariffAppearance } from "$lib/checkout/layout";
-  import { CHECKOUT_ASSET_ACCEPT, type CheckoutPicture } from "$lib/admin/checkoutLayoutsApi";
   import type { CheckoutPictures } from "$lib/admin/checkoutPictures.svelte";
   import {
     CHECKOUT_LABEL_LIMIT,
@@ -20,10 +12,10 @@
   } from "$lib/admin/checkoutLayoutEditor";
   import type { Translate } from "$lib/webapp/types";
   import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
-  import { uploadFailure } from "./checkoutUpload";
   import CheckoutLanguageFields from "./CheckoutLanguageFields.svelte";
-  import CheckoutPictureChoice from "./CheckoutPictureChoice.svelte";
-  import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
+  import MediaPlace from "../media/MediaPlace.svelte";
+  import { tariffPicturePlace } from "../media/places";
+  import BuilderSettingRow from "../../../builder/BuilderSettingRow.svelte";
   import CheckoutTariffThumb from "./CheckoutTariffThumb.svelte";
   import { tariffPictureLabel, type CheckoutLabels, type TariffRow } from "./checkoutLabels";
 
@@ -46,7 +38,6 @@
     onchange,
     place,
     onretry,
-    onremove,
   }: {
     at: Translate;
     pictures: CheckoutPictures;
@@ -68,7 +59,6 @@
     /** Takes hold of a tariff of this template for a change that comes later. */
     place: (key: string) => (patch: Partial<CheckoutTariffAppearance>) => void;
     onretry?: () => void;
-    onremove: (picture: CheckoutPicture) => void;
   } = $props();
 
   const lookOf = (tariff: TariffRow) =>
@@ -81,29 +71,6 @@
   $effect(() => {
     if (refused) chosen = refused;
   });
-  // The set of a tariff unfolds under its picture; one of it is there from the start.
-  let picking = $state("");
-  let busyKey = $state("");
-  let failed = $state<{ key: string; message: string } | null>(null);
-  const inputs: Record<string, HTMLInputElement | null> = $state({});
-
-  async function upload(key: string, event: Event) {
-    const field = event.currentTarget;
-    if (!(field instanceof HTMLInputElement) || !field.files?.length || busyKey) return;
-    const file = field.files[0];
-    field.value = "";
-    failed = null;
-    busyKey = key;
-    // The answer may come when another template is open: it is for this one.
-    const put = place(key);
-    try {
-      put({ image: await pictures.upload(file) });
-    } catch (cause) {
-      failed = { key, message: uploadFailure(at, cause) };
-    } finally {
-      busyKey = "";
-    }
-  }
 </script>
 
 <div class="cb-looks">
@@ -147,83 +114,34 @@
       </h4>
       {#if opened}
         <div class="cb-look-body cb-rows">
-          <CheckoutSettingRow
+          <BuilderSettingRow
             label={at("checkout_layout_picture")}
             hint={missing
               ? at("checkout_layout_picture_missing_hint")
               : tariffPictureLabel(labels, shown[index])}
           >
-            <FileInput
-              class="sr-only"
-              accept={CHECKOUT_ASSET_ACCEPT}
-              tabindex={-1}
-              aria-hidden="true"
-              bind:element={() => inputs[tariff.key] ?? null, (node) => (inputs[tariff.key] = node)}
-              onchange={(event) => upload(tariff.key, event)}
-            />
-            <div class="cb-look-control">
-              <AdminButton
-                disabled={disabled || Boolean(busyKey)}
-                aria-label={at(
-                  look.image
-                    ? "checkout_layout_image_replace_named"
-                    : "checkout_layout_image_upload_named",
-                  { tariff: tariff.name }
-                )}
-                onclick={() => inputs[tariff.key]?.click()}
-                ><Upload size={14} />{busyKey === tariff.key
-                  ? at("checkout_layout_image_uploading")
-                  : look.image
-                    ? at("checkout_layout_image_replace")
-                    : at("checkout_layout_image_upload")}</AdminButton
-              >
-              {#if look.image}
-                <AdminButton
-                  size="icon"
-                  variant="ghost"
-                  {disabled}
-                  aria-label={at("checkout_layout_image_remove_named", { tariff: tariff.name })}
-                  title={at("checkout_layout_image_remove")}
-                  onclick={() => onchange(tariff.key, { image: undefined })}
-                  ><ImageOff size={16} /></AdminButton
-                >
-              {/if}
-            </div>
-            <AdminButton
-              class="cb-look-set"
-              variant="ghost"
+            {const none = $derived({
+              value: "",
+              label: shown[index].automatic
+                ? labels.tariffPictures.auto
+                : labels.tariffPictures.none,
+              picture: shown[index].automatic,
+            })}
+            <MediaPlace
+              {at}
+              {pictures}
+              place={tariffPicturePlace(at, tariff.name, none, stage)}
+              value={look.image || ""}
+              reset={none}
               {disabled}
-              aria-expanded={picking === tariff.key}
-              aria-label={at("checkout_layout_picture_from_set_named", { tariff: tariff.name })}
-              onclick={() => (picking = picking === tariff.key ? "" : tariff.key)}
-              ><Images size={14} />{at("checkout_layout_picture_from_set")}</AdminButton
-            >
-            {#if failed?.key === tariff.key}<p class="cb-note is-error" role="alert">
-                {failed.message}
-              </p>{/if}
-          </CheckoutSettingRow>
-          {#if picking === tariff.key}
-            <div class="cb-look-pictures">
-              <CheckoutPictureChoice
-                {labels}
-                label={at("checkout_layout_picture_set_named", { tariff: tariff.name })}
-                value={look.image || ""}
-                first={{
-                  value: "",
-                  label: shown[index].automatic
-                    ? labels.tariffPictures.auto
-                    : labels.tariffPictures.none,
-                  picture: shown[index].automatic,
-                }}
-                {stage}
-                uploaded={pictures.items}
-                {disabled}
-                {onremove}
-                onchange={(image) => onchange(tariff.key, { image: image || undefined })}
-              />
-            </div>
-          {/if}
-          <CheckoutSettingRow label={at("checkout_layout_tariff_accent")}>
+              hold={() => {
+                const put = place(tariff.key);
+                return (image) => put({ image: image || undefined });
+              }}
+              onchange={(image) => onchange(tariff.key, { image: image || undefined })}
+            />
+          </BuilderSettingRow>
+          <BuilderSettingRow label={at("checkout_layout_tariff_accent")}>
             <div class="cb-look-control">
               {#if look.accent}
                 <ColorInput
@@ -253,8 +171,8 @@
                 >
               {/if}
             </div>
-          </CheckoutSettingRow>
-          <CheckoutSettingRow
+          </BuilderSettingRow>
+          <BuilderSettingRow
             label={at("checkout_layout_tariff_corner")}
             hint={at("checkout_layout_tariff_corner_hint")}
           >
@@ -271,8 +189,8 @@
                 onchange(tariff.key, { corner });
               }}
             />
-          </CheckoutSettingRow>
-          <CheckoutSettingRow label={at("checkout_layout_tariff_label")} wide>
+          </BuilderSettingRow>
+          <BuilderSettingRow label={at("checkout_layout_tariff_label")} wide>
             <CheckoutLanguageFields
               {at}
               name={at("checkout_layout_tariff_label_named", { tariff: tariff.name })}
@@ -282,7 +200,7 @@
               {disabled}
               onchange={(label) => onchange(tariff.key, { label })}
             />
-          </CheckoutSettingRow>
+          </BuilderSettingRow>
         </div>
       {/if}
     </article>
@@ -369,13 +287,6 @@
   }
   .cb-look:last-child .cb-look-body {
     border-radius: 0 0 15px 15px;
-  }
-  .cb-look-pictures {
-    padding: 14px 20px 16px;
-  }
-  .cb-look-body :global(.cb-look-set) {
-    justify-self: stretch;
-    margin-top: 8px;
   }
   .cb-look-control {
     display: flex;

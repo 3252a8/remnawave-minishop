@@ -61,13 +61,17 @@
   );
 </script>
 
-<Card class="support-list-card">
+<Card data-part="support.list" class="support-list-card">
   <Tabs.Root
     value={statusFilter}
     onValueChange={(value) => supportStore.setStatusFilter(value || "all")}
     class="support-status-tabs"
   >
-    <Tabs.List class="support-status-tabs-list" aria-label={t("wa_support_filter_label")}>
+    <Tabs.List
+      data-part="segmented"
+      class="support-status-tabs-list"
+      aria-label={t("wa_support_filter_label")}
+    >
       {#each statusTabs as tab (tab.value)}
         <Tabs.Trigger value={tab.value} class="support-status-tabs-trigger">
           <span>{tab.label}</span>

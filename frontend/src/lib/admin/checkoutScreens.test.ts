@@ -11,7 +11,8 @@ import {
 import { resolveCheckoutScenario, withTariffChangeBlocks } from "$lib/checkout/resolve";
 import { describe, expect, it } from "vitest";
 
-import { layoutSignature, withClassicSettings } from "./checkoutLayoutEditor";
+import { withClassicSettings } from "./checkoutLayoutEditor";
+import { valueSignature as layoutSignature } from "$lib/builder/draft";
 import { setBlockView, skipsSingleChoice, updateBlock } from "./checkoutLayoutEditorBlocks";
 import {
   editBlocks,
@@ -200,17 +201,12 @@ describe("a screen that repeats purchase", () => {
     const base = layout();
     expect(changedTabs(base, "renewal")).toEqual(NONE);
     const changed = (value: CheckoutLayout) => changedTabs(value, "renewal");
-    expect(changed(patchScreen(base, "renewal", { density: "compact" }))).toEqual({
-      ...NONE,
-      window: true,
-    });
-    expect(changed(patchScreen(base, "renewal", { motion: "none" }))).toEqual({
-      ...NONE,
-      behave: true,
-    });
+    // A screen's own density and motion are of schema 1: no tab of the editor has them.
+    expect(changed(patchScreen(base, "renewal", { density: "compact" }))).toEqual(NONE);
+    expect(changed(patchScreen(base, "renewal", { motion: "none" }))).toEqual(NONE);
     expect(changed(patchScreen(base, "renewal", { typography: { title: "xl" } }))).toEqual({
       ...NONE,
-      look: true,
+      window: true,
     });
     expect(changed(move(base, "renewal", "promo", -1))).toEqual({ ...NONE, order: true });
     expect(changed(view(base, "renewal", "periods", "cards"))).toEqual({ ...NONE, look: true });
@@ -248,15 +244,13 @@ describe("a screen that repeats purchase", () => {
   it("gives back exactly the fields of a tab", () => {
     let value = patchScreen(layout(), "renewal", { density: "compact", haptics: "off" });
     value = patchScreen(value, "renewal", { typography: { title: "l", price: "s" } });
+    // The sizes of the print are the window's; density and haptics are no tab's now.
     expect(resetTab(value, "renewal", "window").scenarios.renewal).toEqual({
-      haptics: "off",
-      typography: { title: "l", price: "s" },
-    });
-    expect(resetTab(value, "renewal", "look").scenarios.renewal).toEqual({
       density: "compact",
       haptics: "off",
     });
-    expect(resetTab(value, "renewal", "behave").scenarios.renewal?.haptics).toBeUndefined();
+    expect(resetTab(value, "renewal", "look").scenarios.renewal).toEqual(value.scenarios.renewal);
+    expect(resetTab(value, "renewal", "behave").scenarios.renewal?.haptics).toBe("off");
     expect(resetTab(value, "first_purchase", "window")).toEqual(value);
   });
 
@@ -292,7 +286,7 @@ describe("a screen from another template", () => {
       expect(sameScreen(value, screen, showcase)).toBe(true);
     }
     expect(value.tariffs).toEqual(tariffs);
-    const edited = patchScreen(value, "addon", { density: "compact" });
+    const edited = patchScreen(value, "addon", { typography: { title: "xl" } });
     expect(sameScreen(edited, "addon", classic)).toBe(false);
     // Purchase writes the template's own fields; a screen that repeats it changes too.
     const purchase = takeScreenFrom(value, "first_purchase", builtinCheckoutLayout("compact")!);
@@ -350,7 +344,8 @@ describe("a screen from another template", () => {
       valueAnimation: false,
     });
     const value = takeScreenFrom(builtinCheckoutLayout("showcase")!, "gift", still);
-    expect(value.scenarios.gift?.animate_values).toBe(false);
+    // Rolling numbers are the theme's now: a screen taken does not bring them.
+    expect(value.scenarios.gift?.animate_values).toBeUndefined();
     expect(value.animate_values).toBe(true);
     const block = (type: string) => value.scenarios.gift?.blocks?.find((b) => b.type === type);
     expect(block("methods")?.view).toBe("grid");
@@ -465,8 +460,14 @@ describe("validation errors", () => {
     expect(errorPlace("haptics")).toEqual(on("first_purchase", "behave"));
     expect(errorPlace("scenarios.renewal.blocks")).toEqual(on("renewal", "order"));
     expect(errorPlace("scenarios.renewal.blocks.2.badge")).toEqual(on("renewal", "look", 2));
-    expect(errorPlace("scenarios.gift.typography.price")).toEqual(on("gift", "look"));
-    expect(errorPlace("scenarios.gift.backdrop")).toEqual(on("gift", "window"));
+    expect(errorPlace("scenarios.gift.typography.price")).toEqual(on("gift", "window"));
+    expect(errorPlace("scenarios.gift.backdrop")).toEqual(on("gift", "look"));
+    expect(errorPlace("special_style.radius")).toEqual({
+      step: "style",
+      tab: null,
+      block: null,
+      section: null,
+    });
     expect(errorPlace("scenarios.gift")).toEqual(on("gift", null));
     for (const path of ["scenarios.unknown.blocks", "", "unknown.path"]) {
       expect(errorPlace(path)).toBeNull();

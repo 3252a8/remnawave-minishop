@@ -45,7 +45,8 @@
     void article.slug;
     untrack(() => {
       helped = false;
-      heading?.focus({ preventScroll: true });
+      // Not out of a field beside the page: the theme editor draws the screen in a frame.
+      if (document.hasFocus()) heading?.focus({ preventScroll: true });
     });
   });
 </script>
@@ -74,7 +75,11 @@
   {/if}
 {/snippet}
 
-<div class={["help-article", { "is-framed": framed }]} data-help-view="article">
+<div
+  class={["help-article", { "is-framed": framed }]}
+  data-help-view="article"
+  data-part="support.article"
+>
   {#if framed}
     <Card class="help-article-card">{@render content()}</Card>
   {:else}

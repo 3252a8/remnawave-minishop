@@ -1,37 +1,28 @@
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+APPEARANCE = REPO_ROOT / "frontend/src/admin/sections/appearance"
 APPEARANCE_SECTION = REPO_ROOT / "frontend/src/admin/sections/AppearanceSection.svelte"
-APPEARANCE_BEHAVIOR_SETTINGS = (
-    REPO_ROOT / "frontend/src/admin/sections/appearance/AppearanceBehaviorSettings.svelte"
-)
-APPEARANCE_BRAND_CARD = (
-    REPO_ROOT / "frontend/src/admin/sections/appearance/AppearanceBrandCard.svelte"
-)
-APPEARANCE_DEFAULT_THEME_EDITOR = (
-    REPO_ROOT / "frontend/src/admin/sections/appearance/AppearanceDefaultThemeEditor.svelte"
-)
-CHECKOUT_CLASSIC_SCREEN = (
-    REPO_ROOT / "frontend/src/admin/sections/appearance/checkout/CheckoutClassicScreen.svelte"
-)
+THEME_LOGO_CARD = APPEARANCE / "theme/ThemeLogoCard.svelte"
+THEME_HOME_STEP = APPEARANCE / "theme/ThemeHomeStep.svelte"
+CHECKOUT_CLASSIC_SCREEN = APPEARANCE / "checkout/CheckoutClassicScreen.svelte"
 CHECKOUT_STORE_SETTINGS = REPO_ROOT / "frontend/src/lib/admin/checkoutStoreSettings.svelte.ts"
-APPEARANCE_OPTIONS = REPO_ROOT / "frontend/src/lib/admin/appearanceOptions.ts"
 MOCK_ADMIN_FALLBACK = REPO_ROOT / "frontend/src/lib/webapp/mockApi/adminFallback.ts"
+SETTINGS_MANIFEST = REPO_ROOT / "backend/bot/app/web/admin_settings_manifest_fields.py"
 
 
-def test_appearance_upload_marks_unpersisted_assets_dirty():
-    source = APPEARANCE_BRAND_CARD.read_text(encoding="utf-8")
-
-    assert "function applyUploadedAppearanceField(" in source
-    helper_start = source.index("function applyUploadedAppearanceField(")
-    helper = source[helper_start : source.index("function handleLogoFileChange", helper_start)]
+def test_the_logo_of_the_theme_editor_saves_an_unsaved_upload():
+    source = THEME_LOGO_CARD.read_text(encoding="utf-8")
+    helper = source[
+        source.index("async function saved(") : source.index("async function uploadLogo(")
+    ]
 
     assert "persisted === false" in helper
-    assert "settingsStore.markDirty(key, value)" in helper
-    assert "settingsStore.setFieldValue(key, value)" in helper
-    assert "const persisted = uploaded?.persisted" in source
-    assert 'applyUploadedAppearanceField("WEBAPP_FAVICON_URL", uploadedUrl, persisted)' in source
-    assert 'applyUploadedAppearanceField("WEBAPP_FAVICON_USE_CUSTOM", true, persisted)' in source
+    assert "settings.markDirty(key, value)" in helper
+    assert "settings.setFieldValue(key, value)" in helper
+    assert "settings.saveSettings(undefined, { only: Object.keys(values) })" in helper
+    assert "WEBAPP_FAVICON_USE_CUSTOM: true" in source
+    assert "<ThemeLogoCard" in THEME_HOME_STEP.read_text(encoding="utf-8")
 
 
 def test_mock_favicon_upload_persists_custom_favicon_state():
@@ -45,21 +36,32 @@ def test_mock_favicon_upload_persists_custom_favicon_state():
     assert "persisted: true" in route_block
 
 
-def test_appearance_exposes_user_theme_mode_toggle():
-    source = APPEARANCE_SECTION.read_text(encoding="utf-8")
-    behavior = APPEARANCE_BEHAVIOR_SETTINGS.read_text(encoding="utf-8")
-
-    assert '"WEBAPP_USER_THEME_MODE_ENABLED"' in source
-    assert 'labelKey: "appearance_user_theme_mode_title"' in source
-    assert "onChange: setUserThemeModeEnabled" in source
-    assert '"WEBAPP_COMPACT_HOME_ENABLED"' in source
-    assert '"settings_field_webapp_compact_home_enabled_label"' in source
-    assert "onChange: setCompactHomeEnabled" in source
-    assert '"WEBAPP_COMPACT_LOGIN_ENABLED"' in source
-    assert '"settings_field_webapp_compact_login_enabled_label"' in source
-    assert "onChange: setCompactLoginEnabled" in source
-    assert "<AppearanceBehaviorSettings" in source
-    assert "onCheckedChange={setting.onChange}" in behavior
+def test_appearance_has_one_place_for_each_setting():
+    # No gear on a theme's card: the look is the theme editor's; the shop's behaviour is
+    # the first group of the page and nowhere in «Settings».
+    section = APPEARANCE_SECTION.read_text(encoding="utf-8")
+    for gone in (
+        "AppearanceBehaviorSettings",
+        "AppearanceBrandCard",
+        "AppearanceDefaultThemeEditor",
+        "AppearanceCustomThemes",
+        "HomeLogoPreview",
+    ):
+        assert not (APPEARANCE / f"{gone}.svelte").exists()
+        assert gone not in section
+    manifest = SETTINGS_MANIFEST.read_text(encoding="utf-8")
+    general = (APPEARANCE / "AppearanceGeneral.svelte").read_text(encoding="utf-8")
+    for key in (
+        "WEBAPP_USER_THEME_MODE_ENABLED",
+        "WEBAPP_ADMIN_THEME_EFFECTS_ENABLED",
+        "WEBAPP_COMPACT_LOGIN_ENABLED",
+    ):
+        block = manifest[manifest.index(f'"{key}"') :]
+        assert '"appearance"' in block[: block.index("),")]
+        assert f'key: "{key}"' in general
+    # What a theme decides is not repeated there.
+    for key in ("WEBAPP_COMPACT_HOME_ENABLED", "WEBAPP_REFERRAL_BONUS_LIST_COLLAPSIBLE"):
+        assert key not in general
 
 
 def test_classic_checkout_settings_live_in_the_template_editor():
@@ -78,21 +80,7 @@ def test_classic_checkout_settings_live_in_the_template_editor():
 
 
 def test_theme_editor_exposes_universal_home_element_visibility_controls():
-    editor = APPEARANCE_DEFAULT_THEME_EDITOR.read_text(encoding="utf-8")
-    options = APPEARANCE_OPTIONS.read_text(encoding="utf-8")
+    home = THEME_HOME_STEP.read_text(encoding="utf-8")
 
-    assert "HOME_ELEMENT_VISIBILITY_FIELDS" in editor
-    assert 'value: "auto"' in editor
-    assert 'value: "visible"' in editor
-    assert 'value: "hidden"' in editor
-    for token in (
-        "home_subscription_period_visibility",
-        "home_tariff_name_visibility",
-        "home_subscription_end_visibility",
-        "home_regular_traffic_visibility",
-        "home_premium_traffic_visibility",
-        "home_change_tariff_visibility",
-        "home_balance_visibility",
-        "home_auto_renew_visibility",
-    ):
-        assert token in options
+    assert '["auto", "visible", "hidden"]' in home
+    assert "subscription.show." in home

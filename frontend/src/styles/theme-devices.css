@@ -1,0 +1,1315 @@
+/*
+ * The views of «Devices» a theme chooses (layout.devices): the places as seats, a large
+ * number, a stage or a line (DevicesPlaces), the devices as a list, a shelf or a close-up
+ * (DevicesList, DevicesShelf, DevicesFocus). The cards are the theme's: material, border,
+ * corners and shadow; the widths of the views are their own (container queries).
+ */
+
+/* A device drawn as what it is (DeviceDrawing). */
+@layer core.looks {
+  .device-drawing {
+    --draw-body: color-mix(in srgb, var(--text) 24%, var(--panel));
+    --draw-edge: color-mix(in srgb, var(--text) 44%, var(--panel));
+    --draw-off: color-mix(in srgb, #000 62%, var(--panel));
+    --draw-lit: var(--accent);
+    --draw-paper: color-mix(in srgb, var(--accent) 24%, #04121a);
+    --draw-glow: color-mix(in srgb, var(--accent) 42%, var(--info, #2d9cff));
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: visible;
+  }
+  .theme-light .device-drawing {
+    --draw-body: color-mix(in srgb, var(--text) 46%, var(--panel));
+    --draw-edge: color-mix(in srgb, var(--text) 66%, var(--panel));
+    --draw-off: color-mix(in srgb, var(--text) 84%, var(--panel));
+    --draw-paper: color-mix(in srgb, var(--accent) 18%, #fff);
+  }
+  .device-drawing-body {
+    fill: var(--draw-body);
+    stroke: var(--draw-edge);
+    stroke-width: 1.4;
+    vector-effect: non-scaling-stroke;
+  }
+  .device-drawing-line {
+    fill: none;
+    stroke: var(--draw-edge);
+    stroke-width: 1.4;
+    vector-effect: non-scaling-stroke;
+  }
+  .device-drawing :is(.device-drawing-screen, .device-drawing-dark, .device-drawing-lamp) {
+    fill: var(--draw-off);
+  }
+  .device-drawing-light {
+    fill: var(--draw-lit);
+  }
+  .device-drawing-glow {
+    fill: var(--draw-glow);
+  }
+  .device-drawing[data-fresh="day"] .device-drawing-screen {
+    fill: var(--draw-paper);
+  }
+  .device-drawing[data-fresh="day"] .device-drawing-lamp {
+    fill: var(--draw-lit);
+  }
+  .device-drawing[data-fresh="week"] {
+    --draw-lit: color-mix(in srgb, var(--accent) 38%, var(--draw-off));
+    --draw-glow: color-mix(in srgb, var(--accent) 24%, var(--draw-off));
+  }
+  .device-drawing[data-fresh="week"] .device-drawing-screen {
+    fill: color-mix(in srgb, var(--draw-paper) 55%, var(--draw-off));
+  }
+  .device-drawing[data-fresh="week"] .device-drawing-lamp {
+    fill: color-mix(in srgb, var(--accent) 60%, var(--draw-off));
+  }
+  .device-drawing[data-fresh="unknown"] :is(.device-drawing-screen, .device-drawing-lamp) {
+    fill: color-mix(in srgb, var(--draw-body) 62%, var(--draw-off));
+  }
+  /* A dashed outline is a free place and nothing else. */
+  .device-drawing[data-fresh="ghost"] * {
+    fill: none;
+  }
+  .device-drawing[data-fresh="ghost"] :is(.device-drawing-body, .device-drawing-line) {
+    stroke: color-mix(in srgb, var(--text) 40%, transparent);
+    stroke-dasharray: 4 3;
+  }
+  /* The themes of flat colours: a lit screen is one colour, a dark one empty. */
+  :is([data-look-surface="win95"], [data-look-surface="ascii"]) .device-drawing {
+    --draw-body: var(--panel-3, var(--panel));
+    --draw-edge: var(--text);
+    --draw-paper: var(--accent);
+    --draw-glow: var(--accent);
+  }
+  [data-look-surface="ascii"] .device-drawing {
+    --draw-body: var(--panel);
+    --draw-off: var(--panel);
+  }
+
+  /*
+   * What the views share. Lines of one group stand near each other, groups of different kinds
+   * — the numbers, the facts, the actions — twice as far apart, as in the views of the
+   * subscription (`--sub-apart`, home-views.css).
+   */
+  :is(.devices-places, .devices-rows, .devices-tile, .devices-focus) {
+    --near: 7px;
+    --apart: 15px;
+  }
+  .devices-open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-family: var(--font-display, inherit);
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  /* The name is the button, the whole row or tile its place. */
+  .devices-open::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: "";
+  }
+  .devices-open:focus-visible {
+    outline: none;
+  }
+  .devices-open:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .fact-list.devices-facts {
+    gap: 5px 14px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .btn.devices-off:is(:hover, :focus-visible) {
+    border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+    color: var(--danger-text, var(--danger));
+  }
+}
+
+/* The places (DevicesPlaces). */
+@layer core.looks {
+  .card.devices-places-card {
+    container: devices-places / inline-size;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+  .devices-places {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: var(--apart);
+    min-width: 0;
+    padding: clamp(12px, 4.4%, var(--role-space-4, 16px));
+    border-radius: inherit;
+  }
+  .devices-places p {
+    margin: 0;
+  }
+  .devices-places-pending,
+  .devices-places-say {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .btn.devices-places-refresh {
+    flex: none;
+    color: var(--muted);
+  }
+  .devices-places-words {
+    display: grid;
+    gap: var(--near);
+    min-width: 0;
+  }
+  .devices-places-words[data-place="heading"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .devices-places-count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  .devices-places-count strong {
+    color: var(--text);
+    font-family: var(--font-display, inherit);
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .devices-places .devices-status {
+    font-size: 13px;
+  }
+  .devices-places .devices-status[data-status-form="text"][data-state]:not([data-state="reached"]) {
+    color: var(--status-color, var(--muted));
+  }
+  .devices-places-note {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .fact-list.devices-places-extra,
+  .fact-list.devices-places-seen {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .devices-places-seen b {
+    color: var(--text);
+  }
+  .devices-places-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* A long word of a theme's font takes a second line instead of the next button's place. */
+  .devices-places-acts > .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: auto;
+    padding-inline: 12px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  @container devices-places (max-width: 219.98px) {
+    .devices-places-acts > .btn {
+      flex-basis: 100%;
+      gap: 6px;
+      padding-inline: 8px;
+      font-size: 13px;
+    }
+  }
+
+  .devices-places-acts > .btn > svg {
+    flex: none;
+  }
+
+  /* «Seats». */
+  .devices-seats {
+    --seat: 74px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .devices-seats.is-many {
+    --seat: 48px;
+  }
+  .devices-seat {
+    box-sizing: border-box;
+    flex: 1 1 calc((100% - 6px * (var(--seats) - 1)) / var(--seats) - 1px);
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    min-width: 0;
+    height: var(--seat);
+    padding: 9px 5px;
+    border: 1px solid transparent;
+    border-radius: var(--role-radius-tile, var(--radius-inner, 10px));
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: inherit;
+    font: inherit;
+  }
+  .devices-seats.is-many .devices-seat {
+    padding: 6px 3px;
+  }
+  .devices-seat.is-more {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .devices-seat.is-free {
+    border: 1.5px dashed color-mix(in srgb, var(--text) 36%, transparent);
+    background: none;
+  }
+  button.devices-seat {
+    cursor: pointer;
+  }
+  button.devices-seat:hover {
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+  }
+  button.devices-seat.is-free {
+    border-color: var(--accent-readable, var(--accent));
+    color: var(--accent-readable, var(--accent));
+  }
+  button.devices-seat:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  :is([data-look-surface="win95"], [data-look-surface="ascii"]) .devices-seat:not(.is-free) {
+    border-color: var(--border-strong, var(--border));
+    background: none;
+  }
+  /* One or two seats: the numbers beside them, no empty rest of a row. */
+  .devices-places.is-few[data-view="seats"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .devices-places.is-few[data-view="seats"] > :not(.devices-seats, .devices-places-say) {
+    grid-column: 1 / -1;
+  }
+  .is-few > .devices-seats .devices-seat {
+    flex: none;
+    width: 74px;
+  }
+  @container devices-places (max-width: 219.98px) {
+    .devices-seats:not(.is-many) {
+      --seats: 3 !important;
+      --seat: 56px;
+    }
+    .devices-seats.is-many {
+      --seats: 4 !important;
+      --seat: 38px;
+    }
+    .is-few > .devices-seats .devices-seat {
+      width: 44px;
+    }
+  }
+
+  /* «Large». */
+  .devices-places-large {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+  }
+  .devices-places-huge {
+    /* The digits stand by their own edges: the room of the line is not a gap over them. */
+    margin: -0.05em 0 0 -0.04em;
+    padding-block: 0.06em;
+    font-family: var(--font-display, inherit);
+    font-size: calc(104px - 22px * (var(--digits) - 1));
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 0.8;
+    letter-spacing: -0.05em;
+  }
+  .devices-places[data-state="reached"] .devices-places-huge {
+    color: var(--warning-text, var(--warning));
+  }
+  .devices-places-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .devices-places-title > strong {
+    min-width: 0;
+    font-family: var(--font-display, inherit);
+    font-size: 18px;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+  }
+  .devices-places-large > .devices-places-refresh {
+    align-self: start;
+  }
+  .devices-places-taken {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .devices-places-share {
+    display: none;
+  }
+  @container devices-places (max-width: 219.98px) {
+    .devices-places-large {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+    }
+    .devices-places-large > .devices-places-words {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .devices-places-huge {
+      font-size: calc(76px - 16px * (var(--digits) - 1));
+    }
+    .devices-places-title > strong {
+      font-size: 16px;
+    }
+  }
+
+  /* «Line»: one row while its words and buttons fit in it. */
+  .devices-places[data-view="line"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 13px 12px;
+    padding-block: 11px;
+  }
+  .devices-places[data-view="line"] > .devices-places-say {
+    flex: 1 1 120px;
+  }
+  .devices-places[data-view="line"] > .devices-places-acts {
+    flex: 0 1 auto;
+    gap: 6px;
+  }
+  .devices-places[data-view="line"] > :is(.devices-places-note, .fact-list) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  .devices-places[data-view="line"] .devices-places-count strong {
+    font-size: 20px;
+  }
+  .devices-places[data-view="line"] .devices-places-words {
+    gap: 5px;
+  }
+  @container devices-places (max-width: 339.98px) {
+    .devices-places[data-view="line"] > .devices-places-acts {
+      flex-basis: 100%;
+    }
+  }
+}
+
+/* «Stage»: the figure stands on the card and rises over its top edge; the room above is the
+   card's own. */
+@layer core.looks {
+  .card.devices-places-card[data-view="stage"] {
+    overflow: visible;
+    margin-top: 28px;
+  }
+  /* Blocks that touch each other have no room between them: the figure stays inside. */
+  .card.devices-places-card.is-joined[data-view="stage"] {
+    margin-top: 0;
+  }
+  .devices-places[data-view="stage"] {
+    --fig: 214px;
+    --rise: 26px;
+    align-content: end;
+    min-height: 176px;
+  }
+  .is-joined > .devices-places[data-view="stage"] {
+    --rise: -8px;
+  }
+  .devices-places[data-view="stage"] > :not(.devices-stage-room, .sr-only) {
+    position: relative;
+    max-width: calc(100% - var(--fig) * var(--fig-share, 0.8));
+  }
+  .devices-places[data-view="stage"] .devices-places-say {
+    justify-content: start;
+    align-items: start;
+    gap: 6px;
+  }
+  .devices-places[data-view="stage"] .devices-places-count {
+    font-size: 18px;
+  }
+  .devices-places[data-view="stage"] .devices-places-count strong {
+    font-size: 46px;
+    line-height: 0.95;
+  }
+  /* On the light of the figure the grey of the card is too pale. */
+  .devices-places[data-view="stage"]
+    :is(
+      .devices-places-note,
+      .fact-list,
+      .devices-places-count,
+      .devices-places-refresh,
+      .devices-status[data-status-form="text"][data-state]:not([data-state="reached"])
+    ) {
+    color: var(--status-color, color-mix(in srgb, var(--text) 80%, var(--muted)));
+  }
+  .devices-places > .devices-places-seen {
+    display: none;
+  }
+  .devices-stage-room {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .devices-stage-light {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      70% 110% at 84% 60%,
+      color-mix(in srgb, var(--light, var(--accent)) 34%, transparent),
+      transparent 72%
+    );
+  }
+  .theme-light .devices-stage-light {
+    opacity: 0.6;
+  }
+  :is([data-look-surface="win95"], [data-look-surface="ascii"]) .devices-stage-light {
+    display: none;
+  }
+  .devices-stage-figure {
+    inset-inline-end: 8px;
+  }
+  /* Another figure is as wide as its place, not narrower as the phones are. */
+  .devices-places[data-view="stage"]:has(> [data-figure="glass"]) {
+    --fig: 168px;
+    --fig-share: 1.06;
+  }
+  @container devices-places (min-width: 340px) {
+    /* The phones go down behind the bottom edge of the card, and nowhere else. They are
+       narrower than their picture: its clear side is over the edge. */
+    .devices-places[data-view="stage"]:has(> [data-figure="phones"]) {
+      --fig-share: 0.79;
+    }
+    .devices-stage-room[data-figure="phones"] {
+      inset-block-start: calc(-1 * max(0px, var(--rise)));
+      overflow: hidden;
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+    .devices-stage-room[data-figure="phones"] > .devices-stage-light {
+      inset-block-start: max(0px, var(--rise));
+      border-radius: 0;
+    }
+    .devices-stage-room[data-figure="phones"] > .devices-stage-figure {
+      inset-inline-end: -14px;
+      top: auto;
+      bottom: calc(var(--fig) * -0.17);
+    }
+    .devices-stage-room[data-figure="phones"] > .devices-stage-figure::before {
+      content: none;
+    }
+  }
+  @container devices-places (min-width: 440px) {
+    .devices-places[data-view="stage"] {
+      --fig: 236px;
+      min-height: 194px;
+    }
+    .devices-stage-room > .devices-stage-figure,
+    .devices-stage-room[data-figure="phones"] > .devices-stage-figure {
+      inset-inline-end: 18px;
+    }
+    .devices-places[data-view="stage"]:has(> .devices-stage-room) {
+      --fig-share: 1;
+    }
+    .devices-places[data-view="stage"]:has(> [data-figure="glass"]) {
+      --fig: 206px;
+      --fig-share: 1.1;
+    }
+    .devices-places[data-view="stage"] .devices-places-count strong {
+      font-size: 60px;
+    }
+  }
+  /* A third of a computer's row, a small phone: the whole figure beside the words. */
+  @container devices-places (max-width: 339.98px) {
+    .devices-places[data-view="stage"] {
+      --fig: 144px;
+      min-height: 158px;
+    }
+    .devices-places[data-view="stage"]:has(> [data-figure="glass"]) {
+      --fig: 126px;
+    }
+    .devices-stage-figure {
+      inset-inline-end: 0;
+    }
+    .devices-places[data-view="stage"] .devices-places-count strong {
+      font-size: 40px;
+    }
+  }
+  /* A half of a phone: the figure over the words, in the middle. */
+  @container devices-places (max-width: 259.98px) {
+    .devices-places[data-view="stage"] {
+      --fig: 128px;
+      min-height: 0;
+      padding-top: calc(var(--fig) - var(--rise) + 16px);
+    }
+    .devices-places[data-view="stage"]:has(> [data-figure="glass"]) {
+      --fig: 116px;
+    }
+    .devices-places[data-view="stage"] > :not(.devices-stage-room, .sr-only) {
+      max-width: none;
+    }
+    .devices-stage-figure {
+      inset-inline-end: calc(50% - var(--fig) / 2);
+    }
+    .devices-places[data-view="stage"] .devices-places-count strong {
+      font-size: 36px;
+    }
+    .devices-places[data-view="stage"] .devices-places-say {
+      justify-content: space-between;
+    }
+  }
+}
+
+/* The places on a whole row of a computer. */
+@layer core.looks {
+  @container devices-places (min-width: 640px) {
+    .devices-places-acts > .btn {
+      flex: 0 0 auto;
+      padding-inline: 16px;
+    }
+
+    .devices-places[data-view="seats"] {
+      grid-template-columns: minmax(0, 1fr) minmax(250px, auto);
+      gap: 0 28px;
+    }
+    /* The words in rows of their own beside the seats: a row that is not there has no gap. */
+    .devices-places[data-view="seats"]:not(.is-few) > .devices-seats {
+      grid-row: 1 / span 5;
+      align-self: center;
+    }
+    .devices-places[data-view="seats"]:not(.is-few) > :not(.devices-seats, .sr-only) {
+      grid-column: 2;
+      max-width: 340px;
+    }
+    .devices-places[data-view="seats"] > :is(.devices-places-note, .fact-list),
+    .devices-places[data-view="seats"]:not(.is-few) > .devices-places-acts {
+      margin-top: var(--apart);
+    }
+    .devices-seats:not(.is-many) {
+      --seat: 94px;
+    }
+    .devices-seats:not(.is-many) .devices-seat {
+      flex: 1 1 96px;
+      max-width: 128px;
+    }
+    .devices-seats.is-many .devices-seat {
+      flex: 0 1 60px;
+    }
+    .devices-places.is-few[data-view="seats"] {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .devices-places.is-few[data-view="seats"] > .devices-places-acts {
+      grid-row: 1;
+      grid-column: 3;
+    }
+    .is-few > .devices-seats .devices-seat {
+      width: 104px;
+    }
+
+    .devices-places[data-view="number"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px 24px;
+    }
+    .devices-places[data-view="number"] > :not(.devices-places-acts) {
+      grid-column: 1;
+    }
+    .devices-places[data-view="number"] > .devices-places-acts {
+      grid-row: 1;
+      grid-column: 2;
+      align-self: center;
+    }
+    .devices-places[data-view="number"][data-acts="0"] > * {
+      grid-column: 1 / -1;
+    }
+    .devices-places-large {
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+    }
+    .devices-places-huge {
+      font-size: calc(112px - 24px * (var(--digits) - 1));
+    }
+    .devices-places-title > strong {
+      font-size: 22px;
+    }
+    .devices-places-large > .devices-places-refresh {
+      grid-column: 4;
+      align-self: center;
+    }
+    .devices-places-share {
+      display: block;
+      margin-inline-start: 16px;
+    }
+
+    .devices-places[data-view="line"] .devices-places-words {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 14px;
+    }
+    /* The words, who was there last, the figure. */
+    .devices-places[data-view="stage"] {
+      --fig: 296px;
+      grid-template-columns: minmax(230px, auto) minmax(0, 1fr);
+      gap: 0 40px;
+      min-height: 226px;
+      padding: 24px 26px;
+    }
+    .devices-places[data-view="stage"]:has(> [data-figure="glass"]) {
+      --fig: 238px;
+    }
+    .devices-places[data-view="stage"]:has(> [data-figure="phones"]) {
+      --fig-share: 0.92;
+    }
+    .devices-places[data-view="stage"] > :not(.devices-stage-room, .sr-only) {
+      grid-column: 1;
+      max-width: 340px;
+    }
+    /* The facts span the rows of the words: a row that is not there has no gap. */
+    .devices-places[data-view="stage"]
+      > :is(.devices-places-note, .devices-places-extra, .devices-places-acts) {
+      margin-top: var(--apart);
+    }
+    .devices-stage-room > .devices-stage-figure,
+    .devices-stage-room[data-figure="phones"] > .devices-stage-figure {
+      inset-inline-end: 34px;
+    }
+    .devices-places[data-view="stage"] .devices-places-count {
+      font-size: 24px;
+    }
+    .devices-places[data-view="stage"] .devices-places-count strong {
+      font-size: 92px;
+      line-height: 0.85;
+    }
+    .devices-places[data-view="stage"] .devices-status:not([data-status-form="badge"]) {
+      font-size: 15px;
+    }
+    .devices-places[data-view="stage"] > .fact-list.devices-places-seen {
+      display: grid;
+      grid-row: 1 / span 5;
+      grid-column: 2;
+      align-self: center;
+      gap: 14px;
+      max-width: none;
+      padding-inline-end: calc(var(--fig) * var(--fig-share) + 8px);
+      font-size: 14px;
+    }
+  }
+}
+
+/* The devices: rows (DevicesList). */
+@layer core.looks {
+  .card.devices-rows-card,
+  .card.devices-focus-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .devices-rows {
+    container: devices-rows / inline-size;
+    min-width: 0;
+  }
+  .devices-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px 14px;
+  }
+  .devices-row + .devices-row {
+    border-top: 1px solid var(--border);
+  }
+  .devices-row-pic {
+    grid-row: 1 / span 2;
+    height: 44px;
+  }
+  .devices-row-name {
+    grid-column: 2;
+    align-self: end;
+    font-size: 15px;
+  }
+  .devices-row-time {
+    display: flex;
+    align-items: center;
+    align-self: end;
+    justify-content: end;
+    gap: 4px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: end;
+  }
+  .devices-row-time > svg {
+    flex: none;
+  }
+  .devices-row[data-idle] .devices-row-time {
+    color: var(--warning-text, var(--warning));
+  }
+  .devices-row > .fact-list {
+    grid-column: 2 / -1;
+    align-self: start;
+  }
+  /* Without its second line a row is the name in the middle of its drawing. */
+  .devices-row:not(:has(> .fact-list)) > :is(.devices-row-name, .devices-row-time) {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .devices-row-tools {
+    display: none;
+  }
+  .devices-row-idle {
+    position: relative;
+    z-index: 1;
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .devices-row-idle > .btn {
+    height: auto;
+    min-height: 36px;
+    padding-inline: 12px;
+    pointer-events: auto;
+  }
+  .devices-rows.is-iconless .devices-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .devices-rows.is-iconless .devices-row-name {
+    grid-column: 1;
+  }
+  .devices-rows.is-iconless .devices-row > :is(.fact-list, .devices-row-idle) {
+    grid-column: 1 / -1;
+  }
+  @container devices-rows (max-width: 299.98px) {
+    .devices-row {
+      grid-template-columns: 40px minmax(0, 1fr);
+      gap: 10px;
+      padding: 12px;
+    }
+    .devices-row-time {
+      grid-column: 2;
+      justify-content: start;
+      font-size: 12px;
+      text-align: start;
+    }
+    .devices-row-time > svg {
+      display: none;
+    }
+    .devices-row:not(:has(> .fact-list)) > :is(.devices-row-name, .devices-row-time) {
+      grid-row: auto;
+    }
+    .devices-row-idle {
+      grid-column: 1 / -1;
+    }
+    .devices-rows.is-iconless .devices-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .devices-rows.is-iconless .devices-row-time {
+      grid-column: 1;
+    }
+  }
+  @container devices-rows (min-width: 780px) {
+    .devices-row {
+      grid-template-columns: 56px minmax(0, 1.2fr) minmax(0, 1.3fr) 130px 160px;
+      gap: 4px 16px;
+      padding: 10px 16px;
+    }
+    .devices-row-pic {
+      grid-row: 1;
+    }
+    .devices-row > :is(.devices-row-name, .devices-row-time, .fact-list) {
+      grid-row: 1;
+      align-self: center;
+    }
+    .devices-row > .fact-list {
+      grid-column: 3;
+    }
+    .devices-row-time {
+      grid-column: 4;
+      justify-content: start;
+      text-align: start;
+    }
+    .devices-row:has(> .devices-row-tools) > .devices-row-time > svg {
+      display: none;
+    }
+    .devices-row-tools {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      grid-row: 1;
+      grid-column: 5;
+      justify-content: end;
+      gap: 4px;
+    }
+    .devices-row-tools > .btn {
+      color: var(--muted);
+    }
+    /* The device to take off has its button in the row, beside the pencil. */
+    .devices-row-idle {
+      grid-row: 1;
+      grid-column: 5;
+      justify-self: end;
+      margin: 0;
+    }
+    .devices-row-idle > span {
+      display: none;
+    }
+    .devices-row[data-idle] > .devices-row-tools {
+      justify-content: start;
+    }
+    .devices-rows.is-iconless .devices-row {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) 130px 160px;
+    }
+    .devices-rows.is-iconless .devices-row > .fact-list {
+      grid-column: 2;
+    }
+    .devices-rows.is-iconless .devices-row-time {
+      grid-column: 3;
+    }
+    .devices-rows.is-iconless .devices-row > :is(.devices-row-tools, .devices-row-idle) {
+      grid-column: 4;
+    }
+  }
+}
+
+/* The devices on their boards (DevicesShelf). */
+@layer core.looks {
+  .devices-shelf-box {
+    container: devices-shelf / inline-size;
+    min-width: 0;
+  }
+  .devices-shelf {
+    display: grid;
+    grid-template-columns: repeat(var(--shelf-cols-2), minmax(0, 1fr));
+    gap: 10px;
+  }
+  .devices-shelf > :last-child {
+    grid-column: span var(--shelf-last-2);
+  }
+  .devices-tile,
+  .card.devices-tile {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--tile-columns, minmax(0, 1fr));
+    align-content: var(--tile-align, start);
+    align-items: var(--tile-align, start);
+    gap: var(--tile-gap, 0);
+    min-width: 0;
+    padding: var(--tile-padding, 0);
+  }
+  .devices-tile-board {
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    box-sizing: border-box;
+    height: var(--board-height, 102px);
+    padding: var(--board-padding, 14px 14px 0);
+    border-bottom: var(--board-line, 3px) solid color-mix(in srgb, var(--text) 14%, transparent);
+  }
+  .devices-tile-text {
+    display: grid;
+    align-content: start;
+    gap: var(--near);
+    min-width: 0;
+    padding: var(--text-padding, 12px 14px);
+  }
+  /* Without the drawings a tile is its words. */
+  .devices-tile:not(:has(> .devices-tile-board)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .devices-tile-note {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .devices-tile.is-free {
+    border: 1.5px dashed color-mix(in srgb, var(--text) 36%, transparent);
+    border-radius: var(--role-radius-card, var(--radius));
+    /* Over a drawn page the words have a ground (--button-ground, styles/theme-style.css). */
+    background: var(--button-ground, color-mix(in srgb, var(--panel) 72%, transparent));
+  }
+  .devices-tile.is-free:hover:has(.devices-open) {
+    border-color: var(--accent-readable, var(--accent));
+  }
+  .is-free > .devices-tile-board {
+    border-bottom: min(1.5px, var(--board-line, 1.5px)) dashed
+      color-mix(in srgb, var(--text) 36%, transparent);
+  }
+  .devices-tile-plus {
+    position: absolute;
+    inset: var(--board-padding, 14px 0 0);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--plus, 40px);
+    height: var(--plus, 40px);
+    margin: auto;
+    border-radius: var(--role-radius-pill, 50%);
+    background: var(--panel-3, var(--panel));
+    color: var(--text);
+  }
+  .devices-tile-plus:empty {
+    display: none;
+  }
+  /* A low tile: the drawing beside the words. */
+  .is-many > .devices-shelf > * {
+    --tile-columns: 44px minmax(0, 1fr);
+    --tile-align: center;
+    --tile-padding: 10px 12px;
+    --tile-gap: 12px;
+    --board-height: 40px;
+    --board-padding: 0;
+    --board-line: 0;
+    --text-padding: 0;
+    --plus: 34px;
+  }
+  /* «26 days ago» in one line of half a phone. */
+  .is-many .devices-tile .fact-list {
+    font-size: 12px;
+  }
+  .is-many .devices-tile .fact-list svg {
+    display: none;
+  }
+  @container devices-shelf (max-width: 459.98px) {
+    .devices-shelf[data-alone~="2"] > :last-child {
+      --tile-columns: 44px minmax(0, 1fr);
+      --tile-align: center;
+      --tile-padding: 10px 12px;
+      --tile-gap: 12px;
+      --board-height: 40px;
+      --board-padding: 0;
+      --board-line: 0;
+      --text-padding: 0;
+      --plus: 34px;
+    }
+  }
+  @container devices-shelf (min-width: 460px) and (max-width: 759.98px) {
+    .devices-shelf[data-alone~="3"] > :last-child {
+      --tile-columns: 44px minmax(0, 1fr);
+      --tile-align: center;
+      --tile-padding: 10px 12px;
+      --tile-gap: 12px;
+      --board-height: 40px;
+      --board-padding: 0;
+      --board-line: 0;
+      --text-padding: 0;
+      --plus: 34px;
+    }
+  }
+  @container devices-shelf (min-width: 760px) and (max-width: 899.98px) {
+    .devices-shelf[data-alone~="4"] > :last-child {
+      --tile-columns: 44px minmax(0, 1fr);
+      --tile-align: center;
+      --tile-padding: 10px 12px;
+      --tile-gap: 12px;
+      --board-height: 40px;
+      --board-padding: 0;
+      --board-line: 0;
+      --text-padding: 0;
+      --plus: 34px;
+    }
+  }
+  @container devices-shelf (min-width: 900px) {
+    .devices-shelf[data-alone~="5"] > :last-child {
+      --tile-columns: 44px minmax(0, 1fr);
+      --tile-align: center;
+      --tile-padding: 10px 12px;
+      --tile-gap: 12px;
+      --board-height: 40px;
+      --board-padding: 0;
+      --board-line: 0;
+      --text-padding: 0;
+      --plus: 34px;
+    }
+  }
+  @container devices-shelf (max-width: 259.98px) {
+    .devices-shelf {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .devices-shelf > :last-child {
+      grid-column: auto;
+    }
+  }
+  @container devices-shelf (min-width: 460px) {
+    .devices-shelf {
+      grid-template-columns: repeat(var(--shelf-cols-3), minmax(0, 1fr));
+    }
+    .devices-shelf > :last-child {
+      grid-column: span var(--shelf-last-3);
+    }
+    /* Low tiles say more in a row: two are enough. */
+    .is-many > .devices-shelf {
+      grid-template-columns: repeat(var(--shelf-cols-2), minmax(0, 1fr));
+    }
+    .is-many > .devices-shelf > :last-child {
+      grid-column: span var(--shelf-last-2);
+    }
+  }
+  @container devices-shelf (min-width: 760px) {
+    .devices-shelf,
+    .is-many > .devices-shelf {
+      grid-template-columns: repeat(var(--shelf-cols-4), minmax(0, 1fr));
+    }
+    .devices-shelf > :last-child,
+    .is-many > .devices-shelf > :last-child {
+      grid-column: span var(--shelf-last-4);
+    }
+  }
+  @container devices-shelf (min-width: 900px) {
+    .devices-shelf-box:not(.is-many) > .devices-shelf {
+      grid-template-columns: repeat(var(--shelf-cols-5), minmax(0, 1fr));
+    }
+    .devices-shelf-box:not(.is-many) > .devices-shelf > :last-child {
+      grid-column: span var(--shelf-last-5);
+    }
+  }
+}
+
+/* One device large, the others beside (DevicesFocus). */
+@layer core.looks {
+  .devices-focus {
+    container: devices-focus / inline-size;
+    min-width: 0;
+  }
+  .devices-focus-main {
+    position: relative;
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 18px 16px 16px;
+  }
+  .devices-focus-pic {
+    height: 114px;
+  }
+  .devices-focus-text {
+    display: grid;
+    gap: var(--apart);
+    min-width: 0;
+  }
+  .devices-focus-text > h2 {
+    margin: 0;
+    padding-inline-end: 30px;
+    font-family: var(--font-display, inherit);
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .devices-focus-text > .fact-list {
+    display: grid;
+    gap: 6px;
+  }
+  .devices-focus-idle {
+    /* A word on the name, not one of the facts. */
+    margin: calc(var(--near) - var(--apart)) 0 0;
+    color: var(--warning-text, var(--warning));
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .btn.devices-focus-more {
+    position: absolute;
+    inset-block-start: 10px;
+    inset-inline-end: 10px;
+    color: var(--muted);
+  }
+  .devices-focus-main > .devices-places-acts {
+    grid-column: 1 / -1;
+  }
+  .devices-reel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
+    align-content: start;
+    gap: 6px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+  .devices-reel-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    min-width: 0;
+    height: 50px;
+    padding: 5px 3px;
+    border: 1.5px solid transparent;
+    border-radius: var(--role-radius-tile, var(--radius-inner, 10px));
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .devices-reel-item:hover {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+  }
+  .devices-reel-item[aria-pressed="true"] {
+    border-color: var(--accent-readable, var(--accent));
+    background: var(--panel-3, transparent);
+  }
+  .devices-reel-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .devices-reel-item.is-free {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--text) 36%, transparent);
+  }
+  .devices-reel-pic {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    height: 37px;
+  }
+  .devices-reel-text {
+    display: none;
+    gap: 1px;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .devices-reel-text > small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  @container devices-focus (max-width: 299.98px) {
+    .devices-focus-main {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+    }
+    .devices-focus-pic {
+      height: 90px;
+    }
+  }
+  @container devices-focus (min-width: 640px) {
+    .devices-focus-main {
+      grid-template-rows: 1fr auto auto 1fr;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 18px 28px;
+      width: calc(100% - 300px);
+      min-height: 250px;
+      padding: 24px;
+    }
+    .is-alone > .devices-focus-main {
+      width: auto;
+    }
+    .devices-focus-pic {
+      grid-row: 1 / -1;
+      height: 184px;
+    }
+    .devices-focus-text {
+      grid-row: 2;
+    }
+    .devices-focus-text > h2 {
+      font-size: 28px;
+    }
+    .devices-focus-main > .devices-places-acts {
+      grid-row: 3;
+      grid-column: 2;
+    }
+    .devices-focus-main > .devices-places-acts > .btn {
+      flex: 0 0 auto;
+    }
+    /* The others are a list of names on the right, as high as the device itself. */
+    .devices-reel {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      box-sizing: border-box;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      overflow: auto;
+      width: 300px;
+      border-top: 0;
+      border-inline-start: 1px solid var(--border);
+    }
+    .devices-reel-item {
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 12px;
+      height: auto;
+      min-height: 52px;
+      padding: 6px 10px;
+    }
+    .devices-reel-text {
+      display: grid;
+    }
+  }
+  /* A small computer beside the menu: the device and the others share less. */
+  @container devices-focus (min-width: 640px) and (max-width: 859.98px) {
+    .devices-focus-main {
+      grid-template-columns: 124px minmax(0, 1fr);
+      gap: 18px 20px;
+      width: calc(100% - 232px);
+      padding: 20px;
+    }
+    .devices-focus-pic {
+      height: 150px;
+    }
+    .devices-focus-text > h2 {
+      font-size: 22px;
+    }
+    .devices-reel {
+      width: 232px;
+    }
+  }
+}
+
+/* The list before the first device (DevicesEmpty). */
+@layer core.looks {
+  .card.devices-none {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 22px 18px;
+    text-align: center;
+  }
+  .devices-none-row {
+    display: flex;
+    align-items: end;
+    gap: 10px;
+    width: min(100%, 290px);
+    height: 58px;
+    margin-bottom: 8px;
+  }
+  .devices-none-row > svg {
+    flex: 1;
+    min-width: 0;
+  }
+  .card.devices-none > span:not(.devices-none-row) {
+    max-width: 46ch;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .card.devices-none > .btn {
+    margin-top: 10px;
+  }
+}

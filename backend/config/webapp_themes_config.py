@@ -33,6 +33,7 @@ from .webapp_themes_models import (  # noqa: F401
     _tokens_to_json,
     _variant_key,
     resolve_webapp_theme_tokens,
+    theme_scheme_tokens,
 )
 from .webapp_themes_store import (  # noqa: F401
     DEFAULT_THEMES_SOURCE_DIR,
@@ -47,6 +48,7 @@ from .webapp_themes_store import (  # noqa: F401
     default_webapp_theme_css_files,
     default_webapp_theme_descriptors,
     ensure_default_webapp_theme_descriptor_files,
+    in_registry,
     load_webapp_theme_dir,
     load_webapp_theme_file,
     write_webapp_theme_dir,
@@ -157,9 +159,17 @@ def ensure_webapp_core_themes(
             existing["assets_version"] = builtin_data.get("assets_version", 1)
             changed = True
 
-        if builtin_key in {"windows95", "ascii"} and not existing.get("css_file"):
-            existing["css_file"] = builtin_data.get("css_file")
-            changed = True
+        if builtin_key in {"windows95", "ascii"}:
+            if builtin_data.get("css_file") and not existing.get("css_file"):
+                existing["css_file"] = builtin_data.get("css_file")
+                changed = True
+            elif not builtin_data.get("css_file") and existing.get("css_file") == "style.css":
+                # Built from settings since theme contract 2: the core draws its looks.
+                existing.pop("css_file", None)
+                changed = True
+            if builtin_data.get("looks") and not existing.get("looks"):
+                existing["looks"] = builtin_data["looks"]
+                changed = True
 
         if builtin_key == LEGACY_LIGHT_THEME_KEY:
             for key, value in {
@@ -292,6 +302,15 @@ def resolved_webapp_themes_catalog(
     env_default_theme: str | None,
 ) -> WebappThemesConfig:
     """Load themes from WEBAPP_THEMES_DIR, seeding defaults when possible."""
+    from .theme_packages.registry_files import moved_themes
+
+    config = _loaded_webapp_themes_catalog(theme_dir, primary_accent, env_default_theme)
+    return config.with_admin_theme(moved_themes(Path(theme_dir)).get(DEFAULT_WEBAPP_THEME_KEY))
+
+
+def _loaded_webapp_themes_catalog(
+    theme_dir: str | Path, primary_accent: str, env_default_theme: str | None
+) -> WebappThemesConfig:
     ensure_default_webapp_theme_descriptor_files(theme_dir)
 
     themes = load_webapp_theme_dir(theme_dir)
@@ -300,7 +319,7 @@ def resolved_webapp_themes_catalog(
     if changed:
         from .theme_packages.registry import read_registry
 
-        if read_registry(Path(theme_dir)).entries:
+        if in_registry(read_registry(Path(theme_dir))):
             return apply_webapp_theme_env_overrides(config, env_default_theme)
         try:
             write_webapp_theme_dir(theme_dir, config, delete_missing=False)
@@ -387,12 +406,24 @@ def webapp_theme_in_color_scheme(theme: WebappTheme, scheme: object) -> WebappTh
     """Render ``theme`` in a customer's light/dark mode when it implements both.
 
     Mirrors the Mini App switcher: a theme without both variants, or an unknown
-    scheme, keeps the administrator's active variant.
+    scheme, keeps the administrator's active variant. What the scheme does not name
+    comes from the one the theme opens in, as in the cabinet (``themeStyle.ts``
+    ``resolveThemeEntryTokens``): an accent set there is the other scheme's too.
     """
     variant = _variant_key(scheme)
     if variant is None or not {"light", "dark"} <= set(theme.variants):
         return theme
-    return _theme_with_variant(theme, variant)
+    shown = _theme_with_variant(theme, variant)
+    opening = _theme_active_variant(theme)
+    if opening is not None and opening != variant:
+        carried = {
+            name: value
+            for name, value in _tokens_to_json(theme.variants[opening]).items()
+            if not name.startswith("admin_")
+        }
+        own = theme_scheme_tokens(theme)[variant]
+        shown.variants[variant] = ThemeTokens.model_validate({**carried, **own})
+    return shown
 
 
 def effective_webapp_theme_accent(
@@ -414,6 +445,11 @@ def effective_webapp_theme_accent(
     return tokens.accent or fallback
 
 
+# What the Mini App draws of a theme of the editor besides its tokens, looks and layout: the
+# first frame has them from the server, the running cabinet only from this payload.
+PUBLIC_THEME_EXTRAS = ("base_css_file", "background_media", "effects", "font_files", "icon_files")
+
+
 def public_theme_payload(theme: WebappTheme, primary_accent: str) -> dict[str, object]:
     tokens = effective_webapp_theme_tokens(theme, primary_accent)
     payload: dict[str, object] = {
@@ -428,14 +464,18 @@ def public_theme_payload(theme: WebappTheme, primary_accent: str) -> dict[str, o
     }
     if theme.css_file:
         payload["css_file"] = theme.css_file
+    if theme.looks is not None:
+        payload["looks"] = theme.looks.model_dump(mode="json", exclude_none=True)
+    if theme.layout is not None:
+        payload["layout"] = theme.layout.model_dump(mode="json", exclude_defaults=True)
+    extras = theme.model_dump(mode="json", include=set(PUBLIC_THEME_EXTRAS), exclude_none=True)
+    payload.update({name: value for name, value in extras.items() if value})
     if theme.variant_alias_for:
         payload["variant_alias_for"] = theme.variant_alias_for
     if theme.hidden:
         payload["hidden"] = True
     if theme.variants:
-        payload["variants"] = {
-            key: _tokens_to_json(tokens) for key, tokens in theme.variants.items()
-        }
+        payload["variants"] = theme_scheme_tokens(theme)
     return payload
 
 
@@ -447,7 +487,10 @@ def public_themes_catalog_payload(
         for theme in config.themes
         if not enabled_only or (theme.enabled and not theme.hidden and not theme.variant_alias_for)
     ]
-    return {
+    payload: dict[str, object] = {
         "default_theme": config.default_theme,
         "themes": [public_theme_payload(theme, primary_accent) for theme in themes],
     }
+    if config.admin_theme:
+        payload["admin_theme"] = config.admin_theme
+    return payload

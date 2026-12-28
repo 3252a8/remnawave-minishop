@@ -50,8 +50,11 @@
   $effect(() => {
     if (!mark) return;
     const target = mark;
-    target.style.setProperty("--home-logo-scale-effective", String(sizes[mode].height / 100));
-    target.style.setProperty("--home-logo-width-effective", String(sizes[mode].width / 100));
+    // The large logo of a theme's home is half as large again (theme-composition.css).
+    const factor = target.closest('[data-logo="big"]') ? 1.5 : 1;
+    const share = (percent: number) => String((percent / 100) * factor);
+    target.style.setProperty("--home-logo-scale-effective", share(sizes[mode].height));
+    target.style.setProperty("--home-logo-width-effective", share(sizes[mode].width));
     const observer = new ResizeObserver(measure);
     observer.observe(target);
     const glyph = target.querySelector(".brand-mark");

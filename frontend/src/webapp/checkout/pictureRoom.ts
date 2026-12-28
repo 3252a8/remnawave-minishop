@@ -6,7 +6,7 @@
  */
 
 import { GLIDING } from "$lib/components/dialogGlide.js";
-import { CHECKOUT_PICTURE_SIZE } from "$lib/checkout/pictures.js";
+import { CHECKOUT_PICTURE_SIZE } from "$lib/appearance/art/pictures.js";
 import { layoutTop } from "./blockGlide.js";
 import { createPictureGlide } from "./pictureGlide.js";
 

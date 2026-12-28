@@ -1,9 +1,8 @@
 <script lang="ts">
   import { AdminButton } from "$components/patterns/admin/index.js";
-  import { Dialog } from "$components/ui/index.js";
   import { Tabs } from "$components/ui/primitives.js";
   import { onDestroy, tick, untrack } from "svelte";
-  import { ArrowLeft, Copy, Download, Eye, Save, Undo2 } from "$components/ui/icons.js";
+  import { ArrowLeft, Copy, Download, Save, Undo2 } from "$components/ui/icons.js";
   import {
     CHECKOUT_SCENARIOS,
     type CheckoutBlock,
@@ -14,19 +13,21 @@
     type CheckoutTariffAppearance,
   } from "$lib/checkout/layout";
   import { isClassicCheckoutLayout, resolveCheckoutScenario } from "$lib/checkout/resolve";
-  import {
-    isLayoutDirty,
-    layoutSignature,
-    setTariffAppearance,
-    withClassicSettings,
-  } from "$lib/admin/checkoutLayoutEditor";
+  import { setTariffAppearance, withClassicSettings } from "$lib/admin/checkoutLayoutEditor";
+  import { isDraftDirty, valueSignature } from "$lib/builder/draft";
   import {
     blockKeys,
     soldPeriodMonths,
     type KeptMark,
   } from "$lib/admin/checkoutLayoutEditorBlocks";
-  import { orderContext, orderShop, type RemovedBlock } from "$lib/admin/checkoutOrder";
-  import { knownFacts, showNewFacts, tariffLooks } from "$lib/admin/checkoutTariffLooks";
+  import { orderContext, orderPlan, orderShop, type RemovedBlock } from "$lib/admin/checkoutOrder";
+  import {
+    knownFacts,
+    showNewFacts,
+    tariffAppearancesOf,
+    tariffLooks,
+  } from "$lib/admin/checkoutTariffLooks";
+  import type { TariffAppearance } from "$lib/checkout/tariffAppearance.svelte";
   import {
     BASE_SCREEN,
     CHECKOUT_EDITOR_TABS,
@@ -34,14 +35,19 @@
     desktopWindow,
     errorMark,
     errorPlace,
+    hasLegacyScreenStyle,
+    isCheckoutScreen,
     markedPlace,
     screenBlocks,
+    stepScreen,
     type CheckoutEditorStep,
     type CheckoutEditorTab,
     type CheckoutErrorMark,
     type CheckoutScreenPatch,
   } from "$lib/admin/checkoutScreens";
   import {
+    dropScreenStyle,
+    editSpecialStyle,
     editBlocks,
     editSettings,
     editShared,
@@ -65,24 +71,32 @@
     CLASSIC_KEYS,
     type CheckoutStoreSettings,
   } from "$lib/admin/checkoutStoreSettings.svelte";
-  import { revealCheckoutSetting } from "$lib/admin/checkoutEditorRequest";
   import { previewCheckoutPlans, type CheckoutPreviewTariffs } from "$lib/checkout/previewTariffs";
   import type { CheckoutFocus } from "../../../../webapp/checkout/checkoutFocus";
   import CheckoutBehaveTab from "./CheckoutBehaveTab.svelte";
   import CheckoutClassicScreen from "./CheckoutClassicScreen.svelte";
   import CheckoutCommonStep from "./CheckoutCommonStep.svelte";
-  import CheckoutConfirm from "./CheckoutConfirm.svelte";
+  import BuilderConfirm from "../../../builder/BuilderConfirm.svelte";
+  import BuilderShell from "../../../builder/BuilderShell.svelte";
   import CheckoutLookTab from "./CheckoutLookTab.svelte";
   import CheckoutOwnNote from "./CheckoutOwnNote.svelte";
   import { createOwnVersion, type OwnResult } from "$lib/admin/checkoutOwnVersion.svelte";
   import CheckoutOrderTab from "./CheckoutOrderTab.svelte";
-  import CheckoutPictureDelete from "./CheckoutPictureDelete.svelte";
+  import { setMediaDraft } from "../media/mediaContext";
   import CheckoutPreviewPane from "./CheckoutPreviewPane.svelte";
-  import { holdPlace } from "./holdPlace";
-  import { createPreviewSize } from "./previewSize.svelte";
+  import { holdPlace } from "$lib/builder/holdPlace";
+  import { revealInColumn, revealSetting } from "$lib/builder/reveal";
+  import { createPreviewSize } from "$lib/builder/previewSize.svelte";
   import CheckoutScreenRail from "./CheckoutScreenRail.svelte";
   import CheckoutTakeDialog from "./CheckoutTakeDialog.svelte";
   import CheckoutWindowTab from "./CheckoutWindowTab.svelte";
+  import CheckoutStageTab from "./CheckoutStageTab.svelte";
+  import CheckoutSpecialStyleStep from "./CheckoutSpecialStyleStep.svelte";
+  import type { ThemeCatalog } from "$lib/admin/appearanceOptions";
+  import { resolveWindowStyle } from "$lib/checkout/specialStyle";
+  import { themeStyleChoice } from "$lib/theme/looks";
+  import { localizedThemeName } from "$lib/webapp/themeStyle";
+  import { checkoutFailureMessage } from "./checkoutFailure";
   import { layoutName, type CheckoutLabels, type TariffRow } from "./checkoutLabels";
 
   let {
@@ -106,6 +120,8 @@
     onexport,
     onretry,
     onpictures,
+    themes = null,
+    onmovelooks,
   }: {
     at: Translate;
     api: AdminApi;
@@ -136,6 +152,10 @@
     onretry?: () => void;
     /** An uploaded picture is gone from every template. */
     onpictures?: () => void;
+    /** The shop's themes: «Show in a theme» draws the window in one of them. */
+    themes?: ThemeCatalog | null;
+    /** Gives the shop's tariffs these looks; true when the tariffs were saved. */
+    onmovelooks?: (looks: Record<string, TariffAppearance>) => Promise<boolean>;
   } = $props();
 
   // Every change makes a new template; its blocks keep their identity in between.
@@ -143,12 +163,11 @@
   const draft = $derived(template?.layout ?? null);
   // The template as it is stored: what differs from it is not saved yet.
   let stored = $state.raw<CheckoutLayout | null>(null);
-  const savedSignature = $derived(layoutSignature(stored));
+  const savedSignature = $derived(valueSignature(stored));
   let openedKey = $state("");
   let busy = $state(false);
   let error = $state.raw<{ message: string; mark: CheckoutErrorMark | null } | null>(null);
   let notice = $state("");
-  let confirmClose = $state(false);
   // The built-in this template was just made from, and what the shop shows since.
   const own = createOwnVersion({
     api: () => api,
@@ -167,6 +186,8 @@
   type Origin = { screen: CheckoutScenario; tab: CheckoutEditorTab; part: string | null } & {
     top: number;
     control: string;
+    /** Which of the controls so named was pressed. */
+    nth: number;
   };
   let origin = $state.raw<Origin | null>(null);
   // A whole screen, a tab or own words were replaced, until the next change.
@@ -188,15 +209,32 @@
   let taking = $state(false);
   let previewOpen = $state(false);
   const pictures = createCheckoutPictures(untrack(() => api));
-  // The uploaded picture being deleted: what is known of it comes anew with the list.
-  let removingUrl = $state("");
-  const removing = $derived(pictures.items?.find(({ url }) => url === removingUrl) ?? null);
+  // A picture deleted from the media library, here or in another editor, leaves the
+  // template being edited as the server left the stored ones.
+  $effect(() => pictures.onremoved(forgetPicture));
+  setMediaDraft(() =>
+    draft && item
+      ? { key: item.key, title, has: (url: string) => uploadedPictures(draft).has(url) }
+      : null
+  );
   let focus = $state.raw<CheckoutFocus | null>(null);
   let head = $state<HTMLElement | null>(null);
   let middle = $state<HTMLElement | null>(null);
   let alert = $state<HTMLElement | null>(null);
   let previewPane = $state<HTMLElement | null>(null);
   const size = createPreviewSize(() => previewPane);
+  /** The library theme the preview draws the window in; empty: the editor's own frame. */
+  let previewTheme = $state("");
+  /** The theme the style step speaks of: the previewed one, else the shop's. */
+  const styleTheme = $derived.by(() => {
+    const key = previewTheme || themes?.default_theme || "";
+    const entry = themes?.themes.find((theme) => theme.key === key);
+    if (!entry) return null;
+    return {
+      name: localizedThemeName(entry, currentLang) || key,
+      style: resolveWindowStyle({ special: null, theme: themeStyleChoice(entry) }),
+    };
+  });
 
   $effect.pre(() => {
     const key = item ? `${item.key}:${item.updated_at || ""}` : "";
@@ -207,7 +245,6 @@
       ? openTemplate(item.builtin ? { ...item.layout, name: ownName(item) } : item.layout)
       : null;
     stored = template?.layout ?? null;
-    removingUrl = "";
     if (item) void pictures.load();
     opening = {};
     visited = visits();
@@ -232,10 +269,28 @@
   // where they are.
   const builtin = $derived(Boolean(item?.builtin));
   const classic = $derived(Boolean(item) && isClassicCheckoutLayout(item?.layout));
+  // «Move to Tariffs»: the template's tariff looks go to the tariffs, then leave the draft.
+  let looksKept = $state("");
+  let movingLooks = $state(false);
+  const looksMovable = $derived(
+    Boolean(onmovelooks && draft && !classic && item) &&
+      looksKept !== item?.key &&
+      Object.keys(tariffAppearancesOf(draft?.tariffs || {}, tariffs)).length > 0
+  );
+  async function moveLooks() {
+    if (!template || !draft || !onmovelooks || movingLooks) return;
+    movingLooks = true;
+    try {
+      const moved = await onmovelooks(tariffAppearancesOf(draft.tariffs, tariffs));
+      if (moved) change(editShared(template, { tariffs: {} }));
+    } finally {
+      movingLooks = false;
+    }
+  }
   const shown = $derived(draft);
   // As the server, the preview gives the place of a picture the shop lost to another one.
   const absent = $derived(draft ? pictures.missing(draft) : new Set<string>());
-  const layoutDirty = $derived(isLayoutDirty(draft, savedSignature));
+  const layoutDirty = $derived(isDraftDirty(draft, savedSignature));
   // Classic shows the store's choices until something of its own is changed; from then
   // on its changes make a template of the shop's own, which starts from what it showed.
   $effect(() => {
@@ -248,7 +303,7 @@
     untrack(() => {
       if (!template || layoutDirty) return;
       const next = withClassicSettings(template.layout, settings);
-      if (layoutSignature(next) === savedSignature) return;
+      if (valueSignature(next) === savedSignature) return;
       template = openTemplate(next);
       stored = template.layout;
     });
@@ -257,7 +312,7 @@
   const title = $derived(
     item ? layoutName(labels, item.key, draft?.name || item.name, currentLang) : ""
   );
-  const screen = $derived<CheckoutScenario>(step === "template" ? BASE_SCREEN : step);
+  const screen = $derived<CheckoutScenario>(stepScreen(step));
   const values = $derived(shown ? resolveCheckoutScenario(shown, screen) : null);
   const blocks = $derived(draft ? screenBlocks(draft, screen) : []);
   // As the preview: the text in the language of the admin.
@@ -304,16 +359,10 @@
   );
   const hint = $derived.by(() => {
     if (step === "template") return classic ? "" : at("checkout_layout_template_note");
+    if (step === "style") return at("checkout_layout_style_about");
     return step === BASE_SCREEN
       ? at("checkout_layout_screen_note_base")
       : at("checkout_layout_screen_note");
-  });
-
-  $effect(() => {
-    if (!dirty) return;
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
   });
 
   function change(next: EditedTemplate) {
@@ -392,11 +441,6 @@
     const message = at("checkout_layout_block_deleted", { block: labels.blocks[type] });
     replace(editBlocks(template, screen, next), message);
   }
-  function askRemove(picture: CheckoutPicture) {
-    removingUrl = picture.url;
-    // Another administrator may have put it somewhere since the list came.
-    void pictures.load();
-  }
   /** The server took it out of every template: what is open here follows. */
   function forgetPicture({ url }: CheckoutPicture) {
     const gone = new Set([url]);
@@ -404,19 +448,32 @@
       ...value,
       layout: withoutPictures(value.layout, gone),
     });
-    removingUrl = "";
     if (template) template = without(template);
     if (replaced) replaced = { ...replaced, template: without(replaced.template) };
     if (stored) stored = withoutPictures(stored, gone);
     onpictures?.();
-    void tick().then(() => {
-      middle?.querySelector<HTMLElement>(".cb-picture-choice")?.focus({ preventScroll: true });
-    });
   }
+  /** The blocks that print prices of their own. */
+  const PRICED: readonly CheckoutBlockType[] = ["periods", "strategy", "addons", "amount"];
   let stamp = 0;
   function point(type: CheckoutBlockType, index: number) {
     stamp += 1;
     focus = { type, index, stamp };
+  }
+  /** By steps the prices may be on another one: the preview turns to them, if none is in sight. */
+  function showPrices() {
+    if (!context || context.flow !== "steps") return;
+    const drawn = document.querySelectorAll<HTMLElement>(".cb-preview .checkout [data-block]");
+    const seen = [...drawn].some(
+      ({ dataset, offsetParent }) =>
+        offsetParent && PRICED.includes(dataset.block as CheckoutBlockType)
+    );
+    if (seen) return;
+    const plan = orderPlan(blocks, context);
+    const priced = [...plan.zones.flatMap((zone) => zone.rows), ...plan.after].find(
+      (row) => !row.reason && PRICED.includes(row.block.type)
+    );
+    if (priced) point(priced.block.type, priced.ordinal);
   }
   async function selectStep(target: CheckoutEditorStep) {
     if (target === step) return;
@@ -442,35 +499,25 @@
     openPart = key;
     await tick();
     const part = middle?.querySelector<HTMLElement>(`[data-part="${key}"]`) ?? null;
-    reveal(part);
+    revealInColumn(middle, part);
     part?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     const block = blocks[blockKeys(blocks).indexOf(key)];
     if (block) point(block.type, ordinal);
   }
-  function requestClose() {
-    if (busy) return;
-    if (dirty) confirmClose = true;
-    else leave();
-  }
   // A closed editor leaves no pending store settings behind for another form to save.
   onDestroy(() => store?.reset());
-  let afterLeave: (() => void) | undefined;
   function leave() {
-    const next = afterLeave;
-    afterLeave = undefined;
-    confirmClose = false;
     store?.reset();
     onclose();
-    next?.();
-  }
-  function stay() {
-    afterLeave = undefined;
-    confirmClose = false;
   }
   /** To the step every screen shares, remembering the control that led there. */
   async function goToShared(control: string) {
-    if (step === "template") return;
-    const from = { screen: step, tab, part: openPart, top: middle?.scrollTop ?? 0, control };
+    if (!isCheckoutScreen(step)) return;
+    // The same control can be twice on a tab (a tariff's tile in the background and in
+    // its part): the one pressed gets the focus back.
+    const controls = [...(middle?.querySelectorAll<HTMLElement>(control) ?? [])];
+    const nth = Math.max(0, controls.indexOf(document.activeElement as HTMLElement));
+    const from = { screen: step, tab, part: openPart, top: middle?.scrollTop ?? 0, control, nth };
     await selectStep("template");
     origin = from;
     await tick();
@@ -483,7 +530,8 @@
     openPart = from.part;
     await tick();
     middle?.scrollTo({ top: from.top });
-    middle?.querySelector<HTMLElement>(from.control)?.focus({ preventScroll: true });
+    const controls = middle?.querySelectorAll<HTMLElement>(from.control);
+    (controls?.[from.nth] ?? controls?.[0])?.focus({ preventScroll: true });
   }
   /** From a tariff shown on a screen to its picture, colour and words. */
   async function editTariff(key: string) {
@@ -491,40 +539,18 @@
     openTariff = key;
     await tick();
     const tariff = middle?.querySelector<HTMLElement>(`[data-tariff="${CSS.escape(key)}"]`) ?? null;
-    reveal(tariff);
+    revealInColumn(middle, tariff);
     tariff?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   }
   /** From the description block to its text. */
   async function editDescription() {
     await goToShared("[data-edit-description]");
     const section = middle?.querySelector<HTMLElement>('[data-section="description"]') ?? null;
-    reveal(section);
+    revealInColumn(middle, section);
     const field =
       section?.querySelector<HTMLElement>("textarea:not(:disabled)") ??
       section?.querySelector<HTMLElement>("button");
     field?.focus({ preventScroll: true });
-  }
-  function failureMessage(code: string, path: string, detail: string): string {
-    if (code === "checkout_layout_builtin") return at("checkout_layout_builtin_readonly");
-    if (code === "checkout_layout_partly_read") return at("checkout_layout_partly_read");
-    if (code !== "checkout_layout_invalid") return at("checkout_layout_save_failed");
-    const place = errorPlace(path);
-    if (!place) return at("checkout_layout_invalid", { field: path || detail || "—" });
-    if (place.step === "template") {
-      const section =
-        place.section === "looks"
-          ? at("checkout_layout_section_looks")
-          : at("checkout_layout_name");
-      return at("checkout_layout_invalid_section", { section, field: path });
-    }
-    const name = labels.scenarios[place.step].label;
-    return place.tab
-      ? at("checkout_layout_invalid_screen", {
-          screen: name,
-          section: labels.tabs[place.tab],
-          field: path,
-        })
-      : at("checkout_layout_invalid_screen_only", { screen: name, field: path });
   }
   function save() {
     if (!dirty || busy) return;
@@ -606,11 +632,11 @@
       cause && typeof cause === "object" && "message" in cause ? String(cause.message || "") : "";
     const place = code === "checkout_layout_invalid" ? errorPlace(path) : null;
     error = {
-      message: failureMessage(code, path, detail),
+      message: checkoutFailureMessage(at, labels, { code, path, detail }),
       mark: place ? errorMark(sent, path) : null,
     };
     const key =
-      place && place.step !== "template" && place.block !== null
+      place && isCheckoutScreen(place.step) && place.block !== null
         ? blockKeys(screenBlocks(sent, place.step))[place.block]
         : "";
     if (place) {
@@ -626,23 +652,9 @@
       : place?.section
         ? `[data-section="${place.section}"]`
         : "";
-    if (target) reveal(middle?.querySelector<HTMLElement>(target) ?? null);
+    if (target) revealInColumn(middle, middle?.querySelector<HTMLElement>(target) ?? null);
     // Save was disabled while the request ran, which dropped the focus.
     alert?.focus({ preventScroll: true });
-  }
-  function reducedMotion(): boolean {
-    return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  }
-  // Scrolls only the middle column: `scrollIntoView` would also scroll the admin page
-  // behind the dialog and shift the whole dialog up with it.
-  function reveal(target: HTMLElement | null) {
-    if (!target || !middle) return;
-    const tabs = middle.querySelector<HTMLElement>(".cb-tabs-list, .cb-return")?.offsetHeight ?? 0;
-    const top = target.getBoundingClientRect().top - middle.getBoundingClientRect().top;
-    middle.scrollTo({
-      top: Math.max(0, middle.scrollTop + top - tabs - 12),
-      behavior: reducedMotion() ? "auto" : "smooth",
-    });
   }
   /** Back to the top of the tab, with the focus on the control that is there now. */
   async function showTop(selector: string) {
@@ -669,266 +681,266 @@
       scenarioChoice={false}
       fill
       {focus}
+      {themes}
+      bind:theme={previewTheme}
       large={size.beside ? { on: size.large, toggle: size.toggle } : undefined}
     />
   {/if}
 {/snippet}
 
-<Dialog
+<BuilderShell
+  {at}
   open={Boolean(item && draft)}
+  ready={Boolean(draft && shown && item && values && context)}
   {title}
-  class="admin-dialog cb-editor-dialog"
-  portal
-  mobileFullscreen
+  status={dirty ? at("checkout_layout_unsaved") : notice}
+  {dirty}
+  {busy}
+  backLabel={at("checkout_layout_back")}
+  previewLabel={at("checkout_layout_preview")}
+  leave={{
+    title: at("checkout_layout_leave_title"),
+    text: at("checkout_layout_leave_text"),
+    stay: at("checkout_layout_leave_stay"),
+    discard: at("checkout_layout_leave_discard"),
+  }}
+  beside={size.beside}
+  previewMode={size.large && size.beside ? "large" : size.wide ? "wide" : undefined}
+  bind:previewOpen
+  bind:head
+  bind:aside={previewPane}
+  attributes={{ "data-layout": item?.key, "data-builtin": builtin, "data-step": step }}
+  {preview}
   focusOnOpen={!initialSetting}
-  closeLabel={at("close")}
-  showCloseButton={false}
-  onclose={requestClose}
+  onleave={leave}
 >
-  {#snippet headerContent()}
-    <div class="cb-editor-head" bind:this={head}>
-      <AdminButton
-        size="icon"
-        class="cb-head-button"
-        data-editor-back
-        title={at("checkout_layout_back")}
-        aria-label={at("checkout_layout_back")}
-        onclick={requestClose}><ArrowLeft size={18} /></AdminButton
-      >
-      <div class="cb-editor-title">
-        <h2>{title}</h2>
-        <span class="cb-editor-state" role="status"
-          >{dirty ? at("checkout_layout_unsaved") : notice}</span
-        >
-      </div>
-      <div class="cb-editor-actions">
-        {#if !size.beside}
-          <AdminButton class="cb-head-button" data-open-preview onclick={() => (previewOpen = true)}
-            ><Eye size={16} />{at("checkout_layout_preview")}</AdminButton
-          >
-        {/if}
-        <AdminButton
-          class="cb-head-button cb-head-export"
-          disabled={!draft}
-          title={at("checkout_layout_export")}
-          aria-label={at("checkout_layout_export")}
-          onclick={() => shown && onexport(shown)}
-          ><Download size={16} /><span>{at("checkout_layout_export_short")}</span></AdminButton
-        >
-        <AdminButton
-          variant="primary"
-          class="cb-head-button"
-          disabled={busy || !dirty || nameMissing}
-          data-save
-          onclick={save}
-          ><Save size={16} />{busy
-            ? at("btn_saving")
-            : builtin && layoutDirty
-              ? at("checkout_layout_save_own")
-              : at("save")}</AdminButton
-        >
-      </div>
-    </div>
-  {/snippet}
-  {#if draft && shown && item && values && context}
-    <div
-      class="cb-editor"
-      data-layout={item.key}
-      data-builtin={builtin}
-      data-step={step}
-      data-preview={size.large && size.beside ? "large" : size.wide ? "wide" : undefined}
+  {#snippet actions()}
+    <AdminButton
+      class="cb-head-button cb-head-export"
+      disabled={!draft}
+      title={at("checkout_layout_export")}
+      aria-label={at("checkout_layout_export")}
+      onclick={() => shown && onexport(shown)}
+      ><Download size={16} /><span>{at("checkout_layout_export_short")}</span></AdminButton
     >
-      <CheckoutScreenRail
-        {at}
-        {labels}
-        {step}
-        changed={changedScreens}
-        errorStep={failed?.step ?? null}
-        compact={size.wide}
-        onselect={(target) => void selectStep(target)}
-      />
-      <div class="cb-editor-main">
-        {#if errorMessage}<p class="cb-editor-alert" role="alert" tabindex="-1" bind:this={alert}>
-            {errorMessage}
-          </p>{/if}
-        <div
-          class="cb-editor-middle"
-          bind:this={middle}
-          {@attach revealCheckoutSetting(initialSetting)}
-        >
-          {#if origin}
-            <div class="cb-return">
-              <button type="button" data-return onclick={() => void goBack()}
-                ><ArrowLeft size={16} aria-hidden="true" />{at("checkout_layout_return", {
-                  screen: labels.scenarios[origin.screen].label,
-                })}</button
-              >
-            </div>
-          {/if}
-          <header class="cb-screen-head">
-            <div>
-              <h2>
-                {step === "template"
-                  ? at("checkout_layout_step_template")
+    <AdminButton
+      variant="primary"
+      class="cb-head-button"
+      disabled={busy || !dirty || nameMissing}
+      data-save
+      onclick={save}
+      ><Save size={16} />{busy
+        ? at("btn_saving")
+        : builtin && layoutDirty
+          ? at("checkout_layout_save_own")
+          : at("save")}</AdminButton
+    >
+  {/snippet}
+  {#snippet rail()}
+    <CheckoutScreenRail
+      {at}
+      {labels}
+      {step}
+      changed={changedScreens}
+      special={Boolean(draft?.special_style?.enabled)}
+      errorStep={failed?.step ?? null}
+      compact={size.wide}
+      onselect={(target) => void selectStep(target)}
+    />
+  {/snippet}
+  {#snippet main()}
+    {#if draft && shown && item && values && context}
+      {#if errorMessage}<p class="cb-editor-alert" role="alert" tabindex="-1" bind:this={alert}>
+          {errorMessage}
+        </p>{/if}
+      <div class="cb-editor-middle" bind:this={middle} {@attach revealSetting(initialSetting)}>
+        {#if origin}
+          <div class="cb-return">
+            <button type="button" data-return onclick={() => void goBack()}
+              ><ArrowLeft size={16} aria-hidden="true" />{at("checkout_layout_return", {
+                screen: labels.scenarios[origin.screen].label,
+              })}</button
+            >
+          </div>
+        {/if}
+        <header class="cb-screen-head">
+          <div>
+            <h2>
+              {step === "template"
+                ? at("checkout_layout_step_template")
+                : step === "style"
+                  ? at("checkout_layout_step_style")
                   : labels.scenarios[step].label}
-              </h2>
-              {#if hint}<p>{hint}</p>{/if}
-            </div>
-            {#if step !== "template"}
-              <AdminButton class="cb-head-button" data-take onclick={() => (taking = true)}
-                ><Copy size={16} />{at("checkout_layout_take")}</AdminButton
-              >
-            {/if}
-          </header>
-          {#if builtin || own.madeFrom}
-            {const from = $derived(own.madeFrom)}
-            <CheckoutOwnNote
-              {at}
-              source={from ? layoutName(labels, from.key, from.name, currentLang) : title}
-              own={layoutName(labels, "", draft.name, currentLang)}
-              {classic}
-              result={own.result}
-              {busy}
-              onactivate={() => item && void show(item.key, { kind: "activated" })}
-              onrestore={() => from && void show(from.key, { kind: "restored" })}
-            />
+            </h2>
+            {#if hint}<p>{hint}</p>{/if}
+          </div>
+          {#if step !== "template"}
+            <AdminButton class="cb-head-button" data-take onclick={() => (taking = true)}
+              ><Copy size={16} />{at("checkout_layout_take")}</AdminButton
+            >
           {/if}
-          {#if step === "template"}
-            <CheckoutCommonStep
+        </header>
+        {#if builtin || own.madeFrom}
+          {const from = $derived(own.madeFrom)}
+          <CheckoutOwnNote
+            {at}
+            source={from ? layoutName(labels, from.key, from.name, currentLang) : title}
+            own={layoutName(labels, "", draft.name, currentLang)}
+            {classic}
+            result={own.result}
+            {busy}
+            onactivate={() => item && void show(item.key, { kind: "activated" })}
+            onrestore={() => from && void show(from.key, { kind: "restored" })}
+          />
+        {/if}
+        {#if step === "template"}
+          <CheckoutCommonStep
+            {at}
+            language={currentLang}
+            {pictures}
+            {labels}
+            layout={draft}
+            {store}
+            {tariffs}
+            shownLooks={looks}
+            bind:openTariff
+            {tariffsLoading}
+            {tariffsFailed}
+            {classic}
+            {nameMissing}
+            {descriptionHidden}
+            errorPath={failed ? error?.mark?.path : ""}
+            errorSection={failed?.step === "template" ? failed.section : null}
+            onname={(name) => template && change(editShared(template, { name }))}
+            ontariff={setTariff}
+            moveLooks={looksMovable
+              ? {
+                  busy: movingLooks,
+                  onmove: () => void moveLooks(),
+                  onkeep: () => (looksKept = item?.key || ""),
+                }
+              : null}
+            {tariffPlace}
+            {onretry}
+          />
+        {:else if step === "style"}
+          <CheckoutSpecialStyleStep
+            {at}
+            special={draft.special_style}
+            theme={styleTheme}
+            onchange={(special) => template && change(editSpecialStyle(template, special))}
+          />
+        {:else}
+          {#if hasLegacyScreenStyle(draft, screen)}
+            <p class="cb-change" role="status" data-legacy-style>
+              <span>{at("checkout_layout_screen_style_legacy")}</span>
+              <button
+                type="button"
+                data-drop-style
+                onclick={() => template && change(dropScreenStyle(template, screen))}
+                ><Undo2 size={15} aria-hidden="true" />{at(
+                  "checkout_layout_screen_style_drop"
+                )}</button
+              >
+            </p>
+          {/if}
+          {#if classic && step === BASE_SCREEN && store}<CheckoutClassicScreen
               {at}
-              language={currentLang}
-              {pictures}
               {labels}
-              layout={draft}
               {store}
-              {tariffs}
-              shownLooks={looks}
-              bind:openTariff
-              {tariffsLoading}
-              {tariffsFailed}
-              {classic}
-              {nameMissing}
-              {descriptionHidden}
-              errorPath={failed ? error?.mark?.path : ""}
-              errorSection={failed?.step === "template" ? failed.section : null}
-              onname={(name) => template && change(editShared(template, { name }))}
-              ontariff={setTariff}
-              {tariffPlace}
-              {onretry}
-              onremovepicture={askRemove}
-            />
-          {:else}
-            {#if classic && step === BASE_SCREEN && store}<CheckoutClassicScreen
-                {at}
-                {labels}
-                {store}
-              />{/if}
-            <Tabs.Root class="cb-tabs" value={tab} onValueChange={selectTab}>
-              <Tabs.List class="cb-tabs-list" aria-label={at("checkout_layout_tabs")}>
-                {#each CHECKOUT_EDITOR_TABS as name (name)}
-                  <Tabs.Trigger class="cb-tabs-trigger" value={name}
-                    >{labels.tabs[name]}{#if changed[screen]?.[name]}<span
-                        class="cb-dot"
-                        data-changed
-                        ><span class="sr-only">{at("checkout_layout_screen_changed")}</span></span
-                      >{/if}</Tabs.Trigger
-                  >
-                {/each}
-              </Tabs.List>
-              {#if replaced}
-                <p class="cb-change" role="status" data-replaced>
-                  <span>{replaced.message}</span>
-                  <button type="button" data-undo onclick={undo}
-                    ><Undo2 size={15} aria-hidden="true" />{at("checkout_layout_undo")}</button
-                  >
-                </p>
-              {:else if changed[screen]?.[tab]}
-                <p class="cb-change" data-differs>
-                  <span
-                    ><i class="cb-dot" aria-hidden="true"></i>{at(
-                      "checkout_layout_tab_differs"
-                    )}</span
-                  >
-                  <button type="button" data-restore onclick={resetShownTab}
-                    ><Undo2 size={15} aria-hidden="true" />{at(
-                      "checkout_layout_tab_restore"
-                    )}</button
-                  >
-                </p>
-              {/if}
-              <Tabs.Content value={tab} class="cb-tab-body" tabindex={-1} data-tab={tab}>
-                {#if tab === "window"}
-                  <CheckoutWindowTab
-                    {at}
-                    {pictures}
-                    missing={absent.has(values.picture || "")}
-                    {labels}
-                    {values}
-                    {looks}
-                    onpatch={patch}
-                    place={screenPlace}
-                    ontariff={(key) => void editTariff(key)}
-                    onremovepicture={askRemove}
-                  />
-                {:else if tab === "order"}
-                  {#key screen}
-                    <CheckoutOrderTab
-                      {at}
-                      {labels}
-                      {blocks}
-                      {context}
-                      language={currentLang}
-                      desktop={desktopWindow(values)}
-                      memory={visited[screen].removed}
-                      balance={Boolean(store?.balancePayment)}
-                      error={failedBlock}
-                      onchange={reorder}
-                      ondelete={deleteBlock}
-                      onopen={(key, ordinal) => void openLook(key, ordinal)}
-                      onpoint={point}
-                    />
-                  {/key}
-                {:else if tab === "look"}
-                  <CheckoutLookTab
+            />{/if}
+          <Tabs.Root class="cb-tabs" value={tab} onValueChange={selectTab}>
+            <Tabs.List class="cb-tabs-list" aria-label={at("checkout_layout_tabs")}>
+              {#each CHECKOUT_EDITOR_TABS as name (name)}
+                <Tabs.Trigger class="cb-tabs-trigger" value={name}
+                  >{labels.tabs[name]}{#if changed[screen]?.[name]}<span class="cb-dot" data-changed
+                      ><span class="sr-only">{at("checkout_layout_screen_changed")}</span></span
+                    >{/if}</Tabs.Trigger
+                >
+              {/each}
+            </Tabs.List>
+            {#if replaced}
+              <p class="cb-change" role="status" data-replaced>
+                <span>{replaced.message}</span>
+                <button type="button" data-undo onclick={undo}
+                  ><Undo2 size={15} aria-hidden="true" />{at("checkout_layout_undo")}</button
+                >
+              </p>
+            {:else if changed[screen]?.[tab]}
+              <p class="cb-change" data-differs>
+                <span
+                  ><i class="cb-dot" aria-hidden="true"></i>{at(
+                    "checkout_layout_tab_differs"
+                  )}</span
+                >
+                <button type="button" data-restore onclick={resetShownTab}
+                  ><Undo2 size={15} aria-hidden="true" />{at("checkout_layout_tab_restore")}</button
+                >
+              </p>
+            {/if}
+            <Tabs.Content value={tab} class="cb-tab-body" tabindex={-1} data-tab={tab}>
+              {#if tab === "window"}
+                <CheckoutWindowTab {at} {labels} {values} onpatch={patch} onprices={showPrices} />
+              {:else if tab === "order"}
+                {#key screen}
+                  <CheckoutOrderTab
                     {at}
                     {labels}
-                    {values}
                     {blocks}
                     {context}
                     language={currentLang}
-                    visit={visited[screen]}
-                    bind:open={openPart}
-                    {looks}
-                    {known}
-                    {soldMonths}
-                    {store}
+                    desktop={desktopWindow(values)}
+                    memory={visited[screen].removed}
+                    balance={Boolean(store?.balancePayment)}
                     error={failedBlock}
-                    onchange={setBlocks}
-                    onpatch={patch}
+                    onchange={reorder}
+                    ondelete={deleteBlock}
+                    onopen={(key, ordinal) => void openLook(key, ordinal)}
                     onpoint={point}
-                    ondescription={store ? () => void editDescription() : undefined}
-                    ontariff={(key) => void editTariff(key)}
                   />
-                {:else}
-                  <CheckoutBehaveTab {at} {labels} {values} onpatch={patch} />
-                {/if}
-              </Tabs.Content>
-            </Tabs.Root>
-          {/if}
-        </div>
+                {/key}
+              {:else if tab === "look"}
+                <CheckoutStageTab
+                  {at}
+                  {pictures}
+                  missing={absent.has(values.picture || "")}
+                  {labels}
+                  {values}
+                  {looks}
+                  onpatch={patch}
+                  place={screenPlace}
+                  ontariff={(key) => void editTariff(key)}
+                />
+                <CheckoutLookTab
+                  {at}
+                  {labels}
+                  {values}
+                  {blocks}
+                  {context}
+                  language={currentLang}
+                  visit={visited[screen]}
+                  bind:open={openPart}
+                  {looks}
+                  {known}
+                  {soldMonths}
+                  {store}
+                  error={failedBlock}
+                  onchange={setBlocks}
+                  onpatch={patch}
+                  onpoint={point}
+                  ondescription={store ? () => void editDescription() : undefined}
+                  ontariff={(key) => void editTariff(key)}
+                />
+              {:else}
+                <CheckoutBehaveTab {at} {labels} {values} onpatch={patch} />
+              {/if}
+            </Tabs.Content>
+          </Tabs.Root>
+        {/if}
       </div>
-      {#if size.beside}
-        <aside
-          class="cb-editor-aside"
-          aria-label={at("checkout_layout_preview")}
-          bind:this={previewPane}
-        >
-          {@render preview()}
-        </aside>
-      {/if}
-    </div>
-  {/if}
-</Dialog>
+    {/if}
+  {/snippet}
+</BuilderShell>
 
 {#if draft}
   <CheckoutTakeDialog
@@ -944,32 +956,7 @@
   />
 {/if}
 
-<Dialog
-  open={previewOpen && !size.beside && Boolean(draft)}
-  portal
-  mobileFullscreen
-  title={at("checkout_layout_preview")}
-  class="admin-dialog cb-preview-over"
-  closeLabel={at("close")}
-  onclose={() => (previewOpen = false)}
->
-  {@render preview()}
-</Dialog>
-
-<CheckoutPictureDelete
-  {at}
-  {labels}
-  language={currentLang}
-  {pictures}
-  picture={removing}
-  draft={removing && draft && item && uploadedPictures(draft).has(removing.url)
-    ? { key: item.key, title }
-    : null}
-  onremoved={forgetPicture}
-  onclose={() => (removingUrl = "")}
-/>
-
-<CheckoutConfirm
+<BuilderConfirm
   {at}
   open={confirmUnread}
   title={at("checkout_layout_unread_title")}
@@ -978,16 +965,4 @@
   action={at("checkout_layout_unread_save")}
   onclose={() => (confirmUnread = false)}
   onconfirm={() => void send(true)}
-/>
-
-<CheckoutConfirm
-  {at}
-  open={confirmClose}
-  title={at("checkout_layout_leave_title")}
-  text={at("checkout_layout_leave_text")}
-  back={at("checkout_layout_leave_stay")}
-  action={at("checkout_layout_leave_discard")}
-  danger
-  onclose={stay}
-  onconfirm={leave}
 />

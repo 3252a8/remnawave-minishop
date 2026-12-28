@@ -8,12 +8,14 @@ type ErrorPayload = Record<string, unknown>;
 
 const ARCHIVE_CODES = new Set([
   "archive_file_required",
+  "custom_css_without_file",
   "duplicate_collection_path",
   "empty_archive",
   "invalid_archive",
   "invalid_collection",
   "invalid_json",
   "invalid_theme_manifest",
+  "invalid_theme_settings",
   "invalid_theme_token",
   "missing_css_asset",
   "missing_css_file",
@@ -94,6 +96,34 @@ export function normalizeThemeImportFailure(value: unknown): ThemeImportFailure 
   return { code, detail: detail === code ? "" : detail };
 }
 
+/** What the server warns about a theme that installs all the same. */
+export function themeImportWarning(code: string, detail: string, at: Translate): string {
+  if (code === "settings_overridden")
+    return at(
+      "appearance_settings_overridden",
+      { names: detail },
+      "theme.json wins over builder.json: {names}. Remove these values from theme.json."
+    );
+  // The package takes a theme of the editor out of it (operations.py).
+  if (code === "editor_theme_replaced")
+    return at(
+      "appearance_editor_theme_replaced",
+      {},
+      "This theme was made in the editor and the archive has no builder.json: the editor will not open it."
+    );
+  if (code === "editor_theme_repository")
+    return at(
+      "appearance_editor_theme_repository",
+      {},
+      "This theme was made in the editor: from a repository it keeps its updates, and the editor makes a copy."
+    );
+  return at(
+    "appearance_legacy_package",
+    {},
+    "No package metadata. Ask the author to add a version and license."
+  );
+}
+
 export function themeImportRecommendations(code: string, at: Translate): string[] {
   let recommendation: string;
   if (ARCHIVE_CODES.has(code)) {
@@ -147,4 +177,18 @@ export function themeImportRecommendations(code: string, at: Translate): string[
       "After fixing the source, start a new import so every validation runs again."
     ),
   ];
+}
+
+/**
+ * What the shop did not take of an installed ZIP: the files of its purchase templates are
+ * named with the reason, the author can mend them; copies of pictures are only counted.
+ */
+export function refusedThemeFiles(answer: unknown): { count: number; templates: string } {
+  const files = payload(answer)?.refused_files;
+  if (!Array.isArray(files)) return { count: 0, templates: "" };
+  const templates = files
+    .map(payload)
+    .filter((item) => text(item?.file).startsWith("checkout/"))
+    .map((item) => `${text(item?.file)}: ${text(item?.reason)}`);
+  return { count: files.length, templates: templates.join("; ") };
 }

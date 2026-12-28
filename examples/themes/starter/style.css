@@ -1,0 +1,36 @@
+/* What the settings in builder.json cannot say. The sheet is served in the layer
+   theme.custom, above the core, and only while this theme is on: the rules need
+   neither !important nor the theme's key. */
+
+/* 1. An own font: the shop's name, and by its role the headings of screens and windows. */
+@font-face {
+  font-family: "Starter Serif";
+  src: url("fonts/Spectral.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root,
+.app-shell {
+  --font-logo: "Starter Serif", Georgia, serif;
+  --font-display: "Starter Serif", Georgia, serif;
+}
+
+/* 2. A part: the stripe of the subscription's card. */
+[data-part="home.subscription"] {
+  border-left: 4px solid var(--accent);
+}
+
+/* 3. The state of the subscription: data-sub. */
+[data-sub="expiring"] [data-part="home.subscription"] {
+  border-left-color: var(--warning);
+}
+
+/* 4. The state of the traffic: data-traffic. */
+[data-traffic="low"] [data-part="home.traffic"] {
+  border-color: var(--warning-border);
+}
+
+[data-traffic="depleted"] [data-part="home.traffic"] {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}

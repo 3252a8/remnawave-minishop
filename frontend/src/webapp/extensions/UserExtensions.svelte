@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, setContext, untrack, type Snippet } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import { innerWidth } from "svelte/reactivity/window";
   import { Button } from "$components/ui/index.js";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import {
@@ -9,6 +11,8 @@
     type UserNavigationItem,
   } from "$lib/webapp/extensionHost";
   import { temporaryRuntimeFailure } from "$lib/webapp/extensionRuntime";
+  import { composeUi, OLDER_POINTS, slotsOf } from "$lib/extensions/composition";
+  import { arrangedPluginBlocks, shownPlugins } from "$lib/webapp/pluginBlocks.svelte";
   import { pruneExtensionStyles } from "$lib/webapp/extensionStyles";
   import { stripRoutePrefix } from "$lib/webapp/routes";
   import { prefetchedOr } from "$lib/webapp/startupPrefetch";
@@ -46,9 +50,21 @@
   let loading = $state(true);
   let confirmed = $state(false);
   let pathname = $state(window.location.pathname);
+  // Without the blocks the theme hides; the pages stay.
+  const shown = $derived(shownPlugins(plugins));
+  const points = new SvelteSet<{ readonly target: string }>();
+  // Another plugin that replaces the whole screen leaves no list to draw the blocks in.
+  const replaced = $derived(composeUi(slotsOf(shown), `user.${screen}.content`).replacement);
+  const arranged = $derived(
+    replaced ? new Set<string>() : arrangedPluginBlocks(screen, (innerWidth.current ?? 0) >= 1024)
+  );
   const composition: UserCompositionContext = {
+    points,
+    get arranged() {
+      return arranged;
+    },
     get plugins() {
-      return plugins;
+      return shown;
     },
     get client() {
       return client;
@@ -101,11 +117,9 @@
   const childPages = $derived(
     sortedPages.filter(({ view }) => view.parent === screen && view.navigation === "section")
   );
-  const legacyTargets: Record<string, string[]> = {
-    home: ["user.subscription.actions"],
-    settings: ["user.profile.actions"],
-    install: ["user.install.blocks"],
-  };
+  const olderPoints = $derived(
+    Object.keys(OLDER_POINTS).filter((target) => OLDER_POINTS[target] === screen)
+  );
   function navigate(path: string) {
     window.history.pushState(null, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -120,7 +134,7 @@
     parentSection = selected?.view.parent || "";
     sections = [
       ...new Set(
-        plugins
+        shown
           .flatMap((plugin) =>
             (plugin.views || []).map(
               (view) =>
@@ -250,7 +264,7 @@
   <UserExtensionPoint target={`user.${screen}.content`}>{@render children?.()}</UserExtensionPoint>
   <div class="content with-nav extension-cards">
     <UserExtensionPoint target={`user.${screen}.cards`} />
-    {#each legacyTargets[screen] || [] as target (target)}<UserExtensionPoint {target} />{/each}
+    {#each olderPoints as target (target)}<UserExtensionPoint {target} />{/each}
   </div>
 {/if}
 

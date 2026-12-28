@@ -9,6 +9,7 @@
 
 import { currentBootSignal } from "./bootBudget";
 import type { UserExtensionPlugin } from "./extensionHost";
+import { preloadedPlugins, shownPlugins } from "./pluginBlocks.svelte";
 import { buildThemeEffectsPath, builtApiPath, unwrap, type ApiClient } from "./publicApi";
 import {
   pluginModules,
@@ -90,12 +91,12 @@ export function startCustomerStartupPrefetch(
     .then((reply) => {
       const plugins = (reply as { plugins?: UserExtensionPlugin[] }).plugins ?? [];
       if (!sameSession() || runtime.controller.signal.aborted) return;
-      if (screen) preloadStartupFiles(screenPluginFiles(plugins, screen));
+      if (screen) preloadStartupFiles(screenPluginFiles(shownPlugins(plugins), screen));
       preloadWhenIdle(() =>
         sameSession() &&
         !runtime.controller.signal.aborted &&
         Date.now() - runtime.startedAt <= FRESH_FOR_MS
-          ? pluginModules(plugins)
+          ? pluginModules(preloadedPlugins(plugins))
           : { modules: [], styles: [] }
       );
     })

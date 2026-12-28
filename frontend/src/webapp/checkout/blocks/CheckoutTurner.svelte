@@ -3,12 +3,12 @@
   import { ChevronLeft, ChevronRight } from "$components/ui/icons.js";
   import type { Translate } from "$lib/webapp/types.js";
   import type { CheckoutTariffOption } from "../checkoutTariffs.js";
-  import { leadLetters } from "../leadPrint.js";
+  import { leadLetters } from "../../parts/leadPrint.js";
   import { nameTrack } from "../nameTrack.js";
-  import { wordsStyle } from "../posterMotion.js";
-  import type { PosterPager } from "../posterPager.svelte.js";
-  import { radioGroupKeys } from "../radioGroupKeys.js";
-  import CheckoutMark from "./CheckoutMark.svelte";
+  import { wordsStyle } from "../../parts/posterMotion.js";
+  import type { PosterPager } from "../../parts/posterPager.svelte.js";
+  import { radioGroupKeys } from "../../parts/radioGroupKeys.js";
+  import CheckoutMark from "../../parts/CheckoutMark.svelte";
 
   // The head of a plate where the names themselves are the choice: they turn in one
   // row, the chosen one in full size in the middle. Two arrows, a strip with a part

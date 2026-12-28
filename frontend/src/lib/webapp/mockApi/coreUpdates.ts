@@ -1,5 +1,28 @@
 import type { components } from "$lib/api/openapi.generated";
 
+// A demo scenario of the theme check before an update (`?mock=core-update-themes`):
+// a theme of the first contract (the built-in ones are drawn by the core and
+// change with it).
+const demoThemeWarning: components["schemas"]["ThemeUpdateWarning"] = {
+  key: "retro",
+  names: { ru: "Ретро", en: "Retro" },
+  active: true,
+  level_before: "broken",
+  level_after: "broken",
+  lost_total: 1,
+  lost: [
+    {
+      name: ".install-app-button",
+      verdict: "missing",
+      rules: 3,
+      selectors: [".theme-key-retro .install-app-button"],
+      replacement: "",
+      since: "3.9.0",
+      reason: "install.picker",
+    },
+  ],
+};
+
 let started = 0;
 let jobTag = "";
 let notifications: boolean | undefined;
@@ -11,6 +34,7 @@ export function coreUpdateResponse(path: string, options: RequestInit) {
   const currentDev = scenario === "core-update-current" || scenario === "core-update-bundled-dev";
   const demo =
     scenario === "core-update" ||
+    scenario === "core-update-themes" ||
     scenario === "core-update-offline" ||
     scenario === "core-update-bundled" ||
     (scenario === "core-update-bundled-dev" &&
@@ -37,6 +61,7 @@ export function coreUpdateResponse(path: string, options: RequestInit) {
           pulls: [],
         },
       ],
+      themes: scenario === "core-update-themes" ? [demoThemeWarning] : [],
       commits: [
         {
           revision: body.revision,

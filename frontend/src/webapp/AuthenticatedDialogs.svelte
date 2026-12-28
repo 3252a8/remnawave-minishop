@@ -430,7 +430,7 @@
 <style>
   .promo-deeplink-dialog-body {
     display: grid;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
   }
 
   .promo-change-summary {
@@ -439,7 +439,7 @@
     padding: 12px 14px;
     border: 1px solid var(--border);
     border-radius: var(--radius-inner);
-    background: var(--panel-2);
+    background: var(--role-surface-sunken, var(--panel-2));
   }
   .promo-change-summary p {
     margin: 0;
@@ -460,7 +460,7 @@
     padding: 2px 8px;
     border: 1px solid var(--border);
     border-radius: var(--radius-inner);
-    background: var(--panel);
+    background: var(--role-surface-raised, var(--panel));
     color: var(--text);
     font-family: var(--font-mono);
     font-size: 13px;

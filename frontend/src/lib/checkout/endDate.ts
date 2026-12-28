@@ -116,15 +116,6 @@ export type CheckoutTerm = {
 };
 
 /**
- * How much of the term's bar the paid part takes. Ten years already paid for
- * would leave nothing to see of one more month, and a few days left nothing of
- * the other side: both keep a tenth of the bar, the rest is shared as it is.
- */
-export function termBarShare(term: Pick<CheckoutTerm, "share">): number {
-  return term.share > 0 ? 0.1 + 0.8 * term.share : 0;
-}
-
-/**
  * How much of a ring stands for a term: a month beside a year would be a sliver, so
  * the half is always full and the other half follows the square root.
  */

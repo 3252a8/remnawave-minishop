@@ -57,13 +57,11 @@ class WebappBootstrapConfigOut(HttpResponseModel):
     user_theme_effects_toggle_enabled: bool = Field(
         default=False, alias="userThemeEffectsToggleEnabled"
     )
-    compact_home_enabled: bool = Field(alias="compactHomeEnabled")
     compact_login_enabled: bool = Field(alias="compactLoginEnabled")
     checkout_addon_value_animation_enabled: bool = Field(alias="checkoutAddonValueAnimationEnabled")
     checkout_addon_editor_expanded_by_default: bool = Field(
         alias="checkoutAddonEditorExpandedByDefault"
     )
-    referral_bonus_list_collapsible: bool = Field(alias="referralBonusListCollapsible")
     themes_catalog: dict[str, Any] = Field(default_factory=dict, alias="themesCatalog")
     themes_dir: str = Field(alias="themesDir")
     theme_preview_key: str = Field(alias="themePreviewKey")
@@ -73,6 +71,8 @@ class WebappBootstrapConfigOut(HttpResponseModel):
     api_base: str = Field(alias="apiBase")
     admin_js_asset: str = Field(alias="adminJsAsset")
     admin_css_asset: str = Field(alias="adminCssAsset")
+    # Version of the look style sheets (/webapp-looks/<name>.css?v=…); empty without them.
+    look_style_sheets_version: str = Field(default="", alias="lookStyleSheetsVersion")
     telegram_login_bot_username: str = Field(alias="telegramLoginBotUsername")
     telegram_login_bot_id: int = Field(alias="telegramLoginBotId")
     telegram_oauth_client_id: int = Field(alias="telegramOAuthClientId")
@@ -396,12 +396,25 @@ SUBSCRIPTION_DAYS_QUOTE_SCHEMA: dict[str, Any] = {
         "currency",
     ],
 }
+# How a tariff looks (config/tariff_appearance.py); a template's own looks win over it.
+TARIFF_APPEARANCE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "accent": STRING_SCHEMA,
+        "picture": STRING_SCHEMA,
+        "figure": STRING_SCHEMA,
+        "label": {"type": "object", "additionalProperties": STRING_SCHEMA},
+        "corner": STRING_SCHEMA,
+    },
+}
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
         "id": STRING_SCHEMA,
         "tariff_key": STRING_SCHEMA,
+        "tariff_appearance": TARIFF_APPEARANCE_SCHEMA,
         "access_via_link": BOOLEAN_SCHEMA,
         "subscription_days": SUBSCRIPTION_DAYS_QUOTE_SCHEMA,
         "is_default_tariff": BOOLEAN_SCHEMA,

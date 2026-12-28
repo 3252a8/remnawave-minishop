@@ -109,7 +109,11 @@
 
   <div class="partner-activity">
     <Tabs.Root class="partner-tabs-root" value={activeTab} onValueChange={changeActivityTab}>
-      <Tabs.List class="partner-tabs" aria-label={t("wa_partner_stats_title")}>
+      <Tabs.List
+        data-part="segmented"
+        class="partner-tabs"
+        aria-label={t("wa_partner_stats_title")}
+      >
         {#each ["clients", "commissions", "withdrawals"] as tab (tab)}
           <Tabs.Trigger class="partner-tabs-trigger" value={tab}>
             {t(`wa_partner_tab_${tab}`)}

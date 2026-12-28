@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CheckoutBlockType, CheckoutScenario } from "$lib/checkout/layout";
-  import CheckoutDrawing from "./CheckoutDrawing.svelte";
+  import BuilderDrawing from "../../../builder/BuilderDrawing.svelte";
   import { viewDrawing } from "./checkoutDrawings";
 
   // How a block looks in one of its views, for the cards that choose the view.
@@ -18,4 +18,4 @@
   } = $props();
 </script>
 
-<CheckoutDrawing shapes={viewDrawing(type, view, screen)} {active} />
+<BuilderDrawing shapes={viewDrawing(type, view, screen)} {active} />

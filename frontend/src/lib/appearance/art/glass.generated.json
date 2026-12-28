@@ -1,0 +1,367 @@
+{
+  "shield": {
+    "motion": "sway",
+    "square": [0.176, 0.153, 0.699],
+    "accent": { "dark": "#3dd299", "light": "#176145" },
+    "version": "55729200",
+    "large": "7acf0fc4"
+  },
+  "lock": {
+    "motion": "sway",
+    "square": [0.085, 0.148, 0.779],
+    "accent": { "dark": "#3dd299", "light": "#176145" },
+    "version": "876005f2",
+    "large": "650b620b"
+  },
+  "key": {
+    "motion": "sway",
+    "square": [0.093, 0.113, 0.834],
+    "accent": { "dark": "#f5b53d", "light": "#6f5016" },
+    "version": "e112b17b",
+    "large": "6a885513"
+  },
+  "eye": {
+    "motion": "sway",
+    "square": [0.108, 0.11, 0.789],
+    "accent": { "dark": "#3dc7e9", "light": "#175b6d" },
+    "version": "5c7793e4",
+    "large": "7aac25db"
+  },
+  "mask": {
+    "motion": "sway",
+    "square": [0.123, 0.118, 0.799],
+    "accent": { "dark": "#9960f5", "light": "#663baa" },
+    "version": "f31df784",
+    "large": "b94213c1"
+  },
+  "tunnel": {
+    "motion": "sway",
+    "square": [0.098, 0.141, 0.759],
+    "accent": { "dark": "#9960f5", "light": "#663baa" },
+    "version": "28c1b291",
+    "large": "fcd7eede"
+  },
+  "globe": {
+    "motion": "sway",
+    "square": [0.183, 0.188, 0.629],
+    "accent": { "dark": "#4999f5", "light": "#245892" },
+    "version": "190a25f5",
+    "large": "53cf024f"
+  },
+  "pin": {
+    "motion": "sway",
+    "square": [0.158, 0.138, 0.714],
+    "accent": { "dark": "#f55460", "light": "#9b2f36" },
+    "version": "78306337",
+    "large": "40876445"
+  },
+  "plane": {
+    "motion": "sway",
+    "square": [0.148, 0.17, 0.794],
+    "accent": { "dark": "#4999f5", "light": "#245892" },
+    "version": "f88fc4cb",
+    "large": "9fdbf3e9"
+  },
+  "infinity": {
+    "motion": "sway",
+    "square": [0.103, 0.123, 0.804],
+    "accent": { "dark": "#7782f5", "light": "#464e9b" },
+    "version": "d20dbcc3",
+    "large": "77ff5ce0"
+  },
+  "power": {
+    "motion": "sway",
+    "square": [0.126, 0.138, 0.739],
+    "accent": { "dark": "#3dd299", "light": "#176145" },
+    "version": "ad1ba3c2",
+    "large": "58fe9d2e"
+  },
+  "check": {
+    "motion": "sway",
+    "square": [0.153, 0.16, 0.744],
+    "accent": { "dark": "#3dd299", "light": "#176145" },
+    "version": "5bae248c",
+    "large": "cfe56278"
+  },
+  "signal1": {
+    "motion": "sway",
+    "square": [0.148, 0.16, 0.734],
+    "accent": { "dark": "#3d99f5", "light": "#1d5892" },
+    "version": "ef51a720",
+    "large": "13984142"
+  },
+  "signal2": {
+    "motion": "sway",
+    "square": [0.148, 0.16, 0.734],
+    "accent": { "dark": "#3d99f5", "light": "#1d5892" },
+    "version": "f22d320b",
+    "large": "7f299e21"
+  },
+  "signal3": {
+    "motion": "sway",
+    "square": [0.148, 0.16, 0.734],
+    "accent": { "dark": "#3d99f5", "light": "#1d5892" },
+    "version": "fa20c93f",
+    "large": "80491bf4"
+  },
+  "signal": {
+    "motion": "sway",
+    "square": [0.168, 0.188, 0.689],
+    "accent": { "dark": "#3db0f5", "light": "#1a5a81" },
+    "version": "f867f1a8",
+    "large": "ab7b7b51"
+  },
+  "bars1": {
+    "motion": "sway",
+    "square": [0.108, 0.181, 0.834],
+    "accent": { "dark": "#34c7e9", "light": "#135e70" },
+    "version": "af214017",
+    "large": "65a22965"
+  },
+  "bars2": {
+    "motion": "sway",
+    "square": [0.108, 0.181, 0.834],
+    "accent": { "dark": "#34c7e9", "light": "#135e70" },
+    "version": "a6c66e7b",
+    "large": "2adb39c0"
+  },
+  "bars3": {
+    "motion": "sway",
+    "square": [0.108, 0.181, 0.834],
+    "accent": { "dark": "#34c7e9", "light": "#135e70" },
+    "version": "ded7eabc",
+    "large": "2079e0f2"
+  },
+  "bars4": {
+    "motion": "sway",
+    "square": [0.108, 0.181, 0.834],
+    "accent": { "dark": "#34c7e9", "light": "#135e70" },
+    "version": "8a273e91",
+    "large": "903f3585"
+  },
+  "bars": {
+    "motion": "sway",
+    "square": [0.108, 0.181, 0.834],
+    "accent": { "dark": "#3dc7e9", "light": "#175b6d" },
+    "version": "0ddf17d7",
+    "large": "8c944d90"
+  },
+  "cloud": {
+    "motion": "sway",
+    "square": [0.138, 0.186, 0.744],
+    "accent": { "dark": "#4999f5", "light": "#245892" },
+    "version": "747a8cc2",
+    "large": "4ff342ec"
+  },
+  "server": {
+    "motion": "sway",
+    "square": [0.121, 0.163, 0.754],
+    "accent": { "dark": "#3dc7e9", "light": "#175b6d" },
+    "version": "1fa60afa",
+    "large": "1c072dec"
+  },
+  "nodes": {
+    "motion": "sway",
+    "square": [0.193, 0.128, 0.659],
+    "accent": { "dark": "#3dd299", "light": "#176145" },
+    "version": "7d6551fd",
+    "large": "78cf47d9"
+  },
+  "chip": {
+    "motion": "sway",
+    "square": [0.113, 0.108, 0.789],
+    "accent": { "dark": "#7782f5", "light": "#464e9b" },
+    "version": "f8051bb6",
+    "large": "9ec400a1"
+  },
+  "arrows": {
+    "motion": "sway",
+    "square": [0.118, 0.123, 0.769],
+    "accent": { "dark": "#4999f5", "light": "#245892" },
+    "version": "d9d553ee",
+    "large": "9f320a72"
+  },
+  "router": {
+    "motion": "sway",
+    "square": [0.08, 0.138, 0.829],
+    "accent": { "dark": "#9960f5", "light": "#663baa" },
+    "version": "aa0219c4",
+    "large": "9ffd2abe"
+  },
+  "hex": {
+    "motion": "sway",
+    "square": [0.148, 0.141, 0.714],
+    "accent": { "dark": "#8e60f5", "light": "#603daf" },
+    "version": "93dae0b0",
+    "large": "99f5faa7"
+  },
+  "atom": {
+    "motion": "sway",
+    "square": [0.143, 0.128, 0.729],
+    "accent": { "dark": "#7782f5", "light": "#464e9b" },
+    "version": "c860260f",
+    "large": "5e67922b"
+  },
+  "planet": {
+    "motion": "sway",
+    "square": [0.128, 0.145, 0.764],
+    "accent": { "dark": "#a46bf5", "light": "#6840a0" },
+    "version": "16a0c82c",
+    "large": "47c55fbd"
+  },
+  "crystal": {
+    "motion": "sway",
+    "square": [0.108, 0.238, 0.749],
+    "accent": { "dark": "#54debb", "light": "#1f5e4e" },
+    "version": "983155fa",
+    "large": "ffb79e84"
+  },
+  "bolt": {
+    "motion": "sway",
+    "square": [0.18, 0.168, 0.644],
+    "accent": { "dark": "#f5b53d", "light": "#6f5016" },
+    "version": "9ac299d1",
+    "large": "632ce46d"
+  },
+  "spark": {
+    "motion": "sway",
+    "square": [0.108, 0.103, 0.784],
+    "accent": { "dark": "#f56bbb", "light": "#893767" },
+    "version": "8e6a1d34",
+    "large": "10ec5389"
+  },
+  "crown": {
+    "motion": "sway",
+    "square": [0.143, 0.196, 0.714],
+    "accent": { "dark": "#f5993d", "light": "#7a4918" },
+    "version": "ddbdf048",
+    "large": "0c008f59"
+  },
+  "rocket": {
+    "motion": "sway",
+    "square": [0.045, 0.133, 0.814],
+    "accent": { "dark": "#f55460", "light": "#9b2f36" },
+    "version": "b329fa47",
+    "large": "fdfd8812"
+  },
+  "star": {
+    "motion": "sway",
+    "square": [0.156, 0.158, 0.729],
+    "accent": { "dark": "#f5b53d", "light": "#6f5016" },
+    "version": "4e32e1f8",
+    "large": "3f026ce2"
+  },
+  "flame": {
+    "motion": "sway",
+    "square": [0.123, 0.153, 0.714],
+    "accent": { "dark": "#f5b53d", "light": "#6f5016" },
+    "version": "57bdbe18",
+    "large": "ab43ad0c"
+  },
+  "hourglass": {
+    "motion": "sway",
+    "square": [0.11, 0.118, 0.794],
+    "accent": { "dark": "#f5b53d", "light": "#6f5016" },
+    "version": "4a01cb6b",
+    "large": "421d052b"
+  },
+  "people": {
+    "motion": "sway",
+    "square": [0.026, 0.138, 0.859],
+    "accent": { "dark": "#f56bbb", "light": "#893767" },
+    "version": "92c72d65",
+    "large": "957b9436"
+  },
+  "gamepad": {
+    "motion": "sway",
+    "square": [0.083, 0.178, 0.794],
+    "accent": { "dark": "#7782f5", "light": "#464e9b" },
+    "version": "2700fc09",
+    "large": "3f62694c"
+  },
+  "play": {
+    "motion": "sway",
+    "square": [0.188, 0.128, 0.649],
+    "accent": { "dark": "#f56bbb", "light": "#893767" },
+    "version": "d5bbb68a",
+    "large": "7f3c78b8"
+  },
+  "music": {
+    "motion": "sway",
+    "square": [0.193, 0.17, 0.694],
+    "accent": { "dark": "#b06bf5", "light": "#6d3e9b" },
+    "version": "cc8dd9d9",
+    "large": "167d2eec"
+  },
+  "heart": {
+    "motion": "sway",
+    "square": [0.173, 0.123, 0.709],
+    "accent": { "dark": "#f55077", "light": "#9b2b46" },
+    "version": "041daa03",
+    "large": "8a4ea28d"
+  },
+  "home": {
+    "motion": "sway",
+    "square": [0.126, 0.158, 0.759],
+    "accent": { "dark": "#4999f5", "light": "#245892" },
+    "version": "7b472037",
+    "large": "b0f2a23d"
+  },
+  "cup": {
+    "motion": "sway",
+    "square": [0.168, 0.118, 0.764],
+    "accent": { "dark": "#f5b53d", "light": "#6f5016" },
+    "version": "9444b8cf",
+    "large": "a8038029"
+  },
+  "leaf": {
+    "motion": "sway",
+    "square": [0.118, 0.121, 0.779],
+    "accent": { "dark": "#54de77", "light": "#206130" },
+    "version": "7f0c78dc",
+    "large": "587af516"
+  },
+  "cube": {
+    "motion": "sway",
+    "square": [0.138, 0.173, 0.719],
+    "accent": { "dark": "#f5546b", "light": "#9b2f3e" },
+    "version": "f839e8bd",
+    "large": "8ed011ee"
+  },
+  "prism": {
+    "motion": "sway",
+    "square": [0.123, 0.153, 0.749],
+    "accent": { "dark": "#9999f5", "light": "#505085" },
+    "version": "a3c8365b",
+    "large": "5f80db9b"
+  },
+  "ring": {
+    "motion": "fill",
+    "square": [0.098, 0.075, 0.824],
+    "camera": { "tilt": 0.5, "yaw": -0.45, "turn": 0.26, "zoom": 1.15 },
+    "accent": { "dark": "#5b9dff", "light": "#a50d27" },
+    "version": "5d07c5c0",
+    "large": "073836fd"
+  },
+  "phones": {
+    "motion": "arrive",
+    "square": [0.03, 0.013, 0.964],
+    "accent": { "dark": "#3d8bff", "light": "#1f5fd0" },
+    "version": "4ae22da6",
+    "large": "36715830"
+  },
+  "coin": {
+    "motion": "spin",
+    "square": [0.088, 0.088, 0.829],
+    "accent": { "dark": "#ffb44d", "light": "#a04a05" },
+    "version": "8e3b476e",
+    "large": "14485d43"
+  },
+  "gift": {
+    "motion": "sway",
+    "square": [0.043, 0.045, 0.904],
+    "accent": { "dark": "#9b5bff", "light": "#b0122c" },
+    "version": "727439e8",
+    "large": "a30ec2e4"
+  }
+}

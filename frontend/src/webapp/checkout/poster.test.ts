@@ -5,10 +5,10 @@ import { resolveCheckoutScenario, type ResolvedCheckoutBlock } from "$lib/checko
 import { splitColumns } from "./checkoutColumns.js";
 import { picturedTariffs, tariffPicture, twoDigits } from "./checkoutPictures.js";
 import { tariffPosterFigure, type CheckoutTariffFact } from "./checkoutTariffs.js";
-import { captionLines, leadLetters } from "./leadPrint.js";
+import { captionLines, leadLetters } from "../parts/leadPrint.js";
 import { pictureRoomCut } from "./pictureRoom.js";
-import { posterStyle } from "./posterMotion.js";
-import { stripRows, stripSpans, STRIP_TRACKS } from "./stripSpans.js";
+import { posterStyle } from "../parts/posterMotion.js";
+import { stripRows, stripSpans, STRIP_TRACKS } from "../parts/stripSpans.js";
 
 describe("strips", () => {
   it("fill every row and never put more than four cells in one", () => {

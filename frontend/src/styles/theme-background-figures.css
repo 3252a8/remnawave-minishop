@@ -1,0 +1,187 @@
+/*
+ * The glass figures of the media library behind the screens: the background `shapes` with
+ * the drawing `figures` (webapp/BackgroundFigures.svelte, one .bg-figure for each, the
+ * nearest first). They stand as in a room: the first is large, at the lower right, and
+ * goes past the edge; the second is half its size, at the other side; the third far and
+ * small in an upper corner. The farther, the softer and the paler. The logo at the top and
+ * the column of the menu stay clear.
+ *
+ * The two colours, the grain, the strength, the motion and its pace are those of the other
+ * shapes (theme-background.css). In the theme's colours the glass keeps its light and
+ * shadow and takes the hue of the gradient under it; in its own (data-bg-tint `own`) it is
+ * drawn as it is. --bg-scale makes all of them larger or smaller; either way a figure goes
+ * a little further to its own edge, so a large one leaves the logo clear and a small one
+ * does not float in the middle.
+ */
+@layer core.looks {
+  [data-look-background="shapes"][data-bg-design="figures"] .app-shell {
+    /* The spheres are not drawn, so their file is not asked for either. */
+    --shapes-image: none;
+    --shapes-x: 76vw;
+    --shapes-y: 64dvh;
+  }
+  [data-look-background="shapes"][data-bg-design="figures"] .app-shell::before {
+    content: none;
+  }
+  .bg-figures {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .bg-figure {
+    --size: min(124vw, 62dvh);
+    --x: 70vw;
+    --y: 60dvh;
+    --turn: -8deg;
+    --blur: 0px;
+    --near: 1;
+    /* To which edges it goes with another size. */
+    --to-x: 1;
+    --to-y: 1;
+    --scale: calc(clamp(60, var(--bg-scale, 100), 140) / 100);
+    --aside: calc(max(var(--scale) - 1, 1 - var(--scale)) * var(--size) * 0.35);
+    --glow: var(--shapes-from);
+    --shapes-strength: calc(clamp(33%, var(--bg-alpha, 60%) / 0.6, 100%) * var(--near));
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    width: calc(var(--size) * var(--scale));
+    aspect-ratio: 1;
+    translate: calc(-50% + var(--to-x) * var(--aside)) calc(-50% + var(--to-y) * var(--aside));
+    rotate: var(--turn);
+    opacity: var(--shapes-strength);
+  }
+  .bg-figures:not([data-count="1"]) .bg-figure[data-figure="1"] {
+    --size: min(112vw, 56dvh);
+    --x: 80vw;
+    --y: 67dvh;
+  }
+  .bg-figure[data-figure="2"] {
+    --size: min(58vw, 30dvh);
+    --x: 9vw;
+    --y: 35dvh;
+    --turn: 14deg;
+    --blur: 1.2px;
+    --near: 0.88;
+    --to-x: -1;
+    --to-y: -0.3;
+    --glow: var(--shapes-to);
+  }
+  .bg-figure[data-figure="3"] {
+    --size: min(27vw, 14dvh);
+    --x: 91vw;
+    --y: 9dvh;
+    --turn: -16deg;
+    --blur: 2.4px;
+    --near: 0.72;
+    --to-y: -1;
+  }
+  @media (min-width: 1024px) {
+    [data-look-background="shapes"][data-bg-design="figures"] .app-shell {
+      --shapes-x: 80vw;
+      --shapes-y: 68dvh;
+    }
+    .bg-figure {
+      --size: 88dvh;
+      --x: 83vw;
+      --y: 64dvh;
+    }
+    .bg-figures:not([data-count="1"]) .bg-figure[data-figure="1"] {
+      --size: 86dvh;
+      --x: 85vw;
+      --y: 68dvh;
+    }
+    .bg-figure[data-figure="2"] {
+      --size: 44dvh;
+      --x: 29vw;
+      --y: 86dvh;
+      --to-y: 1;
+    }
+    .bg-figure[data-figure="3"] {
+      --size: 20dvh;
+      --x: 34vw;
+      --y: 17dvh;
+      --to-x: -1;
+    }
+  }
+  [data-bg-tint="own"] .bg-figure {
+    --glow: var(--figure-accent);
+  }
+
+  /* The figure itself, once its file is there: its soft shadow has the colour of its light. */
+  .bg-figure > i {
+    position: absolute;
+    inset: 0;
+    filter: blur(var(--blur))
+      drop-shadow(0 4vmin 5vmin color-mix(in srgb, var(--glow) 30%, rgb(0 0 0 / 34%)));
+    opacity: 0;
+    transition: opacity 0.45s ease-out;
+  }
+  .bg-figure.is-drawn > i {
+    opacity: 1;
+  }
+  .bg-figure > i::before,
+  .bg-figure > i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask: var(--figure) center / 100% 100% no-repeat;
+  }
+  .bg-figure > i::before {
+    background:
+      var(--figure) center / 100% 100% no-repeat,
+      linear-gradient(150deg, var(--shapes-from) 15%, var(--shapes-to) 85%);
+    background-blend-mode: luminosity;
+  }
+  [data-bg-tint="own"] .bg-figure > i::before {
+    background: var(--figure) center / 100% 100% no-repeat;
+    background-blend-mode: normal;
+    mask: none;
+  }
+  .bg-figure > i::after {
+    background: var(--shapes-grain);
+    mix-blend-mode: overlay;
+  }
+  :is([data-motion="none"], [data-motion="none"] *) .bg-figure > i {
+    transition: none;
+  }
+
+  /* The motions of the shapes, each figure at its own pace and moment. */
+  @media (prefers-reduced-motion: no-preference) {
+    :is([data-bg-motion="drift"], [data-bg-motion="breathe"]):not(
+        [data-motion="none"],
+        [data-motion="none"] *
+      )
+      .bg-figure {
+      --bg-pace: calc(3 / var(--bg-speed, 3));
+      will-change: transform, opacity;
+      animation: bg-shapes-drift calc(9s * var(--bg-pace)) ease-in-out infinite alternate;
+    }
+    [data-bg-motion="breathe"]:not([data-motion="none"], [data-motion="none"] *) .bg-figure {
+      animation-name: bg-shapes-breathe;
+    }
+    :is([data-bg-motion="drift"], [data-bg-motion="breathe"]):not(
+        [data-motion="none"],
+        [data-motion="none"] *
+      )
+      .bg-figure[data-figure="2"] {
+      animation-duration: calc(12s * var(--bg-pace));
+      animation-direction: alternate-reverse;
+    }
+    :is([data-bg-motion="drift"], [data-bg-motion="breathe"]):not(
+        [data-motion="none"],
+        [data-motion="none"] *
+      )
+      .bg-figure[data-figure="3"] {
+      animation-duration: calc(15s * var(--bg-pace));
+      animation-delay: calc(-6s * var(--bg-pace));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bg-figure > i {
+      transition: none;
+    }
+  }
+}

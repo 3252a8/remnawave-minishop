@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CheckoutBlockType, CheckoutLayout, CheckoutScenario } from "$lib/checkout/layout";
-  import { glassView } from "$lib/checkout/glass";
-  import { builtinGlassName, builtinPictureName, pictureView } from "$lib/checkout/pictures";
+  import { glassView } from "$lib/appearance/art/glass";
+  import { builtinGlassName, builtinPictureName, pictureView } from "$lib/appearance/art/pictures";
   import { resolveCheckoutScenario } from "$lib/checkout/resolve";
 
   // A miniature of a checkout window drawn from the template's own settings:

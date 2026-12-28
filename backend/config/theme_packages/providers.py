@@ -64,7 +64,8 @@ async def download(session: ClientSession, url: str, *, limit: int) -> bytes:
                 continue
             if response.status in {403, 429}:
                 raise PackageError("repository_rate_limited", status=429)
-            if response.status == 404:
+            # GitHub says 422 of a branch or a commit the repository does not have.
+            if response.status in {404, 422}:
                 raise PackageError("repository_not_found", status=404)
             if response.status != 200:
                 raise PackageError("repository_unavailable", status=502)
@@ -82,6 +83,9 @@ async def download(session: ClientSession, url: str, *, limit: int) -> bytes:
 async def metadata(session: ClientSession, url: str) -> dict[str, object]:
     try:
         result = json.loads(await download(session, url, limit=1024 * 1024))
+    except PackageError:
+        # A refusal has its reason already (no such repository or branch, a rate limit).
+        raise
     except (ValueError, UnicodeError) as exc:
         raise PackageError("invalid_repository_response", status=502) from exc
     if not isinstance(result, dict):

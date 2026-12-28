@@ -191,7 +191,7 @@
 
 <svelte:window onclick={closeTrafficHelpOnOutsideClick} />
 
-<Card class={summaryClass}>
+<Card class={summaryClass} data-part="home.summary">
   <div class="compact-summary-head">
     {#if subscriptionExpiryWarning}
       <TriangleAlert class="compact-status-icon" size={23} />
@@ -487,12 +487,12 @@
   }
   :global(section.home-compact-summary-warning) {
     border-color: var(--warning-border);
-    background: color-mix(in srgb, var(--warning) 9%, var(--panel));
+    background: color-mix(in srgb, var(--warning) 9%, var(--role-surface-raised, var(--panel)));
     box-shadow: none;
   }
   :global(section.home-compact-summary-inactive) {
     border-color: color-mix(in srgb, var(--danger) 58%, var(--border));
-    background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+    background: color-mix(in srgb, var(--danger) 8%, var(--role-surface-raised, var(--panel)));
   }
   .compact-summary-head {
     min-width: 0;
@@ -577,7 +577,7 @@
   .compact-status-copy h2 {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
     margin: 0;
     font-size: 14px;
     line-height: 1.25;
@@ -585,7 +585,7 @@
   .compact-status-copy p {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
     margin: 3px 0 0;
     color: var(--muted);
     font-size: 11px;
@@ -602,7 +602,7 @@
     gap: 5px;
     padding: 5px 8px;
     border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--border));
-    border-radius: calc(var(--radius) - 2px);
+    border-radius: calc(var(--role-radius-tile, var(--radius)) - 2px);
     color: var(--text);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     cursor: pointer;
@@ -619,7 +619,7 @@
   .compact-balance-label {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
   }
   .compact-balance-label > :global(svg) {
     flex: 0 0 auto;
@@ -631,7 +631,7 @@
   .compact-traffic-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     overflow: visible;
   }
   .compact-traffic-item {
@@ -703,11 +703,11 @@
     left: 8px;
     right: 8px;
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     padding: 10px;
     border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
-    border-radius: calc(var(--radius) - 1px);
-    background: color-mix(in srgb, var(--panel) 96%, transparent);
+    border-radius: calc(var(--role-radius-card, var(--radius)) - 1px);
+    background: color-mix(in srgb, var(--role-surface-raised, var(--panel)) 96%, transparent);
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
   }
   .compact-traffic-help-popover {
@@ -757,12 +757,12 @@
   .compact-traffic-help-scope > div {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--role-space-1, 4px);
   }
   .compact-traffic-help-scope span {
     padding: 2px 5px;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--role-radius-pill, 999px);
     color: var(--muted);
     font-size: 9px;
     background: var(--surface-muted);

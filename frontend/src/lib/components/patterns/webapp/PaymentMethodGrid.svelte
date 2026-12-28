@@ -82,6 +82,12 @@
           "method-card",
           { active: selectedMethod === id, disabled: disabled || method.disabled },
         ]}
+        data-part="tile"
+        data-state={selectedMethod === id
+          ? "active"
+          : disabled || method.disabled
+            ? "disabled"
+            : undefined}
         disabled={disabled || method.disabled}
         type="button"
         onclick={() => !disabled && !method.disabled && onSelect(id)}

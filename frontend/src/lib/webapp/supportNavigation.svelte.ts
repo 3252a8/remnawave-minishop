@@ -6,7 +6,11 @@ const HOME: SupportView = { name: "home" };
  * What the support section shows, kept in the address: every view can be reloaded and
  * shared, and the browser's own "back" walks through them.
  */
-export function createSupportNavigation(getRoutePrefix: () => string) {
+export function createSupportNavigation(
+  getRoutePrefix: () => string,
+  /** Where the page stands once a view was opened: at its top, unless the screen knows better. */
+  settle: () => void = () => window.scrollTo(0, 0)
+) {
   let view = $state.raw<SupportView>(HOME);
   const usesHistory = () => window.location.protocol !== "file:";
   const depth = () => Number(window.history.state?.minishopSupportDepth) || 0;
@@ -28,7 +32,7 @@ export function createSupportNavigation(getRoutePrefix: () => string) {
         `${target}${window.location.search}${window.location.hash}`
       );
     }
-    window.scrollTo(0, 0);
+    settle();
   }
 
   const open = (next: SupportView) => show(next, "pushState", depth() + 1);
@@ -42,6 +46,11 @@ export function createSupportNavigation(getRoutePrefix: () => string) {
     else show(parent, "replaceState", 0);
   }
 
+  /** The address has moved on to a ticket opened beside: only the view follows. */
+  function leave() {
+    view = HOME;
+  }
+
   return {
     get view() {
       return view;
@@ -49,5 +58,6 @@ export function createSupportNavigation(getRoutePrefix: () => string) {
     sync,
     open,
     back,
+    leave,
   };
 }

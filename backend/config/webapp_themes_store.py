@@ -14,7 +14,13 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .theme_packages.models import PackageError
+from .theme_packages.builder import (
+    BUILDER_FILENAME,
+    ThemeBuilder,
+    read_builder,
+)
+from .theme_packages.builder_entry import short_descriptor, theme_entry
+from .theme_packages.models import PackageError, Registry
 from .theme_packages.paths import registry_lock
 from .theme_packages.registry import (
     check_generation,
@@ -36,6 +42,21 @@ logger = logging.getLogger(__name__)
 
 THEME_DESCRIPTOR_FILENAME = "theme.json"
 DEFAULT_THEMES_SOURCE_DIR = Path(__file__).resolve().parents[1] / "bot" / "app" / "web" / "themes"
+
+
+def _theme_builder(folder: Path) -> ThemeBuilder | None:
+    """The ``builder.json`` next to a descriptor; a broken one is ignored with a warning."""
+    try:
+        return read_builder(folder)
+    except (OSError, ValueError) as exc:
+        logger.warning("Ignoring theme settings %s: %s", folder / BUILDER_FILENAME, exc)
+        return None
+
+
+def _with_builder(folder: Path, raw: Any) -> Any:
+    """A descriptor with its folder's ``builder.json`` compiled in, if there is one."""
+    builder = _theme_builder(folder) if isinstance(raw, dict) else None
+    return theme_entry(raw, builder) if builder is not None else raw
 
 
 def _theme_dir_path(theme_dir: str | Path, key: str) -> Path:
@@ -103,6 +124,7 @@ def default_webapp_theme_descriptors() -> dict[str, dict[str, Any]]:
             continue
         safe_key = _safe_theme_key(str(raw.get("key") or source_path.parent.name))
         if safe_key:
+            raw = _with_builder(source_path.parent, raw)
             raw["key"] = safe_key
             out[safe_key] = raw
     return out
@@ -135,7 +157,7 @@ def load_webapp_theme_file(path: str | Path) -> WebappTheme | None:
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("Failed to load webapp theme descriptor from %s: %s", theme_path, exc)
         return None
-    return _theme_from_descriptor(theme_path, raw)
+    return _theme_from_descriptor(theme_path, _with_builder(theme_path.parent, raw))
 
 
 _CSS_COLOR_VALUE = re.compile(
@@ -243,6 +265,9 @@ def _write_webapp_theme_file(path: Path, theme: WebappTheme) -> None:
         exclude_none=True,
         exclude={"css_variables", "css_variables_by_variant"},
     )
+    # A theme built from settings keeps them in builder.json: write only what differs.
+    if (builder := _theme_builder(path.parent)) is not None:
+        data = short_descriptor(data, builder)
     payload = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     tmp_path = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
@@ -269,6 +294,10 @@ def _copy_default_theme_assets(key: str, target_dir: Path, *, overwrite: bool = 
         if not source_path.is_file() or source_path.name == THEME_DESCRIPTOR_FILENAME:
             continue
         rel_path = source_path.relative_to(source_dir)
+        # A built-in theme built from settings is drawn by a look of the core: its sheet
+        # is that look (assets_looks.py), the shop's copy of the theme needs none.
+        if rel_path == Path("style.css") and (source_dir / BUILDER_FILENAME).is_file():
+            continue
         target_path = target_dir / rel_path
         if target_path.exists() and not overwrite:
             continue
@@ -285,6 +314,11 @@ def _builtin_theme_assets_need_refresh(key: str, target_dir: Path) -> bool:
     # descriptor and previews.
     if key not in {"ascii", "windows95"}:
         return False
+
+    # Since theme contract 2 both are built from settings (builder.json) and the
+    # core draws their looks: the copy is outdated while it has the old style sheet.
+    if (DEFAULT_THEMES_SOURCE_DIR / key / BUILDER_FILENAME).is_file():
+        return not (target_dir / BUILDER_FILENAME).is_file() or (target_dir / "style.css").exists()
 
     style_path = target_dir / "style.css"
     try:
@@ -333,6 +367,12 @@ def _builtin_theme_assets_need_refresh(key: str, target_dir: Path) -> bool:
     )
 
 
+def _remove_replaced_style_sheet(target_dir: Path) -> None:
+    """Delete the copied ``style.css`` of a built-in theme the core draws as a look."""
+    with contextlib.suppress(OSError):
+        (target_dir / "style.css").unlink(missing_ok=True)
+
+
 def ensure_default_webapp_theme_descriptor_files(theme_dir: str | Path | None) -> None:
     """Seed source-controlled default theme folders into the mounted data directory."""
     if not theme_dir:
@@ -361,6 +401,9 @@ def ensure_default_webapp_theme_descriptor_files(theme_dir: str | Path | None) -
             )
         )
         if not path.exists():
+            # Files first: a theme built from settings writes its descriptor next to
+            # builder.json, without the values it gives.
+            _copy_default_theme_assets(key, theme_dir_path)
             seed_descriptor = dict(descriptor)
             if existing_has_default:
                 seed_descriptor["default"] = False
@@ -379,6 +422,10 @@ def ensure_default_webapp_theme_descriptor_files(theme_dir: str | Path | None) -
             data["assets_version"] = source_assets_version
             if descriptor.get("css_file"):
                 data["css_file"] = descriptor["css_file"]
+            elif (DEFAULT_THEMES_SOURCE_DIR / key / BUILDER_FILENAME).is_file():
+                # The built-in's style sheet was replaced by looks the core draws.
+                data.pop("css_file", None)
+                _remove_replaced_style_sheet(theme_dir_path)
             try:
                 theme = WebappTheme.model_validate(data)
                 _write_webapp_theme_file(path, theme)
@@ -401,7 +448,7 @@ def write_webapp_theme_dir(
     with registry_lock(root):
         state = read_registry(root)
         check_generation(state, expected_generation)
-        if state.entries:
+        if in_registry(state):
             if not set(state.entries).issubset({theme.key for theme in normalized.themes}):
                 raise PackageError("managed_theme_removal_requires_library", status=409)
             save_preferences(root, state, normalized)
@@ -410,6 +457,13 @@ def write_webapp_theme_dir(
         state.preferences.clear()
         state.preference_bases.clear()
         write_registry(root, state)
+
+
+def in_registry(state: Registry) -> bool:
+    """Whether the shop's choices are kept in the registry and not in the folders' files:
+    a shop with installed packages, or with the owner's own colours over a server folder
+    (written into its theme.json they would replace the author's)."""
+    return bool(state.entries or state.preferences)
 
 
 def _write_legacy_theme_dir(

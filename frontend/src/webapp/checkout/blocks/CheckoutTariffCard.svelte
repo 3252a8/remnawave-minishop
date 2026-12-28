@@ -10,7 +10,7 @@
     tariffFactText,
     type CheckoutTariffOption,
   } from "../checkoutTariffs.js";
-  import { longestWord } from "../leadPrint.js";
+  import { longestWord } from "../../parts/leadPrint.js";
   import CheckoutFigures from "./CheckoutFigures.svelte";
   import CheckoutRibbon from "./CheckoutRibbon.svelte";
   import CheckoutTariffPicture from "./CheckoutTariffPicture.svelte";

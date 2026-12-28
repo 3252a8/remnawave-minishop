@@ -40,6 +40,9 @@
   bind:value
   class={cn("input", controlSizeClass(controlSize), className)}
   data-control-size={controlSize}
+  data-part="field"
+  data-part-base="field"
+  data-state={disabled ? "disabled" : undefined}
   {onkeydown}
   {oninput}
   {onfocus}

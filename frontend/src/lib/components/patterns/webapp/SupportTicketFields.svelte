@@ -75,7 +75,11 @@
   <div class="support-choice-field">
     <span>{label}</span>
     <Select.Root type="single" {value} {items} disabled={disabled || busy} onValueChange={change}>
-      <Select.Trigger class="input support-choice-trigger" aria-label={label}>
+      <Select.Trigger
+        class="input support-choice-trigger"
+        data-part-base="field"
+        aria-label={label}
+      >
         <span>{items.find((item) => item.value === value)?.label}</span>
         <ChevronDown size={16} />
       </Select.Trigger>
@@ -132,7 +136,7 @@
   .support-choice-field,
   .support-payment-field {
     display: grid;
-    gap: 8px;
+    gap: var(--role-space-2, 8px);
     min-width: 0;
   }
   .support-ticket-fields {
@@ -167,8 +171,8 @@
     overflow-y: auto;
     padding: 6px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--panel-2);
+    border-radius: var(--role-radius-card, var(--radius));
+    background: var(--role-surface-sunken, var(--panel-2));
     color: var(--text);
   }
   :global(.support-choice-item) {

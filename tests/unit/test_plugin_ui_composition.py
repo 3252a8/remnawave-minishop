@@ -236,3 +236,23 @@ def test_admin_slot_validation_fails_before_installation(change):
     }
     with pytest.raises(ValueError):
         validate_admin_slots({"slots": [slot]})
+
+
+def test_appearance_events_are_named_and_labelled():
+    files = {"frontend/user.js": "digest"}
+    events = [
+        {"id": "holiday", "label": "Holiday", "i18nKey": "wheel_holiday"},
+        {"id": "sale_2", "label": "Sale"},
+    ]
+    validate_user_frontend({"entry": "user.js", "appearance_events": events}, files)
+    for wrong in (
+        "holiday",
+        [{"id": "Holiday", "label": "Holiday"}],
+        [{"id": "holiday"}],
+        [{"id": "holiday", "label": ""}],
+        [{"id": "holiday", "label": "A"}, {"id": "holiday", "label": "B"}],
+        [{"id": "holiday", "label": "Holiday", "until": "tomorrow"}],
+        [{"id": f"e{index}", "label": "E"} for index in range(17)],
+    ):
+        with pytest.raises(ValueError, match="invalid_appearance_events"):
+            validate_user_frontend({"entry": "user.js", "appearance_events": wrong}, files)

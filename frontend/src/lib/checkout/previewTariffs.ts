@@ -8,6 +8,7 @@
  * sells them. An empty or not yet loaded catalog gives nothing here: the
  * preview then falls back to the demo tariffs.
  */
+import type { TariffAppearance } from "./tariffAppearance.svelte";
 import type { components } from "$lib/api/openapi.generated.js";
 import { daysToLegacyMonths, legacyMonthsToDays } from "$lib/webapp/subscriptionPeriods.js";
 import { demoWord } from "$lib/webapp/previewMock/checkoutDemoText.js";
@@ -30,6 +31,7 @@ export type CheckoutPreviewPlan = {
   tariff_description: string;
   description: string;
   billing_model: "period";
+  tariff_appearance?: TariffAppearance;
   duration_days: number;
   months?: number;
   price: number;
@@ -128,6 +130,7 @@ export function previewCheckoutPlans(
   return sellableTariffs(source).flatMap((tariff) => {
     const name = tariffName(tariff, language);
     const description = tariffDescription(tariff, language);
+    const appearance = shopTariffAppearance(tariff);
     return pricedPeriods(tariff, currency).map(({ days, price, stars }) => {
       const months = daysToLegacyMonths(days);
       return {
@@ -152,9 +155,31 @@ export function previewCheckoutPlans(
         premium_monthly_gb: numberOrNull(tariff.premium_monthly_gb),
         premium_unlimited: Boolean(tariff.premium_unlimited),
         is_default_tariff: tariff.key === defaultKey,
+        ...(appearance ? { tariff_appearance: appearance } : {}),
       };
     });
   });
+}
+
+/** A tariff's own look as `tariffs.json` keeps it: only what is set, of the right kind. */
+export function shopTariffAppearance(tariff: { appearance?: unknown }): TariffAppearance | null {
+  const source = tariff.appearance;
+  if (!source || typeof source !== "object") return null;
+  const raw = source as Record<string, unknown>;
+  const look: TariffAppearance = {};
+  for (const field of ["accent", "picture", "figure", "corner"] as const) {
+    const value = raw[field];
+    if (typeof value === "string" && value) look[field] = value;
+  }
+  if (raw.label && typeof raw.label === "object") {
+    const label = Object.fromEntries(
+      Object.entries(raw.label).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string" && Boolean(entry[1])
+      )
+    );
+    if (Object.keys(label).length) look.label = label;
+  }
+  return Object.keys(look).length ? look : null;
 }
 
 function tariffFacts(tariff: ShopTariff, language: string) {

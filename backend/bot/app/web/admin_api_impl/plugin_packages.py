@@ -49,6 +49,7 @@ from bot.plugins.sources import (
     release_version,
     repository_tracking_ref,
 )
+from config.theme_packages.css import THEME_CSS_LAYERS_QUERY, layered_asset
 
 from .auth import _require_admin_user_id
 from .common import _error, _ok
@@ -110,6 +111,70 @@ def guarded(handler: Any) -> Any:
     return wrapper
 
 
+# The points of older plugins and the screens they stand on (OLDER_POINTS of the Mini App).
+_OLDER_POINTS = {
+    "user.subscription.actions": "home",
+    "user.profile.actions": "settings",
+    "user.install.blocks": "install",
+}
+
+
+def _user_blocks(plugin_id: str, frontend: Any) -> list[dict[str, Any]]:
+    """The blocks a plugin puts on the cabinet's screens, for the theme editor, which moves
+    and hides them: ``plugin.<plugin>.<view>`` once for a screen, on however many points."""
+    user = frontend.get("user") if isinstance(frontend, dict) else None
+    slots = user.get("slots") if isinstance(user, dict) else None
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for slot in slots if isinstance(slots, list) else []:
+        target = str(slot.get("target") or "") if isinstance(slot, dict) else ""
+        if not target.startswith("user."):
+            continue
+        screen = _OLDER_POINTS.get(target) or target.split(".")[1]
+        block = f"plugin.{plugin_id}.{slot.get('view')}"
+        label = str(slot.get("label") or slot.get("view"))
+        entry: dict[str, Any] = {"block": block, "screen": screen, "label": label, "target": target}
+        entry["placement"] = str(slot.get("placement") or "after")
+        entry["order"] = order if isinstance(order := slot.get("order"), int) else 100
+        out.setdefault((screen, block), entry)
+    return list(out.values())
+
+
+def _user_pages(plugin_id: str, frontend: Any) -> list[dict[str, str]]:
+    """The pages a plugin puts in the cabinet's menu, for the theme editor's order of
+    its items: ``<plugin>:<page>`` as the Mini App names them, with their label."""
+    user = frontend.get("user") if isinstance(frontend, dict) else None
+    pages = user.get("pages") if isinstance(user, dict) else None
+    out: list[dict[str, str]] = []
+    for page in pages if isinstance(pages, list) else []:
+        if not isinstance(page, dict) or page.get("navigation", "primary") != "primary":
+            continue
+        page_id, label = page.get("id"), page.get("label")
+        if isinstance(page_id, str) and page_id:
+            out.append(
+                {"id": f"{plugin_id}:{page_id}", "label": label if isinstance(label, str) else ""}
+            )
+    return out
+
+
+def _appearance_events(plugin_id: str, frontend: Any) -> list[dict[str, str]]:
+    """Events the plugin signals to the cabinet's look, for the theme editor's effects:
+    ``<plugin>.<event>`` as a theme's ``when`` names them, with their label."""
+    user = frontend.get("user") if isinstance(frontend, dict) else None
+    events = user.get("appearance_events") if isinstance(user, dict) else None
+    out: list[dict[str, str]] = []
+    for event in events if isinstance(events, list) else []:
+        if isinstance(event, dict) and isinstance(event.get("id"), str):
+            label = event.get("label")
+            out.append(
+                {
+                    "id": f"{plugin_id}.{event['id']}",
+                    "label": label if isinstance(label, str) else event["id"],
+                    "i18nKey": str(event.get("i18nKey") or ""),
+                }
+            )
+    return out
+
+
 @guarded
 async def admin_plugin_packages_route(request: web.Request) -> web.Response:
     root = package_root()
@@ -128,6 +193,9 @@ async def admin_plugin_packages_route(request: web.Request) -> web.Response:
             summary["name"] = name[:80] if isinstance(name, str) else plugin_id
             summary["description"] = description[:240] if isinstance(description, str) else ""
             frontend = manifest.get("frontend")
+            summary["user_blocks"] = _user_blocks(plugin_id, frontend)
+            summary["user_pages"] = _user_pages(plugin_id, frontend)
+            summary["appearance_events"] = _appearance_events(plugin_id, frontend)
             preview = frontend.get("preview") if isinstance(frontend, dict) else None
             if isinstance(preview, str) and f"frontend/{preview}" in manifest.get("files", {}):
                 summary["preview_url"] = (
@@ -358,6 +426,7 @@ def _active_frontends(root: Path) -> tuple[int, list[dict[str, Any]]]:
                 "settings_tabs": frontend.get("settings_tabs", []),
                 "styles": [
                     f"/api/admin/plugins/assets/{plugin_id}/{installation['digest']}/{style}"
+                    f"?{THEME_CSS_LAYERS_QUERY}"
                     for style in frontend.get("styles", [])
                 ],
                 "entry": (
@@ -405,14 +474,19 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
         raise PluginPackageError("plugin_asset_unavailable", status=404)
     if hashlib.sha256(data).hexdigest() != expected_digest:
         raise PluginPackageError("plugin_asset_corrupt", status=503)
+    # A style sheet is served in the core's cascade layer (core.base); its address
+    # (?layers=1) and tag differ from the copy cached before the layers.
+    styled = relative.lower().endswith(".css")
     cache_control = "private, immutable, max-age=31536000"
-    etag = f'"{expected_digest}"'
+    etag = f'"{expected_digest}-layered"' if styled else f'"{expected_digest}"'
     if _request_etag_matches(request, etag):
         return _not_modified_response(
             cache_control=cache_control,
             etag=etag,
             vary="Accept-Encoding",
         )
+    if styled:
+        data = await asyncio.to_thread(layered_asset, data)
     compressible = content_type.startswith("text/") or content_type in {
         "application/javascript",
         "application/json",
@@ -422,7 +496,7 @@ async def admin_plugin_asset_route(request: web.Request) -> web.Response:
     if compressible and _request_accepts_encoding(request, "gzip"):
         response_body = await asyncio.to_thread(
             _gzip_body_cached,
-            f"plugin:{plugin_id}:{digest}:{relative}:{expected_digest}",
+            f"plugin:{plugin_id}:{digest}:{relative}:{etag}",
             data,
         )
     response = web.Response(body=response_body, content_type=content_type)

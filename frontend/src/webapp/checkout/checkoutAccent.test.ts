@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { builtinCheckoutLayout } from "$lib/checkout/builtins.js";
 import type { CheckoutLayout } from "$lib/checkout/layout.js";
-import { pictureAccent } from "$lib/checkout/pictures.js";
+import { pictureAccent } from "$lib/appearance/art/pictures.js";
 import { resolveCheckoutScenario } from "$lib/checkout/resolve.js";
 import { colouredTariffs, paletteAccent } from "./checkoutAccent.js";
 
@@ -25,7 +25,11 @@ describe("the colour of a tariff in a window", () => {
   });
 
   it("is not of a picture nobody sees", () => {
-    const tabs = look("compact", { surface: prism.surface });
+    // The window's style is its block: the surface goes with Prism's special style.
+    const tabs = look("compact", {
+      surface: prism.surface,
+      special_style: builtinCheckoutLayout("prism")!.special_style,
+    });
     expect(colour(tariff("", crystal), tabs)).toBe("#8d7bff");
   });
 

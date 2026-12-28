@@ -67,6 +67,25 @@ export function createBrush({ width, height, scale, dark, light }) {
         ctx.fill();
       });
     },
+    /** Paints in the units of a drawing laid elsewhere: moved, scaled and turned about its origin. */
+    place(x, y, size, degrees, paint) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      ctx.rotate((degrees * Math.PI) / 180);
+      paint();
+      ctx.restore();
+    },
+    /**
+     * The whole canvas from top to bottom: the ground of a picture or, with clear colours, a
+     * veil over it. A stop is `[place, colour]`.
+     */
+    wash(stops) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, height);
+      for (const [place, color] of stops) gradient.addColorStop(place, color);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    },
     /** An ellipse that points away from the centre. */
     petal(x, y, distance, length, thickness, degrees, color, blur) {
       soft(blur, () => {

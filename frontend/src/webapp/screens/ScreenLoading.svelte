@@ -31,7 +31,7 @@
   .screen-loading:not(.screen-loading-pending) {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--role-space-3, 12px);
     align-items: center;
     justify-content: center;
     min-height: 40vh;
