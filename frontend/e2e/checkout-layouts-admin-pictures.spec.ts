@@ -2,7 +2,12 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 import {
+  chooseMedia,
+  closeMedia,
   editTemplate,
+  mediaUploaded,
+  mediaWindow,
+  openMedia,
   openStep,
   openTab,
   saveEditor,
@@ -107,9 +112,9 @@ async function openLook(editor: Locator, key: string) {
 }
 async function send(editor: Locator, buffer: Buffer, name: string, mimeType: string) {
   await openLook(editor, "standard");
-  const control = look(editor, "standard").locator(".cb-look-control").first();
+  const control = look(editor, "standard").locator("[data-media-place]");
   // One picture at a time: the button waits for the one before.
-  await expect(control.getByRole("button").first()).toBeEnabled();
+  await expect(control.locator(".cb-picture-upload button")).toBeEnabled();
   await look(editor, "standard")
     .locator('input[type="file"]')
     .setInputFiles({ name, mimeType, buffer });
@@ -122,11 +127,15 @@ async function upload(page: Page, editor: Locator, made: Made, change = (data: B
   await expect.poll(async () => (await pictures(page)).length).toBe(before + 1);
   return { data, stored: (await pictures(page))[0] };
 }
+/** Opens the media library of a tariff's picture. */
 async function openSet(editor: Locator, key = "standard") {
   await openLook(editor, key);
-  const set = look(editor, key).getByRole("button", { name: /^Выбрать из набора/ });
-  if ((await set.getAttribute("aria-expanded")) !== "true") await set.click();
-  return look(editor, key).locator('[data-picture-group="uploaded"]');
+  return openMedia(look(editor, key));
+}
+/** Asks to delete an uploaded picture of the open media library. */
+async function askDelete(page: Page, name: string) {
+  await mediaUploaded(page).filter({ hasText: name }).click();
+  await mediaWindow(page).getByRole("button", { name: "Удалить…" }).click();
 }
 
 test.describe("a picture is made small before it is sent", () => {
@@ -221,35 +230,37 @@ test.describe("the uploaded pictures of the shop", () => {
     const editor = await editTemplate(page, "Моя витрина");
     const { stored } = await upload(page, editor, PICTURE);
     await upload(page, editor, { ...PICTURE, width: 70 });
-    const uploaded = await openSet(editor, "plus");
-    await expect(uploaded.locator(".cb-picture-choice")).toHaveCount(2);
-    await uploaded.locator(`[data-uploaded="${stored.sha256}"] .cb-picture-choice`).click();
+    await openSet(editor, "plus");
+    await expect(mediaUploaded(page)).toHaveCount(2);
+    await chooseMedia(page, mediaWindow(page).locator(`[data-uploaded="${stored.sha256}"]`));
     await expect(look(editor, "plus").locator(".cb-tariff-thumb img")).toHaveAttribute(
       "src",
       stored.url
     );
     await openStep(editor, "renewal");
-    await openTab(editor, "Окно");
+    await openTab(editor, "Фон и постановка");
     await segment(editor, "Фон окна", "Рисунок").click();
-    const screenSet = editor.locator('[data-section="window"] [data-picture-group="uploaded"]');
-    await screenSet.locator(".cb-picture-choice").first().click();
-    await expect(screenSet.locator('[aria-pressed="true"]')).toHaveCount(1);
+    const screen = editor.locator('[data-section="staging"] [data-media-place]');
+    await openMedia(editor.locator('[data-section="staging"]'), "uploaded");
+    await chooseMedia(page, mediaUploaded(page).first());
+    await expect(screen).toHaveAttribute("data-value", /^data:image\//);
 
     // Left without saving, no template shows them: they are still there to be deleted.
     await editor.locator("[data-editor-back]").click();
     await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
     await editTemplate(page, "Моя витрина");
-    const again = await openSet(editor);
-    await again.getByRole("button", { name: "Удалить «Картинка 1»" }).click();
+    await openSet(editor);
     const dialog = page.locator(".cb-picture-delete");
-    await expect(dialog).toContainText("Удалить картинку? Это нельзя отменить.");
+    await askDelete(page, "Картинка 2");
+    await expect(dialog).toContainText("Картинка нигде не используется. Удалить её из медиатеки?");
     await dialog.getByRole("button", { name: "Отмена" }).click();
     expect(await pictures(page)).toHaveLength(2);
-    await again.getByRole("button", { name: "Удалить «Картинка 1»" }).click();
-    await dialog.getByRole("button", { name: "Удалить картинку" }).click();
+    await askDelete(page, "Картинка 2");
+    await dialog.getByRole("button", { name: "Удалить", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect((await pictures(page)).map((item) => item.sha256)).toEqual([stored.sha256]);
-    await expect(again.locator(".cb-picture-choice")).toHaveCount(1);
+    await expect(mediaUploaded(page)).toHaveCount(1);
+    await closeMedia(page);
     await expect(state(editor)).toHaveText("");
     expect(errors).toEqual([]);
   });
@@ -260,34 +271,42 @@ test.describe("the uploaded pictures of the shop", () => {
     await library.getByRole("button", { name: "Активировать «Моя витрина»" }).click();
     const editor = await editTemplate(page, "Моя витрина");
     const { data, stored } = await upload(page, editor, PICTURE);
-    const uploaded = await openSet(editor, "plus");
-    await uploaded.locator(".cb-picture-choice").click();
+    await openSet(editor, "plus");
+    await chooseMedia(page, mediaUploaded(page));
     const dialog = page.locator(".cb-picture-delete");
-    const ask = () => uploaded.getByRole("button", { name: "Удалить «Картинка 1»" }).click();
+    const ask = async () => {
+      await openSet(editor, "plus");
+      await askDelete(page, "Картинка 1");
+    };
     await ask();
-    await expect(dialog).toContainText("стоит в шаблонах: «Моя витрина» (не сохранено).");
+    await expect(dialog).toContainText(
+      "Здесь она сменится автоматической картинкой: Шаблон, не сохранён «Моя витрина»."
+    );
     await dialog.getByRole("button", { name: "Отмена" }).click();
+    await closeMedia(page);
     await saveEditor(editor);
     await ask();
-    await expect(dialog).toContainText("стоит в шаблонах: «Моя витрина» (активен).");
+    await expect(dialog).toContainText("автоматической картинкой: Шаблон, активный «Моя витрина».");
 
-    // Meanwhile another administrator puts it into one more template.
-    await page.evaluate((key) => {
+    // Meanwhile another administrator puts it into one more template: in one step with the
+    // press, or a list still on its way names that place in the question first.
+    const remove = dialog.getByRole("button", { name: "Удалить", exact: true });
+    await remove.evaluate((button: HTMLElement, key) => {
       const all = JSON.parse(localStorage.getItem(key)!);
       const name = { ru: "Зима", en: "Winter" };
       all.items.push({ ...all.items[0], key: "winter", name });
       localStorage.setItem(key, JSON.stringify(all));
+      button.click();
     }, STORAGE_KEY);
-    const remove = dialog.getByRole("button", { name: "Удалить картинку" });
-    await remove.click();
-    await expect(dialog.getByRole("alert")).toContainText("Список шаблонов только что изменился");
-    await expect(dialog).toContainText("«Моя витрина» (активен), «Зима»");
+    await expect(dialog.getByRole("alert")).toContainText("картинку поставили ещё куда-то");
+    await expect(dialog).toContainText("Шаблон, активный «Моя витрина», Шаблон «Зима»");
     expect(await pictures(page)).toHaveLength(1);
     await remove.click();
     await expect(dialog).toHaveCount(0);
 
     // Every place is free: here, in the stored templates and in what is open.
-    await expect(uploaded).toHaveCount(0);
+    await expect(mediaUploaded(page)).toHaveCount(0);
+    await closeMedia(page);
     for (const key of ["standard", "plus"])
       await expect(look(editor, key).locator(".cb-look-head img")).toHaveCount(0);
     await expect(state(editor)).not.toHaveText("Есть несохранённые изменения");
@@ -308,7 +327,7 @@ test.describe("the uploaded pictures of the shop", () => {
     await page.goto(url);
     const editor = await editTemplate(page, "Моя витрина");
     await openStep(editor, "first_purchase");
-    await openTab(editor, "Окно");
+    await openTab(editor, "Фон и постановка");
     await segment(editor, "Фон окна", "Рисунок").click();
     await saveEditor(editor);
     const missing = `/api/checkout-layouts/assets/${"b".repeat(64)}.png`;
@@ -357,20 +376,26 @@ test("a background that shows nothing new is not offered", async ({ page }) => {
   await page.reload();
   const editor = await editTemplate(page, "Моя витрина");
   await openStep(editor, "first_purchase");
-  await openTab(editor, "Окно");
+  await openTab(editor, "Фон и постановка");
   const preview = editor.locator(".cb-preview");
-  const ofTariff = editor.locator('[data-section="window"] [data-picture="tariff"]');
-  const chosen = editor.locator('[data-section="window"] .cb-picture-choice[aria-pressed="true"]');
+  const staging = editor.locator('[data-section="staging"]');
+  // «As the tariff's» stands in the window's foot when it shows something new.
+  const offersTariff = async () => {
+    await openMedia(staging);
+    const count = await mediaWindow(page).locator('.media-foot [data-picture="tariff"]').count();
+    await closeMedia(page);
+    return count;
+  };
   for (const name of ["Рисунок", "Предмет"]) {
     await segment(editor, "Фон окна", name).click();
-    await expect(ofTariff).toHaveCount(0);
-    await expect(chosen).toHaveAttribute("data-picture", /^builtin:/);
+    expect(await offersTariff()).toBe(0);
+    await expect(staging.locator("[data-media-place]")).toHaveAttribute("data-value", /^builtin:/);
     await expect(preview.locator(".co-scene-page")).toHaveCount(1);
   }
   // A screen whose cards have no pictures has the tariffs' ones again.
   await openTab(editor, "Порядок");
   await openStep(editor, "addon");
-  await openTab(editor, "Окно");
-  await expect(ofTariff).toHaveCount(1);
+  await openTab(editor, "Фон и постановка");
+  expect(await offersTariff()).toBe(1);
   expect(errors).toEqual([]);
 });

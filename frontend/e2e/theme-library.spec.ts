@@ -6,73 +6,18 @@ import { strToU8, zipSync, unzipSync } from "fflate";
 const url = "/demo/runtime/app/?screen=admin&admin_section=appearance";
 const sample = path.resolve("../docs-site/public/demo/theme-examples.zip");
 
-async function openLogoPanel(settings: Locator): Promise<Locator> {
-  const opened = settings.page().context().waitForEvent("page");
-  await settings.getByRole("button", { name: "Изменить границы на главной" }).click();
-  const cabinet = await opened;
-  const panel = cabinet.locator(".logo-editor-panel");
-  await expect(panel).toBeVisible();
-  return panel;
-}
-
-async function applyLogo(panel: Locator) {
-  await panel.getByRole("button", { name: "Применить к теме" }).click();
-  await expect(panel.getByRole("status")).toContainText("переданы");
-  await panel.page().close();
+/** «⋮» of a theme's card, opened: the menu of its actions. */
+async function menuOf(card: Locator): Promise<Locator> {
+  await card.getByRole("button", { name: /^Ещё о теме/ }).click();
+  const menu = card.page().locator(".cb-card-menu");
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 for (const viewport of [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test("default theme shape and logo survive save " + viewport.width, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto(url);
-    const library = page.locator(".appearance-library");
-    const openEditor = library.locator('[data-theme-key="dark"] .theme-card-actions button').last();
-    await openEditor.click();
-    const editor = page.locator(".appearance-settings-dialog");
-    await editor.locator(".appearance-variant-tab").last().click();
-    const inputs = editor.locator(".appearance-default-scale-row input[type=number]");
-    await expect(inputs).toHaveCount(2);
-    const values = ["20", "35"];
-    for (const [index, value] of values.entries()) {
-      await inputs.nth(index).fill(value);
-      await expect(inputs.nth(index)).toHaveValue(value);
-    }
-    const logoSizes = [
-      { device: "Компьютер", width: "140", height: "150" },
-      { device: "Телефон", width: "165", height: "175" },
-    ];
-    const logo = await openLogoPanel(editor);
-    for (const { device, width, height } of logoSizes) {
-      await logo.getByRole("button", { name: device }).click();
-      await logo.getByRole("spinbutton", { name: "Ширина логотипа" }).fill(width);
-      await logo.getByRole("spinbutton", { name: "Высота логотипа" }).fill(height);
-    }
-    await applyLogo(logo);
-    await editor.locator(".dialog-head button").click();
-    const save = library.getByRole("button", { name: "Сохранить", exact: true });
-    await save.click();
-    await expect(save).toBeDisabled();
-    await openEditor.click();
-    await editor.locator(".appearance-variant-tab").last().click();
-    for (const [index, value] of values.entries()) {
-      await expect(inputs.nth(index)).toHaveValue(value);
-    }
-    const savedLogo = await openLogoPanel(editor);
-    for (const { device, width, height } of logoSizes) {
-      await savedLogo.getByRole("button", { name: device }).click();
-      await expect(savedLogo.getByRole("spinbutton", { name: "Ширина логотипа" })).toHaveValue(
-        width
-      );
-      await expect(savedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue(
-        height
-      );
-    }
-    await savedLogo.page().close();
-  });
-
   test("theme library lifecycle " + viewport.width, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.context().addInitScript(() => {
@@ -129,12 +74,15 @@ for (const viewport of [
           )
       )
       .toBe(true);
-    await expect(page.locator(".default-theme-editor")).toBeHidden();
-    await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
-    const defaultSettings = page.locator(".appearance-settings-dialog");
-    await expect(defaultSettings.locator(".default-theme-editor")).toBeVisible();
-    await defaultSettings.locator(".dialog-head button").click();
-    await expect(defaultSettings).toBeHidden();
+    // Stage G: no «Appearance settings» and no gear; «Customize» opens the theme editor.
+    await expect(page.locator(".appearance-preferences-card")).toHaveCount(0);
+    const dark = library.locator('[data-theme-key="dark"]');
+    await expect(dark.locator("[data-theme-tune]")).toHaveText("Настроить");
+    const darkMenu = await menuOf(dark);
+    await expect(darkMenu.locator("[data-theme-source]")).toBeVisible();
+    await expect(darkMenu.getByRole("button", { name: "Удалить тему" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(darkMenu).toBeHidden();
 
     await library.getByRole("button", { name: "Добавить темы", exact: true }).click();
     let dialog = page.locator(".appearance-import-dialog");
@@ -171,12 +119,9 @@ for (const viewport of [
 
     await ocean.getByRole("button", { name: "Активировать", exact: true }).click();
     await expect(ocean).toHaveClass(/active/);
-    await ocean.locator(".theme-card-actions button").last().click();
-    let settings = page.locator(".appearance-settings-dialog");
-    await expect(
-      settings.getByRole("button", { name: "Удалить тему", exact: true })
-    ).toBeDisabled();
-    await settings.locator(".dialog-head button").click();
+    let menu = await menuOf(ocean);
+    await expect(menu.getByRole("button", { name: "Удалить тему", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
     await library
       .locator('[data-theme-key="dark"]')
       .getByRole("button", { name: "Активировать", exact: true })
@@ -216,13 +161,12 @@ for (const viewport of [
     await page.getByRole("option", { name: /Обновить/ }).click();
     await dialog.getByRole("button", { name: /Установить/ }).click();
     await expect(dialog).toBeHidden();
-    await ocean.locator(".theme-card-actions button").last().click();
-    settings = page.locator(".appearance-settings-dialog");
-    await settings.getByRole("button", { name: "Вернуть предыдущую версию", exact: true }).click();
-    await expect(settings).toBeHidden();
+    menu = await menuOf(ocean);
+    await menu.getByRole("button", { name: "Вернуть предыдущую версию", exact: true }).click();
+    await expect(menu).toBeHidden();
 
-    await ocean.locator(".theme-card-actions button").last().click();
-    await settings.getByRole("button", { name: "Скачать", exact: true }).click();
+    menu = await menuOf(ocean);
+    await menu.getByRole("button", { name: "Скачать", exact: true }).click();
     const exportDialog = page
       .locator(".dialog-card")
       .filter({ has: page.getByRole("button", { name: "Скачать ZIP", exact: true }) });
@@ -235,10 +179,9 @@ for (const viewport of [
     const downloadPromise = page.waitForEvent("download");
     await exportDialog.getByRole("button", { name: "Скачать ZIP", exact: true }).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe("my-ocean.zip");
-    await expect(settings).toBeHidden();
-    await ocean.locator(".theme-card-actions button").last().click();
-    await settings.getByRole("button", { name: "Удалить тему", exact: true }).click();
+    expect(download.suggestedFilename()).toBe("my-ocean-1.0.0.zip");
+    menu = await menuOf(ocean);
+    await menu.getByRole("button", { name: "Удалить тему", exact: true }).click();
     const removeDialog = page
       .locator(".dialog-card")
       .filter({ has: page.getByRole("heading", { name: "Удалить тему", exact: true }) });
@@ -250,6 +193,105 @@ for (const viewport of [
     expect(errors).toEqual([]);
   });
 }
+
+for (const width of [1024, 1440]) {
+  test(`every card's buttons fit and «⋮» opens at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(url);
+    // A theme of the older format: «Colours and logo» stands where «Customize» does.
+    await page.getByRole("button", { name: "Добавить темы", exact: true }).first().click();
+    const add = page.locator(".appearance-import-dialog");
+    await add.locator('input[type="file"]').setInputFiles("../examples/theme-effects/tilt.zip");
+    await add.getByRole("button", { name: /Установить/ }).click();
+    await expect(add).toBeHidden();
+    await expect(page.locator('[data-theme-key="tilt"] [data-theme-look-open]')).toBeVisible();
+    const groups = [
+      { cards: page.locator(".appearance-library .library-theme-card"), more: /^Ещё о теме/ },
+      { cards: page.locator("[data-checkout-layouts] [data-layout-key]"), more: /^Ещё действия с/ },
+    ];
+    for (const { cards, more } of groups) {
+      await expect(cards.first()).toBeVisible();
+      for (const card of await cards.all()) {
+        await card.scrollIntoViewIfNeeded();
+        const trigger = card.getByRole("button", { name: more });
+        await expect(trigger).toBeVisible();
+        // Inside the card and nothing of its row hidden past an edge.
+        const fits = await card.evaluate((node, label) => {
+          const box = node.getBoundingClientRect();
+          const button = [...node.querySelectorAll("button")].find((item) =>
+            new RegExp(label).test(item.getAttribute("aria-label") || "")
+          );
+          const own = button!.getBoundingClientRect();
+          const rows = [...node.querySelectorAll(".theme-card-actions, .cb-card-actions")];
+          return (
+            own.left >= box.left - 1 &&
+            own.right <= box.right + 1 &&
+            rows.every((row) => row.scrollWidth <= row.clientWidth + 1)
+          );
+        }, more.source);
+        expect(fits, (await card.getAttribute("data-theme-key")) ?? "").toBe(true);
+        await trigger.click();
+        await expect(page.locator(".cb-card-menu")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".cb-card-menu")).toBeHidden();
+      }
+    }
+  });
+}
+
+for (const lang of ["ru", "en"])
+  test(`a card's buttons stand in one row with whole labels at every width (${lang})`, async ({
+    page,
+  }) => {
+    await page.goto(`/demo/runtime/admin/appearance?lang=${lang}`);
+    await page
+      .getByRole("button", { name: /^(Добавить темы|Add themes)$/ })
+      .first()
+      .click();
+    const add = page.locator(".appearance-import-dialog");
+    await add.locator('input[type="file"]').setInputFiles("../examples/theme-effects/tilt.zip");
+    await add.getByRole("button", { name: /Установить|Install/ }).click();
+    await expect(add).toBeHidden();
+    await expect(page.locator("[data-theme-look-open]")).toBeVisible();
+    // 1101 px gives the narrowest card of the grid.
+    for (const width of [320, 390, 480, 660, 1024, 1101, 1280, 1440, 1550, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const wrong = () =>
+        page.locator(".library-theme-card .theme-card-actions").evaluateAll((rows) =>
+          rows.flatMap((row) => {
+            const buttons = [...row.querySelectorAll("button")];
+            const middle = (node: Element) => {
+              const box = node.getBoundingClientRect();
+              return Math.round(box.top + box.height / 2);
+            };
+            const edge = row.getBoundingClientRect().right + 1;
+            return buttons
+              .filter(
+                (node) =>
+                  Math.abs(middle(node) - middle(buttons[0])) > 1 ||
+                  node.scrollWidth > node.clientWidth + 1 ||
+                  node.getBoundingClientRect().right > edge ||
+                  // An icon alone still says what it does.
+                  !(node.innerText.trim() || (node.title && node.getAttribute("aria-label")))
+              )
+              .map((node) => node.outerHTML.slice(0, 160));
+          })
+        );
+      await expect.poll(wrong, `${width}`).toEqual([]);
+      await expect(page.locator(".theme-card-primary").first()).toHaveText(/\S/);
+    }
+  });
+
+test("«⋮» chooses the scheme a theme opens in", async ({ page }) => {
+  await page.goto(url);
+  const dark = page.locator('.appearance-library [data-theme-key="dark"]');
+  let menu = await menuOf(dark);
+  await expect(menu.locator('[data-theme-scheme="dark"]')).toHaveAttribute("aria-pressed", "true");
+  await menu.locator('[data-theme-scheme="light"]').click();
+  await expect(menu).toBeHidden();
+  menu = await menuOf(dark);
+  await expect(menu.locator('[data-theme-scheme="light"]')).toHaveAttribute("aria-pressed", "true");
+});
 
 test("theme import rejects unsafe archives and protected keys", async ({ page }) => {
   await page.goto(url);
@@ -301,14 +343,12 @@ test("saves a captured theme preview", async ({ page }) => {
   const theme = library.locator('[data-theme-key="dark"]');
   const previewImage = theme.locator(".theme-screenshot img");
 
-  await theme.locator(".theme-card-actions button").last().click();
-  const settings = page.locator(".appearance-settings-dialog");
-  await settings.getByRole("button", { name: "Сохранить превью", exact: true }).click();
+  let menu = await menuOf(theme);
+  await menu.getByRole("button", { name: "Сохранить превью", exact: true }).click();
 
-  await expect(previewImage).toHaveAttribute("src", /custom=1/, { timeout: 20_000 });
-  await expect(
-    settings.getByRole("button", { name: "Сохранить превью", exact: true })
-  ).toBeEnabled();
+  await expect(previewImage).toHaveAttribute("src", /^data:image\/png/, { timeout: 20_000 });
+  menu = await menuOf(theme);
+  await expect(menu.getByRole("button", { name: "Сохранить превью", exact: true })).toBeEnabled();
 });
 
 for (const viewport of [
@@ -319,9 +359,8 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto(url);
     const library = page.locator(".appearance-library");
-    await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
-    const settings = page.locator(".appearance-settings-dialog");
-    await settings.getByRole("button", { name: "Скачать", exact: true }).click();
+    const menu = await menuOf(library.locator('[data-theme-key="dark"]'));
+    await menu.getByRole("button", { name: "Скачать", exact: true }).click();
     const dialog = page
       .locator(".dialog-card")
       .filter({ has: page.getByRole("button", { name: "Скачать ZIP", exact: true }) });
@@ -331,126 +370,6 @@ for (const viewport of [
     const downloadPromise = page.waitForEvent("download");
     await dialog.getByRole("button", { name: "Скачать ZIP", exact: true }).click();
     expect((await downloadPromise).suggestedFilename()).toBe("dark.zip");
-  });
-}
-
-for (const viewport of [
-  { name: "desktop", width: 1280, height: 900 },
-  { name: "mobile", width: 390, height: 844 },
-  { name: "Telegram portrait", width: 390, height: 500 },
-  { name: "Telegram landscape", width: 740, height: 500 },
-]) {
-  test(`theme color opacity slider persists HEX alpha on ${viewport.name}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto(url);
-    if (viewport.name.startsWith("Telegram")) {
-      await page.evaluate(() => {
-        document.documentElement.setAttribute("data-telegram-fullscreen", "true");
-        const style = document.documentElement.style;
-        style.setProperty("--tg-content-safe-area-inset-top", "110px");
-        style.setProperty("--tg-content-safe-area-inset-bottom", "34px");
-      });
-    }
-    const library = page.locator(".appearance-library");
-    await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
-    const settings = page.locator(".appearance-settings-dialog");
-    const accent = settings.locator(".appearance-token-control").filter({ hasText: "Акцент" });
-    await accent.locator(".appearance-color-text").fill("#112233");
-    await accent.locator(".ui-color-trigger").click();
-    const picker = page.locator(".ui-color-picker");
-    if (viewport.name.startsWith("Telegram")) {
-      await expect(picker).toBeVisible();
-      await expect.poll(async () => (await picker.boundingBox())!.y).toBeGreaterThanOrEqual(110);
-      await expect
-        .poll(async () => {
-          const box = (await picker.boundingBox())!;
-          return box.y + box.height;
-        })
-        .toBeLessThanOrEqual(viewport.height - 34);
-    }
-    const opacity = picker.getByRole("slider", { name: "Непрозрачность" });
-    await expect(opacity).toBeVisible();
-    // The portaled picker becomes visible before its focus scope finishes mounting.
-    await expect
-      .poll(() => picker.evaluate((element) => element.contains(document.activeElement)))
-      .toBe(true);
-    await opacity.focus();
-    await expect(opacity).toBeFocused();
-    await opacity.press("Home");
-    await expect(opacity).toHaveAttribute("aria-valuenow", "0");
-    for (let step = 0; step < 50; step += 1) await opacity.press("ArrowRight");
-    await expect(accent.locator(".appearance-color-text")).toHaveValue("#11223380");
-    await picker.getByRole("button", { name: "Закрыть палитру" }).click();
-    await settings.locator(".dialog-head button").click();
-    await library.getByRole("button", { name: "Сохранить", exact: true }).click();
-
-    await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
-    await expect(
-      settings
-        .locator(".appearance-token-control")
-        .filter({ hasText: "Акцент" })
-        .locator(".appearance-color-text")
-    ).toHaveValue("#11223380");
-  });
-}
-
-for (const viewport of [
-  { name: "desktop", width: 1280, height: 900 },
-  { name: "mobile", width: 390, height: 844 },
-]) {
-  test(`appearance shape sliders persist on ${viewport.name}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto(url);
-    const library = page.locator(".appearance-library");
-    await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
-    const settings = page.locator(".appearance-settings-dialog");
-    await expect(settings).toBeVisible();
-    await settings.getByRole("tab", { name: "Темная", exact: true }).click();
-
-    const setRangeValue = async (label: string, steps: number, expected: string) => {
-      const input = settings.locator(`input[aria-label="${label}"]`);
-      await input.press("Home");
-      for (let index = 0; index < steps; index++) await input.press("ArrowRight");
-      await expect(input).toHaveValue(expected);
-    };
-    const logo = await openLogoPanel(settings);
-    for (const [device, initial, expected] of [
-      ["Компьютер", "95", "100"],
-      ["Телефон", "120", "125"],
-    ]) {
-      await logo.getByRole("button", { name: device }).click();
-      const height = logo.getByRole("spinbutton", { name: "Высота логотипа" });
-      await height.fill(initial);
-      await logo
-        .page()
-        .getByRole("button", { name: "Высота логотипа", exact: true })
-        .press("ArrowDown");
-      await expect(height).toHaveValue(expected);
-    }
-    await applyLogo(logo);
-    await setRangeValue("Скругление", 9, "13");
-    await setRangeValue("Прозрачность", 37, "37");
-    await settings.getByRole("tab", { name: "Светлая", exact: true }).click();
-    await settings.getByRole("tab", { name: "Темная", exact: true }).click();
-    const variantLogo = await openLogoPanel(settings);
-    await variantLogo.getByRole("button", { name: "Телефон" }).click();
-    await expect(variantLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue(
-      "125"
-    );
-    await variantLogo.page().close();
-    await settings.locator(".dialog-head button").click();
-    await library.getByRole("button", { name: "Сохранить", exact: true }).click();
-
-    await library.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
-    await settings.getByRole("tab", { name: "Темная", exact: true }).click();
-    const savedLogo = await openLogoPanel(settings);
-    await savedLogo.getByRole("button", { name: "Компьютер" }).click();
-    await expect(savedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue("100");
-    await savedLogo.getByRole("button", { name: "Телефон" }).click();
-    await expect(savedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue("125");
-    await savedLogo.page().close();
-    await expect(settings.locator('input[aria-label="Скругление"]')).toHaveValue("13");
-    await expect(settings.locator('input[aria-label="Прозрачность"]')).toHaveValue("37");
   });
 }
 
@@ -487,64 +406,16 @@ test("imported admin theme applies without toggling its checkbox", async ({ page
   const theme = library.locator('[data-theme-key="admin-theme"]');
   await theme.getByRole("button", { name: "Активировать", exact: true }).click();
   await expect(page.locator(".app-shell")).toHaveClass(/theme-key-admin-theme/);
-  await theme.locator(".theme-card-actions button").last().click();
-  const settings = page.locator(".appearance-settings-dialog");
-  await settings.locator(".appearance-custom-extras summary").click();
-  await expect(settings.getByRole("checkbox", { name: "Использовать в админке" })).toBeChecked();
-  await expect(settings.locator('input[aria-label="Скругление"]')).toHaveValue("0");
-  const importedLogo = await openLogoPanel(settings);
-  await importedLogo.getByRole("button", { name: "Телефон" }).click();
-  await expect(importedLogo.getByRole("spinbutton", { name: "Высота логотипа" })).toHaveValue(
-    "125"
-  );
-  await importedLogo.page().close();
-});
-
-test("theme editor keeps known font names when a package uses a different fallback stack", async ({
-  page,
-}) => {
-  await page.goto(url);
-  const library = page.locator(".appearance-library");
-  await library.getByRole("button", { name: "Добавить темы", exact: true }).click();
-  const dialog = page.locator(".appearance-import-dialog");
-  await dialog.locator('input[type="file"]').setInputFiles({
-    name: "raw-font.zip",
-    mimeType: "application/zip",
-    buffer: Buffer.from(
-      zipSync({
-        "raw-font/theme.json": strToU8(
-          JSON.stringify({
-            key: "raw-font",
-            names: { ru: "Raw font", en: "Raw font" },
-            enabled: true,
-            tokens: {
-              color_scheme: "dark",
-              font_sans: "Roboto, Arial, sans-serif",
-              font_mono: '"JetBrains Mono", monospace',
-            },
-            variants: {
-              dark: { color_scheme: "dark" },
-              light: { color_scheme: "light" },
-            },
-          })
-        ),
-      })
-    ),
-  });
-  await dialog.getByRole("button", { name: /Установить/ }).click();
-
-  const theme = library.locator('[data-theme-key="raw-font"]');
-  await theme.locator(".theme-card-actions button").last().click();
-  const settings = page.locator(".appearance-settings-dialog");
-  const selectors = settings.locator(".appearance-select-grid button");
-  await expect(selectors.nth(0)).toHaveText("Roboto");
-  await expect(selectors.nth(2)).toHaveText("JetBrains Mono");
-
-  await settings.locator('input[aria-label="Скругление"]').press("ArrowRight");
-  await settings.locator(".dialog-head button").click();
-  await library.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await theme.locator(".theme-card-actions button").last().click();
-  await expect(settings.locator(".appearance-select-grid button").nth(0)).toHaveText("Roboto");
+  // Its tokens are applied as they are; «use in the admin panel» is in «⋮».
+  await expect
+    .poll(() =>
+      page
+        .locator(".app-shell")
+        .evaluate((node) => getComputedStyle(node).getPropertyValue("--radius").trim())
+    )
+    .toBe("0px");
+  const menu = await menuOf(theme);
+  await expect(menu.locator("[data-theme-admin-use]")).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const layout of [
@@ -647,22 +518,11 @@ for (const width of [1280, 390]) {
       .click();
     await theme.getByRole("button", { name: "Активировать", exact: true }).click();
     await expect(theme).toHaveClass(/active/);
-    await theme.locator(".theme-card-actions button").last().click();
-    const settings = page.locator(".appearance-settings-dialog");
-    await expect(settings).toBeVisible();
-    const accent = settings
-      .locator(".appearance-token-control")
-      .filter({ hasText: "Акцент" })
-      .locator("input.appearance-color-text");
-    await accent.fill("#aabbcc");
-    await settings.locator(".dialog-head button").click();
-    await expect(settings).toBeHidden();
-    const save = library.getByRole("button", { name: "Сохранить", exact: true });
-    await save.click();
-    await expect(save).toBeDisabled();
-    await theme.locator(".theme-card-actions button").last().click();
-    await expect(accent).toHaveValue("#aabbcc");
-    await settings.locator(".dialog-head button").click();
+    // Of the old format: not in the editor until it is moved into it; «⋮» stays.
+    await expect(theme.locator("[data-theme-tune]")).toHaveCount(0);
+    const menu = await menuOf(theme);
+    await expect(menu.locator("[data-theme-source]")).toBeVisible();
+    await page.keyboard.press("Escape");
     expect(
       await library.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
     ).toBe(true);

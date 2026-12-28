@@ -3,6 +3,10 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 
 import {
   card,
+  chooseMedia,
+  chooseStanding,
+  mediaWindow,
+  openMedia,
   openPart,
   openStep,
   openTab,
@@ -39,7 +43,8 @@ async function copyOf(page: Page, key: string): Promise<Locator> {
   return editor;
 }
 const strip = (editor: Locator) => editor.locator("[data-tariff-strip]");
-const tile = (editor: Locator, key: string) => editor.locator(`[data-tariff-look="${key}"]`);
+// The tiles of the part «Choice of tariff»; on a screen without it, the strip of the background.
+const tile = (editor: Locator, key: string) => editor.locator(`[data-tariff-look="${key}"]`).last();
 const look = (editor: Locator, key: string) => editor.locator(`.cb-look[data-tariff="${key}"]`);
 const preview = (editor: Locator) => editor.locator(".cb-preview .checkout");
 
@@ -89,18 +94,19 @@ test("every screen with tariffs leads to their pictures and back", async ({ page
       "aria-current",
       "page"
     );
-    await expect(tabOf(editor, "Оформление")).toHaveAttribute("data-state", "active");
+    await expect(tabOf(editor, "Фон и постановка")).toHaveAttribute("data-state", "active");
     await expect(tile(editor, "plus")).toBeFocused();
     await expect(tile(editor, "plus")).toBeInViewport();
   }
   // A screen without a choice of tariffs, whose picture is the tariff's.
   await openStep(editor, "addon");
-  await openTab(editor, "Окно");
+  await openTab(editor, "Фон и постановка");
   await expect(strip(editor)).toHaveCount(0);
-  await editor.locator('.cb-picture-choice[data-picture="tariff"]').click();
+  await openMedia(editor.locator('[data-section="staging"]'));
+  await chooseStanding(page, "tariff");
   await tile(editor, "standard").click();
   await editor.locator("[data-return]").click();
-  await expect(tabOf(editor, "Окно")).toHaveAttribute("data-state", "active");
+  await expect(tabOf(editor, "Фон и постановка")).toHaveAttribute("data-state", "active");
   // A step picked from the list has nothing to go back to.
   await openStep(editor, "template");
   await expect(editor.locator("[data-return]")).toHaveCount(0);
@@ -135,10 +141,11 @@ test("a first picture is seen at once, also where cards had none", async ({ page
   // One of the set, then none again.
   await openPart(editor, "tariffs");
   await tile(editor, "plus").click();
-  await plus.getByRole("button", { name: /^Выбрать из набора/ }).click();
-  await plus.locator('[data-picture="builtin:eclipse"]').click();
+  await openMedia(plus);
+  await chooseMedia(page, "builtin:eclipse", "pictures");
   await expect(plus.locator(".cb-row").first()).toContainText("Затмение");
-  await plus.locator('.cb-picture-choice[data-picture=""]').click();
+  await openMedia(plus);
+  await chooseStanding(page, "");
   await expect(plus.locator(".cb-row").first()).toContainText("Без картинки");
   await expect(plus.locator(".cb-look-head img")).toHaveCount(0);
   await expect(plus.getByRole("button", { name: /^Убрать картинку/ })).toHaveCount(0);
@@ -155,12 +162,10 @@ test("the choice of a picture is kept when the view or the template's window cha
     SET_PICTURE
   );
   await look(editor, "plus").locator(".cb-look-head").click();
-  await look(editor, "plus")
-    .getByRole("button", { name: /^Выбрать из набора/ })
-    .click();
-  await look(editor, "plus").locator('[data-picture="builtin:rocket"]').click();
+  await openMedia(look(editor, "plus"));
+  await chooseMedia(page, "builtin:rocket", "figures");
   await openStep(editor, "first_purchase");
-  await openTab(editor, "Окно");
+  await openTab(editor, "Фон и постановка");
   await segment(editor, "Фон окна", "Нет").click();
   for (const view of ["list", "carousel", "tabs", "poster"]) await setView(editor, "tariffs", view);
   await expect(tile(editor, "plus")).toContainText("Ракета");
@@ -241,7 +246,7 @@ test("by steps the size of prices turns the preview to them", async ({ page }) =
   await page.goto(url);
   const editor = await copyOf(page, "steps");
   await openStep(editor, "first_purchase");
-  await openTab(editor, "Оформление");
+  await openTab(editor, "Окно");
   await expect(preview(editor).locator('[data-block="periods"]')).toHaveCount(0);
   await slide(editor, "Размер цен", "Огромный");
   await expect(preview(editor).locator('[data-block="periods"]')).toBeVisible();
@@ -297,12 +302,15 @@ test("names in the editor are whole and a long row of screens shows it goes on",
     await page.setViewportSize({ width, height: 860 });
     await page.goto(url);
     const editor = await copyOf(page, "prism");
-    await editor.locator(".cb-look-set").first().click();
-    expect(await broken(editor.locator(".cb-picture-name")), `${width}`).toEqual([]);
+    await openMedia(editor.locator(".cb-look").first(), "figures");
+    expect(await broken(mediaWindow(page).locator(".media-name")), `${width}`).toEqual([]);
+    await page.keyboard.press("Escape");
     const rail = editor.locator(".cb-rail");
     if (width < 1180) await expect(rail).toHaveClass(/has-after/);
-    await openStep(editor, "gift");
+    // The last of the list: the window's special style.
+    await openStep(editor, "style");
     await expect(rail).not.toHaveClass(/has-after/);
+    await openStep(editor, "gift");
     const periods = await openPart(editor, "periods");
     expect(await broken(periods.locator(".cb-option strong")), `${width}`).toEqual([]);
     await openTab(editor, "Порядок");
@@ -327,10 +335,14 @@ test("two columns over a picture are one choice with the picture and the order",
   await openTab(editor, "Окно");
   const desktop = editor.locator('[data-section="desktop"]');
   await expect(card(desktop, "wide")).toHaveAttribute("aria-pressed", "true");
+  await openTab(editor, "Фон и постановка");
   await segment(editor, "Фон окна", "Рисунок").click();
+  await openTab(editor, "Окно");
   await expect(card(desktop, "wide")).toHaveCount(0);
   await expect(card(desktop, "split")).toHaveAttribute("aria-pressed", "true");
   // Nothing was chosen instead: without the picture two columns are back.
+  await openTab(editor, "Фон и постановка");
   await segment(editor, "Фон окна", "Свет").click();
+  await openTab(editor, "Окно");
   await expect(card(desktop, "wide")).toHaveAttribute("aria-pressed", "true");
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { chooseMedia, mediaWindow, openMedia, setStyle } from "./checkoutEditor";
 
 // The poster template: a picture behind the window, posters of tariffs that turn
 // with a finger, strips of choices and the split window of a computer. Its views
@@ -1043,8 +1044,8 @@ test.describe("in the template editor", () => {
       .getByRole("tab")
       .filter({ hasText: new RegExp(`^${name}`) })
       .click();
-  const choice = (scope: Locator, picture: string) =>
-    scope.locator(`.cb-picture-choice[data-picture="${picture}"]`);
+  const placeOf = (scope: Locator) => scope.locator("[data-media-place]").first();
+  const staging = (editor: Locator) => editor.locator('[data-section="staging"]');
   const segment = (editor: Locator, group: string, name: string) =>
     editor
       .getByRole("group", { name: group, exact: true })
@@ -1065,20 +1066,26 @@ test.describe("in the template editor", () => {
     const editor = await openCopy(page, "poster");
     const look = editor.locator(".cb-look").first();
     const key = (await look.getAttribute("data-tariff"))!;
-    await look.getByRole("button", { name: /^Выбрать из набора/ }).click();
-    const set = look.locator(".cb-picture-choice");
-    // "Auto", twelve pictures and the glass figures.
-    await expect(set).toHaveCount(61);
-    await expect(set.first()).toHaveAttribute("aria-pressed", "true");
-    await choice(look, "builtin:eclipse").click();
-    await expect(choice(look, "builtin:eclipse")).toHaveAttribute("aria-pressed", "true");
+    const window = await openMedia(look, "pictures");
+    // The twelve pictures and the glass figures, by tabs; «Automatic» stands in the foot.
+    await expect(window.locator(".cb-picture-choice")).toHaveCount(12);
+    await window.locator('[data-media-tab="figures"]').click();
+    await expect(window.locator(".cb-picture-choice")).toHaveCount(48);
+    await expect(window.locator('.media-foot [data-picture=""]')).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await chooseMedia(page, "builtin:eclipse", "pictures");
+    await expect(placeOf(look)).toHaveAttribute("data-value", "builtin:eclipse");
     await expect.poll(() => shown(editor)).toMatch(/^eclipse-/);
 
     await step(editor, "balance_topup");
-    await expect(choice(editor, "builtin:sun")).toHaveAttribute("aria-pressed", "true");
+    await tab(editor, "Фон и постановка");
+    await expect(placeOf(staging(editor))).toHaveAttribute("data-value", "builtin:sun");
     // Without a tariff there is no "as the tariff's" to choose.
-    await expect(choice(editor, "tariff")).toHaveCount(0);
-    await choice(editor, "builtin:fold").click();
+    await openMedia(staging(editor));
+    await expect(mediaWindow(page).locator('.media-foot [data-picture="tariff"]')).toHaveCount(0);
+    await chooseMedia(page, "builtin:fold", "pictures");
     await expect.poll(() => shown(editor)).toMatch(/^fold-/);
 
     const saved = await save(page, editor);
@@ -1092,17 +1099,22 @@ test.describe("in the template editor", () => {
     const window = editor.locator(".checkout");
     await step(editor, "first_purchase");
     await expect(window.locator(".co-scene")).toHaveCount(0);
+    await tab(editor, "Фон и постановка");
     await segment(editor, "Фон окна", "Рисунок").click();
-    await choice(editor, "builtin:smoke").click();
+    await openMedia(staging(editor), "pictures");
+    await chooseMedia(page, "builtin:smoke");
     await expect.poll(() => shown(editor)).toMatch(/^smoke-/);
+    await tab(editor, "Окно");
     await editor.locator('[data-section="desktop"] .cb-option[data-value="split"]').click();
     await expect(window).toHaveAttribute("data-window", "split");
 
-    await tab(editor, "Оформление");
-    await segment(editor, "Строки", "Линиями").click();
-    await segment(editor, "Цвета", "Бумага").click();
+    // Lines and paper are the window's special style now.
+    await setStyle(editor, "surface", "линии");
+    await setStyle(editor, "palette", "Бумага");
     await expect(window).toHaveAttribute("data-edges", "lines");
     await expect(window).toHaveAttribute("data-palette", "paper");
+    await step(editor, "first_purchase");
+    await tab(editor, "Фон и постановка");
     const tariffs = editor.locator('.cb-part[data-block="tariffs"]');
     await tariffs.locator(".cb-part-head").click();
     await tariffs.locator('.cb-option[data-value="poster"]').click();
@@ -1125,12 +1137,8 @@ test.describe("in the template editor", () => {
   test("the set fits a phone", async ({ page }) => {
     const editor = await openCopy(page, "poster");
     await page.setViewportSize(PHONE);
-    await editor
-      .locator(".cb-look")
-      .first()
-      .getByRole("button", { name: /^Выбрать из набора/ })
-      .click();
-    const choices = editor.locator(".cb-picture-choice");
+    await openMedia(editor.locator(".cb-look").first(), "pictures");
+    const choices = mediaWindow(page).locator(".cb-picture-choice");
     await expect(choices.first()).toBeVisible();
     // The editor takes its place on a screen that has just become a phone.
     const cut = () =>

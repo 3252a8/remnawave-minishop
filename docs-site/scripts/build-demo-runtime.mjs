@@ -11,6 +11,10 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installGuidesConfigPayload } from "./install-guides-config.mjs";
+import {
+  lookSheetNames,
+  servedLookSheet,
+} from "../../frontend/scripts/look-sheets.mjs";
 
 const siteRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const repoRoot = path.resolve(siteRoot, "..");
@@ -44,6 +48,9 @@ const checkoutArtSourceDir = path.join(
   "checkout-art",
 );
 const checkoutArtTargetDir = path.join(siteRoot, "public", "checkout-art");
+// Style sheets of the looks the core draws, at the address the server answers
+// (`/webapp-looks/<name>.css`, backend/bot/app/web/webapp/assets_looks.py).
+const looksTargetDir = path.join(siteRoot, "public", "webapp-looks");
 const runtimeBase = "/demo/runtime";
 const isWindows = process.platform === "win32";
 const npmExecPath = process.env.npm_execpath || "";
@@ -123,6 +130,20 @@ async function copyThemeFile(sourcePath, targetPath) {
   await mkdir(path.dirname(targetPath), { recursive: true });
   await writeFile(targetPath, rewritten, "utf8");
   return true;
+}
+
+// The look sheets as the server serves them: each in its layer, with the
+// built-in theme files they refer to at their demo address.
+async function writeLookSheets() {
+  await mkdir(looksTargetDir, { recursive: true });
+  for (const name of await lookSheetNames()) {
+    const css = await servedLookSheet(name);
+    await writeFile(
+      path.join(looksTargetDir, `${name}.css`),
+      css.replace(/\/webapp-theme-assets\//g, `${runtimeBase}/themes/`),
+      "utf8",
+    );
+  }
 }
 
 async function copyRuntimeAsset(name) {
@@ -251,6 +272,7 @@ await rm(runtimeDir, { recursive: true, force: true });
 await rm(providerLogosTargetDir, { recursive: true, force: true });
 await rm(fontsTargetDir, { recursive: true, force: true });
 await rm(checkoutArtTargetDir, { recursive: true, force: true });
+await rm(looksTargetDir, { recursive: true, force: true });
 await mkdir(runtimeDir, { recursive: true });
 await mkdir(path.join(runtimeDir, "app"), { recursive: true });
 
@@ -272,6 +294,7 @@ const [, , , , bundleChunkNames] = await Promise.all([
   copyDirectory(providerLogosSourceDir, providerLogosTargetDir),
   copyDirectory(fontsSourceDir, fontsTargetDir),
   copyDirectory(checkoutArtSourceDir, checkoutArtTargetDir),
+  writeLookSheets(),
   writeFile(path.join(runtimeDir, "app", "index.html"), html, "utf8"),
   installGuidesConfigPayload({
     configFile: process.env.MINISHOP_DEMO_INSTALL_GUIDES_CONFIG,

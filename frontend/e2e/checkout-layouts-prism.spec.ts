@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import builtins from "../src/lib/checkout/builtinLayouts.generated.json" with { type: "json" };
+import { chooseMedia, openMedia } from "./checkoutEditor";
 
 // The prism template: a glass object on a lit stage, a plate with the name and the
 // numbers, its neighbours at the edges and glass tiles. Objects move by a decoded
@@ -1024,19 +1025,23 @@ test("the editor offers figures in groups, and the preview takes one", async ({ 
     .getByRole("button", { name: /^Настроить/ })
     .click();
   const editor = page.locator(".cb-editor-dialog");
-  await editor.locator(".cb-look-set").first().click();
-  await expect(editor.locator("[data-picture-group] h5")).toHaveText([
+  // On a stage the window opens on the glass figures, in their groups.
+  const window = await openMedia(editor.locator(".cb-look").first());
+  await expect(window.locator('[role="tab"][aria-selected="true"]')).toHaveAttribute(
+    "data-media-tab",
+    "figures"
+  );
+  await expect(window.locator("[data-picture-group] h5")).toHaveText([
     "Тариф",
     "Защита и VPN",
     "Сеть",
-    "Рисунки",
   ]);
-  await editor.locator('[data-picture="builtin:shield"]').click();
+  await chooseMedia(page, "builtin:shield");
   const preview = editor.locator(".checkout-layout-preview .checkout");
   await expect.poll(() => still(preview)).toMatch(/shield-/);
 
   await editor.locator('.cb-rail-item[data-step="first_purchase"]').click();
-  await editor.getByRole("tab", { name: "Оформление" }).click();
+  await editor.getByRole("tab", { name: "Фон и постановка" }).click();
   await editor
     .getByRole("group", { name: "Название и цифры" })
     .getByRole("button", { name: "На фоне" })
@@ -1095,7 +1100,7 @@ test("the editor offers the ways to choose a tariff", async ({ page }) => {
     .click();
   const editor = page.locator(".cb-editor-dialog");
   await editor.locator('.cb-rail-item[data-step="first_purchase"]').click();
-  await editor.getByRole("tab", { name: "Оформление" }).click();
+  await editor.getByRole("tab", { name: "Фон и постановка" }).click();
   await editor.locator('.cb-part[data-block="tariffs"] .cb-part-head').click();
   const ways = editor.getByRole("group", { name: "Как выбирают тариф" });
   const preview = editor.locator(".checkout-layout-preview .checkout");

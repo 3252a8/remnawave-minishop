@@ -66,6 +66,15 @@ test.beforeEach(async ({ page }) => {
       opened.push(String(url));
       return null;
     }) as typeof window.open;
+    // Outside Telegram the page itself goes to the payment (externalLinkRuntime.ts), a moment
+    // after the request, and would cut off the page the test opens next.
+    const { navigation } = window as unknown as { navigation: EventTarget };
+    navigation.addEventListener("navigate", (event) => {
+      const { url } = (event as Event & { destination: { url: string } }).destination;
+      if (new URL(url).origin === location.origin) return;
+      opened.push(url);
+      event.preventDefault();
+    });
   });
 });
 
