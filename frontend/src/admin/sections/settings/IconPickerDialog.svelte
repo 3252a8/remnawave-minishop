@@ -4,10 +4,11 @@
   import Dialog from "$components/ui/dialog.svelte";
   import { Search, X } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
-  import type { ComponentType, SvelteComponent } from "svelte";
+  import { findIcons, iconByName } from "$lib/admin/iconSet";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-  type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
+
+  // The one window to choose an icon of the set in: the list and the search are its own.
 
   let {
     at,
@@ -15,12 +16,9 @@
     currentImage = "",
     open = false,
     description = "",
-    search = $bindable(""),
-    options = [],
     currentIconName = "",
     currentIconLabel = "",
     isDefault = true,
-    iconComponent,
     onClose,
     onUseDefault,
     onSelect,
@@ -30,16 +28,19 @@
     currentImage?: string;
     open?: boolean;
     description?: string;
-    search?: string;
-    options?: readonly string[];
     currentIconName?: string;
     currentIconLabel?: string;
     isDefault?: boolean;
-    iconComponent: (name: unknown) => DynamicComponent | null;
     onClose: () => void;
     onUseDefault: () => void;
     onSelect: (name: string) => void;
   } = $props();
+
+  let search = $state("");
+  const options = $derived(findIcons(search));
+  $effect.pre(() => {
+    if (open) search = "";
+  });
 </script>
 
 <Dialog
@@ -52,7 +53,7 @@
   class="admin-dialog admin-icon-picker-dialog"
 >
   {#if open}
-    {const CurrentIcon = $derived(iconComponent(currentIconName))}
+    {const CurrentIcon = $derived(iconByName(currentIconName))}
     <div class="admin-icon-picker-body">
       <div class="admin-icon-picker-current">
         <span class="admin-icon-picker-current-preview" aria-hidden="true">
@@ -90,8 +91,8 @@
       </div>
       <ScrollArea class="admin-icon-picker-scroll" maxHeight="min(52vh, 460px)">
         <div class="admin-icon-picker-grid">
-          {#each options as iconName}
-            {const Icon = $derived(iconComponent(iconName))}
+          {#each options as iconName (iconName)}
+            {const Icon = $derived(iconByName(iconName))}
             <button
               class={["admin-icon-picker-option", { active: currentIconName === iconName }]}
               type="button"

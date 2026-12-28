@@ -25,7 +25,7 @@ import { BUILTIN_CHECKOUT_LAYOUT_KEYS, builtinCheckoutLayout } from "$lib/checko
 import ru from "../../../../../locales/ru.json";
 import en from "../../../../../locales/en.json";
 import { DEV_MOCK } from "../previewMock/devMock";
-import { demoTariffs } from "./state";
+import { demoSettingsChanges, demoTariffs } from "./state";
 import { jsonBody } from "../demoMockRuntime";
 import {
   DraftError,
@@ -356,6 +356,18 @@ function pictureTariffs(url: string): PictureTariff[] {
     .map((tariff) => ({ key: tariff.key, name: tariff.names || {} }));
 }
 
+/** The payment buttons whose saved icon is the picture (`payment_uses` of the server). */
+function picturePayments(url: string): PictureTariff[] {
+  return [...demoSettingsChanges].flatMap(([key, change]) => {
+    const id = /^PAYMENT_(.+)_WEBAPP_ICON$/.exec(key)?.[1]?.toLowerCase();
+    if (!id || change.deleted || change.value !== url) return [];
+    const name = String(
+      DEV_MOCK.data.payment_methods.find((method) => method.id === id)?.name || id
+    );
+    return [{ key: id, name: { ru: name, en: name } }];
+  });
+}
+
 function picturePlaces(url: string, state: Stored) {
   return state.items
     .filter((item) => uploadedPictures(item.layout).has(url))
@@ -367,11 +379,12 @@ function deletedPicture(sha256: string, query: URLSearchParams, state: Stored) {
   const pictures = readPictures();
   const picture = pictures.find((item) => item.sha256 === sha256);
   if (!picture) return { ok: false, error: "checkout_picture_not_found" };
-  // A theme, its draft or a tariff keeps it; an older revision of a theme does not.
+  // A theme, its draft, a tariff or a payment button keeps it; an older revision of a theme does not.
   const themes = pictureThemes(picture.url).filter((use) => use.place !== "revision");
   const tariffs = pictureTariffs(picture.url);
-  if (themes.length || tariffs.length)
-    return { ok: false, error: "checkout_picture_blocked", themes, tariffs };
+  const payments = picturePayments(picture.url);
+  if (themes.length || tariffs.length || payments.length)
+    return { ok: false, error: "checkout_picture_blocked", themes, tariffs, payments };
   const used = picturePlaces(picture.url, state);
   const confirmed = (query.get("confirmed") || "").split(",");
   if (used.some(({ key }) => !confirmed.includes(key)))
@@ -419,6 +432,7 @@ export function checkoutLayoutsResponse(path: string, options: RequestInit, quer
         used_in: picturePlaces(item.url, state),
         themes: pictureThemes(item.url),
         tariffs: pictureTariffs(item.url),
+        payments: picturePayments(item.url),
       })),
     };
   }

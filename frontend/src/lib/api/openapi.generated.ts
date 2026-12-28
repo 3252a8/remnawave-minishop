@@ -975,23 +975,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/admin/appearance/payment-icon": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Admin Payment Icon Upload */
-    post: operations["post_admin_payment_icon_upload_route"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/admin/audiences": {
     parameters: {
       query?: never;
@@ -10503,6 +10486,18 @@ export interface components {
       trials: number;
     };
     /**
+     * AppearancePicturePayment
+     * @description A payment button whose icon is a picture.
+     */
+    AppearancePicturePayment: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: {
+        [key: string]: string;
+      };
+    };
+    /**
      * AppearancePictureTariff
      * @description A tariff whose look is a picture.
      */
@@ -12956,6 +12951,11 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /**
+       * Payments
+       * @default []
+       */
+      payments: components["schemas"]["AppearancePicturePayment"][];
       /** Sha256 */
       sha256: string;
       /** Size */
@@ -12977,7 +12977,7 @@ export interface components {
     };
     /**
      * CheckoutPictureBlockedOut
-     * @description A picture a theme or a tariff shows: it is taken out there first.
+     * @description A picture a theme, a tariff or a payment button shows: it is taken out there first.
      */
     CheckoutPictureBlockedOut: {
       /**
@@ -12992,6 +12992,11 @@ export interface components {
        * @constant
        */
       ok: false;
+      /**
+       * Payments
+       * @default []
+       */
+      payments: components["schemas"]["AppearancePicturePayment"][];
       /** Tariffs */
       tariffs: components["schemas"]["AppearancePictureTariff"][];
       /** Themes */
@@ -22167,37 +22172,6 @@ export interface operations {
             /** @constant */
             ok: true;
             persisted: boolean;
-          };
-        };
-      };
-    };
-  };
-  post_admin_payment_icon_upload_route: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "multipart/form-data": {
-          /** Format: binary */
-          file: string;
-        };
-      };
-    };
-    responses: {
-      /** @description JSON response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": {
-            icon_url: string;
-            /** @constant */
-            ok: true;
           };
         };
       };

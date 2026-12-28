@@ -14,8 +14,8 @@
   import { pictureUses } from "./media";
   import { mediaDraft } from "./mediaContext";
 
-  // Asks before an uploaded picture leaves the library. A theme, its draft or a tariff
-  // keeps it (the server refuses too); templates go back to their automatic picture; an
+  // Asks before an uploaded picture leaves the library. A theme, its draft, a tariff
+  // or a payment button keeps it (the server refuses too); templates go back to their automatic picture; an
   // older revision of a theme is only named: after a rollback its place is empty.
   let {
     at,
@@ -77,8 +77,13 @@
         named = { ...shown, used_in: templatesNow };
         failed = at("media_delete_changed");
       } else if (checkoutLayoutErrorCode(cause) === "checkout_picture_blocked") {
-        const blocked = cause as Pick<CheckoutPicture, "themes" | "tariffs">;
-        named = { ...shown, themes: blocked.themes || [], tariffs: blocked.tariffs || [] };
+        const blocked = cause as Pick<CheckoutPicture, "themes" | "tariffs" | "payments">;
+        named = {
+          ...shown,
+          themes: blocked.themes || [],
+          tariffs: blocked.tariffs || [],
+          payments: blocked.payments || [],
+        };
         failed = at("media_delete_changed");
       } else if (checkoutLayoutErrorCode(cause) === "checkout_picture_themes_unknown") {
         failed = at("media_delete_themes_unknown");

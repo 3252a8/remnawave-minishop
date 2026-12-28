@@ -4,7 +4,8 @@ A theme names a picture by its address (``builder.json``, its own sheet); the th
 package keeps no copy of it, so a picture deleted from the library is gone from the
 theme. Its current revision and its draft hold the picture back; an older revision
 does not, it is only named: a rollback to it would show an empty place. A tariff's look
-(``appearance.picture``) holds it back too: it is changed in «Tariffs».
+(``appearance.picture``) holds it back too: it is changed in «Tariffs». So does a payment
+button whose icon it is: that is chosen in the settings of the payment system.
 
 The files are searched as text, as templates are: a theme this version cannot read
 still names its pictures.
@@ -16,8 +17,9 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+from bot.payment_providers import iter_provider_specs, resolve_provider_presentation
 from config.checkout_art import CHECKOUT_LAYOUT_ASSET_URL
 from config.tariffs_config import TariffsConfig
 from config.theme_packages.builder import BUILDER_FILENAME
@@ -42,6 +44,12 @@ class ThemeUse:
 
 @dataclass(frozen=True)
 class TariffUse:
+    key: str
+    names: dict[str, str] = field(hash=False)
+
+
+@dataclass(frozen=True)
+class PaymentUse:
     key: str
     names: dict[str, str] = field(hash=False)
 
@@ -124,4 +132,23 @@ def tariff_uses(tariffs: TariffsConfig | None) -> dict[str, list[TariffUse]]:
         match = CHECKOUT_LAYOUT_ASSET_URL.fullmatch(picture or "")
         if match:
             found.setdefault(match[1], []).append(TariffUse(tariff.key, dict(tariff.names)))
+    return found
+
+
+def payment_uses(settings: Any) -> dict[str, list[PaymentUse]]:
+    """The payment buttons whose icon is each uploaded picture, by SHA-256.
+
+    A button switched off now keeps its icon: it shows again once the button does.
+    """
+
+    found: dict[str, list[PaymentUse]] = {}
+    for spec in iter_provider_specs():
+        shown = {
+            language: resolve_provider_presentation(spec, settings, language=language)
+            for language in ("ru", "en")
+        }
+        match = CHECKOUT_LAYOUT_ASSET_URL.fullmatch(shown["en"].webapp_icon_url or "")
+        if match:
+            names = {language: button.webapp_label for language, button in shown.items()}
+            found.setdefault(match[1], []).append(PaymentUse(spec.id, names))
     return found

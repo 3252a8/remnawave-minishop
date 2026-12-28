@@ -1,5 +1,5 @@
 /**
- * The places of the purchase templates and «Tariffs» that take a picture, as the media
+ * The places of the purchase templates, «Tariffs» and «Settings» that take a picture, as the media
  * library's window is asked for them (`media.ts`).
  */
 import type { Translate } from "$lib/webapp/types";
@@ -58,5 +58,16 @@ export function tariffFigurePlace(at: Translate, none: MediaStanding): MediaPlac
     reasons: { uploaded: only, pictures: only, objects: only },
     standing: [none],
     start: "figures",
+  };
+}
+
+/** «Settings»: the icon of a payment button; the icons of the set are in the window before it. */
+export function paymentIconPlace(at: Translate, button: string): MediaPlace {
+  const only = at("media_off_payment_icon");
+  return {
+    title: at("media_place_payment_icon", { button }),
+    tabs: ["uploaded"],
+    reasons: { pictures: only, figures: only, objects: only },
+    formats: ["png", "jpg", "webp", "svg"],
   };
 }

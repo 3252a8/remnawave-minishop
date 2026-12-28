@@ -137,5 +137,11 @@ export function pictureUses(
       blocks: true,
       older: false,
     })),
+    ...(picture.payments || []).map((payment) => ({
+      kind: at("media_use_payment"),
+      name: localName(payment.name, payment.key, language),
+      blocks: true,
+      older: false,
+    })),
   ];
 }

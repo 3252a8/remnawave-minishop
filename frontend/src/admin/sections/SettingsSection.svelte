@@ -122,7 +122,6 @@
   let visited = $state<SettingsScreenId[]>([]);
   let menuPreview = $state<{ tools: Snippet; view: Snippet } | null>(null);
   let previewOpen = $state(false);
-  let iconSearch = $state("");
   let appliedPath = "";
   let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -612,5 +611,5 @@
 
 <!-- Mounted when asked for: the window opened last stands over the payment system's editor. -->
 {#if page.iconField}
-  <SettingsIconPicker field={page.iconField} bind:search={iconSearch} {iconValue} />
+  <SettingsIconPicker field={page.iconField} {iconValue} />
 {/if}

@@ -1,59 +1,110 @@
 <script lang="ts">
-  import * as UiIcons from "$components/ui/icons.js";
-  import { paymentSettingImage, providerMark } from "$lib/webapp/paymentIconImage";
+  import { AdminButton } from "$components/patterns/admin/index.js";
+  import { Images } from "$components/ui/icons.js";
+  import { createCheckoutPictures } from "$lib/admin/checkoutPictures.svelte";
+  import { getAdminApi } from "$lib/admin/context";
   import type { AdminSettingField } from "$lib/admin/settingsSections";
+  import {
+    isOwnPaymentIcon,
+    paymentSettingImage,
+    providerMark,
+  } from "$lib/webapp/paymentIconImage";
+  import MediaLibraryDialog from "../appearance/media/MediaLibraryDialog.svelte";
+  import { paymentIconPlace } from "../appearance/media/places";
   import IconPickerDialog from "./IconPickerDialog.svelte";
-  import PaymentIconFiles from "./PaymentIconFiles.svelte";
+  import { paymentIconButton } from "./paymentWords";
   import { getSettingsPage } from "./settingsPage.svelte";
 
+  // The icon of a setting: one of the set; for a payment button also the provider's logo
+  // or a picture of the media library, whose window opens over this one.
   let {
-    field = null,
-    search = $bindable(""),
+    field,
     iconValue,
   }: {
-    field?: AdminSettingField | null;
-    search?: string;
-    iconValue: (field: AdminSettingField | null) => string;
+    field: AdminSettingField;
+    iconValue: (field: AdminSettingField) => string;
   } = $props();
 
   const page = getSettingsPage();
   const { tools } = page;
   const at = $derived(tools.at);
-  const names = Object.keys(UiIcons)
-    .filter((name) => /^[A-Z]/.test(name))
-    .sort((a, b) => a.localeCompare(b));
-  const options = $derived(
-    names.filter((name) => name.toLowerCase().includes(search.trim().toLowerCase()))
+  const pictures = createCheckoutPictures(getAdminApi());
+  let library = $state(false);
+
+  const value = $derived(iconValue(field));
+  const payment = $derived(field.key.endsWith("_WEBAPP_ICON"));
+  const mark = $derived(providerMark(field.provider_logo_url));
+  const place = $derived(
+    paymentIconPlace(at, paymentIconButton(tools, field, page.language) || tools.label(field))
   );
-  function close(): void {
-    page.pickIcon(null);
-    search = "";
-  }
+  const logo = $derived(String(tools.effective("WEBAPP_LOGO_URL") || ""));
+
+  // A picture deleted from the library leaves the unsaved choices too: the server knows
+  // only the saved ones and lets it go.
+  $effect(() =>
+    pictures.onremoved((picture) => {
+      for (const [key, change] of Object.entries(tools.store.settingsDirty)) {
+        const own = tools.field(key);
+        if (own && key.endsWith("_WEBAPP_ICON") && change?.value === picture.url) tools.undo(own);
+      }
+    })
+  );
+
+  const close = () => page.pickIcon(null);
   function select(name: string): void {
-    if (field) tools.set(field, name);
+    tools.set(field, name);
     close();
   }
 </script>
 
-{#snippet paymentImages()}{#if field}<PaymentIconFiles
-      {at}
-      logo={providerMark(field.provider_logo_url)}
-      onselect={select}
-    />{/if}{/snippet}
+{#snippet images()}
+  <div class="payment-images">
+    {#if mark}
+      <AdminButton aria-pressed={value === "provider-logo"} onclick={() => select("provider-logo")}
+        ><img src={mark} alt="" width="18" height="18" />{at("payment_icon_provider")}</AdminButton
+      >
+    {/if}
+    <AdminButton
+      aria-pressed={isOwnPaymentIcon(value)}
+      data-payment-icon-library
+      onclick={() => (library = true)}><Images size={16} />{at("payment_icon_custom")}</AdminButton
+    >
+  </div>
+{/snippet}
 
 <IconPickerDialog
-  currentImage={paymentSettingImage(iconValue(field), field?.provider_logo_url)}
-  images={field?.key?.endsWith("_WEBAPP_ICON") ? paymentImages : undefined}
+  currentImage={paymentSettingImage(value, field.provider_logo_url)}
+  images={payment ? images : undefined}
   {at}
-  open={Boolean(field)}
-  description={field ? tools.label(field) : ""}
-  bind:search
-  {options}
-  currentIconName={iconValue(field)}
-  currentIconLabel={field ? page.iconLabel(field) : ""}
-  isDefault={field ? !String(tools.value(field) || "").trim() : true}
-  iconComponent={page.icon}
+  open
+  description={tools.label(field)}
+  currentIconName={value}
+  currentIconLabel={page.iconLabel(field)}
+  isDefault={!String(tools.value(field) || "").trim()}
   onClose={close}
-  onUseDefault={() => field && tools.set(field, "")}
+  onUseDefault={() => tools.set(field, "")}
   onSelect={select}
 />
+{#if payment}
+  <MediaLibraryDialog
+    {at}
+    {pictures}
+    {place}
+    value={isOwnPaymentIcon(value) ? value : ""}
+    open={library}
+    {logo}
+    onchoose={select}
+    onclose={() => (library = false)}
+  />
+{/if}
+
+<style>
+  .payment-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  img {
+    object-fit: contain;
+  }
+</style>

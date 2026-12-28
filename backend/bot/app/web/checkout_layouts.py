@@ -37,8 +37,10 @@ from bot.services.appearance_assets import (
 )
 from bot.services.appearance_picture_uses import (
     BLOCKING_PLACES,
+    PaymentUse,
     TariffUse,
     ThemeUse,
+    payment_uses,
     tariff_uses,
     theme_uses,
 )
@@ -185,6 +187,13 @@ class AppearancePictureTariff(BaseModel):
     name: dict[str, str]
 
 
+class AppearancePicturePayment(BaseModel):
+    """A payment button whose icon is a picture."""
+
+    key: str
+    name: dict[str, str]
+
+
 class CheckoutPicture(BaseModel):
     """An uploaded picture of the store, without its bytes."""
 
@@ -196,6 +205,7 @@ class CheckoutPicture(BaseModel):
     used_in: list[CheckoutPictureTemplate]
     themes: list[AppearancePictureTheme] = []
     tariffs: list[AppearancePictureTariff] = []
+    payments: list[AppearancePicturePayment] = []
 
 
 class CheckoutPictureListOut(BaseModel):
@@ -209,12 +219,13 @@ class CheckoutPictureInUseOut(BaseModel):
 
 
 class CheckoutPictureBlockedOut(BaseModel):
-    """A picture a theme or a tariff shows: it is taken out there first."""
+    """A picture a theme, a tariff or a payment button shows: it is taken out there first."""
 
     ok: Literal[False] = False
     error: Literal["checkout_picture_blocked"] = "checkout_picture_blocked"
     themes: list[AppearancePictureTheme]
     tariffs: list[AppearancePictureTariff]
+    payments: list[AppearancePicturePayment] = []
 
 
 class CheckoutLayoutCopyBody(HttpBodyModel):
@@ -533,6 +544,10 @@ def _tariffs_out(uses: list[TariffUse]) -> list[AppearancePictureTariff]:
     return [AppearancePictureTariff(key=use.key, name=use.names) for use in uses]
 
 
+def _payments_out(uses: list[PaymentUse]) -> list[AppearancePicturePayment]:
+    return [AppearancePicturePayment(key=use.key, name=use.names) for use in uses]
+
+
 async def admin_checkout_pictures_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     asset = CheckoutLayoutAsset
@@ -547,7 +562,9 @@ async def admin_checkout_pictures_route(request: web.Request) -> web.Response:
         templates = templates_by_picture(await list_records(session) if stored else [])
         active_key = await get_active_key(session)
     themes = await asyncio.to_thread(theme_uses, _themes_root(request)) if stored else {}
-    tariffs = tariff_uses(get_settings(request).tariffs_config)
+    settings = get_settings(request)
+    tariffs = tariff_uses(settings.tariffs_config)
+    payments = payment_uses(settings) if stored else {}
     pictures = [
         CheckoutPicture(
             url=asset_url(sha256, extension_for(content_type) or ""),
@@ -558,6 +575,7 @@ async def admin_checkout_pictures_route(request: web.Request) -> web.Response:
             used_in=_shown_by(templates.get(sha256, []), active_key),
             themes=_themes_out(themes.get(sha256, [])),
             tariffs=_tariffs_out(tariffs.get(sha256, [])),
+            payments=_payments_out(payments.get(sha256, [])),
         )
         for sha256, content_type, size, created_at in stored
     ]
@@ -574,18 +592,23 @@ async def admin_checkout_picture_delete_route(request: web.Request) -> web.Respo
     actor_id = _require_admin_user_id(request)
     sha256 = request.match_info["sha256"]
     confirmed = {key for key in request.query.get("confirmed", "").split(",") if key}
-    # A tariff's look is changed in «Tariffs», a theme in its editor, not from here: the
-    # picture stays. An older revision of a theme does not keep it.
-    tariffs = tariff_uses(get_settings(request).tariffs_config).get(sha256, [])
+    # A tariff's look is changed in «Tariffs», a theme in its editor, a button's icon in the
+    # settings of its payment system, not from here: the picture stays. An older revision of
+    # a theme does not keep it.
+    settings = get_settings(request)
+    tariffs = tariff_uses(settings.tariffs_config).get(sha256, [])
+    payments = payment_uses(settings).get(sha256, [])
     try:
         uses = await asyncio.to_thread(partial(theme_uses, strict=True), _themes_root(request))
     except PackageError:
         # Which themes show it is not known: nothing is deleted.
         return _error(409, "checkout_picture_themes_unknown", "the theme registry cannot be read")
     themes = [use for use in uses.get(sha256, []) if use.place in BLOCKING_PLACES]
-    if tariffs or themes:
+    if tariffs or themes or payments:
         blocked = CheckoutPictureBlockedOut(
-            themes=_themes_out(themes), tariffs=_tariffs_out(tariffs)
+            themes=_themes_out(themes),
+            tariffs=_tariffs_out(tariffs),
+            payments=_payments_out(payments),
         )
         return json_response(blocked.model_dump(mode="json"), status=409)
     async with get_session_factory(request)() as session:

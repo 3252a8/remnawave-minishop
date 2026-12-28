@@ -3,6 +3,7 @@
   import InstallTargetFields from "$lib/admin/components/InstallTargetFields.svelte";
   import { onMount } from "svelte";
   import { getAdminApi } from "$lib/admin/context";
+  import { iconByName } from "$lib/admin/iconSet";
   import { createMessageTargets } from "$lib/admin/messageTargets.svelte.js";
   import {
     CUSTOMER_WEBAPP_SECTIONS,
@@ -24,12 +25,9 @@
   import IconPickerDialog from "./IconPickerDialog.svelte";
   import { AdminButton, AdminSelect } from "$components/patterns/admin/index.js";
   import { Checkbox, Input, Sortable } from "$components/ui/index.js";
-  import * as UiIcons from "$components/ui/icons.js";
   import { Plus, Trash2, TriangleAlert } from "$components/ui/icons.js";
-  import type { ComponentType, SvelteComponent } from "svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-  type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
 
   let {
     value,
@@ -64,20 +62,11 @@
   );
   let activeLanguage = $state("");
   let iconPickerButtonId = $state("");
-  let iconPickerSearch = $state("");
   const targets = createMessageTargets(getAdminApi());
   onMount(() => {
     void targets.load();
   });
 
-  const iconOptions = $derived(
-    Object.keys(UiIcons)
-      .filter((name) => /^[A-Z]/.test(name))
-      .sort((a, b) => a.localeCompare(b))
-  );
-  const filteredIconOptions = $derived(
-    iconOptions.filter((name) => name.toLowerCase().includes(iconPickerSearch.trim().toLowerCase()))
-  );
   const iconPickerButton = $derived(
     buttons.find((button) => button.id === iconPickerButtonId) || null
   );
@@ -128,19 +117,12 @@
     commit(buttons.map((button) => (button.id === id ? { ...button, ...patch } : button)));
   }
 
-  function iconComponent(name: unknown): DynamicComponent | null {
-    const key = String(name || "").trim();
-    return key ? ((UiIcons as Record<string, unknown>)[key] as DynamicComponent) || null : null;
-  }
-
   function openIconPicker(id: string): void {
     iconPickerButtonId = id;
-    iconPickerSearch = "";
   }
 
   function closeIconPicker(): void {
     iconPickerButtonId = "";
-    iconPickerSearch = "";
   }
 
   function selectIcon(name: string): void {
@@ -229,7 +211,7 @@
       onReorder={(from, to) => commit(reorderMenuButtonDrafts(buttons, from, to))}
     >
       {#snippet children(button: MenuButtonDraft, index: number)}
-        {const WebappIcon = $derived(iconComponent(button.webapp_icon))}
+        {const WebappIcon = $derived(iconByName(button.webapp_icon))}
         <div class="menu-buttons-presentation">
           <div class="menu-buttons-field">
             <span class="menu-buttons-field-label">
@@ -382,12 +364,9 @@
   description={iconPickerButton
     ? iconPickerButton.labels[activeLanguage] || iconPickerButton.id
     : ""}
-  bind:search={iconPickerSearch}
-  options={filteredIconOptions}
   currentIconName={iconPickerButton?.webapp_icon || ""}
   currentIconLabel={iconPickerButton?.webapp_icon || at("menu_buttons_icon_none", {}, "No icon")}
   isDefault={iconPickerButton?.webapp_icon === DEFAULT_MENU_WEBAPP_ICON}
-  {iconComponent}
   onClose={closeIconPicker}
   onUseDefault={useDefaultIcon}
   onSelect={selectIcon}

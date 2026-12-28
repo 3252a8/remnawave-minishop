@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { mediaUploaded, mediaWindow } from "./checkoutEditor";
+
 // The Settings page: screens with their state, one list of changes over all of them, a payment
 // system in its own editor and the preview on both devices.
 
@@ -158,4 +160,94 @@ test("time is typed in the unit the owner chooses", async ({ page }) => {
   await page.locator('.settings-rail [data-step="protection"]').click();
   await expect(field.locator("input")).toHaveValue("90");
   await expect(field.getByRole("combobox")).toContainText("мин");
+});
+
+for (const width of [1440, 390])
+  test(`a payment button takes its picture from the media library at ${width}px`, async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(url("/payments/platega/sbp"));
+    const editor = page.locator('[data-provider-editor="Platega"]');
+    const icon = editor.locator(row("PAYMENT_PLATEGA_SBP_WEBAPP_ICON"));
+    const trigger = icon.locator(".admin-icon-picker-trigger");
+    const picker = page.locator(".admin-icon-picker-dialog");
+
+    // The set of icons and its search stay as they were.
+    await trigger.click();
+    await picker.getByPlaceholder("Поиск").fill("walletc");
+    await expect(picker.locator(".admin-icon-picker-option")).toHaveText(["WalletCards"]);
+    await picker.locator(".admin-icon-picker-option").click();
+    await expect(trigger).toHaveText("WalletCards");
+
+    // A picture of one's own is chosen in the library, whose window stands over this one.
+    await trigger.click();
+    await expect(picker.locator(".admin-icon-picker-option").first()).not.toHaveText("WalletCards");
+    await picker.locator("[data-payment-icon-library]").click();
+    const library = mediaWindow(page);
+    await expect(library).toContainText("Значок кнопки «");
+    await library.locator('[data-media-tab="figures"]').click();
+    await expect(library.locator("[data-media-off]")).toBeVisible();
+    await library.locator('[data-media-tab="uploaded"]').click();
+    await library.locator('input[type="file"]').setInputFiles({
+      name: "mark.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" rx="9" fill="#e0a"/></svg>'
+      ),
+    });
+    await expect(mediaUploaded(page)).toHaveAttribute("aria-pressed", "true");
+    await library.locator("[data-media-choose]").click();
+    await expect(library).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
+    await expect(trigger).toHaveText("Своё изображение");
+    await expect(trigger.locator("img")).toBeVisible();
+    if (width < 900) await page.locator("[data-open-preview]").click();
+    const preview = page.locator('[data-settings-preview="payments"]:visible');
+    await expect(preview.locator(".sp-method.is-selected img")).toBeVisible();
+    if (width < 900) await page.keyboard.press("Escape");
+
+    // Saved, it is held: the library names the button and does not delete the picture.
+    const frame = page.locator(".cb-editor-dialog");
+    await frame.getByRole("button", { name: /^Сохранить/ }).click();
+    await expect(frame.locator("[data-settings-changes]")).toHaveCount(0);
+    await trigger.click();
+    await picker.locator("[data-payment-icon-library]").click();
+    await expect(library.locator("[data-media-info]")).toContainText("Кнопка оплаты");
+    await library.getByRole("button", { name: "Удалить…" }).click();
+    const ask = page.locator(".cb-picture-delete");
+    await expect(ask.locator("[data-delete-blocked]")).toBeVisible();
+    await expect(ask.getByRole("button", { name: "Удалить", exact: true })).toBeDisabled();
+    expect(errors).toEqual([]);
+  });
+
+test("a picture deleted from the library leaves an unsaved choice", async ({ page }) => {
+  await page.goto(url("/payments/platega/sbp"));
+  const trigger = page.locator(
+    `${row("PAYMENT_PLATEGA_SBP_WEBAPP_ICON")} .admin-icon-picker-trigger`
+  );
+  const before = await trigger.innerText();
+  const library = mediaWindow(page);
+  const openLibrary = async () => {
+    await trigger.click();
+    await page.locator("[data-payment-icon-library]").click();
+  };
+  await openLibrary();
+  await library.locator('input[type="file"]').setInputFiles({
+    name: "mark.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'),
+  });
+  await expect(mediaUploaded(page)).toHaveAttribute("aria-pressed", "true");
+  await library.locator("[data-media-choose]").click();
+  await expect(trigger).toHaveText("Своё изображение");
+  await openLibrary();
+  await library.getByRole("button", { name: "Удалить…" }).click();
+  await page
+    .locator(".cb-picture-delete")
+    .getByRole("button", { name: "Удалить", exact: true })
+    .click();
+  await expect(mediaUploaded(page)).toHaveCount(0);
+  await expect(trigger).toHaveText(before);
 });

@@ -2,10 +2,11 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from bot.services.appearance_picture_uses import tariff_uses, theme_uses
+from bot.services.appearance_picture_uses import payment_uses, tariff_uses, theme_uses
 from config.tariffs_config import TariffsConfig
 from config.theme_packages.builder_revisions import BuilderDraft, save_draft
 from config.theme_packages.models import PackageError
@@ -110,3 +111,18 @@ def test_a_draft_of_a_built_in_theme_is_named_as_it_will_be_saved(tmp_path: Path
         "draft",
         {"ru": "Моя версия", "en": "Моя версия"},
     )
+
+
+def test_a_payment_button_names_the_picture_it_shows() -> None:
+    settings = SimpleNamespace(
+        DEFAULT_LANGUAGE="ru",
+        PAYMENT_STARS_WEBAPP_ICON=PICTURE.format("e" * 64),
+        PAYMENT_STARS_WEBAPP_LABEL_RU="Звёзды",
+        PAYMENT_STRIPE_WEBAPP_ICON=PICTURE.format("e" * 64),
+        PAYMENT_CRYPTOPAY_WEBAPP_ICON="Bitcoin",
+        PAYMENT_HELEKET_WEBAPP_ICON=f"/webapp-uploaded-logo/payments/icon-{'f' * 32}.png",
+    )
+    found = payment_uses(settings)
+    assert set(found) == {"e" * 64}
+    assert {use.key for use in found["e" * 64]} == {"stars", "stripe"}
+    assert next(use for use in found["e" * 64] if use.key == "stars").names["ru"] == "Звёзды"
