@@ -826,6 +826,15 @@ test.describe("theme editor", () => {
     await page.goto(url);
     await page.getByRole("button", { name: "Настроить «Windows 95»" }).click();
     await expect(page.locator(".cb-editor")).toBeVisible();
+    await section(page, "about");
+    const headerHeight = () =>
+      page.locator(".cb-editor-head").evaluate((head) => head.getBoundingClientRect().height);
+    const before = await headerHeight();
+    await page.locator('[data-section="about"] input').fill("Моя версия темы Windows 95");
+    const status = page.locator(".cb-editor-state");
+    await expect(status).toHaveText("Не сохранено");
+    expect(await status.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    expect(await headerHeight()).toBe(before);
     await page.locator("[data-open-preview]").click();
     const over = page.locator(".cb-preview-over");
     await expect(over).toBeVisible();

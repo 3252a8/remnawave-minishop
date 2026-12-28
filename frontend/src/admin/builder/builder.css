@@ -73,8 +73,14 @@
 .cb-editor-middle:focus {
   outline: none;
 }
+/* Keep theme fields aligned when the change bar makes the column scroll.
+   Narrow screens need all the available width for control labels. */
+@media (min-width: 900px) {
+  .cb-editor[data-theme-editor] .cb-editor-middle {
+    scrollbar-gutter: stable;
+  }
+}
 .cb-editor-middle {
-  scrollbar-gutter: stable;
   position: relative;
   grid-row: 2;
   min-width: 0;
@@ -558,12 +564,14 @@
   font-size: 17px;
   font-weight: 650;
 }
-.cb-editor-dialog .cb-editor-state:empty {
-  display: none;
-}
 .cb-editor-dialog .cb-editor-state {
+  flex-shrink: 0;
+  max-width: 55%;
   color: var(--admin-muted);
   font-size: 13px;
+}
+.cb-editor-dialog .cb-editor-state:empty {
+  display: none;
 }
 .cb-editor-dialog .cb-editor-actions {
   display: flex;
@@ -575,6 +583,16 @@
   .cb-editor-dialog .cb-editor-head {
     flex-wrap: wrap;
     gap: 10px 12px;
+  }
+  /* The title and status fit next to the 44px back button, even when both are shown. */
+  .cb-editor-dialog .cb-editor-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    line-height: 1.25;
+  }
+  .cb-editor-dialog .cb-editor-state {
+    max-width: none;
   }
   .cb-editor-dialog .cb-editor-actions {
     flex-basis: 100%;
