@@ -31,23 +31,11 @@ for (const [device, viewport] of [
     await page.goto(
       "/demo/runtime/admin/settings/payments/balance?mock=user-balance&theme_preview=dark"
     );
-    const provider = page.locator(".admin-settings-subsection").filter({
-      has: page.locator('[data-settings-anchor="settings-subsection:payments:balance"]'),
-    });
-    const body = page.locator(".admin-settings-subsection-body").filter({
-      has: page.locator('[data-settings-anchor="settings-field:USER_BALANCE_RECURRING_ENABLED"]'),
-    });
+    const body = page.locator('.settings-page[data-settings-screen="payments"] .settings-main');
     await expect(body).toBeVisible();
-    await expect(body.getByRole("switch", { name: "Автопродление с баланса" })).toHaveAttribute(
-      "aria-checked",
-      "true"
-    );
-    await expect(provider).toContainText("💸");
-    const balanceIcon = provider.locator(".admin-provider-logo-emoji");
-    await expect(balanceIcon).toHaveCSS("width", "32px");
-    await expect(balanceIcon).toHaveCSS("font-size", "30px");
-    await expect(balanceIcon.locator("span")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(balanceIcon.locator("span")).toHaveCSS("border-top-width", "0px");
+    await expect(
+      body.getByRole("switch", { name: "Продлевать подписку с баланса" })
+    ).toHaveAttribute("aria-checked", "true");
     if (device === "mobile") {
       await page.screenshot({ path: path.join(screenshots, "after-settings-mobile-top.png") });
       await body

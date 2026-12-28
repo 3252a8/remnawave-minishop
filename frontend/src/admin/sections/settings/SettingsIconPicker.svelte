@@ -1,61 +1,59 @@
 <script lang="ts">
-  import PaymentIconFiles from "./PaymentIconFiles.svelte";
+  import * as UiIcons from "$components/ui/icons.js";
   import { paymentSettingImage, providerMark } from "$lib/webapp/paymentIconImage";
-  import IconPickerDialog from "./IconPickerDialog.svelte";
-  import type { ComponentType, SvelteComponent } from "svelte";
   import type { AdminSettingField } from "$lib/admin/settingsSections";
-
-  type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
-  type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
+  import IconPickerDialog from "./IconPickerDialog.svelte";
+  import PaymentIconFiles from "./PaymentIconFiles.svelte";
+  import { getSettingsPage } from "./settingsPage.svelte";
 
   let {
-    at,
-    iconPickerField = null,
-    iconPickerSearch = $bindable(""),
-    filteredIconOptions = [],
-    fieldLabelText,
-    iconComponent,
+    field = null,
+    search = $bindable(""),
     iconValue,
-    iconLabel,
-    iconIsDefault,
-    closeIconPicker,
-    clearIconPickerField,
-    selectIcon,
   }: {
-    at: TranslateFn;
-    iconPickerField?: AdminSettingField | null;
-    iconPickerSearch?: string;
-    filteredIconOptions?: readonly string[];
-    fieldLabelText: (field: AdminSettingField) => string;
-    iconComponent: (name: unknown) => DynamicComponent | null;
+    field?: AdminSettingField | null;
+    search?: string;
     iconValue: (field: AdminSettingField | null) => string;
-    iconLabel: (field: AdminSettingField | null) => string;
-    iconIsDefault: (field: AdminSettingField) => boolean;
-    closeIconPicker: () => void;
-    clearIconPickerField: () => void;
-    selectIcon: (name: string) => void;
   } = $props();
+
+  const page = getSettingsPage();
+  const { tools } = page;
+  const at = $derived(tools.at);
+  const names = Object.keys(UiIcons)
+    .filter((name) => /^[A-Z]/.test(name))
+    .sort((a, b) => a.localeCompare(b));
+  const options = $derived(
+    names.filter((name) => name.toLowerCase().includes(search.trim().toLowerCase()))
+  );
+  function close(): void {
+    page.pickIcon(null);
+    search = "";
+  }
+  function select(name: string): void {
+    if (field) tools.set(field, name);
+    close();
+  }
 </script>
 
-{#snippet paymentImages()}{#if iconPickerField}<PaymentIconFiles
+{#snippet paymentImages()}{#if field}<PaymentIconFiles
       {at}
-      logo={providerMark(iconPickerField.provider_logo_url)}
-      onselect={selectIcon}
+      logo={providerMark(field.provider_logo_url)}
+      onselect={select}
     />{/if}{/snippet}
 
 <IconPickerDialog
-  currentImage={paymentSettingImage(iconValue(iconPickerField), iconPickerField?.provider_logo_url)}
-  images={iconPickerField?.key?.endsWith("_WEBAPP_ICON") ? paymentImages : undefined}
+  currentImage={paymentSettingImage(iconValue(field), field?.provider_logo_url)}
+  images={field?.key?.endsWith("_WEBAPP_ICON") ? paymentImages : undefined}
   {at}
-  open={Boolean(iconPickerField)}
-  description={iconPickerField ? fieldLabelText(iconPickerField) : ""}
-  bind:search={iconPickerSearch}
-  options={filteredIconOptions}
-  currentIconName={iconValue(iconPickerField)}
-  currentIconLabel={iconLabel(iconPickerField)}
-  isDefault={iconPickerField ? iconIsDefault(iconPickerField) : true}
-  {iconComponent}
-  onClose={closeIconPicker}
-  onUseDefault={clearIconPickerField}
-  onSelect={selectIcon}
+  open={Boolean(field)}
+  description={field ? tools.label(field) : ""}
+  bind:search
+  {options}
+  currentIconName={iconValue(field)}
+  currentIconLabel={field ? page.iconLabel(field) : ""}
+  isDefault={field ? !String(tools.value(field) || "").trim() : true}
+  iconComponent={page.icon}
+  onClose={close}
+  onUseDefault={() => field && tools.set(field, "")}
+  onSelect={select}
 />

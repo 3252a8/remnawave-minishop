@@ -23,6 +23,11 @@ function demoSettingsValuesByKey(): Map<string, DemoSettingsField> {
 function demoRuntimeSettingValue(key: string): unknown {
   const values: DemoRecord = {
     WEBAPP_ADMIN_ON_START: DEV_MOCK.data.settings.admin_on_start !== false,
+    TELEGRAM_LOGIN_ENABLED: true,
+    TELEGRAM_OAUTH_CLIENT_ID: 123456789,
+    EMAIL_LOGIN_ENABLED: true,
+    GOOGLE_OIDC_ENABLED: true,
+    WEBAPP_SESSION_TTL_SECONDS: 30 * 86400,
     LINK_REWARD_REQUIRES_PAID_SUBSCRIPTION: true,
     USER_BALANCE_ENABLED: Boolean(DEV_MOCK.data.settings.user_balance_enabled),
     SUBSCRIPTION_DAYS_DEVICES_ENABLED: false,
@@ -104,6 +109,11 @@ export function demoPurchaseDescription(language: string): string {
   ).trim();
 }
 
+/** The dump has one stub for every payment button's words: the buttons' own say more. */
+const isStubWord = (key: string): boolean =>
+  /^PAYMENT_.+_(LABEL_RU|LABEL_EN|EMOJI)$/.test(key) &&
+  ["Demo payment", "card"].includes(String(demoSettingsValuesByKey().get(key)?.value));
+
 export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
   // Section/field structure comes from the manifest snapshot generated off the
   // Python source of truth (scripts/export_settings_manifest.py), so the demo
@@ -114,7 +124,7 @@ export function demoSettingsSections(clone: CloneFn): ManifestSection[] {
   const sections = clone(SETTINGS_MANIFEST_SECTIONS) as unknown as ManifestSection[];
   for (const section of sections) {
     for (const field of section.fields || []) {
-      const demoField = demoValues.get(field.key);
+      const demoField = isStubWord(field.key) ? undefined : demoValues.get(field.key);
       if (demoField) {
         if ("value" in demoField) field.value = demoField.value;
         if ("overridden" in demoField) field.overridden = demoField.overridden;

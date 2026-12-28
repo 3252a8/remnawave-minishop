@@ -27,8 +27,8 @@ to a shot. Matching hashes enable the “Confirmed changes” filter. Open
 
 - Every admin section from the sidebar (`[data-admin-section]`), so new
   sections appear without editing anything.
-- Every tab of a section (`[role="tab"][data-value]`) and every settings group
-  (`.admin-accordion-trigger[data-settings-anchor]`), expanded at runtime.
+- Every tab of a section (`[role="tab"][data-value]`) and every settings screen
+  (`.settings-rail .cb-rail-item`), opened at runtime.
 - The cabinet screens, mock scenarios, detail pages and dialogs listed in
   [`manifest.mjs`](manifest.mjs). Add an entry there for a new dialog or
   scenario; ids follow `<surface>.<screen>[.<state>]`.

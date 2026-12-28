@@ -1035,26 +1035,21 @@ async function openUserDetailFromCurrentSection(
   await closeDialog(userDialog);
 }
 
-async function exerciseSettingsDisclosures(stage: Locator): Promise<void> {
-  const sectionTriggers = stage.locator(
-    ".admin-accordion > .admin-accordion-item > .admin-accordion-trigger"
-  );
-  const sectionCount = await sectionTriggers.count();
-  for (let index = 0; index < sectionCount; index += 1) {
-    const trigger = sectionTriggers.nth(index);
-    if ((await trigger.getAttribute("data-state")) === "closed") {
-      await trigger.scrollIntoViewIfNeeded();
-      await trigger.click();
-    }
-  }
-
-  const subsectionTriggers = stage.locator(".admin-settings-subsection-trigger");
-  const subsectionCount = await subsectionTriggers.count();
-  for (let index = 0; index < subsectionCount; index += 1) {
-    const trigger = subsectionTriggers.nth(index);
-    if ((await trigger.getAttribute("data-state")) === "closed") {
-      await trigger.scrollIntoViewIfNeeded();
-      await trigger.click();
+/** Opens every screen of the settings with its tabs and folded cards. */
+async function exerciseSettingsScreens(page: Page, stage: Locator): Promise<void> {
+  const screens = stage.locator(".settings-rail .cb-rail-item");
+  await expect(screens).toHaveCount(16);
+  for (let index = 0; index < 16; index += 1) {
+    await screens.nth(index).click();
+    await expect(screens.nth(index)).toHaveAttribute("aria-current", "page");
+    const id = await screens.nth(index).getAttribute("data-step");
+    const tabs = stage.locator(".settings-tab:visible");
+    const count = await tabs.count();
+    for (let tab = 0; tab < Math.max(1, count); tab += 1) {
+      if (count) await tabs.nth(tab).click();
+      const folds = stage.locator('.settings-card-more[aria-expanded="false"]:visible');
+      while (await folds.count()) await folds.first().click();
+      await assertFormFieldsNamed(page, `admin-settings:${id}:${tab + 1}`);
     }
   }
 }
@@ -3057,15 +3052,23 @@ test("webapp and admin sections, dialogs, tabs stay interactive without console 
 
   setPhase("admin-settings:panels-and-icon-dialog");
   const settingsStage = await openAdminSection(page, "settings");
-  await exerciseSettingsDisclosures(settingsStage);
-  await assertFormFieldsNamed(page, "admin-settings:panels");
-  const iconPickerTrigger = settingsStage.locator(".admin-icon-picker-trigger").first();
-  if (await clickFirstVisibleEnabled(iconPickerTrigger)) {
-    const iconPickerDialog = page.locator(".dialog-card.admin-icon-picker-dialog");
-    await expect(iconPickerDialog).toBeVisible();
-    await assertFormFieldsNamed(page, "admin-settings:icon-picker-dialog");
-    await closeDialog(iconPickerDialog);
+  await exerciseSettingsScreens(page, settingsStage);
+  await settingsStage.locator('.settings-rail [data-step="payments"]').click();
+  await settingsStage.locator('[data-open-provider="Platega"]').click();
+  const providerEditor = page.locator('[data-provider-editor="Platega"]');
+  const providerSteps = providerEditor.locator(".cb-rail-item");
+  for (let index = 0; index < (await providerSteps.count()); index += 1) {
+    await providerSteps.nth(index).click();
+    await assertFormFieldsNamed(page, `admin-settings:provider:${index + 1}`);
   }
+  await providerEditor.locator('.cb-rail-item[data-step="sbp"]').click();
+  await providerEditor.locator(".admin-icon-picker-trigger").first().click();
+  const iconPickerDialog = page.locator(".dialog-card.admin-icon-picker-dialog");
+  await expect(iconPickerDialog).toBeVisible();
+  await assertFormFieldsNamed(page, "admin-settings:icon-picker-dialog");
+  await closeDialog(iconPickerDialog);
+  await page.locator("[data-editor-back]").click();
+  await expect(providerEditor).toHaveCount(0);
 
   setPhase("admin-dialog-cleanup");
   await expect(page.locator(".dialog-card:visible")).toHaveCount(0);

@@ -15,7 +15,7 @@ for (const width of [1280, 390]) {
       await page.addInitScript((lang) => {
         localStorage.setItem("rw_minishop_demo_language", lang);
       }, language);
-      await page.goto("/demo/runtime/admin/settings/general?theme_preview=dark");
+      await page.goto("/demo/runtime/admin/settings/operation?theme_preview=dark");
       const copy = locales[language];
       const manual = page.locator(
         '[data-settings-anchor="settings-field:MAINTENANCE_MODE_ENABLED"]'
@@ -30,14 +30,14 @@ for (const width of [1280, 390]) {
       const automaticToggle = automatic.getByRole("switch").or(automatic.getByRole("checkbox"));
       const originalManual = await manualToggle.getAttribute("aria-checked");
       await expect(automaticToggle).toHaveAccessibleName(
-        copy.admin_settings_field_maintenance_mode_auto_enabled_label
+        copy.admin_settings_name_maintenance_mode_auto_enabled
       );
       await expect(automaticToggle).toHaveAttribute("aria-checked", "false");
       await automaticToggle.click();
       await expect(automaticToggle).toHaveAttribute("aria-checked", "true");
       const duration = delay.getByRole("spinbutton");
       await expect(duration).toHaveAccessibleName(
-        copy.admin_settings_field_maintenance_mode_auto_delay_seconds_label
+        copy.admin_settings_name_maintenance_mode_auto_delay_seconds
       );
       await duration.fill("120");
       const save = page
@@ -83,7 +83,7 @@ for (const width of [1280, 390]) {
         const menu = page.locator(".admin-mobile-toggle");
         if (await menu.isVisible()) await menu.click();
         await page.locator('[data-admin-section="settings"]').click();
-        await page.locator('[data-settings-anchor="settings-section:general"]').click();
+        await page.locator('.settings-rail [data-step="operation"]').click();
         const manual = page.locator(
           '[data-settings-anchor="settings-field:MAINTENANCE_MODE_ENABLED"]'
         );

@@ -71,7 +71,7 @@ if (args.help) {
   --now <iso|real>     frozen clock for stable dates (default: ${FIXED_NOW})
   --list               print the expanded plan without capturing
   --no-audit           skip the layout heuristics
-  --no-discover        do not expand tabs and accordion groups`);
+  --no-discover        do not expand tabs and settings screens`);
   process.exit(0);
 }
 

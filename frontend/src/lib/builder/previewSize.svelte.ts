@@ -2,10 +2,11 @@
 import { tick } from "svelte";
 import { MediaQuery } from "svelte/reactivity";
 
-export function createPreviewSize(pane: () => HTMLElement | null) {
+export function createPreviewSize(pane: () => HTMLElement | null, room = "min-width: 900px") {
   let device = $state<"phone" | "desktop">("phone");
-  // The preview stays beside the settings down to tablets; below it opens over them.
-  const beside = new MediaQuery("min-width: 900px", true);
+  // The preview stays beside the settings while there is room (an editor — down to tablets);
+  // below it opens over them.
+  const beside = new MediaQuery(room, true);
   /** A computer needs room to be seen: the settings make way for it. */
   const wide = $derived(device === "desktop" && beside.current);
   let large = $state(false);

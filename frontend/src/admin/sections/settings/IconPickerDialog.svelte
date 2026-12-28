@@ -43,12 +43,13 @@
 </script>
 
 <Dialog
+  portal
   {open}
   title={at("settings_icon_picker_title", {}, "Choose icon")}
   {description}
   closeLabel={at("close", {}, "Close")}
   onclose={onClose}
-  class="admin-icon-picker-dialog"
+  class="admin-dialog admin-icon-picker-dialog"
 >
   {#if open}
     {const CurrentIcon = $derived(iconComponent(currentIconName))}

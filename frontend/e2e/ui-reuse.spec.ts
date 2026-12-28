@@ -386,7 +386,7 @@ for (const width of [1440, 390]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(adminUrl("settings/general"));
+    await page.goto(adminUrl("settings/bot"));
     const field = page.locator('[data-settings-anchor="settings-field:REQUIRED_CHANNEL_ID"]');
     const diagnostic = field.getByRole("status");
     await expect(diagnostic).toContainText("Проверка подписки доступна");
@@ -1173,47 +1173,46 @@ test("relationship graph omits isolated users and recovers from worker failures"
 });
 
 for (const width of [1440, 768, 390]) {
-  test(`hosted payment methods stay inside provider cards at ${width}px`, async ({
+  test(`payment buttons stay inside their payment system at ${width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(adminUrl("settings/payments"));
-    const cards = page.locator(".admin-settings-subsection");
-    for (const [provider, methods] of [
-      ["Cryptomus", ["cryptomus_subscription"]],
-      ["CisPay", ["cispay_subscription_card", "cispay_subscription_sbp"]],
-      ["YooKassa", ["yookassa_sbp", "yookassa_bank_card"]],
+    for (const [provider, steps] of [
+      ["Cryptomus", [["subscription", "CRYPTOMUS_SUBSCRIPTION"]]],
+      [
+        "CisPay",
+        [
+          ["subscription-card", "CISPAY_SUBSCRIPTION_CARD"],
+          ["subscription-sbp", "CISPAY_SUBSCRIPTION_SBP"],
+        ],
+      ],
+      [
+        "YooKassa",
+        [
+          ["sbp", "YOOKASSA_SBP"],
+          ["bank-card", "YOOKASSA_BANK_CARD"],
+        ],
+      ],
     ] as const) {
-      const card = cards.filter({
-        has: page.locator(`[data-settings-anchor="settings-subsection:payments:${provider}"]`),
-      });
-      await expect(card).toHaveCount(1);
-      const trigger = card.locator(".admin-settings-subsection-trigger");
-      await expect(trigger).toBeVisible();
-      await trigger.screenshot({
-        path: testInfo.outputPath(`${provider.toLowerCase()}-${width}.png`),
-      });
-      if ((await trigger.getAttribute("data-state")) === "closed") await trigger.click();
-      for (const method of methods) {
-        const group = card.locator(
-          `[data-settings-anchor="settings-field-group:payments:${provider}:${method}"]`
+      await page.goto(adminUrl("settings/payments"));
+      const open = page.locator(`[data-open-provider="${provider}"]`);
+      await expect(open).toHaveCount(1);
+      await open.click();
+      const editor = page.locator(`[data-provider-editor="${provider}"]`);
+      for (const [step, key] of steps) {
+        await editor.locator(`.cb-rail-item[data-step="${step}"]`).click();
+        await expect(editor).toHaveAttribute("data-step", step);
+        const fee = editor.locator(
+          `[data-settings-anchor="settings-field:${key}_REPORTING_FEE_PERCENT"]`
         );
-        await expect(group).toBeVisible();
-        const fields = group.locator(".admin-setting");
-        await expect(fields).toHaveCount(provider === "YooKassa" ? 7 : 3);
-        const fee = fields.filter({
-          has: page.getByText(`${method.toUpperCase()}_REPORTING_FEE_PERCENT`, { exact: true }),
-        });
         await expect(fee.getByRole("spinbutton")).toBeVisible();
-        await noOverflow(group);
-        await group.scrollIntoViewIfNeeded();
-        await group.screenshot({ path: testInfo.outputPath(`${method}-${width}.png`) });
+        await noOverflow(editor.locator(".cb-editor-middle"));
+        await page.screenshot({ path: testInfo.outputPath(`${provider}-${step}-${width}.png`) });
       }
-      await noOverflow(card);
+      await page.locator("[data-editor-back]").click();
+      await expect(editor).toHaveCount(0);
+      await expect(page).toHaveURL(/\/admin\/settings\/payments(\?|$)/);
     }
-    await expect(
-      cards.filter({ hasText: /Cryptomus · автоплатежи|CisPay · (карта|СБП), автоплатежи/ })
-    ).toHaveCount(0);
   });
 }
 
