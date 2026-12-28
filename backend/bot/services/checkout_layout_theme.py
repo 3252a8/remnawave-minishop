@@ -30,7 +30,6 @@ from db.checkout_layout_models import CheckoutLayoutAsset
 logger = logging.getLogger(__name__)
 
 THEME_ORIGIN_PREFIX = "theme:"
-_ORIGIN_KEY = 33
 
 
 class InstalledThemeLayouts(NamedTuple):
@@ -40,11 +39,8 @@ class InstalledThemeLayouts(NamedTuple):
 
 
 def theme_origin(theme_key: str, file: str) -> str:
-    """Which theme brought a template, and from which of its files.
-
-    The column holds 80 characters and a file's name takes up to 40 of them."""
-
-    return f"{THEME_ORIGIN_PREFIX}{theme_key[:_ORIGIN_KEY]}/{file}"
+    """Match updates by exact theme key and filename, independently of the library key."""
+    return f"{THEME_ORIGIN_PREFIX}{theme_key}/{file}"
 
 
 async def install_theme_layouts(
@@ -70,7 +66,7 @@ async def install_theme_layouts(
             record.key
             if record
             else unique_layout_key(
-                [template.stem, *(names.get(lang, "") for lang in ("en", *sorted(names))), "theme"],
+                [template.key, *(names.get(lang, "") for lang in ("en", *sorted(names))), "theme"],
                 taken.__contains__,
             )
         )

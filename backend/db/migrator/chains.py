@@ -94,6 +94,7 @@ from .chain_0165_promo_new_customers_only import CHAIN_0165_PROMO_NEW_CUSTOMERS_
 from .chain_0166_payment_transaction_id import CHAIN_0166_PAYMENT_TRANSACTION_ID
 from .chain_0167_lookup_indexes import CHAIN_0167_LOOKUP_INDEXES
 from .chain_0168_checkout_layout_origin import CHAIN_0168_CHECKOUT_LAYOUT_ORIGIN
+from .chain_0169_checkout_layout_source_names import CHAIN_0169_CHECKOUT_LAYOUT_SOURCE_NAMES
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -188,4 +189,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0166_PAYMENT_TRANSACTION_ID,
     *CHAIN_0167_LOOKUP_INDEXES,
     *CHAIN_0168_CHECKOUT_LAYOUT_ORIGIN,
+    *CHAIN_0169_CHECKOUT_LAYOUT_SOURCE_NAMES,
 ]

@@ -86,7 +86,7 @@ class ThemeLayoutTests(IsolatedAsyncioTestCase):
         async with self.factory() as session:
             record = await store.get_record(session, "neon-sale")
             assert record is not None
-            assert record.origin == "theme:neon/neon-sale"
+            assert record.origin == "theme:neon/Neon Sale"
             assert await store.get_active_key(session) is None
             sha256 = await session.scalar(select(CheckoutLayoutAsset.sha256))
         assert sha256 is not None
@@ -138,7 +138,28 @@ class ThemeLayoutTests(IsolatedAsyncioTestCase):
         assert record is not None and record.origin is not None
         # SQLite does not mind; PostgreSQL refuses the row and with it all the templates.
         limit = CheckoutLayoutRecord.__table__.c.origin.type.length
-        assert limit == 80 and len(record.origin) <= limit
+        assert record.origin == f"theme:{'k' * 64}/{'s' * 60}"
+        assert len(record.origin) <= limit
+
+    async def test_updates_match_full_theme_keys_and_original_file_names(self) -> None:
+        prefix = "theme-" + "x" * 50
+        first, second = prefix + "-a", prefix + "-b"
+        self._template("card.dark", name={"en": "First"}, based_on="poster")
+        self._template("card-dark", name={"en": "Second"}, based_on="poster")
+        async with self.factory() as session:
+            original = (await install_theme_layouts(session, first, self.folder)).keys
+            other = (await install_theme_layouts(session, second, self.folder)).keys
+            assert len(set(original + other)) == 4
+            self._template("card.dark", name={"en": "Updated"}, based_on="poster")
+            assert (await install_theme_layouts(session, first, self.folder)).keys == original
+            records = await store.list_records(session)
+            assert len(records) == 4
+            assert {row.origin: row.name["en"] for row in records} == {
+                f"theme:{first}/card.dark": "Updated",
+                f"theme:{first}/card-dark": "Second",
+                f"theme:{second}/card.dark": "First",
+                f"theme:{second}/card-dark": "Second",
+            }
 
     async def test_a_theme_without_templates_brings_none(self) -> None:
         empty = Path(tempfile.mkdtemp())

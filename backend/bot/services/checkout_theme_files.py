@@ -41,8 +41,9 @@ class RefusedTemplateFile(NamedTuple):
 
 
 class ThemeTemplate(NamedTuple):
-    # The file's name as a key: it links the template to its file in the next version.
+    # Keep the original file stem for updates. Several names can produce the same key.
     stem: str
+    key: str
     draft: CheckoutLayoutDraft
     pictures: list[CheckoutAsset]
 
@@ -65,7 +66,7 @@ def read_theme_templates(folder: Path) -> ThemeTemplates:
         reason = f"a theme brings at most {MAX_THEME_LAYOUTS} templates"
         out.refused.append(RefusedTemplateFile(_name(path), reason))
     for path in files[:MAX_THEME_LAYOUTS]:
-        stem = _KEY.sub("-", path.stem.lower()).strip("-")[:40] or "theme"
+        key = _KEY.sub("-", path.stem.lower()).strip("-")[:40] or "theme"
         pictures: dict[str, CheckoutAsset | None] = {}
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
@@ -77,12 +78,12 @@ def read_theme_templates(folder: Path) -> ThemeTemplates:
                 raise CheckoutLayoutError(
                     "based_on", f"no such built-in template: {draft.based_on}"
                 )
-            resolve_layout(draft, key=stem)
+            resolve_layout(draft, key=key)
         except (OSError, ValueError) as exc:
             out.refused.append(RefusedTemplateFile(_name(path), _reason(exc)))
             continue
         kept = [asset for asset in pictures.values() if asset is not None]
-        out.templates.append(ThemeTemplate(stem, draft, kept))
+        out.templates.append(ThemeTemplate(path.stem, key, draft, kept))
     return out
 
 

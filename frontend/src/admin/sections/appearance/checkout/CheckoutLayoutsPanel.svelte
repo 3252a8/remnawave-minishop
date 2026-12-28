@@ -204,12 +204,10 @@
       : parts.join(" · ");
   }
   function source(item: CheckoutLayoutItem): string {
-    // A theme brought it: `theme:<key>/<file>`, of a long key its first 33 characters.
+    // A theme brought it: `theme:<key>/<file>`.
     const brought = item.origin?.startsWith("theme:") ? item.origin.slice(6).split("/")[0] : "";
     if (brought) {
-      const theme = themesStore.savedThemesCatalog.themes.find(
-        (entry) => entry.key.slice(0, 33) === brought
-      );
+      const theme = themesStore.savedThemesCatalog.themes.find((entry) => entry.key === brought);
       return at("checkout_layout_source_theme", {
         theme: (theme && localizedThemeName(theme, currentLang)) || brought,
       });
