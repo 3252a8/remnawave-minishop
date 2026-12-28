@@ -734,7 +734,11 @@
   }
   .sl-markdown-content :is(p, li, td) > a:not([class], .minishop-start-grid a):hover { text-decoration-color: currentColor; }
 
+  /* A table is a scrolling block here: without its own width the frame spans the
+     column while the rows end earlier. */
   .sl-markdown-content table:not(:where(.not-content *)) {
+    width: fit-content;
+    max-width: 100%;
     font-size: .94rem;
     border: 1px solid var(--minishop-border);
     border-radius: .7rem;
@@ -745,6 +749,7 @@
   .sl-markdown-content table:not(:where(.not-content *)) tbody tr:nth-child(even) {
     background: var(--minishop-surface);
   }
+  .sl-markdown-content table:not(:where(.not-content *)) tbody tr:last-child td { border-bottom: 0; }
   .sl-markdown-content table:not(:where(.not-content *)) tbody tr:hover { background: var(--minishop-brand-soft); }
 
   .sl-markdown-content div:has(> nova-code-copy-button) {
