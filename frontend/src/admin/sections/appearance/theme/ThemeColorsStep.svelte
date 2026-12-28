@@ -139,10 +139,14 @@
       ? ""
       : String(keyValue(builder, `style.variants.${opens}.tokens.accent`) ?? "")
   );
+  /** The accent the theme is drawn with while the scheme has these colours. */
+  const accentWith = (tokens: Record<string, string>): string =>
+    String(tokens.accent ?? unset("accent") ?? "") ||
+    carriedAccent ||
+    LOOK_ACCENTS[look]?.[variant] ||
+    shopAccent;
   const shown = (name: string): string =>
-    String(own[name] ?? unset(name) ?? "") ||
-    (name === "accent" ? carriedAccent : "") ||
-    (name === "accent" ? LOOK_ACCENTS[look]?.[variant] || shopAccent : "") ||
+    (name === "accent" ? accentWith(own) : String(own[name] ?? unset(name) ?? "")) ||
     // The admin takes the cabinet's colour where it has none of its own.
     (ADMIN_FALLBACKS[name] ? shown(ADMIN_FALLBACKS[name]) : "");
 
@@ -179,9 +183,11 @@
     else delete next[name];
     setTokens(next);
   }
-  function choosePalette(id: string) {
-    const palette: Record<string, string> =
-      palettes.find((item) => item.id === chosenPalette)?.tokens ?? {};
+  const paletteTokens = (id: string): Record<string, string> =>
+    palettes.find((item) => item.id === id)?.tokens ?? {};
+  /** The colours of the scheme once a palette is chosen: what its card shows and gives. */
+  function withPalette(id: string): Record<string, string> {
+    const palette = paletteTokens(chosenPalette);
     // The colours of the palette left go with it; of the base's own, the owner's accent stays.
     // So does the tone a moved theme gave the scheme: a palette is made for the scheme's own.
     const kept = Object.fromEntries(
@@ -190,10 +196,11 @@
           palette[name] !== value && name !== "color_scheme" && (id !== OWN || name === "accent")
       )
     );
-    const tokens: Record<string, string> = {
-      ...kept,
-      ...palettes.find((item) => item.id === id)?.tokens,
-    };
+    return { ...kept, ...paletteTokens(id) };
+  }
+  function choosePalette(id: string) {
+    const palette = paletteTokens(chosenPalette);
+    const tokens = withPalette(id);
     const lost = Object.entries(own).some(
       ([name, value]) => tokens[name] !== value && palette[name] !== value
     );
@@ -299,7 +306,7 @@
           {const palette = $derived(palettes.find((entry) => entry.id === item.value))}
           {const colors = $derived(palette?.tokens || ownColors)}
           <span class="theme-swatch" style:background={colors.bg} style:border-color={colors.border}
-            ><i style:background={palette?.swatch || shown("accent")}></i><i
+            ><i style:background={accentWith(withPalette(item.value))}></i><i
               style:background={colors.panel}
             ></i></span
           >

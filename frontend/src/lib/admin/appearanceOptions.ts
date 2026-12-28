@@ -14,7 +14,7 @@ export type ThemeEntry = Record<string, unknown> & {
   variants?: Record<string, TokenMap | null> | null;
 };
 export type ThemeCatalog = { default_theme: string; themes: ThemeEntry[] };
-export type ThemePreset = { id: string; label: string; swatch: string; tokens: TokenMap };
+export type ThemePreset = { id: string; label: string; tokens: TokenMap };
 
 export const DEFAULT_THEME_KEY = "dark";
 export const DEFAULT_THEME_VARIANTS: ThemeVariant[] = ["dark", "light"];
@@ -36,7 +36,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "emerald",
       label: "Emerald",
-      swatch: "#00fe7a",
       tokens: {
         color_scheme: "dark",
         bg: "#03070b",
@@ -55,7 +54,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "ocean",
       label: "Ocean",
-      swatch: "#38bdf8",
       tokens: {
         color_scheme: "dark",
         accent: "#38bdf8",
@@ -73,7 +71,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "rose",
       label: "Rose",
-      swatch: "#fb7185",
       tokens: {
         color_scheme: "dark",
         accent: "#fb7185",
@@ -91,7 +88,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "neutral",
       label: "Neutral",
-      swatch: "#e5e7eb",
       tokens: {
         color_scheme: "dark",
         accent: "#e5e7eb",
@@ -111,7 +107,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "clean",
       label: "Clean",
-      swatch: "#047857",
       tokens: {
         color_scheme: "light",
         accent: null,
@@ -130,7 +125,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "mint",
       label: "Mint",
-      swatch: "#059669",
       tokens: {
         color_scheme: "light",
         accent: "#047857",
@@ -148,7 +142,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "sky",
       label: "Sky",
-      swatch: "#2563eb",
       tokens: {
         color_scheme: "light",
         accent: "#2563eb",
@@ -166,7 +159,6 @@ export const DEFAULT_THEME_PRESETS: Record<ThemeVariant, ThemePreset[]> = {
     {
       id: "warm",
       label: "Warm",
-      swatch: "#d97706",
       tokens: {
         color_scheme: "light",
         accent: "#9a3412",

@@ -1105,6 +1105,46 @@ test("free text written for purchase stays on purchase", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+for (const width of [1440, 390]) {
+  test(`the special style is chosen in even rows at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(url);
+    const editor = await editTemplate(page, "Моя витрина");
+    // A screen can be taken from a template; the window's style is no screen.
+    await openStep(editor, "first_purchase");
+    await expect(editor.locator("[data-take]")).toHaveCount(1);
+    await openStep(editor, "style");
+    await expect(editor.locator("[data-take]")).toHaveCount(0);
+
+    const modes = editor.locator('[data-section="special-style"]');
+    await expect(modes.locator(".cb-option .cb-sketch")).toHaveCount(2);
+    const pause = await modes.evaluate(
+      (node) =>
+        node.querySelector(".cb-option")!.getBoundingClientRect().top -
+        node.getBoundingClientRect().top
+    );
+    expect(pause).toBeGreaterThanOrEqual(12);
+
+    await card(modes, "special").click();
+    const add = editor.locator("[data-add]");
+    while (await add.count()) await add.first().click();
+    const controls = editor.locator(".cb-style-control");
+    await expect(controls).toHaveCount(6);
+    for (const control of await controls.all()) {
+      const name = String(await control.getAttribute("data-style"));
+      const tops = () =>
+        control
+          .locator(".cb-segment")
+          .evaluateAll(
+            (nodes) => new Set(nodes.map((node) => (node as HTMLElement).offsetTop)).size
+          );
+      await expect.poll(tops, name).toBe(1);
+      for (const label of await control.locator(".cb-segment").allTextContents())
+        expect(label.charAt(0), label).toBe(label.charAt(0).toUpperCase());
+    }
+  });
+}
+
 test("a screen takes its design from any other template", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(url);

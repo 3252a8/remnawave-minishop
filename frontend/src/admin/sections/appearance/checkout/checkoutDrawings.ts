@@ -608,6 +608,40 @@ const WINDOWS: Record<"window" | "desktop", Record<string, Shape[]>> = {
   },
 };
 
+/** The shop on the left and its purchase window on the right: alike, or of its own character. */
+const SHOP: Shape[] = [
+  ["hole", 10, 5, 46, 68, 8],
+  ["text", 17, 12, 20, 4],
+  ["box", 17, 21, 32, 13],
+  ["box", 17, 38, 32, 13],
+  ["line", 17, 58, 32, 8, 4],
+];
+const WINDOW_STYLES: Record<string, Shape[]> = {
+  theme: [
+    ...SHOP,
+    ["on", 64, 5, 46, 68, 8],
+    ["text", 71, 12, 20, 4],
+    ["box", 71, 21, 32, 13],
+    ["box", 71, 38, 32, 13],
+    ["key", 71, 58, 32, 8, 4],
+  ],
+  special: [
+    ...SHOP,
+    ["on", 64, 5, 46, 68, 0],
+    ["text", 71, 12, 28, 9, 1],
+    ["line", 64, 28, 46, 1, 0],
+    ["line", 71, 33, 18, 3],
+    ["line", 64, 41, 46, 1, 0],
+    ["line", 71, 46, 24, 3],
+    ["line", 64, 54, 46, 1, 0],
+    ["key", 71, 59, 32, 8, 0],
+  ],
+};
+/** «As in the theme» or «Special style» of a template. */
+export function windowStyleDrawing(mode: string): Shape[] {
+  return WINDOW_STYLES[mode] || [];
+}
+
 export function windowDrawing(device: "window" | "desktop", kind: string): Shape[] {
   return WINDOWS[device][kind] || [];
 }
