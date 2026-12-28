@@ -1,0 +1,14 @@
+{
+  "sphere": { "light": "6d4778ae", "dark": "4541f8e1" },
+  "wave": { "light": "fc38e230", "dark": "29b14f5c" },
+  "ribbon": { "light": "f7f7c283", "dark": "d4c69979" },
+  "horizon": { "light": "d9bb0e1a", "dark": "f68764ac" },
+  "eclipse": { "light": "b27b8994", "dark": "bbc603af" },
+  "sun": { "light": "0f36bcc3", "dark": "cc4ccfc9" },
+  "swirl": { "light": "01e5abd8", "dark": "5e8e2dfd" },
+  "petals": { "light": "af91e410", "dark": "b37fe39b" },
+  "smoke": { "light": "25ebf772", "dark": "c5732f12" },
+  "fold": { "light": "bd569d40", "dark": "0dcb2d95" },
+  "orbits": { "light": "2a9f4b62", "dark": "4272a55d" },
+  "blocks": { "light": "57b450ff", "dark": "0d16ba17" }
+}

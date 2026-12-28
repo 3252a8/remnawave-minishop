@@ -30,13 +30,12 @@ import {
   withScreenBlocks,
   type ResolvedCheckout,
 } from "$lib/checkout/resolve";
-import { builtinGlassName } from "$lib/checkout/pictures";
-import { cloneLayout, sameValue } from "./checkoutLayoutEditor";
+import { builtinGlassName } from "$lib/appearance/art/pictures";
+import { cloneValue, sameValue } from "$lib/builder/draft";
 import {
   blockLook,
   cardFacts,
   hasLead,
-  hasTiles,
   isHiddenBlock,
   isRepeatableBlock,
   offersCardAlign,
@@ -49,14 +48,25 @@ import { orderContext, orderKey } from "./checkoutOrder";
 /** The first purchase screen: its settings are the template's own fields. */
 export const BASE_SCREEN: CheckoutScenario = "first_purchase";
 
-/** "template" holds what every screen shares (name, tariff pictures and colours). */
-export type CheckoutEditorStep = "template" | CheckoutScenario;
+/**
+ * "template" holds what every screen shares (name, tariff pictures and colours);
+ * "style" the window's own look over the theme's (`special_style`).
+ */
+export type CheckoutEditorStep = "template" | "style" | CheckoutScenario;
+
+/** The screen a step shows: the shared steps show purchase. */
+export function stepScreen(step: CheckoutEditorStep): CheckoutScenario {
+  return isCheckoutScreen(step) ? step : BASE_SCREEN;
+}
 
 export function isCheckoutScreen(value: unknown): value is CheckoutScenario {
   return typeof value === "string" && (CHECKOUT_SCENARIOS as readonly string[]).includes(value);
 }
 
-/** A screen's tabs: the window, the order of its parts, their look and what they do. */
+/**
+ * A screen's tabs: the window, the order of its parts, the light and the staging behind
+ * it with the look of the parts («look»), and what they do.
+ */
 export const CHECKOUT_EDITOR_TABS = ["window", "order", "look", "behave"] as const;
 export type CheckoutEditorTab = (typeof CHECKOUT_EDITOR_TABS)[number];
 
@@ -378,36 +388,32 @@ const surfaceLeaves = (parts: readonly (keyof CheckoutSurface)[]): Leaf[] =>
 function tabLeaves(resolved: ResolvedCheckout, tab: CheckoutEditorTab): Leaf[] {
   const { scenario } = resolved;
   if (tab === "window") {
+    const sizes: (keyof CheckoutTypography)[] = ["title"];
+    if (offersPriceSize(resolved)) sizes.push("price");
     return [
       { field: "window", part: "phone" },
       { field: "window", part: "desktop" },
-      { field: "backdrop" },
-      // Which picture stands behind the window matters while one does.
-      ...(isPictured(resolved.backdrop) ? [{ field: "picture" } as const] : []),
-      ...(offersObjectMotion(resolved) ? surfaceLeaves(["object_motion"]) : []),
-      { field: "density" },
       ...(screenFlows(scenario).length > 1 ? [{ field: "flow" } as const] : []),
+      ...sizes.map((part) => ({ field: "typography", part }) as const),
     ];
   }
   if (tab === "behave") {
     return [
-      { field: "motion" },
-      { field: "haptics" },
       ...(offersPreselect(scenario) ? [{ field: "preselect" } as const] : []),
       ...(offersSkip(resolved) ? [{ field: "skip_single_choice" } as const] : []),
-      ...(offersValueAnimation(resolved) ? [{ field: "animate_values" } as const] : []),
     ];
   }
   if (tab === "order") return [];
-  const sizes: (keyof CheckoutTypography)[] = ["title", "title_font"];
-  if (offersPriceSize(resolved)) sizes.push("price");
-  if (offersCardAlign(resolved.blocks, scenario)) sizes.push("card_align");
-  const surface: (keyof CheckoutSurface)[] = ["corners", "edges", "palette"];
-  if (hasLead(resolved.blocks, scenario)) surface.push("lead");
-  if (hasTiles(resolved.blocks, scenario)) surface.push("tiles");
+  // The light and the staging behind the window, and the look of its parts.
   return [
-    ...sizes.map((part) => ({ field: "typography", part }) as const),
-    ...surfaceLeaves(surface),
+    { field: "backdrop" },
+    // Which picture stands behind the window matters while one does.
+    ...(isPictured(resolved.backdrop) ? [{ field: "picture" } as const] : []),
+    ...(offersObjectMotion(resolved) ? surfaceLeaves(["object_motion"]) : []),
+    ...(hasLead(resolved.blocks, scenario) ? surfaceLeaves(["lead"]) : []),
+    ...(offersCardAlign(resolved.blocks, scenario)
+      ? [{ field: "typography", part: "card_align" } as const]
+      : []),
   ];
 }
 
@@ -438,27 +444,47 @@ const TAB_LEAVES: Record<Exclude<CheckoutEditorTab, "order">, Leaf[]> = {
   window: [
     { field: "window", part: "phone" },
     { field: "window", part: "desktop" },
-    { field: "backdrop" },
-    { field: "picture" },
-    ...surfaceLeaves(["object_motion"]),
-    { field: "density" },
     { field: "flow" },
-  ],
-  look: [
     { field: "typography", part: "title" },
     { field: "typography", part: "price" },
+  ],
+  look: [
+    { field: "backdrop" },
+    { field: "picture" },
+    ...surfaceLeaves(["object_motion", "lead"]),
     { field: "typography", part: "card_align" },
-    { field: "typography", part: "title_font" },
-    ...surfaceLeaves(["corners", "edges", "palette", "lead", "tiles"]),
   ],
-  behave: [
-    { field: "motion" },
-    { field: "haptics" },
-    { field: "preselect" },
-    { field: "skip_single_choice" },
-    { field: "animate_values" },
-  ],
+  behave: [{ field: "preselect" }, { field: "skip_single_choice" }],
 };
+
+/**
+ * The look a screen kept of its own from schema 1, before the special style: still
+ * drawn, no longer edited; the editor offers to drop it.
+ */
+const LEGACY_STYLE_LEAVES: Leaf[] = [
+  ...surfaceLeaves(["corners", "edges", "palette", "tiles"]),
+  { field: "typography", part: "title_font" },
+  { field: "density" },
+];
+
+export function hasLegacyScreenStyle(layout: CheckoutLayout, screen: CheckoutScenario): boolean {
+  if (screen === BASE_SCREEN) return false;
+  const override = screenOverride(layout, screen) as Record<string, unknown>;
+  return LEGACY_STYLE_LEAVES.some(({ field, part }) => {
+    const value = override[field];
+    return part
+      ? (value as Record<string, unknown> | undefined)?.[part] !== undefined
+      : value !== undefined;
+  });
+}
+
+/** A screen without its own look of schema 1: the template's style (or the theme) shows. */
+export function withoutLegacyScreenStyle(
+  layout: CheckoutLayout,
+  screen: CheckoutScenario
+): CheckoutLayout {
+  return LEGACY_STYLE_LEAVES.reduce((next, leaf) => withoutLeaf(next, screen, leaf), layout);
+}
 
 /** A screen without the settings of one tab: purchase's show through. */
 export function withoutTabSettings(
@@ -480,12 +506,12 @@ export function screenSettings(
     window: { ...from.window },
     backdrop: from.backdrop,
     picture: from.picture,
-    surface: { ...from.surface },
-    density: from.density,
-    typography: { ...from.typography },
-    motion: from.motion,
-    animate_values: from.animate_values,
-    haptics: from.haptics,
+    surface: { lead: from.surface.lead, object_motion: from.surface.object_motion },
+    typography: {
+      title: from.typography.title,
+      price: from.typography.price,
+      card_align: from.typography.card_align,
+    },
   };
   if (screenFlows(screen).length > 1) patch.flow = from.flow;
   if (screenShows(screen, "tariffs") || screenShows(screen, "periods")) {
@@ -505,13 +531,28 @@ export function sameScreen(
   source: CheckoutLayout
 ): boolean {
   const design = (value: CheckoutLayout) => {
+    // The window's style is the template's for every screen, and smoothness, haptics and
+    // rolling numbers are the theme's: a screen is not told apart by them.
     const {
       layout: _layout,
       blocks: resolved,
       skip_single_choice,
       preselect,
-      ...rest
+      density: _density,
+      motion: _motion,
+      haptics: _haptics,
+      animate_values: _animate,
+      ...all
     } = resolveCheckoutScenario(value, screen);
+    const rest = {
+      ...all,
+      surface: { lead: all.surface.lead, object_motion: all.surface.object_motion },
+      typography: {
+        title: all.typography.title,
+        price: all.typography.price,
+        card_align: all.typography.card_align,
+      },
+    };
     const blocks = resolved
       .filter((block) => !isHiddenBlock(block))
       .map((block) => blockLook(block, screen, isPictured(rest.backdrop)));
@@ -531,7 +572,7 @@ export function sameScreen(
  * rows shown are the rows saved.
  */
 export function openedLayout(stored: CheckoutLayout): CheckoutLayout {
-  const layout = cloneLayout(stored);
+  const layout = cloneValue(stored);
   const scenarios = { ...layout.scenarios };
   for (const screen of CHECKOUT_SCENARIOS) {
     const override = scenarios[screen];
@@ -561,7 +602,7 @@ export type CheckoutErrorMark = { path: string; block: CheckoutBlock | null; val
 function valueAt(layout: CheckoutLayout, path: string): string {
   const place = errorPlace(path);
   const parts = path.split(".");
-  if (place && place.step !== "template" && parts.includes("blocks")) {
+  if (place && isCheckoutScreen(place.step) && parts.includes("blocks")) {
     return JSON.stringify(screenBlocks(layout, place.step).map((block) => block.type));
   }
   let value: unknown = layout;
@@ -571,7 +612,7 @@ function valueAt(layout: CheckoutLayout, path: string): string {
 
 export function errorMark(layout: CheckoutLayout, path: string): CheckoutErrorMark {
   const place = errorPlace(path);
-  const list = place && place.step !== "template" ? screenBlocks(layout, place.step) : [];
+  const list = place && isCheckoutScreen(place.step) ? screenBlocks(layout, place.step) : [];
   const block = place?.block == null ? null : (list[place.block] ?? null);
   return { path, block, value: errorPlace(path) ? valueAt(layout, path) : JSON.stringify(layout) };
 }
@@ -586,7 +627,7 @@ export function markedPlace(
 ): CheckoutErrorPlace | null {
   const place = errorPlace(mark.path);
   if (!place) return null;
-  if (mark.block && place.step !== "template") {
+  if (mark.block && isCheckoutScreen(place.step)) {
     const at = screenBlocks(layout, place.step).findIndex((block) => sameValue(block, mark.block));
     return at < 0 ? null : { ...place, block: at };
   }
@@ -595,14 +636,14 @@ export function markedPlace(
 
 const FIELD_TABS: Record<string, CheckoutEditorTab> = {
   window: "window",
-  backdrop: "window",
-  picture: "window",
+  backdrop: "look",
+  picture: "look",
   surface: "look",
   flow: "window",
   density: "window",
   blocks: "order",
   hide: "order",
-  typography: "look",
+  typography: "window",
   skip_single_choice: "behave",
   preselect: "behave",
   motion: "behave",
@@ -620,6 +661,7 @@ export function errorPlace(path: string): CheckoutErrorPlace | null {
   const shared = { tab: null, block: null };
   if (parts[0] === "name") return { step: "template", section: "name", ...shared };
   if (parts[0] === "tariffs") return { step: "template", section: "looks", ...shared };
+  if (parts[0] === "special_style") return { step: "style", section: null, ...shared };
   let step: CheckoutScenario = BASE_SCREEN;
   if (parts[0] === "scenarios") {
     if (!isCheckoutScreen(parts[1])) return null;

@@ -4,20 +4,25 @@ import { describe, expect, it } from "vitest";
 
 import {
   CHECKOUT_NAME_LIMIT,
-  copiedName,
   nameIn,
   oneName,
   cornerMark,
-  isLayoutDirty,
   isTariffLookError,
-  layoutSignature,
   parseLayoutFile,
-  setLocalizedValue,
   setTariffAppearance,
   tariffLookKey,
   withClassicSettings,
   withCurrentTariffKeys,
 } from "./checkoutLayoutEditor";
+import {
+  copiedName as copiedNameWithin,
+  isDraftDirty as isLayoutDirty,
+  setLocalizedValue,
+  valueSignature as layoutSignature,
+} from "$lib/builder/draft";
+
+const copiedName = (name: string, wrap: (name: string) => string) =>
+  copiedNameWithin(name, wrap, CHECKOUT_NAME_LIMIT);
 
 function layout(): CheckoutLayout {
   return { ...defaultCheckoutLayout(), key: "mine", name: { ru: "Мой" } };

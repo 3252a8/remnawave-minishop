@@ -19,6 +19,36 @@ export function matchesDeviceType(
   return typeof type === "string" && item.device_types.includes(type);
 }
 
+/** The points of older plugins and the screens they stand on, under the screen's own. */
+export const OLDER_POINTS: Readonly<Record<string, string>> = {
+  "user.subscription.actions": "home",
+  "user.profile.actions": "settings",
+  "user.install.blocks": "install",
+};
+
+/** The screen of the Mini App a point stands on, or "". */
+export function screenOfPoint(target: string): string {
+  if (!target.startsWith("user.")) return "";
+  return OLDER_POINTS[target] ?? target.split(".")[1];
+}
+
+/** The views of plugins that stand on the points of a screen, each named by its plugin. */
+export function slotsOf<V extends { id: string; target?: string }, P extends { id: string }>(
+  plugins: readonly (P & { views?: V[] })[]
+) {
+  return plugins.flatMap((plugin) =>
+    (plugin.views || [])
+      .filter((view) => view.target !== "page")
+      .map((view) => ({
+        ...view,
+        id: `${plugin.id}:${view.id}`,
+        target: view.target ?? "",
+        plugin,
+        view,
+      }))
+  );
+}
+
 export function composeUi<T extends UiContribution>(items: readonly T[], target: string) {
   const sorted = items
     .filter((item) => item.target === target)

@@ -1,4 +1,6 @@
 import { normalizeDayTariff, parseDurationDays } from "../tariffPeriods";
+import type { TariffAppearance } from "$lib/checkout/tariffAppearance.svelte";
+import { shopTariffAppearance } from "$lib/checkout/previewTariffs";
 import { adminErrorMessage } from "../errors.js";
 import { copyTextToClipboard } from "../../webapp/clipboard.js";
 import {
@@ -88,6 +90,7 @@ export type TariffsStore = TariffsState & {
   toggleTariffEnabled: (tariff: Tariff) => Promise<void>;
   moveTariff: (fromIndex: number, toIndex: number) => Promise<void>;
   setDefaultTariff: (key: string) => Promise<void>;
+  setTariffAppearances: (looks: Readonly<Record<string, TariffAppearance>>) => Promise<boolean>;
   setReferralWelcomeBonusTariff: (key: string | null) => Promise<void>;
   setDefaultCurrency: (value: string) => Promise<void>;
   deleteTariff: () => Promise<void>;
@@ -194,6 +197,7 @@ export function createTariffsStore({
     toggleTariffEnabled,
     moveTariff,
     setDefaultTariff,
+    setTariffAppearances,
     setReferralWelcomeBonusTariff,
     setDefaultCurrency,
     deleteTariff,
@@ -398,7 +402,10 @@ export function createTariffsStore({
     });
   }
 
-  async function persistTariffs(nextCatalog: TariffsCatalog, successText?: string): Promise<void> {
+  async function persistTariffs(
+    nextCatalog: TariffsCatalog,
+    successText?: string
+  ): Promise<boolean> {
     updateStore((s) => ({ ...s, tariffsSaving: true }));
     const currentPath = state.tariffsPath;
 
@@ -416,7 +423,7 @@ export function createTariffsStore({
         );
         return null;
       });
-      if (!res) return;
+      if (!res) return false;
       if (isOkResponse(res)) {
         const result = unwrap(res);
         updateStore((s) => ({
@@ -434,9 +441,10 @@ export function createTariffsStore({
         if (onTariffsSaved) await onTariffsSaved(normalizeCatalog(result.catalog));
         await loadTariffReconciliation();
         flash(successText || at("tariffs_saved", {}, "Tariffs saved"));
-      } else {
-        flash(adminErrorMessage(res, at, at("tariffs_save_failed", {}, "Failed to save tariffs")));
+        return true;
       }
+      flash(adminErrorMessage(res, at, at("tariffs_save_failed", {}, "Failed to save tariffs")));
+      return false;
     } finally {
       updateStore((s) => ({ ...s, tariffsSaving: false }));
     }
@@ -607,6 +615,36 @@ export function createTariffsStore({
       { ...cloneCatalog(catalog), tariffs },
       at("tariff_order_updated", {}, "Tariff order updated")
     );
+  }
+
+  /**
+   * Gives tariffs their look (`appearance`): what a template kept for them moves to the
+   * tariffs, over what they had. A tariff not in the catalogue is left out; true when
+   * the catalogue was saved.
+   */
+  async function setTariffAppearances(
+    looks: Readonly<Record<string, TariffAppearance>>
+  ): Promise<boolean> {
+    const s = readState();
+    const catalog = cloneCatalog(snapshotForPayload(s.tariffsCatalog));
+    catalog.tariffs = catalog.tariffs.map((tariff) => {
+      if (!looks[tariff.key]) return tariff;
+      const look = { ...shopTariffAppearance(tariff), ...looks[tariff.key] };
+      const label = Object.entries(look.label || {}).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string"
+      );
+      return {
+        ...tariff,
+        appearance: {
+          accent: look.accent ?? null,
+          picture: look.picture ?? null,
+          figure: look.figure ?? null,
+          label: label.length ? Object.fromEntries(label) : null,
+          corner: look.corner ?? null,
+        },
+      };
+    });
+    return persistTariffs(catalog, at("tariff_appearance_moved", {}, "Tariff looks moved"));
   }
 
   async function setDefaultTariff(key: string): Promise<void> {

@@ -2,46 +2,26 @@
   import { tick } from "svelte";
   import { ChevronDown } from "$components/ui/icons.js";
   import {
-    CHECKOUT_CORNERS,
-    CHECKOUT_EDGES,
-    CHECKOUT_LEADS,
-    CHECKOUT_PALETTES,
-    CHECKOUT_TEXT_SIZES,
-    CHECKOUT_TILES,
-    CHECKOUT_TITLE_FONTS,
     type CheckoutBlock,
     type CheckoutBlockType,
-    type CheckoutSurface,
-    type CheckoutTextSize,
-    type CheckoutTitleFont,
     type TariffCardFact,
   } from "$lib/checkout/layout";
   import type { ResolvedCheckout } from "$lib/checkout/resolve";
   import {
     blockKeys,
-    hasLead,
-    hasTiles,
     offersCardAlign,
     tryBlockView,
     updateBlock,
     type KeptMark,
   } from "$lib/admin/checkoutLayoutEditorBlocks";
   import { orderPlan, type OrderContext, type OrderRow } from "$lib/admin/checkoutOrder";
-  import {
-    hasOrderColumn,
-    isPictured,
-    offersPriceSize,
-    type CheckoutScreenPatch,
-  } from "$lib/admin/checkoutScreens";
+  import { hasOrderColumn, isPictured, type CheckoutScreenPatch } from "$lib/admin/checkoutScreens";
   import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
   import type { CheckoutStoreSettings } from "$lib/admin/checkoutStoreSettings.svelte";
   import type { Translate } from "$lib/webapp/types";
   import CheckoutBlockLook from "./CheckoutBlockLook.svelte";
-  import CheckoutSegmented from "./CheckoutSegmented.svelte";
-  import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
-  import CheckoutStepSlider from "./CheckoutStepSlider.svelte";
   import { BLOCK_ICONS } from "./checkoutIcons";
-  import { blockSummary, type CheckoutLabels, type Option } from "./checkoutLabels";
+  import { blockSummary, type CheckoutLabels } from "./checkoutLabels";
 
   // "Look": the size of the words, then the parts of the window in the order the
   // customer meets them. One part is open at a time and is shown in the preview.
@@ -94,8 +74,6 @@
     ontariff: (key: string) => void;
   } = $props();
 
-  /** The blocks that print prices of their own. */
-  const PRICED: readonly CheckoutBlockType[] = ["periods", "strategy", "addons", "amount"];
   const screen = $derived(context.screen);
   const id = $props.id();
   type Part = { at: number; key: string; block: CheckoutBlock; ordinal: number; unseen: string };
@@ -120,45 +98,6 @@
     const below = rows.splice(zones.length);
     return [...fixed(plan.header), ...rows, ...fixed(plan.button), ...below];
   });
-  // What the window is made of: each choice starts with how the theme draws it.
-  const surface = $derived([
-    {
-      part: "palette",
-      label: at("checkout_layout_palette"),
-      items: CHECKOUT_PALETTES.map((value) => ({ value, label: labels.palettes[value] })),
-    },
-    {
-      part: "edges",
-      label: at("checkout_layout_edges"),
-      items: CHECKOUT_EDGES.map((value) => ({ value, label: labels.edges[value] })),
-    },
-    {
-      part: "corners",
-      label: at("checkout_layout_corners"),
-      items: CHECKOUT_CORNERS.map((value) => ({ value, label: labels.corners[value] })),
-    },
-    ...(hasLead(values.blocks, screen)
-      ? [
-          {
-            part: "lead" as const,
-            label: at("checkout_layout_lead"),
-            items: CHECKOUT_LEADS.map((value) => ({ value, label: labels.leads[value] })),
-          },
-        ]
-      : []),
-    ...(hasTiles(values.blocks, screen)
-      ? [
-          {
-            part: "tiles" as const,
-            label: at("checkout_layout_tiles"),
-            items: CHECKOUT_TILES.map((value) => ({ value, label: labels.tiles[value] })),
-          },
-        ]
-      : []),
-  ] satisfies { part: keyof CheckoutSurface; label: string; items: Option[] }[]);
-  const sizes = $derived(
-    CHECKOUT_TEXT_SIZES.map((value) => ({ value, label: labels.textSizes[value] }))
-  );
   // One setting for every card of a screen: it stands with the first part that has cards.
   const aligned = $derived(
     parts.find((part) => offersCardAlign([part.block], screen) && !part.unseen)?.at ?? null
@@ -167,17 +106,6 @@
   function toggle(part: Part) {
     open = open === part.key ? null : part.key;
     if (open !== null && !part.unseen) onpoint(part.block.type, part.ordinal);
-  }
-  /** By steps the prices may be on another one: the preview turns to them, if none is in sight. */
-  function showPrices() {
-    const drawn = document.querySelectorAll<HTMLElement>(".cb-preview .checkout [data-block]");
-    const seen = [...drawn].some(
-      ({ dataset, offsetParent }) =>
-        offsetParent && PRICED.includes(dataset.block as CheckoutBlockType)
-    );
-    if (seen) return;
-    const priced = parts.find((part) => PRICED.includes(part.block.type) && !part.unseen);
-    if (context.flow === "steps" && priced) onpoint(priced.block.type, priced.ordinal);
   }
   /** A part that was not seen until now (an own text got its words) is shown at once. */
   async function change(part: Part, next: CheckoutBlock[]) {
@@ -189,61 +117,6 @@
   }
 </script>
 
-<section class="cb-card" data-section="typography">
-  <h3>{at("checkout_layout_section_typography")}</h3>
-  <div class="cb-rows">
-    <CheckoutSettingRow label={at("checkout_layout_title_size")}>
-      <CheckoutStepSlider
-        label={at("checkout_layout_title_size")}
-        value={values.typography.title}
-        items={sizes}
-        {disabled}
-        onchange={(value) => onpatch({ typography: { title: value as CheckoutTextSize } })}
-      />
-    </CheckoutSettingRow>
-    {#if offersPriceSize(values)}
-      <CheckoutSettingRow label={at("checkout_layout_price_size")}>
-        <CheckoutStepSlider
-          label={at("checkout_layout_price_size")}
-          value={values.typography.price}
-          items={sizes}
-          {disabled}
-          onchange={(value) => {
-            onpatch({ typography: { price: value as CheckoutTextSize } });
-            showPrices();
-          }}
-        />
-      </CheckoutSettingRow>
-    {/if}
-    <CheckoutSettingRow label={at("checkout_layout_title_font")}>
-      <CheckoutSegmented
-        label={at("checkout_layout_title_font")}
-        labelHidden
-        value={values.typography.title_font}
-        items={CHECKOUT_TITLE_FONTS.map((value) => ({ value, label: labels.titleFonts[value] }))}
-        {disabled}
-        onchange={(value) => onpatch({ typography: { title_font: value as CheckoutTitleFont } })}
-      />
-    </CheckoutSettingRow>
-  </div>
-</section>
-<section class="cb-card" data-section="surface">
-  <h3>{at("checkout_layout_section_surface")}</h3>
-  <div class="cb-rows">
-    {#each surface as { part, label, items } (part)}
-      <CheckoutSettingRow {label}>
-        <CheckoutSegmented
-          {label}
-          labelHidden
-          value={values.surface[part]}
-          {items}
-          {disabled}
-          onchange={(value) => onpatch({ surface: { [part]: value } })}
-        />
-      </CheckoutSettingRow>
-    {/each}
-  </div>
-</section>
 <section class="cb-card cb-parts" data-section="parts" aria-label={at("checkout_layout_parts")}>
   {#each parts as part (part.key)}
     {const Icon = $derived(BLOCK_ICONS[part.block.type])}

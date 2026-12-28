@@ -2,7 +2,7 @@
   import { ChevronRight } from "$components/ui/icons.js";
   import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
   import type { Translate } from "$lib/webapp/types";
-  import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
+  import BuilderSettingRow from "../../../builder/BuilderSettingRow.svelte";
   import CheckoutTariffThumb from "./CheckoutTariffThumb.svelte";
   import { tariffPictureLabel, type CheckoutLabels } from "./checkoutLabels";
 
@@ -22,7 +22,7 @@
 </script>
 
 {#if looks.length}
-  <CheckoutSettingRow label={at("checkout_layout_section_looks")} wide>
+  <BuilderSettingRow label={at("checkout_layout_section_looks")} wide>
     <div
       class="cb-strip"
       role="group"
@@ -40,7 +40,7 @@
         </button>
       {/each}
     </div>
-  </CheckoutSettingRow>
+  </BuilderSettingRow>
 {/if}
 
 <style>

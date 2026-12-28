@@ -1,13 +1,13 @@
 <script lang="ts">
+  import { AdminButton } from "$components/patterns/admin/index.js";
   import { Input, Textarea } from "$components/ui/index.js";
   import type { CheckoutLayout, CheckoutTariffAppearance } from "$lib/checkout/layout";
   import { CHECKOUT_NAME_LIMIT, nameIn, oneName } from "$lib/admin/checkoutLayoutEditor";
-  import type { CheckoutPicture } from "$lib/admin/checkoutLayoutsApi";
   import type { CheckoutPictures } from "$lib/admin/checkoutPictures.svelte";
   import type { TariffLook } from "$lib/admin/checkoutTariffLooks";
   import type { CheckoutStoreSettings } from "$lib/admin/checkoutStoreSettings.svelte";
   import type { Translate } from "$lib/webapp/types";
-  import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
+  import BuilderSettingRow from "../../../builder/BuilderSettingRow.svelte";
   import CheckoutTariffLooks from "./CheckoutTariffLooks.svelte";
   import type { CheckoutLabels, TariffRow } from "./checkoutLabels";
 
@@ -34,7 +34,7 @@
     ontariff,
     tariffPlace,
     onretry,
-    onremovepicture,
+    moveLooks = null,
   }: {
     at: Translate;
     pictures: CheckoutPictures;
@@ -60,7 +60,11 @@
     /** A tariff of this very template, for a picture that is still on its way. */
     tariffPlace: (key: string) => (patch: Partial<CheckoutTariffAppearance>) => void;
     onretry?: () => void;
-    onremovepicture: (picture: CheckoutPicture) => void;
+    /**
+     * The template keeps looks of its own tariffs, over the tariffs' own: offers to move
+     * them to «Tariffs» or to keep them here. Null: nothing to offer.
+     */
+    moveLooks?: { busy: boolean; onmove: () => void; onkeep: () => void } | null;
   } = $props();
 
   const LANGUAGES = ["ru", "en"] as const;
@@ -94,6 +98,19 @@
 {#if !classic}
   <section class={["cb-card", { "has-error": errorSection === "looks" }]} data-section="looks">
     <h3>{at("checkout_layout_section_looks")}</h3>
+    {#if moveLooks}
+      <div class="cb-looks-move" role="status" data-move-looks>
+        <span>{at("checkout_layout_looks_move_note")}</span>
+        <span class="cb-looks-move-actions">
+          <AdminButton disabled={moveLooks.busy} onclick={moveLooks.onmove}
+            >{at("checkout_layout_looks_move")}</AdminButton
+          >
+          <AdminButton variant="ghost" disabled={moveLooks.busy} onclick={moveLooks.onkeep}
+            >{at("checkout_layout_looks_keep")}</AdminButton
+          >
+        </span>
+      </div>
+    {/if}
     <CheckoutTariffLooks
       {at}
       {pictures}
@@ -109,7 +126,6 @@
       onchange={ontariff}
       place={tariffPlace}
       {onretry}
-      onremove={onremovepicture}
     />
   </section>
 {/if}
@@ -117,7 +133,7 @@
   <section class="cb-card" data-section="description">
     <h3>{at("checkout_layout_block_description")}</h3>
     <div class="cb-rows">
-      <CheckoutSettingRow
+      <BuilderSettingRow
         settingKey={store.keys.enabled}
         label={at("checkout_layout_description_show")}
         hint={classic
@@ -127,7 +143,7 @@
         disabled={!store.ready || store.saving}
         onchange={(value) => store.setDescriptionEnabled(value)}
       />
-      <CheckoutSettingRow label={at("checkout_layout_description_text")} wide>
+      <BuilderSettingRow label={at("checkout_layout_description_text")} wide>
         <div class="cb-description">
           {#each LANGUAGES as language (language)}
             <label data-settings-anchor={`settings-field:${store.keys.text[language]}`}>
@@ -143,12 +159,31 @@
           {/each}
         </div>
         {#if descriptionNote}<p class="cb-note" data-description-note>{descriptionNote}</p>{/if}
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     </div>
   </section>
 {/if}
 
 <style>
+  .cb-looks-move {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--admin-border-strong);
+    border-radius: 10px;
+    color: var(--admin-muted);
+    font-size: 13px;
+  }
+  .cb-looks-move-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  /* A finger's room on a phone, as the editor's other buttons. */
+  .cb-looks-move-actions :global(.admin-btn) {
+    min-height: 44px;
+  }
   .cb-description {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

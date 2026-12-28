@@ -95,7 +95,11 @@ describe("settingsSearch", () => {
     expect(searchSettingsEntries(allEntries, "TRIAL_CAPTCHA_ENABLED")[0]).toMatchObject({
       navigationSection: "tariffs",
     });
-    expect(searchSettingsEntries(allEntries, "WEBAPP_COMPACT_HOME_ENABLED")[0]).toMatchObject({
+    // The logo and the shop's behaviour are on the page «Appearance».
+    expect(searchSettingsEntries(allEntries, "WEBAPP_LOGO_URL")[0]).toMatchObject({
+      navigationSection: "appearance",
+    });
+    expect(searchSettingsEntries(allEntries, "WEBAPP_USER_THEME_MODE_ENABLED")[0]).toMatchObject({
       navigationSection: "appearance",
     });
     expect(searchSettingsEntries(allEntries, "ползунки")[0]).toMatchObject({

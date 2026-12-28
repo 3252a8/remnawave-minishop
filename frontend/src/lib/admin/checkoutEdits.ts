@@ -7,6 +7,7 @@
  * from purchase as it is now: whatever way purchase took, the same choices over the
  * same purchase give the same screen.
  */
+import { withSpecialStyle, type CheckoutSpecialStyle } from "$lib/checkout/specialStyle";
 import {
   CHECKOUT_SCENARIOS,
   type CheckoutBlock,
@@ -14,7 +15,7 @@ import {
   type CheckoutLayout,
   type CheckoutScenario,
 } from "$lib/checkout/layout";
-import { cloneLayout, sameValue } from "./checkoutLayoutEditor";
+import { cloneValue, sameValue } from "$lib/builder/draft";
 import { blockKeys, cardFacts, isRepeatableBlock } from "./checkoutLayoutEditorBlocks";
 import {
   BASE_SCREEN,
@@ -28,6 +29,7 @@ import {
   screenOverride,
   screenSettings,
   shownBlocks,
+  withoutLegacyScreenStyle,
   withoutTabSettings,
   writeOverride,
   type CheckoutEditorTab,
@@ -386,10 +388,26 @@ export function takeScreenFrom(
   const base = screen === BASE_SCREEN;
   const { [screen]: _edits, ...others } = template.edits;
   const cleared = base ? template : { layout: asPurchase(template.layout, screen), edits: others };
-  const blocks = shownBlocks(cloneLayout(screenBlocks(source, screen)), screen);
+  const blocks = shownBlocks(cloneValue(screenBlocks(source, screen)), screen);
   const settled = editSettings(cleared, screen, screenSettings(source, screen));
   // The list is taken as a list: steps may draw it like purchase's, one screen does not.
   return base
     ? editBlocks(settled, screen, blocks)
     : withEdits(settled, screen, readList(settled.layout, screen, blocks));
+}
+
+/** The window's own look over the theme's: the fields of schema 1 follow it. */
+export function editSpecialStyle(
+  template: EditedTemplate,
+  special: CheckoutSpecialStyle
+): EditedTemplate {
+  return { ...template, layout: withSpecialStyle(template.layout, special) };
+}
+
+/** Drops the look a screen kept of its own from schema 1: the template's shows. */
+export function dropScreenStyle(
+  template: EditedTemplate,
+  screen: CheckoutScenario
+): EditedTemplate {
+  return { ...template, layout: withoutLegacyScreenStyle(template.layout, screen) };
 }

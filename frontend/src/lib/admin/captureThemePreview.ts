@@ -3,7 +3,9 @@ import { toBlob } from "html-to-image";
 const PREVIEW_WIDTH = 1280;
 const PREVIEW_HEIGHT = 800;
 const PREVIEW_TIMEOUT = 15_000;
-const LAYOUT_SETTLE_DELAY = 50;
+/** The page has come to rest when nothing moved for this long; past the limit it is taken as it is. */
+const STILL_FOR = 400;
+const STILL_LIMIT = 6_000;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -53,9 +55,50 @@ async function waitForImages(doc: Document): Promise<void> {
   );
 }
 
+/** The blocks of the screen and what still comes in; a motion that repeats (a theme's own, a dot that
+ * asks for attention) is no obstacle. */
+function outlineOf(doc: Document): string {
+  const coming = doc
+    .getAnimations()
+    .filter(
+      (animation) =>
+        animation.playState === "running" && animation.effect?.getComputedTiming().iterations === 1
+    ).length;
+  const places = Array.from(
+    doc.querySelectorAll(".app-shell main, .app-shell [data-part]"),
+    (part) => {
+      const { top, left, width, height } = part.getBoundingClientRect();
+      return [top, left, width, height].map(Math.round).join(" ");
+    }
+  );
+  return coming ? "" : places.join("|");
+}
+
+/** Blocks come in one after another and by an animation: half of one is no picture of a theme. */
+async function waitForStillness(doc: Document): Promise<void> {
+  const deadline = Date.now() + STILL_LIMIT;
+  let seen = "";
+  let since = Date.now();
+  while (Date.now() < deadline) {
+    const now = outlineOf(doc);
+    if (!now || now !== seen) {
+      seen = now;
+      since = Date.now();
+    } else if (Date.now() - since >= STILL_FOR) return;
+    await wait(50);
+  }
+}
+
+/**
+ * The home screen as a customer sees it: the shell alone stands there while the shop is
+ * still loading, and a screen or a block that waits for its data draws a placeholder.
+ */
+const HOME = '.app-shell[data-screen="home"] main';
+const WAITING = '.app-shell :is(.loader, .screen-loading-pending, [aria-busy="true"])';
+
 export async function waitForPreviewReady(doc: Document): Promise<void> {
   const deadline = Date.now() + PREVIEW_TIMEOUT;
-  while (doc.readyState !== "complete" || !doc.querySelector(".app-shell")) {
+  while (doc.readyState !== "complete" || !doc.querySelector(HOME) || doc.querySelector(WAITING)) {
     if (Date.now() >= deadline) throw new Error("preview_load_failed");
     await wait(50);
   }
@@ -63,7 +106,15 @@ export async function waitForPreviewReady(doc: Document): Promise<void> {
   await waitForImages(doc);
   await doc.fonts.ready;
   await waitForAnimationFrames(doc);
-  await wait(LAYOUT_SETTLE_DELAY);
+  await waitForStillness(doc);
+}
+
+/** The theme's page colour, for the picture has no page under it. */
+function pageColor(doc: Document, shell: HTMLElement): string {
+  const seen = [shell, doc.body, doc.documentElement]
+    .map((element) => doc.defaultView?.getComputedStyle(element).backgroundColor ?? "")
+    .find((color) => color && color !== "transparent" && color !== "rgba(0, 0, 0, 0)");
+  return seen || "#000000";
 }
 
 export async function captureThemePreview(url: string): Promise<Blob> {
@@ -117,6 +168,8 @@ export async function captureThemePreview(url: string): Promise<Blob> {
       canvasWidth: PREVIEW_WIDTH,
       canvasHeight: PREVIEW_HEIGHT,
       pixelRatio: 1,
+      // The page behind the shell: a light theme or a glass one lets it through.
+      backgroundColor: pageColor(previewDocument, shell),
     });
     if (!blob) throw new Error("preview_capture_failed");
     return blob;

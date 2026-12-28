@@ -1,4 +1,6 @@
 import { readReferralTraffic, rewardRoles, writeReferralTraffic } from "./referralTrafficDraft";
+import type { TariffAppearance } from "$lib/checkout/tariffAppearance.svelte";
+import { shopTariffAppearance } from "$lib/checkout/previewTariffs";
 import {
   normalizeDayTariff,
   parseDurationDays,
@@ -30,6 +32,8 @@ export interface TariffDraft extends UnknownRecord {
   premiumNameEn: string;
   squadUuids: unknown;
   externalSquadUuid: string;
+  /** How the tariff looks in the purchase windows and on the home screen («Look»). */
+  appearance: TariffAppearance | null;
   premiumSquadUuids: unknown;
   billing_model: string;
   enabled: boolean;
@@ -137,6 +141,7 @@ export function emptyTariffDraft(): TariffDraft {
     premiumNameEn: "",
     squadUuids: [],
     externalSquadUuid: "",
+    appearance: null,
     premiumSquadUuids: [],
     billing_model: "period",
     enabled: true,
@@ -406,6 +411,7 @@ export function draftFromTariff(tariff: UnknownRecord, defaultCurrency = "rub"):
     premiumNameEn: premiumNames.en || "",
     squadUuids: tariff.squad_uuids || [],
     externalSquadUuid: String(tariff.external_squad_uuid || ""),
+    appearance: shopTariffAppearance(tariff),
     premiumSquadUuids: tariff.premium_squad_uuids || [],
     billing_model: String(tariff.billing_model || "period"),
     enabled: tariff.enabled !== false,
@@ -607,6 +613,9 @@ export function tariffFromDraft(draft: TariffDraft, fallbackCurrency = "rub"): U
     premium_names: premiumNames,
     squad_uuids: normalizeUuidList(draft.squadUuids),
     external_squad_uuid: draft.externalSquadUuid || null,
+    ...(draft.appearance && Object.keys(draft.appearance).length
+      ? { appearance: draft.appearance }
+      : {}),
     premium_squad_uuids: premiumSquadUuids,
     billing_model: draft.billing_model,
     enabled: Boolean(draft.enabled),

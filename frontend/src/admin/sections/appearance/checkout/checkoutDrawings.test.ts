@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHECKOUT_BLOCK_VIEWS, type CheckoutBlockType } from "$lib/checkout/layout";
-import { DRAWING_HEIGHT, DRAWING_WIDTH, viewDrawing, windowDrawing } from "./checkoutDrawings";
+import { DRAWING_HEIGHT, DRAWING_WIDTH } from "../../../builder/drawing";
+import { viewDrawing, windowDrawing } from "./checkoutDrawings";
 
 const BLOCKS = Object.entries(CHECKOUT_BLOCK_VIEWS) as unknown as [CheckoutBlockType, string[]][];
 

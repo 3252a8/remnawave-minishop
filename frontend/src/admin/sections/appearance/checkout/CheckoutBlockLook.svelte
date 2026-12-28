@@ -38,12 +38,13 @@
   import type { CheckoutStoreSettings } from "$lib/admin/checkoutStoreSettings.svelte";
   import type { Translate } from "$lib/webapp/types";
   import CheckoutLanguageFields from "./CheckoutLanguageFields.svelte";
-  import CheckoutOptionCards from "./CheckoutOptionCards.svelte";
-  import CheckoutSegmented from "./CheckoutSegmented.svelte";
-  import CheckoutSettingRow from "./CheckoutSettingRow.svelte";
+  import BuilderOptionCards from "../../../builder/BuilderOptionCards.svelte";
+  import BuilderSegmented from "../../../builder/BuilderSegmented.svelte";
+  import BuilderSettingRow from "../../../builder/BuilderSettingRow.svelte";
   import CheckoutTariffStrip from "./CheckoutTariffStrip.svelte";
   import CheckoutViewDrawing from "./CheckoutViewDrawing.svelte";
-  import { blockViewLabel, options, type CheckoutLabels } from "./checkoutLabels";
+  import { options } from "../../../builder/options";
+  import { blockViewLabel, type CheckoutLabels } from "./checkoutLabels";
 
   // How one part of the window looks: its views as drawings, then the rows its view
   // draws on this screen, and the words above it at the end.
@@ -137,7 +138,7 @@
 <div class="cb-look-body" data-options={block.type}>
   {#if views.length > 1}
     <div class="cb-look-views">
-      <CheckoutOptionCards
+      <BuilderOptionCards
         kind="view"
         label={at("checkout_layout_block_view_named", { block: name })}
         labelHidden
@@ -152,7 +153,7 @@
         {#snippet drawing(option, active)}
           <CheckoutViewDrawing type={block.type} view={option.value} {screen} {active} />
         {/snippet}
-      </CheckoutOptionCards>
+      </BuilderOptionCards>
     </div>
   {/if}
   <div class="cb-rows">
@@ -160,14 +161,14 @@
       <CheckoutTariffStrip {at} {labels} {looks} onopen={ontariff} />
     {/if}
     {#if offersCurrentTariff(block, screen)}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_current_tariff")}
         hint={own
           ? at("checkout_layout_current_tariff_hint")
           : at("checkout_layout_current_tariff_none_hint")}
         wide
       >
-        <CheckoutSegmented
+        <BuilderSegmented
           label={at("checkout_layout_current_tariff")}
           labelHidden
           value={block.current || "none"}
@@ -179,11 +180,11 @@
           onchange={(value) =>
             onchange({ current: value === "none" ? undefined : (value as CheckoutCurrentTariff) })}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if pictures.length}
-      <CheckoutSettingRow label={at("checkout_layout_picture")}>
-        <CheckoutSegmented
+      <BuilderSettingRow label={at("checkout_layout_picture")}>
+        <BuilderSegmented
           label={at("checkout_layout_picture")}
           labelHidden
           value={tariffPicture(block, screen)}
@@ -191,11 +192,11 @@
           {disabled}
           onchange={(value) => onchange(withTariffPicture(block, value as TariffPicture))}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if offersFigures(block, screen)}
-      <CheckoutSettingRow label={at("checkout_layout_figures")}>
-        <CheckoutSegmented
+      <BuilderSettingRow label={at("checkout_layout_figures")}>
+        <BuilderSegmented
           label={at("checkout_layout_figures")}
           labelHidden
           value={block.figures ? "large" : "lines"}
@@ -206,11 +207,11 @@
           {disabled}
           onchange={(value) => onchange({ figures: value === "large" || undefined })}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if offersSwitcher(block, screen, lead)}
-      <CheckoutSettingRow label={at("checkout_layout_switcher")} wide>
-        <CheckoutSegmented
+      <BuilderSettingRow label={at("checkout_layout_switcher")} wide>
+        <BuilderSegmented
           label={at("checkout_layout_switcher")}
           labelHidden
           value={block.switcher || "strip"}
@@ -219,10 +220,10 @@
           onchange={(value) =>
             onchange({ switcher: value === "strip" ? undefined : (value as CheckoutSwitcher) })}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if block.type === "tariffs" && offersScale(block, screen, lead)}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_scale")}
         hint={at("checkout_layout_scale_hint")}
         checked={Boolean(block.scale)}
@@ -231,8 +232,8 @@
       />
     {/if}
     {#if align}
-      <CheckoutSettingRow label={at("checkout_layout_card_align")}>
-        <CheckoutSegmented
+      <BuilderSettingRow label={at("checkout_layout_card_align")}>
+        <BuilderSegmented
           label={at("checkout_layout_card_align")}
           labelHidden
           value={align}
@@ -240,10 +241,10 @@
           {disabled}
           onchange={(value) => onalign(value as CheckoutAlign)}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if offersRibbon(block, screen)}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_ribbon")}
         hint={at("checkout_layout_ribbon_hint")}
         checked={Boolean(block.ribbon)}
@@ -252,7 +253,7 @@
       />
     {/if}
     {#if facts.length}
-      <CheckoutSettingRow label={at("checkout_layout_card_facts")} wide>
+      <BuilderSettingRow label={at("checkout_layout_card_facts")} wide>
         <div class="cb-chips" role="group" aria-label={at("checkout_layout_card_facts")}>
           {#each facts as fact (fact)}
             <button
@@ -266,10 +267,10 @@
             >
           {/each}
         </div>
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if block.type === "periods"}
-      <CheckoutSettingRow label={at("checkout_layout_badge")} hint={badgeHint}>
+      <BuilderSettingRow label={at("checkout_layout_badge")} hint={badgeHint}>
         <AdminSelect
           controlSize="md"
           value={String(block.badge ?? "none")}
@@ -279,15 +280,15 @@
           onValueChange={(value) =>
             onchange({ badge: value === "auto" || value === "none" ? value : Number(value) })}
         />
-      </CheckoutSettingRow>
-      <CheckoutSettingRow
+      </BuilderSettingRow>
+      <BuilderSettingRow
         label={at("checkout_layout_per_month")}
         checked={block.per_month ?? true}
         {disabled}
         onchange={(value) => onchange({ per_month: value })}
       />
     {:else if offersAddonsExpanded(block, screen)}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_addons_expanded")}
         hint={at("checkout_layout_addons_expanded_hint")}
         checked={Boolean(block.expanded)}
@@ -295,7 +296,7 @@
         onchange={(value) => onchange({ expanded: value || undefined })}
       />
     {:else if offersAddonResult(block, screen)}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_addon_result")}
         hint={at("checkout_layout_addon_result_hint")}
         checked={Boolean(block.result)}
@@ -303,7 +304,7 @@
         onchange={(value) => onchange({ result: value || undefined })}
       />
       {#if offersScale(block, screen, lead)}
-        <CheckoutSettingRow
+        <BuilderSettingRow
           label={at("checkout_layout_places")}
           hint={at("checkout_layout_places_hint")}
           checked={Boolean(block.scale)}
@@ -312,7 +313,7 @@
         />
       {/if}
     {:else if block.type === "description" && store}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_description_text")}
         hint={at("checkout_layout_description_shared")}
         wide
@@ -325,9 +326,9 @@
             >
           {/if}
         </div>
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {:else if block.type === "text"}
-      <CheckoutSettingRow label={at("checkout_layout_block_text_field")} wide>
+      <BuilderSettingRow label={at("checkout_layout_block_text_field")} wide>
         <CheckoutLanguageFields
           {at}
           name={at("checkout_layout_block_text_field")}
@@ -337,10 +338,10 @@
           {disabled}
           onchange={(text) => onchange({ text: text || {} })}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
     {#if offersCaption(block)}
-      <CheckoutSettingRow
+      <BuilderSettingRow
         label={at("checkout_layout_block_label_field")}
         hint={at("checkout_layout_block_label_hint")}
         wide
@@ -353,7 +354,7 @@
           {disabled}
           onchange={(label) => onchange({ label })}
         />
-      </CheckoutSettingRow>
+      </BuilderSettingRow>
     {/if}
   </div>
 </div>

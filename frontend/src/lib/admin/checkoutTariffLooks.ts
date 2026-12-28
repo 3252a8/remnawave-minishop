@@ -11,8 +11,9 @@ import {
   type CheckoutTariffAppearance,
   type TariffCardFact,
 } from "$lib/checkout/layout";
-import { automaticPicture } from "$lib/checkout/pictures";
+import { automaticPicture } from "$lib/appearance/art/pictures";
 import type { CheckoutPreviewPlan } from "$lib/checkout/previewTariffs";
+import type { TariffAppearance } from "$lib/checkout/tariffAppearance.svelte";
 import { tariffLookKey } from "./checkoutLayoutEditor";
 import { cardFacts, updateBlock } from "./checkoutLayoutEditorBlocks";
 import { editBlocks, type EditedTemplate } from "./checkoutEdits";
@@ -154,4 +155,27 @@ function withFact(template: EditedTemplate, fact: TariffCardFact): EditedTemplat
     const show = [...cardFacts(block), fact];
     return editBlocks(next, screen, updateBlock(blocks, at, { show }));
   }, template);
+}
+
+/**
+ * A template's tariff looks as the tariffs keep them (`appearance`), for «Move to
+ * Tariffs»: by the shop's current keys (a look kept under a former key goes with its
+ * tariff), the picture as the tariff's picture, the figure left to the tariff.
+ */
+export function tariffAppearancesOf(
+  looks: CheckoutLayout["tariffs"],
+  tariffs: readonly { key: string; legacyKeys: readonly string[] }[]
+): Record<string, TariffAppearance> {
+  const moved: Record<string, TariffAppearance> = {};
+  for (const tariff of tariffs) {
+    const look = looks[tariffLookKey(looks, tariff.key, tariff.legacyKeys)];
+    if (!look) continue;
+    const appearance: TariffAppearance = {};
+    if (look.image) appearance.picture = look.image;
+    if (look.accent) appearance.accent = look.accent;
+    if (look.label && Object.keys(look.label).length) appearance.label = look.label;
+    if (look.corner) appearance.corner = look.corner;
+    if (Object.keys(appearance).length) moved[tariff.key] = appearance;
+  }
+  return moved;
 }

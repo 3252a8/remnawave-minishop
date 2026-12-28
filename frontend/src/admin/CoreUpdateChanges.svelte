@@ -17,10 +17,14 @@
     TriangleAlert,
   } from "$components/ui/icons.js";
   import { getAdminApi } from "$lib/admin/context";
+  import { atPlural } from "$lib/admin/plural";
+  import { themeReportHref } from "$lib/admin/themeCompat";
+  import { localizedThemeName } from "$lib/webapp/themeStyle";
   import type { components } from "$lib/api/openapi.generated";
   import { unwrap } from "$lib/webapp/publicApi";
 
   type Changes = components["schemas"]["UpdateChanges"];
+  type ThemeWarning = components["schemas"]["ThemeUpdateWarning"];
   type Props = {
     at: (key: string, params?: Record<string, unknown>) => string;
     current: string;
@@ -112,6 +116,27 @@
         value.toLowerCase().includes(query)
       )
     );
+  }
+
+  const language = $derived(at("period_plural_locale"));
+
+  function plainName(theme: ThemeWarning): string {
+    return localizedThemeName(theme, language) || theme.key;
+  }
+
+  function themeName(theme: ThemeWarning): string {
+    const name = plainName(theme);
+    return theme.active ? at("core_update_changes_theme_active", { theme: name }) : name;
+  }
+
+  function themeLine(theme: ThemeWarning): string {
+    const name = themeName(theme);
+    return theme.lost_total
+      ? atPlural(at, "core_update_changes_theme_lost", theme.lost_total, { theme: name })
+      : at("core_update_changes_theme_level", {
+          theme: name,
+          level: at(`appearance_compat_level_${theme.level_after}`),
+        });
   }
 
   function reset() {
@@ -252,6 +277,36 @@
       {:else if changes.status !== "ahead"}
         <div class="message" role="status">{statusMessages[changes.status]}</div>
       {:else}
+        {#if changes.themes?.length}
+          <section class="themes" aria-label={at("core_update_changes_themes")}>
+            <AdminBadge variant="warning" wrap>
+              <TriangleAlert size={13} aria-hidden="true" />{at("core_update_changes_themes")}
+            </AdminBadge>
+            <ul>
+              {#each changes.themes as theme (theme.key)}
+                <li data-theme-warning={theme.key}>
+                  <div>{themeLine(theme)}</div>
+                  {#each theme.lost as item (item.name)}
+                    <div class="lost">
+                      <code>{item.name}</code>
+                      <span
+                        >{item.since
+                          ? at("core_update_changes_theme_removed", {
+                              since: item.since,
+                              reason: item.reason,
+                            })
+                          : at("core_update_changes_theme_gone")}</span
+                      >
+                    </div>
+                  {/each}
+                  <a href={themeReportHref(window.location.href, theme.key)}
+                    >{at("core_update_changes_theme_report", { theme: plainName(theme) })}</a
+                  >
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
         <Tabs.Content value="notes">
           <ul>
             {#each notes as item (item.text)}
@@ -460,6 +515,28 @@
   a:hover,
   a:focus-visible {
     text-decoration: underline;
+  }
+  .themes {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+    margin-bottom: 14px;
+    padding: 12px;
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+  }
+  .themes ul {
+    width: 100%;
+  }
+  .lost {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 13px;
+    color: var(--admin-muted);
+  }
+  .lost code {
+    color: var(--admin-text);
   }
   .message {
     display: grid;

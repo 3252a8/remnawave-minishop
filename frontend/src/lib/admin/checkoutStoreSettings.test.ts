@@ -75,14 +75,14 @@ describe("checkout store settings", () => {
       checkout.reset();
       expect(checkout.dirty).toBe(false);
     }
-    store.markDirty("WEBAPP_COMPACT_HOME_ENABLED", true);
+    store.markDirty("WEBAPP_COMPACT_LOGIN_ENABLED", true);
     expect(checkout.dirty).toBe(false);
     checkout.setValueAnimation(false);
     checkout.setAddonsExpanded(true);
     expect([checkout.valueAnimation, checkout.addonsExpanded]).toEqual([false, true]);
     checkout.reset();
     expect([checkout.valueAnimation, checkout.addonsExpanded]).toEqual([true, false]);
-    expect(Object.keys(store.settingsDirty)).toEqual(["WEBAPP_COMPACT_HOME_ENABLED"]);
+    expect(Object.keys(store.settingsDirty)).toEqual(["WEBAPP_COMPACT_LOGIN_ENABLED"]);
   });
 
   it("asks for a fresh Mini App config only for settings it is started with", async () => {

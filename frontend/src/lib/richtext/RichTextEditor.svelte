@@ -3,6 +3,7 @@
   import { onMount, tick } from "svelte";
 
   import { ScrollArea } from "$components/ui/index.js";
+  import { layerInjectedStyle } from "$lib/theme/layers";
 
   import {
     applyLink,
@@ -161,6 +162,8 @@
         selectionTick += 1;
       },
     });
+    // Tiptap adds its base style to the document; it joins the core's layer.
+    layerInjectedStyle(document.querySelector<HTMLStyleElement>("style[data-tiptap-style]"));
     editor = instance;
     if (autofocus) {
       window.requestAnimationFrame(() => {

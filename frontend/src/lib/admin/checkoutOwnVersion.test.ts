@@ -20,6 +20,7 @@ function item(key: string, layout: CheckoutLayout = defaultCheckoutLayout()) {
     based_on: "prism",
     updated_at: null,
     state: "ok" as const,
+    origin: null,
     layout,
   };
 }

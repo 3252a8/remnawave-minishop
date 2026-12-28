@@ -1,7 +1,12 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import { onMount, tick } from "svelte";
-  import { getThemesStore } from "$lib/admin/context";
+  import { getAdminApi, getThemesStore } from "$lib/admin/context";
+  import { adminLoadErrorMessage } from "$lib/admin/errors";
+  import { changedElsewhere, createBuilderThemeAfresh } from "$lib/admin/themeBuilderApi";
+  import { copiedName } from "$lib/builder/draft";
+  import { BUILDER_NAME_LIMIT, type BuilderBase } from "$lib/theme/builder";
+  import { lazyScreen } from "$lib/webapp/lazyScreen.svelte";
+  import ThemeCreateDialog from "./theme/ThemeCreateDialog.svelte";
   import { CHECKOUT_EDITOR_SETTING_KEYS } from "$lib/admin/checkoutStoreSettings.svelte";
   import {
     clearSettingsSearchTarget,
@@ -16,27 +21,42 @@
   } from "$components/patterns/admin/index.js";
   import { Button, Checkbox, Dialog, FileInput, Input } from "$components/ui/index.js";
   import {
-    Palette,
-    ShoppingCart,
-    Megaphone,
     Check,
     ExternalLink,
     Eye,
     FileText,
+    Megaphone,
+    Palette,
     Plus,
-    RotateCcw,
     Settings,
-    Trash2,
+    ShoppingCart,
+    Sliders,
     Download,
-    Save,
     RefreshCw,
-    ChevronDown,
   } from "$components/ui/icons.js";
-  import type { ThemeEntry } from "$lib/admin/appearanceOptions";
+  import { packageDescription, type ThemeEntry } from "$lib/admin/appearanceOptions";
   import type { ThemeInstallation } from "$lib/admin/stores/themeLibraryStore.svelte";
+  import type { SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
+  import type { ThemeSection } from "$lib/admin/themeEditor";
+  import { saveThemeLook, type LookSection } from "$lib/admin/themeLook";
+  import AppearanceGeneral from "./AppearanceGeneral.svelte";
   import AppearanceThemePreview from "./AppearanceThemePreview.svelte";
   import AppearanceImportDialog from "./AppearanceImportDialog.svelte";
   import AppearanceEffectsSettings from "./AppearanceEffectsSettings.svelte";
+  import AppearanceCompatReport from "./AppearanceCompatReport.svelte";
+  import AppearanceThemeMenu from "./AppearanceThemeMenu.svelte";
+  import ThemeMigrateDialog from "./ThemeMigrateDialog.svelte";
+  import {
+    clearThemeReportRequest,
+    hasThemeCompatReport,
+    themeReportRequest,
+    themeCompatLabel,
+    themeCompatOutcome,
+    themeCompatVariant,
+  } from "$lib/admin/themeCompat";
+  import BuilderConfirm from "../../builder/BuilderConfirm.svelte";
+  import BuilderLibraryCard from "../../builder/BuilderLibraryCard.svelte";
+  import BuilderLibraryToolbar from "../../builder/BuilderLibraryToolbar.svelte";
   import "./AppearanceLibrary.css";
   type LibraryTheme = {
     entry: ThemeEntry;
@@ -51,29 +71,19 @@
     themes,
     currentLang = "ru",
     themeTitle,
-    defaultEditor,
-    brandEditor,
-    customEditor,
-    behaviorEditor,
-    dirty,
     saving = false,
-    onsave,
     onpreview,
     oncapture,
+    onSettingsSaved,
   }: {
     at: (key: string, params?: Record<string, unknown>, fallback?: string) => string;
     themes: ThemeEntry[];
     currentLang?: string;
     themeTitle: (theme: ThemeEntry) => string;
-    defaultEditor: Snippet;
-    brandEditor: Snippet;
-    customEditor: Snippet<[string]>;
-    behaviorEditor: Snippet;
-    dirty: boolean;
     saving?: boolean;
-    onsave: () => void | Promise<void>;
     onpreview: (event: MouseEvent, theme: ThemeEntry) => void;
     oncapture: (theme: ThemeEntry) => Promise<void>;
+    onSettingsSaved: (payload: SettingsSavedPayload) => void | Promise<void>;
   } = $props();
   const store = getThemesStore();
   const library = store.library;
@@ -85,16 +95,186 @@
   let repository = $state("");
   let repositoryRef = $state("");
   let repositorySubdir = $state("");
-  let settingsKey = $state("");
   let removal = $state<LibraryTheme | null>(null);
+  // A theme that got the editor's settings with an update: the owner's earlier colours.
+  let lookReset = $state<LibraryTheme | null>(null);
   let exportTheme = $state<LibraryTheme | null>(null);
   let newKey = $state("");
   let includeOverrides = $state(true);
   let guideOpen = $state(false);
-  let preferencesOpen = $state(false);
-  let captureBusy = $state(false);
   let addCardDragging = $state(false);
-  const blocked = $derived(dirty || library.busy || saving || !library.writable);
+  let reportKey = $state("");
+  // «Move into the editor» of a theme of the older format (./ThemeMigrateDialog.svelte).
+  let migrateKey = $state("");
+  // The theme editor (./theme): heavier than the library, loaded when it opens.
+  const api = getAdminApi();
+  const editorParts = lazyScreen(() =>
+    import("./theme/themeEditorParts").then((module) => ({ default: module }))
+  );
+  const ThemeEditor = $derived(editorParts.component?.ThemeEditor);
+  const ThemeLookEditor = $derived(editorParts.component?.ThemeLookEditor);
+  // «Colours and logo» of a theme of somebody else's (./theme/ThemeLookEditor.svelte).
+  let lookKey = $state("");
+  let lookStart = $state<LookSection>("colors");
+  let editingKey = $state("");
+  /** The theme made or saved in the editor since it was opened: its card gets a new picture. */
+  let savedKey = "";
+  let createOpen = $state(false);
+  let createBusy = $state(false);
+  let createFailure = $state("");
+  $effect(() => {
+    if (editingKey || createOpen || lookKey) editorParts.load();
+  });
+  // The groups of the page, each with its own actions; the buttons on top lead to them.
+  const GROUPS = [
+    { id: "appearance-settings", name: "general", icon: Settings },
+    { id: "appearance-themes", name: "themes", icon: Palette },
+    { id: "appearance-checkout", name: "checkout", icon: ShoppingCart },
+    { id: "appearance-banners", name: "banners", icon: Megaphone },
+  ];
+  /**
+   * The picture of a theme's card after its editor is closed, not on each save: an upload
+   * makes a new state of the catalogue, and the open editor would save against the old one.
+   * Without it the card keeps what it had, and «Save preview» of its menu is still there.
+   */
+  async function pictureSaved() {
+    const theme = catalog.find((item) => item.key === savedKey);
+    savedKey = "";
+    if (theme) await oncapture(theme.entry).catch(() => undefined);
+  }
+  let generalOpen = $state(false);
+  // The rows of the logo and the tab's icon (./theme/ThemeLogoCard.svelte).
+  const LOGO_SETTING_KEYS = [
+    "WEBAPP_LOGO_URL",
+    "WEBAPP_LOGO_FAVICON_URL",
+    "WEBAPP_FAVICON_USE_CUSTOM",
+    "WEBAPP_FAVICON_URL",
+  ];
+  async function jumpTo(id: string) {
+    if (id === "appearance-settings") generalOpen = true;
+    await tick();
+    const group = document.getElementById(id);
+    group?.focus({ preventScroll: true });
+    group?.scrollIntoView({ block: "start" });
+  }
+  let editingSection = $state<ThemeSection>("about");
+  /** The setting of the logo an editor opens at; empty for its first row. */
+  let editingSetting = $state("");
+  function edit(key: string, section: ThemeSection = "about", setting = "") {
+    editingSection = section;
+    editingSetting = setting;
+    editingKey = key;
+  }
+  /** Built-in bases and themes made in the editor open in the editor. */
+  function editable(key: string): boolean {
+    if (["dark", "windows95", "ascii"].includes(key)) return true;
+    return library.installations.some(
+      (item) => item.key === key && item.source?.kind === "builder"
+    );
+  }
+  /**
+   * An installed theme with the editor's settings (a ZIP or a repository) is copied into
+   * the editor: the original stays as it is and keeps its updates.
+   */
+  function copyable(key: string): boolean {
+    return (
+      !editable(key) && library.installations.some((item) => item.key === key && item.has_builder)
+    );
+  }
+  function openLook(key: string, section: LookSection = "colors", setting = "") {
+    lookStart = section;
+    editingSetting = setting;
+    lookKey = key;
+  }
+  async function dropLook() {
+    const key = lookReset?.key;
+    lookReset = null;
+    if (!key) return;
+    try {
+      await saveThemeLook(api, key, { tokens: {}, variants: {} }, library.generation);
+      library.notify(at("theme_look_dropped"));
+    } catch (cause) {
+      library.notify(
+        at(
+          changedElsewhere(cause) ? "theme_builder_changed_elsewhere" : "theme_builder_save_failed"
+        )
+      );
+    }
+    await library.refresh();
+  }
+  /** The logo of the active theme: where that theme is set up, never another one's. */
+  function openLogo(setting = "") {
+    const theme = catalog.find((item) => item.key === active);
+    if (editable(active)) edit(active, "home", setting);
+    else if (theme && migratable(theme) && library.writable) openLook(active, "logo", setting);
+    else {
+      void jumpTo("appearance-themes");
+      library.notify(at("appearance_logo_in_copy", { theme: theme?.title || active }));
+    }
+  }
+  /** The JavaScript of a theme, for the editor: a copy's own waits for a consent. */
+  function scriptOf(key: string): "" | "on" | "off" {
+    const item = library.installations.find((entry) => entry.key === key);
+    if (!item?.metadata?.effects) return "";
+    return item.effects_enabled ? "on" : "off";
+  }
+  async function copyTheme(theme: LibraryTheme) {
+    if (createBusy) return;
+    createBusy = true;
+    try {
+      const wrap = (name: string) => at("theme_builder_copy_name", { name });
+      const name = copiedName(theme.title, wrap, BUILDER_NAME_LIMIT);
+      const created = await createBuilderThemeAfresh(api, null, name, library, theme.key);
+      await library.refresh();
+      edit(created.key);
+      savedKey = created.key;
+      library.notify(at("theme_builder_copied", { theme: theme.title }));
+    } catch (cause) {
+      const failed = at("theme_builder_copy_failed", { theme: theme.title });
+      library.notify(adminLoadErrorMessage(cause, at, failed));
+    } finally {
+      createBusy = false;
+    }
+  }
+  /** Where a theme came from, by the kind of its source. */
+  function sourceLabel(installation: LibraryTheme["installation"]): string {
+    const source = installation?.source;
+    if (!source)
+      return at(
+        installation?.protected ? "appearance_demo_bundled" : "appearance_legacy",
+        {},
+        "Installed on server"
+      );
+    if (source.kind === "builder") {
+      const original = source.copied_from
+        ? themes.find((theme) => theme.key === source.copied_from)
+        : null;
+      return source.copied_from
+        ? at("appearance_source_copy", {
+            theme: (original && themeTitle(original)) || source.copied_from,
+          })
+        : at("appearance_source_editor");
+    }
+    if (source.kind === "archive") return at("appearance_source_zip", { label: source.label });
+    return at("appearance_source_repository", { label: source.label });
+  }
+  async function createTheme(base: BuilderBase, name: string) {
+    if (createBusy) return;
+    createBusy = true;
+    createFailure = "";
+    try {
+      const created = await createBuilderThemeAfresh(api, base, name, library);
+      await library.refresh();
+      createOpen = false;
+      edit(created.key);
+      savedKey = created.key;
+    } catch (cause) {
+      createFailure = adminLoadErrorMessage(cause, at, at("theme_builder_create_failed"));
+    } finally {
+      createBusy = false;
+    }
+  }
+  const blocked = $derived(library.busy || saving || !library.writable);
   const catalog = $derived<LibraryTheme[]>(
     themes.map((theme) => {
       const installation = library.installations.find((item) => item.key === theme.key);
@@ -103,31 +283,54 @@
         key: theme.key,
         title: themeTitle(theme),
         imported: installation?.managed || false,
-        source:
-          installation?.source?.label ||
-          at(
-            installation?.protected ? "appearance_demo_bundled" : "appearance_legacy",
-            {},
-            "Installed on server"
-          ),
+        source: sourceLabel(installation),
         installation,
       };
     })
   );
-  const settings = $derived(catalog.find((theme) => theme.key === settingsKey) || null);
+  const reported = $derived(catalog.find((theme) => theme.key === reportKey) || null);
+  const migrating = $derived(catalog.find((theme) => theme.key === migrateKey) || null);
+  /**
+   * A theme of somebody else's without the editor's settings, installed or put on the
+   * server: its colours and logo change in place, the editor can take it as a new theme.
+   */
+  function migratable(theme: LibraryTheme): boolean {
+    const item = theme.installation;
+    return Boolean(item && !item.protected && !item.has_builder && item.source?.kind !== "builder");
+  }
   const filtered = $derived(
     catalog.filter((theme) =>
       (theme.title + " " + theme.key).toLowerCase().includes(query.toLowerCase())
     )
   );
-  onMount(() => {
-    void library.load();
+  /** What the settings search found is on this page, or the logo's in the theme editor. */
+  async function revealSearched(loaded: Promise<void>, mounted: () => boolean) {
     const key = settingsSearchTargetKey();
     if (!key || CHECKOUT_EDITOR_SETTING_KEYS.includes(key)) return;
-    if (key !== "WEBAPP_DEFAULT_THEME") preferencesOpen = true;
-    void tick().then(() => {
-      if (focusSettingsSearchTarget(key)) clearSettingsSearchTarget(key);
-    });
+    if (LOGO_SETTING_KEYS.includes(key)) {
+      // Which editor sets up the logo is known once the installed themes are.
+      await loaded;
+      if (!mounted()) return;
+      clearSettingsSearchTarget(key);
+      openLogo(key);
+      return;
+    }
+    if (key !== "WEBAPP_DEFAULT_THEME") generalOpen = true;
+    await tick();
+    if (focusSettingsSearchTarget(key)) clearSettingsSearchTarget(key);
+  }
+  onMount(() => {
+    const loaded = library.load();
+    if (typeof window !== "undefined") reportKey = themeReportRequest(window.location);
+    let mounted = true;
+    void revealSearched(loaded, () => mounted);
+    return () => (mounted = false);
+  });
+  // The section may mount twice while it loads: the request leaves the address
+  // only once its report is open.
+  $effect(() => {
+    if (reported && typeof window !== "undefined")
+      clearThemeReportRequest(window.location, window.history);
   });
   async function activate(theme: LibraryTheme) {
     if (blocked) return;
@@ -140,6 +343,8 @@
     }
   }
   function openImport(url = "", ref = "", subdir = "") {
+    // A refusal of another step (a theme not removed) is no report about this import.
+    void library.cancel();
     repository = url;
     repositoryRef = ref;
     repositorySubdir = subdir;
@@ -149,13 +354,6 @@
     if (!file || blocked) return;
     openImport();
     await library.inspect(file);
-  }
-  async function jumpTo(id: string) {
-    if (id === "appearance-settings") preferencesOpen = true;
-    await tick();
-    const section = document.getElementById(id);
-    section?.focus({ preventScroll: true });
-    section?.scrollIntoView({ block: "start" });
   }
 </script>
 
@@ -175,9 +373,6 @@
         )}</small
       >
     </div>{/if}
-  {#if dirty}<p class="appearance-unsaved-note">
-      {at("appearance_unsaved", {}, "Save your changes before managing themes.")}
-    </p>{/if}
   {#if library.error}<p class="import-error" role="alert">{library.error}</p>{/if}
   {#if !library.writable}<p class="appearance-settings-note">
       {at(
@@ -187,94 +382,72 @@
       )}
     </p>{/if}
   <nav class="appearance-jumps" aria-label={at("appearance_nav")}>
-    <AdminButton onclick={() => jumpTo("appearance-settings")}
-      ><Settings size={16} />{at("appearance_nav_general")}</AdminButton
-    >
-    <AdminButton onclick={() => jumpTo("appearance-themes")}
-      ><Palette size={16} />{at("appearance_nav_themes")}</AdminButton
-    >
-    <AdminButton onclick={() => jumpTo("appearance-checkout")}
-      ><ShoppingCart size={16} />{at("appearance_nav_checkout")}</AdminButton
-    >
-    <AdminButton onclick={() => jumpTo("appearance-banners")}
-      ><Megaphone size={16} />{at("appearance_nav_banners")}</AdminButton
-    >
-  </nav>
-  <section class="appearance-preferences-card" id="appearance-settings" tabindex="-1">
-    <header class="appearance-preferences-header">
-      <button
-        type="button"
-        class="appearance-preferences-trigger"
-        aria-expanded={preferencesOpen}
-        onclick={() => (preferencesOpen = !preferencesOpen)}
+    {#each GROUPS as { id, name, icon: Icon } (id)}
+      <AdminButton onclick={() => void jumpTo(id)}
+        ><Icon size={16} />{at(`appearance_nav_${name}`)}</AdminButton
       >
-        <span>
-          <strong>{at("appearance_preferences_title", {}, "Appearance settings")}</strong>
-          <small>{at("appearance_preferences_sub", {}, "Behavior, branding and logo")}</small>
-        </span>
-        <ChevronDown size={17} />
-      </button>
-    </header>
-    {#if preferencesOpen}
-      <div class="appearance-preferences-content" data-state="open">
-        {@render behaviorEditor()}
-        {@render brandEditor()}
-      </div>
-    {/if}
-  </section>
+    {/each}
+  </nav>
+  <AppearanceGeneral {at} bind:open={generalOpen} onlogo={() => openLogo()} {onSettingsSaved} />
   <section
     data-settings-anchor="settings-field:WEBAPP_DEFAULT_THEME"
     class="library-section"
     id="appearance-themes"
     tabindex="-1"
   >
-    <div class="library-title">
-      <h3>{at("appearance_demo_library", {}, "Theme library")}</h3>
-      <AdminBadge>{catalog.length}</AdminBadge>
-    </div>
-    <AdminListToolbar class="appearance-action-bar">
-      {#snippet actions()}
-        <AdminButton
-          size="sm"
-          variant="primary"
-          disabled={blocked}
-          onclick={() => {
-            openImport();
-          }}><Plus size={15} />{at("appearance_demo_add", {}, "Add themes")}</AdminButton
-        >
-        <AdminButton
-          size="sm"
-          disabled={blocked}
-          onclick={() => library.exportThemes(catalog.map((theme) => theme.key))}
-          ><Download size={14} />{at(
-            "appearance_export_collection",
-            {},
-            "Download collection"
-          )}</AdminButton
-        >
-        <AdminButton
-          size="sm"
-          onclick={() => {
-            guideOpen = true;
-          }}
-          ><FileText size={15} />{at(
-            "appearance_demo_author_guide",
-            {},
-            "Create a theme"
-          )}</AdminButton
-        >
-        <AdminButton size="sm" disabled={blocked} onclick={library.refresh}
-          ><RefreshCw size={14} />{at("btn_refresh", {}, "Refresh")}</AdminButton
-        >
-        <AdminButton
-          size="sm"
-          variant="primary"
-          disabled={!dirty || library.busy || saving}
-          onclick={onsave}><Save size={14} />{at("btn_save", {}, "Save")}</AdminButton
-        >
+    <BuilderLibraryToolbar
+      size="sm"
+      class="library-title"
+      title={at("appearance_demo_library", {}, "Theme library")}
+      count={catalog.length}
+    >
+      {#snippet bar()}
+        <AdminListToolbar class="appearance-action-bar">
+          {#snippet actions()}
+            <AdminButton
+              size="sm"
+              variant="primary"
+              disabled={blocked}
+              onclick={() => {
+                openImport();
+              }}><Plus size={15} />{at("appearance_demo_add", {}, "Add themes")}</AdminButton
+            >
+            <AdminButton
+              size="sm"
+              disabled={blocked}
+              data-theme-create
+              onclick={() => {
+                createFailure = "";
+                createOpen = true;
+              }}><Sliders size={14} />{at("theme_builder_create")}</AdminButton
+            >
+            <AdminButton
+              size="sm"
+              disabled={blocked}
+              onclick={() => library.exportThemes(catalog.map((theme) => theme.key))}
+              ><Download size={14} />{at(
+                "appearance_export_collection",
+                {},
+                "Download collection"
+              )}</AdminButton
+            >
+            <AdminButton
+              size="sm"
+              onclick={() => {
+                guideOpen = true;
+              }}
+              ><FileText size={15} />{at(
+                "appearance_demo_author_guide",
+                {},
+                "Create a theme"
+              )}</AdminButton
+            >
+            <AdminButton size="sm" disabled={blocked} onclick={library.refresh}
+              ><RefreshCw size={14} />{at("btn_refresh", {}, "Refresh")}</AdminButton
+            >
+          {/snippet}
+        </AdminListToolbar>
       {/snippet}
-    </AdminListToolbar>
-    <AdminListToolbar>
       {#snippet search()}
         <Input
           class="input"
@@ -298,96 +471,167 @@
           <ExternalLink size={14} aria-hidden="true" />
         </Button>
       {/snippet}
-    </AdminListToolbar>
+    </BuilderLibraryToolbar>
     <div class="theme-library-grid">
       {#each filtered as theme (theme.key)}
-        <article
-          data-theme-key={theme.key}
-          class={["library-theme-card", { active: active === theme.key }]}
+        <BuilderLibraryCard
+          size="sm"
+          class={["library-theme-card", active === theme.key && "active"]}
+          attributes={{ "data-theme-key": theme.key }}
+          title={theme.title}
+          description={packageDescription(theme.installation?.metadata?.description, currentLang) ||
+            (theme.key === "dark"
+              ? at(
+                  "appearance_demo_desc_default",
+                  {},
+                  "The original look. Your colors, fonts and details."
+                )
+              : theme.key === "windows95"
+                ? at(
+                    "appearance_demo_desc_windows",
+                    {},
+                    "Familiar windows, sharp edges and a nostalgic desktop."
+                  )
+                : theme.key === "ascii"
+                  ? at(
+                      "appearance_demo_desc_ascii",
+                      {},
+                      "Monospace type and a clean terminal aesthetic."
+                    )
+                  : at(
+                      "appearance_demo_desc_imported",
+                      {},
+                      "A custom theme. Check its appearance in the preview."
+                    ))}
+          source={theme.source}
+          active={active === theme.key}
+          activeLabel={at("appearance_demo_active", {}, "Active")}
         >
-          <div class="card-preview-wrap">
+          {#snippet preview()}
             <AppearanceThemePreview
               url={theme.installation?.preview_url || ""}
               themeKey={theme.key}
               title={theme.title}
               {at}
-            />{#if active === theme.key}<span class="preview-active"
-                ><Check size={12} />{at("appearance_demo_active", {}, "Active")}</span
-              >{/if}
-          </div>
-          <div class="theme-card-content">
-            <div class="theme-card-title">
-              <h4>{theme.title}</h4>
-              {#if theme.installation?.version}
-                <AdminBadge>{theme.installation.version}</AdminBadge>
-              {/if}
-            </div>
-            <p class="theme-description">
-              {theme.installation?.metadata?.description?.[currentLang] ||
-                theme.installation?.metadata?.description?.en ||
-                theme.installation?.metadata?.description?.ru ||
-                (theme.key === "dark"
-                  ? at(
-                      "appearance_demo_desc_default",
-                      {},
-                      "The original look. Your colors, fonts and details."
-                    )
-                  : theme.key === "windows95"
-                    ? at(
-                        "appearance_demo_desc_windows",
-                        {},
-                        "Familiar windows, sharp edges and a nostalgic desktop."
-                      )
-                    : theme.key === "ascii"
-                      ? at(
-                          "appearance_demo_desc_ascii",
-                          {},
-                          "Monospace type and a clean terminal aesthetic."
-                        )
-                      : at(
-                          "appearance_demo_desc_imported",
-                          {},
-                          "A custom theme. Check its appearance in the preview."
-                        ))}
-            </p>
-            <small class="theme-source" title={theme.source}>{theme.source}</small>
-            {#if theme.installation?.metadata?.effects}
-              <AppearanceEffectsSettings item={theme.installation} {at} />
+            />
+          {/snippet}
+          {#snippet badge()}
+            {#if theme.installation?.version}
+              <AdminBadge>{theme.installation.version}</AdminBadge>
             {/if}
-            <div class="theme-card-actions">
-              <AdminButton
+          {/snippet}
+          <!-- A badge only where an update took something from the theme. -->
+          {#if hasThemeCompatReport(theme.installation?.compat)}
+            {const compat = $derived(theme.installation?.compat)}
+            <div class="theme-compat" data-level={compat?.level}>
+              {#if compat && themeCompatOutcome(compat) === "broken"}<AdminBadge
+                  variant={themeCompatVariant(compat)}
+                  wrap>{themeCompatLabel(at, compat)}</AdminBadge
+                >{/if}<AdminButton
                 size="sm"
-                onclick={(event) => onpreview(event, theme.entry)}
-                aria-label={at(
-                  "appearance_demo_preview_named",
-                  { theme: theme.title },
-                  "Preview {theme}"
-                )}><Eye size={14} />{at("appearance_demo_preview", {}, "Preview")}</AdminButton
-              ><AdminButton
-                size="sm"
-                variant={active === theme.key ? "ghost" : "default"}
-                disabled={blocked || active === theme.key}
-                onclick={() => activate(theme)}
-                >{#if active === theme.key}<Check size={14} />{at(
-                    "appearance_demo_selected",
-                    {},
-                    "Selected"
-                  )}{:else}{at("appearance_demo_activate", {}, "Activate")}{/if}</AdminButton
-              ><AdminButton
-                size="sm"
-                variant="icon"
-                aria-label={at(
-                  "appearance_demo_settings_named",
-                  { theme: theme.title },
-                  "Settings for {theme}"
-                )}
+                variant="ghost"
+                aria-label={at("appearance_compat_report_named", { theme: theme.title })}
                 onclick={() => {
-                  settingsKey = theme.key;
-                }}><Settings size={15} /></AdminButton
+                  reportKey = theme.key;
+                }}><FileText size={14} />{at("appearance_compat_report")}</AdminButton
               >
             </div>
-          </div>
-        </article>
+          {/if}
+          {#if theme.installation?.metadata?.effects}
+            <div class="theme-card-effects">
+              <AppearanceEffectsSettings item={theme.installation} {at} />
+            </div>
+          {/if}
+          {#snippet actions()}
+            <div class="theme-card-actions">
+              <div class="theme-card-main">
+                <AdminButton
+                  size="icon"
+                  onclick={(event) => onpreview(event, theme.entry)}
+                  title={at("appearance_demo_preview", {}, "Preview")}
+                  aria-label={at(
+                    "appearance_demo_preview_named",
+                    { theme: theme.title },
+                    "Preview {theme}"
+                  )}><Eye size={15} /></AdminButton
+                ><AdminButton
+                  size="sm"
+                  class="theme-card-primary"
+                  variant={active === theme.key ? "ghost" : "default"}
+                  disabled={blocked || active === theme.key}
+                  onclick={() => activate(theme)}
+                  >{#if active === theme.key}<Check size={14} />{at(
+                      "appearance_demo_selected",
+                      {},
+                      "Selected"
+                    )}{:else}{at("appearance_demo_activate", {}, "Activate")}{/if}</AdminButton
+                >{#if editable(theme.key) || copyable(theme.key)}<AdminButton
+                    size="sm"
+                    class="theme-card-tool"
+                    data-theme-tune
+                    data-theme-copy={copyable(theme.key) || undefined}
+                    title={at(copyable(theme.key) ? "theme_builder_copy" : "theme_builder_tune")}
+                    aria-label={at(
+                      copyable(theme.key) ? "theme_builder_copy_named" : "theme_builder_tune_named",
+                      { theme: theme.title }
+                    )}
+                    disabled={blocked || createBusy}
+                    onclick={() => (copyable(theme.key) ? void copyTheme(theme) : edit(theme.key))}
+                    ><Sliders size={14} /><span class="theme-card-tool-label"
+                      >{at("theme_builder_tune")}</span
+                    ></AdminButton
+                  >{:else if migratable(theme) && library.writable}<AdminButton
+                    size="sm"
+                    class="theme-card-tool"
+                    data-theme-look-open
+                    title={at("theme_look_open")}
+                    aria-label={at("theme_look_open_named", { theme: theme.title })}
+                    disabled={blocked}
+                    onclick={() => openLook(theme.key)}
+                    ><Palette size={14} /><span class="theme-card-tool-label"
+                      >{at("theme_look_open")}</span
+                    ></AdminButton
+                  >{/if}
+              </div>
+              <AppearanceThemeMenu
+                {at}
+                title={theme.title}
+                themeKey={theme.key}
+                source={theme.source}
+                installation={theme.installation}
+                imported={theme.imported}
+                active={active === theme.key}
+                useInAdmin={theme.entry.use_in_admin !== false}
+                schemes={Object.keys(theme.entry.variants || {})}
+                scheme={String(
+                  theme.entry.active_variant || theme.entry.tokens?.color_scheme || "dark"
+                )}
+                {blocked}
+                oncapture={() => oncapture(theme.entry)}
+                onexport={() => {
+                  newKey = theme.key;
+                  includeOverrides = true;
+                  exportTheme = theme;
+                }}
+                onupdate={() =>
+                  openImport(
+                    theme.installation?.source?.url,
+                    theme.installation?.source?.ref,
+                    theme.installation?.source?.subdir
+                  )}
+                onmigrate={migratable(theme) && library.writable
+                  ? () => (migrateKey = theme.key)
+                  : undefined}
+                onresetlook={theme.installation?.has_hidden_look && library.writable
+                  ? () => (lookReset = theme)
+                  : undefined}
+                onremove={() => {
+                  removal = theme;
+                }}
+              />
+            </div>
+          {/snippet}
+        </BuilderLibraryCard>
       {/each}
       {#if !query}<div
           class={["theme-add-card", { dragging: addCardDragging }]}
@@ -451,6 +695,91 @@
       >{/if}
   </section>
 </div>
+{#if reported}
+  <AppearanceCompatReport
+    {at}
+    themeKey={reported.key}
+    title={reported.title}
+    version={reported.installation?.version || ""}
+    onmigrate={migratable(reported) && library.writable
+      ? () => {
+          migrateKey = reported.key;
+          reportKey = "";
+        }
+      : undefined}
+    onclose={() => {
+      reportKey = "";
+    }}
+  />
+{/if}
+{#if migrating}
+  <ThemeMigrateDialog
+    {at}
+    {api}
+    themeKey={migrating.key}
+    title={migrating.title}
+    {library}
+    names={catalog.map((theme) => theme.title)}
+    onmigrated={async (key) => {
+      migrateKey = "";
+      await library.refresh();
+      edit(key);
+      savedKey = key;
+    }}
+    onclose={() => (migrateKey = "")}
+  />
+{/if}
+<ThemeCreateDialog
+  {at}
+  open={createOpen}
+  {themes}
+  {themeTitle}
+  busy={createBusy}
+  failure={createFailure}
+  oncreate={(base, name) => void createTheme(base, name)}
+  onclose={() => (createOpen = false)}
+/>
+{#if ThemeEditor && editingKey}
+  <ThemeEditor
+    {at}
+    {api}
+    themeKey={editingKey}
+    start={editingSection}
+    setting={editingSetting}
+    {themes}
+    {themeTitle}
+    {currentLang}
+    {editable}
+    script={scriptOf(editingKey)}
+    compat={library.installations.find((item) => item.key === editingKey)?.compat}
+    onclose={() => {
+      editingKey = "";
+      void pictureSaved();
+    }}
+    onsaved={async (key) => {
+      await library.refresh();
+      editingKey = savedKey = key;
+    }}
+    onrollback={(key) => library.mutate(key, "rollback")}
+    onexport={(key, unsaved) => {
+      if (unsaved) library.notify(at("theme_builder_export_saved"));
+      void library.exportThemes([key]);
+    }}
+  />
+{/if}
+{#if ThemeLookEditor && lookKey}
+  <ThemeLookEditor
+    {at}
+    {api}
+    themeKey={lookKey}
+    start={lookStart}
+    setting={editingSetting}
+    {themes}
+    {themeTitle}
+    onclose={() => (lookKey = "")}
+    onsaved={() => library.refresh()}
+  />
+{/if}
 <AppearanceImportDialog
   {currentLang}
   {at}
@@ -464,122 +793,6 @@
 />
 
 <Dialog
-  open={Boolean(settings)}
-  title={settings?.title || ""}
-  closeLabel={at("close", {}, "Close")}
-  onclose={() => {
-    settingsKey = "";
-  }}
-  class="admin-dialog appearance-settings-dialog"
->
-  {#if settings}
-    {#if settings.key === "dark"}
-      {@render defaultEditor()}
-    {:else}
-      {@render customEditor(settings.key)}
-    {/if}
-    {#if settings.installation?.metadata?.author}<p class="appearance-settings-note">
-        {at(
-          "appearance_author",
-          { name: settings.installation.metadata.author.name },
-          "Author: {name}"
-        )}
-      </p>{/if}
-    {#if settings.installation?.metadata?.license}<p class="appearance-settings-note">
-        {at(
-          "appearance_license",
-          { license: settings.installation.metadata.license },
-          "License: {license}"
-        )}
-      </p>{/if}
-    <div class="appearance-settings-footer appearance-settings-footer--theme-actions">
-      <div class="appearance-settings-footer-group">
-        <AdminButton
-          disabled={blocked || captureBusy}
-          onclick={async () => {
-            if (!settings) return;
-            captureBusy = true;
-            try {
-              await oncapture(settings.entry);
-              library.notify(at("appearance_preview_saved", {}, "Preview saved."));
-            } catch {
-              library.notify(at("appearance_preview_save_failed", {}, "Could not save preview."));
-            } finally {
-              captureBusy = false;
-            }
-          }}><Eye size={14} />{at("appearance_capture_preview", {}, "Save preview")}</AdminButton
-        >
-        <AdminButton
-          disabled={blocked}
-          onclick={() => {
-            const theme = settings;
-            if (!theme) return;
-            newKey = theme.key;
-            includeOverrides = true;
-            exportTheme = theme;
-            settingsKey = "";
-          }}><Download size={14} />{at("appearance_export", {}, "Download")}</AdminButton
-        >
-      </div>
-      <div class="appearance-settings-footer-actions">
-        {#if settings.installation?.source?.url}<AdminButton
-            disabled={blocked}
-            onclick={() => {
-              openImport(
-                settings?.installation?.source?.url,
-                settings?.installation?.source?.ref,
-                settings?.installation?.source?.subdir
-              );
-              settingsKey = "";
-            }}>{at("appearance_check_update", {}, "Check for updates")}</AdminButton
-          >{/if}
-        {#if settings.installation?.can_rollback}<AdminButton
-            disabled={blocked}
-            onclick={async () => {
-              if (settings && (await library.mutate(settings.key, "rollback"))) settingsKey = "";
-            }}
-            ><RotateCcw size={14} />{at(
-              "appearance_rollback",
-              {},
-              "Restore previous version"
-            )}</AdminButton
-          >{/if}
-        <AdminButton
-          variant="primary"
-          disabled={!dirty || library.busy || store.themesSaving}
-          onclick={onsave}
-        >
-          <Save size={14} />
-          {saving ? at("btn_saving", {}, "Saving...") : at("btn_save", {}, "Save")}
-        </AdminButton>
-      </div>
-    </div>
-    <div class="appearance-settings-footer">
-      <small>{settings.source}</small>{#if settings.imported}<AdminButton
-          variant="dangerSoft"
-          disabled={blocked || active === settings.key}
-          onclick={() => {
-            removal = settings;
-            settingsKey = "";
-          }}><Trash2 size={14} />{at("appearance_demo_remove", {}, "Remove theme")}</AdminButton
-        >{:else}<AdminBadge
-          >{at(
-            settings.installation?.protected ? "appearance_demo_protected" : "appearance_legacy",
-            {},
-            "Installed on server"
-          )}</AdminBadge
-        >{/if}
-    </div>
-    {#if settings.imported && active === settings.key}<p class="appearance-settings-note">
-        {at(
-          "appearance_demo_remove_active",
-          {},
-          "Activate another theme before removing this one."
-        )}
-      </p>{/if}
-  {/if}
-</Dialog>
-<Dialog
   open={Boolean(removal)}
   title={at("appearance_demo_remove", {}, "Remove theme")}
   closeLabel={at("close", {}, "Close")}
@@ -589,11 +802,13 @@
   class="admin-dialog admin-dialog-compact"
 >
   <p class="appearance-settings-note">
-    {at(
-      "appearance_demo_remove_confirm",
-      { theme: removal?.title || "" },
-      "Remove {theme} from the demo library? You can add it again later."
-    )}
+    {removal?.installation?.source?.kind === "builder"
+      ? at("theme_builder_remove_confirm", { theme: removal.title })
+      : at(
+          "appearance_demo_remove_confirm",
+          { theme: removal?.title || "" },
+          "Remove {theme} from the demo library? You can add it again later."
+        )}
   </p>
   <div class="appearance-settings-footer">
     <AdminButton
@@ -613,6 +828,17 @@
     >
   </div>
 </Dialog>
+<BuilderConfirm
+  {at}
+  open={Boolean(lookReset)}
+  title={at("theme_look_drop")}
+  text={at("theme_look_drop_confirm", { theme: lookReset?.title || "" })}
+  back={at("cancel", {}, "Cancel")}
+  action={at("theme_look_reset")}
+  danger
+  onclose={() => (lookReset = null)}
+  onconfirm={() => void dropLook()}
+/>
 <Dialog
   open={guideOpen}
   title={at("appearance_demo_author_guide", {}, "Create a theme")}
@@ -627,11 +853,11 @@
       {at(
         "appearance_demo_guide_intro",
         {},
-        "Start with a copy of Default, ASCII or Windows 95. Give your theme a unique key and keep all assets inside its folder."
+        "The easiest start is “Create a theme”: choose colours and the layout in the editor and download the ZIP. Or take a copy of a ready theme:"
       )}
     </p>
     <div class="appearance-settings-footer">
-      {#each catalog.filter( (theme) => ["dark", "ascii", "windows95"].includes(theme.key) ) as theme (theme.key)}<AdminButton
+      {#each catalog.filter( (theme) => ["dark", "ascii", "windows95"].includes(theme.key) ) as theme}<AdminButton
           onclick={() => {
             newKey = theme.key;
             includeOverrides = true;
@@ -643,17 +869,17 @@
     <pre
       >my-theme/
   theme.json
+  builder.json
   theme-package.json
   style.css
-  assets/
-    preview.webp</pre
+  preview.webp</pre
     >
     <ol>
       <li>
         {at(
           "appearance_demo_guide_manifest",
           {},
-          "Set the name, key and light/dark variants in theme.json."
+          "Set the key and the name in theme.json, the settings in builder.json, your own look in style.css."
         )}
       </li>
       <li>
@@ -672,10 +898,10 @@
       </li>
     </ol>
     <a
-      href="https://dev.minishop.minidoc.cc/features/theme-packages/"
+      href="https://dev.minishop.minidoc.cc/features/theme-authoring/"
       target="_blank"
       rel="noreferrer"
-      >{at("appearance_demo_guide_link", {}, "Current theme format documentation")}<ExternalLink
+      >{at("appearance_demo_guide_link", {}, "How to make a theme — documentation")}<ExternalLink
         size={13}
       /></a
     >
