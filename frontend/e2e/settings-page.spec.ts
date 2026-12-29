@@ -92,9 +92,16 @@ for (const width of [1440, 390])
     await audience.click();
     await page.getByRole("option", { name: "Все клиенты" }).click();
 
-    await editor.getByRole("textbox", { name: "Надпись в кабинете" }).fill("Быстрый платёж");
+    const caption = editor.getByRole("textbox", { name: "Надпись в кабинете" });
+    await caption.fill("Быстрый платёж");
+    await editor.getByText("English", { exact: true }).click();
+    await caption.fill("Pay by QR");
     if (width < 900) await page.locator("[data-open-preview]").click();
     const preview = page.locator('[data-settings-preview="payments"]:visible');
+    await expect(preview.locator(".sp-method.is-selected")).toHaveText("Pay by QR");
+    if (width < 900) await page.keyboard.press("Escape");
+    await editor.getByText("Русский", { exact: true }).click();
+    if (width < 900) await page.locator("[data-open-preview]").click();
     await expect(preview.locator(".sp-method.is-selected")).toHaveText("Быстрый платёж");
     await preview.getByRole("button", { name: "Компьютер" }).click();
     await expect(preview).toHaveAttribute("data-device", "desktop");

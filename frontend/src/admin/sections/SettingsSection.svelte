@@ -156,16 +156,16 @@
       .map((method) => method.id)
   );
   const order = $derived(tools.field("PAYMENT_METHODS_ORDER"));
-  const payments = $derived(
+  const paymentsFor = (language: string) =>
     shownPayments(
       tools,
       paymentMethodOrderItems(order && tools.value(order), order?.payment_method_options ?? []),
       providers,
       (item, button) =>
         buttonAudience(item, button, tools.value) === "all" && !providerBroken(item, alerts),
-      currentLang
-    )
-  );
+      language
+    );
+  const payments = $derived(paymentsFor(currentLang));
   // The payments are the same on every tab, but beside the common rules there is nothing to see.
   const previewed = $derived(
     PREVIEWED.has(screen) &&
@@ -600,7 +600,7 @@
     {provider}
     step={target?.step}
     broken={providerEnabled(provider, tools.value) && providerBroken(provider, alerts)}
-    {payments}
+    {paymentsFor}
     saving={store.settingsSaving}
     onstep={(step) => open({ ...target!, step: step === "connection" ? undefined : step }, true)}
     onleave={() => open({ screen: "payments", tab: "providers" })}

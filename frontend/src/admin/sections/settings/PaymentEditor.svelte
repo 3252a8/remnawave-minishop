@@ -36,7 +36,7 @@
     provider,
     step: askedStep,
     broken,
-    payments,
+    paymentsFor,
     saving,
     onstep,
     onleave,
@@ -47,7 +47,7 @@
     step?: string;
     broken: boolean;
     /** What the customer sees now, for the preview. */
-    payments: readonly ShownPayment[];
+    paymentsFor: (language: string) => readonly ShownPayment[];
     saving: boolean;
     onstep: (step: string) => void;
     onleave: () => void;
@@ -60,7 +60,7 @@
   const at = $derived(tools.at);
   let aside = $state<HTMLElement | null>(null);
   let previewOpen = $state(false);
-  let wordsLanguage = $state("ru");
+  let wordsLanguage = $derived<string>(page.language.toLowerCase().startsWith("en") ? "en" : "ru");
   let copied = $state(false);
   const size = createPreviewSize(() => aside);
 
@@ -333,7 +333,7 @@
   {#snippet preview()}
     <SettingsPreview
       screen="payments"
-      {payments}
+      payments={paymentsFor(button ? wordsLanguage : page.language)}
       selected={button?.id.toLowerCase()}
       bind:device={size.device}
       large={size.beside ? { on: size.large, toggle: size.toggle } : undefined}
