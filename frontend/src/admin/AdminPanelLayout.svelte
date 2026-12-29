@@ -647,12 +647,15 @@
           onopen={onOpenUpdater}
           onclose={onCloseUpdater}
         />
-        <ConfigAlertsBanner
-          {at}
-          section={active}
-          desktop={!drawer.current}
-          onNavigate={onSetActive}
-        />
+        <!-- Settings shows the problems in its own bar: each leads to the setting. -->
+        {#if active !== "settings"}
+          <ConfigAlertsBanner
+            {at}
+            section={active}
+            desktop={!drawer.current}
+            onNavigate={onSetActive}
+          />
+        {/if}
         {#key sectionKey}
           <div
             class="admin-section-stage"

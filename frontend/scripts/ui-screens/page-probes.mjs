@@ -119,16 +119,16 @@ export function discoverVariants({ kind, within }) {
       })
       .filter((tab) => tab.key);
   }
-  if (kind === "accordions") {
-    return [...scope.querySelectorAll(".admin-accordion-trigger[data-settings-anchor]")]
-      .filter((trigger) => visible(trigger) && trigger.getAttribute("aria-expanded") !== "true")
-      .map((trigger) => {
-        const anchor = String(trigger.getAttribute("data-settings-anchor"));
+  if (kind === "settings") {
+    return [...scope.querySelectorAll(".settings-rail .cb-rail-item")]
+      .filter((step) => visible(step) && !step.hasAttribute("aria-current"))
+      .map((step) => {
+        const key = String(step.getAttribute("data-step"));
         return {
-          key: anchor.split(":").pop(),
-          selector: `.admin-accordion-trigger[data-settings-anchor="${anchor}"]`,
+          key,
+          selector: `.settings-rail .cb-rail-item[data-step="${key}"]`,
           nth: 0,
-          label: label(trigger),
+          label: label(step),
         };
       });
   }

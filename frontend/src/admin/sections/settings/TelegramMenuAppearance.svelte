@@ -29,6 +29,7 @@
     MenuScreen,
     TranslateFn,
   } from "$lib/telegramEmoji/types";
+  import type { Snippet } from "svelte";
   import TelegramMenuPreview from "./TelegramMenuPreview.svelte";
 
   let {
@@ -39,6 +40,7 @@
     subscribeSettingsSaved,
     registerSaver,
     reportDirty,
+    onpreview,
   }: {
     at: TranslateFn;
     api?: TelegramEmojiApi;
@@ -48,6 +50,8 @@
     /** Joins the settings header Save: one Save for the whole screen. */
     registerSaver?: (saver: () => void | Promise<void>) => () => void;
     reportDirty?: (count: number) => void;
+    /** Draws the preview somewhere else: the page gives it a place beside the settings. */
+    onpreview?: (parts: { tools: Snippet; view: Snippet } | null) => void;
   } = $props();
   const defaults = (): MenuAppearance => ({ schema_version: 1, buttons: {} });
   const copy = (value: MenuAppearance): MenuAppearance => structuredClone($state.snapshot(value));
@@ -266,6 +270,11 @@
   $effect(() => {
     reportDirty?.(dirty ? 1 : 0);
   });
+  $effect(() => {
+    if (!onpreview) return;
+    onpreview({ tools: previewTools, view: previewView });
+    return () => onpreview(null);
+  });
   onMount(() => {
     const unregisterSaver = registerSaver?.(() => save());
     const unsubscribe = subscribeSettingsSaved?.(() => {
@@ -290,24 +299,8 @@
   });
 </script>
 
-<div class="menu-appearance">
-  {#if error}<div class="menu-notice error" role="alert">
-      <p>{at(error, {}, at("telegram_menu_save_failed"))}</p>
-      {#if conflict}<AdminButton
-          size="sm"
-          controlSize="md"
-          onclick={() => {
-            void load(true);
-          }}>{at("telegram_menu_reload")}</AdminButton
-        >{/if}
-    </div>{/if}
-  {#if notice}<p class="menu-notice" role="status">{at(notice)}</p>{/if}
-  {#if loading}<p class="muted" role="status">{at("loading")}</p>
-  {:else if configuration}
-    <div class="menu-introduction">
-      <Paintbrush size={19} />
-      <p>{at("telegram_menu_description")}</p>
-    </div>
+{#snippet previewTools()}
+  {#if configuration}
     <div class="preview-controls">
       <AdminField label={at("telegram_menu_screen")}
         ><AdminSelect
@@ -357,7 +350,54 @@
         /></AdminField
       >
     </div>
-    <div class="menu-workspace">
+  {/if}
+{/snippet}
+
+{#snippet previewView()}
+  <div class="preview-column">
+    <TelegramMenuPreview
+      {at}
+      {preview}
+      loading={previewLoading}
+      error={previewError}
+      {theme}
+      selectedId={selectedButton?.id || ""}
+      onSelect={(id) => {
+        selectedId = id;
+        selectedEmoji = null;
+      }}
+    />
+    <p class="muted approximate-note">{at("telegram_menu_approximate")}</p>
+    {#if previewError}<AdminButton
+        size="sm"
+        controlSize="md"
+        onclick={() => {
+          previewGeneration += 1;
+        }}>{at("retry")}</AdminButton
+      >{/if}
+  </div>
+{/snippet}
+
+<div class="menu-appearance">
+  {#if error}<div class="menu-notice error" role="alert">
+      <p>{at(error, {}, at("telegram_menu_save_failed"))}</p>
+      {#if conflict}<AdminButton
+          size="sm"
+          controlSize="md"
+          onclick={() => {
+            void load(true);
+          }}>{at("telegram_menu_reload")}</AdminButton
+        >{/if}
+    </div>{/if}
+  {#if notice}<p class="menu-notice" role="status">{at(notice)}</p>{/if}
+  {#if loading}<p class="muted" role="status">{at("loading")}</p>
+  {:else if configuration}
+    <div class="menu-introduction">
+      <Paintbrush size={19} />
+      <p>{at("telegram_menu_description")}</p>
+    </div>
+    {#if !onpreview}{@render previewTools()}{/if}
+    <div class={["menu-workspace", { "is-alone": Boolean(onpreview) }]}>
       <section class="button-editor" aria-label={at("telegram_menu_button_editor")}>
         <AdminField label={at("telegram_menu_button")}
           ><AdminSelect
@@ -450,28 +490,7 @@
           >
         </div>
       </section>
-      <div class="preview-column">
-        <TelegramMenuPreview
-          {at}
-          {preview}
-          loading={previewLoading}
-          error={previewError}
-          {theme}
-          selectedId={selectedButton?.id || ""}
-          onSelect={(id) => {
-            selectedId = id;
-            selectedEmoji = null;
-          }}
-        />
-        <p class="muted approximate-note">{at("telegram_menu_approximate")}</p>
-        {#if previewError}<AdminButton
-            size="sm"
-            controlSize="md"
-            onclick={() => {
-              previewGeneration += 1;
-            }}>{at("retry")}</AdminButton
-          >{/if}
-      </div>
+      {#if !onpreview}{@render previewView()}{/if}
     </div>
     {#if preview?.hidden.length}<details class="hidden-buttons">
         <summary>{at("telegram_menu_hidden_buttons", { count: preview.hidden.length })}</summary>
@@ -607,6 +626,9 @@
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
     gap: 20px;
     align-items: start;
+  }
+  .menu-workspace.is-alone {
+    grid-template-columns: minmax(0, 1fr);
   }
   .preview-column {
     min-width: 0;

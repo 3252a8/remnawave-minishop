@@ -1,20 +1,24 @@
 <script lang="ts" module>
-  import type { Component } from "svelte";
+  import type { BuilderRailIcon } from "./railIcon";
 
   /** One step of an editor: its icon, name and a line about its state. */
   export type BuilderRailItem = {
     id: string;
     name: string;
     line?: string;
-    icon: Component<{ size?: number; "aria-hidden"?: "true" }>;
+    icon: BuilderRailIcon;
     /** The step differs from where it comes from: its line takes the accent. */
     changed?: boolean;
+    /** What the line says needs the owner's attention. */
+    tone?: "error";
   };
   /** Steps under a heading; the first group usually has none. */
   export type BuilderRailGroup = { heading?: string; items: BuilderRailItem[] };
 </script>
 
 <script lang="ts">
+  import { ChevronRight } from "$components/ui/icons.js";
+
   // The steps of an editor, one group after another. On a narrow editor the list is a
   // line to scroll; beside a computer in the preview only the icons stay.
   let {
@@ -23,6 +27,7 @@
     current,
     errorId = null,
     compact = false,
+    stacked = false,
     onselect,
   }: {
     /** The name of the list for screen readers. */
@@ -32,6 +37,8 @@
     errorId?: string | null;
     /** Only the icons, to leave room for a wide preview; a name shows under the pointer. */
     compact?: boolean;
+    /** Stays a list on narrow screens too: the page opens a step in its place. */
+    stacked?: boolean;
     onselect: (id: string) => void;
   } = $props();
 
@@ -73,13 +80,19 @@
   >
     <item.icon size={18} aria-hidden="true" />
     <span>{item.name}</span>
-    {#if item.line}<small data-step-state class={{ "is-changed": item.changed }}>{item.line}</small
+    {#if item.line}<small
+        data-step-state
+        class={{ "is-changed": item.changed, "is-error": item.tone === "error" }}>{item.line}</small
       >{/if}
+    {#if stacked}<ChevronRight class="cb-rail-go" size={16} aria-hidden="true" />{/if}
   </button>
 {/snippet}
 
 <nav
-  class={["cb-rail", { "is-compact": compact, "has-before": before, "has-after": after }]}
+  class={[
+    "cb-rail",
+    { "is-compact": compact, "is-stacked": stacked, "has-before": before, "has-after": after },
+  ]}
   aria-label={label}
   {@attach keepVisible}
   {@attach watchEdges}
@@ -153,6 +166,12 @@
   .cb-rail-item small.is-changed {
     color: color-mix(in srgb, var(--accent) 70%, var(--admin-text));
   }
+  .cb-rail-item small.is-error {
+    color: var(--danger-text, var(--danger));
+  }
+  .cb-rail-item > :global(.cb-rail-go) {
+    display: none;
+  }
   @media (min-width: 1180px) {
     /* The words go out where they stand, and the icons do not move. A step clips its
        words, so a row sized by the grid in a rail taller than the window would shrink
@@ -179,7 +198,7 @@
       overflow: hidden;
     }
     /* What the hidden words say in colour: this step differs. */
-    .cb-rail.is-compact .cb-rail-item:has(.is-changed)::after {
+    .cb-rail.is-compact .cb-rail-item:has(:is(.is-changed, .is-error))::after {
       position: absolute;
       top: 8px;
       right: 8px;
@@ -190,8 +209,13 @@
       content: "";
     }
   }
+  @media (min-width: 1180px) {
+    .cb-rail.is-compact .cb-rail-item:has(.is-error)::after {
+      background: var(--danger);
+    }
+  }
   @media (max-width: 1179px) {
-    .cb-rail {
+    .cb-rail:not(.is-stacked) {
       position: relative;
       display: flex;
       gap: 6px;
@@ -214,10 +238,10 @@
     .cb-rail.has-after {
       --cb-fade-after: 56px;
     }
-    .cb-rail p {
+    .cb-rail:not(.is-stacked) p {
       display: none;
     }
-    .cb-rail-item {
+    .cb-rail:not(.is-stacked) .cb-rail-item {
       flex: none;
       min-height: 52px;
     }

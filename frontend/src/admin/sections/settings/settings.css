@@ -1,0 +1,498 @@
+/* The Settings page: the screens, one of them and what the customer sees. The page scrolls as
+   a whole; the list and the preview stay in sight. */
+.settings-bar {
+  position: relative;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-bar .admin-settings-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+.settings-bar .admin-btn {
+  flex: none;
+  height: 38px;
+}
+.settings-bar .admin-btn.admin-btn-icon {
+  width: 38px;
+}
+.settings-bar .admin-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--accent);
+}
+.settings-problems-trigger {
+  color: var(--warning-text);
+}
+.settings-problems-trigger.is-error {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--admin-border));
+  color: var(--danger-text, var(--danger));
+}
+
+.settings-popover {
+  /* Over the editor of a payment system, as the lists of the panel are. */
+  z-index: 260;
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(60dvh, 480px);
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: 14px;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: var(--shadow-popover);
+}
+.settings-popover ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-popover li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-popover li > button:first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.settings-popover li > button:first-child:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--admin-surface-2);
+}
+.settings-popover li[data-severity="error"] > :first-child {
+  color: var(--danger-text, var(--danger));
+}
+.settings-popover small {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.settings-popover p {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.settings-page {
+  --settings-stay: calc(
+    100dvh - var(--admin-header-h) - var(--content-safe-area-top, 0px) -
+      var(--content-safe-area-bottom, 0px)
+  );
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 28px;
+  min-width: 0;
+}
+.settings-rail {
+  position: sticky;
+  top: 0;
+  max-height: var(--settings-stay);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.settings-page .settings-rail > nav.cb-rail {
+  padding: 4px 4px 16px 0;
+  border: 0;
+  overflow: visible;
+}
+.settings-page .settings-rail > nav.cb-rail > p:first-child {
+  margin-top: 0;
+}
+.settings-main {
+  container: settings-main / inline-size;
+  min-width: 0;
+  max-width: 860px;
+}
+.cb-editor-middle.settings-main {
+  container-name: cb-mid settings-main;
+  max-width: none;
+}
+.settings-aside {
+  position: sticky;
+  top: 0;
+  /* The bar with the search takes its place until the page is scrolled. */
+  height: min(calc(var(--settings-stay) - 92px), 820px);
+}
+@media (min-width: 1280px) {
+  .settings-page.has-preview {
+    grid-template-columns: 216px minmax(0, 1fr) minmax(280px, 330px);
+  }
+  .settings-page.has-preview.is-wide {
+    grid-template-columns: 52px minmax(340px, 1fr) minmax(0, 1.5fr);
+    gap: 0 20px;
+  }
+}
+
+.settings-screen-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.settings-screen-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.settings-screen-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.settings-screen-head p {
+  margin: 3px 0 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.settings-to-list.admin-btn {
+  display: none;
+}
+
+.settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  margin-bottom: 18px;
+  overflow: auto hidden;
+  border-bottom: 1px solid var(--admin-border);
+  background: var(--admin-bg);
+  scrollbar-width: none;
+}
+.settings-tab {
+  flex: 1 0 auto;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.settings-tab[data-state="active"] {
+  border-color: var(--accent);
+  color: var(--admin-text);
+}
+.settings-tab:focus-visible {
+  outline: 2px solid var(--admin-ring, var(--accent));
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.settings-tab-body {
+  outline: none;
+}
+
+.settings-card {
+  min-width: 0;
+  margin-bottom: 16px;
+  overflow: clip;
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+  background: var(--admin-surface);
+}
+.settings-card:focus {
+  outline: none;
+}
+.settings-card.is-padded {
+  padding: 18px;
+}
+.settings-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 50px;
+  padding: 10px 18px;
+}
+.settings-card-head h3,
+.settings-block-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.settings-card-head + :not(.settings-card-note, .payment-webhook) {
+  border-top: 1px solid var(--admin-border);
+}
+.settings-block-head {
+  margin-bottom: 14px;
+}
+.settings-block-head p,
+.settings-card-note {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.settings-card > .settings-card-note {
+  padding: 0 18px 14px;
+}
+.settings-card-head > .cb-segmented-field {
+  flex: 0 0 210px;
+}
+.settings-aside .preview-controls,
+.cb-preview-over .preview-controls {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+/* The page gives these blocks their edges: their own were for the former accordion. */
+.settings-main .admin-login-method-hints {
+  margin-bottom: 16px;
+  padding: 0;
+}
+.settings-main .admin-login-method-hints:not(:has(*)) {
+  display: none;
+}
+.settings-program .admin-settings-field-groups {
+  padding: 0;
+}
+.settings-program {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.settings-card .setting-line.admin-setting {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: 8px 20px;
+  min-height: 60px;
+  padding: 11px 18px;
+  border: 0;
+  scroll-margin: 60px;
+}
+.settings-card .setting-line + .setting-line,
+.settings-card-rare > .setting-line:first-child,
+.settings-card > :not(.settings-card-head) + .setting-line.admin-setting {
+  border-top: 1px solid var(--admin-border);
+}
+.settings-card .setting-line.is-switch {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.settings-card .setting-line.admin-setting--full-width {
+  grid-template-columns: minmax(0, 1fr);
+}
+.setting-line .admin-setting-meta {
+  gap: 2px;
+}
+.setting-line .admin-setting-meta strong {
+  font-size: 14px;
+}
+.setting-line .admin-setting-meta small {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.setting-line .setting-line-key {
+  color: var(--admin-dim);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.setting-line .admin-setting-meta .setting-line-warning {
+  color: var(--warning-text);
+}
+.setting-line .admin-setting-control {
+  justify-content: flex-end;
+}
+.setting-line .admin-setting-control > :is(.input, .textarea, .admin-setting-textarea) {
+  flex: 1 1 160px;
+}
+.setting-line .admin-setting-control > .admin-setting-select {
+  flex: 1 1 160px;
+}
+.settings-card .setting-line.has-back {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 320px);
+}
+.settings-card .setting-line.is-switch.has-back {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.settings-card .setting-line.admin-setting--full-width.has-back {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.setting-line.admin-setting--full-width.has-back > .admin-setting-control {
+  grid-column: 1 / -1;
+}
+.setting-line-back.admin-btn {
+  padding-inline: 8px;
+  color: var(--admin-muted);
+  font-size: 12.5px;
+}
+
+.settings-card-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-top: 1px solid var(--admin-border);
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-card > .settings-card-more:first-child {
+  border-top: 0;
+}
+.settings-card-more:hover {
+  color: var(--admin-text);
+}
+.settings-card-more:focus-visible {
+  outline: 2px solid var(--admin-ring, var(--accent));
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+.settings-card-more svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+.settings-card-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.settings-card-more small {
+  color: color-mix(in srgb, var(--accent) 70%, var(--admin-text));
+  font-weight: 400;
+}
+
+.settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.settings-table :is(th, td) {
+  padding: 8px;
+  border-top: 1px solid var(--admin-border);
+  text-align: left;
+}
+.settings-table :is(th, td):first-child {
+  padding-left: 18px;
+}
+.settings-table :is(th, td):last-child {
+  padding-right: 18px;
+}
+.settings-table thead th {
+  color: var(--admin-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.settings-card > .settings-table:first-child thead th {
+  border-top: 0;
+}
+.settings-table tbody th {
+  min-width: 92px;
+  font-weight: 600;
+}
+.settings-table [data-settings-anchor]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+
+@container settings-main (max-width: 640px) {
+  .settings-card .setting-line.has-back {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 240px);
+  }
+  .settings-card .setting-line:not(.has-back, .is-switch, .admin-setting--full-width) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 240px);
+  }
+}
+@container settings-main (max-width: 520px) {
+  .settings-card .setting-line:not(.is-switch, .admin-setting--full-width) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-card .setting-line.has-back:not(.is-switch) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .setting-line.has-back:not(.is-switch) > .admin-setting-control {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1023px) {
+  .settings-page {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 0 20px;
+  }
+}
+/* A phone shows the list of screens or one of them. */
+@media (max-width: 759px) {
+  .settings-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-page.is-list > .settings-main,
+  .settings-page:not(.is-list) > .settings-rail {
+    display: none;
+  }
+  .settings-rail {
+    position: static;
+    max-height: none;
+  }
+  .settings-page .settings-rail > nav.cb-rail {
+    padding: 0;
+  }
+  .settings-page .settings-rail .cb-rail-item {
+    grid-template-columns: 22px minmax(0, 1fr) 16px;
+    min-height: 58px;
+    padding-inline: 6px;
+  }
+  .settings-page .settings-rail .cb-rail-item[aria-current] {
+    background: transparent;
+  }
+  .settings-page .settings-rail .cb-rail-item > .cb-rail-go {
+    display: block;
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .settings-to-list.admin-btn {
+    display: inline-flex;
+  }
+  .settings-screen-head h2 {
+    font-size: 20px;
+  }
+  .settings-preview-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .settings-bar {
+    flex-wrap: wrap;
+  }
+  .settings-bar .admin-settings-search {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-card-more svg {
+    transition: none;
+  }
+}

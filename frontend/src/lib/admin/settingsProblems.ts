@@ -1,0 +1,51 @@
+import { settingsPathMatches, settingsPathToken } from "./settingsSections";
+import type { PaymentProvider } from "./settingsPayments";
+import type { SettingsScreenId } from "./settingsLayout";
+import type { HealthAlert } from "./stores/healthStore";
+
+/**
+ * Where a problem the server reports is put right: a screen and the setting on it. What only
+ * `.env` or the server itself can fix (the bot's token, Redis, the proxy) has no place here.
+ */
+const PLACES: Record<string, { screen: SettingsScreenId; setting?: string }> = {
+  provider_not_configured: { screen: "payments" },
+  provider_webhook_needs_base_url: { screen: "payments" },
+  no_payment_methods: { screen: "payments" },
+  mini_app_url_missing: { screen: "general", setting: "SUBSCRIPTION_MINI_APP_URL" },
+  mini_app_url_not_https: { screen: "general", setting: "SUBSCRIPTION_MINI_APP_URL" },
+  smtp_incomplete: { screen: "email", setting: "SMTP_HOST" },
+  panel_api_not_configured: { screen: "remnawave", setting: "PANEL_API_URL" },
+  panel_api_unreachable: { screen: "remnawave", setting: "PANEL_API_URL" },
+  subscription_page_config_invalid: { screen: "connection" },
+};
+
+/** The spec the alert is about: `provider_not_configured:platega_sbp`. */
+function specOf(alert: HealthAlert): string {
+  return alert.message_key.startsWith("provider_") ? String(alert.id).split(":")[1] || "" : "";
+}
+
+export function problemScreen(alert: HealthAlert): SettingsScreenId | undefined {
+  return PLACES[alert.message_key]?.screen;
+}
+
+/** The address to open and the setting to lead to on it. */
+export function problemTarget(alert: HealthAlert): { path: string[]; setting?: string } | null {
+  const place = PLACES[alert.message_key];
+  if (!place) return null;
+  const spec = specOf(alert);
+  if (spec) return { path: ["payments", spec.split("_")[0]] };
+  return { path: [place.screen], setting: place.setting };
+}
+
+/** A payment system the server cannot take money with: on, but without its keys. */
+export function providerBroken(provider: PaymentProvider, alerts: readonly HealthAlert[]): boolean {
+  const own = settingsPathToken(provider.id).replace(/-/g, "");
+  return alerts.some((alert) => {
+    const spec = specOf(alert);
+    if (!spec) return false;
+    return (
+      settingsPathToken(spec).replace(/-/g, "").startsWith(own) ||
+      settingsPathMatches(alert.params?.provider, provider.id)
+    );
+  });
+}

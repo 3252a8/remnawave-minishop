@@ -94,18 +94,14 @@ for (const width of [1440, 390]) {
   test(`account cleanup starts disabled with 30-day rules at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/demo/runtime/admin/settings/system?theme_preview=dark");
-    const card = page.locator(".admin-settings-subsection").filter({
-      has: page.locator('[data-settings-anchor="settings-subsection:system:account_cleanup"]'),
-    });
-    const trigger = card.locator(".admin-settings-subsection-trigger");
-    if ((await trigger.getAttribute("data-state")) === "closed") await trigger.click();
+    // The former address of the group leads to its card.
+    const card = page.locator('[data-settings-block="account-cleanup"]');
+    await expect(card).toBeInViewport();
     const switches = card.getByRole("switch");
     await expect(switches).toHaveCount(3);
     for (const control of await switches.all()) await expect(control).not.toBeChecked();
     for (const key of ["UNUSED_ACCOUNTS_NO_TRIAL_DAYS", "UNUSED_ACCOUNTS_UNUSED_TRIAL_DAYS"]) {
-      const row = card.locator(".admin-setting").filter({
-        has: page.getByText(key, { exact: true }),
-      });
+      const row = card.locator(`[data-settings-anchor="settings-field:${key}"]`);
       await expect(row.locator("input")).toHaveValue("30");
     }
   });

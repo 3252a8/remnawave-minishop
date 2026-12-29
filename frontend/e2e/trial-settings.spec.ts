@@ -132,8 +132,8 @@ for (const width of [1280, 390]) {
       await page.goto("/demo/runtime/admin/settings/referral?theme_preview=dark");
 
       const copy = locales[language];
-      const content = page.locator("#admin-settings-section-referral");
-      const trigger = page.locator('[aria-controls="admin-settings-section-referral"]');
+      const content = page.locator('[data-settings-program="referral"]');
+      const trigger = page.locator('[data-settings-tab="partner"]');
       const giftRow = content.locator(".admin-setting").filter({
         has: page.getByText("REFERRAL_GIFT_ACTIVATION_ENABLED", { exact: true }),
       });
@@ -144,7 +144,7 @@ for (const width of [1280, 390]) {
       });
       const reset = giftRow.getByRole("button", { name: copy.admin_reset, exact: true });
       const saving = page.getByRole("button", { name: copy.admin_saving, exact: true });
-      const save = page.getByRole("main").last().getByRole("button", {
+      const save = page.locator("header").getByRole("button", {
         name: copy.admin_save,
         exact: true,
       });
@@ -163,22 +163,22 @@ for (const width of [1280, 390]) {
 
       await giftSwitch.click();
       await expect(giftSwitch).not.toBeChecked();
-      await expect(save).toBeVisible();
+      await expect(save).toBeEnabled();
       await reset.click();
       await expect(giftSwitch).toBeChecked();
       await expect(reset).toHaveCount(0);
-      await expect(save).toHaveCount(0);
+      await expect(save).toBeDisabled();
 
       await giftSwitch.focus();
       await page.keyboard.press("Space");
       await expect(giftSwitch).not.toBeChecked();
       await save.click();
       await expect(saving).toHaveCount(0);
-      await expect(save).toHaveCount(0);
+      await expect(save).toBeDisabled();
       await expect(content).toBeVisible();
       await trigger.click();
       await expect(content).toHaveCount(0);
-      await trigger.click();
+      await page.locator('[data-settings-tab="referral"]').click();
       await expect(giftSwitch).not.toBeChecked();
       await expect(reset).toHaveCount(0);
 
@@ -186,7 +186,7 @@ for (const width of [1280, 390]) {
       await expect(giftSwitch).toBeChecked();
       await reset.click();
       await expect(giftSwitch).not.toBeChecked();
-      await expect(save).toHaveCount(0);
+      await expect(save).toBeDisabled();
 
       const bounds = await giftSwitch.boundingBox();
       expect(bounds).not.toBeNull();
@@ -205,11 +205,11 @@ for (const width of [1280, 390]) {
       await giftSwitch.click();
       await save.click();
       await expect(saving).toHaveCount(0);
-      await expect(save).toHaveCount(0);
+      await expect(save).toBeDisabled();
       await expect(content).toBeVisible();
       await trigger.click();
       await expect(content).toHaveCount(0);
-      await trigger.click();
+      await page.locator('[data-settings-tab="referral"]').click();
       await expect(giftSwitch).toBeChecked();
       expect(errors).toEqual([]);
     });
@@ -230,8 +230,8 @@ for (const width of [1280, 390]) {
       await page.goto("/demo/runtime/admin/settings/referral?theme_preview=dark");
 
       const copy = locales[language];
-      const content = page.locator("#admin-settings-section-referral");
-      const trigger = page.locator('[aria-controls="admin-settings-section-referral"]');
+      const content = page.locator('[data-settings-program="referral"]');
+      const trigger = page.locator('[data-settings-tab="partner"]');
       const trialRow = content.locator(".admin-setting").filter({
         has: page.getByText("REFERRAL_WELCOME_BONUS_ADDS_TO_TRIAL", { exact: true }),
       });
@@ -242,7 +242,7 @@ for (const width of [1280, 390]) {
       });
       const reset = trialRow.getByRole("button", { name: copy.admin_reset, exact: true });
       const saving = page.getByRole("button", { name: copy.admin_saving, exact: true });
-      const save = page.getByRole("main").last().getByRole("button", {
+      const save = page.locator("header").getByRole("button", {
         name: copy.admin_save,
         exact: true,
       });
@@ -260,22 +260,22 @@ for (const width of [1280, 390]) {
 
       await trialSwitch.click();
       await expect(trialSwitch).toBeChecked();
-      await expect(save).toBeVisible();
+      await expect(save).toBeEnabled();
       await reset.click();
       await expect(trialSwitch).not.toBeChecked();
       await expect(reset).toHaveCount(0);
-      await expect(save).toHaveCount(0);
+      await expect(save).toBeDisabled();
 
       await trialSwitch.focus();
       await page.keyboard.press("Space");
       await expect(trialSwitch).toBeChecked();
       await save.click();
       await expect(saving).toHaveCount(0);
-      await expect(save).toHaveCount(0);
+      await expect(save).toBeDisabled();
       await expect(content).toBeVisible();
       await trigger.click();
       await expect(content).toHaveCount(0);
-      await trigger.click();
+      await page.locator('[data-settings-tab="referral"]').click();
       await expect(trialSwitch).toBeChecked();
       await expect(reset).toHaveCount(0);
 
@@ -315,8 +315,8 @@ for (const width of [1280, 390]) {
         name: copy.admin_settings_search_aria,
         exact: true,
       });
-      const content = page.locator("#admin-settings-section-referral");
-      const trigger = page.locator('[aria-controls="admin-settings-section-referral"]');
+      const content = page.locator('[data-settings-program="referral"]');
+      const trigger = page.locator('[data-settings-tab="partner"]');
       const labels = new Map<string, string>();
       for (const key of REFERRAL_SETTING_KEYS) {
         const row = content.locator(".admin-setting").filter({

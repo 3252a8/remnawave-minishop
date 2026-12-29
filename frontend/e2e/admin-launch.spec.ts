@@ -15,7 +15,7 @@ test("the root opens admin by default and the setting can restore the user accou
   await expect(page).toHaveURL(/\/demo\/runtime\/settings$/);
 
   await page.goto("/demo/runtime/admin/settings/general");
-  const setting = page.getByRole("switch", { name: "Открывать админ-панель при запуске" });
+  const setting = page.getByRole("switch", { name: "Администратору сразу открывать админку" });
   await expect(setting).toBeChecked();
   await setting.click();
   const save = page.locator("header").getByRole("button", { name: "Сохранить", exact: true });

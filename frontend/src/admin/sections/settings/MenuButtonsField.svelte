@@ -396,6 +396,7 @@
 <style>
   .menu-buttons-editor {
     display: grid;
+    container: menu-buttons / inline-size;
     width: 100%;
     gap: 12px;
   }
@@ -483,15 +484,8 @@
     margin: 0;
   }
 
-  @media (max-width: 1050px) {
-    :global(.menu-buttons-row) {
-      grid-template-columns:
-        24px minmax(210px, 1.1fr) minmax(180px, 1.2fr) minmax(160px, 0.9fr) minmax(180px, 1.2fr)
-        minmax(140px, 0.8fr) auto;
-    }
-  }
-
-  @media (max-width: 720px) {
+  /* The editor may stand beside a preview: its own width decides, not the window's. */
+  @container menu-buttons (max-width: 1060px) {
     :global(.menu-buttons-row) {
       grid-template-columns: 1fr;
     }

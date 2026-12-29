@@ -3,7 +3,7 @@
 // Static entries cover customer-cabinet screens, mock scenarios, detail pages
 // and dialogs. Admin sections are discovered at runtime from the sidebar, and
 // every entry with `discover` is expanded into one variant per tab or
-// accordion group it renders, so new sections and tabs are captured without
+// settings screen it renders, so new sections and tabs are captured without
 // editing this file.
 //
 // Entry fields:
@@ -11,7 +11,7 @@
 //   url        path below /demo/runtime (query string allowed)
 //   steps      optional interactions before the shot:
 //              { click: selector, nth?: number } | { wait: ms } | { press: key }
-//   discover   "tabs" (role=tab triggers with data-value) | "accordions"
+//   discover   "tabs" (role=tab triggers with data-value) | "settings"
 //   viewports  limit to some viewports (default: all requested)
 //   fullPage   false = viewport-only shot (menus, drawers)
 //
@@ -423,7 +423,7 @@ export function staticScreens(adminSections) {
     screens.push({
       id: `admin.${section}`,
       url: `/admin/${section}`,
-      discover: section === "settings" ? "accordions" : "tabs",
+      discover: section === "settings" ? "settings" : "tabs",
     });
   }
   for (const [id, url, extra] of adminScreens) screens.push({ id, url, ...extra });
