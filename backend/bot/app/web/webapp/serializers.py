@@ -41,6 +41,7 @@ from bot.services.referral_traffic import (
 )
 from bot.services.referral_welcome_trial import referral_welcome_trial_bonus_days
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.services.subscription_service_impl.profile import ProfileSubscription
 from bot.services.telegram_notifications import (
     TELEGRAM_NOTIFICATIONS_ENABLED,
     normalize_telegram_notification_status,
@@ -57,7 +58,6 @@ from config.document_help import help_is_enabled
 from config.menu_buttons import public_menu_buttons
 from config.settings import Settings
 from config.subscription_guides_config import subscription_guides_available
-from config.tariffs_config import default_currency_key_for_settings, payment_currency_code
 from config.webapp_themes_config import public_themes_catalog_payload
 from db.balance_renewal import GRANT_PROVIDERS, renewal_provider
 from db.dal import payment_dal, subscription_dal, support_dal, user_dal
@@ -96,7 +96,11 @@ from .serializers_billing_options import (
     _serialize_trial_payment_plan,
     _traffic_percent,
 )
-from .serializers_checkout import attach_checkout_pricing_context_to_plans
+from .serializers_checkout import (
+    _attach_hwid_renewal_quotes_to_plans,
+    _webapp_iso_datetime,
+    attach_checkout_pricing_context_to_plans,
+)
 from .serializers_payments import _serialize_pending_promo_payment
 from .serializers_plans import _serialize_plans
 from .serializers_subscription import checkout_subscription_fields, serialize_inactive_subscription
@@ -197,7 +201,9 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
     refresh_external = str(request.query.get("fresh", "")).lower() in {"1", "true", "yes", "on"}
 
     async with async_session_factory() as session:
-        db_user = await user_dal.get_user_by_id(session, user_id)
+        db_user = await user_dal.get_user_by_id(
+            session, user_id, with_suspension=not refresh_external
+        )
         if not db_user or db_user.is_banned:
             raise web.HTTPForbidden(
                 text=json.dumps({"ok": False, "error": "access_denied"}),
@@ -227,8 +233,10 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             )
 
         with performance_phase("subscription"):
+            # A panel refresh can replace the active subscription or clear its linkage.
+            profile = None if refresh_external else await ProfileSubscription.load(session, db_user)
             active = await subscription_service.get_active_subscription_details(
-                session, user_id, prefer_local=not refresh_external
+                session, user_id, prefer_local=not refresh_external, profile=profile
             )
         partner_program = PartnerProgramService(settings)
         await partner_program.auto_enroll_user(session, user=db_user)
@@ -277,9 +285,9 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             else 0
         )
         balance_payload = await UserBalanceService(settings).snapshot(session, user_id=user_id)
-        active_sub, last_sub = await subscription_dal.get_active_and_last_subscriptions(
-            session, user_id, db_user.panel_user_uuid
-        )
+        if profile is None:
+            profile = await ProfileSubscription.load(session, db_user)
+        active_sub, last_sub = profile.active, profile.last
         (
             referral_welcome_days,
             referral_welcome_telegram_required_reason,
@@ -361,18 +369,19 @@ async def _build_user_payload(request: web.Request, user_id: int) -> dict[str, A
             user_id=user_id,
             settings=settings,
             active=active,
-            local_sub=active_sub,
+            profile=profile,
             plans=plans_payload,
         )
         await attach_checkout_pricing_context_to_plans(
             session,
             settings,
             local_sub=active_sub,
+            profile=profile,
             plans=plans_payload,
         )
         with performance_phase("avatar"):
             avatar = await _ensure_cached_telegram_avatar(
-                request, session, db_user, allow_fetch=refresh_external
+                request, session, db_user, allow_fetch=refresh_external, metadata_only=True
             )
         external_identities = (
             (
@@ -871,109 +880,11 @@ def _serialize_subscription(
     }
 
 
-def _webapp_iso_datetime(value: Any | None) -> str | None:
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        normalized = value if value.tzinfo else value.replace(tzinfo=UTC)
-        return normalized.isoformat()
-    return str(value)
-
-
 def _webapp_reset_date_text(value: Any | None, lang: str) -> str | None:
     parsed = parse_panel_datetime(value)
     if parsed is None:
         return None
     return format_traffic_reset_date(parsed, lang)
-
-
-def _webapp_datetime_text(value: Any | None) -> str | None:
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        normalized = value if value.tzinfo else value.replace(tzinfo=UTC)
-        return normalized.strftime("%d.%m.%Y %H:%M")
-    return str(value)
-
-
-async def _attach_hwid_renewal_quotes_to_plans(
-    session: AsyncSession,
-    subscription_service: SubscriptionService,
-    *,
-    user_id: int,
-    settings: Settings,
-    active: dict[str, Any] | None,
-    local_sub: Any | None,
-    plans: list[dict[str, Any]],
-) -> None:
-    quote_method = getattr(subscription_service, "quote_hwid_device_renewal_for_subscription", None)
-    if not callable(quote_method):
-        return
-    if not active or not local_sub or not settings.tariffs_config:
-        return
-    if not active.get("end_date") or int(active.get("extra_hwid_devices") or 0) <= 0:
-        return
-
-    default_currency = default_currency_key_for_settings(settings)
-    default_currency_code = payment_currency_code(default_currency)
-    for plan in plans:
-        if str(plan.get("sale_mode") or "subscription") != "subscription":
-            continue
-        target_tariff_key = str(plan.get("tariff_key") or "").strip()
-        if not target_tariff_key:
-            continue
-        try:
-            months = int(plan.get("period_key", plan.get("months")) or 0)
-        except (TypeError, ValueError):
-            continue
-        if months <= 0:
-            continue
-        try:
-            currency_quote = await quote_method(
-                session,
-                user_id=user_id,
-                target_tariff_key=target_tariff_key,
-                months=months,
-                currency=default_currency,
-            )
-            stars_quote = await quote_method(
-                session,
-                user_id=user_id,
-                target_tariff_key=target_tariff_key,
-                months=months,
-                currency="stars",
-            )
-        except Exception:
-            logger.exception(
-                "Failed to quote HWID renewal for plan %s/%s",
-                target_tariff_key,
-                months,
-            )
-            continue
-        quote = currency_quote or stars_quote
-        if not quote:
-            continue
-        valid_from = quote.get("valid_from")
-        valid_until = quote.get("valid_until")
-        active_until = quote.get("active_until")
-        renewal = {
-            "available": True,
-            "device_count": int(quote.get("device_count") or 0),
-            "price": float(currency_quote.get("price") if currency_quote else 0),
-            "currency": default_currency_code,
-            "valid_from": _webapp_iso_datetime(valid_from),
-            "valid_from_text": _webapp_datetime_text(valid_from),
-            "valid_until": _webapp_iso_datetime(valid_until),
-            "valid_until_text": _webapp_datetime_text(valid_until),
-            "active_until": _webapp_iso_datetime(active_until),
-            "active_until_text": _webapp_datetime_text(active_until),
-            "pricing_period_months": quote.get("pricing_period_months"),
-            "pricing_period_days": quote.get("pricing_period_days"),
-            "traffic_bonus_gb": float(quote.get("traffic_bonus_gb") or 0),
-        }
-        if stars_quote and int(stars_quote.get("price") or 0) > 0:
-            renewal["stars_price"] = int(stars_quote["price"])
-        plan["hwid_renewal"] = renewal
 
 
 def _build_install_share_link(

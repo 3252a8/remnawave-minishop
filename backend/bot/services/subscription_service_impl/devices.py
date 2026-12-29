@@ -21,6 +21,7 @@ from db.models import Subscription
 
 from ._typing import SubscriptionServiceMixinContract
 from .hwid_limits import resolve_hwid_base_limit
+from .profile import ProfileSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -497,6 +498,7 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         months: int,
         currency: str = "rub",
         now: datetime | None = None,
+        profile: ProfileSubscription | None = None,
     ) -> dict[str, Any] | None:
         if not self.settings.MY_DEVICES_SECTION_ENABLED:
             logger.info(
@@ -514,7 +516,12 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         from db.dal.tariff_read_batch import current_tariff_read_batch
 
         batch = current_tariff_read_batch(session)
-        if batch and batch.renewal_subscriptions is not None:
+        if profile is not None:
+            if profile.user.user_id != user_id:
+                raise ValueError("A renewal preview must belong to the requested account")
+            sub = profile.active
+            now = profile.at
+        elif batch and batch.renewal_subscriptions is not None:
             sub = batch.renewal_subscriptions.get(user_id)
         else:
             db_user = await user_dal.get_user_by_id(session, user_id)
@@ -550,10 +557,12 @@ class HwidDeviceMixin(SubscriptionServiceMixinContract):
         if base_hwid_limit in (None, 0):
             return None
 
-        entitlement_summary = await tariff_dal.get_hwid_device_entitlement_summary(
-            session,
-            subscription_id=sub.subscription_id,
-            at=now,
+        entitlement_summary = (
+            await profile.hwid_summary(session)
+            if profile is not None
+            else await tariff_dal.get_hwid_device_entitlement_summary(
+                session, subscription_id=sub.subscription_id, at=now
+            )
         )
         active_devices = int(entitlement_summary.get("active_devices") or 0)
         if active_devices <= 0:

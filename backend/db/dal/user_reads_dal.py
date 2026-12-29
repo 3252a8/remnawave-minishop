@@ -4,13 +4,14 @@ Split out of ``user_dal`` (which re-exports everything here for
 compatibility); keep this module free of mutations.
 """
 
-from typing import Any
+from datetime import datetime
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import func, literal, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy.orm import undefer
+from sqlalchemy.orm import InstrumentedAttribute, load_only, undefer
 from sqlalchemy.sql.elements import ColumnElement
 
 from ..models import (
@@ -130,8 +131,13 @@ async def get_user_by_telegram_id(
 async def get_user_telegram_avatar(
     session: AsyncSession,
     user_id: int,
+    *,
+    metadata_only: bool = False,
 ) -> UserTelegramAvatar | None:
     stmt = select(UserTelegramAvatar).where(UserTelegramAvatar.user_id == user_id)
+    if metadata_only:
+        updated_at = cast(InstrumentedAttribute[datetime], UserTelegramAvatar.updated_at)
+        stmt = stmt.options(load_only(updated_at, raiseload=True))
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
 

@@ -288,8 +288,11 @@ async def _ensure_cached_telegram_avatar(
     *,
     force_refresh: bool = False,
     allow_fetch: bool = True,
+    metadata_only: bool = False,
 ) -> UserTelegramAvatar | None:
-    avatar = await user_dal.get_user_telegram_avatar(session, int(user.user_id))
+    avatar = await user_dal.get_user_telegram_avatar(
+        session, int(user.user_id), metadata_only=metadata_only
+    )
     telegram_id = _telegram_id_for_user(user)
     if not telegram_id or not allow_fetch:
         return avatar

@@ -40,13 +40,23 @@ class EndedSubscriptionCheckoutTests(IsolatedAsyncioTestCase):
         details = None if ended and not fresh else {"end_date": sub.end_date}
         attach = AsyncMock(side_effect=_Stop)
         welcome = AsyncMock(return_value=(0, None))
-        user = SimpleNamespace(is_banned=False, panel_user_uuid="panel-user", language_code="ru")
+        user = SimpleNamespace(
+            user_id=42, is_banned=False, panel_user_uuid="panel-user", language_code="ru"
+        )
         session = AsyncMock()
         factory = AsyncMock()
         factory.__aenter__.return_value = session
         factory.__aexit__.return_value = False
         service = AsyncMock()
         service.get_active_subscription_details.return_value = details
+
+        async def current_subscription(*args: object) -> SimpleNamespace | None:
+            # A refresh can change the active row. Do not select it for checkout
+            # until the panel has reconciled the subscription.
+            if fresh:
+                service.get_active_subscription_details.assert_awaited_once()
+            return None if ended else sub
+
         partner = AsyncMock()
         settings = SimpleNamespace(
             referral_settings=None,
@@ -102,7 +112,7 @@ class EndedSubscriptionCheckoutTests(IsolatedAsyncioTestCase):
             patch.object(
                 subscription_dal,
                 "get_active_subscription_by_user_id",
-                AsyncMock(return_value=None if ended else sub),
+                AsyncMock(side_effect=current_subscription),
             ),
             patch.object(
                 subscription_dal, "get_latest_subscription_by_user_id", AsyncMock(return_value=sub)
@@ -121,6 +131,10 @@ class EndedSubscriptionCheckoutTests(IsolatedAsyncioTestCase):
             )
         assert attach.await_args is not None
         assert welcome.await_args is not None
+        profile = attach.await_args.kwargs["profile"]
+        details_profile = service.get_active_subscription_details.await_args.kwargs["profile"]
+        self.assertIs(details_profile, None if fresh else profile)
+        self.assertIs(profile.user, user)
         return {
             "sub": attach.await_args.kwargs["local_sub"],
             "assigned": plans.call_args.kwargs["assigned_tariff_key"],

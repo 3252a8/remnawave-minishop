@@ -23,15 +23,27 @@ from db.dal import subscription_dal, tariff_dal, user_dal
 from ._typing import SubscriptionServiceMixinContract
 from .entitlement_helpers import subscription_is_trial
 from .hwid_limits import resolve_hwid_base_limit
+from .profile import ProfileSubscription
 
 logger = logging.getLogger(__name__)
 
 
 class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
     async def get_active_subscription_details(
-        self, session: AsyncSession, user_id: int, *, prefer_local: bool = False
+        self,
+        session: AsyncSession,
+        user_id: int,
+        *,
+        prefer_local: bool = False,
+        profile: ProfileSubscription | None = None,
     ) -> dict[str, Any] | None:
-        db_user = await user_dal.get_user_by_id(session, user_id, with_suspension=True)
+        if profile is not None and (not prefer_local or profile.user.user_id != user_id):
+            raise ValueError("A local profile must belong to the requested account")
+        db_user = (
+            profile.user
+            if profile is not None
+            else await user_dal.get_user_by_id(session, user_id, with_suspension=True)
+        )
         if not db_user or not db_user.panel_user_uuid:
             logger.info(
                 "User %s not found in DB or no panel_user_uuid for 'my_subscription'.", user_id
@@ -42,8 +54,12 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             return None
 
         panel_user_uuid = db_user.panel_user_uuid
-        local_active_sub = await subscription_dal.get_active_subscription_by_user_id(
-            session, user_id, panel_user_uuid
+        local_active_sub = (
+            profile.active
+            if profile is not None
+            else await subscription_dal.get_active_subscription_by_user_id(
+                session, user_id, panel_user_uuid
+            )
         )
         if prefer_local:
             if local_active_sub is None:
@@ -53,8 +69,12 @@ class SubscriptionLifecycleDetailsMixin(SubscriptionServiceMixinContract):
             )
             # Purchases and scheduled device renewals are local, authoritative
             # entitlements; a fast profile must still expose them immediately.
-            entitlement = await tariff_dal.get_hwid_device_entitlement_summary(
-                session, subscription_id=local_active_sub.subscription_id, at=datetime.now(UTC)
+            entitlement = (
+                await profile.hwid_summary(session)
+                if profile is not None
+                else await tariff_dal.get_hwid_device_entitlement_summary(
+                    session, subscription_id=local_active_sub.subscription_id, at=datetime.now(UTC)
+                )
             )
             extra = int(entitlement.get("active_devices") or 0)
             until = entitlement.get("active_until")
