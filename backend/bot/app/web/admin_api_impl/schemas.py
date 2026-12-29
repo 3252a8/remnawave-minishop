@@ -102,6 +102,7 @@ from .stats_schemas import AdminAudienceSnapshotOut as AdminAudienceSnapshotOut
 from .stats_schemas import AdminPanelSyncOut as AdminPanelSyncOut
 from .stats_schemas import AdminRenewalForecastOut as AdminRenewalForecastOut
 from .stats_schemas import AdminRenewalMonthOut as AdminRenewalMonthOut
+from .stats_schemas import AdminRenewalResultOut as AdminRenewalResultOut
 from .stats_schemas import AdminRenewalWindowOut as AdminRenewalWindowOut
 from .stats_schemas import AdminStatsOut as AdminStatsOut
 from .subscription_plan_schemas import AdminActiveTariffOut as AdminActiveTariffOut

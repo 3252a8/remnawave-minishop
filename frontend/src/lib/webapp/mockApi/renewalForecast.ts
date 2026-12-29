@@ -13,6 +13,11 @@ export function mockRenewalForecast() {
       { days: 30, external: "30400" },
       { days: 90, external: "91700" },
     ],
+    history: [
+      { month: month(-1), expected: "24600", received: "29150" },
+      { month: month(-2), expected: "22900", received: "21480" },
+      { month: month(-3), expected: "19300", received: "22710" },
+    ],
     months: [
       {
         month: month(0),
