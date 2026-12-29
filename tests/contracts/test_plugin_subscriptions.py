@@ -6,7 +6,7 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from bot.infra import events
-from bot.plugins import PluginContext
+from bot.plugins import PluginContext, subscriptions
 from bot.plugins.capabilities import CORE_PLUGIN_CAPABILITIES
 from bot.plugins.subscriptions import SubscriptionOperationError
 from bot.services import subscription_suspension as transitions
@@ -65,6 +65,10 @@ class PluginSubscriptions(unittest.IsolatedAsyncioTestCase):
         self.api = ctx.require_subscription_management()
         self.emitted = self.enterContext(patch.object(events, "emit_model", AsyncMock()))
         self.enterContext(patch.object(transitions, "invalidate_subscription_views", AsyncMock()))
+        # Device limits and link reissues use the binding imported by the plugin.
+        self.invalidate = self.enterContext(
+            patch.object(subscriptions, "invalidate_subscription_views", AsyncMock())
+        )
 
     async def test_history_and_transitions(self):
         assert CORE_PLUGIN_CAPABILITIES["subscription_management"] == 1
@@ -129,7 +133,9 @@ class PluginSubscriptions(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(SubscriptionOperationError, "panel_update_failed"):
                 await self.api.set_device_limit(-7, 2, 4)
             assert (await self.api.get(-7, 2)).hwid_device_limit is None
+            self.invalidate.assert_not_awaited()
             assert await self.api.set_device_limit(-7, 2, 4) == 6
+            self.invalidate.assert_awaited_once_with(self.service.settings, -7)
             assert (await self.api.get(-7, 2)).hwid_device_limit == 4
         with self.assertRaisesRegex(SubscriptionOperationError, "subscription_not_current"):
             await self.api.reissue_link(-7, 1)
