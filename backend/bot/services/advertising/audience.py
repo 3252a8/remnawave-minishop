@@ -158,12 +158,10 @@ def audience_query(
                 cast(rows.c.utm_json, postgresql.JSONB)[key].astext == filters[key]
             )
     compiled = statement.compile(dialect=postgresql.dialect(paramstyle="named"))
-    sql = str(compiled)
-    params: dict[str, Any] = {}
-    for key, value in compiled.params.items():
-        name = f"{namespace}_{key}"
-        sql = re.sub(rf":{re.escape(key)}(?![a-zA-Z0-9_])", ":" + name, sql)
-        params[name] = value
+    # Consumers embed this fragment in text(). Parentheses separate each bind
+    # from PostgreSQL's ::type cast so text() can parse the full parameter name.
+    sql = re.sub(r"(?<![:\w]):(\w+)", rf"(:{namespace}_\1)", str(compiled))
+    params = {f"{namespace}_{key}": value for key, value in compiled.params.items()}
     return AdvertisingAudienceQuery(sql, params)
 
 

@@ -54,7 +54,7 @@
   версии шаблона виден строкой с кнопкой «Сбросить».
 - Для сборки интерфейса и документации из исходников теперь нужен npm 12.2.3. В Docker-образах сборки и CI он устанавливается автоматически. [9da4b5f0](https://gitlab.com/3252a8/remnawave-minishop/-/commit/9da4b5f0fc164865a223f8351788d41e9c8863a2) [45f6d9ed](https://gitlab.com/3252a8/remnawave-minishop/-/commit/45f6d9ed09cd82cbcefd96f9a1dc9fab0111d51e)
 - При разработке интерфейса TypeScript 7 проверяет типы в шаблонах Svelte. Предупреждения `svelte-check`, в том числе об устаревших директивах, теперь останавливают проверку. [59bd6720](https://gitlab.com/3252a8/remnawave-minishop/-/commit/59bd6720d6d46224f0daf90c7a41f3509a8707cc)
-- Обновлены SQLAlchemy до 2.1.10, Svelte до 5.63.1 и Astro до 7.5.4. Модели базы данных получили явные типы. Для перехода на новую версию SQLAlchemy миграция данных не требуется.
+- Обновлены SQLAlchemy до 2.1.10, Svelte до 5.63.1 и Astro до 7.5.4. Модели базы данных получили явные типы. Для перехода на новую версию SQLAlchemy миграция данных не требуется. [6f395b89](https://gitlab.com/3252a8/remnawave-minishop/-/commit/6f395b89d02bda1e33ec8576574ea7e6a475b358)
 
 ### Исправлено
 
