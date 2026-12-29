@@ -10,6 +10,8 @@ describe("the shop's icons", () => {
 
   it("draws a known name only", () => {
     expect(iconByName("CreditCard")).toBeTruthy();
+    expect(iconByName(" CreditCard ")).toBe(iconByName("CreditCard"));
+    for (const name of ICON_NAMES) expect(typeof iconByName(name)).toBe("function");
     for (const name of ["", null, "NoSuchIcon", "provider-logo", "toString"])
       expect(iconByName(name)).toBeNull();
   });

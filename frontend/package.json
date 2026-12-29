@@ -1,5 +1,6 @@
 {
   "private": true,
+  "type": "module",
   "packageManager": "npm@12.2.3",
   "engines": {
     "node": ">=26"
@@ -30,8 +31,8 @@
     "format": "prettier --write \"src/**/*.{js,ts,svelte}\" \"scripts/**/*.mjs\"",
     "format:theme-demo": "prettier --write \"src/lib/webapp/mockApi/theme*.generated.json\"",
     "format:check": "prettier --check \"src/**/*.{js,ts,svelte}\" \"scripts/**/*.mjs\"",
-    "check:svelte": "svelte-check --tsconfig ./jsconfig.json --tsgo-experimental-api",
-    "typecheck:ts": "tsc --noEmit -p ./jsconfig.json",
+    "check:svelte": "svelte-check --tsconfig ./jsconfig.svelte.json --tsgo --fail-on-warnings",
+    "typecheck:ts": "tsc --noEmit --runExternalCode -p ./jsconfig.svelte.json",
     "typecheck:e2e": "tsc --noEmit -p ./e2e/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -51,6 +52,7 @@
     "@lucide/svelte": "^1.96.0",
     "@neodrag/svelte": "^2.3.3",
     "@playwright/test": "^1.66.1",
+    "@sveltejs/ts-content-mapper": "0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/svelte-query": "^6.4.13",
@@ -59,7 +61,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@types/node": "^26.6.12",
-    "@typescript/native-preview": "npm:typescript@7.1.2",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vincjo/datatables": "^2.8.1",
     "bits-ui": "^2.24.3",
     "class-variance-authority": "^0.7.1",

@@ -3,9 +3,8 @@
   import { Select } from "$components/ui/primitives.js";
   import { controlSizeClass, type ControlSize } from "$components/ui/controlSize";
   import { cn } from "$lib/utils.js";
-  import { dynamicComponent } from "$lib/../admin/adminLazyComponents";
   import type { Snippet } from "svelte";
-  import { SELECT_ITEM_ICONS, type SelectItemIcon } from "./selectItemIcons";
+  import { selectItemIcon, type SelectItemIcon } from "./selectItemIcons";
 
   type SelectItem = {
     value: string;
@@ -59,11 +58,7 @@
 
   const selected = $derived(items.find((item) => item.value === value));
 
-  function iconFor(name: string | undefined): unknown {
-    return name ? SELECT_ITEM_ICONS[name] : undefined;
-  }
-
-  const selectedIcon = $derived(multipleValues ? undefined : iconFor(selected?.icon));
+  const SelectedIcon = $derived(multipleValues ? undefined : selectItemIcon(selected?.icon));
   const triggerLabel = $derived(
     (multipleValues
       ? multipleValues
@@ -147,8 +142,7 @@
           style:background={selected.swatch}
           aria-hidden="true"
         ></span>{/if}
-      {#if selectedIcon}
-        {const SelectedIcon = $derived(dynamicComponent(selectedIcon))}
+      {#if SelectedIcon}
         <SelectedIcon size={14} class="admin-select-item-icon" />
       {/if}
       <span class="admin-select-value" title={multipleValues ? triggerLabel : undefined}
@@ -170,7 +164,7 @@
           {#if item.group && item.group !== items[index - 1]?.group}
             <div class="admin-select-group-label" aria-hidden="true">{item.group}</div>
           {/if}
-          {const itemIcon = $derived(iconFor(item.icon))}
+          {const ItemIcon = $derived(selectItemIcon(item.icon))}
           <Select.Item
             value={item.value}
             label={item.label}
@@ -182,8 +176,7 @@
                 style:background={item.swatch}
                 aria-hidden="true"
               ></span>{/if}
-            {#if itemIcon}
-              {const ItemIcon = $derived(dynamicComponent(itemIcon))}
+            {#if ItemIcon}
               <ItemIcon size={14} class="admin-select-item-icon" />
             {/if}
             <span>{item.label}</span>

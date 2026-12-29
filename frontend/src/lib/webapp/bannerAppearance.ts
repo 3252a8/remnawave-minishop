@@ -1,4 +1,4 @@
-import { getContext, setContext } from "svelte";
+import { createContext } from "svelte";
 import type { ApiClient } from "./publicApi";
 import type { CustomEmojiMediaLoader } from "$lib/richtext/types";
 
@@ -26,14 +26,13 @@ export function parseMaintenanceAppearance(value: unknown): BannerAppearance {
   }
   return empty;
 }
-const mediaKey = Symbol("banner-emoji-media");
+
+const [readMedia, setMedia, hasMedia] = createContext<CustomEmojiMediaLoader>();
 
 export function provideBannerMedia(apiBlob: ApiClient["apiBlob"]) {
-  setContext<CustomEmojiMediaLoader>(mediaKey, (id, signal) =>
-    apiBlob(`/home/banner-emoji/${encodeURIComponent(id)}`, { signal })
-  );
+  setMedia((id, signal) => apiBlob(`/home/banner-emoji/${encodeURIComponent(id)}`, { signal }));
 }
 
 export function getBannerMedia(): CustomEmojiMediaLoader | undefined {
-  return getContext<CustomEmojiMediaLoader | undefined>(mediaKey);
+  return hasMedia() ? readMedia() : undefined;
 }

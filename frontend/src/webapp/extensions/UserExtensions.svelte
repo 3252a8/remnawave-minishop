@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, setContext, untrack, type Snippet } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { innerWidth } from "svelte/reactivity/window";
   import { Button } from "$components/ui/index.js";
@@ -16,7 +16,7 @@
   import { pruneExtensionStyles } from "$lib/webapp/extensionStyles";
   import { stripRoutePrefix } from "$lib/webapp/routes";
   import { prefetchedOr } from "$lib/webapp/startupPrefetch";
-  import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
+  import { provideUserComposition, type UserCompositionContext } from "./compositionContext";
   import UserExtensionPoint from "./UserExtensionPoint.svelte";
   import UserExtensionSlot from "./UserExtensionSlot.svelte";
 
@@ -91,7 +91,7 @@
       return confirmed;
     },
   };
-  setContext(USER_COMPOSITION, composition);
+  provideUserComposition(composition);
   const pages = $derived(
     plugins.flatMap((plugin) =>
       (plugin.views || [])

@@ -1,7 +1,7 @@
 import type { PreviewTheme, PreviewThemeTokens } from "./types";
 // Windows 95 and ASCII are built from settings (builder.json); the server's
 // compiler writes their tokens and looks here (scripts/export_theme_builtins.py).
-import BUILTIN_THEMES from "./builtinThemes.generated.json";
+import BUILTIN_THEMES from "./builtinThemes.generated.json" with { type: "json" };
 
 export const DEFAULT_THEME_VARIANTS: Record<string, PreviewThemeTokens> = {
   dark: {

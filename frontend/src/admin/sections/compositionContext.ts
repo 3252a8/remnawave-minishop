@@ -1,4 +1,11 @@
+import { createContext } from "svelte";
 import type { AdminSectionComponentProps } from "./extensionTypes";
 
-export const ADMIN_COMPOSITION = Symbol("admin-ui-composition-v1");
 export type AdminCompositionContext = AdminSectionComponentProps;
+
+const [read, provideAdminComposition, has] = createContext<AdminCompositionContext>();
+export { provideAdminComposition };
+
+export function getAdminComposition(): AdminCompositionContext | undefined {
+  return has() ? read() : undefined;
+}

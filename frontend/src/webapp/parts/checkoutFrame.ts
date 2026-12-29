@@ -5,7 +5,7 @@
  * the `payment` snippet gets the same frame as its second argument. Elsewhere
  * nothing is wide.
  */
-import { getContext, setContext } from "svelte";
+import { createContext } from "svelte";
 import type { CheckoutDensity } from "$lib/checkout/layout.js";
 
 export type CheckoutFrame = {
@@ -33,13 +33,10 @@ export type CheckoutFrame = {
   readonly glass?: boolean;
 };
 
-const CONTEXT = Symbol("checkout-frame");
+const [read, provideCheckoutFrame, has] = createContext<CheckoutFrame>();
+export { provideCheckoutFrame };
 const PLAIN: CheckoutFrame = { wide: false };
 
-export function provideCheckoutFrame(frame: CheckoutFrame): void {
-  setContext(CONTEXT, frame);
-}
-
 export function checkoutFrame(): CheckoutFrame {
-  return getContext<CheckoutFrame | undefined>(CONTEXT) || PLAIN;
+  return has() ? read() : PLAIN;
 }

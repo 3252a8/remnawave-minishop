@@ -4,7 +4,7 @@
   import Dialog from "$components/ui/dialog.svelte";
   import { Search, X } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
-  import { findIcons, iconByName } from "$lib/admin/iconSet";
+  import { findIcons, iconByName } from "$components/ui/iconSet";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 

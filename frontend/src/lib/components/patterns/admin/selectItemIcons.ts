@@ -27,7 +27,7 @@ import {
  * renders nothing, which keeps an older admin bundle compatible with a newer
  * descriptor.
  */
-export const SELECT_ITEM_ICONS: Record<string, unknown> = {
+export const SELECT_ITEM_ICONS = {
   "calendar-days": CalendarDays,
   coins: Coins,
   "credit-card": CreditCard,
@@ -46,6 +46,12 @@ export const SELECT_ITEM_ICONS: Record<string, unknown> = {
   users: Users,
   "users-round": UsersRound,
   zap: Zap,
-};
+} as const;
 
 export type SelectItemIcon = keyof typeof SELECT_ITEM_ICONS;
+
+export function selectItemIcon(name: string | undefined) {
+  return name && Object.hasOwn(SELECT_ITEM_ICONS, name)
+    ? SELECT_ITEM_ICONS[name as SelectItemIcon]
+    : undefined;
+}

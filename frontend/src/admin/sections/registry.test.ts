@@ -13,6 +13,7 @@ import {
   type AdminSectionDescriptor,
 } from "./registry";
 import { ADMIN_SECTION_EXTENSIONS } from "./extensionRegistry";
+import { createAdminSectionComponentLoader } from "../adminLazyComponents";
 
 function section(overrides: Partial<AdminSectionDescriptor>): AdminSectionDescriptor {
   return {
@@ -32,6 +33,18 @@ function section(overrides: Partial<AdminSectionDescriptor>): AdminSectionDescri
 }
 
 describe("admin extension feature metadata", () => {
+  it("loads both direct components and default exports without caching malformed modules", async () => {
+    const loader = createAdminSectionComponentLoader();
+    const component = () => ({});
+    await expect(loader.load(section({ component }))).resolves.toBe(component);
+    await expect(
+      loader.load(section({ id: "lazy", loadComponent: async () => ({ default: {} }) }))
+    ).rejects.toThrow("admin_section_component_missing:lazy");
+    await expect(
+      loader.load(section({ id: "lazy", loadComponent: async () => ({ default: component }) }))
+    ).resolves.toBe(component);
+  });
+
   it("keeps legacy feature descriptors hidden when unavailable", () => {
     expect(isAdminSectionVisible(section({ feature: "reports" }), new Set())).toBe(false);
   });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getContext, onMount } from "svelte";
+  import { onMount } from "svelte";
   import {
     AdminBadge,
     AdminButton,
@@ -16,14 +16,14 @@
   import type { AdminSortSpec } from "$lib/admin/tableSort.js";
   import { buildAdminPromosPath, unwrap } from "$lib/webapp/publicApi.js";
   import type { components } from "$lib/api/openapi.generated";
-  import { ADMIN_COMPOSITION, type AdminCompositionContext } from "../../compositionContext";
+  import { getAdminComposition } from "../../compositionContext";
 
   type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type Props = { at: Translate; onOpenPromos: () => void };
   let { at, onOpenPromos }: Props = $props();
   const api = getAdminApi();
   // The admin shell shares its user-card opener with nested settings screens.
-  const host = getContext<AdminCompositionContext | undefined>(ADMIN_COMPOSITION);
+  const host = getAdminComposition();
   const avatars = new UserAvatars();
   const pageSize = 5;
   const sortColumns = {

@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
-import ru from "../../locales/ru.json";
-import en from "../../locales/en.json";
+import ru from "../../locales/ru.json" with { type: "json" };
+import en from "../../locales/en.json" with { type: "json" };
 import { DEFAULT_DARK_THEME } from "../src/lib/webapp/previewMock/themes";
 import type { createThemeEffectsRuntime } from "../src/lib/webapp/themeEffectsRuntime";
 import type { createThemeEffectHost, ThemeEffectModule } from "../src/lib/webapp/themeEffectsSdk";

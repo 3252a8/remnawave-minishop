@@ -172,20 +172,23 @@ ESLint и остальные потребители допускают штат�
 ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).
 
 Проверки типов приложения, модульных тестов, Playwright и исходников сайта
-документации запускают стабильный TypeScript 7. В обоих npm-проектах
-`@typescript/native-preview` — это имя для пакета `typescript@7.1.2`, который
-предоставляет команду `tsc`. Пакет совместимости Microsoft
+документации запускают стабильный TypeScript 7. Команду `tsc` предоставляет
+`typescript@7.1.2` под именем `@typescript/native` в приложении и
+`@typescript/native-preview` на сайте документации. Пакет совместимости Microsoft
 `@typescript/typescript6` предоставляет классический JS API под именем
 `typescript` для инструментов, чьи peer-зависимости ещё требуют 6.x.
 Проверяй обновления через `npm ci --strict-peer-deps` и `tsc --version`.
 Убери совместимый API, когда парсер ESLint и инструменты Svelte и темы его
 больше не требуют. Генератор OpenAPI запускается в своём npm-окружении.
 
-`npm run check:svelte` использует `--tsgo-experimental-api`. При смене режима
-проверь, что ошибка типа в выражении существующего Svelte-шаблона завершает
-проверку с ошибкой. `npm run typecheck:ts` охватывает исходники и тесты в
-`frontend/src`, а `npm run typecheck:e2e` — сценарии и конфигурацию Playwright.
-Обе команды запускаются из `frontend/`.
+В `frontend/` команда `npm run check:svelte` запускает `svelte-check --tsgo`.
+Предупреждения, включая устаревшие директивы вроде `class:`, останавливают проверку.
+Команда `npm run typecheck:ts` проверяет исходники и тесты. Обе команды используют
+`jsconfig.svelte.json`. Для файлов из `src/` TypeScript читает шаблоны через
+`@sveltejs/ts-content-mapper`, закреплённый в lock-файле. Этому обработчику
+нужен флаг `tsc --runExternalCode`. Отдельный `npm run typecheck:e2e` проверяет
+сценарии и конфигурацию Playwright без обработчика. При смене режима проверь,
+что ошибка типа в выражении существующего Svelte-шаблона завершает проверку с ошибкой.
 
 Сборка документации проверяет TypeScript-файлы, включая код демо. При установке
 зависимостей сайта применяется патч закреплённой версии темы Nova: он сохраняет
@@ -316,7 +319,10 @@ Svelte + Vite. API-клиент **типизирован из OpenAPI-спека
   добавь узкий тест или существующий locale guard, чтобы ключи не остались только fallback'ами.
 - Frontend first-party Svelte code is Svelte 5 runes-only. Do not reintroduce `export let`,
   `$:`, `$$props`, `$$restProps`, `<slot>`, `<svelte:component>`, `createEventDispatcher`, or
-  class API `$set`. `frontend/vite.config.mjs` and `frontend/vitest.config.mjs` enable
+  class API `$set`. Use a `class` object or array for conditional classes. Type components with
+  `Component`, `ComponentProps` or `typeof` on a type-only import. For shared state, prefer
+  `createContext<T>()` and use its presence check before reading an optional provider.
+  `frontend/vite.config.mjs` and `frontend/vitest.config.mjs` enable
   `runes: true` for `frontend/src`, while `npm run check:runes`, `svelte-check`, builds, and
   Vitest fail if legacy syntax comes back.
 

@@ -83,7 +83,7 @@
   </li>
 
   {#if panelId}
-    <li class:wide-panel-id={panelId.length > 16}>
+    <li class={{ "wide-panel-id": panelId.length > 16 }}>
       <span>{at("user_panel_id")}</span>
       <strong>
         <AdminCopyableValue

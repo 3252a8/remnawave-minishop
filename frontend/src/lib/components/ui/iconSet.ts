@@ -1,10 +1,10 @@
-/** The shop's icons as an administrator chooses them: by name, one set for every window. */
-import type { ComponentType, SvelteComponent } from "svelte";
-import * as UiIcons from "$components/ui/icons.js";
+/** The same named icons are available in the picker and in the cabinet. */
+import type { Component } from "svelte";
+import * as UiIcons from "./icons.js";
 
-export type IconComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
+export type IconComponent = Component<{ size?: number; class?: string; "aria-hidden"?: "true" }>;
 
-const icons = UiIcons as Record<string, unknown>;
+const icons: Readonly<Record<string, IconComponent>> = UiIcons;
 
 export const ICON_NAMES: readonly string[] = Object.keys(icons)
   .filter((name) => /^[A-Z]/.test(name))
@@ -13,7 +13,7 @@ export const ICON_NAMES: readonly string[] = Object.keys(icons)
 /** The icon of a name; null for a name the set does not have. */
 export function iconByName(name: unknown): IconComponent | null {
   const key = String(name || "").trim();
-  return /^[A-Z]/.test(key) ? ((icons[key] as IconComponent | undefined) ?? null) : null;
+  return /^[A-Z]/.test(key) && Object.hasOwn(icons, key) ? icons[key] : null;
 }
 
 export function findIcons(search: string): readonly string[] {

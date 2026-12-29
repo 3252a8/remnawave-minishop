@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getContext, onDestroy, type Snippet } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
   import { innerWidth } from "svelte/reactivity/window";
   import { composeUi, matchesDeviceType, slotsOf } from "$lib/extensions/composition";
   import { isPluginBlock } from "$lib/theme/pluginBlocks";
@@ -12,7 +12,7 @@
   } from "$lib/webapp/extensionSlotMemory";
   import { isBlockHidden } from "$lib/webapp/pluginBlocks.svelte";
   import { pluginPart } from "$lib/webapp/pluginParts";
-  import { USER_COMPOSITION, type UserCompositionContext } from "./compositionContext";
+  import { getUserComposition } from "./compositionContext";
   import UserExtensionSlot from "./UserExtensionSlot.svelte";
 
   let {
@@ -28,7 +28,7 @@
     context?: Record<string, unknown>;
     children?: Snippet;
   } = $props();
-  const composition = getContext<UserCompositionContext | undefined>(USER_COMPOSITION);
+  const composition = getUserComposition();
   const items = $derived.by(() => {
     const slots = slotsOf(composition?.plugins || []).filter(
       (item) =>

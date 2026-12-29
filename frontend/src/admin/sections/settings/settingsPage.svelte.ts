@@ -1,10 +1,8 @@
-import { getContext, setContext } from "svelte";
-import { iconByName } from "$lib/admin/iconSet";
+import { createContext } from "svelte";
+import { iconByName } from "$components/ui/iconSet";
 import { isOwnPaymentIcon } from "$lib/webapp/paymentIconImage";
 import type { AdminSettingField } from "$lib/admin/settingsSections";
 import type { SettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
-
-const KEY = Symbol("settings-page");
 
 type Options = {
   tools: SettingsFieldTools;
@@ -69,5 +67,4 @@ export function createSettingsPage(options: Options) {
 }
 export type SettingsPage = ReturnType<typeof createSettingsPage>;
 
-export const provideSettingsPage = (page: SettingsPage): SettingsPage => setContext(KEY, page);
-export const getSettingsPage = (): SettingsPage => getContext<SettingsPage>(KEY);
+export const [getSettingsPage, provideSettingsPage] = createContext<SettingsPage>();

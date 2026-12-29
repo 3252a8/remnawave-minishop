@@ -10,8 +10,11 @@
   } from "$components/ui/icons.js";
   import SectionSkeleton from "$components/patterns/SectionSkeleton.svelte";
   import { handleDialogFocusTrap } from "$lib/components/dialogFocusTrap.js";
-  import { onDestroy, onMount, setContext } from "svelte";
-  import { ADMIN_COMPOSITION, type AdminCompositionContext } from "./sections/compositionContext";
+  import { onDestroy, onMount } from "svelte";
+  import {
+    provideAdminComposition,
+    type AdminCompositionContext,
+  } from "./sections/compositionContext";
   import { MediaQuery } from "svelte/reactivity";
   import { prefersReducedMotion } from "svelte/motion";
   import { fade } from "svelte/transition";
@@ -30,6 +33,7 @@
     type DynamicComponent,
   } from "./adminLazyComponents";
   import type { AdminSectionDescriptor } from "./sections/registry";
+  import type UserDetailPage from "./sections/UserDetailPage.svelte";
   import { ADMIN_SECTIONS } from "./sections/registry";
   import { adminExtensionRevision } from "./sections/extensionRegistry";
   import type { SettingsSavedPayload } from "$lib/admin/stores/settingsStore";
@@ -231,7 +235,7 @@
   } = $props();
 
   const usersStore = getUsersStore();
-  let UserDetailPageComponent = $state<DynamicComponent | null>(null);
+  let UserDetailPageComponent = $state.raw<typeof UserDetailPage | null>(null);
   $effect(() => {
     if (usersStore.openedUser) {
       loadDynamicComponent(
@@ -386,7 +390,7 @@
       return { sectionId: active };
     },
   };
-  setContext(ADMIN_COMPOSITION, composition);
+  provideAdminComposition(composition);
   const currentSection = $derived.by(() => {
     void $adminExtensionRevision;
     return ADMIN_SECTIONS.find((section) => section.id === active);

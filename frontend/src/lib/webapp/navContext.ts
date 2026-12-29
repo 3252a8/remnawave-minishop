@@ -3,10 +3,8 @@
  * the home screen's tiles when a theme has no menu (`nav` `launcher`). The shell
  * (`webapp/WebAppShell.svelte`) provides them; a getter keeps them current.
  */
-import { getContext, setContext } from "svelte";
+import { createContext } from "svelte";
 import type { NavEntry } from "./navItems";
-
-const KEY = Symbol("cabinet-nav");
 
 export type CabinetNav = {
   readonly entries: readonly NavEntry[];
@@ -14,10 +12,9 @@ export type CabinetNav = {
   readonly launcher: boolean;
 };
 
-export function provideCabinetNav(nav: CabinetNav): void {
-  setContext(KEY, nav);
-}
+const [read, provideCabinetNav, has] = createContext<CabinetNav>();
+export { provideCabinetNav };
 
 export function cabinetNav(): CabinetNav | null {
-  return getContext<CabinetNav | undefined>(KEY) ?? null;
+  return has() ? read() : null;
 }

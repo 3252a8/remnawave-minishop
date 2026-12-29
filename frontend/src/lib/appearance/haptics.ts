@@ -7,7 +7,7 @@
  * the classic window (no template: no level) and in the editor preview,
  * which passes "off". A failing call never reaches the payment.
  */
-import { getContext, setContext } from "svelte";
+import { createContext } from "svelte";
 import { telegramHapticFeedback, type TelegramHapticFeedback } from "$lib/webapp/telegramSdk.js";
 import type { CheckoutHaptics } from "$lib/checkout/layout.js";
 
@@ -61,14 +61,11 @@ export function createCheckoutHaptics(
   };
 }
 
-const CONTEXT = Symbol("checkout-haptics");
-
 /** A templated window shares its feedback with the blocks drawn inside it. */
-export function provideCheckoutHaptics(haptics: CheckoutHapticsFeedback): void {
-  setContext(CONTEXT, haptics);
-}
+const [read, provideCheckoutHaptics, has] = createContext<CheckoutHapticsFeedback>();
+export { provideCheckoutHaptics };
 
 /** The feedback of the window this block is drawn in; none outside a template. */
 export function checkoutHaptics(): CheckoutHapticsFeedback {
-  return getContext<CheckoutHapticsFeedback | undefined>(CONTEXT) || NONE;
+  return has() ? read() : NONE;
 }

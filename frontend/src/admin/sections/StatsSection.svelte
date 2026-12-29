@@ -1,7 +1,9 @@
 <script lang="ts">
   import { getStatsStore } from "$lib/admin/context";
   import { TrendingDown, TrendingUp } from "$components/ui/icons.js";
-  import { onMount, type ComponentType, type SvelteComponent } from "svelte";
+  import { onMount } from "svelte";
+  import type AdminRevenueChart from "$components/patterns/admin/AdminRevenueChart.svelte";
+  import { loadDynamicComponent } from "../adminLazyComponents";
 
   import Badge from "$components/ui/badge.svelte";
   import * as Card from "$components/ui/card/index.js";
@@ -52,7 +54,6 @@
   type FormatterFn = (value: unknown, currency?: string | null) => string;
   type DateFormatterFn = (value: unknown) => string;
   type AdminBadgeVariant = "success" | "danger" | "warning" | "muted";
-  type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
 
   let {
     at,
@@ -109,7 +110,7 @@
     new URLSearchParams(window.location.search).get("stats_scenario") === "empty_revenue";
 
   const revenueRange = new ChartRange(14);
-  let AdminRevenueChartComponent = $state<DynamicComponent | null>(null);
+  let AdminRevenueChartComponent = $state.raw<typeof AdminRevenueChart | null>(null);
 
   const dailySeries: RevenuePoint[] = $derived(
     Array.isArray(fin.daily_series)
@@ -147,15 +148,14 @@
     return points.reduce((total, point) => total + (point.fees ?? 0), 0);
   }
 
-  function loadRevenueChart(): void {
-    if (AdminRevenueChartComponent) return;
-    void import("$components/patterns/admin/AdminRevenueChart.svelte").then((module) => {
-      AdminRevenueChartComponent = module.default as unknown as DynamicComponent;
-    });
-  }
-
   $effect(() => {
-    if (revenueHasValues) loadRevenueChart();
+    if (revenueHasValues) {
+      loadDynamicComponent(
+        AdminRevenueChartComponent,
+        () => import("$components/patterns/admin/AdminRevenueChart.svelte"),
+        (component) => (AdminRevenueChartComponent = component)
+      );
+    }
   });
 
   const recentPaymentHeaders = $derived([

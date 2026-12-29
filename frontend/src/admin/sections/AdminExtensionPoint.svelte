@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { composeUi } from "$lib/extensions/composition";
   import { ADMIN_UI_SLOTS, adminExtensionRevision } from "./extensionRegistry";
   import { isFeatureBoundDescriptorVisible, requiredFeatureForDescriptor } from "./extensionTypes";
-  import { ADMIN_COMPOSITION, type AdminCompositionContext } from "./compositionContext";
+  import { getAdminComposition } from "./compositionContext";
   import AdminExtensionSlot from "./AdminExtensionSlot.svelte";
   import { loadSlotBadge, type SlotBadge } from "./pluginSlotBadge";
 
@@ -24,7 +24,7 @@
      */
     launcher?: Snippet<[string | undefined, Launch]>;
   } = $props();
-  const host = getContext<AdminCompositionContext | undefined>(ADMIN_COMPOSITION);
+  const host = getAdminComposition();
   const composition = $derived(
     host
       ? {

@@ -1,10 +1,10 @@
 <script lang="ts" generics="T extends string">
-  import { getContext, untrack, type Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { innerWidth } from "svelte/reactivity/window";
   import { isPluginBlock } from "$lib/theme/pluginBlocks";
   import { outlineStyle } from "$lib/theme/blockOutline";
   import UserExtensionPoint from "./extensions/UserExtensionPoint.svelte";
-  import { USER_COMPOSITION, type UserCompositionContext } from "./extensions/compositionContext";
+  import { getUserComposition } from "./extensions/compositionContext";
   import { filledRows, type ComposedCell } from "$lib/theme/composition";
   import { phoneCells } from "$lib/theme/phoneWidths";
   import { joinedBlocks } from "$lib/webapp/joinedBlocks";
@@ -57,7 +57,7 @@
         () => {}
       );
   });
-  const extensions = getContext<UserCompositionContext | undefined>(USER_COMPOSITION);
+  const extensions = getUserComposition();
   const sampled = $derived(
     sampledBlocks(cells, previewFocus.block, (innerWidth.current ?? 0) >= 1024)
   );

@@ -5,6 +5,18 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import uiReuse from "./scripts/eslint-ui-reuse.mjs";
 
+const svelteClassImports = {
+  name: "svelte",
+  importNames: [
+    "ComponentConstructorOptions",
+    "ComponentEvents",
+    "ComponentType",
+    "SvelteComponent",
+    "SvelteComponentTyped",
+  ],
+  message: "Use Component, ComponentProps or the type of the imported Svelte component.",
+};
+
 /** @type {import("eslint").Linter.Config[]} */
 export default [
   {
@@ -12,6 +24,12 @@ export default [
   },
   js.configs.recommended,
   ...svelte.configs["flat/base"],
+  {
+    files: ["src/**/*.svelte", "src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [svelteClassImports] }],
+    },
+  },
   {
     files: ["src/**/*.svelte"],
     rules: {
@@ -32,6 +50,7 @@ export default [
       "no-restricted-imports": [
         "error",
         {
+          paths: [svelteClassImports],
           patterns: [
             {
               group: ["bits-ui", "bits-ui/*", "@lucide/*", "lucide-svelte"],

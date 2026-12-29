@@ -3,7 +3,7 @@
   import InstallTargetFields from "$lib/admin/components/InstallTargetFields.svelte";
   import { onMount } from "svelte";
   import { getAdminApi } from "$lib/admin/context";
-  import { iconByName } from "$lib/admin/iconSet";
+  import { iconByName } from "$components/ui/iconSet";
   import { createMessageTargets } from "$lib/admin/messageTargets.svelte.js";
   import {
     CUSTOMER_WEBAPP_SECTIONS,

@@ -1,8 +1,8 @@
+import { createContext } from "svelte";
 import type { ApiClient } from "$lib/webapp/publicApi";
 import type { UserExtensionPlugin } from "$lib/webapp/extensionHost";
 import type { Translate } from "$lib/webapp/types";
 
-export const USER_COMPOSITION = Symbol("user-ui-composition-v1");
 export interface UserCompositionContext {
   readonly plugins: readonly UserExtensionPlugin[];
   readonly client: ApiClient | undefined;
@@ -20,4 +20,11 @@ export interface UserCompositionContext {
   readonly arranged: ReadonlySet<string>;
   /** The points on the screen now: a block the theme moved shows while its own point would. */
   readonly points: Set<{ readonly target: string }>;
+}
+
+const [read, provideUserComposition, has] = createContext<UserCompositionContext>();
+export { provideUserComposition };
+
+export function getUserComposition(): UserCompositionContext | undefined {
+  return has() ? read() : undefined;
 }

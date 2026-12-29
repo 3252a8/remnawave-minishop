@@ -1,6 +1,8 @@
 <script lang="ts">
   import { getPaymentsStore, getTariffsStore } from "$lib/admin/context";
-  import { loadDynamicComponent, type DynamicComponent } from "./adminLazyComponents";
+  import { loadDynamicComponent } from "./adminLazyComponents";
+  import type TariffEditorModal from "./sections/TariffEditorModal.svelte";
+  import type PaymentDetailModal from "./sections/PaymentDetailModal.svelte";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type BadgeVariant = "success" | "danger" | "warning" | "muted";
@@ -28,8 +30,8 @@
   const tariffsStore = getTariffsStore();
   const paymentsStore = getPaymentsStore();
 
-  let TariffEditorModalComponent = $state<DynamicComponent | null>(null);
-  let PaymentDetailModalComponent = $state<DynamicComponent | null>(null);
+  let TariffEditorModalComponent = $state.raw<typeof TariffEditorModal | null>(null);
+  let PaymentDetailModalComponent = $state.raw<typeof PaymentDetailModal | null>(null);
 
   const tariffEditorModalOpen = $derived(
     Boolean(tariffsStore.tariffEditorOpen || tariffsStore.tariffDeleteOpen)

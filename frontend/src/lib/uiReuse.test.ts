@@ -106,6 +106,18 @@ describe("UI reuse rules", () => {
       )
     ).toHaveLength(2);
   });
+  it("uses function component types even when an old class type is aliased", async () => {
+    expect(
+      await violations(
+        '<script lang="ts">import type { ComponentType as OldComponent } from "svelte";</script>'
+      )
+    ).toHaveLength(1);
+    expect(
+      await violations(
+        '<script lang="ts">import type { Component, ComponentProps } from "svelte";</script>'
+      )
+    ).toEqual([]);
+  });
   it("rejects hand-made pagination and hand-built user names in admin lists", async () => {
     const arrows = await violations(
       '<script lang="ts">let page = $state(0);</script><button>Back</button><span>{page + 1} / {pages}</span>'

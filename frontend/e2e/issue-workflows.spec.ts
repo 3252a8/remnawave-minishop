@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 import jsQR from "jsqr";
-import ru from "../../locales/ru.json";
+import ru from "../../locales/ru.json" with { type: "json" };
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 

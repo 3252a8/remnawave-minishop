@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { DEMO_LANGUAGE_STORAGE_KEY } from "../src/lib/webapp/demoMockRuntime";
-import ru from "../../locales/ru.json";
-import en from "../../locales/en.json";
+import ru from "../../locales/ru.json" with { type: "json" };
+import en from "../../locales/en.json" with { type: "json" };
 
 const APP_URL = "/demo/runtime/app/";
 

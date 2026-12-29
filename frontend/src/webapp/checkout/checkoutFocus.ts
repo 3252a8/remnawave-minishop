@@ -3,7 +3,7 @@
  * it draws, whichever of the purchase windows that is: the window goes to the step
  * with the block and marks it with `data-focused`. The Mini App provides nothing.
  */
-import { getContext, setContext } from "svelte";
+import { createContext } from "svelte";
 import type { CheckoutBlockType } from "$lib/checkout/layout.js";
 
 export type CheckoutFocus = {
@@ -14,15 +14,12 @@ export type CheckoutFocus = {
   stamp: number;
 };
 
-const CONTEXT = Symbol("checkout-focus");
+const [read, provideCheckoutFocus, has] = createContext<() => CheckoutFocus | null>();
+export { provideCheckoutFocus };
 const nothing = () => null;
 
-export function provideCheckoutFocus(focus: () => CheckoutFocus | null): void {
-  setContext(CONTEXT, focus);
-}
-
 export function checkoutFocus(): () => CheckoutFocus | null {
-  return getContext<(() => CheckoutFocus | null) | undefined>(CONTEXT) || nothing;
+  return has() ? read() : nothing;
 }
 
 /** The block itself, among the blocks of the whole window in the order they are drawn. */
