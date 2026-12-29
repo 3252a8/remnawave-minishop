@@ -6173,6 +6173,14 @@
             "title": "Currency",
             "type": "string"
           },
+          "history": {
+            "description": "Finished months with a saved forecast, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/AdminRenewalResultOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
           "months": {
             "items": {
               "$ref": "#/components/schemas/AdminRenewalMonthOut"
@@ -6263,6 +6271,31 @@
           "external"
         ],
         "title": "AdminRenewalMonthOut",
+        "type": "object"
+      },
+      "AdminRenewalResultOut": {
+        "properties": {
+          "expected": {
+            "description": "Last forecast made before the month, net of provider fees.",
+            "title": "Expected",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "received": {
+            "description": "Settled external renewals, net of provider fees.",
+            "title": "Received",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "expected",
+          "received"
+        ],
+        "title": "AdminRenewalResultOut",
         "type": "object"
       },
       "AdminRenewalWindowOut": {

@@ -8483,6 +8483,11 @@ export interface components {
       as_of: string;
       /** Currency */
       currency: string;
+      /**
+       * History
+       * @description Finished months with a saved forecast, newest first.
+       */
+      history?: components["schemas"]["AdminRenewalResultOut"][];
       /** Months */
       months: components["schemas"]["AdminRenewalMonthOut"][];
       /** Other Currency */
@@ -8525,6 +8530,21 @@ export interface components {
        * @default null
        */
       total: string | null;
+    };
+    /** AdminRenewalResultOut */
+    AdminRenewalResultOut: {
+      /**
+       * Expected
+       * @description Last forecast made before the month, net of provider fees.
+       */
+      expected: string;
+      /** Month */
+      month: string;
+      /**
+       * Received
+       * @description Settled external renewals, net of provider fees.
+       */
+      received: string;
     };
     /** AdminRenewalWindowOut */
     AdminRenewalWindowOut: {

@@ -7,14 +7,16 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from bot.services.renewal_forecast import build_forecast
+from bot.services.renewal_forecast import build_forecast, read_forecast, save_forecast
 from db.base import Base
 from db.dal.audience_snapshot_dal import audience_history, record_audience
 from db.migrator.chain_0144_audience_history import backfill_audience_history
+from db.migrator.chain_0170_renewal_forecast_months import CHAIN_0170_RENEWAL_FORECAST_MONTHS
 from db.models import Payment, Subscription, User
+from db.renewal_forecast import RenewalForecast, RenewalForecastMonth
 
 
 @pytest.mark.skipif(
@@ -212,6 +214,59 @@ def test_observed_counts_and_calendar_payments_from_paid_access():
                     ]
                     assert forecast["unknown"] == 0 and forecast["other_currency"] == 1
                     service.quote_subscription_renewal.assert_awaited_once()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.skipif(
+    not os.getenv("CORE_PERFORMANCE_TEST_DATABASE_URL"), reason="PostgreSQL required"
+)
+def test_the_forecast_of_a_month_stops_changing_once_the_month_begins():
+    def summary(first: str, second: str, expected: str) -> dict:
+        return {
+            "history": [],
+            "months": [{"month": first, "total": "1.00"}, {"month": second, "total": expected}],
+        }
+
+    async def exercise():
+        engine = create_async_engine(os.environ["CORE_PERFORMANCE_TEST_DATABASE_URL"])
+        try:
+            async with engine.connect() as conn:
+                schema = "forecast_" + uuid4().hex
+                await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+                await conn.execute(text(f'SET LOCAL search_path TO "{schema}"'))
+                await conn.run_sync(RenewalForecast.__table__.create)
+                for _ in range(2):
+                    for migration in CHAIN_0170_RENEWAL_FORECAST_MONTHS:
+                        await conn.run_sync(migration.upgrade)
+                async with AsyncSession(conn) as session:
+                    midnight = datetime(2027, 1, 1, tzinfo=UTC)
+                    last = midnight - timedelta(minutes=5)
+                    december = ("2026-12-01", "2027-01-01")
+                    latest = summary("2027-01-01", "2027-02-01", "400.00")
+                    for at, value in [
+                        (midnight - timedelta(days=9), summary(*december, "250.00")),
+                        (last, summary(*december, "300.00")),
+                        # A slower replica finishes later with an older calculation.
+                        (last - timedelta(minutes=1), summary(*december, "299.00")),
+                        (midnight + timedelta(minutes=10), latest),
+                    ]:
+                        await save_forecast(session, "RUB", at, value)
+                    saved = await session.execute(
+                        select(
+                            RenewalForecastMonth.month,
+                            RenewalForecastMonth.observed_at,
+                            RenewalForecastMonth.expected,
+                        ).order_by(RenewalForecastMonth.month)
+                    )
+                    assert [(m.isoformat(), at, value) for m, at, value in saved] == [
+                        ("2027-01-01", last, "300.00"),
+                        ("2027-02-01", midnight + timedelta(minutes=10), "400.00"),
+                    ]
+                    now = midnight + timedelta(minutes=20)
+                    assert await read_forecast(session, "RUB", now) == latest
         finally:
             await engine.dispose()
 

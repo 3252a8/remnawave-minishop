@@ -1,13 +1,13 @@
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from bot.services.renewal_forecast import _schedule, build_forecast, read_forecast
+from bot.services.renewal_forecast import _schedule, build_forecast, past_results, read_forecast
 from db.balance_models import UserBalanceLedgerEntry
 from db.dal import tribute_dal
 from db.models import (
@@ -23,7 +23,7 @@ from db.models import (
     WataSubscription,
 )
 from db.provider_mandate_models import ProviderMandate
-from db.renewal_forecast import RenewalForecast
+from db.renewal_forecast import RenewalForecast, RenewalForecastMonth
 
 
 @asynccontextmanager
@@ -605,5 +605,65 @@ def test_provider_fees_are_deducted_from_received_and_expected_payments(monkeypa
             # The wallet covers one renewal; the next one is a purchase without a known fee.
             assert forecast["months"][1]["external"] == "577.50"
             assert forecast["rolling"][0] == {"days": 30, "external": "277.50"}
+
+    asyncio.run(scenario())
+
+
+def test_past_months_compare_the_saved_forecast_with_settled_renewals():
+    async def scenario():
+        now = datetime(2027, 1, 1, tzinfo=UTC)
+        async with database(RenewalForecastMonth) as session:
+            assert await past_results(session, "RUB", now) == []
+            session.add_all(
+                [
+                    RenewalForecastMonth(
+                        currency=currency, month=month, observed_at=now, expected=expected
+                    )
+                    for currency, month, expected in [
+                        ("RUB", date(2026, 6, 1), "1.00"),  # Older than the six months shown.
+                        ("RUB", date(2026, 11, 1), "150.00"),
+                        ("RUB", date(2026, 12, 1), "200.00"),
+                        ("RUB", date(2027, 1, 1), "300.00"),  # Has only just begun.
+                        ("USD", date(2026, 12, 1), "5.00"),
+                    ]
+                ]
+            )
+            session.add(User(user_id=1))
+            settled = [
+                (1, datetime(2026, 10, 31, tzinfo=UTC), 50, None),
+                (2, datetime(2026, 11, 30, 23, 59, 59, 999999, tzinfo=UTC), 100, 10),
+                (3, datetime(2026, 12, 1, tzinfo=UTC), 120, None),
+                (4, datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC), 70.5, 0.5),
+                (5, now, 999, None),
+            ]
+            session.add_all(
+                payment(
+                    1,
+                    "test",
+                    now,
+                    payment_id=payment_id,
+                    amount=amount,
+                    provider_fee_amount=fee,
+                    funding_source="external",
+                    created_at=at,
+                    fulfilled_at=at,
+                )
+                for payment_id, at, amount, fee in settled
+            )
+            await session.commit()
+            november = {"month": "2026-11-01", "expected": "150.00", "received": "90.00"}
+            assert await past_results(session, "RUB", now) == [
+                {"month": "2026-12-01", "expected": "200.00", "received": "190.00"},
+                november,
+            ]
+            # A refund after the end of the month lowers what the month brought.
+            refunded = await session.get(Payment, 3)
+            assert refunded is not None
+            refunded.status = "refunded"
+            await session.flush()
+            assert await past_results(session, "RUB", now) == [
+                {"month": "2026-12-01", "expected": "200.00", "received": "70.00"},
+                november,
+            ]
 
     asyncio.run(scenario())

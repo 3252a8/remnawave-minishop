@@ -114,6 +114,30 @@
           </dl>
         </section>
       {/if}
+      {#if forecast.history?.length}
+        <section>
+          <h3 id="forecast-history">{at("stats_forecast_history")}</h3>
+          <table aria-labelledby="forecast-history">
+            <thead>
+              <tr>
+                <th scope="col">{at("stats_forecast_month")}</th>
+                <th scope="col">{at("stats_forecast_was_expected")}</th>
+                <th scope="col">{at("stats_forecast_received")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each forecast.history as item (item.month)}
+                <tr>
+                  <th scope="row">{monthName(item.month)}</th>
+                  <td>{money(item.expected)}</td>
+                  <td>{money(item.received)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <p class="note">{at("stats_forecast_history_note")}</p>
+        </section>
+      {/if}
       {#if skipped.length}
         <section>
           <h3>{at("stats_forecast_skipped")}</h3>
@@ -161,6 +185,30 @@
   .forecast .note {
     font-size: 13px;
   }
+  .forecast table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .forecast :is(th, td) {
+    padding: 0 0 8px 12px;
+    text-align: end;
+    white-space: nowrap;
+  }
+  .forecast :is(th, td):first-child {
+    padding-inline-start: 0;
+    text-align: start;
+  }
+  .forecast tbody tr:last-child > * {
+    padding-block-end: 0;
+  }
+  .forecast th {
+    color: var(--admin-muted);
+    font-weight: 400;
+  }
+  .forecast thead th {
+    font-size: 13px;
+  }
   .row {
     display: flex;
     justify-content: space-between;
@@ -173,6 +221,7 @@
   }
   /* Month names start with a capital letter in the tile and in the dialog alike. */
   .month > :first-child,
+  .forecast tbody th,
   .forecast-months > :not(.forecast-part) dt {
     text-transform: capitalize;
   }

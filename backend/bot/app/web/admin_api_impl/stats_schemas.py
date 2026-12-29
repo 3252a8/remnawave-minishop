@@ -82,11 +82,20 @@ class AdminRenewalWindowOut(HttpResponseModel):
     external: str
 
 
+class AdminRenewalResultOut(HttpResponseModel):
+    month: str
+    expected: str = Field(description="Last forecast made before the month, net of provider fees.")
+    received: str = Field(description="Settled external renewals, net of provider fees.")
+
+
 class AdminRenewalForecastOut(HttpResponseModel):
     as_of: str
     currency: str
     months: list[AdminRenewalMonthOut]
     rolling: list[AdminRenewalWindowOut] = Field(default_factory=list)
+    history: list[AdminRenewalResultOut] = Field(
+        default_factory=list, description="Finished months with a saved forecast, newest first."
+    )
     unknown: int
     other_currency: int
 

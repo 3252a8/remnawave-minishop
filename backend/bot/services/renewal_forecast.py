@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections import Counter, defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -29,12 +29,14 @@ from db.dal.payment_reporting_dal import (
 )
 from db.models import Subscription, User, UserPaymentMethod
 from db.partner_models import PartnerProfile
-from db.renewal_forecast import RenewalForecast
+from db.renewal_forecast import RenewalForecast, RenewalForecastMonth
 
 from .renewal_forecast_mandates import load_mandates, managed_schedule
 from .renewal_forecast_schedule import RenewalSchedule, add_months
 
 logger = logging.getLogger(__name__)
+
+HISTORY_MONTHS = 6
 
 
 async def _prefetch_page(session, service, subs, currency, now):
@@ -305,6 +307,70 @@ async def build_forecast(session, service, currency, now, *, release_pages=False
     }
 
 
+async def past_results(session, currency, now):
+    """What was expected before each finished month and what its renewals brought, newest first."""
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    saved = (
+        await session.execute(
+            select(RenewalForecastMonth.month, RenewalForecastMonth.expected)
+            .where(
+                RenewalForecastMonth.currency == currency,
+                RenewalForecastMonth.month < start.date(),
+                RenewalForecastMonth.month >= add_months(start, -HISTORY_MONTHS).date(),
+            )
+            .order_by(RenewalForecastMonth.month.desc())
+        )
+    ).all()
+    if not saved:
+        return []
+    scale = currency_scale(currency)
+    fee_rates = await load_reporting_fee_rates(session)
+    results = []
+    for month, expected in saved:
+        since = datetime(month.year, month.month, 1, tzinfo=UTC)
+        # Read again each time: a later refund lowers the result of a finished month.
+        revenue, fees = await get_renewal_revenue(
+            session,
+            currency=currency,
+            since=since,
+            until=add_months(since, 1) - timedelta(microseconds=1),
+            provider_fee_rates=fee_rates,
+        )
+        received = amount_to_minor(revenue, scale=scale) - amount_to_minor(fees, scale=scale)
+        results.append(
+            {
+                "month": month.isoformat(),
+                "expected": expected,
+                "received": minor_to_decimal_string(received, scale=scale),
+            }
+        )
+    return results
+
+
+async def save_forecast(session, currency, now, summary):
+    """Replace the live forecast and the one for the next month, which stays once it begins."""
+    live = insert(RenewalForecast).values(currency=currency, observed_at=now, summary=summary)
+    await session.execute(
+        live.on_conflict_do_update(
+            index_elements=[RenewalForecast.currency],
+            set_={"observed_at": now, "summary": summary},
+            where=RenewalForecast.observed_at < now,
+        )
+    )
+    following = summary["months"][1]
+    month, expected = date.fromisoformat(following["month"]), following["total"]
+    ahead = insert(RenewalForecastMonth).values(
+        currency=currency, month=month, observed_at=now, expected=expected
+    )
+    await session.execute(
+        ahead.on_conflict_do_update(
+            index_elements=[RenewalForecastMonth.currency, RenewalForecastMonth.month],
+            set_={"observed_at": now, "expected": expected},
+            where=RenewalForecastMonth.observed_at < now,
+        )
+    )
+
+
 async def read_forecast(session, currency, now):
     cutoff = max(
         now - timedelta(hours=1), now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -333,16 +399,8 @@ async def run_renewal_forecasts(ctx):
                 summary = await build_forecast(
                     session, ctx.require_subscription_service(), currency, now, release_pages=True
                 )
-                stmt = insert(RenewalForecast).values(
-                    currency=currency, observed_at=now, summary=summary
-                )
-                await session.execute(
-                    stmt.on_conflict_do_update(
-                        index_elements=[RenewalForecast.currency],
-                        set_={"observed_at": now, "summary": summary},
-                        where=RenewalForecast.observed_at < now,
-                    )
-                )
+                summary["history"] = await past_results(session, currency, now)
+                await save_forecast(session, currency, now, summary)
                 await session.commit()
         except Exception:
             logger.exception("Could not update renewal forecast")
