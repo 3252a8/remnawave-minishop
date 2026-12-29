@@ -8,9 +8,9 @@ type Audience = {
   free_subscription_users: number;
 };
 
-const DAYS = 45;
+const DAYS = 240;
 /** Days before the demo store began to record tariffs: their split is an estimate. */
-const RESTORED_DAYS = 30;
+const RESTORED_DAYS = 225;
 
 export function fallbackAudienceStats() {
   const users = {
@@ -78,7 +78,7 @@ function mockAudienceHistory(
     const earlier = (count: number, wave: number) =>
       age === 0
         ? count
-        : Math.max(0, Math.round(count * (1 - age * 0.008) + Math.sin(index / wave) * 2));
+        : Math.max(0, Math.round(count * Math.exp(-age * 0.008) + Math.sin(index / wave) * 2));
     const trial = earlier(audience.trial_users, 2);
     const split: Record<string, number> = {};
     for (const [order, row] of tariffs.entries()) {

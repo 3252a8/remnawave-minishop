@@ -1169,6 +1169,55 @@ button.admin-config-alert-row {
   font-weight: 650;
 }
 
+.admin-revenue-chart-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-revenue-chart-tools {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .admin-revenue-chart-steps > .admin-revenue-granularity {
+    flex: 1 1 100%;
+  }
+
+  .admin-revenue-chart-tools {
+    flex-direction: row;
+  }
+}
+
+.admin-btn.admin-btn-sm.admin-growth-toggle {
+  gap: 5px;
+  height: 26px;
+  min-height: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.admin-btn.admin-growth-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--admin-text);
+}
+
+.admin-btn.admin-btn-sm.admin-growth-how {
+  height: 26px;
+  min-height: 0;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+
 .admin-revenue-chart-filter > span {
   overflow: hidden;
   text-overflow: ellipsis;

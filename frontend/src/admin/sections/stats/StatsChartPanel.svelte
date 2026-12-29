@@ -29,6 +29,8 @@
     plotHeight?: number;
     /** What the chart is narrowed to, next to the title. */
     filter?: Snippet;
+    /** Actions on the chart, in the row of the step. */
+    tools?: Snippet;
     chart: Snippet;
   };
 
@@ -48,6 +50,7 @@
     granularityAriaLabel,
     plotHeight = 204,
     filter,
+    tools,
     chart,
   }: Props = $props();
 
@@ -98,16 +101,26 @@
       />
     </div>
   </div>
-  <AdminRevenueTabs
-    value={range.granularity}
-    items={REVENUE_GRANULARITIES.map((value) => ({
-      value,
-      label: at(`stats_revenue_granularity_${value}`, {}, value),
-    }))}
-    ariaLabel={granularityAriaLabel}
-    variant="granularity"
-    onValueChange={range.setGranularity}
-  />
+  {#snippet steps()}
+    <AdminRevenueTabs
+      value={range.granularity}
+      items={REVENUE_GRANULARITIES.map((value) => ({
+        value,
+        label: at(`stats_revenue_granularity_${value}`, {}, value),
+      }))}
+      ariaLabel={granularityAriaLabel}
+      variant="granularity"
+      onValueChange={range.setGranularity}
+    />
+  {/snippet}
+  {#if tools}
+    <div class="admin-revenue-chart-steps">
+      {@render steps()}
+      <div class="admin-revenue-chart-tools">{@render tools()}</div>
+    </div>
+  {:else}
+    {@render steps()}
+  {/if}
   <p class="admin-revenue-chart-hint admin-muted">{at(range.hintKey, {}, "")}</p>
   {#if hasValues}
     <div class="admin-revenue-chart-meta admin-muted">
