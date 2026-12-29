@@ -463,9 +463,12 @@
     }
   }
 
-  /* A computer: the bar on top or the tiles instead of the column at the left. */
+  /* A computer: the bar on top or the tiles instead of the column at the left. The admin
+     panel takes the width of its own menu from the same value and keeps it. */
   @media (min-width: 1024px) {
-    .app-shell:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]) {
+    .app-shell:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]):not(
+        :has(.admin-sidebar)
+      ) {
       --desktop-rail-width: 0px;
     }
     .app-shell[data-nav-desktop="topbar"] {
