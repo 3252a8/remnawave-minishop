@@ -12,6 +12,7 @@
     type ChartAlignedData,
   } from "$lib/admin/chartMotion.js";
   import { dataAlignedTimeSplits } from "$lib/admin/chartAxisSplits.js";
+  import { drawForecastTail, endPathsAt } from "$lib/admin/chartForecast.js";
   import { revenueChartGradientFallbacks } from "$lib/admin/revenueChartColors.js";
   import type { RevenueGranularity, RevenuePoint } from "$lib/admin/revenueSeriesAgg.js";
 
@@ -36,9 +37,13 @@
    * local minima, which is what a hand-built quadratic used to do here.
    */
   type SeriesPathBundle = { stroke?: Path2D | null; fill?: Path2D | null };
+  /** Points with a range are a forecast and follow the recorded ones. */
+  type ChartPoint = RevenuePoint & { low?: number; high?: number };
   type Props = {
     /** `{ date: ISO date string, amount: number }[]` */
-    series?: RevenuePoint[];
+    series?: ChartPoint[];
+    forecastLabel?: string;
+    rangeLabel?: string;
     /** Total plot height in CSS px (axes + canvas). */
     plotHeight?: number;
     fmtMoney?: (value: number, currency: string) => string;
@@ -65,6 +70,8 @@
 
   let {
     series = [],
+    forecastLabel = "Forecast",
+    rangeLabel = "Likely range",
     plotHeight = 204,
     fmtMoney = (v, _currency) => String(v),
     currency = "RUB",
@@ -126,8 +133,20 @@
     hoverIndex >= 0 && hoverIndex < points.length ? hoverIndex : points.length - 1
   );
   const activePoint = $derived(points[activeIndex] || null);
-  const activeDetail = $derived(activePoint ? fmtDetail?.(activePoint) || "" : "");
-  const previousPoint = $derived(activeIndex > 0 ? points[activeIndex - 1] || null : null);
+  const firstForecast = $derived(points.findIndex((point) => point.low != null));
+  const lastRecorded = $derived((firstForecast < 0 ? points.length : firstForecast) - 1);
+  const hasForecast = $derived(lastRecorded >= 0 && lastRecorded < points.length - 1);
+  const activeForecast = $derived(activePoint?.low != null);
+  const activeDetail = $derived.by(() => {
+    if (!activePoint) return "";
+    if (activePoint.low == null) return fmtDetail?.(activePoint) || "";
+    const high = activePoint.high ?? activePoint.amount;
+    return `${fmtMoney(activePoint.low, currency)}–${fmtMoney(high, currency)}`;
+  });
+  // A forecast day shows its change from the last recorded one.
+  const previousPoint = $derived(
+    activeForecast ? points[lastRecorded] : activeIndex > 0 ? points[activeIndex - 1] || null : null
+  );
   const activeDelta = $derived(
     activePoint && previousPoint ? Number(activePoint.amount) - Number(previousPoint.amount) : null
   );
@@ -146,6 +165,25 @@
     return Math.floor(t / 1000);
   }
 
+  function drawForecast(u: uPlot): void {
+    if (!hasForecast) return;
+    // Values come from the plot, so the range follows the line while it morphs.
+    const tail = points.slice(lastRecorded).map((point, i) => ({
+      x: parseDayUnix(point.date),
+      amount: Number(u.data[1][lastRecorded + i]) || 0,
+      low: point.amount > 0 ? (point.low ?? point.amount) / point.amount : 1,
+      high: point.amount > 0 ? (point.high ?? point.amount) / point.amount : 1,
+    }));
+    const color = readCssColor("--admin-chart-stroke", readCssColor("--accent", "#00fe7a"));
+    drawForecastTail(u, seriesPaths(u), tail, color, cssPixelRatio());
+  }
+
+  function recordedSpline(u: uPlot, si: number, from: number, to: number) {
+    const built = uPlot.paths.spline?.()(u, si, from, to) ?? null;
+    if (!hasForecast) return built;
+    return endPathsAt(u, built, parseDayUnix(points[lastRecorded].date), cssPixelRatio());
+  }
+
   function toAlignedData(rows: RevenuePoint[]): ChartAlignedData | null {
     if (!rows?.length) return null;
     const xs = rows.map((p) => parseDayUnix(p.date));
@@ -153,8 +191,10 @@
     return [xs, ys];
   }
 
-  function chartDataSignature(rows: RevenuePoint[]): string {
-    return rows.map((point) => `${point.date}:${Number(point.amount) || 0}`).join("|");
+  function chartDataSignature(rows: ChartPoint[]): string {
+    return rows
+      .map((point) => `${point.date}:${Number(point.amount) || 0}:${point.high ?? ""}`)
+      .join("|");
   }
 
   function formatReadoutDate(iso: string): string {
@@ -663,6 +703,7 @@
         // it has to be repainted from the fresh ones.
         draw: [
           (u) => {
+            drawForecast(u);
             updateRevealGeometry(u);
             renderHighlight();
             if (hoverIndex < 0) restTooltip(u);
@@ -677,7 +718,11 @@
             : {
                 range: (_u: uPlot, min: number, max: number) => [
                   Math.min(0, Number.isFinite(min) ? min : 0),
-                  Math.max(integer ? 1 : 0, Number.isFinite(max) ? max : 0),
+                  Math.max(
+                    integer ? 1 : 0,
+                    Number.isFinite(max) ? max : 0,
+                    ...points.map((point) => (point.high ?? 0) * 1.05)
+                  ),
                 ],
               },
       },
@@ -688,12 +733,18 @@
           paths:
             variant === "bar"
               ? uPlot.paths.bars?.({ size: [0.68, 48], radius: [0.22, 0] })
-              : uPlot.paths.spline?.(),
+              : recordedSpline,
           stroke: lineStroke,
           width: variant === "bar" ? 1 : 2,
           cap: "round",
           fill: chartFill,
-          points: { show: variant !== "bar" },
+          points: {
+            show: variant !== "bar",
+            filter: (_u: uPlot, _si: number, show: boolean) =>
+              hasForecast && show
+                ? Array.from({ length: lastRecorded + 1 }, (_, index) => index)
+                : null,
+          },
         },
       ],
       axes: [
@@ -895,8 +946,12 @@
         </span>
       </div>
       <div class="admin-chart-tooltip-value">
-        <small>{legendValueLabel}</small>
-        <strong>{activePoint ? fmtMoney(Number(activePoint.amount), currency) : "—"}</strong>
+        <small>{activeForecast ? forecastLabel : legendValueLabel}</small>
+        <strong
+          >{activePoint
+            ? (activeForecast ? "≈ " : "") + fmtMoney(Number(activePoint.amount), currency)
+            : "—"}</strong
+        >
       </div>
       {#if legendGrossLabel && legendFeeLabel && activePoint}
         <div class="admin-chart-tooltip-value admin-chart-tooltip-breakdown">
@@ -910,7 +965,7 @@
       {/if}
       {#if activeDetail}
         <div class="admin-chart-tooltip-value admin-chart-tooltip-breakdown">
-          <small>{legendDetailLabel}</small>
+          <small>{activeForecast ? rangeLabel : legendDetailLabel}</small>
           <span>{activeDetail}</span>
         </div>
       {/if}

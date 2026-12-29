@@ -10,6 +10,7 @@
     type AudienceView,
   } from "$lib/admin/audienceBreakdown";
   import { ChartRange, chartRangeBounds } from "$lib/admin/chartRange.svelte";
+  import { growthForecast } from "$lib/admin/growthForecast";
   import type { AdminStats } from "$lib/admin/statsDerivations";
   import {
     subscriptionPlanFilter,
@@ -97,6 +98,25 @@
   const days = $derived(audienceSeries(history, segment));
   const bounds = $derived(chartRangeBounds(days));
   const selected = $derived(range.select(days, bounds));
+
+  // Paid users only: with trials the same calculation is off about twice as often.
+  const paidForecast = $derived(growthForecast(audienceSeries(history, "paid")));
+  let forecastWanted = $state(false);
+  const forecast = $derived(
+    range.granularity !== "year" && selected.at(-1)?.date === history.at(-1)?.date
+      ? paidForecast
+      : null
+  );
+  const forecastShown = $derived(forecastWanted && segment === "paid" && forecast !== null);
+
+  function toggleForecast(): void {
+    forecastWanted = !forecastShown;
+    if (forecastWanted) {
+      view = "type";
+      picked = "paid";
+    }
+  }
+
   const restoredBreakdown = $derived(
     isTariffSegment(segment) ? "tariffs" : isSourceSegment(segment) ? "sources" : null
   );
@@ -130,6 +150,10 @@
   daysAvailable={days.length}
   segmentLabel={activeCard?.label ?? ""}
   onReset={() => (picked = null)}
+  canForecast={paidForecast !== null}
+  {forecast}
+  {forecastShown}
+  onForecast={toggleForecast}
 />
 <StatsAudienceBreakdown
   {at}
