@@ -26,7 +26,7 @@ export function createPaymentResponseHandler({
   notifyOpened: (resumed: boolean) => void;
   openExternalLink: OpenLinkAction;
   openQaPaymentLink: (url: string) => void;
-  openTelegramInvoice: (url: string, context: PaymentSuccessContext) => Promise<boolean>;
+  openTelegramInvoice: (url: string, context: PaymentSuccessContext) => Promise<boolean | "paid">;
   startPaymentStatusPolling: (
     paymentId: string | number | undefined,
     context: PaymentSuccessContext
@@ -49,8 +49,16 @@ export function createPaymentResponseHandler({
     notifyOpened(resumed);
     if (response.action === "open_invoice") {
       if (!response.payment_url) throw response;
-      const opened = await openTelegramInvoice(response.payment_url, successContext);
+      const opened = await openTelegramInvoice(response.payment_url, {
+        ...successContext,
+        paymentId: response.payment_id ?? successContext.paymentId,
+      });
       if (!opened) return false;
+      if (opened === "paid") {
+        startPaymentStatusPolling(response.payment_id ?? successContext.paymentId, successContext);
+        closeModal();
+        return true;
+      }
     } else if (response.action === "invoice_sent" || response.action === "completed") {
       startPaymentStatusPolling(response.payment_id, successContext);
       closeModal();

@@ -1,6 +1,7 @@
 import type { LoadDataOptions } from "./dataClient";
 import { activationPaymentFailed } from "./activationHandoff";
 import { paymentOutcome } from "../paymentStatus.js";
+import { createPaymentPolling, type PaymentPolling } from "./paymentPolling";
 
 const ACTIVATION_PENDING_WATCH_INTERVAL_MS = 2000;
 const ACTIVATION_PENDING_WATCH_MAX_ATTEMPTS = 45;
@@ -23,6 +24,7 @@ type PaymentStatus = Record<string, unknown> & {
 };
 type BillingWithStatus = {
   fetchPaymentStatus?: (paymentId: string | number) => Promise<PaymentStatus | null | undefined>;
+  paymentPolling?: PaymentPolling;
 };
 type ActivationWatcherDeps = {
   activationHandoff: ActivationHandoff;
@@ -55,14 +57,16 @@ export function createActivationWatcher({
   let watchAttempts = 0;
   let watchBusy = false;
   let watching = false;
-  let resumeRefreshBusy = false;
-  let resumeLastCheckAt = 0;
+  const paymentPolling = billing.paymentPolling ?? createPaymentPolling();
+  let generation = 0;
+  let resumeLastCheckAt = -Infinity;
 
   function hasPending() {
     return activationHandoff.hasPending(getData());
   }
 
   function stop() {
+    generation += 1;
     watching = false;
     if (watchTimer) {
       window.clearTimeout(watchTimer);
@@ -73,10 +77,15 @@ export function createActivationWatcher({
 
   function schedule() {
     if (!watching || watchTimer || !shouldWatch() || !hasPending()) return;
-    watchTimer = window.setTimeout(() => {
-      watchTimer = null;
-      void checkNow();
-    }, intervalMs);
+    const id = activationHandoff.read().pending?.paymentId;
+    const delay = id ? paymentPolling(id).delay() : 0;
+    watchTimer = window.setTimeout(
+      () => {
+        watchTimer = null;
+        void checkNow();
+      },
+      Math.max(intervalMs, delay)
+    );
   }
 
   function start() {
@@ -89,25 +98,36 @@ export function createActivationWatcher({
     schedule();
   }
 
-  async function checkNow() {
+  async function checkNow(resume = false) {
     if (watchBusy) return;
-    if (!watching || !shouldWatch() || !hasPending()) {
+    if ((!resume && (!watching || !shouldWatch())) || !hasPending()) {
       stop();
       return;
     }
-    if (watchAttempts >= maxAttempts) {
+    if (!resume && watchAttempts >= maxAttempts) {
       stop();
       return;
     }
-
-    const state = activationHandoff.read();
-    const pending = state.pending;
-    watchAttempts += 1;
+    const pending = activationHandoff.read().pending;
+    const id = pending?.paymentId;
+    const check = id ? paymentPolling(id) : null;
+    const token = generation;
+    const current = () =>
+      token === generation &&
+      (!check || (check.current() && !check.checkout)) &&
+      hasPending() &&
+      activationHandoff.read().pending?.paymentId === id;
+    if (!resume) watchAttempts += 1;
     watchBusy = true;
     try {
-      let shouldRefreshProfile = !pending?.paymentId;
-      if (pending?.paymentId && billing.fetchPaymentStatus) {
-        const paymentStatus = await billing.fetchPaymentStatus(pending.paymentId);
+      if (check?.checkout) {
+        if (resume) await check.checkout();
+        return;
+      }
+      if (check && id && billing.fetchPaymentStatus) {
+        const fetchStatus = billing.fetchPaymentStatus;
+        const paymentStatus = await check.read(() => fetchStatus(id), intervalMs);
+        if (!current() || !paymentStatus || paymentStatus.ok === false) return;
         const outcome = paymentOutcome(paymentStatus);
         if (outcome === "review") {
           activationHandoff.clearPending();
@@ -115,68 +135,54 @@ export function createActivationWatcher({
           onPaymentReview();
           return;
         }
-        if (outcome === "fulfilled") {
-          shouldRefreshProfile = true;
-        } else if (activationPaymentFailed(paymentStatus)) {
+        if (outcome !== "fulfilled" && activationPaymentFailed(paymentStatus)) {
           activationHandoff.clearPending();
           stop();
           return;
         }
-      }
-      if (shouldRefreshProfile) {
-        await loadData({ fresh: true });
-        const shown = await maybeShowActivationSuccessDialog({
-          source: "watch",
-          paymentId: pending?.paymentId,
-        });
-        if (shown || !hasPending()) {
-          stop();
-          return;
-        }
-      }
-    } catch (_error) {
-      void _error;
+        if (outcome === "finalizing" || (!resume && outcome !== "fulfilled")) return;
+      } else if (id && !resume) return;
+
+      await loadData({ fresh: true });
+      if (!current()) return;
+      const shown = await maybeShowActivationSuccessDialog(
+        resume ? { source: "resume" } : { source: "watch", paymentId: id }
+      );
+      if (shown || !hasPending()) stop();
+    } catch {
+      // Retain the handoff while the payment service is unavailable.
     } finally {
       watchBusy = false;
+      schedule();
     }
-    schedule();
   }
 
   async function refreshOnResume() {
     if (!canRefreshOnResume() || !hasPending()) return;
     const now = Date.now();
-    if (resumeRefreshBusy || now - resumeLastCheckAt < resumeCooldownMs) {
+    if (watchBusy || now - resumeLastCheckAt < resumeCooldownMs) {
+      // The WebView may have been hidden and stopped while the old check was
+      // in flight. Its answer is stale, but the handoff still needs a timer.
+      start();
       return;
     }
     resumeLastCheckAt = now;
-    resumeRefreshBusy = true;
-    try {
-      const pending = activationHandoff.read().pending;
-      if (pending?.paymentId && billing.fetchPaymentStatus) {
-        const paymentStatus = await billing.fetchPaymentStatus(pending.paymentId);
-        const outcome = paymentOutcome(paymentStatus);
-        if (outcome === "review") {
-          activationHandoff.clearPending();
-          stop();
-          onPaymentReview();
-          return;
-        }
-        if (outcome === "finalizing") {
-          start();
-          return;
-        }
-      }
-      await loadData({ fresh: true });
-      const shown = await maybeShowActivationSuccessDialog({ source: "resume" });
-      if (!shown) start();
-    } catch (_error) {
-      void _error;
-    } finally {
-      resumeRefreshBusy = false;
-    }
+    watching = true;
+    if (watchTimer) window.clearTimeout(watchTimer);
+    watchTimer = null;
+    await checkNow(true);
   }
 
   return {
+    cancel(paymentId: string | number) {
+      if (
+        hasPending() &&
+        String(activationHandoff.read().pending?.paymentId) === String(paymentId)
+      ) {
+        stop();
+        activationHandoff.clearPending();
+      }
+    },
     checkNow,
     refreshOnResume,
     start,

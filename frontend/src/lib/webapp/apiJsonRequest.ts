@@ -58,6 +58,7 @@ export async function fetchApiJson(
     ) {
       throw Object.assign(new Error("service_unavailable"), {
         status: response.status,
+        retryAfter: response.headers?.get("Retry-After"),
         payload,
       });
     }

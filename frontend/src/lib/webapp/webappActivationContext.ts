@@ -121,6 +121,7 @@ export function createWebappActivationContext(deps: ActivationContextDeps) {
   });
 
   return {
+    handlePaymentCanceled: activationWatcher.cancel,
     handlePaymentReview: () => {
       activationHandoff.clearPending();
       activationWatcher.stop();

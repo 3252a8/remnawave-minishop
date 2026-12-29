@@ -1,11 +1,11 @@
 import { legacyMonthsToDays } from "../subscriptionPeriods.js";
 import { formatPromoEffectSummary } from "../promoEffectSummary.js";
 import { paymentOutcome } from "../../paymentStatus.js";
+import { createPaymentPolling, startCheckoutPolling, type PaymentPolling } from "../paymentPolling";
 import type { LoadDataOptions } from "../dataClient";
 import {
   asBillingRecord as asRecord,
   billingRecordArray as arrayRecords,
-  billingSleep as sleep,
   billingStringField as stringField,
   DEVICE_TOPUP_UNAVAILABLE_KEYS,
   unwrapBilling,
@@ -65,12 +65,13 @@ export function createBillingStore({
   openExternalLink,
   onSubscriptionActivationPending = null,
   onSubscriptionActivated = null,
+  onPaymentCanceled = null,
   onPaymentReview = null,
   tg,
   getTg = null,
   telegramSdk = null,
 }: {
-  billing: BillingActions;
+  billing: BillingActions & { paymentPolling?: PaymentPolling };
   getMethods?: () => PaymentMethod[];
   loadData: (options?: LoadDataOptions & Record<string, unknown>) => Promise<unknown>;
   t: (key: string, params?: Record<string, unknown>, fallback?: string) => string;
@@ -79,6 +80,7 @@ export function createBillingStore({
   openExternalLink: (url: string) => void;
   onSubscriptionActivationPending?: ((context: Record<string, unknown>) => void) | null;
   onSubscriptionActivated?: ((context: Record<string, unknown>) => Promise<void> | void) | null;
+  onPaymentCanceled?: ((paymentId: string | number) => void) | null;
   onPaymentReview?: (() => void) | null;
   tg?: TelegramWebApp | null;
   getTg?: (() => TelegramWebApp | null) | null;
@@ -108,7 +110,15 @@ export function createBillingStore({
   });
   const cancelPendingPayment = createPendingPaymentCancellation({
     afterCanceled: applyCanceledPaymentPromo,
-    cancelPayment: billing.cancelPayment,
+    cancelPayment: async (id) => {
+      const check = paymentPolling(id);
+      const response = await billing.cancelPayment(id);
+      if (response.ok && check.current()) {
+        paymentPolling.cancel(id);
+        onPaymentCanceled?.(id);
+      }
+      return response;
+    },
     isBusy: () => state.payBusy,
     notifyCanceled: () => showToast(t("wa_pending_payment_canceled")),
     onError: (error) => {
@@ -204,12 +214,12 @@ export function createBillingStore({
   }
 
   let topupOptionsRequestId = 0;
-  let paymentPollToken = 0;
+  const paymentPolling = billing.paymentPolling ?? createPaymentPolling();
+  let stopPaymentPolling: (() => void) | undefined;
   let checkoutPromoRequestId = 0;
   let checkoutAddonsForQuote: CheckoutAddonSelection | undefined;
   let checkoutQuoteMethod = $state<string | undefined>(undefined);
   let lastCheckoutQuoteKey = "";
-  const successfulPaymentIds = new Set<string>();
 
   function setCheckoutPromoInput(value: string): void {
     checkoutPromoRequestId += 1;
@@ -439,14 +449,13 @@ export function createBillingStore({
 
   async function handlePaymentSuccess(successContext: BillingRecord = {}) {
     const paymentId = String(successContext.paymentId || "");
-    if (paymentId && successfulPaymentIds.has(paymentId)) return;
-    if (paymentId) {
-      successfulPaymentIds.add(paymentId);
-      paymentPollToken += 1;
-    }
+    const check = paymentId ? paymentPolling(paymentId) : null;
+    if (check?.succeeded) return;
+    if (check) check.succeeded = true;
     showToast(t("wa_payment_success", {}, "Payment successful"));
     await loadData({ fresh: true });
     if (
+      (!check || check.current()) &&
       successContext.initialSubscriptionPayment &&
       typeof onSubscriptionActivated === "function"
     ) {
@@ -728,10 +737,21 @@ export function createBillingStore({
   }
 
   async function openTelegramInvoice(url: string, successContext: BillingRecord = {}) {
-    return openTelegramInvoiceUrl({
+    const check = successContext.paymentId
+      ? paymentPolling(String(successContext.paymentId))
+      : null;
+    let paid = false;
+    const opened = await openTelegramInvoiceUrl({
       getTg,
-      onFailed: () => showToast(t("wa_payment_create_failed")),
-      onPaid: () => handlePaymentSuccess(successContext),
+      onFailed: () => {
+        if (!check || check.current()) showToast(t("wa_payment_create_failed"));
+      },
+      onPaid: () => {
+        // Telegram can acknowledge a charge before the shop has fulfilled it.
+        // Let the status endpoint confirm the grant before refreshing the profile.
+        if (!check) return handlePaymentSuccess(successContext);
+        paid = true;
+      },
       onUnavailable: () =>
         showToast(
           t(
@@ -744,6 +764,8 @@ export function createBillingStore({
       tg,
       url,
     });
+    if (check && !check.current()) return false;
+    return paid ? ("paid" as const) : opened;
   }
 
   function startPaymentStatusPolling(
@@ -751,41 +773,35 @@ export function createBillingStore({
     successContext: BillingRecord = {}
   ) {
     if (!paymentId || !billing.fetchPaymentStatus) return;
-    const token = ++paymentPollToken;
+    stopPaymentPolling?.();
+    const check = paymentPolling(paymentId);
+    if (check.succeeded) return;
     let finalizationNotified = false;
-    void (async () => {
-      for (let attempt = 0; attempt < 45 && token === paymentPollToken; attempt += 1) {
-        await sleep(attempt === 0 ? 1500 : 2000);
-        if (token !== paymentPollToken) return;
-        try {
-          const status = await billing.fetchPaymentStatus(paymentId);
-          if (!status?.ok) continue;
-          const payload = unwrapBilling(status);
-          const outcome = paymentOutcome(payload);
-          if (outcome === "review") {
-            paymentPollToken += 1;
-            onPaymentReview?.();
-            showToast(t("wa_payment_pending_review"));
-            await loadData({ fresh: true, preserveView: true });
-            return;
-          }
-          if (outcome === "finalizing" && !finalizationNotified) {
-            showToast(t("wa_payment_pending_finalization"));
-            finalizationNotified = true;
-          }
-          if (outcome === "fulfilled") {
-            await handlePaymentSuccess({ ...successContext, paymentId });
-            return;
-          }
-          if (outcome === "failed") {
-            showToast(t("wa_payment_create_failed"));
-            return;
-          }
-        } catch (_error) {
-          void _error;
+    stopPaymentPolling = startCheckoutPolling(
+      check,
+      () => billing.fetchPaymentStatus(paymentId),
+      async (status) => {
+        if (!status?.ok) return false;
+        const outcome = paymentOutcome(unwrapBilling(status));
+        if (outcome === "review") {
+          stopPaymentPolling?.();
+          onPaymentReview?.();
+          showToast(t("wa_payment_pending_review"));
+          await loadData({ fresh: true, preserveView: true });
+          return true;
+        } else if (outcome === "finalizing" && !finalizationNotified) {
+          showToast(t("wa_payment_pending_finalization"));
+          finalizationNotified = true;
+        } else if (outcome === "fulfilled") {
+          await handlePaymentSuccess({ ...successContext, paymentId });
+          return true;
+        } else if (outcome === "failed") {
+          showToast(t("wa_payment_create_failed"));
+          return true;
         }
+        return false;
       }
-    })();
+    );
   }
 
   async function createPayment(options: PartnerBalancePaymentOptions = {}) {

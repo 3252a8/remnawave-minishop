@@ -133,10 +133,6 @@ export function billingStringField(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-export function billingSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export function unwrapBilling<T extends { ok: boolean }>(response: T): T & BillingRecord {
   return unwrap(response) as T & BillingRecord;
 }

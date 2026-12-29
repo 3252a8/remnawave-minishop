@@ -31,6 +31,7 @@ import { createWebappSessionActions } from "./webappSessionActions.js";
 import { createAdminRuntime } from "./adminRuntime.js";
 import { createLanguageScopeLoader, rememberWebappLanguage } from "./languageScopeLoader.js";
 import { createBillingActions } from "./billingActions";
+import { createPaymentPolling } from "./paymentPolling";
 import { giftState } from "./gifts.svelte.js";
 import { invalidateWebappTariffOptionCaches } from "./billingOptionCache.js";
 import { buildAdminPanelProps } from "./adminPanelProps.js";
@@ -279,12 +280,24 @@ export function createAppFactories({
       onLanguageLoadError: () => showToast(t("wa_settings_language_update_failed")),
       rememberLanguage: rememberWebappLanguage,
     });
-  const { clearManualLogoutFlag, clearToken, isManuallyLoggedOut, markManualLogout, setToken } =
-    createWebappSessionActions({
-      csrfCookieName,
-      isMock: () => Boolean(MOCK),
-      manualLogoutFlagKey,
-    });
+  const {
+    clearManualLogoutFlag,
+    clearToken: clearSession,
+    isManuallyLoggedOut,
+    markManualLogout,
+    setToken,
+  } = createWebappSessionActions({
+    csrfCookieName,
+    isMock: () => Boolean(MOCK),
+    manualLogoutFlagKey,
+  });
+  function clearToken() {
+    // Logout and 401 can precede clearing the old profile. Preserve the stored
+    // handoff for a new login, but invalidate every outstanding check now.
+    activation.stopPendingActivationWatch();
+    billing.paymentPolling.reset();
+    clearSession();
+  }
   const dataClient = createWebappDataClient({
     csrfCookieName,
     getAuthToken: () => shellState.token,
@@ -317,10 +330,13 @@ export function createAppFactories({
   const apiBlob = dataClient.apiClient.apiBlob;
   const publicApi = dataClient.publicApi;
   const serverStatusStore = createServerStatusStore(api);
-  const billing = createBillingActions({
-    api,
-    ensureTrialCaptcha: () => actionsStore.trialCaptcha.ensure(),
-  });
+  const billing = {
+    ...createBillingActions({
+      api,
+      ensureTrialCaptcha: () => actionsStore.trialCaptcha.ensure(),
+    }),
+    paymentPolling: createPaymentPolling(() => String(getUser()?.id || "")),
+  };
   const emailAvatarSync = createEmailAvatarSync();
   const activation = createWebappActivationContext({
     billing,
@@ -371,6 +387,7 @@ export function createAppFactories({
     showToast,
     openExternalLink,
     onSubscriptionActivationPending: activation.rememberActivationPending,
+    onPaymentCanceled: activation.handlePaymentCanceled,
     onPaymentReview: activation.handlePaymentReview,
     onSubscriptionActivated: activation.handleSubscriptionActivated,
     tg: initialTg,
