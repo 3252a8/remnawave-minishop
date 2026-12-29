@@ -1,7 +1,3 @@
-# SQLAlchemy legacy Column declarations expose instance attributes as Column[T]
-# to mypy; this DAL intentionally mutates loaded ORM instances.
-# mypy: disable-error-code=assignment
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -9,9 +5,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, case, desc, func, or_, update
+from sqlalchemy import and_, case, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import aliased, selectinload
 
 from db.activity_models import SupportChangeClock, SupportMessageImage
@@ -21,7 +16,13 @@ from ..models import SupportTicket, SupportTicketMessage, User
 
 ACTIVE_STATUSES = {"open", "awaiting_user", "awaiting_admin"}
 CLOSED_STATUSES = {"resolved", "closed"}
-_UNSET = object()
+
+
+class _Unset:
+    """Distinguish a missing assignee change from clearing it."""
+
+
+_UNSET = _Unset()
 
 
 async def _reserve_change_cursors(session: AsyncSession, count: int) -> int:
@@ -511,7 +512,7 @@ async def update_ticket(
     status: str | None = None,
     priority: str | None = None,
     category: str | None = None,
-    assigned_admin_id: object = _UNSET,
+    assigned_admin_id: int | _Unset | None = _UNSET,
     closed_by_admin_id: int | None = None,
 ) -> SupportTicket | None:
     result = await session.execute(
@@ -536,7 +537,7 @@ async def update_ticket(
         ticket.priority = priority
     if category is not None:
         ticket.category = category
-    if assigned_admin_id is not _UNSET:
+    if not isinstance(assigned_admin_id, _Unset):
         ticket.assigned_admin_id = assigned_admin_id
     ticket.updated_at = now
     await advance_ticket_revision(session, ticket)

@@ -4,8 +4,8 @@ from typing import Any
 
 from aiogram import F, types
 from aiogram.fsm.context import FSMContext
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 
 from bot.infra.auto_renew import auto_renew_user_lock_name
 from bot.infra.redis import redis_lock

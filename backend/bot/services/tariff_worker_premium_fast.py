@@ -296,7 +296,7 @@ class TariffWorkerPremiumFastMixin:
             if identity(sub) == before[sub.subscription_id]
         }
 
-    def _premium_fast_candidates_query(self, now: datetime) -> Select[tuple[Subscription]]:
+    def _premium_fast_candidates_query(self, now: datetime) -> Select[Subscription]:
         watch_percent = self._premium_fast_watch_percent()
         premium_limit_bytes = (
             func.coalesce(Subscription.premium_baseline_bytes, 0)

@@ -248,7 +248,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install backend deps + mypy
-        run: pip install -r backend/requirements.txt "mypy>=2.4.0,<3"
+        run: pip install -r backend/requirements.txt "mypy>=2.5.0,<3"
 
       - name: Mypy web API and event layers
         run: >-

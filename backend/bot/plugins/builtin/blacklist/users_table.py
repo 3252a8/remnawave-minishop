@@ -77,7 +77,7 @@ async def _resolve_icons(session: AsyncSession, ids: tuple[int, ...]) -> dict[in
         else_=_ICONS["unknown"],
     )
     rows = await session.execute(select(User.user_id, icon).where(User.user_id.in_(ids)))
-    return dict(rows.tuples().all())
+    return dict(rows.all())
 
 
 def _option_labels(i18n: JsonI18n, language: str) -> dict[str, str]:

@@ -5,8 +5,8 @@ from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from aiohttp import web
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import (

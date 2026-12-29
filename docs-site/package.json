@@ -16,12 +16,11 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
-    "@typescript/native-preview": "npm:typescript@7.1.2",
-    "astro": "^7.5.3",
+    "astro": "^7.5.4",
     "lucide-static": "1.96.0",
     "starlight-theme-nova": "0.12.3",
     "swagger-ui-dist": "^5.36.0",
-    "typescript": "npm:@typescript/typescript6@6.0.2"
+    "typescript": "7.1.2"
   },
   "overrides": {
     "esbuild": "0.28.2",

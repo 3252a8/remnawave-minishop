@@ -34,7 +34,7 @@ class BirthdayActivationWorker:
         self.bot = bot
         self.i18n = i18n
 
-    def _eligible_users(self) -> Select[tuple[User]]:
+    def _eligible_users(self) -> Select[User]:
         query = select(User).where(
             User.telegram_id.is_not(None),
             User.is_banned.is_not(True),

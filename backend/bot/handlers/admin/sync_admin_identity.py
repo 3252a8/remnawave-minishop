@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -180,20 +181,16 @@ async def _prefetch_sync_indexes(
             # identity (Telegram/email) still lets us prefetch those rows and
             # relink them instead of creating duplicate subscriptions.
             identity_filters.append(Subscription.user_id.in_(resolved_user_ids))
-        result = await session.execute(
+        identity = (Subscription.user_id, Subscription.panel_user_uuid, Subscription.is_active)
+        statement = (
             select(Subscription)
-            .where(
-                or_(*identity_filters),
-            )
-            .distinct(Subscription.user_id, Subscription.panel_user_uuid, Subscription.is_active)
-            .order_by(
-                Subscription.user_id,
-                Subscription.panel_user_uuid,
-                Subscription.is_active,
-                Subscription.end_date.desc(),
-            )
+            .where(or_(*identity_filters))
+            .order_by(*identity, Subscription.end_date.desc())
             .execution_options(populate_existing=True)
         )
+        if session.get_bind().dialect.name == "postgresql":
+            statement = statement.ext(distinct_on(*identity))
+        result = await session.execute(statement)
         for sub in sorted(
             result.scalars().unique().all(), key=lambda row: row.end_date, reverse=True
         ):

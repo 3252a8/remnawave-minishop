@@ -93,7 +93,7 @@ def event_job(
     return None
 
 
-def _destination(event: EventName) -> Select[tuple[int | None, int | None]]:
+def _destination(event: EventName) -> Select[int | None, int | None]:
     return select(Configuration.chat_id, Configuration.topic_id).where(
         Configuration.id == 1,
         Configuration.chat_id.is_not(None),

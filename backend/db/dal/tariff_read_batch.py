@@ -124,7 +124,7 @@ def _invalidate_changed_entitlements(session: Session, context: Any, instances: 
 
 @cache
 def _entitlement_rows() -> Select[
-    tuple[FlexibleTrafficLimit, HwidDevicePurchase, TrafficTopup, UserPanelSquadOverride]
+    FlexibleTrafficLimit, HwidDevicePurchase, TrafficTopup, UserPanelSquadOverride
 ]:
     ids = bindparam("subscription_ids", type_=Integer, expanding=True)
     limits = aliased(

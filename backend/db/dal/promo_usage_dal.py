@@ -64,9 +64,7 @@ def pending_promo_payment() -> ColumnElement[bool]:
     return or_(status.like("pending%"), status.in_(_PENDING_PAYMENT_STATUSES))
 
 
-def prior_first_purchase_payment_query(
-    user_id: int, payment_id: int | None = None
-) -> Select[tuple[int]]:
+def prior_first_purchase_payment_query(user_id: int, payment_id: int | None = None) -> Select[int]:
     """Return a query matching prior store purchases or in-flight first-purchase promo invoices."""
     status = func.lower(Payment.status)
     prior_payment = select(Payment.payment_id).where(

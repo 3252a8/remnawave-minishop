@@ -1,7 +1,3 @@
-# SQLAlchemy legacy Column declarations expose instance attributes as Column[T]
-# to mypy; this DAL intentionally mutates loaded ORM instances.
-# mypy: disable-error-code="assignment,arg-type"
-
 from __future__ import annotations
 
 import json
@@ -9,7 +5,7 @@ from datetime import UTC, datetime
 from functools import cache
 from typing import Any
 
-from sqlalchemy import Select, and_, bindparam, desc, func, or_, select
+from sqlalchemy import Select, bindparam, desc, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -346,17 +342,18 @@ async def list_applications(
                 )
             )
         conditions.append(or_(*search_conditions))
-    where = and_(*conditions) if conditions else True
     total = int(
         (
-            await session.execute(select(func.count()).select_from(PartnerApplication).where(where))
+            await session.execute(
+                select(func.count()).select_from(PartnerApplication).where(*conditions)
+            )
         ).scalar_one()
         or 0
     )
     rows = (
         await session.execute(
             select(PartnerApplication)
-            .where(where)
+            .where(*conditions)
             .order_by(
                 desc(PartnerApplication.submitted_at), desc(PartnerApplication.application_id)
             )
@@ -585,7 +582,7 @@ async def list_pending_commissions(
 
 
 @cache
-def _pending_payment_decisions() -> Select[tuple[Payment]]:
+def _pending_payment_decisions() -> Select[Payment]:
     return (
         select(Payment)
         .where(

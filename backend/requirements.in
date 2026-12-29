@@ -17,10 +17,7 @@ pydantic-settings==2.16.4
 email-validator==2.4.0
 # Resolver security fix, GHSA-vvf4-9x63-8xvv.
 dnspython>=2.9.2
-# SQLAlchemy 2.1 changes autoflush, PostgreSQL named types, and Row typing;
-# keep 2.0 until transaction, migration, and type compatibility is validated.
-# https://docs.sqlalchemy.org/en/21/changelog/migration_21.html
-sqlalchemy[asyncio]==2.0.59
+sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 # GHSA-6q48-6c7w-9gw2: require the corrected emSign trust bundle.
 certifi>=2026.11.20

@@ -26,7 +26,7 @@ variables:
 
 build-docs:
   stage: verify
-  image: node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+  image: node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
   variables:
     CF_PAGES_COMMIT_SHA: $CI_COMMIT_SHA
     CF_PAGES_BRANCH: $CI_COMMIT_BRANCH
@@ -51,7 +51,7 @@ build-docs:
 
 publish-docs:
   stage: publish
-  image: node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+  image: node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
   needs: [build-docs]
   resource_group: documentation-$CI_COMMIT_BRANCH
   interruptible: false
@@ -66,7 +66,7 @@ publish-docs:
     - test -n "$CLOUDFLARE_API_TOKEN" || (echo "CLOUDFLARE_API_TOKEN is required for the documentation environment" >&2; exit 1)
     - test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "CLOUDFLARE_ACCOUNT_ID is required" >&2; exit 1)
     - sh scripts/setup_npm.sh
-    - npm install --prefix /tmp/pages-cli --no-save --package-lock=false --no-audit --no-fund wrangler@4.171.1
+    - npm install --prefix /tmp/pages-cli --no-save --package-lock=false --no-audit --no-fund wrangler@4.177.0
     - export PATH="/tmp/pages-cli/node_modules/.bin:$PATH"
   script:
     - python3 scripts/publish_docs.py
@@ -86,9 +86,9 @@ publish-docs:
     when:
       - runner_external_dependency_failure
       - script_failure
-  image: docker:29.9.3-cli
+  image: docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
   services:
-    - name: docker:29.9.3-dind
+    - name: docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
   id_tokens:
     SIGSTORE_ID_TOKEN:
       aud: sigstore

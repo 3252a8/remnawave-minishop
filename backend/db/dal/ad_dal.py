@@ -1,9 +1,8 @@
 import logging
 from typing import Any
 
-from sqlalchemy import and_, func, or_, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 
 from ..models import AdAttribution, AdCampaign, Payment
 from ..payment_identity import payment_transaction_id

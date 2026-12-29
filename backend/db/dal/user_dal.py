@@ -1,17 +1,12 @@
-# SQLAlchemy legacy Column declarations expose instance attributes as Column[T]
-# to mypy; this DAL intentionally mutates loaded ORM instances.
-# mypy: disable-error-code="assignment,arg-type,operator"
-
 import logging
 import secrets
 import string
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import text, update
+from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import undefer
 
 from bot.infra import events

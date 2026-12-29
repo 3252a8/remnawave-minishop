@@ -8,11 +8,9 @@ from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, literal, or_
+from sqlalchemy import SQLColumnExpression, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import InstrumentedAttribute, load_only, undefer
-from sqlalchemy.sql.elements import ColumnElement
 
 from ..models import (
     LegacyReferralCode,
@@ -75,7 +73,7 @@ async def get_users_referred_by(
 ) -> list[User]:
     safe_limit = max(1, min(500, int(limit or 50)))
     safe_offset = max(0, int(offset or 0))
-    sort_columns: dict[str, ColumnElement[Any]] = {
+    sort_columns: dict[str, SQLColumnExpression[Any]] = {
         "user": func.coalesce(User.first_name, User.username, User.email),
         "id": User.user_id,
         "registration": User.registration_date,

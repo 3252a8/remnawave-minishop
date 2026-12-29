@@ -112,7 +112,7 @@ Native Python и frontend node_modules хранятся вне checkout в
 Пути разных ОС, архитектур и версий Node изолированы.
 
 Linux-образ закрепляется в `deploy/docker/test-runtime.lock.json` по digest и
-fingerprint зависимостей. GitLab публикует только dependency stage в
+fingerprint зависимостей. Задача `Publish test runtime` в GitHub Actions публикует только слой зависимостей в
 `3252a8/remnawave-minishop-test-runtime`; artifact с новым lock нужно проверить
 и добавить в dev. При смене входных файлов старый lock не используется; при
 недоступности реестра есть локальная сборка. Mutable tag никогда не заменяет
@@ -173,12 +173,12 @@ ESLint и остальные потребители допускают штат�
 
 Проверки типов приложения, модульных тестов, Playwright и исходников сайта
 документации запускают стабильный TypeScript 7. Команду `tsc` предоставляет
-`typescript@7.1.2` под именем `@typescript/native` в приложении и
-`@typescript/native-preview` на сайте документации. Пакет совместимости Microsoft
-`@typescript/typescript6` предоставляет классический JS API под именем
+`typescript@7.1.2`. Сайт документации использует этот пакет напрямую.
+В приложении он установлен под именем `@typescript/native`, а пакет совместимости
+Microsoft `@typescript/typescript6` предоставляет классический JS API под именем
 `typescript` для инструментов, чьи peer-зависимости ещё требуют 6.x.
 Проверяй обновления через `npm ci --strict-peer-deps` и `tsc --version`.
-Убери совместимый API, когда парсер ESLint и инструменты Svelte и темы его
+Убери совместимый API, когда парсер ESLint и инструменты Svelte его
 больше не требуют. Генератор OpenAPI запускается в своём npm-окружении.
 
 В `frontend/` команда `npm run check:svelte` запускает `svelte-check --tsgo`.

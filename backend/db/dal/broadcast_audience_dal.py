@@ -53,7 +53,7 @@ async def merge_user_exclusions(session: AsyncSession, source_id: int, target_id
 
 def users_without_required_channel(
     channel_id: int, *, exclude_target: str | None = None
-) -> Select[tuple[int]]:
+) -> Select[int]:
     stmt = select(User.user_id).where(
         User.is_banned.is_(False),
         User.telegram_id.is_not(None),

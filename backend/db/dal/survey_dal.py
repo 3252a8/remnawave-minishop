@@ -90,7 +90,7 @@ async def counts(
     if invitations_only:
         query = query.where(SurveyRecipient.invited.is_(True))
     rows = await session.execute(query.group_by(SurveyRecipient.choice))
-    return dict(rows.tuples().all())
+    return dict(rows.all())
 
 
 async def question_totals(session: AsyncSession, survey: Survey) -> list[list[int]]:

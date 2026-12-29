@@ -12,8 +12,8 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 
 from aiohttp import web
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.future import select
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import get_email_auth_service, get_session_factory, get_settings

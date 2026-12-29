@@ -13,7 +13,7 @@ from db.partner_models import PartnerClient, PartnerProfile
 
 def eligible_partner_code(
     user_id: int, payment_id: int | None = None, *, exhausted: bool = False
-) -> Select[tuple[str]]:
+) -> Select[str]:
     # Balance deposits are not purchases. All completed store purchases exhaust the offer.
     prior = prior_first_purchase_payment_query(user_id, payment_id)
     return (

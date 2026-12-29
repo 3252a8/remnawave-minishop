@@ -1,5 +1,3 @@
-# mypy: disable-error-code="assignment,arg-type,operator"
-
 """Account merge, re-exported by ``user_dal`` for compatibility."""
 
 import logging
@@ -7,9 +5,8 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, or_, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import undefer
 
 from bot.infra.event_payloads import AccountMergedPayload

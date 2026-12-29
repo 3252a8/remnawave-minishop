@@ -1,10 +1,11 @@
 """External login, WebAuthn and QR sign-in persistence models."""
 
+from datetime import datetime
+
 from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
-    Column,
     DateTime,
     ForeignKey,
     Index,
@@ -15,7 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from db.base import Base
@@ -30,19 +31,23 @@ class UserExternalIdentity(Base):
         UniqueConstraint("user_id", "provider", name="uq_external_identity_user_provider"),
     )
 
-    identity_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    provider = Column(String(32), nullable=False, index=True)
-    subject = Column(String(255), nullable=False)
-    email = Column(String(254), nullable=True)
-    email_verified = Column(Boolean, nullable=False, default=False)
-    display_name = Column(String(255), nullable=True)
-    picture_url = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    identity_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    display_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    picture_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
-    last_used_at = Column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User")
 
@@ -52,24 +57,34 @@ class AccountRole(Base):
 
     __tablename__ = "account_roles"
 
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), primary_key=True)
-    role = Column(String(16), primary_key=True)
-    granted_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    granted_by = Column(BigInteger, ForeignKey("users.user_id"), nullable=True)
-    revoked_at = Column(DateTime(timezone=True), nullable=True)
-    revoked_by = Column(BigInteger, ForeignKey("users.user_id"), nullable=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.user_id"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(16), primary_key=True)
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    granted_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True
+    )
 
 
 class AccountRoleEvent(Base):
     __tablename__ = "account_role_events"
 
-    event_id = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False)
-    role = Column(String(16), nullable=False)
-    action = Column(String(16), nullable=False)
-    actor_user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True)
-    source = Column(String(32), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.user_id"), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True
+    )
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class AccountAlias(Base):
@@ -77,10 +92,14 @@ class AccountAlias(Base):
 
     __tablename__ = "account_aliases"
 
-    old_user_id = Column(BigInteger, primary_key=True)
-    new_user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False)
-    reason = Column(String(64), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    old_user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    new_user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False
+    )
+    reason: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class UserEmailAddress(Base):
@@ -105,15 +124,19 @@ class UserEmailAddress(Base):
         ),
     )
 
-    email_address_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    email = Column(String(254), nullable=False)
-    source = Column(String(32), nullable=False, default="email")
-    verified_at = Column(DateTime(timezone=True), nullable=False)
-    is_primary = Column(Boolean, nullable=False, default=False)
-    is_notification = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    email_address_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="email")
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_notification: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
@@ -125,17 +148,23 @@ class UserPasskeyCredential(Base):
 
     __tablename__ = "user_passkey_credentials"
 
-    credential_pk = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    credential_id = Column(String(1024), nullable=False, unique=True, index=True)
-    public_key = Column(LargeBinary, nullable=False)
-    sign_count = Column(BigInteger, nullable=False, default=0)
-    transports = Column(String(255), nullable=True)
-    device_type = Column(String(32), nullable=True)
-    backed_up = Column(Boolean, nullable=False, default=False)
-    name = Column(String(80), nullable=False, default="Passkey")
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    last_used_at = Column(DateTime(timezone=True), nullable=True)
+    credential_pk: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    credential_id: Mapped[str] = mapped_column(
+        String(1024), nullable=False, unique=True, index=True
+    )
+    public_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    sign_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    transports: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    device_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    backed_up: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False, default="Passkey")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User")
 
@@ -145,12 +174,18 @@ class WebAuthnChallenge(Base):
 
     __tablename__ = "webauthn_challenges"
 
-    challenge_hash = Column(String(64), primary_key=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
-    ceremony = Column(String(16), nullable=False, index=True)
-    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
-    consumed_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    challenge_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
+    ceremony: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class QrLoginRequest(Base):
@@ -164,19 +199,25 @@ class QrLoginRequest(Base):
 
     __tablename__ = "qr_login_requests"
 
-    request_id = Column(String(32), primary_key=True)
-    code_hash = Column(String(64), nullable=False, unique=True)
-    status = Column(String(16), nullable=False, default="pending")
-    match_number = Column(Integer, nullable=False)
-    number_attempts = Column(Integer, nullable=False, default=0)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
-    requester_ip = Column(String(64), nullable=True)
-    requester_user_agent = Column(String(255), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
-    claimed_at = Column(DateTime(timezone=True), nullable=True)
-    approved_at = Column(DateTime(timezone=True), nullable=True)
-    finished_at = Column(DateTime(timezone=True), nullable=True)
+    request_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    match_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    number_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
+    requester_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requester_user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AdminApiToken(Base):
@@ -189,23 +230,25 @@ class AdminApiToken(Base):
 
     __tablename__ = "admin_api_tokens"
 
-    token_id = Column(Integer, primary_key=True, autoincrement=True)
-    owner_user_id = Column(
+    token_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    owner_user_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("users.user_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    name = Column(String(64), nullable=False)
-    token_hash = Column(String(64), nullable=False, unique=True)
-    token_hint = Column(String(8), nullable=False)
-    scopes = Column(JSON, nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    expires_at = Column(DateTime(timezone=True), nullable=True)
-    last_used_at = Column(DateTime(timezone=True), nullable=True)
-    last_used_ip = Column(String(64), nullable=True)
-    revoked_at = Column(DateTime(timezone=True), nullable=True)
-    revoked_by = Column(
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    token_hint: Mapped[str] = mapped_column(String(8), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("users.user_id", ondelete="SET NULL"),
         nullable=True,

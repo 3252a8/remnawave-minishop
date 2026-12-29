@@ -59,7 +59,7 @@ async def snapshot_payment_provider_fee(session: AsyncSession, payment: Payment)
     rate = rates.get(method, rates.get(""))
     if rate is not None:
         payment.provider_fee_amount = float(payment.amount) * (rate / 100)
-        await session.flush([payment])
+        await session.flush()
 
 
 def _external_revenue_filters(currency: str | None) -> list[ColumnElement[bool]]:

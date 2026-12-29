@@ -7,9 +7,8 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, cast
 
-from sqlalchemy import delete, func, tuple_, update
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.sql import Select
 
 from db.dal.device_name_dal import merge_owner as merge_device_names
@@ -432,7 +431,7 @@ async def transfer_entitlement_ownership(
     )
 
 
-async def _has_row(session: AsyncSession, statement: Select[tuple[int]]) -> bool:
+async def _has_row(session: AsyncSession, statement: Select[int]) -> bool:
     result = await session.execute(statement)
     return result.scalar_one_or_none() is not None
 

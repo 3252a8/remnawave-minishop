@@ -128,7 +128,7 @@ RUN --mount=type=bind,source=deploy/docker/refresh_pip_vendor.py,target=/tmp/ref
     --mount=type=cache,target=/root/.cache/pip \
     set -eu; \
     tools=/tmp/pip-wheel; \
-    pip_version=26.3; \
+    pip_version=26.3.1; \
     pip install --only-binary=:all: --no-compile --target "$tools" "wheel==0.48.0" "packaging==26.4"; \
     pip download --only-binary=:all: --no-deps --dest "$tools" "pip==$pip_version"; \
     PYTHONPATH="$tools" python -m wheel unpack --dest "$tools" "$tools"/pip-*.whl; \
@@ -271,8 +271,8 @@ RUN set -eu; \
     curl -fsSL --retry 4 --retry-all-errors -o nginx.tar.gz "https://nginx.org/download/nginx-${nginx_version}.tar.gz"; \
     tar -xzf nginx.tar.gz; \
     curl -fsSL --retry 4 --retry-all-errors -o ngx_brotli.tar.gz \
-      https://codeload.github.com/google/ngx_brotli/tar.gz/25f86f0bac1101b6512135eac5f93c49c63609e3; \
-    echo 'd044ea1393d0a5cf6ddfaf44bd0f5df3e295ab8f02fd45be8da4c868524e0c93  ngx_brotli.tar.gz' | sha256sum -c -; \
+      https://codeload.github.com/google/ngx_brotli/tar.gz/53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1; \
+    echo '27a4352dae4ba4922f9f013f3f0d02359aceeef2701872efa42849c3ba05457a  ngx_brotli.tar.gz' | sha256sum -c -; \
     mkdir ngx_brotli; tar -xzf ngx_brotli.tar.gz -C ngx_brotli --strip-components=1; \
     cd "nginx-${nginx_version}"; \
     ./configure \

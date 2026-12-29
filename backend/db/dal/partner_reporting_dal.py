@@ -403,12 +403,12 @@ async def overview_series(
             "commission_minor": int(row.commission or 0),
             "paid_minor": 0,
         }
-    for row in payout_rows:
-        day = row.day.isoformat() if hasattr(row.day, "isoformat") else str(row.day)
+    for payout in payout_rows:
+        day = payout.day.isoformat() if hasattr(payout.day, "isoformat") else str(payout.day)
         points.setdefault(
             day,
             {"date": day, "gross_minor": 0, "commission_minor": 0, "paid_minor": 0},
-        )["paid_minor"] = int(row.paid or 0)
+        )["paid_minor"] = int(payout.paid or 0)
     return [points[day] for day in sorted(points)]
 
 

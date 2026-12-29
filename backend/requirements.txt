@@ -19,7 +19,7 @@ aiohttp-socks==0.12.0
     # via -r backend/requirements.in
 aiosignal==1.4.0
     # via aiohttp
-annotated-types==0.8.0
+annotated-types==0.9.0
     # via pydantic
 anyio==4.16.0
     # via httpx
@@ -127,7 +127,7 @@ redis==8.2.1
     # via -r backend/requirements.in
 requests==2.34.2
     # via yookassa
-sqlalchemy[asyncio]==2.0.59
+sqlalchemy[asyncio]==2.1.10
     # via -r backend/requirements.in
 tinycss2==1.5.1
     # via -r backend/requirements.in

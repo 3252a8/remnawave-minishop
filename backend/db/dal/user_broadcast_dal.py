@@ -1,13 +1,8 @@
-# SQLAlchemy legacy Column declarations expose instance attributes as Column[T]
-# to mypy; this DAL intentionally reads loaded ORM instances.
-# mypy: disable-error-code="assignment,arg-type,operator"
-
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import and_, case, desc, func
+from sqlalchemy import and_, case, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import aliased
 
 from ..models import Payment, Subscription, User
@@ -140,9 +135,9 @@ async def get_telegram_recipients_for_broadcast(
                 continue
             if exclude_blocked and str(notification_status or "").lower() == "blocked":
                 continue
-            chat_id = int(telegram_id or 0)
-            if chat_id > 0:
-                chat_ids_by_user_id[local_user_id] = chat_id
+            telegram_chat_id = int(telegram_id or 0)
+            if telegram_chat_id > 0:
+                chat_ids_by_user_id[local_user_id] = telegram_chat_id
 
     recipients: list[tuple[int, int]] = []
     seen_chat_ids: set[int] = set()

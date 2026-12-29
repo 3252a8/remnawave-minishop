@@ -1,10 +1,10 @@
 """Account deletion with dependent-record cleanup and retained financial history."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import String, and_, case, cast, delete, or_, update
+from sqlalchemy import String, and_, case, cast, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 
 from ..auth_models import AdminApiToken
 from ..models import (
@@ -101,7 +101,7 @@ async def delete_user_and_relations(session: AsyncSession, user_id: int) -> bool
     # Financial partner history is intentionally retained, but the deleted
     # account must no longer be identifiable or able to receive attribution.
     now = datetime.now(UTC)
-    profile_ids = (
+    profile_ids: Sequence[int] = (
         (
             await session.execute(
                 select(PartnerProfile.partner_id).where(PartnerProfile.user_id == user_id)

@@ -11,8 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from aiohttp import web
-from sqlalchemy import delete, func
-from sqlalchemy.future import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import get_session_factory, get_settings

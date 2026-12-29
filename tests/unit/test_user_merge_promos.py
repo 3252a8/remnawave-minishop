@@ -9,11 +9,19 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session, noload, selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from db.dal import promo_code_dal
 from db.dal.user_merge_promos import merge_promo_activation_history
-from db.models import Payment, PromoCode, PromoCodeActivation, User
+from db.models import (
+    MessageLog,
+    Payment,
+    PromoCode,
+    PromoCodeActivation,
+    Subscription,
+    User,
+    UserPanelSquadOverride,
+)
 
 
 class _AsyncSessionAdapter:
@@ -46,6 +54,9 @@ def store() -> Iterator[Session]:
         engine,
         tables=[
             User.__table__,
+            MessageLog.__table__,
+            Subscription.__table__,
+            UserPanelSquadOverride.__table__,
             PromoCode.__table__,
             Payment.__table__,
             PromoCodeActivation.__table__,
@@ -204,12 +215,8 @@ def test_source_deletion_does_not_cascade_preloaded_transferred_history(store: S
     source_id = _history(store, -7)
     _history(store, 42)
     store.commit()
-    # Only promo-related tables are needed here; other empty relationships do
-    # not take part in this regression.
     source = store.scalars(
-        select(User)
-        .where(User.user_id == -7)
-        .options(noload("*"), selectinload(User.promo_code_activations))
+        select(User).where(User.user_id == -7).options(selectinload(User.promo_code_activations))
     ).one()
     assert len(source.promo_code_activations) == 1
     _merge(store, -7, 42)

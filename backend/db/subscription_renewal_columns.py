@@ -1,10 +1,8 @@
 """Subscription consent and the paid terms chosen for renewing a grant."""
 
 from sqlalchemy import Boolean, Column, Integer, String
-from sqlalchemy.orm import declarative_mixin
 
 
-@declarative_mixin
 class SubscriptionRenewalColumns:
     auto_renew_enabled = Column(Boolean, default=True, index=True)
     auto_renew_consent_version = Column(Integer, nullable=False, default=0)

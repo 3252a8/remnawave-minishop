@@ -1,10 +1,8 @@
 """Telegram adapter observations, independent of account identity and entitlements."""
 
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, Integer, String
-from sqlalchemy.orm import declarative_mixin
 
 
-@declarative_mixin
 class UserTelegramStateColumns:
     telegram_birthday_month_day = Column(Integer, nullable=True, index=True)
     telegram_birthday_checked_at = Column(DateTime(timezone=True), nullable=True)

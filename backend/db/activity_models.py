@@ -1,7 +1,8 @@
+from datetime import datetime
+
 from sqlalchemy import (
     BigInteger,
     Boolean,
-    Column,
     DateTime,
     Float,
     ForeignKey,
@@ -11,7 +12,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from db.base import Base
@@ -20,16 +21,22 @@ from db.base import Base
 class MessageLog(Base):
     __tablename__ = "message_logs"
 
-    log_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
-    telegram_username = Column(String, nullable=True)
-    telegram_first_name = Column(String, nullable=True)
-    event_type = Column(String, nullable=False, index=True)
-    content = Column(Text, nullable=True)
-    raw_update_preview = Column(Text, nullable=True)
-    timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    is_admin_event = Column(Boolean, default=False)
-    target_user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
+    log_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
+    telegram_username: Mapped[str | None] = mapped_column(String, nullable=True)
+    telegram_first_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    event_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raw_update_preview: Mapped[str | None] = mapped_column(Text, nullable=True)
+    timestamp: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    is_admin_event: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    target_user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
 
     author_user = relationship(
         "User", foreign_keys=[user_id], back_populates="message_logs_authored"
@@ -42,27 +49,41 @@ class MessageLog(Base):
 class SupportTicket(Base):
     __tablename__ = "support_tickets"
 
-    ticket_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    subject = Column(String(160), nullable=False)
-    category = Column(String(129), nullable=False, default="other", index=True)
-    priority = Column(String(16), nullable=False, default="normal", index=True)
-    status = Column(String(24), nullable=False, default="open", index=True)
-    assigned_admin_id = Column(BigInteger, nullable=True, index=True)
-    last_message_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    last_message_role = Column(String(16), nullable=True)
-    unread_user_count = Column(Integer, nullable=False, default=0)
-    unread_admin_count = Column(Integer, nullable=False, default=0)
-    admin_last_notified_at = Column(DateTime(timezone=True), nullable=True)
-    admin_last_emailed_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-    closed_at = Column(DateTime(timezone=True), nullable=True)
-    closed_by_admin_id = Column(BigInteger, nullable=True)
-    revision = Column(BigInteger, nullable=False, default=1, server_default="1")
-    change_cursor = Column(BigInteger, nullable=False, default=0, server_default="0", index=True)
+    ticket_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    subject: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str] = mapped_column(String(129), nullable=False, default="other", index=True)
+    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="normal", index=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", index=True)
+    assigned_admin_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    last_message_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    last_message_role: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    unread_user_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unread_admin_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    admin_last_notified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    admin_last_emailed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), onupdate=func.now()
+    )
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_by_admin_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    revision: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1, server_default="1")
+    change_cursor: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0", index=True
+    )
     # The address of the help article the customer was reading, if they came from one.
-    help_article = Column(String(256), nullable=True)
+    help_article: Mapped[str | None] = mapped_column(String(256), nullable=True)
 
     user = relationship("User")
     messages = relationship(
@@ -80,47 +101,59 @@ class SupportHelpVote(Base):
 
     __tablename__ = "support_help_votes"
 
-    slug = Column(String(256), primary_key=True)
-    user_id = Column(
+    slug: Mapped[str] = mapped_column(String(256), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class SupportTicketMessage(Base):
     __tablename__ = "support_ticket_messages"
 
-    message_id = Column(Integer, primary_key=True, autoincrement=True)
-    ticket_id = Column(
+    message_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ticket_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("support_tickets.ticket_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    author_role = Column(String(16), nullable=False)
-    author_user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
-    body = Column(Text, nullable=False)
+    author_role: Mapped[str] = mapped_column(String(16), nullable=False)
+    author_user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
     # "text" for everything written before the rich composer; "html" for the
     # Telegram-subset markup it produces. Stored rather than guessed so an old
     # body containing literal tag characters keeps reading as literal text.
-    body_format = Column(String(8), nullable=False, default="text", server_default="text")
+    body_format: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="text", server_default="text"
+    )
     # Resolved buttons attached by an admin, as a JSON array of objects: the
     # caption plus the link every channel opens. Resolved at send time so the
     # chat, Telegram and e-mail agree even after the promo code is edited.
-    buttons = Column(Text, nullable=True)
-    image_id = Column(
+    buttons: Mapped[str | None] = mapped_column(Text, nullable=True)
+    image_id: Mapped[str | None] = mapped_column(
         String(32),
         ForeignKey("message_images.image_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    is_internal_note = Column(Boolean, nullable=False, default=False, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    read_by_user_at = Column(DateTime(timezone=True), nullable=True)
-    read_by_admin_at = Column(DateTime(timezone=True), nullable=True)
-    connector_source = Column(String(64), nullable=True)
-    author_label = Column(String(160), nullable=True)
-    idempotency_key = Column(String(160), nullable=True)
+    is_internal_note: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, index=True
+    )
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    read_by_user_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    read_by_admin_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    connector_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    author_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(160), nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
@@ -148,13 +181,13 @@ class SupportTicketMessage(Base):
 class SupportMessageImage(Base):
     __tablename__ = "support_message_images"
 
-    message_id = Column(
+    message_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("support_ticket_messages.message_id", ondelete="CASCADE"),
         primary_key=True,
     )
-    position = Column(Integer, primary_key=True)
-    image_id = Column(
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    image_id: Mapped[str] = mapped_column(
         String(32),
         ForeignKey("message_images.image_id", ondelete="CASCADE"),
         nullable=False,
@@ -175,19 +208,19 @@ class SupportChangeClock(Base):
     """One transactional counter; its row lock orders committed support changes."""
 
     __tablename__ = "support_change_clock"
-    id = Column(Integer, primary_key=True, autoincrement=False)
-    cursor = Column(BigInteger, nullable=False, default=0, server_default="0")
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    cursor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
 
 
 class PanelSyncStatus(Base):
     __tablename__ = "panel_sync_status"
 
-    id = Column(Integer, primary_key=True, default=1, autoincrement=False)
-    last_sync_time = Column(DateTime(timezone=True), nullable=True)
-    status = Column(String, nullable=True)
-    details = Column(Text, nullable=True)
-    users_processed_from_panel = Column(Integer, default=0)
-    subscriptions_synced = Column(Integer, default=0)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1, autoincrement=False)
+    last_sync_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str | None] = mapped_column(String, nullable=True)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    users_processed_from_panel: Mapped[int | None] = mapped_column(Integer, default=0)
+    subscriptions_synced: Mapped[int | None] = mapped_column(Integer, default=0)
 
     __table_args__ = (UniqueConstraint("id"),)
 
@@ -195,22 +228,30 @@ class PanelSyncStatus(Base):
 class AdCampaign(Base):
     __tablename__ = "ad_campaigns"
 
-    ad_campaign_id = Column(Integer, primary_key=True, autoincrement=True)
-    source = Column(String, nullable=False, index=True)
-    start_param = Column(String, nullable=False, unique=True, index=True)
-    cost = Column(Float, nullable=False, default=0.0)
-    is_active = Column(Boolean, default=True, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    stats_reset_at = Column(DateTime(timezone=True), nullable=True)
-    advertiser_id = Column(
+    ad_campaign_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    start_param: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
+    cost: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    is_active: Mapped[bool | None] = mapped_column(Boolean, default=True, index=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    stats_reset_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    advertiser_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True
     )
-    name = Column(String(160), nullable=True)
-    description = Column(Text, nullable=True)
-    archived_at = Column(DateTime(timezone=True), nullable=True)
-    report_currency = Column(String(8), nullable=False, default="RUB", server_default="RUB")
-    attribution_window_days = Column(Integer, nullable=False, default=30, server_default="30")
-    spend_source = Column(String(16), nullable=False, default="legacy", server_default="legacy")
+    name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    report_currency: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="RUB", server_default="RUB"
+    )
+    attribution_window_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30, server_default="30"
+    )
+    spend_source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="legacy", server_default="legacy"
+    )
 
     advertiser = relationship("User", foreign_keys=[advertiser_id])
     attributions = relationship(
@@ -226,12 +267,18 @@ class AdCampaign(Base):
 class AdAttribution(Base):
     __tablename__ = "ad_attributions"
 
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), primary_key=True, index=True)
-    ad_campaign_id = Column(
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), primary_key=True, index=True
+    )
+    ad_campaign_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("ad_campaigns.ad_campaign_id"), nullable=False, index=True
     )
-    first_start_at = Column(DateTime(timezone=True), server_default=func.now())
-    trial_activated_at = Column(DateTime(timezone=True), nullable=True)
+    first_start_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    trial_activated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     user = relationship("User")
     campaign = relationship("AdCampaign", back_populates="attributions")
@@ -240,27 +287,27 @@ class AdAttribution(Base):
 class AppSettingOverride(Base):
     __tablename__ = "app_setting_overrides"
 
-    key = Column(String(128), primary_key=True)
-    value = Column(Text, nullable=True)
-    updated_at = Column(
+    key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
     )
-    updated_by = Column(BigInteger, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class LocaleOverride(Base):
     __tablename__ = "locale_overrides"
 
-    lang = Column(String(16), primary_key=True)
-    key = Column(String(255), primary_key=True)
-    value = Column(Text, nullable=False)
-    updated_at = Column(
+    lang: Mapped[str] = mapped_column(String(16), primary_key=True)
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
     )
-    updated_by = Column(BigInteger, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

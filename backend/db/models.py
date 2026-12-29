@@ -1,7 +1,9 @@
+from datetime import date, datetime
+from decimal import Decimal
+
 from sqlalchemy import (
     BigInteger,
     Boolean,
-    Column,
     Date,
     DateTime,
     Float,
@@ -15,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     select,
 )
-from sqlalchemy.orm import column_property, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from db import cleaned_trial_models as cleaned_trial_models
@@ -40,21 +42,29 @@ class User(
 ):
     __tablename__ = "users"
 
-    user_id = Column(BigInteger, primary_key=True, index=True)
-    username = Column(String, nullable=True, index=True)
-    email = Column(String, nullable=True, unique=True, index=True)
-    email_verified_at = Column(DateTime(timezone=True), nullable=True)
-    notification_email = Column(String(254), nullable=True)
-    password_hash = Column(String, nullable=True)
-    password_set_at = Column(DateTime(timezone=True), nullable=True)
-    telegram_id = Column(BigInteger, nullable=True, unique=True, index=True)
-    telegram_photo_url = Column(Text, nullable=True)
-    first_name = Column(String, nullable=True)
-    last_name = Column(String, nullable=True)
-    language_code = Column(String, default="ru")
-    registration_date = Column(DateTime(timezone=True), server_default=func.now())
-    is_banned = Column(Boolean, default=False)
-    inactive_device_cleanup = Column(Boolean, nullable=False, default=False, server_default="false")
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    username: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    email: Mapped[str | None] = mapped_column(String, nullable=True, unique=True, index=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    notification_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    password_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    telegram_id: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True, unique=True, index=True
+    )
+    telegram_photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    first_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    language_code: Mapped[str | None] = mapped_column(String, default="ru")
+    registration_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    is_banned: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    inactive_device_cleanup: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     suspended_subscription_id = column_property(
         select(Subscription.subscription_id)
         .where(Subscription.user_id == user_id, Subscription.suspended_at.is_not(None))
@@ -64,16 +74,32 @@ class User(
         deferred=True,
         raiseload=True,
     )
-    panel_user_uuid = Column(String, nullable=True, unique=True, index=True)
-    managed_panel_tariff_tag = Column(String(255), nullable=True)
-    referral_code = Column(String(64), nullable=True, unique=True, index=True)
-    referred_by_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True)
-    lifetime_used_traffic_bytes = Column(BigInteger, nullable=True)
-    lifetime_used_traffic_synced_at = Column(DateTime(timezone=True), nullable=True)
-    trial_eligibility_reset_at = Column(DateTime(timezone=True), nullable=True)
-    referral_reward_balance = Column(Boolean, nullable=False, default=False, server_default="false")
-    referral_welcome_bonus_claimed_at = Column(DateTime(timezone=True), nullable=True)
-    period_accrual_reserved_until = Column(DateTime(timezone=True), nullable=True)
+    panel_user_uuid: Mapped[str | None] = mapped_column(
+        String, nullable=True, unique=True, index=True
+    )
+    managed_panel_tariff_tag: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    referral_code: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )
+    referred_by_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True
+    )
+    lifetime_used_traffic_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    lifetime_used_traffic_synced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    trial_eligibility_reset_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    referral_reward_balance: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    referral_welcome_bonus_claimed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    period_accrual_reserved_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     referrer = relationship("User", remote_side=[user_id], backref="referrals")
     subscriptions = relationship(
@@ -118,17 +144,17 @@ Index(
 class UserTelegramAvatar(Base):
     __tablename__ = "user_telegram_avatars"
 
-    user_id = Column(
+    user_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("users.user_id"),
         primary_key=True,
         index=True,
     )
-    file_unique_id = Column(String, nullable=True, index=True)
-    content_type = Column(String(64), nullable=False, default="image/jpeg")
-    image_bytes = Column(LargeBinary, nullable=False)
-    size_bytes = Column(Integer, nullable=False)
-    updated_at = Column(
+    file_unique_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    content_type: Mapped[str] = mapped_column(String(64), nullable=False, default="image/jpeg")
+    image_bytes: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
@@ -157,21 +183,27 @@ class UserPanelSquadOverride(Base):
         Index("ix_user_panel_squad_overrides_kind_squad", "kind", "squad_uuid"),
     )
 
-    override_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    panel_user_uuid = Column(String, nullable=False, index=True)
-    kind = Column(String(16), nullable=False)
-    override_key = Column(String, nullable=False)
-    squad_uuid = Column(String, nullable=True)
-    mode = Column(String(16), nullable=False, default="set")
-    source = Column(String(16), nullable=False)
-    is_active = Column(Boolean, nullable=False, default=True)
-    created_by_admin_id = Column(BigInteger, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
-    last_seen_at = Column(DateTime(timezone=True), nullable=True)
-    deactivated_at = Column(DateTime(timezone=True), nullable=True)
-    note = Column(Text, nullable=True)
+    override_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    panel_user_uuid: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    override_key: Mapped[str] = mapped_column(String, nullable=False)
+    squad_uuid: Mapped[str | None] = mapped_column(String, nullable=True)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="set")
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by_admin_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), onupdate=func.now(), nullable=True
+    )
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     user = relationship("User", back_populates="panel_squad_overrides")
 
@@ -190,43 +222,55 @@ class AutoRenewCycle(Base):
         Index("ix_auto_renew_cycles_user_state", "user_id", "state"),
     )
 
-    cycle_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    cycle_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("subscriptions.subscription_id"),
         nullable=False,
         index=True,
     )
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    provider = Column(String(32), nullable=False, index=True)
-    cycle_anchor = Column(Date, nullable=False)
-    renewal_cycle_end = Column(DateTime(timezone=True), nullable=False, index=True)
-    state = Column(String(32), nullable=False, default="scheduled", index=True)
-    base_idempotence_key = Column(String(64), nullable=False, unique=True)
-    consent_version = Column(Integer, nullable=False, default=0)
-    payment_method_id = Column(
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    cycle_anchor: Mapped[date] = mapped_column(Date, nullable=False)
+    renewal_cycle_end: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="scheduled", index=True)
+    base_idempotence_key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    consent_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    payment_method_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("user_payment_methods.method_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    payment_method_provider_id = Column(String, nullable=False)
-    financial_attempts = Column(Integer, nullable=False, default=0)
-    transport_replays = Column(Integer, nullable=False, default=0)
-    next_attempt_at = Column(DateTime(timezone=True), nullable=True, index=True)
-    lease_expires_at = Column(DateTime(timezone=True), nullable=True, index=True)
-    current_payment_id = Column(Integer, nullable=True, index=True)
-    request_snapshot = Column(Text, nullable=False)
-    last_failure_kind = Column(String(64), nullable=True, index=True)
-    last_http_status = Column(Integer, nullable=True)
-    last_provider_code = Column(String(128), nullable=True)
-    cancellation_party = Column(String(64), nullable=True)
-    cancellation_reason = Column(String(128), nullable=True, index=True)
-    stopped_reason = Column(String(128), nullable=True, index=True)
-    retry_notified_at = Column(DateTime(timezone=True), nullable=True)
-    completed_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    payment_method_provider_id: Mapped[str] = mapped_column(String, nullable=False)
+    financial_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    transport_replays: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    current_payment_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    request_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    last_failure_kind: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    last_http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_provider_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    cancellation_party: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cancellation_reason: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    stopped_reason: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    retry_notified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
@@ -241,22 +285,26 @@ class AutoRenewCycle(Base):
 class EmailVerificationCode(Base):
     __tablename__ = "email_verification_codes"
 
-    code_id = Column(Integer, primary_key=True, autoincrement=True)
-    email = Column(String, nullable=False, index=True)
-    code_hash = Column(String, nullable=False)
-    magic_token_hash = Column(String, nullable=True, index=True)
-    purpose = Column(String, nullable=False, index=True)
-    target_user_id = Column(
+    code_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    code_hash: Mapped[str] = mapped_column(String, nullable=False)
+    magic_token_hash: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    purpose: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    target_user_id: Mapped[int | None] = mapped_column(
         BigInteger,
         ForeignKey("users.user_id"),
         nullable=True,
         index=True,
     )
-    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
-    consumed_at = Column(DateTime(timezone=True), nullable=True)
-    status = Column(String, nullable=False, default="active", index=True)
-    attempts = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="active", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     target_user = relationship("User")
 
@@ -264,15 +312,23 @@ class EmailVerificationCode(Base):
 class SecurityThrottle(Base):
     __tablename__ = "security_throttles"
 
-    throttle_id = Column(Integer, primary_key=True, autoincrement=True)
-    scope = Column(String(64), nullable=False, index=True)
-    identifier = Column(String(512), nullable=False, index=True)
-    failures = Column(Integer, nullable=False, default=0)
-    window_started_at = Column(DateTime(timezone=True), nullable=True)
-    locked_until = Column(DateTime(timezone=True), nullable=True, index=True)
-    last_attempt_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
+    throttle_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scope: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    identifier: Mapped[str] = mapped_column(String(512), nullable=False, index=True)
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    window_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), onupdate=func.now(), nullable=True
+    )
 
     __table_args__ = (
         UniqueConstraint("scope", "identifier", name="uq_security_throttles_scope_identifier"),
@@ -296,24 +352,32 @@ class TributeEntitlement(Base):
         ),
     )
 
-    entitlement_id = Column(Integer, primary_key=True, autoincrement=True)
-    tribute_subscription_id = Column(BigInteger, nullable=False, index=True)
-    tribute_period_id = Column(BigInteger, nullable=False)
-    trb_user_id = Column(String(128), nullable=False)
-    telegram_user_id = Column(BigInteger, nullable=False, index=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
-    tariff_key = Column(String, nullable=True, index=True)
-    duration_months = Column(Integer, nullable=True)
-    duration_days = Column(Integer, nullable=True)
-    period_semantics = Column(String(32), nullable=True)
-    subscription_type = Column(String(16), nullable=True)
-    status = Column(String(32), nullable=False, default="active", index=True)
-    active_until = Column(DateTime(timezone=True), nullable=False, index=True)
-    last_event_name = Column(String(64), nullable=False)
-    last_event_created_at = Column(DateTime(timezone=True), nullable=False, index=True)
-    last_event_fingerprint = Column(String(64), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    entitlement_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tribute_subscription_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    tribute_period_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    trb_user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
+    tariff_key: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    duration_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    period_semantics: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    subscription_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active", index=True)
+    active_until: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    last_event_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    last_event_created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    last_event_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
@@ -328,29 +392,35 @@ class TributeWebhookEvent(Base):
 
     __tablename__ = "tribute_webhook_events"
 
-    event_id = Column(Integer, primary_key=True, autoincrement=True)
-    fingerprint = Column(String(64), nullable=False, unique=True, index=True)
-    event_name = Column(String(64), nullable=False, index=True)
-    tribute_subscription_id = Column(BigInteger, nullable=False, index=True)
-    tribute_period_id = Column(BigInteger, nullable=False)
-    trb_user_id = Column(String(128), nullable=False)
-    telegram_user_id = Column(BigInteger, nullable=False, index=True)
-    event_created_at = Column(DateTime(timezone=True), nullable=False, index=True)
-    event_sent_at = Column(DateTime(timezone=True), nullable=False)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
-    price = Column(BigInteger, nullable=False)
-    amount = Column(BigInteger, nullable=False)
-    currency = Column(String(16), nullable=False)
-    status = Column(String(32), nullable=False, default="processing", index=True)
-    status_reason = Column(String(128), nullable=True)
-    payment_id = Column(
+    event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    event_name: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    tribute_subscription_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    tribute_period_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    trb_user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    event_created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    event_sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    price: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="processing", index=True
+    )
+    status_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    payment_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("payments.payment_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    processed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     payment = relationship("Payment")
 
@@ -360,32 +430,42 @@ class TributeProductPurchase(Base):
 
     __tablename__ = "tribute_product_purchases"
 
-    purchase_row_id = Column(Integer, primary_key=True, autoincrement=True)
-    tribute_purchase_id = Column(BigInteger, nullable=False, unique=True, index=True)
-    tribute_transaction_id = Column(BigInteger, nullable=False)
-    tribute_product_id = Column(BigInteger, nullable=False, index=True)
-    trb_user_id = Column(String(128), nullable=True)
-    telegram_user_id = Column(BigInteger, nullable=True, index=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=True, index=True)
-    tariff_key = Column(String, nullable=True, index=True)
-    sale_mode = Column(String(64), nullable=True)
-    units = Column(Float, nullable=True)
-    amount = Column(BigInteger, nullable=False)
-    currency = Column(String(16), nullable=False)
-    status = Column(String(32), nullable=False, default="processing", index=True)
-    status_reason = Column(String(128), nullable=True)
-    payment_id = Column(
+    purchase_row_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tribute_purchase_id: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, unique=True, index=True
+    )
+    tribute_transaction_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    tribute_product_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    trb_user_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    telegram_user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=True, index=True
+    )
+    tariff_key: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    sale_mode: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    units: Mapped[float | None] = mapped_column(Float, nullable=True)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="processing", index=True
+    )
+    status_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    payment_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("payments.payment_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    purchase_created_at = Column(DateTime(timezone=True), nullable=True)
-    fulfilled_at = Column(DateTime(timezone=True), nullable=True)
-    refunded_at = Column(DateTime(timezone=True), nullable=True)
-    refund_reason = Column(String(512), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    purchase_created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    fulfilled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refund_reason: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
@@ -401,25 +481,31 @@ class TributeShopWebhookEvent(Base):
 
     __tablename__ = "tribute_shop_webhook_events"
 
-    event_id = Column(Integer, primary_key=True, autoincrement=True)
-    fingerprint = Column(String(64), nullable=False, unique=True, index=True)
-    event_name = Column(String(64), nullable=False, index=True)
-    order_uuid = Column(String(36), nullable=False, index=True)
-    event_created_at = Column(DateTime(timezone=True), nullable=False, index=True)
-    event_sent_at = Column(DateTime(timezone=True), nullable=False)
-    amount = Column(BigInteger, nullable=True)
-    currency = Column(String(16), nullable=True)
-    transaction_id = Column(BigInteger, nullable=True, index=True)
-    status = Column(String(32), nullable=False, default="processing", index=True)
-    status_reason = Column(String(128), nullable=True)
-    payment_id = Column(
+    event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    event_name: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    order_uuid: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    event_created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    event_sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    amount: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    transaction_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="processing", index=True
+    )
+    status_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    payment_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("payments.payment_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    processed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     payment = relationship("Payment")
 
@@ -427,14 +513,18 @@ class TributeShopWebhookEvent(Base):
 class TrafficTopup(Base):
     __tablename__ = "traffic_topups"
 
-    topup_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    topup_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscriptions.subscription_id"), nullable=False, index=True
     )
-    payment_id = Column(Integer, ForeignKey("payments.payment_id"), nullable=True, index=True)
-    purchased_bytes = Column(BigInteger, nullable=False)
-    kind = Column(String, nullable=False, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    payment_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("payments.payment_id"), nullable=True, index=True
+    )
+    purchased_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     subscription = relationship("Subscription")
     payment = relationship("Payment")
@@ -467,19 +557,23 @@ class FlexibleTrafficLimit(Base):
         ),
     )
 
-    limit_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    limit_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscriptions.subscription_id"), nullable=False, index=True
     )
-    payment_id = Column(Integer, ForeignKey("payments.payment_id"), nullable=True, index=True)
-    kind = Column(String(32), nullable=False, index=True)
-    tariff_key = Column(String, nullable=False, index=True)
-    limit_bytes = Column(BigInteger, nullable=False)
-    valid_from = Column(DateTime(timezone=True), nullable=False)
-    valid_until = Column(DateTime(timezone=True), nullable=False)
-    monthly_amount = Column(Float, nullable=False, default=0)
-    monthly_stars_amount = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    payment_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("payments.payment_id"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    tariff_key: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    limit_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    monthly_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    monthly_stars_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
     subscription = relationship("Subscription")
     payment = relationship("Payment")
@@ -496,16 +590,20 @@ class HwidDevicePurchase(Base):
         ),
     )
 
-    purchase_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    purchase_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscriptions.subscription_id"), nullable=False, index=True
     )
-    payment_id = Column(Integer, ForeignKey("payments.payment_id"), nullable=True, index=True)
-    purchased_devices = Column(Integer, nullable=False)
-    traffic_bonus_bytes = Column(BigInteger, nullable=True)
-    valid_from = Column(DateTime(timezone=True), nullable=True)
-    valid_until = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    payment_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("payments.payment_id"), nullable=True, index=True
+    )
+    purchased_devices: Mapped[int] = mapped_column(Integer, nullable=False)
+    traffic_bonus_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    valid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     subscription = relationship("Subscription")
     payment = relationship("Payment")
@@ -519,14 +617,16 @@ class TrafficWarning(Base):
         ),
     )
 
-    warning_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    warning_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscriptions.subscription_id"), nullable=False, index=True
     )
-    period_start_at = Column(DateTime(timezone=True), nullable=True)
-    level = Column(Integer, nullable=False)
-    traffic_limit_bytes = Column(BigInteger, nullable=True)
-    sent_at = Column(DateTime(timezone=True), server_default=func.now())
+    period_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    level: Mapped[int] = mapped_column(Integer, nullable=False)
+    traffic_limit_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     subscription = relationship("Subscription")
 
@@ -541,38 +641,44 @@ class SubscriptionNotification(Base):
         ),
     )
 
-    notification_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    notification_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscriptions.subscription_id"), nullable=False, index=True
     )
-    notification_key = Column(String(64), nullable=False, index=True)
-    sent_at = Column(DateTime(timezone=True), server_default=func.now())
+    notification_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     subscription = relationship("Subscription")
 
 
 class TariffChange(Base):
-    promo_code_id = Column(
+    promo_code_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("promo_codes.promo_code_id", ondelete="SET NULL"), nullable=True
     )
     __tablename__ = "tariff_changes"
 
-    change_id = Column(Integer, primary_key=True, autoincrement=True)
-    subscription_id = Column(
+    change_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    subscription_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("subscriptions.subscription_id"), nullable=False, index=True
     )
-    from_tariff_key = Column(String, nullable=True)
-    to_tariff_key = Column(String, nullable=False)
-    mode = Column(String, nullable=False, index=True)
-    payment_id = Column(Integer, ForeignKey("payments.payment_id"), nullable=True, index=True)
-    days_before = Column(Integer, nullable=True)
-    days_after = Column(Integer, nullable=True)
-    converted_bytes = Column(BigInteger, nullable=True)
-    converted_hwid_value_rub = Column(Numeric, nullable=True)
-    converted_hwid_days = Column(Integer, nullable=True)
-    eff_price_before = Column(Numeric, nullable=True)
-    eff_price_after = Column(Numeric, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    from_tariff_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    to_tariff_key: Mapped[str] = mapped_column(String, nullable=False)
+    mode: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    payment_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("payments.payment_id"), nullable=True, index=True
+    )
+    days_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    days_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    converted_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    converted_hwid_value_rub: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    converted_hwid_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    eff_price_before: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    eff_price_after: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     subscription = relationship("Subscription")
     payment = relationship("Payment")
@@ -581,13 +687,19 @@ class TariffChange(Base):
 class UserBilling(Base):
     __tablename__ = "user_billing"
 
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.user_id"), primary_key=True)
     # Saved payment method for off-session recurring charges (YooKassa)
-    yookassa_payment_method_id = Column(String, nullable=True, unique=True)
-    card_last4 = Column(String, nullable=True)
-    card_network = Column(String, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
+    yookassa_payment_method_id: Mapped[str | None] = mapped_column(
+        String, nullable=True, unique=True
+    )
+    card_last4: Mapped[str | None] = mapped_column(String, nullable=True)
+    card_network: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), onupdate=func.now(), nullable=True
+    )
 
     user = relationship("User")
 
@@ -595,15 +707,23 @@ class UserBilling(Base):
 class UserPaymentMethod(Base):
     __tablename__ = "user_payment_methods"
 
-    method_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    provider = Column(String, nullable=False, default="yookassa", index=True)
-    provider_payment_method_id = Column(String, nullable=False, unique=True, index=True)
-    card_last4 = Column(String, nullable=True)
-    card_network = Column(String, nullable=True)
-    is_default = Column(Boolean, default=False, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now(), nullable=True)
+    method_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String, nullable=False, default="yookassa", index=True)
+    provider_payment_method_id: Mapped[str] = mapped_column(
+        String, nullable=False, unique=True, index=True
+    )
+    card_last4: Mapped[str | None] = mapped_column(String, nullable=True)
+    card_network: Mapped[str | None] = mapped_column(String, nullable=True)
+    is_default: Mapped[bool | None] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), onupdate=func.now(), nullable=True
+    )
 
     user = relationship("User")
     __table_args__ = (
@@ -626,26 +746,32 @@ class PlategaSubscription(Base):
     __tablename__ = "platega_subscriptions"
     __table_args__ = (Index("ix_platega_subscriptions_user_status", "user_id", "status"),)
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    platega_subscription_id = Column(String, nullable=False, unique=True, index=True)
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platega_subscription_id: Mapped[str] = mapped_column(
+        String, nullable=False, unique=True, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
     # Local lifecycle: active | past_due | cancelled | failed.
-    status = Column(String(32), nullable=False, default="active", index=True)
-    amount = Column(Float, nullable=False)
-    currency = Column(String, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active", index=True)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String, nullable=False)
     # Platega SubscriptionInterval (1=day, 2=week, 3=month, 4=year).
-    interval_code = Column(Integer, nullable=False)
-    months = Column(Integer, nullable=False)
-    duration_days = Column(Integer, nullable=True)
-    period_semantics = Column(String(32), nullable=True)
-    sale_mode = Column(String, nullable=True)
-    tariff_key = Column(String, nullable=True, index=True)
-    next_charge_at = Column(DateTime(timezone=True), nullable=True)
-    last_charge_at = Column(DateTime(timezone=True), nullable=True)
-    charges_count = Column(Integer, nullable=False, default=0)
-    cancelled_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    interval_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    months: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    period_semantics: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    sale_mode: Mapped[str | None] = mapped_column(String, nullable=True)
+    tariff_key: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    next_charge_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_charge_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    charges_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
@@ -667,38 +793,50 @@ class RollyPaySubscription(Base):
         ),
     )
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    rollypay_subscription_id = Column(String, nullable=False, unique=True, index=True)
-    anchor_payment_id = Column(
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rollypay_subscription_id: Mapped[str] = mapped_column(
+        String, nullable=False, unique=True, index=True
+    )
+    anchor_payment_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("payments.payment_id"),
         nullable=False,
         unique=True,
         index=True,
     )
-    user_id = Column(BigInteger, ForeignKey("users.user_id"), nullable=False, index=True)
-    provider_state = Column(String(32), nullable=False, default="new", index=True)
-    billing_status = Column(String(32), nullable=False, default="consent_pending", index=True)
-    plan_id = Column(String, nullable=False)
-    plan_code = Column(String, nullable=False)
-    plan_version = Column(Integer, nullable=False)
-    interval = Column(String(16), nullable=False)
-    max_cycles = Column(Integer, nullable=True)
-    amount = Column(Float, nullable=False)
-    currency = Column(String(8), nullable=False, default="RUB")
-    months = Column(Integer, nullable=False)
-    duration_days = Column(Integer, nullable=True)
-    period_semantics = Column(String(32), nullable=True)
-    sale_mode = Column(String, nullable=True)
-    tariff_key = Column(String, nullable=True, index=True)
-    next_charge_at = Column(DateTime(timezone=True), nullable=True)
-    last_charge_at = Column(DateTime(timezone=True), nullable=True)
-    charges_count = Column(Integer, nullable=False, default=0)
-    first_provider_payment_id = Column(String, nullable=True, unique=True, index=True)
-    activated_at = Column(DateTime(timezone=True), nullable=True)
-    stopped_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.user_id"), nullable=False, index=True
+    )
+    provider_state: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="new", index=True
+    )
+    billing_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="consent_pending", index=True
+    )
+    plan_id: Mapped[str] = mapped_column(String, nullable=False)
+    plan_code: Mapped[str] = mapped_column(String, nullable=False)
+    plan_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    interval: Mapped[str] = mapped_column(String(16), nullable=False)
+    max_cycles: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="RUB")
+    months: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    period_semantics: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    sale_mode: Mapped[str | None] = mapped_column(String, nullable=True)
+    tariff_key: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    next_charge_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_charge_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    charges_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    first_provider_payment_id: Mapped[str | None] = mapped_column(
+        String, nullable=True, unique=True, index=True
+    )
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
@@ -709,24 +847,24 @@ class RollyPaySubscription(Base):
     anchor_payment = relationship("Payment")
 
 
-from db import activity_models as activity_models  # noqa: E402
-from db import advertising_models as advertising_models  # noqa: E402
-from db import auth_models as auth_models  # noqa: E402
-from db import balance_models as balance_models  # noqa: E402
-from db import broadcast_models as broadcast_models  # noqa: E402
-from db import checkout_layout_models as checkout_layout_models  # noqa: E402
-from db import device_models as device_models  # noqa: E402
-from db import extension_models as extension_models  # noqa: E402
-from db import gift_models as gift_models  # noqa: E402
-from db import home_banner_model as home_banner_model  # noqa: E402
-from db import legacy_import_models as legacy_import_models  # noqa: E402
-from db import message_image_models as message_image_models  # noqa: E402
-from db import partner_models as partner_models  # noqa: E402
-from db import referral_accrual_models as referral_accrual_models  # noqa: E402
-from db import reward_models as reward_models  # noqa: E402
-from db import subscription_access_rotation_models as access_rotation_models  # noqa: E402
-from db import survey_models as survey_models  # noqa: E402
-from db import wata_models as wata_models  # noqa: E402
+from . import activity_models as activity_models  # noqa: E402
+from . import advertising_models as advertising_models  # noqa: E402
+from . import auth_models as auth_models  # noqa: E402
+from . import balance_models as balance_models  # noqa: E402
+from . import broadcast_models as broadcast_models  # noqa: E402
+from . import checkout_layout_models as checkout_layout_models  # noqa: E402
+from . import device_models as device_models  # noqa: E402
+from . import extension_models as extension_models  # noqa: E402
+from . import gift_models as gift_models  # noqa: E402
+from . import home_banner_model as home_banner_model  # noqa: E402
+from . import legacy_import_models as legacy_import_models  # noqa: E402
+from . import message_image_models as message_image_models  # noqa: E402
+from . import partner_models as partner_models  # noqa: E402
+from . import referral_accrual_models as referral_accrual_models  # noqa: E402
+from . import reward_models as reward_models  # noqa: E402
+from . import subscription_access_rotation_models as access_rotation_models  # noqa: E402
+from . import survey_models as survey_models  # noqa: E402
+from . import wata_models as wata_models  # noqa: E402
 
 AdAttribution = activity_models.AdAttribution
 AdCampaign = activity_models.AdCampaign

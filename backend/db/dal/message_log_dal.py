@@ -2,11 +2,9 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import SQLColumnExpression, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from sqlalchemy.orm import aliased, selectinload
-from sqlalchemy.sql.elements import ColumnElement
 
 from ..models import MessageLog, User
 
@@ -50,7 +48,7 @@ def _message_logs_query(sort: str) -> Any:
         target.email,
         cast(MessageLog.target_user_id, String),
     )
-    sort_columns: dict[str, ColumnElement[Any]] = {
+    sort_columns: dict[str, SQLColumnExpression[Any]] = {
         "date": MessageLog.timestamp,
         "event": MessageLog.event_type,
         "user": author_label,

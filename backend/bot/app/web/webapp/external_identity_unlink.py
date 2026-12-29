@@ -5,8 +5,7 @@ from __future__ import annotations
 import logging
 
 from aiohttp import web
-from sqlalchemy import func
-from sqlalchemy.future import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.context import get_session_factory, get_settings

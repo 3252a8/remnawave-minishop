@@ -460,12 +460,12 @@ async def _load_partner_contexts(
         return
     partner_ids = list(partner_users)
     for chunk in _chunked(partner_ids):
-        result = await session.execute(
+        counts = await session.execute(
             select(PartnerClient.partner_id, func.count(PartnerClient.partner_client_id))
             .where(PartnerClient.partner_id.in_(chunk))
             .group_by(PartnerClient.partner_id)
         )
-        for partner_id, client_count in result.all():
+        for partner_id, client_count in counts.all():
             ctx = contexts.get(partner_users[int(partner_id)])
             if ctx is not None:
                 ctx.partner_clients_count = int(client_count or 0)

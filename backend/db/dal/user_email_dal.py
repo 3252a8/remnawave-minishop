@@ -1,14 +1,9 @@
-# SQLAlchemy legacy Column declarations expose instance attributes as Column[T]
-# to mypy; this DAL intentionally mutates loaded ORM instances.
-# mypy: disable-error-code="assignment,arg-type"
-
 """Persistence helpers for verified account email addresses."""
 
 from datetime import UTC, datetime
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 
 from ..models import User, UserEmailAddress
 
