@@ -426,8 +426,8 @@ Xray-Core 26.3.27+, `NET_ADMIN`, nftables, корректный sniffing и вк
 | `SUBSCRIPTION_PAGE_CONFIG_JSON` | Админка | Опциональное JSON-переопределение Remnawave Subscription Page v1. Применяется только при включенном `SUBSCRIPTION_PAGE_CONFIG_JSON_OVERRIDE_ENABLED`; backend валидирует JSON при сохранении. |
 | `WEBAPP_TITLE` | Админка | Заголовок Web App. |
 | `WEBAPP_ADMIN_ON_START` | `.env` / админка → Общие | Открывать админ-панель при обычном запуске Web App аккаунтом с ролью `owner` или `admin`. По умолчанию `True`. |
-| `WEBAPP_THEMES_DIR` | `.env` | Каталог кастомных тем. |
-| `WEBAPP_DEFAULT_THEME` | `.env` / админка | Ключ темы по умолчанию. |
+| `WEBAPP_THEMES_DIR` | `.env` | Папка с темами, обычно `data/themes`. [Что в ней лежит](../features/webapp-themes.md#хранение-и-резервные-копии). |
+| `WEBAPP_DEFAULT_THEME` | `.env` / админка | Ключ активной темы. Действует, пока тему не выбрали в админке: этот выбор сильнее `.env`. |
 | `WEBAPP_SESSION_TTL_SECONDS` | `.env` / админка → Общие | Время жизни Web App-сессии в секундах. По умолчанию 2592000 (30 дней). |
 | `WEBAPP_AUTH_MAX_AGE_SECONDS` | `.env` | Максимальный возраст Telegram Mini Apps `initData`. |
 | `WEBAPP_LOGIN_TOKEN_TTL_SECONDS` | `.env` | TTL ссылки внешнего логина. |

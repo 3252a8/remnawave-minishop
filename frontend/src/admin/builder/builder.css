@@ -279,6 +279,10 @@
 .cb-editor .cb-card-body {
   padding: 0 20px 16px;
 }
+/* Without a heading the card's own pause is over it; a note brings one along. */
+.cb-editor .cb-card > .cb-card-body:first-child:not(:has(> .cb-note:first-child)) {
+  padding-top: 16px;
+}
 /* Rows are parted by one line; under the heading of a card there is one too. */
 .cb-editor .cb-rows > .cb-row + .cb-row,
 .cb-editor .cb-card > h3 + .cb-rows {

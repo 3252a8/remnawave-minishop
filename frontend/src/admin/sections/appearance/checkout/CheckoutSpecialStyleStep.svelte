@@ -6,9 +6,11 @@
     type CheckoutWindowStyle,
   } from "$lib/checkout/specialStyle";
   import type { Translate } from "$lib/webapp/types";
+  import BuilderDrawing from "../../../builder/BuilderDrawing.svelte";
   import BuilderOptionCards from "../../../builder/BuilderOptionCards.svelte";
   import BuilderSegmented from "../../../builder/BuilderSegmented.svelte";
   import BuilderSettingRow from "../../../builder/BuilderSettingRow.svelte";
+  import { windowStyleDrawing } from "./checkoutDrawings";
 
   // «Special style of the window»: off, the purchase window looks like the theme; on, a
   // short list of differences over any theme, on all six screens.
@@ -42,14 +44,20 @@
   const valueLabel = (field: Field, value: string | number) =>
     at(`checkout_layout_style_${field}_${value}`);
 
-  /** What the theme gives where the window has nothing of its own, in the theme's words. */
+  /** What the theme gives where the window has nothing of its own, inside a sentence. */
   function themeValue(field: Field): string {
     const style = theme?.style;
     if (!style) return "";
-    if (field === "surface") return valueLabel(field, style.edges);
-    if (field === "radius") return valueLabel(field, style.corners === "square" ? 0 : "theme");
-    if (field === "palette") return valueLabel(field, style.palette);
-    return valueLabel(field, style[field]);
+    const value =
+      field === "surface"
+        ? style.edges
+        : field === "radius"
+          ? style.corners === "square"
+            ? 0
+            : "theme"
+          : style[field];
+    const name = valueLabel(field, value);
+    return name.charAt(0).toLowerCase() + name.slice(1);
   }
 
   function choose(mode: string) {
@@ -87,7 +95,11 @@
       ]}
       {disabled}
       onchange={choose}
-    />
+    >
+      {#snippet drawing(item, pressed)}
+        <BuilderDrawing shapes={windowStyleDrawing(item.value)} active={pressed} />
+      {/snippet}
+    </BuilderOptionCards>
   </div>
 </section>
 
@@ -164,6 +176,10 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  /* The choices take the row: as wide as their words, they would never stand in one line. */
+  .cb-style-control > :global(.cb-segmented-field) {
+    flex: 1;
   }
   .cb-style-remove {
     display: inline-grid;

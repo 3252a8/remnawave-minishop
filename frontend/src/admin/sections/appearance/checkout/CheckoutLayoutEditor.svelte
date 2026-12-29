@@ -774,7 +774,7 @@
             </h2>
             {#if hint}<p>{hint}</p>{/if}
           </div>
-          {#if step !== "template"}
+          {#if isCheckoutScreen(step)}
             <AdminButton class="cb-head-button" data-take onclick={() => (taking = true)}
               ><Copy size={16} />{at("checkout_layout_take")}</AdminButton
             >

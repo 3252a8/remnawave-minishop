@@ -1109,7 +1109,7 @@ test.describe("in the template editor", () => {
     await expect(window).toHaveAttribute("data-window", "split");
 
     // Lines and paper are the window's special style now.
-    await setStyle(editor, "surface", "линии");
+    await setStyle(editor, "surface", "Линии");
     await setStyle(editor, "palette", "Бумага");
     await expect(window).toHaveAttribute("data-edges", "lines");
     await expect(window).toHaveAttribute("data-palette", "paper");

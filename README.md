@@ -58,7 +58,8 @@ Remnawave Minishop - Telegram-бот и Web App (Mini App) для продажи
 - [Веб-приложение / Mini App](docs/features/web-app.md) - отдельный порт, домен, инструкции установки и реферальные ссылки.
 - [Способы входа](docs/features/login-methods.md) — email-код, email/пароль, Telegram, Google, Яндекс и passkey.
 - [Поддержка/тикеты](docs/features/support.md) - тикеты в Mini App, входящий список админки, уведомления, лимиты и внешняя ссылка поддержки.
-- [Темы Web App](docs/features/webapp-themes.md) - кастомные темы, настройка внешнего вида, логотипы, CSS/ассеты и пайплайн создания новой темы.
+- [Темы Web App](docs/features/webapp-themes.md) - выбор, установка и обновление тем, [редактор тем](docs/features/theme-editor.md) без кода и [руководство для авторов](docs/features/theme-authoring.md).
+- [Оформление покупки](docs/features/checkout-layouts.md) - шаблоны окон покупки и их конструктор.
 - [Миграции](docs/migrations/index.md) - готовые сценарии переноса с `remnawave-tg-shop` и Remnashop.
 - [Миграция с remnawave-tg-shop](docs/migrations/remnawave-tg-shop.md) и [Remnashop](docs/migrations/remnashop.md) - сценарии через общий install wizard.
 - [Рецепты для контрибьюторов](docs/development/how-to.md) - пошагово: добавить платёжного провайдера, доменное событие или HTTP-эндпоинт (см. также [CONTRIBUTING.md](CONTRIBUTING.md)).

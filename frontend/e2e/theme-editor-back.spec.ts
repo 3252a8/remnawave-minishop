@@ -121,6 +121,45 @@ test.describe("the theme editor", () => {
     );
   });
 
+  for (const [base, scheme] of [
+    ["dark", "Тёмная"],
+    ["dark", "Светлая"],
+    ["ascii", "Тёмная"],
+  ]) {
+    test(`a palette's card shows the accent it gives: ${base}, ${scheme}`, async ({ page }) => {
+      await create(page, base);
+      await section(page, "colors");
+      await page
+        .locator('[data-section="scheme"] .cb-row')
+        .last()
+        .getByRole("button", { name: scheme, exact: true })
+        .click();
+      const cards = page.locator('[data-section="palette"] .cb-option');
+      const accents = () =>
+        cards.evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const [, ...channels] = getComputedStyle(
+              node.querySelector(".theme-swatch i")!
+            ).backgroundColor.match(/(\d+), (\d+), (\d+)/)!;
+            return `#${channels.map((one) => Number(one).toString(16).padStart(2, "0")).join("")}`;
+          })
+        );
+      const field = page.locator('[data-token="accent"] input').first();
+      const own = await field.inputValue();
+      const promised = await accents();
+      expect(promised[0]).toBe(own);
+      for (const [index, accent] of promised.entries()) {
+        await cards.nth(index).click();
+        await expect(cards.nth(index)).toHaveAttribute("aria-pressed", "true");
+        await expect(field).toHaveValue(accent);
+        // The base's colours stay what «Own» gives, whichever palette is on.
+        expect(await accents()).toEqual(promised);
+      }
+      await cards.first().click();
+      await expect(field).toHaveValue(own);
+    });
+  }
+
   test("a palette over Windows 95 is written over in the colour that reads on it", async ({
     page,
   }) => {

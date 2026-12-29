@@ -165,12 +165,11 @@ export function previewScreen(section: ThemeSection): BuilderPreviewScreen {
  */
 export const CHECKOUT_THEME_PALETTES: Record<
   ThemeVariant,
-  { id: "paper" | "studio"; swatch: string; tokens: Record<string, string> }[]
+  { id: "paper" | "studio"; tokens: Record<string, string> }[]
 > = {
   dark: [
     {
       id: "paper",
-      swatch: "#eaf6ff",
       tokens: {
         accent: "#eaf6ff",
         bg: "#040606",
@@ -187,7 +186,6 @@ export const CHECKOUT_THEME_PALETTES: Record<
     },
     {
       id: "studio",
-      swatch: "#8d7bff",
       tokens: {
         accent: "#f4f0ff",
         bg: "#07050d",
@@ -206,7 +204,6 @@ export const CHECKOUT_THEME_PALETTES: Record<
   light: [
     {
       id: "paper",
-      swatch: "#15130f",
       tokens: {
         accent: "#15130f",
         bg: "#ece8de",
@@ -223,7 +220,6 @@ export const CHECKOUT_THEME_PALETTES: Record<
     },
     {
       id: "studio",
-      swatch: "#12181d",
       tokens: {
         accent: "#12181d",
         bg: "#c3cfd6",
@@ -249,7 +245,6 @@ export function palettesOf(variant: ThemeVariant) {
   const core = DEFAULT_THEME_PRESETS[variant].map((preset) => ({
     id: preset.id,
     label: preset.label,
-    swatch: preset.swatch,
     tokens: Object.fromEntries(
       Object.entries(preset.tokens).filter(
         ([name, value]) => value !== null && value !== undefined && name !== "radius"
