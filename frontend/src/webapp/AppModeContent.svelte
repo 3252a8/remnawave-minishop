@@ -367,7 +367,9 @@
   const shellLookAttributes = $derived(themeView.shellLookAttributes);
   // The windows of the cabinet open where the theme says (dialogLook.ts).
   setDialogLook(() => dialogLookOf(shellLookAttributes));
-  const themePreference = $derived(activeThemeOption(viewState.themePreference));
+  const themePreference = $derived(
+    activeThemeOption(viewState.themePreference, themeView.toastTheme)
+  );
   const themeSwitcherVisible = $derived(
     themeView.userThemeModeEnabled && themeSwitcherAvailable(themeView.themesCatalog)
   );

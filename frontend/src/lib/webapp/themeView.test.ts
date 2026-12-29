@@ -83,14 +83,27 @@ describe("computeThemeView", () => {
     expect(view.toastTheme).toBe("light");
   });
 
-  it("starts in dark mode when the current theme has both variants", () => {
-    const view = computeThemeView({
-      ...BASE,
-      cfgThemesCatalog: { default_theme: "dark", themes: [CATALOG.themes[1]] },
-      systemColorScheme: "light",
-    });
-    expect(view.effectiveThemeEntry?.active_variant).toBe("dark");
-    expect(view.shellToneClass).toBe("theme-dark");
+  it("starts in the scheme the administrator opens the theme in", () => {
+    for (const [opens, system] of [
+      ["dark", "light"],
+      ["light", "dark"],
+    ]) {
+      const view = (themePreference?: string) =>
+        computeThemeView({
+          ...BASE,
+          cfgThemesCatalog: {
+            default_theme: "dark",
+            themes: [{ ...CATALOG.themes[1], active_variant: opens }],
+          },
+          systemColorScheme: system,
+          themePreference,
+        });
+      expect(view().effectiveThemeEntry?.active_variant).toBe(opens);
+      expect(view().shellToneClass).toBe(`theme-${opens}`);
+      // The customer's own choice is over it.
+      expect(view(system).shellToneClass).toBe(`theme-${system}`);
+      expect(view("auto").shellToneClass).toBe(`theme-${system}`);
+    }
   });
 
   it("uses the dark system variant of the default theme in admin when the active theme opts out", () => {
