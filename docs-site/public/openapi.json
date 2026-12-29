@@ -10887,6 +10887,28 @@
         "title": "AdvertisingReportOut",
         "type": "object"
       },
+      "AppearancePicturePayment": {
+        "description": "A payment button whose icon is a picture.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Name",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "AppearancePicturePayment",
+        "type": "object"
+      },
       "AppearancePictureTariff": {
         "description": "A tariff whose look is a picture.",
         "properties": {
@@ -17018,6 +17040,14 @@
             "title": "Created At",
             "type": "string"
           },
+          "payments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AppearancePicturePayment"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -17066,7 +17096,7 @@
         "type": "object"
       },
       "CheckoutPictureBlockedOut": {
-        "description": "A picture a theme or a tariff shows: it is taken out there first.",
+        "description": "A picture a theme, a tariff or a payment button shows: it is taken out there first.",
         "properties": {
           "error": {
             "const": "checkout_picture_blocked",
@@ -17079,6 +17109,14 @@
             "default": false,
             "title": "Ok",
             "type": "boolean"
+          },
+          "payments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AppearancePicturePayment"
+            },
+            "title": "Payments",
+            "type": "array"
           },
           "tariffs": {
             "items": {
@@ -37960,68 +37998,6 @@
           }
         ],
         "summary": "Admin Appearance Logo Upload",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/appearance/payment-icon": {
-      "post": {
-        "operationId": "post_admin_payment_icon_upload_route",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "file": {
-                    "format": "binary",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "file"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "icon_url": {
-                      "type": "string"
-                    },
-                    "ok": {
-                      "const": true,
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "icon_url"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "JSON response"
-          }
-        },
-        "security": [
-          {
-            "AdminSession": []
-          },
-          {
-            "AdminBearer": []
-          }
-        ],
-        "summary": "Admin Payment Icon Upload",
         "tags": [
           "admin"
         ]

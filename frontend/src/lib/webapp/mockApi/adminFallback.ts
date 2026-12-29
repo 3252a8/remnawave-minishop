@@ -3,7 +3,7 @@ import { fallbackAudienceStats } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { surveyMock } from "./surveys";
 import { DEV_MOCK } from "../previewMock.js";
-import { demoPaymentIconUpload, demoUploadedImage } from "./paymentIconUpload";
+import { demoUploadedImage } from "./uploadedImage";
 import { homeBannersResponse } from "./homeBanners";
 import { themePackageResponse } from "./themePackages";
 import { coreUpdateResponse } from "./coreUpdates";
@@ -27,7 +27,6 @@ export function adminFallbackResponse(
   context: MockApiContext,
   fixtures: AdminDemoFixtures
 ): unknown {
-  if (cleanPath === "/admin/appearance/payment-icon") return demoPaymentIconUpload(options);
   if (cleanPath === "/admin/appearance/fonts") return demoFontUpload(options);
   const banners = homeBannersResponse(cleanPath, options);
   if (banners !== undefined) return banners;

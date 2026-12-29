@@ -1,9 +1,9 @@
-import { getContext, setContext, type ComponentType, type SvelteComponent } from "svelte";
-import * as UiIcons from "$components/ui/icons.js";
+import { getContext, setContext } from "svelte";
+import { iconByName } from "$lib/admin/iconSet";
+import { isOwnPaymentIcon } from "$lib/webapp/paymentIconImage";
 import type { AdminSettingField } from "$lib/admin/settingsSections";
 import type { SettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
 
-type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
 const KEY = Symbol("settings-page");
 
 type Options = {
@@ -24,18 +24,12 @@ export function createSettingsPage(options: Options) {
   let opened = $state<string[]>([]);
   let iconField = $state<AdminSettingField | null>(null);
 
-  function icon(name: unknown): DynamicComponent | null {
-    const id = String(name || "").trim();
-    return id ? ((UiIcons as Record<string, unknown>)[id] as DynamicComponent) || null : null;
-  }
-
   function iconLabel(field: AdminSettingField): string {
     const { at } = tools;
     const own = String(tools.value(field) || "").trim();
     const name = own || String(field.placeholder || "").trim();
     if (name === "provider-logo") return at("payment_icon_provider");
-    if (name.startsWith("/webapp-uploaded-logo/payments/") || name.startsWith("data:image/png;"))
-      return at("payment_icon_custom");
+    if (isOwnPaymentIcon(name)) return at("payment_icon_custom");
     if (!name) return at("settings_icon_empty", {}, "Default icon");
     return own ? name : at("settings_icon_default_value", { icon: name }, `Default: ${name}`);
   }
@@ -56,7 +50,7 @@ export function createSettingsPage(options: Options) {
     },
     openPath: options.openPath,
     pathOf: options.pathOf,
-    icon,
+    icon: iconByName,
     iconLabel,
     get iconField() {
       return iconField;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CheckoutPicture } from "$lib/admin/checkoutLayoutsApi";
-import { fileKind, fileOff, tabOf, uploadedNumber } from "./media";
+import { checkoutLabels } from "../checkout/checkoutLabels";
+import { fileKind, fileOff, pictureUses, tabOf, uploadedNumber } from "./media";
+import { paymentIconPlace } from "./places";
 
 const picture = (sha: string, at: string): CheckoutPicture => ({
   url: `/api/checkout-layouts/assets/${sha.repeat(64)}.webp`,
@@ -11,6 +13,7 @@ const picture = (sha: string, at: string): CheckoutPicture => ({
   used_in: [],
   themes: [],
   tariffs: [],
+  payments: [],
 });
 
 describe("the media library", () => {
@@ -44,5 +47,23 @@ describe("the media library", () => {
     expect(uploadedNumber([first], first.url)).toBe(1);
     expect(uploadedNumber([second, first], first.url)).toBe(1);
     expect(uploadedNumber([second, first], second.url)).toBe(2);
+  });
+
+  it("names the payment button that keeps a picture", () => {
+    const at = (key: string) => (key === "media_language" ? "ru" : key);
+    const shown = {
+      ...picture("a", "2026-12-01T00:00:00Z"),
+      payments: [{ key: "stars", name: { ru: "Звёзды", en: "Stars" } }],
+    };
+    expect(pictureUses(at, checkoutLabels(at), shown)).toEqual([
+      { kind: "media_use_payment", name: "Звёзды", blocks: true, older: false },
+    ]);
+  });
+
+  it("gives a payment button uploaded pictures only and says why", () => {
+    const place = paymentIconPlace((key) => key, "Stars");
+    expect(place.tabs).toEqual(["uploaded"]);
+    for (const tab of ["pictures", "figures", "objects"] as const)
+      expect(place.reasons?.[tab]).toBeTruthy();
   });
 });

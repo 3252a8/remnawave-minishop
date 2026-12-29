@@ -770,6 +770,26 @@ class CheckoutLayoutRouteTests(_RouteTestCase):
         assert listed["pictures"][0]["tariffs"] == [{"key": "pro", "name": {}}]
         assert url in await self._listed()
 
+    async def test_a_picture_a_payment_button_shows_is_not_deleted(self) -> None:
+        url = await self._picture("a")
+        settings = SimpleNamespace(
+            tariffs_config=None,
+            WEBAPP_THEMES_DIR="/nonexistent",
+            DEFAULT_LANGUAGE="ru",
+            PAYMENT_STARS_WEBAPP_ICON=url,
+            PAYMENT_STARS_WEBAPP_LABEL_RU="Звёзды",
+            PAYMENT_STARS_WEBAPP_LABEL_EN="Stars",
+        )
+        with patch.object(routes, "get_settings", return_value=settings):
+            refusal = await self._delete(url, "anything")
+            listed = await _call(routes.admin_checkout_pictures_route)
+        button = {"key": "stars", "name": {"ru": "Звёзды", "en": "Stars"}}
+        assert refusal["error"] == "checkout_picture_blocked"
+        assert refusal["payments"] == [button]
+        assert refusal["themes"] == refusal["tariffs"] == []
+        assert listed["pictures"][0]["payments"] == [button]
+        assert url in await self._listed()
+
     async def test_a_picture_a_theme_or_its_draft_shows_is_not_deleted(self) -> None:
         url = await self._picture("a")
         names = {"ru": "Ночь"}

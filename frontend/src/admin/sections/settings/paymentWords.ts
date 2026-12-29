@@ -10,6 +10,7 @@ import {
 } from "$components/ui/icons.js";
 import { buttonStep, type PaymentButton, type PaymentProvider } from "$lib/admin/settingsPayments";
 import type { PaymentMethodOrderItem } from "$lib/admin/paymentMethodsOrder";
+import type { AdminSettingField } from "$lib/admin/settingsSections";
 import type { SettingsFieldTools } from "$lib/admin/settingsFieldTools.svelte";
 import type { BuilderRailIcon } from "../../builder/railIcon";
 import type { Translate } from "$lib/webapp/types";
@@ -47,6 +48,20 @@ export function buttonLabel(
   const own = field ? String(tools.value(field) || "").trim() : "";
   if (own) return own;
   return place === "telegram" ? buttonLabel(tools, button, "webapp", language, fallback) : fallback;
+}
+
+/** The words of the button an icon setting (`PAYMENT_<ID>_WEBAPP_ICON`) belongs to. */
+export function paymentIconButton(
+  tools: SettingsFieldTools,
+  icon: AdminSettingField,
+  language: string
+): string {
+  const code = language.toLowerCase().startsWith("en") ? "EN" : "RU";
+  const words = tools.field(icon.key.replace(/_ICON$/, `_LABEL_${code}`));
+  const own = words ? String(tools.value(words) || "").trim() : "";
+  const id = /^PAYMENT_(.+)_WEBAPP_ICON$/.exec(icon.key)?.[1]?.toLowerCase();
+  const options = tools.field("PAYMENT_METHODS_ORDER")?.payment_method_options;
+  return own || options?.find((option) => option.id.toLowerCase() === id)?.label || "";
 }
 
 export type ShownPayment = {

@@ -528,7 +528,7 @@ Callback URL, настройка Google/Yandex, требования passkey, п
 | `USER_BALANCE_TOPUP_MIN_AMOUNT` / `USER_BALANCE_TOPUP_MAX_AMOUNT` | Допустимый диапазон одного пополнения. Максимум не может быть меньше минимума. |
 | `USER_BALANCE_TOPUP_PRESETS` | JSON-массив быстрых сумм пополнения, например `[500, 1000, 2000, 5000]`. |
 | `PAYMENT_<METHOD>_WEBAPP_LABEL_RU` / `PAYMENT_<METHOD>_WEBAPP_LABEL_EN` | Текст кнопки провайдера в Web App. |
-| `PAYMENT_<METHOD>_WEBAPP_ICON` | Lucide-иконка кнопки в Web App. |
+| `PAYMENT_<METHOD>_WEBAPP_ICON` | Lucide-иконка кнопки в Web App, `provider-logo` (логотип Stripe или YooKassa) или картинка медиатеки: `/api/checkout-layouts/assets/<sha256>.<png\|jpg\|webp\|svg>`. |
 | `PAYMENT_<METHOD>_TELEGRAM_LABEL_RU` / `PAYMENT_<METHOD>_TELEGRAM_LABEL_EN` | Текст кнопки в Telegram. |
 | `PAYMENT_<METHOD>_TELEGRAM_EMOJI` | Emoji кнопки в Telegram. |
 | `STARS_ENABLED` | Включает Telegram Stars. |
