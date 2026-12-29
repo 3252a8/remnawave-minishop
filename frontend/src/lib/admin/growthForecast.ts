@@ -22,42 +22,39 @@ const MIN_CHECKS = 8;
 const MIN_VALUE = 10;
 
 const noon = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
-const quantile = (sorted: number[], share: number) =>
-  sorted[Math.floor(share * (sorted.length - 1))] ?? 0;
-
-/** One value per calendar day; a day without a snapshot keeps the previous value. */
-function dailyValues(points: RevenuePoint[]): number[] {
-  const values: number[] = [];
-  const start = points.length ? noon(points[0].date) : 0;
-  for (const point of points) {
-    const index = Math.round((noon(point.date) - start) / DAY_MS);
-    while (values.length < index) values.push(values[values.length - 1]);
-    values[index] = point.amount;
-  }
-  return values;
-}
 
 /**
  * Continues the growth of the last 30 days for another 30. The range comes from the errors
  * the same calculation would have made on this history. Null when there is too little of it.
  */
 export function growthForecast(points: RevenuePoint[]): GrowthForecast | null {
-  const values = dailyValues(points);
-  const last = values.length - 1;
-  const errors: number[] = [];
-  const first = Math.max(FORECAST_DAYS, last - FORECAST_DAYS - CHECK_DAYS);
-  for (let day = first; day + FORECAST_DAYS <= last; day += CHECK_STEP) {
-    const guess = 2 * values[day] - values[day - FORECAST_DAYS];
-    if (values[day] >= MIN_VALUE && guess > 0)
-      errors.push(Math.abs(values[day + FORECAST_DAYS] - guess) / guess);
-  }
-  errors.sort((a, b) => a - b);
-  const now = values[last] ?? 0;
-  if (errors.length < MIN_CHECKS || now < MIN_VALUE) return null;
+  const latest = points.at(-1);
+  if (!latest || latest.amount < MIN_VALUE) return null;
+  const today = noon(latest.date);
+  const now = latest.amount;
+  const values = new Map(points.map(({ date, amount }) => [noon(date), amount]));
+  const daysAgo = (days: number) => values.get(today - days * DAY_MS);
+  const before = daysAgo(FORECAST_DAYS);
+  if (before === undefined) return null;
 
-  const before = values[last - FORECAST_DAYS];
-  const wideError = quantile(errors, 0.9);
-  const today = noon(points[points.length - 1].date);
+  // Only test against recorded counts. Carrying a snapshot across gaps produces
+  // artificial stretches of perfect predictions even with very little history.
+  const errors: number[] = [];
+  for (let day = 0; day <= CHECK_DAYS; day += CHECK_STEP) {
+    const actual = daysAgo(day);
+    const base = daysAgo(day + FORECAST_DAYS);
+    const prior = daysAgo(day + 2 * FORECAST_DAYS);
+    if (actual === undefined || base === undefined || prior === undefined || base < MIN_VALUE)
+      continue;
+    const guess = 2 * base - prior;
+    if (guess > 0) errors.push(Math.abs(actual - guess) / guess);
+  }
+  if (errors.length < MIN_CHECKS) return null;
+  errors.sort((a, b) => a - b);
+  const middle = Math.floor(errors.length / 2);
+  const typicalError = (errors[middle] + errors[errors.length - 1 - middle]) / 2;
+  // The upper bound must cover at least nine out of ten observed errors.
+  const wideError = errors[Math.ceil(0.9 * errors.length) - 1];
   const days: ForecastPoint[] = [];
   for (let ahead = 1; ahead <= FORECAST_DAYS; ahead++) {
     const amount = Math.max(0, now + ((now - before) * ahead) / FORECAST_DAYS);
@@ -70,5 +67,5 @@ export function growthForecast(points: RevenuePoint[]): GrowthForecast | null {
       high: amount * (1 + spread),
     });
   }
-  return { days, now, before, typicalError: quantile(errors, 0.5), wideError };
+  return { days, now, before, typicalError, wideError };
 }

@@ -38,6 +38,17 @@ describe("growthForecast", () => {
     expect(growthForecast(points)).toMatchObject({ now: 299, before: 269 });
   });
 
+  it("needs recorded counts for the trend and enough real backtests", () => {
+    const points = series(200, (day) => 100 + day);
+    expect(growthForecast(points.filter((_, day) => day !== 169))).toBeNull();
+    expect(growthForecast([points[0], points[169], points[199]])).toBeNull();
+  });
+
+  it("covers at least 90 percent of the errors even with just eight checks", () => {
+    const forecast = growthForecast(series(110, (day) => (day === 109 ? 150 : 100)));
+    expect(forecast).toMatchObject({ typicalError: 0, wideError: 0.5 });
+  });
+
   it("stays silent with little history or few people", () => {
     expect(growthForecast([])).toBeNull();
     expect(growthForecast(series(100, (day) => 100 + day))).toBeNull();
