@@ -268,9 +268,10 @@
   .home-cell:has(> .action-stack:empty) {
     display: none;
   }
-  /* The administrator's row is an item of the menu on a computer. */
+  /* A cell containing only the admin entry is empty when the desktop menu has that entry. */
   @media (min-width: 1024px) {
-    .screen-cell:not(:has(> :not([hidden], .settings-admin-block))) {
+    .app-shell:not([data-nav-desktop="launcher"])
+      .screen-cell:not(:has(> :not([hidden], .settings-admin-block))) {
       display: none;
     }
   }

@@ -446,7 +446,7 @@
     }
   }
   @media (min-width: 1024px) {
-    :root[data-nav-desktop="topbar"] {
+    :root[data-nav-desktop="topbar"]:not([data-screen="admin"]) {
       --toast-edge-top: calc(64px + max(16px, var(--content-safe-area-top)));
     }
     /* With a place of the theme they keep to the screen beside the column at the left, the
@@ -455,7 +455,9 @@
       --toast-rail: var(--desktop-rail-width);
       --toast-edge-left: calc(var(--toast-rail) + 16px);
     }
-    :root:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]):not(:has(.admin-sidebar)) {
+    :root:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]):not(
+        [data-screen="admin"]
+      ) {
       --toast-rail: 0px;
     }
     :root[data-toast-place] [data-sonner-toaster][data-x-position="center"] {
@@ -463,12 +465,12 @@
     }
   }
 
-  /* A computer: the bar on top or the tiles instead of the column at the left. */
+  /* Only the cabinet gives up its column. The admin sidebar keeps the root width. */
   @media (min-width: 1024px) {
-    .app-shell:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]) {
+    .app-shell:is([data-nav-desktop="topbar"], [data-nav-desktop="launcher"]) .phone-screen {
       --desktop-rail-width: 0px;
     }
-    .app-shell[data-nav-desktop="topbar"] {
+    .app-shell[data-nav-desktop="topbar"]:not([data-screen="admin"]) {
       --top-nav-room: calc(64px + max(16px, var(--content-safe-area-top)));
     }
     .app-shell[data-nav-desktop="topbar"] .phone-screen,

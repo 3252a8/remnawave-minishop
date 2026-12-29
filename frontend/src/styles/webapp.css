@@ -4650,7 +4650,8 @@ a {
     grid-column: 1 / -1;
   }
 
-  .settings-admin-block {
+  /* Without a rail or top bar, Settings is the only way back to the admin panel. */
+  .app-shell:not([data-nav-desktop="launcher"]) .settings-admin-block {
     display: none !important;
   }
 

@@ -551,4 +551,58 @@ test.describe("the editor's «Navigation»", () => {
     await expect(app.locator(".nav-topbar")).toBeVisible();
     await expect(app.locator("html")).toHaveAttribute("data-nav-desktop", "topbar");
   });
+
+  // The cabinet gives the room of its column to the page; the admin panel keeps its own menu.
+  for (const format of ["topbar", "launcher"])
+    test(`the admin panel keeps its menu under an active theme with «${format}»`, async ({
+      page,
+    }) => {
+      await page.goto("/demo/runtime/app/?screen=admin&admin_section=appearance");
+      const column = page.locator(".admin-sidebar");
+      const item = column.locator(".admin-nav-item.active");
+      await expect(item).toBeVisible();
+      const widths = async () => [
+        (await column.boundingBox())!.width,
+        (await item.boundingBox())!.width,
+      ];
+      const before = await widths();
+      await page.locator(".appearance-library [data-theme-create]").click();
+      const create = page.locator(".theme-create-dialog");
+      await create.locator('.cb-option[data-value="dark"]').click();
+      await create.locator("[data-theme-name]").fill("Menu");
+      await create.locator("[data-create]").click();
+      await page.locator('.cb-rail-item[data-step="nav"]').click();
+      await page.locator(`[data-section="nav-desktop"] [data-value="${format}"]`).click();
+      await page.locator("[data-save]").click();
+      await expect(page.locator("[data-save]")).toBeDisabled();
+      await page.locator("[data-editor-back]").click();
+      await page
+        .locator("[data-theme-key]")
+        .filter({ hasText: "Menu" })
+        .locator(".theme-card-primary")
+        .click();
+      await expect(page.locator("html")).toHaveAttribute("data-nav-desktop", format);
+      expect(await widths()).toEqual(before);
+      await column.getByRole("button", { name: "Пользователи" }).click();
+      await expect(page).toHaveURL(/users/);
+      // Back in the cabinet its page takes the room of the column again.
+      await column.locator(":scope > .admin-nav-item").click();
+      const screen = page.locator(".phone-screen");
+      await expect(screen).toBeVisible();
+      await expect(screen).toHaveCSS(
+        "padding-left",
+        await screen.evaluate((node) => getComputedStyle(node).paddingRight)
+      );
+      // An administrator must also be able to get back without opening a direct URL.
+      const entry = page.locator('[data-webapp-action="open-admin-panel"]');
+      if (format === "launcher") {
+        await expect(entry).toBeVisible();
+        await entry.click();
+      } else {
+        await expect(entry).toBeHidden();
+        await page.locator(".nav-topbar").getByRole("button", { name: "Админ-панель" }).click();
+      }
+      await expect(item).toBeVisible();
+      expect(await widths()).toEqual(before);
+    });
 });
