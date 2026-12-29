@@ -20,7 +20,7 @@ from bot.utils.date_utils import month_start
 from bot.utils.traffic_reset import previous_traffic_reset, traffic_period_starts_match
 from config.settings import Settings
 from config.tariffs_config import Tariff
-from db.dal import tariff_dal
+from db.dal import tariff_dal, user_panel_squad_override_dal
 from db.models import Subscription
 from db.tariff_squad_sync import (
     remember_subscription_tariff_managed_squads,
@@ -43,6 +43,12 @@ from .tariff_worker_shared import (
     TARIFF_WORKER_SQUAD_CONFIRMATION_CACHE_TTL_SECONDS,
     fmt_bytes,
     resolve_flexible_limit_baseline,
+)
+from .tariff_worker_squads import (
+    internal_squad_uuid_set,
+    log_premium_squad_panel_patch,
+    panel_active_squad_uuid_set,
+    usable_fast_squads,
 )
 
 logger = logging.getLogger(__name__)
@@ -157,6 +163,7 @@ class TariffWorkerPremiumMixin(
         panel_username: str | None = None,
         panel_user_dict: dict[str, Any] | None = None,
         panel_view: str = "unknown",
+        fast_snapshot: bool = False,
     ) -> None:
         if not getattr(tariff, "premium_squad_uuids", None):
             if (
@@ -319,6 +326,23 @@ class TariffWorkerPremiumMixin(
             else premium_used >= premium_limit
         )
         access_state_changed = bool(sub.premium_is_limited) != should_limit
+        # Override discovery can persist changes. Confirm transitions, resets, possible
+        # usage leaks and manual assignments before doing any of that work.
+        if fast_snapshot and (
+            access_state_changed
+            or not same_period
+            or (should_limit and premium_used > int(sub.premium_used_bytes or 0))
+            or (
+                isinstance(session, AsyncSession)
+                and await user_panel_squad_override_dal.get_active_overrides(
+                    session, user_id=int(sub.user_id), panel_user_uuid=sub.panel_user_uuid
+                )
+            )
+        ):
+            full = await self._get_full_panel_user_for_squad_confirmation(
+                sub.panel_user_uuid, fresh=True
+            )
+            return await self._sync_confirmed_premium_user(session, sub, tariff, now, full)
         managed_squads = self.subscription_service._panel_squads_for_tariff(
             tariff,
             include_premium=not should_limit,
@@ -352,7 +376,7 @@ class TariffWorkerPremiumMixin(
                 )
             ),
         }
-        desired_set = self._internal_squad_uuid_set(effective_payload.get("activeInternalSquads"))
+        desired_set = internal_squad_uuid_set(effective_payload.get("activeInternalSquads"))
         squad_match_cache_key = self._premium_squad_match_cache_key(
             sub.panel_user_uuid,
             desired_set,
@@ -367,7 +391,7 @@ class TariffWorkerPremiumMixin(
                 "premium_access_limited" if should_limit else "premium_access_restored"
             )
 
-        current_known, current_set = self._panel_active_squad_uuid_set(panel_user_dict)
+        current_known, current_set = panel_active_squad_uuid_set(panel_user_dict)
         if current_known:
             current_mismatch = desired_set != current_set or not _external_matches(
                 effective_payload, panel_user_dict
@@ -376,16 +400,23 @@ class TariffWorkerPremiumMixin(
                 panel_needs_update = False
                 panel_squads_confirmed = True
             elif panel_view == "list":
-                if _external_matches(
-                    effective_payload, panel_user_dict
-                ) and self._premium_squad_match_cache_is_fresh(squad_match_cache_key):
+                if (
+                    not fast_snapshot
+                    and _external_matches(effective_payload, panel_user_dict)
+                    and self._premium_squad_match_cache_is_fresh(squad_match_cache_key)
+                ):
                     panel_needs_update = False
                     panel_squads_confirmed = True
                 else:
                     full_panel_user = await self._get_full_panel_user_for_squad_confirmation(
                         sub.panel_user_uuid,
+                        fresh=fast_snapshot,
                     )
-                    full_known, full_set = self._panel_active_squad_uuid_set(full_panel_user)
+                    full_known, full_set = panel_active_squad_uuid_set(full_panel_user)
+                    if fast_snapshot:
+                        return await self._sync_confirmed_premium_user(
+                            session, sub, tariff, now, full_panel_user
+                        )
                     if full_known:
                         panel_user_for_report = full_panel_user
                         panel_view_for_report = "full_fetch"
@@ -417,7 +448,7 @@ class TariffWorkerPremiumMixin(
                                 )
                             ),
                         }
-                        desired_set = self._internal_squad_uuid_set(
+                        desired_set = internal_squad_uuid_set(
                             effective_payload.get("activeInternalSquads")
                         )
                         squad_match_cache_key = self._premium_squad_match_cache_key(
@@ -497,7 +528,7 @@ class TariffWorkerPremiumMixin(
             )
             return
 
-        self._log_premium_squad_panel_patch(
+        log_premium_squad_panel_patch(
             sub=sub,
             panel_uuid=sub.panel_user_uuid,
             update_payload=effective_payload,
@@ -582,12 +613,12 @@ class TariffWorkerPremiumMixin(
                 )
             ),
         }
-        desired_set = self._internal_squad_uuid_set(effective_payload.get("activeInternalSquads"))
+        desired_set = internal_squad_uuid_set(effective_payload.get("activeInternalSquads"))
         squad_match_cache_key = self._premium_squad_match_cache_key(
             sub.panel_user_uuid,
             desired_set,
         )
-        current_known, current_set = self._panel_active_squad_uuid_set(panel_user_dict)
+        current_known, current_set = panel_active_squad_uuid_set(panel_user_dict)
         panel_user_for_report = panel_user_dict
         panel_view_for_report = panel_view
         if (
@@ -607,7 +638,7 @@ class TariffWorkerPremiumMixin(
             full_panel_user = await self._get_full_panel_user_for_squad_confirmation(
                 sub.panel_user_uuid
             )
-            full_known, full_set = self._panel_active_squad_uuid_set(full_panel_user)
+            full_known, full_set = panel_active_squad_uuid_set(full_panel_user)
             if not full_known:
                 return
             panel_user_for_report = full_panel_user
@@ -636,9 +667,7 @@ class TariffWorkerPremiumMixin(
                     )
                 ),
             }
-            desired_set = self._internal_squad_uuid_set(
-                effective_payload.get("activeInternalSquads")
-            )
+            desired_set = internal_squad_uuid_set(effective_payload.get("activeInternalSquads"))
             squad_match_cache_key = self._premium_squad_match_cache_key(
                 sub.panel_user_uuid,
                 desired_set,
@@ -650,7 +679,7 @@ class TariffWorkerPremiumMixin(
         elif not current_known:
             return
 
-        self._log_premium_squad_panel_patch(
+        log_premium_squad_panel_patch(
             sub=sub,
             panel_uuid=sub.panel_user_uuid,
             update_payload=effective_payload,
@@ -784,11 +813,43 @@ class TariffWorkerPremiumMixin(
             servers += "\n" + translate("traffic_warning_premium_servers_more", count=more)
         return servers
 
+    async def _sync_confirmed_premium_user(
+        self,
+        session: AsyncSession,
+        sub: Subscription,
+        tariff: Any,
+        now: datetime,
+        full_panel_user: dict[str, Any] | None,
+    ) -> None:
+        if (
+            not full_panel_user
+            or not usable_fast_squads(full_panel_user, sub.panel_user_uuid)
+            or "externalSquadUuid" not in full_panel_user
+        ):
+            return
+        # A point read can have a different reset anchor, username or manual squads.
+        # Run the ordinary path exactly once, with no fast snapshot flag.
+        await self._sync_premium_squad_limit(
+            session,
+            sub,
+            tariff,
+            now,
+            panel_username=full_panel_user.get("username"),
+            panel_user_dict=full_panel_user,
+            panel_view="full_fetch",
+        )
+
     async def _get_full_panel_user_for_squad_confirmation(
         self,
         panel_user_uuid: str,
+        *,
+        fresh: bool = False,
     ) -> dict[str, Any] | None:
         try:
+            if fresh:
+                return await self.panel_service.get_user_by_uuid(
+                    panel_user_uuid, log_response=False, use_cache=False
+                )
             panel_user = await self.panel_service.get_user_by_uuid(
                 panel_user_uuid,
                 log_response=False,
@@ -894,92 +955,6 @@ class TariffWorkerPremiumMixin(
 
     def _remember_premium_squad_match(self, cache_key: tuple[str, tuple[str, ...]]) -> None:
         self._premium_squad_match_cache[cache_key] = time.monotonic()
-
-    @classmethod
-    def _panel_active_squad_uuid_set(
-        cls,
-        panel_user_dict: dict | None,
-    ) -> tuple[bool, set[str]]:
-        current_known, current_raw = cls._panel_active_squads_raw(panel_user_dict)
-        return current_known, cls._internal_squad_uuid_set(current_raw)
-
-    @staticmethod
-    def _panel_active_squads_raw(panel_user_dict: dict | None) -> tuple[bool, Any]:
-        if not isinstance(panel_user_dict, dict):
-            return False, None
-        for key in (
-            "activeInternalSquads",
-            "active_internal_squads",
-            "activeInternalSquadUuids",
-            "active_internal_squad_uuids",
-        ):
-            if key in panel_user_dict:
-                return True, panel_user_dict.get(key)
-        return False, None
-
-    def _log_premium_squad_panel_patch(
-        self,
-        *,
-        sub: Subscription,
-        panel_uuid: str,
-        update_payload: dict[str, Any],
-        current_panel_user: dict | None,
-        reasons: list[str],
-        panel_view: str,
-        source: str = "premium_squad_limit",
-    ) -> None:
-        current_known, current_set = self._panel_active_squad_uuid_set(current_panel_user)
-        desired_set = self._internal_squad_uuid_set(update_payload.get("activeInternalSquads"))
-        fields = "none" if current_known and current_set == desired_set else "activeInternalSquads"
-        logger.info(
-            "Sync panel PATCH: source=%s user_id=%s telegram_id=%s panel_uuid=%s "
-            "panel_view=%s reasons=%s fields=%s payload_fields=%s changes=%s",
-            source,
-            getattr(sub, "user_id", None),
-            getattr(sub, "user_id", None),
-            panel_uuid,
-            panel_view,
-            ",".join(reasons),
-            fields,
-            "activeInternalSquads",
-            "activeInternalSquads:"
-            f"{self._format_squad_uuid_set(current_set if current_known else None)}"
-            f"->{self._format_squad_uuid_set(desired_set)}",
-        )
-
-    @staticmethod
-    def _internal_squad_uuid_set(raw: object) -> set[str]:
-        if not isinstance(raw, (list, tuple, set)):
-            return set()
-        out: set[str] = set()
-        for item in raw:
-            if isinstance(item, dict):
-                nested_squad = item.get("internalSquad") or item.get("squad")
-                if not isinstance(nested_squad, dict):
-                    nested_squad = {}
-                u = (
-                    item.get("uuid")
-                    or item.get("internalSquadUuid")
-                    or item.get("squadUuid")
-                    or nested_squad.get("uuid")
-                )
-                if u:
-                    out.add(str(u))
-            elif item:
-                out.add(str(item))
-        return out
-
-    @staticmethod
-    def _format_squad_uuid_set(value: set[str] | None) -> str:
-        if value is None:
-            return "missing"
-        values = sorted(str(item) for item in value)
-        preview = ",".join(values[:4])
-        suffix = ",..." if len(values) > 4 else ""
-        text = f"[{len(values)}:{preview}{suffix}]"
-        if len(text) > 96:
-            return f"{text[:93]}..."
-        return text
 
     @staticmethod
     def _premium_next_period_available_bytes(sub: Subscription, tariff: _PremiumTariff) -> int:

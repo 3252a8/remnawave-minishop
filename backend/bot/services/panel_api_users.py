@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from bot.services.panel_api_compat import (
     PanelApiCompatibility,
+    compatible_panel_user_reference,
     normalize_panel_user,
     normalize_panel_users,
     numeric_panel_user_id,
@@ -156,6 +157,39 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
             )
         return True
 
+    async def get_single_page_panel_users(self) -> list[dict[str, Any]] | None:
+        """Uncached, complete snapshot or None. Never follow a stale count hint."""
+        page_size = self._resolve_all_users_page_size()
+        compatibility = await self.get_panel_api_compatibility()
+        if compatibility.generation is PanelApiGeneration.UNKNOWN:
+            return None
+        stream = PanelApiCapability.USER_STREAM
+        users = None
+        if self.panel_capability_state(stream, compatibility) is not False:
+            users = await self._fetch_panel_users_stream_pages(
+                page_size, compatibility=compatibility, single_page_only=True
+            )
+            # Only a missing stream endpoint allows a legacy probe. A nonterminal
+            # page, network error or newer panel must fall back to point reads.
+            if users is None and self.panel_capability_state(stream, compatibility) is not False:
+                return None
+        if users is None and compatibility.generation is not PanelApiGeneration.RW3_NUMERIC:
+            users = await self._fetch_all_panel_users_pages(page_size, single_page_only=True)
+        if users is None:
+            return None
+        # A legacy UUID and a numeric ID can coexist during a panel migration.
+        # Do not let the normalized alias bypass the normal point lookup's ID checks.
+        return [
+            user
+            for user in users
+            if (ref := user.get("uuid"))
+            and compatible_panel_user_reference(ref, compatibility) == ref
+            and (
+                compatibility.generation is not PanelApiGeneration.RW3_NUMERIC
+                or str(numeric_panel_user_id(user.get("id"))) == ref
+            )
+        ]
+
     async def get_all_panel_users(
         self,
         page_size: int | None = None,
@@ -241,6 +275,7 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
         *,
         filters: dict[str, Any] | None = None,
         compatibility: PanelApiCompatibility,
+        single_page_only: bool = False,
     ) -> list[dict[str, Any]] | None:
         all_users: list[dict[str, Any]] = []
         cursor: str | None = None
@@ -305,6 +340,8 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
             next_cursor = _panel_users_next_cursor(response)
             if not next_cursor:
                 break
+            if single_page_only:
+                return None
             if next_cursor in seen_cursors:
                 logger.warning("Panel API users stream returned a repeated cursor; discarding.")
                 return None
@@ -319,7 +356,7 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
         return all_users
 
     async def _fetch_all_panel_users_pages(
-        self, page_size: int, log_responses: bool = False
+        self, page_size: int, log_responses: bool = False, *, single_page_only: bool = False
     ) -> list[dict[str, Any]] | None:
         all_users: list[dict[str, Any]] = []
         start_offset = 0
@@ -356,6 +393,8 @@ class PanelApiUsersMixin(PanelApiUserMutationMixin, PanelApiResponseMixin):
             all_users.extend(normalize_panel_users(users_batch))
             if len(users_batch) < page_size:
                 break
+            if single_page_only:
+                return None
             start_offset += page_size
             if page_delay:
                 await asyncio.sleep(page_delay)

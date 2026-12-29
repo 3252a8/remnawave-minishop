@@ -20,20 +20,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.infra.performance import performance_phase
 from bot.services.panel_api_service import PanelApiService
+from bot.services.panel_user_snapshot import panel_user_count_hint
 from bot.services.subscription_service_impl.core import SubscriptionService
+from bot.utils.traffic_reset import panel_last_traffic_reset_at, panel_traffic_stats
 from config.settings import Settings
+from config.traffic_strategy import canonical_traffic_limit_strategy
 from db.dal.tariff_read_batch import clear_tariff_read_batch, prefetch_tariff_read_batch
 from db.models import Subscription
 
 from .tariff_worker_prefetch import BatchTariffs, PremiumPrefetchWorker, prefetch_premium_periods
 from .tariff_worker_shared import (
     TARIFF_WORKER_BATCH_SIZE,
+    TARIFF_WORKER_BULK_PANEL_FETCH_THRESHOLD,
     TARIFF_WORKER_PANEL_CONCURRENCY,
     canonical_subscriptions_per_panel_user,
     tracked_subscription_filter,
 )
+from .tariff_worker_squads import panel_active_squad_uuid_set, usable_fast_squads
 
 logger = logging.getLogger(__name__)
+
+# A fast tick is more frequent than a full pass. Only trade several waves of
+# point reads for one small page, never a scan of a large shared panel.
+_FAST_FETCH_THRESHOLD = 3 * TARIFF_WORKER_PANEL_CONCURRENCY
+_FAST_MAX_USERS_PER_CANDIDATE = 16
 
 
 class TariffWorkerPremiumFastMixin:
@@ -62,6 +72,7 @@ class TariffWorkerPremiumFastMixin:
             panel_username: str | None = None,
             panel_user_dict: dict | None = None,
             panel_view: str = "unknown",
+            fast_snapshot: bool = False,
         ) -> None: ...
         def _begin_premium_panel_batch(self) -> None: ...
         async def _finish_premium_panel_batch(self, session: AsyncSession) -> None: ...
@@ -75,6 +86,82 @@ class TariffWorkerPremiumFastMixin:
         if fast_seconds >= full_seconds:
             return 0
         return fast_seconds
+
+    async def _fast_panel_users(
+        self, watched: list[tuple[Subscription, Any]]
+    ) -> dict[str, dict[str, Any]] | None:
+        threshold = int(
+            getattr(
+                self.settings,
+                "TARIFF_WORKER_BULK_PANEL_FETCH_THRESHOLD",
+                TARIFF_WORKER_BULK_PANEL_FETCH_THRESHOLD,
+            )
+            or 0
+        )
+        if threshold <= 0 or len(watched) < min(threshold, _FAST_FETCH_THRESHOLD):
+            return None
+        total = await panel_user_count_hint(self.panel_service)
+        page_size = min(
+            1000, int(getattr(self.settings, "PANEL_ALL_USERS_PAGE_SIZE", 1000) or 1000)
+        )
+        # A full offset page on 2.8 triggers a second request.
+        if not 0 < total < page_size or total > len(watched) * _FAST_MAX_USERS_PER_CANDIDATE:
+            return None
+        try:
+            users = await self.panel_service.get_single_page_panel_users()
+        except Exception:
+            logger.exception("TariffTrafficWorker: premium snapshot failed; using point reads")
+            return None
+        if not isinstance(users, list):
+            return None
+        unique: dict[str, dict[str, Any] | None] = {}
+        for user in users:
+            if isinstance(user, dict) and user.get("uuid"):
+                ref = str(user["uuid"])
+                unique[ref] = user if ref not in unique else None
+        result = {}
+        for sub, tariff in watched:
+            ref = str(sub.panel_user_uuid)
+            row = unique.get(ref)
+            if row and self._fast_panel_row_matches(row, sub, tariff):
+                result[ref] = row
+        logger.info(
+            "metric premium_fast_snapshot candidates=%s panel_users=%s matched=%s",
+            len(watched),
+            len(users),
+            len(result),
+        )
+        return result
+
+    def _fast_panel_row_matches(self, row: dict[str, Any], sub: Subscription, tariff: Any) -> bool:
+        # A compact list can omit fields or disagree with the individual user.
+        # Resolve drift and manual overrides before taking the subscription lock.
+        if (
+            not usable_fast_squads(row, str(sub.panel_user_uuid))
+            or not str(row.get("username") or "").strip()
+        ):
+            return False
+        if "externalSquadUuid" not in row or (row["externalSquadUuid"] or None) != (
+            getattr(tariff, "external_squad_uuid", None) or None
+        ):
+            return False
+        if getattr(
+            tariff, "billing_model", None
+        ) == "period" and self.subscription_service._premium_traffic_strategy_inherits_regular(
+            sub, tariff=tariff
+        ):
+            strategy = canonical_traffic_limit_strategy(
+                row.get("trafficLimitStrategy")
+                or panel_traffic_stats(row).get("trafficLimitStrategy")
+            )
+            if strategy is None or (
+                strategy != "NO_RESET" and panel_last_traffic_reset_at(row) is None
+            ):
+                return False
+        expected = self.subscription_service._panel_squads_for_tariff(
+            tariff, include_premium=not sub.premium_is_limited
+        )
+        return panel_active_squad_uuid_set(row)[1] == set(expected or ())
 
     async def premium_fast_tick(self, session: AsyncSession) -> None:
         now = datetime.now(UTC)
@@ -105,11 +192,14 @@ class TariffWorkerPremiumFastMixin:
         semaphore = asyncio.Semaphore(TARIFF_WORKER_PANEL_CONCURRENCY)
 
         async def _fetch_panel(sub: Subscription) -> dict[str, Any]:
+            if snapshot is not None and str(sub.panel_user_uuid) in snapshot:
+                return snapshot[str(sub.panel_user_uuid)]
             async with semaphore:
                 try:
                     data = await self.panel_service.get_user_by_uuid(
                         sub.panel_user_uuid,
                         log_response=False,
+                        use_cache=snapshot is None,
                     )
                 except Exception:
                     logger.exception(
@@ -117,9 +207,14 @@ class TariffWorkerPremiumFastMixin:
                         sub.panel_user_uuid,
                     )
                     return {}
-            return data if isinstance(data, dict) else {}
+            if not isinstance(data, dict):
+                return {}
+            if snapshot is not None and not usable_fast_squads(data, str(sub.panel_user_uuid)):
+                return {}
+            return data
 
         with performance_phase("panel_user_snapshot"):
+            snapshot = await self._fast_panel_users(watched)
             panel_payloads = await asyncio.gather(*(_fetch_panel(sub) for sub, _ in watched))
         ready = [
             (sub, tariff, data)
@@ -147,6 +242,7 @@ class TariffWorkerPremiumFastMixin:
                     await prefetch_tariff_read_batch(session, list(current.values()))
             try:
                 for sub, tariff, panel_data in chunk:
+                    from_list = snapshot is not None and str(sub.panel_user_uuid) in snapshot
                     await self._sync_premium_squad_limit(
                         session,
                         sub,
@@ -154,7 +250,8 @@ class TariffWorkerPremiumFastMixin:
                         now,
                         panel_username=panel_data.get("username"),
                         panel_user_dict=panel_data,
-                        panel_view="full_fetch",
+                        panel_view="list" if from_list else "full_fetch",
+                        fast_snapshot=from_list,
                     )
                     synced += 1
             finally:
@@ -180,6 +277,7 @@ class TariffWorkerPremiumFastMixin:
                 sub.tariff_key,
                 sub.period_start_at,
                 sub.premium_period_start_at,
+                sub.premium_is_limited,
             )
 
         before = {sub.subscription_id: identity(sub) for sub in subs}
