@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import time
 import urllib.error
@@ -93,11 +94,16 @@ def request_bytes(
                 return bytes(content)
         except urllib.error.HTTPError:
             raise
-        except (urllib.error.URLError, TimeoutError):
-            if request.get_method() != "GET" or data is not None or retries == 2:
+        except (urllib.error.URLError, TimeoutError) as error:
+            reason = error.reason if isinstance(error, urllib.error.URLError) else error
+            dns_retry = isinstance(reason, socket.gaierror) and reason.errno == socket.EAI_AGAIN
+            limit = 4 if dns_retry else 2
+            if request.get_method() != "GET" or data is not None or retries >= limit:
                 raise
             retries += 1
-            print(f"Retrying documentation GET after network failure ({retries}/2)", flush=True)
+            print(
+                f"Retrying documentation GET after network failure ({retries}/{limit})", flush=True
+            )
             time.sleep(2**retries)
 
 
@@ -274,7 +280,7 @@ def publish(dist: Path, sha: str, branch: str, output: Path) -> str:
     for skip_caching in (False, True):
         if skip_caching:
             time.sleep(5)
-            assert_source_head(sha, branch)
+        assert_source_head(sha, branch)
         output.unlink(missing_ok=True)
         try:
             subprocess.run(

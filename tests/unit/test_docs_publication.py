@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import socket
 import subprocess
 from contextlib import nullcontext
 from pathlib import Path
@@ -21,17 +22,20 @@ IDENTIFIER = "12345678-1234-1234-1234-123456789abc"
 
 
 @pytest.mark.parametrize(
-    "method,payload,failures,attempts",
+    "method,payload,failures,attempts,dns",
     [
-        (None, None, 0, 1),
-        ("GET", None, 2, 3),
-        ("GET", None, 3, 3),
-        ("PATCH", {"source": {}}, 1, 1),
-        (None, {"source": {}}, 1, 1),
+        (None, None, 0, 1, False),
+        ("GET", None, 2, 3, False),
+        ("GET", None, 3, 3, False),
+        ("GET", None, 4, 5, True),
+        ("GET", None, 5, 5, True),
+        ("PATCH", {"source": {}}, 1, 1, True),
+        ("PATCH", {"source": {}}, 1, 1, False),
+        (None, {"source": {}}, 1, 1, False),
     ],
 )
 def test_network_retries_are_bounded_and_only_repeat_reads(
-    monkeypatch, method, payload, failures, attempts
+    monkeypatch, method, payload, failures, attempts, dns
 ):
     calls, sleeps = [], []
 
@@ -39,6 +43,8 @@ def test_network_retries_are_bounded_and_only_repeat_reads(
         calls.append(request.get_method())
         assert timeout == 30
         if len(calls) <= failures:
+            if dns:
+                raise docs.urllib.error.URLError(socket.gaierror(socket.EAI_AGAIN, "temporary"))
             raise docs.urllib.error.URLError(TimeoutError("TLS handshake timed out"))
         return nullcontext(SimpleNamespace(status=200, read=lambda limit: b"verified"))
 
@@ -59,7 +65,7 @@ def test_network_retries_are_bounded_and_only_repeat_reads(
             == b"verified"
         )
     assert len(calls) == attempts
-    assert len(sleeps) == attempts - 1
+    assert sleeps == [2**n for n in range(1, attempts)]
 
 
 @pytest.mark.parametrize("status", [302, 401, 403])
@@ -325,14 +331,15 @@ def test_upload_retries_are_bounded_and_do_not_hide_other_failures(
     assert len(commands) == attempts
 
 
-def test_branch_move_after_failed_upload_prevents_retry(monkeypatch, tmp_path):
+@pytest.mark.parametrize("allowed_uploads", [0, 1])
+def test_branch_move_prevents_stale_upload(monkeypatch, tmp_path, allowed_uploads):
     dist = tmp_path / "dist"
     build(dist)
     checks, commands = [], []
 
     def check_head(*args):
         checks.append(args)
-        if len(checks) > 1:
+        if len(checks) > allowed_uploads + 1:
             raise ValueError("branch moved")
 
     def command(args, *, cwd, env, check):
@@ -349,7 +356,7 @@ def test_branch_move_after_failed_upload_prevents_retry(monkeypatch, tmp_path):
     monkeypatch.setattr(docs.subprocess, "run", command)
     with pytest.raises(ValueError, match="branch moved"):
         docs.publish(dist, SHA, "dev", tmp_path / "deployment.ndjson")
-    assert len(commands) == 1
+    assert len(commands) == allowed_uploads
 
 
 def test_stale_pipeline_cannot_upload_or_reconfigure_pages(monkeypatch, tmp_path):
