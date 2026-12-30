@@ -159,6 +159,47 @@ describe("paymentHistoryPurchase", () => {
     ]);
   });
 
+  it.each([ru, en])("localizes traffic once and preserves device descriptions", (locale) => {
+    const receipt = locale.payment_description_traffic.replace("{traffic_gb}", "50");
+    const translate = (key: string, params: Record<string, unknown> = {}, fallback = "") =>
+      key === "payments_desc_traffic_package_regular"
+        ? locale.wa_payment_history_desc_traffic_package_regular.replace("{gb}", String(params.gb))
+        : fallback;
+    const payment = { traffic_regular_gb: 50, description: receipt };
+    const purchase = paymentHistoryPurchase(payment, translate);
+    expect(purchase.title).toContain(receipt);
+    expect(purchase.addons).toHaveLength(0);
+    // The receipt can be in a different language from the current cabinet.
+    expect(shown(payment)).toEqual(["Traffic package 50 GB (standard)"]);
+
+    const description = locale.payment_description_hwid_devices.replace("{count}", "2");
+    const devices = { sale_mode: "hwid_devices@standard", purchased_hwid_devices: 2, description };
+    expect(shown(devices)).toEqual([description]);
+    expect(shown({ ...devices, description: "Extra slots" })).toEqual([
+      "Extra slots",
+      "Devices · +2",
+    ]);
+    expect(shown({ ...devices, purchased_hwid_devices: 3 })).toEqual([description, "Devices · +3"]);
+    expect(shown({ ...devices, sale_mode: "subscription@standard" })).toEqual([
+      description,
+      "Devices · +2",
+    ]);
+  });
+
+  it("keeps a different top-up and a limit in the same scope as the package", () => {
+    const traffic = { kind: "traffic", scope: "premium", unit: "gb" };
+    expect(
+      shown({
+        traffic_premium_gb: 5,
+        purchases: [
+          { ...traffic, amount: 5, mode: "topup" },
+          { ...traffic, amount: 10, mode: "topup" },
+          { ...traffic, amount: 5, mode: "limit" },
+        ],
+      })
+    ).toEqual(["Traffic package 5 GB (premium)", "Premium · +10 GB", "Premium limit · 5 GB"]);
+  });
+
   it("has no words for add-ons alone and nothing for an unnamed payment", () => {
     expect(shown({ purchased_hwid_devices: 1 })).toEqual(["", "Devices · +1"]);
     expect(shown({})).toEqual([""]);

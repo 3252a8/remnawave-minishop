@@ -240,6 +240,13 @@ for (const width of [1280, 390])
         payment(2, { purchases: [device] }),
         payment(3, { traffic_regular_gb: 50 }),
         payment(4, {}),
+        payment(5, {
+          amount: 1234567.89,
+          checkout_discount_amount: 123456.78,
+          sale_mode: "hwid_devices@standard",
+          description: "Дополнительные HWID устройства +2",
+          purchases: [device],
+        }),
       ];
       sessionStorage.setItem("minishop-bot-demo-payment-history", JSON.stringify(payments));
     });
@@ -247,7 +254,7 @@ for (const width of [1280, 390])
       "/demo/runtime/settings/payments?mock=payment-history-empty&bot_demo_history=1&theme_preview=dark"
     );
     const rows = page.locator("[data-payment-history-id]");
-    await expect(rows).toHaveCount(4);
+    await expect(rows).toHaveCount(5);
     const row = (id: number) => page.locator(`[data-payment-history-id="${430000 + id}"]`);
     const purchase = (id: number) => row(id).locator(".ph-description");
     await expect(purchase(1)).toHaveText(/^\s*Standard · 1 month\s*Устройства · \+2\s*$/);
@@ -255,7 +262,16 @@ for (const width of [1280, 390])
     await expect(purchase(2)).toHaveText("Устройства · +2");
     // The package is named once, by its words.
     await expect(purchase(3)).toHaveText("Пакет трафика 50 ГБ (обычный)");
-    await expect(page.locator(".ph-discount")).toHaveCount(1);
+    await expect(purchase(5)).toHaveText("Дополнительные HWID устройства +2");
+    await expect(page.locator(".ph-discount")).toHaveCount(2);
+    await expect(row(5).locator(".ph-discount")).toHaveText("Скидка: −123 456.78 ₽");
+    for (const selector of [".ph-amount", ".ph-discount", ".ph-status"]) {
+      expect(
+        await row(5)
+          .locator(selector)
+          .evaluate((cell) => cell.scrollWidth - cell.clientWidth)
+      ).toBeLessThanOrEqual(1);
+    }
     const top = async (id: number, cell: string) => (await row(id).locator(cell).boundingBox())!.y;
     if (width > 720) {
       await expect(page.locator(".payment-history-result th")).toHaveText([

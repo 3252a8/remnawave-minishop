@@ -1,28 +1,23 @@
 <script lang="ts">
   import { Crown, SatelliteDish, Smartphone, Tag } from "$components/ui/icons.js";
   import {
-    paymentHistoryPurchase,
     paymentPurchaseDisplay,
+    type PaymentPurchaseDisplay,
     type PaymentPurchasesRow,
   } from "$lib/admin/paymentTable.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
-  let {
-    payment,
-    at = (key) => key,
-    mode = "table",
-  }: {
-    payment: PaymentPurchasesRow;
-    at?: TranslateFn;
-    mode?: "table" | "mobile" | "detail" | "history";
-  } = $props();
+  type Props = { at: TranslateFn } & (
+    | { mode: "history"; addons: PaymentPurchaseDisplay[] }
+    | { mode?: "table" | "mobile" | "detail"; payment: PaymentPurchasesRow }
+  );
 
-  // The customer's history names a package of traffic beside the labels.
+  let props: Props = $props();
+  const at = $derived(props.at);
+  const mode = $derived(props.mode ?? "table");
   const items = $derived(
-    mode === "history"
-      ? paymentHistoryPurchase(payment, at).addons
-      : paymentPurchaseDisplay(payment, at)
+    props.mode === "history" ? props.addons : paymentPurchaseDisplay(props.payment, at)
   );
   const hasFlexibleLimits = $derived(items.some((item) => item.mode === "limit"));
 </script>

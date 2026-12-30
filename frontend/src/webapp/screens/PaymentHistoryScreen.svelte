@@ -236,7 +236,7 @@
                     {#if purchase.title}<div>{purchase.title}</div>{/if}
                     {#if purchase.addons.length}
                       <div class="ph-purchases">
-                        <PaymentPurchasesCell payment={item} {at} mode="history" />
+                        <PaymentPurchasesCell addons={purchase.addons} {at} mode="history" />
                       </div>
                     {:else if !purchase.title}—{/if}
                   </td>
@@ -348,6 +348,10 @@
   .ph-description > div + .ph-purchases {
     margin-top: 6px;
   }
+  .payment-history-list .ph-row > .ph-amount {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .ph-discount {
     display: block;
     margin-top: 2px;
@@ -410,7 +414,7 @@
     font-size: 18px;
   }
   .payment-history-list.cards .ph-row {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "purchase purchase"
       "amount status"
@@ -456,8 +460,6 @@
   .cards .ph-date {
     grid-area: date;
     text-align: right;
-  }
-  .cards .ph-date {
     color: var(--muted);
     font-size: 12px;
   }
