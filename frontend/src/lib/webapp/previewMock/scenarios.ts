@@ -1,4 +1,5 @@
 import { DEMO_DATASET } from "../demoDataset.js";
+import { sampleSubscriptionFields } from "../../checkout/sampleSubscription";
 import { withDemoAvatar } from "../demoAvatars.js";
 import { readStoredDemoLanguage } from "../demoMockRuntime.js";
 import { currentDemoBalance } from "../mockApi/balance.js";
@@ -681,8 +682,10 @@ export function applyPreviewMock(kind: unknown): void {
       applyDemoTariffScenario();
       return;
     }
+    const period = sampleSubscriptionFields(28, new Date(), DEV_MOCK.config.language);
     DEV_MOCK.data.subscription = {
       ...DEV_MOCK.data.subscription,
+      ...period,
       tariff_key: "standard",
       tariff_name: "Стандарт",
       tariff_description: "100 GB каждый месяц",
@@ -738,7 +741,7 @@ export function applyPreviewMock(kind: unknown): void {
         description: "100 GB каждый месяц",
         billing_model: "period",
         monthly_gb: 100,
-        expires_at: "31.05.2026",
+        expires_at: period.end_date_text,
       },
       targets: [
         {
@@ -755,7 +758,7 @@ export function applyPreviewMock(kind: unknown): void {
               kind: "free",
               title: "Пересчитать дни",
               days_after: 12,
-              remaining_days: 28,
+              remaining_days: period.days_left,
             },
             {
               mode: "paid_diff",

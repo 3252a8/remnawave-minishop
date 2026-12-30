@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { sampleCalendar } from "./checkoutEditor";
 
 // Checkout templates (docs demo): the active template comes from
 // `?checkout_layout=` and four demo tariffs from `?mock=checkout-tariffs`.
@@ -227,18 +228,19 @@ test("the editor preview draws inside its box without locking the page", async (
 });
 
 test("renewal: the new end follows the current end and the chosen period", async ({ page }) => {
+  const sampleDay = await sampleCalendar(page);
   const errors = trackErrors(page);
   await page.setViewportSize(PHONE);
   await openCheckout(page, "checkout-tariffs-renewal", "compact");
   const window = page.locator(".checkout[data-scenario='renewal']");
   const dates = window.locator(".co-current-date");
-  await expect(dates).toHaveText(["до 15.05.2037", "до 14.06.2037"]);
-  await expect(window.locator(".co-period-until")).toHaveText("Подписка до 14.06.2037");
+  await expect(dates).toHaveText([`до ${sampleDay()}`, `до ${sampleDay(30)}`]);
+  await expect(window.locator(".co-period-until")).toHaveText(`Подписка до ${sampleDay(30)}`);
   await window
     .locator('.checkout-block[data-block="periods"] [role="radio"]', { hasText: "3 мес." })
     .click();
-  await expect(window.locator(".co-period-until")).toHaveText("Подписка до 13.08.2037");
-  await expect(dates.last()).toHaveText("до 13.08.2037");
+  await expect(window.locator(".co-period-until")).toHaveText(`Подписка до ${sampleDay(90)}`);
+  await expect(dates.last()).toHaveText(`до ${sampleDay(90)}`);
   expect(errors).toEqual([]);
 });
 

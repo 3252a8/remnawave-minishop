@@ -1,3 +1,6 @@
+import { formatCheckoutDate } from "../../checkout/dateText";
+import { checkoutEndDateText } from "../../checkout/endDate";
+import { sampleEndDate, sampleSubscriptionFields } from "../../checkout/sampleSubscription";
 import { demoThemePlugins } from "./themePlugin";
 import { demoPurchaseDescription } from "./settings";
 import { demoReferralBalances } from "./referralBalances";
@@ -27,7 +30,7 @@ import {
 import { defaultClone, type DemoRecord, type MockApiContext } from "./dataset";
 import { creditDemoBalance, currentDemoBalance, spendDemoBalance } from "./balance";
 import { balanceRecurringEligible } from "../balanceUiPolicy";
-import { applyDemoDeviceTopup, demoDeviceTopupPlan } from "./deviceTopup";
+import { applyDemoDeviceTopup, demoDeviceTopupOptions, demoDeviceTopupPlan } from "./deviceTopup";
 import type { AdminDemoFixtures } from "./adminFixtures";
 import {
   demoPaymentStatuses,
@@ -250,6 +253,8 @@ export function webappFallbackResponse(
   }
   if (cleanPath === "/me") {
     const params = new URLSearchParams(window.location.search);
+    const grace = params.get("grace_demo");
+    const yesterday = new Date(Date.now() - 86_400_000);
     const demo = params.get("gift_demo") || "";
     const botRole = params.get("bot_demo_role");
     // /me exposes id; user_id belongs to admin rows and must not mask consumers of the wrong field.
@@ -259,19 +264,17 @@ export function webappFallbackResponse(
       settingsDemo({
         ...DEV_MOCK.data,
         ...(surveyWallet ? { balance: surveyWallet } : {}),
-        ...(["1", "expired"].includes(params.get("grace_demo") || "")
+        ...(grace === "1" || grace === "expired"
           ? {
               subscription: {
                 ...DEV_MOCK.data.subscription,
                 active: false,
                 status: "EXPIRED",
-                end_date: "2026-05-27T09:00:00Z",
-                end_date_text: "27.05.2026",
-                grace_until: params.get("grace_demo") === "1" ? "2026-05-30T09:00:00Z" : null,
+                ...sampleSubscriptionFields(0, yesterday, currentLang),
+                grace_until: grace === "1" ? sampleSubscriptionFields(3, yesterday).end_date : null,
                 grace_banner_appearance: String(
                   demoSettingsChanges.get("SUBSCRIPTION_GRACE_APPEARANCE_JSON")?.value || "{}"
                 ),
-                days_left: 0,
               },
             }
           : {}),
@@ -440,32 +443,37 @@ export function webappFallbackResponse(
     const requiresCheckout = code.trim().toUpperCase() === DEMO_CHECKOUT_PROMO_CODE;
     if (code.trim().toUpperCase() === "UPGRADE") {
       if (path === "/promo/status") return { ok: true, status: "standalone", code, message: "" };
+      const end = sampleEndDate();
+      end.setUTCHours(9, 0, 0, 0);
+      const until = `${formatCheckoutDate(end)} 09:00`;
       if (jsonBody(options).confirmed_target === "premium")
         return {
           ok: true,
           target_tariff_key: "premium",
           target_tariff_name: "Премиум",
-          end_date: "2026-06-28T09:00:00+00:00",
-          end_date_text: "28.06.2026 09:00",
+          end_date: end.toISOString(),
+          end_date_text: until,
         };
       return {
         ok: true,
         requires_confirmation: true,
         code,
         target_tariff_key: "premium",
-        message:
-          "Стандарт → Премиум. Сразу изменятся лимиты тарифа: устройства — 5, трафик — 200 ГБ. Подписка действует до 28.06.2026 09:00 UTC. Автопродление по старому тарифу остановится.",
+        message: `Стандарт → Премиум. Сразу изменятся лимиты тарифа: устройства — 5, трафик — 200 ГБ. Подписка действует до ${until} UTC. Автопродление по старому тарифу остановится.`,
         source_tariff_name: "Стандарт",
         target_tariff_name: "Премиум",
         devices_limit: 5,
         traffic_limit_gb: 200,
-        end_date: "2026-06-28T09:00:00+00:00",
+        end_date: end.toISOString(),
       };
     }
     if (path === "/promo/apply") {
       return requiresCheckout
         ? { ok: true, requires_checkout: true, code, effect_summary: "−20%", discount_percent: 20 }
-        : { ok: true, end_date_text: "31.05.2026" };
+        : {
+            ok: true,
+            end_date_text: checkoutEndDateText({ duration_days: 7 }, DEV_MOCK.data.subscription),
+          };
     }
     return {
       ok: true,
@@ -486,13 +494,12 @@ export function webappFallbackResponse(
     String(options.method || "").toUpperCase() === "POST"
   ) {
     const days = Math.max(1, Number(DEV_MOCK.data.referral?.welcome_bonus_days || 3));
+    const period = sampleSubscriptionFields(days, new Date(), currentLang);
     DEV_MOCK.data.subscription = {
       ...DEV_MOCK.data.subscription,
       active: true,
       status: "ACTIVE",
-      remaining_text: `${days} д.`,
-      end_date_text: "05.05.2026 12:00",
-      days_left: days,
+      ...period,
       config_link: "https://sub.example.com/sub/referral-preview-token",
       connect_url: "https://sub.example.com/connect/referral-preview-token",
       panel_short_uuid: "referral-preview-token",
@@ -511,7 +518,7 @@ export function webappFallbackResponse(
     return {
       ok: true,
       claimed: true,
-      end_date_text: "05.05.2026 12:00",
+      end_date_text: period.end_date_text,
     };
   }
   if (path === "/devices") return clone(DEV_MOCK.data.devices);
@@ -523,7 +530,7 @@ export function webappFallbackResponse(
     return { ok: false, error: "balance_recurring_conflict" };
   }
   if (path === "/devices/topup-options")
-    return clone(DEV_MOCK.data.device_topup_options || { ok: true, plans: [] });
+    return clone(demoDeviceTopupOptions() || { ok: true, plans: [] });
   if (cleanPath === "/tariffs/topup-options") {
     if (
       DEV_MOCK.data.subscription.auto_renew_enabled &&
@@ -591,13 +598,12 @@ export function webappFallbackResponse(
         message: "oauth_required",
       };
     }
+    const period = sampleSubscriptionFields(5, new Date(), currentLang);
     DEV_MOCK.data.subscription = {
       ...DEV_MOCK.data.subscription,
       active: true,
       status: "TRIAL",
-      remaining_text: "5 д. 0 ч.",
-      end_date_text: "05.05.2026 12:00",
-      days_left: 5,
+      ...period,
       config_link: "https://sub.example.com/sub/trial-preview-token",
       connect_url: "https://sub.example.com/connect/trial-preview-token",
       panel_short_uuid: "trial-preview-token",
@@ -612,8 +618,8 @@ export function webappFallbackResponse(
     return {
       ok: true,
       activated: true,
-      days: 5,
-      end_date_text: "05.05.2026 12:00",
+      days: period.days_left,
+      end_date_text: period.end_date_text,
       traffic_gb: 10,
       config_link: "https://sub.example.com/sub/trial-preview-token",
       connect_url: "https://sub.example.com/connect/trial-preview-token",

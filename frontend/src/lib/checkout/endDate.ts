@@ -7,6 +7,7 @@
  */
 import { billingDurationDays } from "$lib/webapp/subscriptionPeriods.js";
 import { isTrialSubscription } from "$lib/webapp/tariffs.js";
+import { formatCheckoutDate } from "./dateText.js";
 import { isFreePlan, isTrafficPlan, type PeriodLike } from "./resolve.js";
 
 type SubscriptionLike = {
@@ -54,13 +55,6 @@ export function checkoutEndDate(
     if (end && end > start) start = end;
   }
   return new Date(start.getTime() + days * DAY_MS);
-}
-
-/** The date as the core shows subscription ends: dd.mm.yyyy. */
-export function formatCheckoutDate(date: Date | null): string {
-  if (!date) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(date.getUTCDate())}.${pad(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`;
 }
 
 /** The core writes a subscription without an end as one that ends in 2099 or later. */

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { copyTemplate, sampleDay } from "./checkoutEditor";
+import { copyTemplate, sampleCalendar } from "./checkoutEditor";
 
 // The mechanics the flagship showcase is made of. None of them belongs to it
 // alone: the same options are checked in other templates and windows too.
@@ -490,6 +490,7 @@ test.describe("featured period", () => {
 
 test.describe("renewal", () => {
   test("the customer's tariff shows its term now and after paying", async ({ page }) => {
+    const sampleDay = await sampleCalendar(page);
     await page.setViewportSize(PHONE);
     for (const layout of ["showcase", "compact", "steps"]) {
       const window = await openCheckout(page, layout, { mock: "checkout-tariffs-renewal" });
@@ -497,20 +498,20 @@ test.describe("renewal", () => {
       await expect(own).toHaveClass(layout === "showcase" ? /is-card/ : /is-row/);
       await expect(own.locator(".co-current-name")).toHaveText("Стандарт");
       const dates = own.locator(".co-current-date b");
-      await expect(dates.first()).toContainText("15.05.2037");
-      await expect(dates.last()).toContainText("14.06.2037");
+      await expect(dates.first()).toContainText(sampleDay());
+      await expect(dates.last()).toContainText(sampleDay(30));
       await expect(block(window, "limits")).toHaveCount(0);
       await expect(block(window, "tariffs").getByRole("radio")).toHaveCount(0);
       const share = () =>
         own
           .locator(".co-term-bar")
           .evaluate((node) => Number(getComputedStyle(node).getPropertyValue("--co-term-now")));
-      // Ten years are paid for already, and one more month is still seen on the bar.
+      // The paid term occupies a smaller share after adding a year instead of a month.
       const before = await share();
       expect(before).toBeGreaterThan(0.1);
       expect(before).toBeLessThanOrEqual(0.9);
       await block(window, "periods").getByRole("radio").last().click();
-      await expect(dates.last()).toContainText("15.05.2038");
+      await expect(dates.last()).toContainText(sampleDay(365));
       expect(await share()).toBeLessThan(before);
     }
   });
@@ -866,8 +867,7 @@ test.describe("money in the bar and the tiles", () => {
   });
 
   test("in the editor's preview every new piece is drawn and alive", async ({ page }) => {
-    // The sample subscription ends on 29.12.2026: a renewal counts from there while it lasts.
-    await page.clock.setFixedTime(new Date("2026-12-20T12:00:00Z"));
+    const sampleDay = await sampleCalendar(page);
     await page.setViewportSize({ width: 1340, height: 900 });
     const preview = page.locator(".checkout-layout-preview");
     const open = (scenario: string, device: string) =>
@@ -876,8 +876,8 @@ test.describe("money in the bar and the tiles", () => {
       );
     await open("renewal", "phone");
     await expect(preview.locator(".co-current.is-card .co-current-date b")).toHaveText([
-      await sampleDay(page),
-      await sampleDay(page, 30),
+      sampleDay(),
+      sampleDay(30),
     ]);
     await expect(preview.locator(".co-backdrop")).toHaveCount(1);
     await open("gift", "phone");

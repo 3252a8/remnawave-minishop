@@ -34,12 +34,8 @@
   import { CheckoutAddonSliders } from "$components/patterns/webapp/index.js";
   import { readJsonScript } from "$lib/webapp/browser.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
-  import {
-    checkoutEndDateText,
-    checkoutTerm,
-    currentEndDateText,
-    formatCheckoutDate,
-  } from "$lib/checkout/endDate.js";
+  import { formatCheckoutDate } from "$lib/checkout/dateText.js";
+  import { checkoutEndDateText, checkoutTerm, currentEndDateText } from "$lib/checkout/endDate.js";
   import { sampleEndDate } from "$lib/checkout/sampleSubscription.js";
   import { createI18n } from "$lib/webapp/i18n.js";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";

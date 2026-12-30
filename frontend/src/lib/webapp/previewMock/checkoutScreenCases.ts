@@ -2,7 +2,7 @@
  * `?checkout_case=` customers of the tariff change and add-on windows, with the
  * payloads the server sends for them (see checkoutCases.ts).
  */
-import { sampleEndText } from "$lib/checkout/sampleSubscription";
+import { SAMPLE_DAYS_LEFT, sampleEndText } from "$lib/checkout/sampleSubscription";
 import { currentDemoBalance } from "../mockApi/balance";
 import { DEV_MOCK } from "./devMock";
 
@@ -26,7 +26,7 @@ function payment(mode: string, price: number, rest: Payload = {}): Payload {
   return { mode, kind: "payment", title: mode, price, currency: "RUB", ...rest };
 }
 
-function recalc(days: number, remaining = 18): Payload {
+function recalc(days: number, remaining = SAMPLE_DAYS_LEFT): Payload {
   return {
     mode: "recalc_days",
     kind: "free",
@@ -52,7 +52,7 @@ const PACKAGES = {
       kind: "free",
       title: "convert_days_to_gb",
       converted_gb: 40,
-      remaining_days: 18,
+      remaining_days: SAMPLE_DAYS_LEFT,
     },
     payment("buy_package", 250, { traffic_gb: 50 }),
     payment("buy_package", 700, { traffic_gb: 200 }),
@@ -70,7 +70,7 @@ const UNLIMITED = {
   premium_enabled: true,
   premium_unlimited: true,
   premium_title: "LTE",
-  actions: [recalc(18), payment("paid_diff", 12990.5)],
+  actions: [recalc(SAMPLE_DAYS_LEFT), payment("paid_diff", 12990.5)],
 };
 
 export const CHECKOUT_SCREEN_CASES: Record<string, () => void> = {

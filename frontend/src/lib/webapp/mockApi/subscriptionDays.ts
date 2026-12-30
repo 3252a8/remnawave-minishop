@@ -1,16 +1,31 @@
+import { SAMPLE_DAYS_LEFT, sampleSubscriptionFields } from "../../checkout/sampleSubscription";
 import { DEV_MOCK } from "../previewMock.js";
 import { demoTransactionId } from "../demoIdentities.js";
 import { jsonBody } from "../demoMockRuntime.js";
 import type { SubscriptionDaysQuote } from "../subscriptionDays.js";
 import { DATASET, defaultClone, type DemoRecord } from "./dataset.js";
-import { applyDemoDeviceTopup } from "./deviceTopup.js";
+import { applyDemoDeviceTopup, demoDeviceTopupOptions } from "./deviceTopup.js";
 import { demoPaymentStatuses, nextDemoPaymentId } from "./state.js";
 
-let initialized = false;
+let startedAt: Date | undefined;
 let quoteRevision = 1;
-let expiresAt = "2026-12-31T12:00:00Z";
+let daysLeft = SAMPLE_DAYS_LEFT;
 const completedQuotes = new Map<string, number>();
-const DAY = 86_400_000;
+
+/** Use one reference time so the preview, payment and refund agree to the millisecond. */
+function updatePeriod(days: number): void {
+  daysLeft = days;
+  const period = sampleSubscriptionFields(days, startedAt, DEV_MOCK.config.language);
+  const subscription = DEV_MOCK.data.subscription;
+  DEV_MOCK.data.subscription = {
+    ...subscription,
+    ...period,
+    ...(Number(subscription.extra_hwid_devices)
+      ? { extra_hwid_devices_valid_until_text: period.end_date_text }
+      : {}),
+  };
+  DEV_MOCK.data.device_topup_options = demoDeviceTopupOptions();
+}
 
 function mode(): string {
   return typeof window === "undefined"
@@ -19,13 +34,10 @@ function mode(): string {
 }
 
 function seedHistory(): void {
-  if (initialized) return;
-  initialized = true;
+  if (startedAt) return;
+  startedAt = new Date();
   if (mode() === "buttons") DEV_MOCK.data.settings.payment_methods_display_mode = "buttons";
-  DEV_MOCK.data.subscription = {
-    ...DEV_MOCK.data.subscription,
-    end_date_text: "31.12.2026 12:00",
-  };
+  updatePeriod(daysLeft);
   const base =
     DATASET.adminPayments?.find(
       (payment) =>
@@ -62,14 +74,15 @@ function seedHistory(): void {
 }
 
 function planQuote(plan: DemoRecord, index: number, scenario: string): SubscriptionDaysQuote {
-  const eligible = ["eligible", "stale", "panel_failed", "buttons"].includes(scenario);
   const days = (index ? 10 : 4) + (quoteRevision - 1);
+  const available = ["eligible", "stale", "panel_failed", "buttons"].includes(scenario);
+  const eligible = available && daysLeft > days;
   return {
     eligible,
-    disabled_reason: eligible ? null : scenario,
+    disabled_reason: eligible ? null : available ? "insufficient_days" : scenario,
     days_to_charge: days,
-    current_expires_at: expiresAt,
-    next_expires_at: new Date(Date.parse(expiresAt) - days * DAY).toISOString(),
+    current_expires_at: String(DEV_MOCK.data.subscription.end_date),
+    next_expires_at: sampleSubscriptionFields(daysLeft - days, startedAt).end_date,
     minimum_remaining_days: 1,
     quote_token: eligible
       ? `demo-days-${quoteRevision}-${plan.sale_mode}-${plan.device_count || plan.traffic_gb || plan.months}`
@@ -116,9 +129,8 @@ export function subscriptionDaysDemoResponse(path: string, options: RequestInit)
       JSON.stringify(jsonBody(options))
     );
     if (!payment.reversed_at) {
-      expiresAt = new Date(
-        Date.parse(expiresAt) + Number(payment.subscription_days_spent) * DAY
-      ).toISOString();
+      updatePeriod(daysLeft + Number(payment.subscription_days_spent));
+      quoteRevision += 1;
       payment.reversed_at = new Date().toISOString();
       payment.status = "refunded";
       payment.can_reverse = false;
@@ -153,16 +165,8 @@ export function subscriptionDaysDemoResponse(path: string, options: RequestInit)
   if (!plan || !token) return { ok: false, error: "subscription_days_quote_stale" };
   const quote = plan.subscription_days as SubscriptionDaysQuote;
   if (!quote.eligible) return { ok: false, error: "subscription_days_unavailable" };
-  expiresAt = String(quote.next_expires_at);
   if (devices) applyDemoDeviceTopup(Number(body.device_count || body.months));
-  const date = new Intl.DateTimeFormat("ru", { dateStyle: "short", timeStyle: "short" }).format(
-    new Date(expiresAt)
-  );
-  DEV_MOCK.data.subscription = {
-    ...DEV_MOCK.data.subscription,
-    end_date_text: date,
-    ...(devices ? { extra_hwid_devices_valid_until_text: date } : {}),
-  };
+  updatePeriod(daysLeft - Number(quote.days_to_charge));
   const paymentId = nextDemoPaymentId();
   completedQuotes.set(token, paymentId);
   demoPaymentStatuses.set(String(paymentId), {

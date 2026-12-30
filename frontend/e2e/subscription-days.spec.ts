@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { demoTransactionId } from "../src/lib/webapp/demoIdentities";
 
+test.use({ timezoneId: "UTC" });
+
 async function openTopup(page: Page, devices: boolean, scenario = "eligible", theme = "dark") {
   await page.goto(
     `/demo/runtime/${devices ? "devices" : "home"}?mock=${devices ? "devices" : "depleted"}&subscription_days=${scenario}&theme_preview=${theme}`
@@ -37,6 +39,8 @@ for (const width of [390, 1440]) {
         );
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
+        // The 18-day sample crosses New Year. Paying four days takes it back to December.
+        await page.clock.setFixedTime(new Date("2031-12-15T12:00:00Z"));
         const dialog = await openTopup(page, devices, "eligible", theme);
         if (devices) {
           await expect(dialog.locator(".option-row.plan-row").first()).toContainText(
@@ -53,8 +57,13 @@ for (const width of [390, 1440]) {
         await expect(dialog.locator(".subscription-days-quote")).toContainText(
           language === "ru" ? "К списанию: 4 дн." : "Days to spend: 4"
         );
-        await expect(dialog.locator(".subscription-days-dates")).toContainText("31");
-        await expect(dialog.locator(".subscription-days-dates")).toContainText("27");
+        const dates = dialog.locator(".subscription-days-dates");
+        await expect(dates.locator("s")).toContainText(
+          language === "ru" ? "2 янв. 2032" : "Jan 2, 2032"
+        );
+        await expect(dates.locator("strong")).toContainText(
+          language === "ru" ? "29 дек. 2031" : "Dec 29, 2031"
+        );
         await expect(dialog.locator('input[name$="checkout-code"]')).toHaveCount(0);
         await dialog.locator(".option-row.plan-row").nth(1).click();
         await expect(dialog.locator(".subscription-days-heading")).toContainText("10");

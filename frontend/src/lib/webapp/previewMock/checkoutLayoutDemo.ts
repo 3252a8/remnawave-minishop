@@ -22,6 +22,7 @@ import {
   looksOver,
 } from "$lib/checkout/demoData.js";
 import type { CheckoutLayout } from "$lib/checkout/layout.js";
+import { SAMPLE_DAYS_LEFT, sampleSubscriptionFields } from "$lib/checkout/sampleSubscription.js";
 import { demoTariffText } from "./checkoutDemoText";
 import { DEV_MOCK } from "./devMock";
 import { demoActiveCheckoutLayout } from "../mockApi/checkoutLayouts";
@@ -47,6 +48,7 @@ export function applyCheckoutTariffsDemo(mode: string, language = demoLanguage()
     const standard = demoTariffText("standard", language);
     DEV_MOCK.data.subscription = {
       ...DEV_MOCK.data.subscription,
+      ...sampleSubscriptionFields(SAMPLE_DAYS_LEFT, new Date(), language),
       active: true,
       status: "ACTIVE",
       tariff_key: "standard",

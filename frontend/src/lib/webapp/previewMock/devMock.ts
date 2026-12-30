@@ -1,3 +1,4 @@
+import { sampleSubscriptionFields } from "../../checkout/sampleSubscription";
 import { DEFAULT_DISPOSABLE_EMAIL_DOMAINS } from "./disposableEmailDomains";
 import { INSTALL_GUIDES_CONFIG } from "./installGuidesConfig";
 import { ASCII_THEME, DEFAULT_DARK_THEME, LEGACY_LIGHT_THEME, WINDOWS_95_THEME } from "./themes";
@@ -220,9 +221,7 @@ export const DEV_MOCK: PreviewMock = {
     subscription: {
       active: true,
       status: "ACTIVE",
-      remaining_text: "25 д. 8 ч.",
-      end_date_text: "24.05.2026",
-      days_left: 25,
+      ...sampleSubscriptionFields(25),
       config_link: "https://sub.example.com/sub/preview-token",
       connect_url: "https://sub.example.com/connect/preview-token",
       panel_short_uuid: "preview-token",

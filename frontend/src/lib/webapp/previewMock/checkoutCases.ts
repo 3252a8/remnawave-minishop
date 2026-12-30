@@ -4,7 +4,12 @@
  * `?mock=checkout-tariffs*`. Payloads have the shape the server sends.
  */
 import { DEMO_CHECKOUT_FREE_CODE, DEMO_CHECKOUT_PROMO_CODE } from "./checkoutDemo";
-import { sampleEndText } from "$lib/checkout/sampleSubscription";
+import {
+  SAMPLE_DAYS_LEFT,
+  sampleEndText,
+  sampleSubscriptionFields,
+} from "$lib/checkout/sampleSubscription";
+import { billingDurationDays } from "../subscriptionPeriods";
 import { CHECKOUT_SCREEN_CASES } from "./checkoutScreenCases";
 import { DEV_MOCK } from "./devMock";
 
@@ -84,18 +89,24 @@ const CASES: Record<string, () => void> = {
   ...CHECKOUT_SCREEN_CASES,
   /** Two extra devices that can be renewed together with the subscription. */
   "hwid-renewal": () => {
-    changeSubscription({ extra_hwid_devices: 2 });
-    changePlans((plan) => ({
-      hwid_renewal: {
-        available: true,
-        device_count: 2,
-        price: 120 * Math.max(1, months(plan)),
-        stars_price: 75 * Math.max(1, months(plan)),
-        currency: "RUB",
-        valid_from_text: sampleEndText(),
-        valid_until_text: sampleEndText(30),
-      },
-    }));
+    const today = new Date();
+    const from = sampleEndText(0, today);
+    changeSubscription({ extra_hwid_devices: 2, extra_hwid_devices_valid_until_text: from });
+    changePlans((plan) => {
+      const days = billingDurationDays(plan);
+      if (!days || plan.billing_model === "traffic") return {};
+      return {
+        hwid_renewal: {
+          available: true,
+          device_count: 2,
+          price: 120 * Math.max(1, months(plan)),
+          stars_price: 75 * Math.max(1, months(plan)),
+          currency: "RUB",
+          valid_from_text: from,
+          valid_until_text: sampleEndText(days, today),
+        },
+      };
+    });
   },
   /** The demo customer renews "Basic", the only tariff of the store. */
   renewing: () =>
@@ -104,7 +115,7 @@ const CASES: Record<string, () => void> = {
       status: "ACTIVE",
       tariff_key: "base",
       billing_model: "period",
-      end_date: "2037-05-15T16:49:25Z",
+      ...sampleSubscriptionFields(SAMPLE_DAYS_LEFT, new Date(), DEV_MOCK.config.language),
     }),
   /** A customer who already pays for more premium traffic than the tariff includes. */
   "paid-limit": () => {
@@ -193,7 +204,7 @@ const CASES: Record<string, () => void> = {
       provider: "trial",
       tariff_key: "standard",
       billing_model: "period",
-      end_date: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      ...sampleSubscriptionFields(5, new Date(), DEV_MOCK.config.language),
       trial_days_strategy: "start_from_payment",
     }),
   /** The customer last paid for six months of "Premium". */

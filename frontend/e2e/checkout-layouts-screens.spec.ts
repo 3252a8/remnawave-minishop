@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { sampleDay } from "./checkoutEditor";
+import { sampleCalendar } from "./checkoutEditor";
 
 // The tariff change, the add-on purchase and the balance top-up of checkout
 // templates. First what is charged, then how each view behaves, in built-in
@@ -491,9 +491,10 @@ test.describe("tariff change", () => {
   });
 
   test("the options say what happens to the term", async ({ page }) => {
+    const sampleDay = await sampleCalendar(page);
     const window = await openChange(page, "showcase", "change-kinds");
     const strategy = block(window, "strategy");
-    await expect(radio(strategy, /Доплатить/)).toContainText("Срок прежний, до 15.05.2037");
+    await expect(radio(strategy, /Доплатить/)).toContainText(`Срок прежний, до ${sampleDay()}`);
     await expect(radio(strategy, /Без доплаты/)).toContainText(/9\sдней/);
     await expect(radio(strategy, /Без доплаты/)).toContainText(/короче, сейчас 18\sдней/);
     await radio(block(window, "tariffs"), "Базовый").click();
@@ -608,13 +609,14 @@ test.describe("add-on purchase", () => {
   });
 
   test("the bar names the package and its last day, cards do without the bar", async ({ page }) => {
+    const sampleDay = await sampleCalendar(page);
     const window = await openDevices(page, "showcase");
     await expect(window.locator(".co-bar-copy")).toContainText("+1 устройство");
-    await expect(window.locator(".co-bar-copy")).toContainText(`до ${await sampleDay(page)}`);
+    await expect(window.locator(".co-bar-copy")).toContainText(`до ${sampleDay()}`);
     await expect(block(window, "addons")).not.toContainText("Действует до");
     const mix = await openDevices(page, MIX.addon);
     await expect(radio(block(mix, "addons"), /\+1 устройство/)).toContainText(
-      `Действует до ${await sampleDay(page)}`
+      `Действует до ${sampleDay()}`
     );
   });
 
@@ -1193,6 +1195,7 @@ test.describe("template settings", () => {
   });
 
   test("the editor preview draws the same screens without paying", async ({ page }) => {
+    const sampleDay = await sampleCalendar(page);
     const preview = page.locator(".checkout-layout-preview");
     const openPreview = (layout: string, scenario: string) =>
       page.goto(`/demo/runtime/app/?checkout_preview=${layout}&scenario=${scenario}`);
@@ -1203,7 +1206,7 @@ test.describe("template settings", () => {
     await expect(preview.locator(".co-place.is-owned")).toHaveCount(3);
     await radio(preview, /\+3 устройства/).click();
     await expect(preview.locator(".co-place.is-added")).toHaveCount(3);
-    await expect(preview.locator(".co-bar-copy")).toContainText(`до ${await sampleDay(page)}`);
+    await expect(preview.locator(".co-bar-copy")).toContainText(`до ${sampleDay()}`);
     await openPreview("compact", "addon");
     await expect(preview.locator(".co-result")).toBeVisible();
     await openPreview("showcase", "balance_topup");

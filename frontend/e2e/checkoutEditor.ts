@@ -296,15 +296,17 @@ export async function closeMedia(page: Page) {
 }
 
 /**
- * The day the sample subscription of the previews ends, or some days after it, by the page's
- * own clock (src/lib/checkout/sampleSubscription.ts).
+ * Use today's date for the whole test, even when it runs across UTC midnight.
+ * The sample customer has 18 days left before buying another period.
  */
-export function sampleDay(page: Page, daysAfter = 0): Promise<string> {
-  return page.evaluate((days) => {
-    const [year, month, day] = new Date(Date.now() + days * 86_400_000)
+export async function sampleCalendar(page: Page) {
+  const now = new Date();
+  await page.clock.setFixedTime(now);
+  return (daysAfter = 0) => {
+    const [year, month, day] = new Date(now.getTime() + (18 + daysAfter) * 86_400_000)
       .toISOString()
       .slice(0, 10)
       .split("-");
     return `${day}.${month}.${year}`;
-  }, 18 + daysAfter);
+  };
 }

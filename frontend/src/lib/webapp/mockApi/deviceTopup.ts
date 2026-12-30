@@ -1,3 +1,4 @@
+import { sampleEndText } from "../../checkout/sampleSubscription";
 import { DEV_MOCK } from "../previewMock.js";
 import type { DemoRecord } from "./dataset";
 
@@ -32,6 +33,23 @@ export function demoDeviceTopupPlan(body: DeviceTopupBody): DeviceTopupPlan | nu
   );
 }
 
+function validUntil() {
+  const subscription = DEV_MOCK.data.subscription;
+  return (
+    subscription.extra_hwid_devices_valid_until_text ||
+    subscription.end_date_text ||
+    sampleEndText()
+  );
+}
+
+/** Ignore the old date in the captured dataset when serving the live sample. */
+export function demoDeviceTopupOptions() {
+  const options = DEV_MOCK.data.device_topup_options;
+  return options && Number(options.extra_hwid_devices)
+    ? { ...options, extra_hwid_devices_valid_until_text: validUntil() }
+    : options;
+}
+
 export function applyDemoDeviceTopup(deviceCount: number): void {
   const count = Math.max(1, Number(deviceCount || 0));
   const subscription = DEV_MOCK.data.subscription || {};
@@ -50,11 +68,7 @@ export function applyDemoDeviceTopup(deviceCount: number): void {
     subscription.extra_hwid_devices || topupOptions.extra_hwid_devices || 0
   );
   const nextExtra = currentExtra + count;
-  const validUntil =
-    subscription.extra_hwid_devices_valid_until_text ||
-    topupOptions.extra_hwid_devices_valid_until_text ||
-    subscription.end_date_text ||
-    "28.06.2026 12:00";
+  const expiry = validUntil();
 
   DEV_MOCK.data.subscription = {
     ...subscription,
@@ -62,7 +76,7 @@ export function applyDemoDeviceTopup(deviceCount: number): void {
     can_topup_devices: true,
     max_devices: nextMax,
     extra_hwid_devices: nextExtra,
-    extra_hwid_devices_valid_until_text: validUntil,
+    extra_hwid_devices_valid_until_text: expiry,
   };
   DEV_MOCK.data.devices = {
     ...devicesPayload,
@@ -81,6 +95,6 @@ export function applyDemoDeviceTopup(deviceCount: number): void {
     max_devices: nextMax,
     current_limit: nextMax,
     extra_hwid_devices: nextExtra,
-    extra_hwid_devices_valid_until_text: validUntil,
+    extra_hwid_devices_valid_until_text: expiry,
   };
 }

@@ -1,4 +1,5 @@
 import { DEMO_THEME_PLUGIN } from "./themePlugin";
+import { sampleEndDate } from "../../checkout/sampleSubscription";
 import { fallbackAudienceStats } from "./audienceHistory";
 import { mockRenewalForecast } from "./renewalForecast";
 import { surveyMock } from "./surveys";
@@ -98,12 +99,13 @@ export function adminFallbackResponse(
   if (cleanPath.startsWith("/admin/users/")) {
     const id = Number(cleanPath.split("/")[3]);
     const user = adminUsers.find((item) => item.user_id === id) || adminUsers[0];
+    const activeEnd = sampleEndDate().toISOString();
     return {
       ok: true,
       user,
       active_subscription: {
         subscription_id: 10,
-        end_date: "2026-06-08T12:00:00Z",
+        end_date: activeEnd,
         tariff_key: "standard",
         auto_renew_enabled: true,
         provider: "yookassa",
@@ -111,7 +113,7 @@ export function adminFallbackResponse(
       subscriptions: [
         {
           subscription_id: 10,
-          end_date: "2026-06-08T12:00:00Z",
+          end_date: activeEnd,
           tariff_key: "standard",
           is_active: true,
           status_from_panel: "ACTIVE",
