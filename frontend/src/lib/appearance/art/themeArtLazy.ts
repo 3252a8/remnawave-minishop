@@ -13,6 +13,7 @@ import type { ThemeFigure } from "./themeArtView";
 
 let view: typeof import("./themeArtView") | null = null;
 let asked = false;
+let failed = false;
 let changed: (() => void) | null = null;
 const follow = createSubscriber((update) => {
   changed = update;
@@ -32,6 +33,14 @@ function wholeScreen(): number {
   return screenPoints(Math.min(window.innerWidth, window.innerHeight));
 }
 
+/**
+ * The small file of a figure that stands for an icon of the menu: `null` until the catalogue
+ * has come, "" when it could not be loaded.
+ */
+export function themeArtIcon(value: string): string | null {
+  return loadedArt()?.themeIconUrl(value) ?? (failed ? "" : null);
+}
+
 /** A glass figure of the background `shapes`; `null` until the catalogue has come. */
 export function themeArtFigure(
   value: string,
@@ -49,9 +58,15 @@ function loadedArt(): typeof view {
     void import("./themeArtView").then(
       (module) => {
         view = module;
+        failed = false;
         changed?.();
       },
-      () => (asked = false)
+      () => {
+        // Whoever asked draws without the picture at once, and may ask again later.
+        failed = true;
+        changed?.();
+        setTimeout(() => (asked = false), 10_000);
+      }
     );
   }
   return view;

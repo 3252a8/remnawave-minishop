@@ -2,6 +2,8 @@
   import { AdminButton } from "$components/patterns/admin/index.js";
   import { Undo2 } from "$components/ui/icons.js";
   import type { CheckoutPictures } from "$lib/admin/checkoutPictures.svelte";
+  import { glassView } from "$lib/appearance/art/glass";
+  import { builtinGlassName } from "$lib/appearance/art/pictures";
   import type { NavIconName } from "$lib/webapp/navItems";
   import type { Translate } from "$lib/webapp/types";
   import NavIcon from "../../../../webapp/nav/NavIcon.svelte";
@@ -9,13 +11,15 @@
   import type { MediaPlace as Place } from "../media/media";
 
   // An item of the menu and its icon, one line: the icon as the menu draws it and the
-  // name, then the media library and back to the core's icon. The menu fills the
-  // picture with the item's colour: it takes SVG, PNG or WebP of the library only.
+  // name, then the media library and back to the core's icon. A picture of the library
+  // (SVG, PNG or WebP: a mask needs a clear ground) is filled with the item's colour or
+  // stands in its own; a glass figure or an object of the screens always in its own.
   let {
     at,
     name,
     icon,
     value,
+    coloured,
     pictures,
     onchange,
   }: {
@@ -25,6 +29,8 @@
     icon: NavIconName;
     /** The address of the picture chosen, "" for the core's icon. */
     value: string;
+    /** The pictures of the library stand in their own colours. */
+    coloured: boolean;
     pictures: CheckoutPictures;
     onchange: (url: string) => void;
   } = $props();
@@ -32,14 +38,17 @@
   const ICON_FORMATS = ["svg", "png", "webp"] as const;
   const place = $derived<Place>({
     title: at("media_place_icon", { item: name }),
-    tabs: ["uploaded"],
-    reasons: Object.fromEntries(
-      (["pictures", "figures", "objects"] as const).map((tab) => [tab, at("media_off_icon")])
-    ),
+    tabs: ["uploaded", "figures", "objects"],
+    reasons: { pictures: at("media_off_icon_pictures") },
     formats: ICON_FORMATS,
     formatReason: at("media_off_icon"),
     standing: [{ value: "", label: at("theme_builder_icon_set_reset") }],
   });
+  const glass = $derived(builtinGlassName(value));
+  /** The file drawn in its own colours, "" for one the item's colour fills. */
+  const picture = $derived(
+    glass ? glassView(glass, { tone: "dark" }).small : coloured ? value : ""
+  );
   function choose(url: string) {
     onchange(url);
   }
@@ -47,7 +56,9 @@
 
 <div class="cb-row theme-icon-row" data-icon-row={value ? "own" : "core"}>
   <span class="theme-icon" data-icon>
-    {#if value}
+    {#if picture}
+      <img src={picture} alt="" />
+    {:else if value}
       <!-- The menu fills the picture with the item's colour, so does the row. -->
       <i style:--theme-icon={`url("${value}")`}></i>
     {:else}
@@ -101,6 +112,11 @@
     height: 22px;
     background: currentcolor;
     mask: var(--theme-icon) center / contain no-repeat;
+  }
+  .theme-icon img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
   }
   .theme-icon-actions {
     grid-column: 4;

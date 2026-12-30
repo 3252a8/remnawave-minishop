@@ -556,12 +556,28 @@
         "dark": "light"
       }
     },
+    "style.icons.color": {
+      "screen": "home",
+      "region": "[data-nav-item=\"home\"]",
+      "with": {
+        "style.icons.set": {
+          "home": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiByeD0iMiIgZmlsbD0iI2QzMyIvPjwvc3ZnPg=="
+        }
+      },
+      "values": ["item", "own"],
+      "same": {
+        "dark": "item"
+      }
+    },
     "style.icons.set": {
       "screen": "home",
       "region": "[data-nav-item=\"home\"]",
       "values": [
         {
           "home": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiByeD0iMiIvPjwvc3ZnPg=="
+        },
+        {
+          "home": "builtin:gift"
         }
       ]
     },

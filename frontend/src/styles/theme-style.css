@@ -811,43 +811,96 @@
     --font-menu: "Minishop Theme Menu", var(--font-ui);
   }
 
-  /* The theme's own icons of the menu's items (icon_files: --icon-<item>, --icon-<item>-on).
-     The picture is a mask the colour of the item fills; an item without one keeps the
-     core's icon (its mask is whole and its fill clear). */
-  [data-icon-set="own"] [data-nav-item="home"] svg {
+  /* The theme's own icons of the menu's items. A picture of the media library (icon_files:
+     --icon-<item>, --icon-<item>-on) is a mask the colour of the item fills, or stands in its
+     own colours (data-icon-color="own"). A glass figure (--icon-<item>-art) is always in its
+     own. An item without a picture keeps the core's icon: its mask is whole, its fill clear. */
+  [data-icon-set="own"] :is([data-nav-item="home"] svg, [data-nav-here="home"] > svg:first-child) {
     --theme-icon: var(--icon-home, linear-gradient(#000 0 0));
     --theme-icon-on: var(--icon-home-on, 0);
+    --theme-icon-glyph: var(--icon-home-glyph, 1);
+    --theme-icon-art: var(--icon-home-art, none);
+    --theme-icon-own: var(--icon-home-art, var(--icon-home, none));
   }
-  [data-icon-set="own"] [data-nav-item="invite"] svg {
+  [data-icon-set="own"]
+    :is([data-nav-item="invite"] svg, [data-nav-here="invite"] > svg:first-child) {
     --theme-icon: var(--icon-invite, linear-gradient(#000 0 0));
     --theme-icon-on: var(--icon-invite-on, 0);
+    --theme-icon-glyph: var(--icon-invite-glyph, 1);
+    --theme-icon-art: var(--icon-invite-art, none);
+    --theme-icon-own: var(--icon-invite-art, var(--icon-invite, none));
   }
-  [data-icon-set="own"] [data-nav-item="partner"] svg {
+  [data-icon-set="own"]
+    :is([data-nav-item="partner"] svg, [data-nav-here="partner"] > svg:first-child) {
     --theme-icon: var(--icon-partner, linear-gradient(#000 0 0));
     --theme-icon-on: var(--icon-partner-on, 0);
+    --theme-icon-glyph: var(--icon-partner-glyph, 1);
+    --theme-icon-art: var(--icon-partner-art, none);
+    --theme-icon-own: var(--icon-partner-art, var(--icon-partner, none));
   }
-  [data-icon-set="own"] [data-nav-item="devices"] svg {
+  [data-icon-set="own"]
+    :is([data-nav-item="devices"] svg, [data-nav-here="devices"] > svg:first-child) {
     --theme-icon: var(--icon-devices, linear-gradient(#000 0 0));
     --theme-icon-on: var(--icon-devices-on, 0);
+    --theme-icon-glyph: var(--icon-devices-glyph, 1);
+    --theme-icon-art: var(--icon-devices-art, none);
+    --theme-icon-own: var(--icon-devices-art, var(--icon-devices, none));
   }
-  [data-icon-set="own"] [data-nav-item="support"] svg {
+  [data-icon-set="own"]
+    :is([data-nav-item="support"] svg, [data-nav-here="support"] > svg:first-child) {
     --theme-icon: var(--icon-support, linear-gradient(#000 0 0));
     --theme-icon-on: var(--icon-support-on, 0);
+    --theme-icon-glyph: var(--icon-support-glyph, 1);
+    --theme-icon-art: var(--icon-support-art, none);
+    --theme-icon-own: var(--icon-support-art, var(--icon-support, none));
   }
-  [data-icon-set="own"] [data-nav-item="settings"] svg {
+  [data-icon-set="own"]
+    :is([data-nav-item="settings"] svg, [data-nav-here="settings"] > svg:first-child) {
     --theme-icon: var(--icon-settings, linear-gradient(#000 0 0));
     --theme-icon-on: var(--icon-settings-on, 0);
+    --theme-icon-glyph: var(--icon-settings-glyph, 1);
+    --theme-icon-art: var(--icon-settings-art, none);
+    --theme-icon-own: var(--icon-settings-art, var(--icon-settings, none));
   }
-  [data-icon-set="own"] [data-nav-item] svg {
+  [data-icon-set="own"] :is([data-nav-item] svg, [data-nav-here] > svg:first-child) {
+    --theme-icon-coloured: calc(1 - var(--theme-icon-glyph));
     mask: var(--theme-icon) center / contain no-repeat;
+    background: var(--theme-icon-art) center / contain no-repeat;
     background-color: color-mix(
       in srgb,
       currentColor calc(var(--theme-icon-on) * 100%),
       transparent
     );
   }
-  [data-icon-set="own"] [data-nav-item] svg > * {
-    opacity: calc(1 - var(--theme-icon-on));
+  [data-icon-set="own"] :is([data-nav-item] svg, [data-nav-here] > svg:first-child) > * {
+    opacity: calc((1 - var(--theme-icon-on)) * var(--theme-icon-glyph));
+  }
+  [data-icon-set="own"][data-icon-color="own"]
+    :is([data-nav-item] svg, [data-nav-here] > svg:first-child) {
+    --theme-icon-coloured: calc(1 - (1 - var(--theme-icon-on)) * var(--theme-icon-glyph));
+    mask: none;
+    background: var(--theme-icon-own) center / contain no-repeat;
+  }
+  /* A coloured icon does not take the colour of the current item. Where the names are hidden
+     the others step back, so the open section is told apart. */
+  @media (max-width: 1023.98px) {
+    [data-icon-set="own"]:is(
+        [data-nav-labels="none"],
+        [data-nav="seg"]:not([data-nav-labels="always"], [data-nav-labels="active"])
+      )
+      :is(.bottom-nav, .nav-seg)
+      [data-nav-item]:not(.active, :hover, :focus-visible)
+      svg {
+      opacity: calc(1 - 0.3 * var(--theme-icon-coloured));
+    }
+  }
+  @media (min-width: 1024px) {
+    [data-icon-set="own"][data-nav-labels="none"]
+      .nav-topbar
+      [data-nav-item]:not(.active, :hover, :focus-visible)
+      svg {
+      opacity: calc(1 - 0.3 * var(--theme-icon-coloured));
+    }
   }
 
   /* A screen comes in by its move alone: while an ancestor is see-through its glass has

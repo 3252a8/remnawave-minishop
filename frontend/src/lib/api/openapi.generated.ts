@@ -11800,6 +11800,11 @@ export interface components {
     };
     /** BuilderIcons */
     BuilderIcons: {
+      /**
+       * Color
+       * @default null
+       */
+      color: ("item" | "own") | null;
       /** Set */
       set?: {
         [key: string]: string;
@@ -18748,6 +18753,11 @@ export interface components {
       home_view:
         | ("card" | "compact" | "line" | "ticket" | "ring" | "plate" | "stage" | "poster" | "scale")
         | null;
+      /**
+       * Icon Color
+       * @default null
+       */
+      icon_color: ("item" | "own") | null;
       /**
        * Icon Set
        * @default null

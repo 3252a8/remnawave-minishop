@@ -866,6 +866,8 @@ test.describe("money in the bar and the tiles", () => {
   });
 
   test("in the editor's preview every new piece is drawn and alive", async ({ page }) => {
+    // The sample subscription ends on 29.12.2026: a renewal counts from there while it lasts.
+    await page.clock.setFixedTime(new Date("2026-12-20T12:00:00Z"));
     await page.setViewportSize({ width: 1340, height: 900 });
     const preview = page.locator(".checkout-layout-preview");
     const open = (scenario: string, device: string) =>

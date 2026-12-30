@@ -20,13 +20,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from config.webapp_themes_models import FontDisplay, FontUi
 from config.webapp_themes_style import (
     FONT_FILE_URL,
-    ICON_FILE_URL,
+    ICON_SOURCE,
     IconSetName,
     StyleBorderColor,
     StyleBorderStyle,
     StyleButtonFill,
     StyleFontButton,
     StyleFontMenu,
+    StyleIconColor,
     StyleMaterial,
     StyleProgress,
 )
@@ -157,15 +158,21 @@ class BuilderIcons(_Strict):
     stroke: float | None = Field(default=None, ge=1, le=3)
     # The icons of buttons, rows and cards; the menu's are «Navigation»'s.
     size: int | None = Field(default=None, ge=14, le=28)
-    # Icons of the menu's items of the theme's own, by item: pictures of the media library.
+    # Icons of the menu's items of the theme's own, by item: pictures of the media library
+    # or glass figures and objects of the screens (``builtin:<name>``).
     set: dict[IconSetName, str] = Field(default_factory=dict)
+    # The colour of the pictures of the library: the item's (unset) or their own. The
+    # glass is always in its own.
+    color: StyleIconColor | None = None
 
     @field_validator("set")
     @classmethod
     def _pictures(cls, value: dict[str, str]) -> dict[str, str]:
         for name, url in value.items():
-            if not ICON_FILE_URL.fullmatch(url):
-                raise ValueError(f"{name}: a picture of the media library (svg, png, webp)")
+            if not ICON_SOURCE.fullmatch(url):
+                raise ValueError(
+                    f"{name}: a picture of the media library (svg, png, webp) or a glass figure"
+                )
         return value
 
     @field_validator("stroke")
@@ -257,6 +264,8 @@ def style_looks(
             out[look] = "file" if isinstance(font, BuilderFontFile) else font
     if icons.set:
         out["icon_set"] = "own"
+    if icons.color:
+        out["icon_color"] = icons.color
     return out
 
 

@@ -13,6 +13,7 @@
     SHADOW_DEFAULTS,
     SHADOW_X_RANGE,
     SHADOW_Y_RANGE,
+    isIconFileUrl,
     type BuilderRadius,
   } from "$lib/theme/style";
   import {
@@ -192,8 +193,17 @@
     const own = { ...((keyValue(builder, "style.icons.set") as Record<string, string>) || {}) };
     if (url) own[name] = url;
     else delete own[name];
-    set("style.icons.set", Object.keys(own).length ? own : undefined);
+    const next = setKey(builder, "style.icons.set", Object.keys(own).length ? own : undefined);
+    // Without a picture of the library there is nothing the choice of the colour is about.
+    const pictured = Object.values(own).some(isIconFileUrl);
+    onchange(pictured ? next : setKey(next, "style.icons.color", undefined));
   }
+  const iconColor = $derived(String(keyValue(builder, "style.icons.color") ?? ""));
+  const iconPictures = $derived(
+    Object.values((keyValue(builder, "style.icons.set") as Record<string, string>) || {}).some(
+      isIconFileUrl
+    )
+  );
 </script>
 
 {#snippet shadowRows(path: "style.shape.shadow" | "style.buttons.shadow")}
@@ -576,10 +586,29 @@
         name={at(`theme_builder_icon_set_${name}`)}
         icon={CORE_NAV_ICONS[name]}
         value={String(keyValue(builder, `style.icons.set.${name}`) ?? "")}
+        coloured={iconColor === "own"}
         {pictures}
         onchange={(url) => setIcon(name, url)}
       />
     {/each}
+    {#if iconPictures}
+      <BuilderSettingRow
+        label={at("theme_builder_icon_color")}
+        hint={at("theme_builder_icon_color_hint")}
+        wide
+      >
+        <BuilderSegmented
+          label={at("theme_builder_icon_color")}
+          labelHidden
+          value={iconColor || "item"}
+          items={["item", "own"].map((value) => ({
+            value,
+            label: at(`theme_builder_icon_color_${value}`),
+          }))}
+          onchange={(value) => set("style.icons.color", value === "item" ? undefined : value)}
+        />
+      </BuilderSettingRow>
+    {/if}
   </section>
 {/if}
 

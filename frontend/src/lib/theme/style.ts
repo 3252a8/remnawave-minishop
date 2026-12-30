@@ -17,6 +17,8 @@ import {
   type ThemeFontRole,
   type ValueOf,
 } from "./styleSettings";
+import { isThemeGlass } from "../appearance/art/themeArt";
+import { themeArtIcon } from "../appearance/art/themeArtLazy";
 
 export const BUILDER_RADIUS_LIMIT = 32;
 /** A pill's corners: up to the limit, or this for round ends. */
@@ -106,7 +108,8 @@ export type BuilderFontFile = {
 /** A role's font: one of the contract's values, or a file of the theme's own. */
 export type BuilderRoleFont<T extends string> = T | BuilderFontFile;
 
-/** A picture of the media library: the own icons of the menu's items. */
+/** A picture of the media library: the own icons of the menu's items. A glass figure or an
+ * object of the screens stands there too, `builtin:<name>` (`isThemeGlass`). */
 export const ICON_FILE_URL = /^\/api\/checkout-layouts\/assets\/[0-9a-f]{64}\.(svg|png|webp)$/;
 const DEMO_ICON_FILE = /^data:image\/(svg\+xml|png|webp);base64,[A-Za-z0-9+/=]+$/;
 export function isIconFileUrl(value: unknown): value is string {
@@ -118,8 +121,12 @@ export type BuilderIcons = {
   stroke?: number;
   /** Pixels: `ICON_SIZE_RANGE` (the menu's icons are «Navigation»'s). */
   size?: number;
-  /** Icons of the menu's items of the theme's own, by item: pictures of the media library. */
+  /** Icons of the menu's items of the theme's own, by item: pictures of the media library
+   * or glass figures and objects of the screens (`builtin:<name>`). */
   set?: Partial<Record<IconSetName, string>>;
+  /** The colour of the library's pictures: the item's (unset) or their own; the glass is
+   * always in its own. */
+  color?: ValueOf<"icon_color">;
 };
 
 export type BuilderStyleParts = {
@@ -178,6 +185,7 @@ export function styleLooks(style: StyleIn | undefined): Record<string, string> {
     if (font) out[look] = typeof font === "string" ? font : "file";
   }
   if (icons?.set && Object.keys(icons.set).length) out.icon_set = "own";
+  if (icons?.color) out.icon_color = icons.color;
   return out;
 }
 
@@ -315,12 +323,22 @@ export function themeFontFaces(entry: unknown): string {
     .join("");
 }
 
-/** The masks of the menu's own icons (`--icon-<item>`, `--icon-<item>-on`). */
+/**
+ * The menu's own icons: a picture of the library (`--icon-<item>`, `--icon-<item>-on`) or a
+ * glass figure (`--icon-<item>-art`). The core's icon is gone from the start where a figure
+ * stands (`--icon-<item>-glyph`): the figure's file is known a moment later. A name this
+ * version does not know leaves the core's icon.
+ */
 export function themeIconStyle(entry: unknown): string {
   return Object.entries(fileFields(entry, "icon_files"))
-    .filter(
-      ([name, url]) => (ICON_SET_NAMES as readonly string[]).includes(name) && isIconFileUrl(url)
-    )
-    .map(([name, url]) => `--icon-${name}:url("${url as string}");--icon-${name}-on:1`)
+    .filter(([name]) => (ICON_SET_NAMES as readonly string[]).includes(name))
+    .map(([name, source]) => {
+      if (isIconFileUrl(source)) return `--icon-${name}:url("${source}");--icon-${name}-on:1`;
+      if (!isThemeGlass(source)) return "";
+      const file = themeArtIcon(source);
+      if (file === "") return "";
+      return `${file ? `--icon-${name}-art:url("${file}");` : ""}--icon-${name}-glyph:0`;
+    })
+    .filter(Boolean)
     .join(";");
 }

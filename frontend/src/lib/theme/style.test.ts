@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { compiledBuilderFields } from "./builderCompile";
 import { themeShellAttributes } from "./looks";
 import { themeFontFaces, themeIconStyle } from "./style";
@@ -94,6 +94,30 @@ describe("the theme's own files", () => {
       `@font-face{font-family:"Minishop Theme UI";src:url("${font}") format("woff2");font-display:swap}`
     );
     expect(themeIconStyle(fields)).toBe(`--icon-home:url("${icon}");--icon-home-on:1`);
+  });
+  it("draws a glass figure as an icon in its own colours once its file is known", async () => {
+    const fields = compiledBuilderFields(
+      wrap({ icons: { set: { home: icon, invite: "builtin:gift" }, color: "own" } })
+    );
+    expect(fields.icon_files).toEqual({ home: icon, invite: "builtin:gift" });
+    expect(fields.looks).toMatchObject({ icon_set: "own", icon_color: "own" });
+    // The core's icon is not shown meanwhile.
+    const style = () => themeIconStyle({ icon_files: { invite: "builtin:gift" } });
+    expect(style()).toBe("--icon-invite-glyph:0");
+    await vi.waitFor(() =>
+      expect(style()).toMatch(
+        /^--icon-invite-art:url\("\/checkout-art\/glass\/gift-small\.webp\?v=[0-9a-f]{8}"\);--icon-invite-glyph:0$/
+      )
+    );
+    expect(themeIconStyle(fields)).toContain(`--icon-home:url("${icon}");--icon-home-on:1;`);
+  });
+  it("leaves the core's icon for a drawing, a name it does not know and an item it has not", () => {
+    for (const icon_files of [
+      { home: "builtin:wave" },
+      { home: "builtin:unicorn" },
+      { wallet: "builtin:gift" },
+    ])
+      expect(themeIconStyle({ icon_files })).toBe("");
   });
   it("draws no address that is not a file of the media library", () => {
     expect(themeFontFaces({ font_files: { ui: "https://evil.example/a.woff2" } })).toBe("");

@@ -15,7 +15,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from config.checkout_art import CHECKOUT_LAYOUT_ASSET_PATH
+from config.checkout_art import (
+    CHECKOUT_FIGURES,
+    CHECKOUT_LAYOUT_ASSET_PATH,
+    CHECKOUT_OBJECTS,
+    CHECKOUT_PICTURE_PREFIX,
+)
 
 # A number the theme gives is a token; the setting says it has one of its own.
 OwnNumber = Literal["core", "own"]
@@ -32,6 +37,7 @@ StyleProgress = Literal["solid", "glow", "segments", "dashes", "blocks"]
 StyleTrafficLow = Literal["50", "55", "60", "65", "70", "75", "80", "85", "90", "95"]
 StyleSubExpiring = Literal["6", "12", "24", "48", "72", "168"]
 StyleIconSet = Literal["core", "own"]
+StyleIconColor = Literal["item", "own"]
 StyleHeadingCaps = Literal["written", "caps"]
 StyleFontButton = Literal[
     "ui", "mono", "serif", "inter", "onest", "manrope", "nunito", "unbounded", "plex", "file"
@@ -63,6 +69,7 @@ STYLE_FIELDS = (
     "sub_expiring",
     "icon_stroke",
     "icon_set",
+    "icon_color",
     "icon_size",
     "heading_caps",
     "font_button",
@@ -90,6 +97,7 @@ class ThemeStyleLooks(BaseModel):
     sub_expiring: StyleSubExpiring | None = None
     icon_stroke: OwnNumber | None = None
     icon_set: StyleIconSet | None = None
+    icon_color: StyleIconColor | None = None
     icon_size: OwnNumber | None = None
     heading_caps: StyleHeadingCaps | None = None
     font_button: StyleFontButton | None = None
@@ -104,6 +112,12 @@ FONT_FILE_URL = re.compile(
 )
 ICON_FILE_URL = re.compile(
     "^" + re.escape(CHECKOUT_LAYOUT_ASSET_PATH) + r"/[0-9a-f]{64}\.(svg|png|webp)$"
+)
+# A glass figure or an object of the screens stands for an icon too, ``builtin:<name>``:
+# every shop has them, so it is no file of the theme.
+_GLASS_NAMES = "|".join((*CHECKOUT_FIGURES, *CHECKOUT_OBJECTS))
+ICON_SOURCE = re.compile(
+    rf"{ICON_FILE_URL.pattern}|^{re.escape(CHECKOUT_PICTURE_PREFIX)}(?:{_GLASS_NAMES})$"
 )
 FONT_ROLES = ("ui", "display", "buttons", "menu")
 ICON_SET_NAMES = ("home", "invite", "partner", "devices", "support", "settings")
@@ -127,8 +141,8 @@ def lenient_font_files(value: Any) -> dict[str, str] | None:
 
 
 def lenient_icon_files(value: Any) -> dict[str, str] | None:
-    """The own icons of an entry, leniently: unknown items and addresses are dropped."""
-    return _kept(value, ICON_FILE_URL, ICON_SET_NAMES)
+    """The own icons of an entry, leniently: unknown items, addresses and names are dropped."""
+    return _kept(value, ICON_SOURCE, ICON_SET_NAMES)
 
 
 # The family a font file of a role is declared under (``styleSettings.ts``
@@ -157,7 +171,11 @@ def font_faces(files: dict[str, str] | None) -> str:
 
 
 def icon_declarations(files: dict[str, str] | None) -> list[str]:
-    """The masks of the own icons of the menu (``--icon-<item>``, ``--icon-<item>-on``)."""
+    """The pictures of the own icons of the menu (``--icon-<item>``, ``--icon-<item>-on``).
+
+    A glass figure (``builtin:<name>``) is left out: the Mini App knows the version of its
+    file and sets it before it draws the menu (``themeIconStyle`` of ``style.ts``).
+    """
     out: list[str] = []
     for name, url in (files or {}).items():
         if name in ICON_SET_NAMES and ICON_FILE_URL.fullmatch(url):
