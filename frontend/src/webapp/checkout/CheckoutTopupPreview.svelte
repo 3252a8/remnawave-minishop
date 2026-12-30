@@ -18,6 +18,7 @@
     previewTariffName,
     type CheckoutPreviewTariffs,
   } from "$lib/checkout/previewTariffs.js";
+  import { sampleEndText } from "$lib/checkout/sampleSubscription.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
   import { unitPluralBucket } from "$lib/webapp/plurals.js";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
@@ -87,7 +88,7 @@
       price,
       currency,
       traffic_bonus_gb: bonus,
-      valid_until_text: "29.12.2026",
+      valid_until_text: sampleEndText(),
     })) as PlanView[];
   });
   let chosenPackage = $state("");

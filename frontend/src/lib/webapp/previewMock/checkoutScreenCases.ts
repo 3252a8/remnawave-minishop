@@ -2,6 +2,7 @@
  * `?checkout_case=` customers of the tariff change and add-on windows, with the
  * payloads the server sends for them (see checkoutCases.ts).
  */
+import { sampleEndText } from "$lib/checkout/sampleSubscription";
 import { currentDemoBalance } from "../mockApi/balance";
 import { DEV_MOCK } from "./devMock";
 
@@ -164,7 +165,7 @@ export const CHECKOUT_SCREEN_CASES: Record<string, () => void> = {
       current_limit: 3,
       plans: ((options.plans as Payload[]) || []).map((plan) => ({
         ...plan,
-        valid_until_text: "29.12.2026 12:00",
+        valid_until_text: `${sampleEndText()} 12:00`,
       })),
     };
   },

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { copyTemplate } from "./checkoutEditor";
+import { copyTemplate, sampleDay } from "./checkoutEditor";
 
 // The mechanics the flagship showcase is made of. None of them belongs to it
 // alone: the same options are checked in other templates and windows too.
@@ -874,8 +874,8 @@ test.describe("money in the bar and the tiles", () => {
       );
     await open("renewal", "phone");
     await expect(preview.locator(".co-current.is-card .co-current-date b")).toHaveText([
-      "29.12.2026",
-      "28.01.2027",
+      await sampleDay(page),
+      await sampleDay(page, 30),
     ]);
     await expect(preview.locator(".co-backdrop")).toHaveCount(1);
     await open("gift", "phone");

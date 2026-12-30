@@ -34,7 +34,13 @@
   import { CheckoutAddonSliders } from "$components/patterns/webapp/index.js";
   import { readJsonScript } from "$lib/webapp/browser.js";
   import { formatMoney } from "$lib/webapp/formatters.js";
-  import { checkoutEndDateText, checkoutTerm, currentEndDateText } from "$lib/checkout/endDate.js";
+  import {
+    checkoutEndDateText,
+    checkoutTerm,
+    currentEndDateText,
+    formatCheckoutDate,
+  } from "$lib/checkout/endDate.js";
+  import { sampleEndDate } from "$lib/checkout/sampleSubscription.js";
   import { createI18n } from "$lib/webapp/i18n.js";
   import type { ApiClient, BalanceResponse } from "$lib/webapp/publicApi.js";
   import { checkoutUnitPrice } from "$lib/webapp/checkoutUnitPrice.js";
@@ -321,9 +327,10 @@
     });
   });
   const noop = () => {};
-  // The renewal demo extends a subscription that ends on 29 December 2026.
+  // The renewal demo extends a subscription that still has some days.
+  const sampleEnd = sampleEndDate();
   const previewSubscription = $derived(
-    scenario === "renewal" ? { active: true, end_date: "2026-12-29T12:00:00Z" } : null
+    scenario === "renewal" ? { active: true, end_date: sampleEnd.toISOString() } : null
   );
   // A gift starts when the recipient activates it: no end date to show.
   const endText = $derived(
@@ -508,7 +515,7 @@
         contained
         {device}
         options={changeOptions}
-        endDate="29.12.2026"
+        endDate={formatCheckoutDate(sampleEnd)}
         {tariffOrder}
         bind:selectedTarget={changeTarget}
         bind:selectedAction={changeAction}

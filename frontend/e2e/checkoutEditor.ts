@@ -294,3 +294,17 @@ export async function closeMedia(page: Page) {
   await page.keyboard.press("Escape");
   await expect(mediaWindow(page)).toHaveCount(0);
 }
+
+/**
+ * The day the sample subscription of the previews ends, or some days after it, by the page's
+ * own clock (src/lib/checkout/sampleSubscription.ts).
+ */
+export function sampleDay(page: Page, daysAfter = 0): Promise<string> {
+  return page.evaluate((days) => {
+    const [year, month, day] = new Date(Date.now() + days * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+      .split("-");
+    return `${day}.${month}.${year}`;
+  }, 18 + daysAfter);
+}

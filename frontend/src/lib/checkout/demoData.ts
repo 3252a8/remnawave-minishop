@@ -7,6 +7,7 @@
  */
 import { DEMO_TARIFF_ART } from "./demoArt.js";
 import { builtinCheckoutLayout } from "./builtins.js";
+import { SAMPLE_DAYS_LEFT, sampleEndText } from "./sampleSubscription.js";
 import type { CheckoutLayout, CheckoutTariffAppearance } from "./layout.js";
 import {
   DEMO_POPULAR_LABEL,
@@ -234,7 +235,7 @@ export function demoTariffChangeOptions(language = "ru") {
           kind: "free",
           title: demoWord("recalcDays", language),
           days_after: days,
-          remaining_days: 18,
+          remaining_days: SAMPLE_DAYS_LEFT,
         },
       ],
     };
@@ -251,7 +252,7 @@ export function demoTariffChangeOptions(language = "ru") {
       effective_hwid_device_limit: 3,
       premium_enabled: false,
       traffic_limit_strategy: "MONTH",
-      expires_at: "29.12.2026",
+      expires_at: sampleEndText(),
     },
     targets: [target("premium", 380, 114, 9), target("base", 120, 0, 28)],
   };
