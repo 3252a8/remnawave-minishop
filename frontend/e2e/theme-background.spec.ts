@@ -170,6 +170,55 @@ test.describe("the background of a theme", () => {
     expect(await shapes(page)).toEqual(still);
   });
 
+  for (const variant of ["dark", "light"] as const)
+    test(`the grain is on the shapes and leaves the page its colour: ${variant}`, async ({
+      page,
+    }) => {
+      // Red, green and blue of a part of the screen on average, and how far its dots differ.
+      const part = async (clip: { x: number; y: number; width: number; height: number }) => {
+        const picture = (await page.screenshot({ clip })).toString("base64");
+        return page.evaluate(async (data) => {
+          const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
+          const bitmap = await createImageBitmap(blob);
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const context = canvas.getContext("2d")!;
+          context.drawImage(bitmap, 0, 0);
+          const dots = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+          const light: number[] = [];
+          for (let at = 0; at < dots.length; at += 4)
+            light.push((dots[at] + dots[at + 1] + dots[at + 2]) / 3);
+          const mean = light.reduce((sum, value) => sum + value, 0) / light.length;
+          const spread = light.reduce((sum, value) => sum + (value - mean) ** 2, 0) / light.length;
+          return { mean, spread: Math.sqrt(spread) };
+        }, picture);
+      };
+      const ground = { x: 10, y: 10, width: 120, height: 120 };
+      const seen: Record<string, { page: number; shape: number }> = {};
+      for (const grain of ["none", "strong"]) {
+        const looks = { background: "shapes", bg_design: "spheres", bg_grain: grain };
+        const bg = variant === "light" ? "#f5f7fb" : "#05080c";
+        await cabinet(page, { looks, tokens: { bg } }, variant);
+        await page.addStyleTag({ content: ".phone-screen { visibility: hidden; }" });
+        const box = await page.locator(".app-shell").evaluate((shell) => {
+          const style = getComputedStyle(shell, "::before");
+          return {
+            x: parseFloat(style.left),
+            y: parseFloat(style.top),
+            size: parseFloat(style.width),
+          };
+        });
+        // The middle of the large sphere.
+        const sphere = { x: box.x + box.size * 0.6, y: box.y + box.size * 0.4 };
+        seen[grain] = {
+          page: (await part(ground)).mean,
+          shape: (await part({ ...sphere, width: 24, height: 24 })).spread,
+        };
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+      }
+      expect(Math.abs(seen.strong.page - seen.none.page)).toBeLessThan(2);
+      expect(seen.strong.shape).toBeGreaterThan(seen.none.shape + 4);
+    });
+
   test("no edge of the picture of the shapes comes into sight, at rest or moving", async ({
     page,
   }) => {
