@@ -213,6 +213,68 @@ for (const width of [1440, 390]) {
   }
 }
 
+for (const width of [1280, 390])
+  test(`the add-ons stand under the purchase and the discount under the sum at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => {
+      const payment = (id: number, more: object) => ({
+        payment_id: 430000 + id,
+        transaction_id: String(id).padStart(64, "a"),
+        amount: 190,
+        currency: "RUB",
+        provider: "wata",
+        history_state: "completed",
+        status: "succeeded",
+        created_at: "2026-11-08T11:24:00Z",
+        ...more,
+      });
+      const device = { kind: "hwid_devices", amount: 2, unit: "device", mode: "topup" };
+      const payments = [
+        payment(1, {
+          description: "Standard · 1 month",
+          purchases: [device],
+          checkout_discount_amount: 90,
+        }),
+        payment(2, { purchases: [device] }),
+        payment(3, { traffic_regular_gb: 50 }),
+        payment(4, {}),
+      ];
+      sessionStorage.setItem("minishop-bot-demo-payment-history", JSON.stringify(payments));
+    });
+    await page.goto(
+      "/demo/runtime/settings/payments?mock=payment-history-empty&bot_demo_history=1&theme_preview=dark"
+    );
+    const rows = page.locator("[data-payment-history-id]");
+    await expect(rows).toHaveCount(4);
+    const row = (id: number) => page.locator(`[data-payment-history-id="${430000 + id}"]`);
+    const purchase = (id: number) => row(id).locator(".ph-description");
+    await expect(purchase(1)).toHaveText(/^\s*Standard · 1 month\s*Устройства · \+2\s*$/);
+    await expect(row(1).locator(".ph-amount")).toHaveText(/190.₽\s*Скидка: −90.₽/);
+    await expect(purchase(2)).toHaveText("Устройства · +2");
+    // The package is named once, by its words.
+    await expect(purchase(3)).toHaveText("Пакет трафика 50 ГБ (обычный)");
+    await expect(page.locator(".ph-discount")).toHaveCount(1);
+    const top = async (id: number, cell: string) => (await row(id).locator(cell).boundingBox())!.y;
+    if (width > 720) {
+      await expect(page.locator(".payment-history-result th")).toHaveText([
+        "№ платежа",
+        "Покупка",
+        "Сумма",
+        "Провайдер",
+        "Статус",
+        "Дата",
+      ]);
+      await expect(purchase(4)).toHaveText("—");
+    } else {
+      // A card starts with the purchase and ends with the number the support asks for.
+      expect(await top(1, ".ph-description")).toBeLessThan(await top(1, ".ph-amount"));
+      expect(await top(1, ".ph-id")).toBeGreaterThan(await top(1, ".ph-date"));
+      await expect(purchase(4)).toBeHidden();
+    }
+  });
+
 test("long payment history keeps navigation together with admin styles loaded", async ({
   page,
 }) => {

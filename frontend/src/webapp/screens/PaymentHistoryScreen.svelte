@@ -16,9 +16,8 @@
   import PaymentPurchasesCell from "../../admin/sections/PaymentPurchasesCell.svelte";
   import {
     paymentAmountDisplay,
-    paymentDescriptionDisplay,
     paymentDiscountDisplay,
-    paymentPurchaseDisplay,
+    paymentHistoryPurchase,
     paymentTransactionCopyValue,
     paymentTransactionId,
   } from "$lib/admin/paymentTable.js";
@@ -61,7 +60,7 @@
     cards,
     layout: "fixed",
     minWidth: "0px",
-    columnWidths: ["14%", "15%", "9%", "8%", "12%", "12%", "16%", "14%"],
+    columnWidths: ["15%", "27%", "13%", "14%", "17%", "14%"],
   } as const);
   let reservation = $state({ width: 0, height: 0 });
   const reservedHeight = $derived(reservation.width === listWidth ? reservation.height : 0);
@@ -79,11 +78,9 @@
     formatMoney(amount, currency || "RUB");
   const headers = $derived([
     t("wa_payment_history_id"),
-    t("wa_payment_history_col_purchases"),
+    t("wa_payment_history_col_purchase"),
     t("wa_payment_history_amount"),
-    t("wa_payment_history_col_discount"),
     t("wa_payment_history_provider"),
-    t("wa_payment_history_description"),
     t("wa_payment_history_status"),
     t("wa_payment_history_date"),
   ]);
@@ -218,7 +215,7 @@
               {#each items as item (item.payment_id)}
                 {const status = $derived(paymentHistoryStatus(item, t))}
                 {const discount = $derived(paymentDiscountDisplay(item, money))}
-                {const description = $derived(paymentDescriptionDisplay(item, at))}
+                {const purchase = $derived(paymentHistoryPurchase(item, at))}
                 {const txDisplay = $derived(paymentTransactionId(item))}
                 <tr class="ph-row" data-payment-history-id={item.payment_id}>
                   <td class="ph-id" data-label={headers[0]}>
@@ -232,29 +229,29 @@
                     />
                   </td>
                   <td
-                    class="ph-purchases"
+                    class="ph-description"
                     data-label={headers[1]}
-                    data-empty={paymentPurchaseDisplay(item, at).length ? undefined : ""}
-                    ><PaymentPurchasesCell payment={item} {at} mode="history" /></td
+                    data-empty={purchase.title || purchase.addons.length ? undefined : ""}
                   >
-                  <td class="ph-amount" data-label={headers[2]} data-numeric
-                    >{paymentAmountDisplay(item, money, at)}</td
-                  >
-                  <td
-                    class="ph-discount"
-                    data-label={headers[3]}
-                    data-numeric
-                    data-empty={discount === "—" ? "" : undefined}>{discount}</td
-                  >
-                  <td class="ph-provider" data-label={headers[4]}
+                    {#if purchase.title}<div>{purchase.title}</div>{/if}
+                    {#if purchase.addons.length}
+                      <div class="ph-purchases">
+                        <PaymentPurchasesCell payment={item} {at} mode="history" />
+                      </div>
+                    {:else if !purchase.title}—{/if}
+                  </td>
+                  <td class="ph-amount" data-label={headers[2]} data-numeric>
+                    {paymentAmountDisplay(item, money, at)}
+                    {#if discount !== "—"}
+                      <small class="ph-discount"
+                        >{t("wa_payment_history_col_discount")}: {discount}</small
+                      >
+                    {/if}
+                  </td>
+                  <td class="ph-provider" data-label={headers[3]}
                     ><PaymentProviderCell provider={item.provider} {at} wrapPhrases /></td
                   >
-                  <td
-                    class="ph-description"
-                    data-label={headers[5]}
-                    data-empty={description === "—" ? "" : undefined}>{description}</td
-                  >
-                  <td class="ph-status" data-label={headers[6]}>
+                  <td class="ph-status" data-label={headers[4]}>
                     <Tooltip.Root
                       open={openStatusTooltip === item.payment_id}
                       onOpenChange={(open) => {
@@ -302,7 +299,7 @@
                       </Tooltip.Portal>
                     </Tooltip.Root>
                   </td>
-                  <td class="ph-date" data-label={headers[7]}>{date(item.created_at)}</td>
+                  <td class="ph-date" data-label={headers[5]}>{date(item.created_at)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -347,6 +344,16 @@
   .ph-id {
     font-family: var(--font-mono);
     font-weight: 600;
+  }
+  .ph-description > div + .ph-purchases {
+    margin-top: 6px;
+  }
+  .ph-discount {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
   }
   .payment-history-content {
     position: relative;
@@ -405,9 +412,10 @@
   .payment-history-list.cards .ph-row {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
-      "id id"
+      "purchase purchase"
       "amount status"
-      "provider date";
+      "provider date"
+      "id id";
     align-items: center;
     gap: 8px 12px;
     padding: 12px 14px;
@@ -425,7 +433,12 @@
   }
   .cards .ph-id {
     grid-area: id;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .cards .ph-description {
+    grid-area: purchase;
+    font-weight: 600;
   }
   .cards .ph-amount {
     grid-area: amount;
@@ -444,19 +457,8 @@
     grid-area: date;
     text-align: right;
   }
-  .cards .ph-purchases,
-  .cards .ph-description,
-  .cards .ph-discount {
-    grid-column: 1 / -1;
-  }
-  .cards .ph-date,
-  .cards .ph-description,
-  .cards .ph-discount {
+  .cards .ph-date {
     color: var(--muted);
     font-size: 12px;
-  }
-  .payment-history-list.cards .ph-row > .ph-discount::before {
-    display: inline;
-    content: attr(data-label) ": ";
   }
 </style>

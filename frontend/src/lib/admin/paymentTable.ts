@@ -267,6 +267,30 @@ export function paymentPurchaseDisplay(
   });
 }
 
+/**
+ * What was bought, for the customer's history: the words of the payment and the add-ons under
+ * them. A package of traffic is named by its words already, so its own label is left out; a
+ * payment of add-ons alone has no words.
+ */
+export function paymentHistoryPurchase(
+  payment: PaymentPurchasesRow,
+  at: TranslateFn
+): { title: string; addons: PaymentPurchaseDisplay[] } {
+  const description = paymentDescriptionDisplay(payment, at);
+  const addons = paymentPurchaseDisplay(payment, at);
+  const regular = payment.traffic_regular_gb != null;
+  const packaged = regular !== (payment.traffic_premium_gb != null);
+  return {
+    title: description === "—" ? "" : description,
+    addons:
+      packaged && payment.sale_mode !== "balance_topup"
+        ? addons.filter(
+            (item) => item.mode !== "topup" || item.tone !== (regular ? "regular" : "premium")
+          )
+        : addons,
+  };
+}
+
 export function paymentDescriptionDisplay(payment: PaymentDescriptionRow, at: TranslateFn): string {
   if (payment.sale_mode === "balance_topup") {
     return at("payments_desc_balance_topup", {}, "Balance top-up");

@@ -4,6 +4,7 @@ import {
   paymentAmountDisplay,
   paymentDescriptionDisplay,
   paymentDiscountDisplay,
+  paymentHistoryPurchase,
   paymentProviderDisplay,
   paymentPurchaseDisplay,
   paymentTransactionCopyValue,
@@ -126,6 +127,41 @@ describe("paymentPurchaseDisplay", () => {
         (item) => item.label
       )
     ).toEqual(["Premium · +12.5 GB", "Devices · +1"]);
+  });
+});
+
+describe("paymentHistoryPurchase", () => {
+  const at = (_key: string, _params: Record<string, unknown> = {}, fallback = "") => fallback;
+  const shown = (payment: Parameters<typeof paymentHistoryPurchase>[0]) => {
+    const { title, addons } = paymentHistoryPurchase(payment, at);
+    return [title, ...addons.map((item) => item.label)];
+  };
+
+  it("puts the add-ons under the words of the payment", () => {
+    expect(
+      shown({
+        description: "Standard · 1 month",
+        purchases: [{ kind: "hwid_devices", amount: 2, unit: "device", mode: "limit" }],
+      })
+    ).toEqual(["Standard · 1 month", "Devices · +2"]);
+  });
+
+  it("names a package of traffic once and keeps what else was bought", () => {
+    expect(shown({ traffic_regular_gb: 50 })).toEqual(["Traffic package 50 GB (standard)"]);
+    expect(shown({ traffic_premium_gb: 5, purchased_hwid_devices: 1 })).toEqual([
+      "Traffic package 5 GB (premium)",
+      "Devices · +1",
+    ]);
+    expect(shown({ traffic_regular_gb: 50, traffic_premium_gb: 5 })).toEqual([
+      "",
+      "Traffic · +50 GB",
+      "Premium · +5 GB",
+    ]);
+  });
+
+  it("has no words for add-ons alone and nothing for an unnamed payment", () => {
+    expect(shown({ purchased_hwid_devices: 1 })).toEqual(["", "Devices · +1"]);
+    expect(shown({})).toEqual([""]);
   });
 });
 
