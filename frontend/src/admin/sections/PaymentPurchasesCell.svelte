@@ -1,6 +1,10 @@
 <script lang="ts">
   import { Crown, SatelliteDish, Smartphone, Tag } from "$components/ui/icons.js";
-  import { paymentPurchaseDisplay, type PaymentPurchasesRow } from "$lib/admin/paymentTable.js";
+  import {
+    paymentHistoryPurchase,
+    paymentPurchaseDisplay,
+    type PaymentPurchasesRow,
+  } from "$lib/admin/paymentTable.js";
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
 
@@ -14,7 +18,12 @@
     mode?: "table" | "mobile" | "detail" | "history";
   } = $props();
 
-  const items = $derived(paymentPurchaseDisplay(payment, at));
+  // The customer's history names a package of traffic beside the labels.
+  const items = $derived(
+    mode === "history"
+      ? paymentHistoryPurchase(payment, at).addons
+      : paymentPurchaseDisplay(payment, at)
+  );
   const hasFlexibleLimits = $derived(items.some((item) => item.mode === "limit"));
 </script>
 
@@ -81,7 +90,7 @@
       </ul>
     </div>
   {/if}
-{:else if mode === "table" || mode === "history"}
+{:else if mode === "table"}
   <span class="admin-payment-purchases-empty">—</span>
 {/if}
 
