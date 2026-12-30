@@ -1263,8 +1263,10 @@ PYTHONPATH=backend python -m config.theme_packages migrate my-theme.zip --new-ke
   `pin`, `plane`, `planet`, `play`, `power`, `prism`, `rocket`, `router`, `server`, `shield`,
   `signal`, `signal1`, `signal2`, `signal3`, `spark`, `star`, `tunnel`.
 
-Шаблоны покупки, фигуры фона (`media.figures`) и фигура мест (`figure` экрана «Устройства») берут ещё
-предметы экранов: `coin`, `gift`, `phones`, `ring`. Незнакомое имя в `figure` — телефоны, как без поля.
+Шаблоны покупки, фигуры фона (`media.figures`), иконки меню (`style.icons.set`) и фигура мест
+(`figure` экрана «Устройства») также принимают предметы экранов `coin`, `gift`, `phones` и `ring`.
+Для иконок меню подходят только фигуры и предметы. При неизвестном имени в `style.icons.set`
+магазин отклонит тему, а в поле `figure` покажет телефоны, как без поля.
 
 Имена иконок (`icon` статуса мест) — список `icons` в `theme-contract.json`. Неизвестная иконка
 установке не мешает: ядро рисует свою, а `check` называет её.

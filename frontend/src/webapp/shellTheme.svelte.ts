@@ -68,6 +68,9 @@ export function createShellTheme({
       applyThemeDocumentEffects(entry);
       syncThemeGoogleFonts(entry);
       syncThemeFontFiles(entry);
+      // The server's first frame also sets icon masks on .app-shell and :root.
+      // Retire it once the live theme owns the tokens and fonts, including empty slots.
+      if (entry) document.getElementById("webapp-initial-theme")?.remove();
       syncTelegramChrome(telegram(), entry?.tokens as Record<string, unknown> | null);
     });
 

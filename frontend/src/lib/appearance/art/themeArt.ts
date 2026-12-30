@@ -2,9 +2,8 @@
  * A picture a theme names (the hero, its frames): one of the media library, or a
  * built-in picture or glass figure of the purchase windows, `builtin:<name>` as a
  * template names it. Every shop has the built-in ones, so a theme's ZIP carries no
- * copy. The objects of whole screens (the ring, the coin) are the purchase windows'
- * own; a theme takes them only among the figures of its background and on the stage of
- * «Devices». Mirrors `backend/config/theme_packages/builder_art.py`.
+ * copy. Screen objects such as the ring and coin are allowed in background figures,
+ * menu icons and the Devices screen. Mirrors `backend/config/theme_packages/builder_art.py`.
  *
  * Only names here: the files are found by `themeArtView.ts`, which the start of the
  * Mini App does not load (`themeArtLazy.ts` loads it when a theme names one).
@@ -32,7 +31,7 @@ const GLASS: ReadonlySet<unknown> = new Set([
   ...FIGURES,
   ...CHECKOUT_OBJECTS.map((name) => PREFIX + name),
 ]);
-/** A glass figure or an object of the screens: the background's and the stage's of «Devices». */
+/** A glass figure or screen object for the background, menu or Devices screen. */
 export function isThemeGlass(value: unknown): value is string {
   return GLASS.has(value);
 }

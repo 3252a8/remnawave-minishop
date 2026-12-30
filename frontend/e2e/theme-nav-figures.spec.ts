@@ -45,6 +45,27 @@ test("every format of the menu draws the figure whole and in its own colours", a
   }
 });
 
+test("the first frame's masks do not cover the chosen theme's icons", async ({ page }) => {
+  await page.route("**/demo/runtime/app/**", async (route) => {
+    if (route.request().resourceType() !== "document") return route.continue();
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      "</head>",
+      `<style id="webapp-initial-theme">
+        .app-shell { --icon-home: url("old.svg"); --icon-home-on: 1;
+                     --icon-settings: url("old.svg"); --icon-settings-on: 1; }
+      </style></head>`
+    );
+    await route.fulfill({ response, body });
+  });
+  await openPreview(page, PHONE);
+  const app = await drawDraft(page, draft({}));
+  const icon = (item: string) => app.locator(`[data-nav-item="${item}"] svg`).first();
+  await expect(icon("home")).toHaveCSS("background-image", FIGURE);
+  await expect(icon("home")).not.toHaveCSS("mask-image", /old\.svg/);
+  await expect(icon("settings").locator("> *").first()).toHaveCSS("opacity", "1");
+});
+
 test("without the names the other figures step back from the open section's", async ({ page }) => {
   await openPreview(page, PHONE);
   for (const [phone, faint] of [

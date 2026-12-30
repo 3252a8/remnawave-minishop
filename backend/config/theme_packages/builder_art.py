@@ -3,9 +3,8 @@
 The built-in pictures and glass figures of the purchase windows are files of the
 Mini App (``config/checkout_art.py``), named ``builtin:<name>`` as a template names
 them: every shop has them, so a theme's ZIP carries no copy, and a name this version
-does not know is no picture. The objects of whole screens (the ring, the coin) are
-the purchase windows' own; a theme takes them only among the glass figures of its
-background (``theme_figures``).
+does not know is no picture. Screen objects such as the ring or coin are allowed
+in background figures, menu icons and the Devices screen, but not as hero images.
 
 The Mini App draws one in the tone of the scheme it shows: its light file in the light
 scheme, its dark one in the dark (``frontend/src/lib/appearance/art/themeArt.ts``).
