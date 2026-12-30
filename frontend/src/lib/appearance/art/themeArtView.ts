@@ -32,6 +32,12 @@ export function themeScreenUrl(value: string, tone: CheckoutTone, points = 0): s
     : themePictureUrl(value, tone, points);
 }
 
+/** A figure as an icon of the menu: its small file, one for both schemes. */
+export function themeIconUrl(value: string): string {
+  const name = builtinGlassName(value);
+  return name ? glassView(name, { tone: "dark" }).small : "";
+}
+
 /** `side`: the share of its file the object takes. */
 export type ThemeFigure = { url: string; accent: string; side: number };
 

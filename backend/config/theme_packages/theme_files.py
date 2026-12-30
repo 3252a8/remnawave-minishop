@@ -110,7 +110,8 @@ def _fonts(builder: ThemeBuilder) -> Iterable[str | None]:
 
 
 def _icons(builder: ThemeBuilder) -> Iterable[str | None]:
-    """The icons of the menu's items of the theme's own (``style.icons.set``)."""
+    """The icons of the menu's items of the theme's own (``style.icons.set``). A glass figure
+    (``builtin:<name>``) reads as no address, so it is no file."""
     yield from builder.style.icons.set.values()
 
 

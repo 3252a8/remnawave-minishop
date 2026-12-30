@@ -2131,7 +2131,7 @@
     {
       "name": "icon_set",
       "attribute": "data-icon-set",
-      "summary": "Icons of the menu's items of the theme's own: pictures of the media library as masks (--icon-<item>).",
+      "summary": "Icons of the menu's items of the theme's own: pictures of the media library (--icon-<item>) and glass figures (--icon-<item>-art).",
       "default": "core",
       "values": [
         {
@@ -2141,6 +2141,22 @@
         {
           "name": "own",
           "summary": "The theme's pictures where it gives one, the core's elsewhere."
+        }
+      ]
+    },
+    {
+      "name": "icon_color",
+      "attribute": "data-icon-color",
+      "summary": "The colour of the menu's own icons that are pictures of the media library; a glass figure is always in its own.",
+      "default": "item",
+      "values": [
+        {
+          "name": "item",
+          "summary": "The item's: the picture is a mask its colour fills."
+        },
+        {
+          "name": "own",
+          "summary": "The picture's own."
         }
       ]
     },

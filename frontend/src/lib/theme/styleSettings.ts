@@ -265,12 +265,22 @@ export const THEME_STYLE_SETTINGS = {
   icon_set: {
     attribute: "data-icon-set",
     summary:
-      "Icons of the menu's items of the theme's own: pictures of the media library as masks (--icon-<item>).",
+      "Icons of the menu's items of the theme's own: pictures of the media library (--icon-<item>) and glass figures (--icon-<item>-art).",
     values: {
       core: "The core's own icons.",
       own: "The theme's pictures where it gives one, the core's elsewhere.",
     },
     default: "core",
+  },
+  icon_color: {
+    attribute: "data-icon-color",
+    summary:
+      "The colour of the menu's own icons that are pictures of the media library; a glass figure is always in its own.",
+    values: {
+      item: "The item's: the picture is a mask its colour fills.",
+      own: "The picture's own.",
+    },
+    default: "item",
   },
   icon_size: {
     attribute: "data-icon-size",

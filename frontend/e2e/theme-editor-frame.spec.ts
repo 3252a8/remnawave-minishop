@@ -77,13 +77,56 @@ test.describe("the frame of the theme editor", () => {
     // The library has the picture now, for any item.
     await rows.nth(1).locator("[data-media-open]").click();
     const library = page.locator(".media-dialog");
-    // A menu icon takes SVG, PNG or WebP of the library; the built-in ones say why not.
+    // A drawing is a background of the whole screen, and the tab says so.
     await library.locator('[data-media-tab="pictures"]').click();
-    await expect(library.locator("[data-media-off]")).toContainText("SVG, PNG или WebP");
+    await expect(library.locator("[data-media-off]")).toContainText("фон во весь экран");
     await library.locator('[data-media-tab="uploaded"]').click();
     await library.locator(".cb-picture-choice[data-uploaded]").first().click();
     await library.locator("[data-media-choose]").click();
     await expect(rows.nth(1)).toHaveAttribute("data-icon-row", "own");
+  });
+
+  test("a glass figure stands for an icon of the menu in its own colours", async ({ page }) => {
+    await openEditor(page);
+    await section(page, "icons");
+    const set = page.locator('[data-section="icon-set"]');
+    const row = set.locator("[data-icon-row]").first();
+    await row.locator("[data-media-open]").click();
+    const library = page.locator(".media-dialog");
+    await library.locator('[data-media-tab="figures"]').click();
+    await expect(library.locator("[data-media-off]")).toHaveCount(0);
+    await library.locator('[data-picture="builtin:crown"]').click();
+    await library.locator("[data-media-choose]").click();
+    await expect(row.locator("[data-icon] img")).toHaveAttribute("src", /crown-small\.webp\?v=/);
+    // The choice of the colour is about uploaded pictures: a figure has its own.
+    const color = set.getByRole("group", { name: "Загруженные картинки" });
+    await expect(color).toHaveCount(0);
+
+    const app = page.frameLocator(".theme-preview-frame");
+    const icon = (item: string) => app.locator(`.bottom-nav [data-nav-item="${item}"] svg`);
+    await expect(icon("home")).toHaveCSS("background-image", /crown-small\.webp/);
+    await expect(icon("home")).toHaveCSS("background-color", / 0\)$/);
+    await expect(icon("home").locator("> *").first()).toHaveCSS("opacity", "0");
+    await expect(icon("support").locator("> *").first()).toHaveCSS("opacity", "1");
+
+    // An uploaded picture beside it: the item's colour, or its own by the choice.
+    await set
+      .locator("[data-icon-row]")
+      .nth(4)
+      .locator('input[type="file"]')
+      .setInputFiles({
+        name: "support.svg",
+        mimeType: "image/svg+xml",
+        buffer: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#d33"/></svg>'
+        ),
+      });
+    await expect(icon("support")).toHaveCSS("mask-image", /data:image\/svg/);
+    await expect(icon("support")).toHaveCSS("background-image", "none");
+    await color.getByRole("button", { name: "Свои цвета" }).click();
+    await expect(icon("support")).toHaveCSS("mask-image", "none");
+    await expect(icon("support")).toHaveCSS("background-image", /data:image\/svg/);
+    await expect(icon("home")).toHaveCSS("background-image", /crown-small\.webp/);
   });
 
   test("lays seven and eight cards out by four, of one width", async ({ page }) => {

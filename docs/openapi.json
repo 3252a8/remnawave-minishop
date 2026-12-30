@@ -14093,6 +14093,22 @@
       "BuilderIcons": {
         "additionalProperties": false,
         "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "enum": [
+                  "item",
+                  "own"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
           "set": {
             "additionalProperties": {
               "type": "string"
@@ -30347,6 +30363,22 @@
             ],
             "default": null,
             "title": "Home View"
+          },
+          "icon_color": {
+            "anyOf": [
+              {
+                "enum": [
+                  "item",
+                  "own"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icon Color"
           },
           "icon_set": {
             "anyOf": [

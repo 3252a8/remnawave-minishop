@@ -33,6 +33,7 @@ from config.theme_packages.operations import (
 )
 from config.theme_packages.registry import read_registry
 from config.theme_packages.theme_files import referenced_files
+from config.webapp_themes_style import icon_declarations, lenient_icon_files
 from db.checkout_layout_models import CheckoutLayoutAsset
 from tests.unit.test_theme_files import REQUEST, _library, _theme
 
@@ -86,6 +87,29 @@ def test_the_settings_name_their_fonts_and_icons() -> None:
             ThemeBuilder.model_validate({"style": wrong})
 
 
+def test_a_figure_stands_for_an_icon_and_is_no_file() -> None:
+    icon = _address(ICON, "svg")
+    drawn = {"home": icon, "invite": "builtin:gift", "devices": "builtin:shield"}
+    builder = ThemeBuilder.model_validate({"style": {"icons": {"set": drawn, "color": "own"}}})
+    assert [(item.kind, item.ext) for item in referenced_files(builder)] == [("icons", "svg")]
+    fields = compiled_fields(builder)
+    assert fields["icon_files"] == drawn
+    assert (fields["looks"]["icon_set"], fields["looks"]["icon_color"]) == ("own", "own")
+    # The first frame has the file; the figure's version is the Mini App's to know.
+    assert icon_declarations(drawn) == [f'--icon-home:url("{icon}")', "--icon-home-on:1"]
+    # An entry of another version of the shop: what this one does not know is left out.
+    assert lenient_icon_files({**drawn, "support": "builtin:unicorn"}) == drawn
+    assert lenient_icon_files({"home": "builtin:wave"}) is None
+    # A drawing is made for a whole screen, and a name has to be whole.
+    for wrong in ("builtin:wave", "builtin:unicorn", "builtin:gift ", "x builtin:gift", "gift"):
+        with pytest.raises(ValueError):
+            ThemeBuilder.model_validate({"style": {"icons": {"set": {"home": wrong}}}})
+    # Without the choice a theme says what it said before.
+    plain = ThemeBuilder.model_validate({"style": {"icons": {"set": {"home": icon}}}})
+    assert "icon_color" not in compiled_fields(plain)["looks"]
+    assert "color" not in json.dumps(plain.model_dump(exclude_none=True)["style"]["icons"])
+
+
 def test_a_theme_travels_with_its_fonts_and_icons(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -108,7 +132,12 @@ async def _travels(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         shop = tmp_path / "shop"
         key = _theme(
             shop,
-            {"style": {"type": {"display": {"file": font}}, "icons": {"set": {"support": icon}}}},
+            {
+                "style": {
+                    "type": {"display": {"file": font}},
+                    "icons": {"set": {"support": icon, "home": "builtin:home"}},
+                }
+            },
         )
         monkeypatch.setattr(theme_files, "get_session_factory", lambda request: source)
         extra = await theme_files.files_for_export(REQUEST, shop, [key])

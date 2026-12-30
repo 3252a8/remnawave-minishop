@@ -62,6 +62,7 @@
     bind:this={toggle}
     class="nav-sheet-toggle"
     data-part="nav.toggle"
+    data-nav-here={here?.id}
     type="button"
     aria-label={`${name}. ${open ? t("wa_nav_menu_close") : t("wa_nav_menu_open")}`}
     aria-haspopup="dialog"
