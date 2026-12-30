@@ -4,6 +4,7 @@
  * `?mock=checkout-tariffs*`. Payloads have the shape the server sends.
  */
 import { DEMO_CHECKOUT_FREE_CODE, DEMO_CHECKOUT_PROMO_CODE } from "./checkoutDemo";
+import { sampleEndText } from "$lib/checkout/sampleSubscription";
 import { CHECKOUT_SCREEN_CASES } from "./checkoutScreenCases";
 import { DEV_MOCK } from "./devMock";
 
@@ -91,8 +92,8 @@ const CASES: Record<string, () => void> = {
         price: 120 * Math.max(1, months(plan)),
         stars_price: 75 * Math.max(1, months(plan)),
         currency: "RUB",
-        valid_from_text: "29.12.2026",
-        valid_until_text: "29.01.2027",
+        valid_from_text: sampleEndText(),
+        valid_until_text: sampleEndText(30),
       },
     }));
   },

@@ -13,6 +13,7 @@ import type { components } from "$lib/api/openapi.generated.js";
 import { daysToLegacyMonths, legacyMonthsToDays } from "$lib/webapp/subscriptionPeriods.js";
 import { demoWord } from "$lib/webapp/previewMock/checkoutDemoText.js";
 import { localizedText } from "./resolve.js";
+import { SAMPLE_DAYS_LEFT, sampleEndText } from "./sampleSubscription.js";
 
 export type ShopTariff = components["schemas"]["Tariff"];
 
@@ -212,7 +213,7 @@ export function previewTariffChangeOptions(
   const current = tariffs.find((tariff) => tariff.key === currentKey);
   if (!source || !current || tariffs.length < 2) return null;
   const currency = currencyKey(source);
-  const REMAINING = 18;
+  const REMAINING = SAMPLE_DAYS_LEFT;
   const daily = (tariff: ShopTariff) => {
     const first = pricedPeriods(tariff, currency)[0];
     return first.price / first.days;
@@ -252,7 +253,7 @@ export function previewTariffChangeOptions(
     });
   return {
     ok: true,
-    current: { ...tariffFacts(current, language), expires_at: "29.12.2026" },
+    current: { ...tariffFacts(current, language), expires_at: sampleEndText() },
     targets,
   };
 }

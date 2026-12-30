@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { sampleDay } from "./checkoutEditor";
 
 // The tariff change, the add-on purchase and the balance top-up of checkout
 // templates. First what is charged, then how each view behaves, in built-in
@@ -609,11 +610,11 @@ test.describe("add-on purchase", () => {
   test("the bar names the package and its last day, cards do without the bar", async ({ page }) => {
     const window = await openDevices(page, "showcase");
     await expect(window.locator(".co-bar-copy")).toContainText("+1 устройство");
-    await expect(window.locator(".co-bar-copy")).toContainText("до 29.12.2026");
+    await expect(window.locator(".co-bar-copy")).toContainText(`до ${await sampleDay(page)}`);
     await expect(block(window, "addons")).not.toContainText("Действует до");
     const mix = await openDevices(page, MIX.addon);
     await expect(radio(block(mix, "addons"), /\+1 устройство/)).toContainText(
-      "Действует до 29.12.2026"
+      `Действует до ${await sampleDay(page)}`
     );
   });
 
@@ -1202,7 +1203,7 @@ test.describe("template settings", () => {
     await expect(preview.locator(".co-place.is-owned")).toHaveCount(3);
     await radio(preview, /\+3 устройства/).click();
     await expect(preview.locator(".co-place.is-added")).toHaveCount(3);
-    await expect(preview.locator(".co-bar-copy")).toContainText("до 29.12.2026");
+    await expect(preview.locator(".co-bar-copy")).toContainText(`до ${await sampleDay(page)}`);
     await openPreview("compact", "addon");
     await expect(preview.locator(".co-result")).toBeVisible();
     await openPreview("showcase", "balance_topup");
